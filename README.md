@@ -89,8 +89,10 @@ Download binaries from [GitHub Releases](https://github.com/yakushevhk/YandexMus
 Requires a recent stable Rust toolchain (1.100+ via [rustup](https://rustup.rs/)).
 
 ```bash
-# Linux only: ALSA development headers
-sudo apt-get update && sudo apt-get install -y libasound2-dev
+# Linux only: ALSA & GPUI build dependencies (matching CI)
+sudo apt-get update && sudo apt-get install -y \
+  libasound2-dev pkg-config libxkbcommon-dev libxkbcommon-x11-dev \
+  libxcb1-dev libwayland-dev libfontconfig1-dev
 
 git clone https://github.com/yakushevhk/YandexMusic.git
 cd YandexMusic
@@ -161,7 +163,8 @@ We distinguish **live-tested**, **compile-tested**, and **untested** states hone
 - **Основные возможности:** вход через `ya.ru/device` (OAuth Device Flow) или готовый токен (хранится локально с правами `0600`), Главная, Поиск с debounce, «Моя музыка», управление плейлистами, бесконечная «Моя Волна» с анимацией и prefetch следующего трека, HQ/Lossless потоки, синхронные тексты (LRC), офлайн-загрузки с тегами/обложкой/текстом, нативный меню-бар на macOS.
 - **Быстрый запуск из исходников:**
   ```bash
-  # На Linux предварительно: sudo apt-get install -y libasound2-dev
+  # На Linux предварительно:
+  # sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig1-dev
   cargo run --release --locked
   ```
 - **Готовые сборки:** раздел [Releases](https://github.com/yakushevhk/YandexMusic/releases) (для macOS при первом запуске: ПКМ по `YandexFast.app` -> «Открыть» или `xattr -dr com.apple.quarantine /Applications/YandexFast.app`).

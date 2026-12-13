@@ -5,9 +5,11 @@ Thank you for your interest in contributing to **YandexFast**!
 ## Development Setup
 
 1. Install a recent stable Rust toolchain via [rustup](https://rustup.rs/) (tested with Rust 1.100+ stable).
-2. On Linux, install ALSA development headers (and system GUI libraries required by GPUI):
+2. On Linux, install the ALSA and GPUI/X11/Wayland/fontconfig build dependencies (matching CI):
    ```bash
-   sudo apt-get update && sudo apt-get install -y libasound2-dev
+   sudo apt-get update && sudo apt-get install -y \
+     libasound2-dev pkg-config libxkbcommon-dev libxkbcommon-x11-dev \
+     libxcb1-dev libwayland-dev libfontconfig1-dev
    ```
 3. Clone the repository and run the checks:
    ```bash

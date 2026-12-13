@@ -14,10 +14,12 @@ YandexFast stays running in the Dock like a native macOS app. Click the YandexFa
 
 ## Linux
 
-### Build fails with missing ALSA headers (`alsa.pc` / `libasound`)
-Install the ALSA development package before running `cargo build`:
+### Build fails with missing ALSA or Linux GUI headers (`alsa.pc` / `libxkbcommon` / `wayland`)
+Install the Linux build dependencies (matching CI) before running `cargo build`:
 ```bash
-sudo apt-get update && sudo apt-get install -y libasound2-dev
+sudo apt-get update && sudo apt-get install -y \
+  libasound2-dev pkg-config libxkbcommon-dev libxkbcommon-x11-dev \
+  libxcb1-dev libwayland-dev libfontconfig1-dev
 ```
 
 ### Checking audio playback clock diagnostics

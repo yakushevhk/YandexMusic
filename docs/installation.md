@@ -13,7 +13,11 @@ Download the archive for your platform from [GitHub Releases](https://github.com
 Verify checksums against `SHA256SUMS.txt` attached to each release:
 
 ```bash
+# macOS
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+
+# Linux
+sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
 ### macOS First Launch (Unsigned / Ad-hoc Signed Bundle)
@@ -31,9 +35,11 @@ Prebuilt macOS bundles are ad-hoc signed and not Apple-notarized.
 ### Prerequisites
 
 - **Rust stable** (tested with Rust 1.100+ stable via [rustup](https://rustup.rs/)).
-- **Linux**: ALSA development headers are required at build time:
+- **Linux**: ALSA and GPUI/X11/Wayland/fontconfig development headers are required at build time (matching CI):
   ```bash
-  sudo apt-get update && sudo apt-get install -y libasound2-dev
+  sudo apt-get update && sudo apt-get install -y \
+    libasound2-dev pkg-config libxkbcommon-dev libxkbcommon-x11-dev \
+    libxcb1-dev libwayland-dev libfontconfig1-dev
   ```
 - **macOS**: Xcode Command Line Tools (`xcode-select --install`). No Homebrew audio libraries required.
 - **Windows**: MSVC Build Tools (Visual Studio C++ workload). No external audio libraries required.
