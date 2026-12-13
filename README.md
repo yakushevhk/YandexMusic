@@ -4,7 +4,7 @@
 
 **Native Rust + GPUI desktop client for Yandex Music — zero Electron, zero Chromium.**
 
-[![CI](https://github.com/yakushevhk/YandexMusic/actions/workflows/ci.yml/badge.svg)](https://github.com/yakushevhk/YandexMusic/actions/workflows/ci.yml)
+[![CI](https://github.com/yakushevhk/YandexMusic/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yakushevhk/YandexMusic/actions/workflows/ci.yml)
 [![Release](https://github.com/yakushevhk/YandexMusic/actions/workflows/release.yml/badge.svg)](https://github.com/yakushevhk/YandexMusic/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F5C518.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2021_Edition-orange.svg)](https://www.rust-lang.org/)
