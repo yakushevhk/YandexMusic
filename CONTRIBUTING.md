@@ -34,6 +34,10 @@ Thank you for your interest in contributing to **YandexFast**!
   bash -n scripts/*.sh
   ```
 
+## Code of Conduct
+
+Participation in this project is governed by our [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Reporting Issues
 
 - Use the [Bug Report](.github/ISSUE_TEMPLATE/bug_report.yml) or [Feature Request](.github/ISSUE_TEMPLATE/feature_request.yml) template.

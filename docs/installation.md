@@ -20,6 +20,11 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
+```powershell
+# Windows (PowerShell) — compare output with SHA256SUMS.txt
+Get-FileHash .\yandexfast-windows-x86_64.zip -Algorithm SHA256
+```
+
 ### macOS First Launch (Unsigned / Ad-hoc Signed Bundle)
 
 Prebuilt macOS bundles are ad-hoc signed and not Apple-notarized.
@@ -29,6 +34,19 @@ Prebuilt macOS bundles are ad-hoc signed and not Apple-notarized.
    ```bash
    xattr -dr com.apple.quarantine /Applications/YandexFast.app
    ```
+
+### Linux First Launch
+
+```bash
+tar -xzf yandexfast-linux-x86_64.tar.gz
+./yandexfast
+```
+
+### Windows First Launch (Unsigned Binary)
+
+1. Extract `yandexfast-windows-x86_64.zip`.
+2. Run `yandexfast.exe`.
+3. Because the binary is not code-signed, Windows SmartScreen may show a warning on first run — click **More info** -> **Run anyway**.
 
 ## Building from Source
 
