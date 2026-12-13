@@ -31,17 +31,30 @@ YandexFast showcases what modern **Rust** desktop software looks like when you d
 
 ## Screenshots
 
-Real macOS captures from unauthenticated live verification (zero real user credentials used; the temporary Device Flow code is redacted):
+Real macOS captures from live verification (account name and one-time Device Flow code redacted; zero credentials included):
 
-| Launch & Login (macOS Universal `.app`, Native Menu Bar) | Native macOS `Edit` Menu & Shortcuts |
+| Home Feed (Personal Mixes & Player Bar) | My Wave (Animated Spectrum & Rotor Queue) |
 |---|---|
-| ![YandexFast macOS launch and login screen](docs/screenshots/macos-login.png) | ![YandexFast native macOS menu bar and Edit menu](docs/screenshots/macos-native-menu.png) |
+| ![YandexFast macOS Home feed](docs/screenshots/macos-home.png) | ![YandexFast macOS My Wave animated spectrum](docs/screenshots/macos-wave.png) |
 
-| OAuth Device Flow (`ya.ru/device`, temporary code redacted) |
-|---|
-| ![YandexFast OAuth Device Flow screen on macOS](docs/screenshots/macos-device-flow.png) |
+| Debounced Search (Artists & Tracks) | My Music (Library Tabs) |
+|---|---|
+| ![YandexFast macOS debounced search](docs/screenshots/macos-search.png) | ![YandexFast macOS My Music library](docs/screenshots/macos-library.png) |
 
-> *Note:* Authenticated playback/library screenshots and Linux desktop captures are intentionally omitted for now to avoid exposing any personal account data and will be added separately once captured cleanly without credentials.
+| Now Playing & Synchronized Lyrics | Launch, Login & Native macOS Menu Bar |
+|---|---|
+| ![YandexFast macOS Now Playing and lyrics](docs/screenshots/macos-now-playing.png) | ![YandexFast macOS launch and login screen](docs/screenshots/macos-login.png) |
+
+<details>
+<summary>More screenshots (native macOS Edit menu & OAuth Device Flow)</summary>
+
+| Native macOS `Edit` Menu & Shortcuts | OAuth Device Flow (`ya.ru/device`, code redacted) |
+|---|---|
+| ![YandexFast native macOS menu bar and Edit menu](docs/screenshots/macos-native-menu.png) | ![YandexFast OAuth Device Flow screen on macOS](docs/screenshots/macos-device-flow.png) |
+
+</details>
+
+> *Note:* Linux desktop screenshots are not yet included (the Linux capture host was unavailable during publication) and will be added separately.
 
 ## Features
 
@@ -116,9 +129,9 @@ Downloaded tracks are saved to your system Music folder (`~/Music/YandexFast` on
 
 We distinguish **live-tested**, **compile-tested**, and **untested** states honestly (full report in [docs/verification.md](docs/verification.md)):
 
-| Platform | Build & Unit Tests | Live UI (Unauthenticated) | Live Playback (Authenticated) |
+| Platform | Build & Unit Tests | Live UI (Unauthenticated) | Live Authenticated UI & Playback |
 |---|---|---|---|
-| **macOS (`arm64`)** | Pass (`test`, `clippy`, release, `.app` zip) | Pass (login, Device Flow start, native menus, window actions, lazy audio) | Untested (no real token used on macOS build VM) |
+| **macOS (`arm64`)** | Pass (`test`, `clippy`, release, `.app` zip) | Pass (login, Device Flow start, native menus, window actions, lazy audio) | UI Pass (Home, Wave Rotor session, Search, Library, Lyrics); headless VM has no physical speaker (lazy audio error handled cleanly without crash) |
 | **macOS (`x86_64`)** | Pass (cross-compiled + `lipo` universal) | Untested (no Rosetta 2 on arm64 VM) | Untested |
 | **Linux (`x86_64`)** | Pass (dev host & GitHub Actions CI) | Pass (upstream dev host) | Pass (upstream dev host: playback, Wave, search, lyrics) |
 | **Windows (`x86_64`)** | Pass (GitHub Actions CI) | Untested | Untested |

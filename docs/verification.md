@@ -6,7 +6,7 @@ This document records exactly what has been verified — clearly separating **li
 
 | Platform | Build & Unit Tests | Live UI (Unauthenticated) | Live Playback (Authenticated) | Packaging |
 |---|---|---|---|---|
-| **macOS (`arm64`)** | Verified (`cargo test --locked`, `clippy -D warnings`, release build) | Verified on macOS 26.6.2 (Darwin 25.6.0) | **Not tested** (no token used on macOS VM) | Verified (`scripts/package-macos.sh` universal `.app` + `.zip`) |
+| **macOS (`arm64`)** | Verified (`cargo test --locked`, `clippy -D warnings`, release build) | Verified on macOS 26.6.2 (Darwin 25.6.0) | **UI Verified** (Home, Wave Rotor session, Search, Library, Lyrics); headless VM lacks audio output hardware (lazy audio error handled cleanly) | Verified (`scripts/package-macos.sh` universal `.app` + `.zip`) |
 | **macOS (`x86_64`)** | Verified (cross-compiled release binary + `lipo` universal slice) | **Not tested** (no Rosetta 2 on arm64 VM) | **Not tested** | Verified statically (`lipo`, `otool`, `codesign --verify --deep --strict`) |
 | **Linux (`x86_64`)** | Verified in upstream dev environment & GitHub Actions CI | Verified in upstream dev environment | Verified in upstream dev environment (playback, Wave, search, lyrics) | Built in GitHub Actions Release workflow |
 | **Windows (`x86_64`)** | Verified in GitHub Actions CI | **Not tested** | **Not tested** | Built in GitHub Actions Release workflow |
@@ -36,9 +36,17 @@ This document records exactly what has been verified — clearly separating **li
   - Native `Edit` menu (`Undo`/`Redo`/`Cut`/`Copy`/`Paste`/`Select All`) active when token field is focused — PASS
   - Window actions: `Window -> Zoom`, `Ctrl+Cmd+F` fullscreen enter/exit, `Cmd+M` minimize/restore, `Cmd+H` hide/unhide, `Cmd+W` close + Dock/`open` reopen (`on_reopen`), `Cmd+Q` quit & relaunch — PASS
 
+- **Live macOS GUI checks (authenticated, local temporary token deleted after verification)**:
+  - Session restore & Home feed (personal mixes, cover art, player bar) — PASS
+  - My Wave (`Моя Волна`): Rotor session starts cleanly, loads queue (`впереди 4`), renders animated spectrum hero and player visualizer bars — PASS
+  - Debounced auto-search (`Daft Punk`): automatically queries and renders artists, covers, and tracks without manual submit — PASS
+  - My Music (`Моя музыка`): liked tracks and library tabs (`Треки`, `Плейлисты`, `Альбомы`, `Артисты`) render cleanly — PASS
+  - Now Playing & synchronized lyrics (`Текст`): fetches and renders lyrics panel alongside cover art — PASS
+  - Audio output on headless macOS VM: no physical audio device is attached to the VM; lazy initialization deferred device open until playback start and displayed a clean, recoverable `Аудио-устройство недоступно` banner without crashing — PASS (graceful error handling; physical speaker output on macOS hardware not tested on VM)
+
 ## Known Untested Gaps
 
-- Authenticated macOS playback, Wave streaming, downloads, and lyrics have **not** been live-tested on the macOS build host (intentionally skipped to avoid handling any real Yandex OAuth token on the build VM).
+- Physical speaker audio output on macOS hardware has **not** been tested on the headless macOS VM (UI, API, Rotor sessions, Search, Library, and Lyrics are all live-verified on macOS `arm64`).
 - Live execution of the `x86_64` macOS slice has not been run (verified statically via `lipo`/`otool`/`codesign`).
 - Windows live GUI and audio playback have not been live-tested (CI verifies compilation and unit tests).
 - Linux desktop screenshots are not yet included in `docs/screenshots/` and will be added separately once captured cleanly without user credentials.
