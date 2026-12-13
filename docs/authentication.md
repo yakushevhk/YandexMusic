@@ -1,30 +1,29 @@
-# Authentication & Privacy
+# Авторизация и хранение токена
 
-YandexFast supports two ways to sign in to your Yandex Music account.
+YandexFast — неофициальный клиент. Приложение взаимодействует с API Яндекс Музыки напрямую с вашего компьютера и не использует промежуточных серверов.
 
-## 1. OAuth Device Flow (Recommended)
+## Способы входа
 
-1. Launch YandexFast and click **«Войти через ya.ru/device»**.
-2. Your default browser opens `https://ya.ru/device`, and YandexFast displays a temporary confirmation code inside the window.
-3. Enter the code in your browser and approve access.
-4. YandexFast automatically receives the OAuth token, saves it locally, and opens your library.
+### 1. Вход через устройство (OAuth Device Flow — рекомендуется)
 
-## 2. Manual OAuth Token
+1. На экране входа нажмите **Войти через устройство**.
+2. Откройте `https://ya.ru/device` в браузере и введите показанный одноразовый код.
+3. Подтвердите вход — приложение автоматически получит OAuth-токен и сохранит его локально.
 
-1. Paste an existing Yandex Music OAuth token into the masked token input field.
-2. Click **«Подключить»**.
+### 2. Ручной ввод OAuth-токена
 
-The input field masks characters by default (with an eye toggle to inspect what you typed).
+Если у вас уже есть OAuth-токен Яндекс Музыки, вставьте его в поле на экране входа и нажмите **Войти**.
 
-## Security & Local Storage
+## Где хранится токен
 
-- **Local-only storage**: your token is stored solely on your machine in the OS config directory (`~/.config/yandexfast/token` on Linux, `~/Library/Application Support/yandexfast/token` on macOS, `%APPDATA%\yandexfast\token` on Windows).
-- **File permissions**: on Unix systems, the token file is written with `0600` (owner read/write only).
-- **No disk write on failed login**: invalid or rejected tokens are not written to disk.
-- **No logging**: tokens are never printed to stdout, stderr, or UI logs.
-- **Direct connection**: requests go directly to `oauth.yandex.ru` and `api.music.yandex.net` over TLS (`rustls`).
+Токен записывается только на ваш диск:
 
-## Signing Out / Revoking Access
+- **macOS:** `~/Library/Application Support/yandexfast/token` (права `0600`)
+- **Linux:** `~/.config/yandexfast/token` (права `0600`)
+- **Windows:** `%APPDATA%\yandexfast\token`
 
-- Use **Sign Out** in the application or delete your local `token` file.
-- To revoke the token remotely, visit your Yandex ID security settings (`https://id.yandex.ru/security`).
+## Выход из аккаунта и очистка данных
+
+Чтобы полностью выйти и удалить локальный токен, нажмите кнопку выхода в разделе **Настройки** или удалите файл `token` вручную.
+
+Кэш обложек и временный стриминговый кэш аудио хранятся в системной директории кэша (`yandexfast`) и могут быть удалены в любой момент.

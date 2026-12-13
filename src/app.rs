@@ -1,3 +1,6 @@
+//! Графический интерфейс неофициального клиента YandexFast на базе Rust и GPUI Kit.
+//! Поддерживает стриминг, «Мою волну», поиск, библиотеку, тексты песен и нативное меню macOS.
+
 use crate::api::*;
 use crate::player::{PlayerEvent, PlayerHandle};
 use crate::text::{humanize_error, parse_lrc, plain_lyric_lines, LyricLine};
@@ -78,7 +81,6 @@ actions!(
         VolumeUpAction,
         VolumeDownAction,
         LikeCurrentAction,
-        DownloadCurrentAction,
         FocusSearchAction,
         ShowQueueAction,
         CloseOverlayAction,
@@ -99,7 +101,6 @@ enum Page {
     Library,
     Wave,
     Chart,
-    Downloads,
     Settings,
     AlbumDetail,
     ArtistDetail,
@@ -241,7 +242,6 @@ pub struct YandexFast {
     notice_at: Option<Instant>,
     seek_dragging: bool,
     device_code: Option<DeviceCodeUi>,
-    downloads: Vec<String>,
     lyrics: Option<Vec<LyricLine>>,
     lyrics_loading: bool,
     _subscriptions: Vec<Subscription>,
@@ -482,75 +482,6 @@ fn prepare_audio(token: String, track: Track, lossless: bool) -> Result<(Vec<u8>
     Ok((bytes, info))
 }
 
-fn tag_downloaded_file(path: &std::path::Path, track: &Track, client: &YandexClient) -> Result<()> {
-    use lofty::config::WriteOptions;
-    use lofty::file::{AudioFile, TaggedFileExt};
-    use lofty::picture::{MimeType, Picture, PictureType};
-    use lofty::tag::{Accessor, ItemKey, Tag};
-
-    let mut tagged_file = lofty::read_from_path(path)?;
-    let tag_type = tagged_file.primary_tag_type();
-    let mut tag = Tag::new(tag_type);
-    tag.set_title(track.title.clone());
-    tag.set_artist(track.artist_line());
-    if !track.album_title.is_empty() {
-        tag.set_album(track.album_title.clone());
-    }
-
-    let cover_url = track.cover_url("1000x1000");
-    if !cover_url.is_empty() {
-        if let Ok(bytes) = client.download_bytes(&cover_url) {
-            let mime = if bytes.starts_with(b"\x89PNG") {
-                MimeType::Png
-            } else {
-                MimeType::Jpeg
-            };
-            tag.push_picture(
-                Picture::unchecked(bytes)
-                    .pic_type(PictureType::CoverFront)
-                    .mime_type(mime)
-                    .description("Cover")
-                    .build(),
-            );
-        }
-    }
-    if let Ok(lyrics) = client.lyrics(&track.id) {
-        tag.insert_text(ItemKey::UnsyncLyrics, lyrics);
-    }
-    tagged_file.insert_tag(tag);
-    tagged_file.save_to_path(path, WriteOptions::default())?;
-    Ok(())
-}
-
-fn download_track_file(token: String, track: Track) -> Result<String> {
-    let client = YandexClient::new(token);
-    let info = client.stream_info(&track.id, true)?;
-    let bytes = client.download_bytes(&info.url)?;
-    let ext = match info.codec.as_str() {
-        "flac-mp4" | "aac-mp4" | "he-aac-mp4" => "m4a",
-        "flac" => "flac",
-        "aac" | "he-aac" => "aac",
-        _ => "mp3",
-    };
-    let dir = downloads_dir();
-    fs::create_dir_all(&dir)?;
-    let clean = |s: &str| {
-        s.chars()
-            .map(|c| if "/\\:*?\"<>|".contains(c) { ' ' } else { c })
-            .collect::<String>()
-    };
-    let name = format!(
-        "{} - {}.{}",
-        clean(&track.artist_line()),
-        clean(&track.title),
-        ext
-    );
-    let path = dir.join(&name);
-    fs::write(&path, bytes)?;
-    let _ = tag_downloaded_file(&path, &track, &client);
-    Ok(path.display().to_string())
-}
-
 impl YandexFast {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         window.set_window_title("YandexFast");
@@ -727,13 +658,11 @@ impl YandexFast {
             notice_at: None,
             seek_dragging: false,
             device_code: None,
-            downloads: Vec::new(),
             lyrics: None,
             lyrics_loading: false,
             _subscriptions: subscriptions,
         };
         app.player.volume(app.volume);
-        app.scan_downloads();
         app.start_clock(cx);
         if let Some(token) = load_token() {
             app.connect_token(token, false, cx);
@@ -1857,32 +1786,6 @@ impl YandexFast {
         .detach();
     }
 
-    fn download_current(&mut self, cx: &mut Context<Self>) {
-        let Some(track) = self.current_track.clone() else {
-            return;
-        };
-        self.status = "Скачиваю lossless…".into();
-        cx.notify();
-        let token = self.token.clone();
-        cx.spawn(async move |this, cx| {
-            let result = cx
-                .background_spawn(async move { download_track_file(token, track) })
-                .await;
-            this.update(cx, |this, cx| {
-                match result {
-                    Ok(path) => {
-                        this.status = format!("Скачано: {}", path);
-                        this.scan_downloads();
-                    }
-                    Err(err) => this.show_error(format!("Скачивание: {err:#}")),
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-    }
-
     fn prefetch_covers(&mut self, urls: Vec<String>, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             cx.background_spawn(async move { prefetch_cover_urls(urls) })
@@ -1963,73 +1866,6 @@ impl YandexFast {
         }
     }
 
-    fn play_download(&mut self, name: String, cx: &mut Context<Self>) {
-        let path = downloads_dir().join(&name);
-        let bytes = match fs::read(&path) {
-            Ok(bytes) => bytes,
-            Err(err) => {
-                self.show_error(format!("Файл не читается: {err}"));
-                cx.notify();
-                return;
-            }
-        };
-        let mut track = Track {
-            id: format!("local:{name}"),
-            title: path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or(&name)
-                .to_string(),
-            artists: vec!["Локальный файл".into()],
-            artist_ids: Vec::new(),
-            album_id: String::new(),
-            album_title: "Загрузки".into(),
-            duration_ms: 0,
-            cover_uri: String::new(),
-            available: true,
-            lyrics_available: false,
-            explicit: false,
-        };
-        if let Ok(tagged) = lofty::read_from_path(&path) {
-            use lofty::file::{AudioFile, TaggedFileExt};
-            use lofty::tag::Accessor;
-            track.duration_ms = tagged.properties().duration().as_millis() as u64;
-            if let Some(tag) = tagged.primary_tag() {
-                if let Some(title) = tag.title().filter(|s| !s.is_empty()) {
-                    track.title = title.to_string();
-                }
-                if let Some(artist) = tag.artist().filter(|s| !s.is_empty()) {
-                    track.artists = vec![artist.to_string()];
-                }
-                if let Some(album) = tag.album().filter(|s| !s.is_empty()) {
-                    track.album_title = album.to_string();
-                }
-            }
-        }
-        self.generation += 1;
-        self.queue = vec![track.clone()];
-        self.queue_index = Some(0);
-        self.current_track = Some(track.clone());
-        self.duration = track.duration_ms as f64 / 1000.0;
-        self.position = 0.0;
-        self.paused = false;
-        self.player.load(bytes, self.generation);
-        self.status = "локальный файл".into();
-        cx.notify();
-    }
-
-    fn scan_downloads(&mut self) {
-        let dir = downloads_dir();
-        self.downloads = fs::read_dir(dir)
-            .ok()
-            .into_iter()
-            .flatten()
-            .filter_map(|entry| entry.ok())
-            .filter_map(|entry| entry.file_name().to_str().map(str::to_string))
-            .collect();
-        self.downloads.sort();
-    }
-
     fn nav_item(
         &self,
         id: &'static str,
@@ -2065,9 +1901,6 @@ impl YandexFast {
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.page = page;
                 this.nav_history.clear();
-                if page == Page::Downloads {
-                    this.scan_downloads();
-                }
                 cx.notify();
             }))
     }
@@ -2435,13 +2268,6 @@ impl YandexFast {
                         "Чарт",
                         IconName::ChartNoAxesColumn,
                         Page::Chart,
-                        cx,
-                    ))
-                    .child(self.nav_item(
-                        "nav-downloads",
-                        "Загрузки",
-                        IconName::Download,
-                        Page::Downloads,
                         cx,
                     ))
                     .child(self.nav_item(
@@ -3536,66 +3362,6 @@ impl YandexFast {
         }
     }
 
-    fn render_downloads(&mut self, cx: &mut Context<Self>) -> Div {
-        let files: Vec<AnyElement> = self
-            .downloads
-            .iter()
-            .map(|name| {
-                ListItem::new(format!("download-{name}"))
-                    .px_3()
-                    .py_2()
-                    .rounded_xl()
-                    .accessibility_label(format!("Играть {name}"))
-                    .child(
-                        div()
-                            .h_flex()
-                            .gap_3()
-                            .items_center()
-                            .text_color(FG)
-                            .child(Icon::new(IconName::FileMusic).small())
-                            .child(div().flex_1().truncate().child(name.clone()))
-                            .child(Icon::new(IconName::Play).small().text_color(MUTED)),
-                    )
-                    .on_click(cx.listener({
-                        let name = name.clone();
-                        move |this, _, _, cx| this.play_download(name.clone(), cx)
-                    }))
-                    .into_any_element()
-            })
-            .collect();
-        div()
-            .v_flex()
-            .w_full()
-            .gap_4()
-            .p_6()
-            .child(
-                div()
-                    .h_flex()
-                    .items_center()
-                    .gap_3()
-                    .child(section_title("Загрузки"))
-                    .child(
-                        Button::new("open-downloads")
-                            .ghost()
-                            .icon(IconName::Folder)
-                            .label("Открыть папку")
-                            .on_click(cx.listener(|_, _, _, _| {
-                                let _ = open::that(downloads_dir());
-                            })),
-                    ),
-            )
-            .child(muted(format!(
-                "Папка: {} · клик по файлу играет его без сети",
-                downloads_dir().display()
-            )))
-            .when(files.is_empty(), |this| {
-                this.child("Пока нет скачанных треков. Нажмите Download в плеере.")
-            })
-            .when(!files.is_empty(), |this| {
-                this.child(div().v_flex().gap_1().children(files))
-            })
-    }
-
     fn render_now_playing(&mut self, cx: &mut Context<Self>) -> Div {
         let Some(track) = self.current_track.clone() else {
             return div()
@@ -3869,12 +3635,12 @@ impl YandexFast {
                 div().v_flex().gap_2().p_5().rounded_xl().bg(PANEL)
                     .child(div().font_semibold().child("Горячие клавиши"))
                     .child(muted("Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±10 секунд"))
-                    .child(muted("Ctrl+↑/↓ — громкость · Ctrl+L — лайк · Ctrl+D — скачать · Ctrl+Q — очередь · Ctrl+F — поиск"))
+                    .child(muted("Ctrl+↑/↓ — громкость · Ctrl+L — лайк · Ctrl+Q — очередь · Ctrl+F — поиск"))
             )
             .child(
                 div().v_flex().gap_2().p_5().rounded_xl().bg(PANEL)
                     .child(div().font_semibold().child("О приложении"))
-                    .child(muted("YandexFast 0.1 · Rust · GPUI Kit · без Chromium"))
+                    .child(muted("YandexFast 0.2 · Неофициальный клиент · Rust + GPUI Kit · без Chromium"))
                     .child(muted(self.status.clone()))
             )
     }
@@ -4139,12 +3905,6 @@ impl YandexFast {
                             }))
                             .on_click(cx.listener(|this, _, _, cx| this.toggle_like_current(cx))),
                     )
-                    .child(
-                        Button::new("download-current")
-                            .ghost()
-                            .icon(IconName::Download)
-                            .on_click(cx.listener(|this, _, _, cx| this.download_current(cx))),
-                    )
                     .child(Icon::new(IconName::Volume2).small().text_color(MUTED))
                     .child(div().w(px(96.)).child(Slider::new(&self.volume_slider))),
             )
@@ -4157,7 +3917,6 @@ impl YandexFast {
             Page::Library => self.render_library(cx),
             Page::Wave => self.render_wave(cx),
             Page::Chart => self.render_chart(cx),
-            Page::Downloads => self.render_downloads(cx),
             Page::Queue => self.render_queue(cx),
             Page::Lyrics => self.render_lyrics(cx),
             Page::NowPlaying => self.render_now_playing(cx),
@@ -4220,9 +3979,6 @@ impl Render for YandexFast {
             }))
             .on_action(
                 cx.listener(|this, _: &LikeCurrentAction, _, cx| this.toggle_like_current(cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &DownloadCurrentAction, _, cx| this.download_current(cx)),
             )
             .on_action(cx.listener(|this, _: &FocusSearchAction, window, cx| {
                 let handle = this.search_input.read(cx).focus_handle(cx);
@@ -4404,7 +4160,6 @@ fn configure_macos_menus(cx: &mut App) {
             MenuItem::action("Seek Backward 10 Seconds", SeekBackwardAction),
             MenuItem::separator(),
             MenuItem::action("Like Current Track", LikeCurrentAction),
-            MenuItem::action("Download Current Track", DownloadCurrentAction),
             MenuItem::separator(),
             MenuItem::action("Show Queue", ShowQueueAction),
         ]),
@@ -4478,7 +4233,6 @@ pub fn run() {
             KeyBinding::new("ctrl-up", VolumeUpAction, Some("YandexFast")),
             KeyBinding::new("ctrl-down", VolumeDownAction, Some("YandexFast")),
             KeyBinding::new("ctrl-l", LikeCurrentAction, Some("YandexFast")),
-            KeyBinding::new("ctrl-d", DownloadCurrentAction, Some("YandexFast")),
             KeyBinding::new("ctrl-f", FocusSearchAction, Some("YandexFast")),
             KeyBinding::new("ctrl-q", ShowQueueAction, Some("YandexFast")),
             KeyBinding::new("escape", CloseOverlayAction, Some("YandexFast")),

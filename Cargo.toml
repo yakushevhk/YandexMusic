@@ -1,9 +1,9 @@
 [package]
 name = "yandexfast"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
-description = "Native Rust Yandex Music desktop client built with GPUI Kit"
+description = "Неофициальный нативный десктоп-клиент Яндекс Музыки на Rust + GPUI Kit для проверки возможностей Rust"
 readme = "README.md"
 repository = "https://github.com/yakushevhk/YandexMusic"
 keywords = ["yandex-music", "music-player", "gpui", "desktop", "audio"]
@@ -24,4 +24,3 @@ anyhow = "1"
 rand = "0.9"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 open = "5"
-lofty = "0.26"

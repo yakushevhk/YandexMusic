@@ -1,28 +1,23 @@
-# Security Policy
+# Политика безопасности (Security Policy)
 
-## Reporting a Vulnerability
+## Хранение учётных данных
 
-If you discover a security issue (such as credential leakage, unsafe file permissions, or injection vulnerabilities), please **do not** open a public issue.
+- OAuth-токен пользователя сохраняется **только локально** на его устройстве:
+  - **macOS:** `~/Library/Application Support/yandexfast/token`
+  - **Linux:** `~/.config/yandexfast/token`
+  - **Windows:** `%APPDATA%\yandexfast\token`
+- На Unix-системах (macOS и Linux) файл токена создаётся с правами `0600` (чтение и запись только для текущего пользователя).
+- Приложение не собирает телеметрию, не отправляет токен на сторонние серверы и не выводит его в логи.
+- Константы `OAUTH_CLIENT_ID` / `OAUTH_CLIENT_SECRET` и `DESKTOP_SIGN_KEY` в `src/api.rs` являются публичными идентификаторами десктоп-клиента, а не персональными ключами пользователя.
 
-Instead, report it privately via GitHub Security Advisories:
+## Как сообщить об уязвимости
 
-- https://github.com/yakushevhk/YandexMusic/security/advisories/new
+Если вы обнаружили проблему безопасности:
 
-Include a clear description of the issue, reproduction steps, and affected platform(s).
+1. **Не публикуйте** детали уязвимости в открытых GitHub Issues или Pull Requests.
+2. Откройте приватное уведомление через [GitHub Security Advisories](https://github.com/yakushevhk/YandexMusic/security/advisories/new).
+3. Опишите шаги воспроизведения, затронутую платформу и версию приложения.
 
-## Credential Handling & Privacy
+## Важное замечание
 
-YandexFast is designed to keep user credentials strictly local:
-
-- **OAuth token storage**: tokens are stored locally in the user's OS config directory (`~/.config/yandexfast/token` on Linux, `~/Library/Application Support/yandexfast/token` on macOS, `%APPDATA%\yandexfast\token` on Windows) with owner-only permissions (`0600` on Unix).
-- **Masked input**: the manual token input field masks characters by default.
-- **No telemetry or third-party servers**: the client communicates directly with official Yandex OAuth (`oauth.yandex.ru`) and Yandex Music API (`api.music.yandex.net`) endpoints.
-- **Never logged**: tokens are never written to stdout, stderr, or crash reports.
-
-## Public Client Signing Identifiers
-
-`src/api.rs` contains standard Yandex Music desktop client OAuth/signing constants that are publicly present in the official desktop application and other open-source Yandex Music clients. They are **not** user credentials.
-
-## Supported Versions
-
-Security fixes are applied to the latest release on the `main` branch.
+YandexFast — неофициальный клиент с открытым исходным кодом, созданный для тестирования возможностей Rust и GPUI. Используйте его на свой страх и риск и никогда не делитесь своим личным OAuth-токеном.

@@ -1,16 +1,18 @@
-# Installation Guide
+# Установка и сборка YandexFast
 
-## Prebuilt Releases (Recommended)
+YandexFast — неофициальный нативный десктоп-клиент Яндекс Музыки на Rust + GPUI, созданный для тестирования возможностей Rust.
 
-Download the archive for your platform from [GitHub Releases](https://github.com/yakushevhk/YandexMusic/releases):
+## Готовые сборки (GitHub Releases)
 
-| Platform | Artifact | Notes |
-|---|---|---|
-| macOS (Apple Silicon & Intel) | `yandexfast-macos-universal.zip` | Universal `arm64 + x86_64` `.app` bundle, macOS 11.0+ |
-| Linux (`x86_64`) | `yandexfast-linux-x86_64.tar.gz` | Standalone binary + README |
-| Windows (`x86_64`) | `yandexfast-windows-x86_64.zip` | Standalone `yandexfast.exe` + README |
+Скачайте архив для вашей платформы на странице [GitHub Releases](https://github.com/yakushevhk/YandexMusic/releases):
 
-Verify checksums against `SHA256SUMS.txt` attached to each release:
+| Платформа | Архив | Примечание |
+| --- | --- | --- |
+| macOS (Apple Silicon и Intel) | `yandexfast-macos-universal.zip` | Универсальный `.app` (`arm64` + `x86_64`), macOS 11.0+ |
+| Linux (`x86_64`) | `yandexfast-linux-x86_64.tar.gz` | Самодостаточный бинарник `yandexfast` + документация |
+| Windows (`x86_64`) | `yandexfast-windows-x86_64.zip` | Самодостаточный `yandexfast.exe` + документация |
+
+### Проверка контрольных сумм (`SHA256SUMS.txt`)
 
 ```bash
 # macOS
@@ -21,74 +23,67 @@ sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
 ```powershell
-# Windows (PowerShell) — compare output with SHA256SUMS.txt
+# Windows (PowerShell) — сравните хеш со строкой в SHA256SUMS.txt
 Get-FileHash .\yandexfast-windows-x86_64.zip -Algorithm SHA256
 ```
 
-### macOS First Launch (Unsigned / Ad-hoc Signed Bundle)
+### Первый запуск на macOS (ad-hoc подпись, без нотаризации Apple)
 
-Prebuilt macOS bundles are ad-hoc signed and not Apple-notarized.
-
-1. Unzip `yandexfast-macos-universal.zip` and drag `YandexFast.app` into `/Applications`.
-2. On first launch, right-click `YandexFast.app` and select **Open** (or clear the quarantine attribute):
+1. Распакуйте `yandexfast-macos-universal.zip` и перенесите `YandexFast.app` в `/Applications`.
+2. При первом запуске нажмите правой кнопкой мыши на `YandexFast.app` и выберите **Открыть** (либо снимите атрибут карантина):
    ```bash
    xattr -dr com.apple.quarantine /Applications/YandexFast.app
    ```
 
-### Linux First Launch
+### Первый запуск на Linux
 
 ```bash
 tar -xzf yandexfast-linux-x86_64.tar.gz
 ./yandexfast
 ```
 
-### Windows First Launch (Unsigned Binary)
+### Первый запуск на Windows (неподписанный бинарник)
 
-1. Extract `yandexfast-windows-x86_64.zip`.
-2. Run `yandexfast.exe`.
-3. Because the binary is not code-signed, Windows SmartScreen may show a warning on first run — click **More info** -> **Run anyway**.
+1. Распакуйте `yandexfast-windows-x86_64.zip`.
+2. Запустите `yandexfast.exe`.
+3. Так как бинарник не подписан коммерческим сертификатом, Windows SmartScreen может показать предупреждение — нажмите **Подробнее** (**More info**) → **Выполнить в любом случае** (**Run anyway**).
 
-## Building from Source
+---
 
-### Prerequisites
+## Сборка из исходников
 
-- **Rust stable** (tested with Rust 1.100+ stable via [rustup](https://rustup.rs/)).
-- **Linux**: ALSA and GPUI/X11/Wayland/fontconfig development headers are required at build time (matching CI):
+### Требования
+
+- Стабильный Rust `1.100+` ([rustup.rs](https://rustup.rs/))
+- На **Linux (Ubuntu/Debian)** системные библиотеки (идентично CI):
   ```bash
   sudo apt-get update && sudo apt-get install -y \
     libasound2-dev pkg-config libxkbcommon-dev libxkbcommon-x11-dev \
     libxcb1-dev libwayland-dev libfontconfig1-dev
   ```
-- **macOS**: Xcode Command Line Tools (`xcode-select --install`). No Homebrew audio libraries required.
-- **Windows**: MSVC Build Tools (Visual Studio C++ workload). No external audio libraries required.
+- На **macOS**: Xcode Command Line Tools (`xcode-select --install`).
+- На **Windows**: MSVC Build Tools (Visual Studio C++).
 
-### Build & Run
+### Команды сборки
 
 ```bash
 git clone https://github.com/yakushevhk/YandexMusic.git
 cd YandexMusic
-cargo run --release --locked
+cargo build --release --locked
 ```
 
-### Packaging Helpers
+Готовый бинарник появится в `target/release/yandexfast` (или `target\release\yandexfast.exe` на Windows).
 
-- **macOS Universal `.app` bundle (`arm64` + `x86_64`)**:
-  ```bash
-  ./scripts/package-macos.sh dist/YandexFast-macOS-universal.zip
-  ```
-  This builds both `aarch64-apple-darwin` and `x86_64-apple-darwin`, combines them via `lipo`, generates `AppIcon.icns`, ad-hoc signs the bundle, and packages `YandexFast.app` + `INSTALL.txt`.
+### Упаковка универсального `.app` для macOS
 
-- **Linux desktop install (`~/.local`)**:
-  ```bash
-  ./scripts/install-linux.sh
-  ```
-  Installs `~/.local/bin/yandexfast`, the `.desktop` entry, and the scalable SVG icon.
+```bash
+./scripts/package-macos.sh dist/yandexfast-macos-universal.zip
+```
 
-## Local Data Locations
+Скрипт соберёт `aarch64-apple-darwin` и `x86_64-apple-darwin`, объединит бинарник через `lipo`, соберёт `AppIcon.icns`, подпишет пакет ad-hoc и создаст готовый zip-архив.
 
-| Data | Linux | macOS | Windows |
-|---|---|---|---|
-| OAuth token (`0600`) | `~/.config/yandexfast/token` | `~/Library/Application Support/yandexfast/token` | `%APPDATA%\yandexfast\token` |
-| Settings | `~/.config/yandexfast/settings.json` | `~/Library/Application Support/yandexfast/settings.json` | `%APPDATA%\yandexfast\settings.json` |
-| Audio & cover cache | `~/.cache/yandexfast/` | `~/Library/Caches/yandexfast/` | `%LOCALAPPDATA%\yandexfast\` |
-| Downloaded tracks | `~/Music/YandexFast` | `~/Music/YandexFast` | `%USERPROFILE%\Music\YandexFast` |
+### Локальная установка на Linux (`~/.local`)
+
+```bash
+./scripts/install-linux.sh
+```

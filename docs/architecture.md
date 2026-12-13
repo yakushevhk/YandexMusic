@@ -1,47 +1,25 @@
-# Architecture
+# Архитектура YandexFast
 
-YandexFast is a native desktop client written in **Rust** using **GPUI Kit** (`gpui-kit 0.13.0`), designed to demonstrate what modern Rust desktop applications can achieve without Electron, Chromium, or a bundled web runtime.
+YandexFast создан как эксперимент по тестированию возможностей Rust и GPUI при разработке нативного кроссплатформенного музыкального клиента без Electron и Chromium.
 
-## Why Rust + GPUI
+## Структура модулей (`src/`)
 
-- **GPU-accelerated native UI**: GPUI renders directly through the platform GPU backend (Metal on macOS, Vulkan/Blade on Linux, DirectX on Windows) with immediate-mode-style ergonomics and retained layout performance.
-- **Single-binary distribution**: compiles to one self-contained native executable (`yandexfast`) with no Node.js runtime, no Chromium subprocesses, and minimal memory footprint.
-- **Memory & thread safety**: Rust's ownership model enforces safe data sharing across the UI thread, background HTTP workers, and the dedicated audio playback thread with zero garbage collection pauses.
-- **Non-blocking responsiveness**: all network requests, cover/audio caching, metadata tagging, and audio decoding run off the UI thread so animations, scrolling, and window actions stay fluid.
+- `src/main.rs` — минимальная точка входа, запускающая `app::run()`.
+- `src/api.rs` — клиент неофициального HTTP API Яндекс Музыки (`reqwest` + `rustls-tls`, без системного OpenSSL):
+  - OAuth Device Flow (`oauth.yandex.ru/device/code`, `/token`) и локальное хранение токена (`0600` на Unix);
+  - главная страница, чарт, поиск, медиатека, альбомы, исполнители, плейлисты, лайки;
+  - «Моя волна» (Rotor-сессии, настройки настроения/характера, обратная связь по трекам);
+  - получение ссылок на аудиопоток (HQ / Lossless) и текстов песен (LRC / обычный текст).
+- `src/player.rs` — выделенный поток воспроизведения на `rodio`:
+  - управляется через каналы `mpsc` (`PlayerCommand` / `PlayerEvent`);
+  - использует ленивую инициализацию аудиоустройства (не падает и не показывает ошибок до первой попытки воспроизведения);
+  - буферизует декодированный поток и отслеживает позицию/окончание трека с защитой от гонок через счётчик `generation`.
+- `src/text.rs` — парсер синхронизированных текстов песен (LRC), разбор обычного текста и человекочитаемое форматирование сетевых/API ошибок.
+- `src/app.rs` — весь графический интерфейс на `gpui-kit`:
+  - GPU-рендеринг всех экранов (Главная, Моя волна с анимированным спектром, Поиск с debounce и защитой от устаревших ответов, Моя музыка, Чарт, Очередь, Текст песни, Сейчас играет, Настройки);
+  - предзагрузка следующего трека и кэширование обложек;
+  - нативное системное меню macOS (`YandexFast`, `File`, `Edit`, `Playback`, `Window`), обработка оконных действий с отложенным `cx.defer` (обход временного изъятия окна в `gpui`) и переоткрытие окна при клике на Dock (`on_reopen`).
 
-## Module Overview
+## Зависимости
 
-```text
-src/
-├── main.rs      # Entry point
-├── app.rs       # GPUI UI, navigation, pages, queue, Wave visuals, downloads, macOS native menus
-├── api.rs       # Typed Yandex Music private API client, OAuth Device Flow, HMAC stream/lyrics signing
-├── player.rs    # Dedicated rodio/cpal audio thread, lazy device init, seek, volume, next-track prefetch
-└── text.rs      # Synchronized LRC parser and human-readable API error formatting
-
-examples/
-└── posprobe.rs  # Standalone playback-clock diagnostic tool
-
-scripts/
-├── package-macos.sh   # Builds universal arm64 + x86_64 .app bundle, iconset, ad-hoc sign, zip
-└── install-linux.sh   # Installs binary, .desktop entry, and SVG icon to ~/.local
-```
-
-## Threading & Data Flow
-
-1. **UI Thread (`src/app.rs`)**:
-   - Owns GPUI views, navigation stack (Home, My Wave, Search, My Music, Album/Artist/Playlist pages, Now Playing, Downloads), keyboard shortcuts, and native macOS menus (`YandexFast`, `File`, `Edit`, `Playback`, `Window`).
-   - Uses debounced search with stale-response protection so fast typing never displays out-of-order results.
-   - Optimizes idle rendering so animation ticks only run when needed.
-   - Defers macOS window action updates (`Minimize`, `Zoom`, `Full Screen`, `Close`) past GPUI's `App::dispatch_action` window-take phase, and registers `application.on_reopen` so clicking the Dock icon recreates a closed window.
-
-2. **Network & API Layer (`src/api.rs`)**:
-   - Synchronous `reqwest` (`rustls-tls`) client invoked on background worker threads.
-   - Implements OAuth Device Flow, HMAC-SHA256 signed `get-file-info` (HQ/Lossless streams) and lyrics requests, Rotor sessions for "My Wave" with `like`/`skip`/`finish` feedback, and playlist/library mutations.
-
-3. **Audio Thread (`src/player.rs`)**:
-   - Built on `rodio 0.23` / `cpal` with **lazy audio-device initialization** — launching the app never opens an audio device or surfaces an audio error until playback actually starts.
-   - Maintains a larger audio buffer and supports next-track audio prefetching, seeking (click/drag and ±10s), pause/resume, volume persistence, and playback position events.
-
-4. **Offline & Tagging (`src/app.rs`, `lofty`)**:
-   - Downloaded tracks are written to the user's Music directory (`YandexFast/`) with embedded title, artist, album, cover art, and lyrics tags via `lofty`, and can be played offline from the Downloads view.
+Все зависимости в `Cargo.toml` и `Cargo.lock` — публичные крейты с `crates.io` (без локальных path-зависимостей и закрытых git-репозиториев). Скачивание треков в локальные файлы и запись ID3/FLAC-тегов (`lofty`) полностью исключены из проекта.

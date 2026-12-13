@@ -1,3 +1,5 @@
+//! Фоновый аудиоплеер на базе `rodio` с ленивой инициализацией аудиоустройства.
+
 use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player};
 use std::io::Cursor;
 use std::sync::mpsc::{channel, Receiver, Sender};

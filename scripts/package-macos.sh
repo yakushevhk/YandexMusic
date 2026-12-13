@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Сборка универсального .app-пакета YandexFast для macOS (arm64 + x86_64)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -41,9 +42,9 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>0.2.0</string>
     <key>CFBundleVersion</key>
-    <string>0.1.0</string>
+    <string>0.2.0</string>
     <key>LSMinimumSystemVersion</key>
     <string>11.0</string>
     <key>NSHighResolutionCapable</key>
@@ -86,15 +87,15 @@ fi
 codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
 
 cat > "$ZIP_ROOT/INSTALL.txt" <<'INSTALL'
-YandexFast for macOS
+YandexFast для macOS (неофициальный клиент на Rust + GPUI)
 
-1. Copy YandexFast.app to /Applications or keep it anywhere locally.
-2. The build is ad-hoc signed and not Apple-notarized. On first launch use right-click -> Open.
-   If macOS still refuses it, run:
+1. Перенесите YandexFast.app в папку /Applications или любую удобную директорию.
+2. Сборка подписана ad-hoc (без нотаризации Apple). При первом запуске нажмите
+   правой кнопкой мыши -> «Открыть». Если macOS блокирует запуск, выполните:
    xattr -dr com.apple.quarantine /Applications/YandexFast.app
-3. Sign in with ya.ru/device or paste a Yandex Music OAuth token.
+3. Войдите через ya.ru/device или вставьте OAuth-токен Яндекс Музыки.
 
-Universal binary: Apple Silicon (arm64) + Intel (x86_64). Minimum macOS: 11.0.
+Универсальный бинарник: Apple Silicon (arm64) + Intel (x86_64). Минимум macOS 11.0.
 INSTALL
 
 cp -R "$APP_DIR" "$ZIP_ROOT/"

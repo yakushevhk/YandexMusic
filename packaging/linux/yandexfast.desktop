@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=YandexFast
-Comment=Native Rust Yandex Music client
+Comment=Неофициальный нативный клиент Яндекс Музыки на Rust + GPUI
 Exec=yandexfast
 Icon=yandexfast
 Terminal=false

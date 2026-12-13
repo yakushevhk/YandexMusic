@@ -1,3 +1,5 @@
+//! Клиент неофициального HTTP API Яндекс Музыки и локальное хранение OAuth-токена.
+
 use anyhow::{anyhow, Context as _, Result};
 use base64::Engine;
 use hmac::{Hmac, Mac};
@@ -1240,13 +1242,6 @@ pub fn save_token(token: &str) -> Result<()> {
         fs::set_permissions(&path, p)?;
     }
     Ok(())
-}
-
-pub fn downloads_dir() -> PathBuf {
-    dirs::audio_dir()
-        .or_else(dirs::home_dir)
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("YandexFast")
 }
 
 #[cfg(test)]

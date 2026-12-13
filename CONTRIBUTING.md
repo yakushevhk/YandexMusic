@@ -1,44 +1,39 @@
-# Contributing to YandexFast
+# Как внести вклад (Contributing)
 
-Thank you for your interest in contributing to **YandexFast**!
+Спасибо за интерес к YandexFast — неофициальному экспериментальному клиенту Яндекс Музыки на Rust + GPUI!
 
-## Development Setup
+## Подготовка окружения
 
-1. Install a recent stable Rust toolchain via [rustup](https://rustup.rs/) (tested with Rust 1.100+ stable).
-2. On Linux, install the ALSA and GPUI/X11/Wayland/fontconfig build dependencies (matching CI):
+1. Установите актуальный стабильный инструментарий Rust через [rustup](https://rustup.rs/) (рекомендуется Rust `1.100+` с компонентами `rustfmt` и `clippy`).
+2. На Linux (Ubuntu/Debian) установите системные библиотеки для аудио и GPUI (точно такой же набор используется в CI):
    ```bash
    sudo apt-get update && sudo apt-get install -y \
      libasound2-dev pkg-config libxkbcommon-dev libxkbcommon-x11-dev \
      libxcb1-dev libwayland-dev libfontconfig1-dev
    ```
-3. Clone the repository and run the checks:
-   ```bash
-   git clone https://github.com/yakushevhk/YandexMusic.git
-   cd YandexMusic
-   cargo fmt --check
-   cargo clippy --all-targets --locked -- -D warnings
-   cargo test --locked
-   ```
 
-## Guidelines
+## Обязательные проверки перед Pull Request
 
-- **Keep changes focused**: prefer small, reviewable pull requests with a clear motivation.
-- **No secrets or tokens**: never commit OAuth tokens, real account data, personal paths, or unredacted screenshots containing active device codes or account identifiers.
-- **Keep the UI thread non-blocking**: network I/O, audio decoding, and playback control must remain off the GPUI render thread.
-- **Verify honestly**: in your PR description, clearly distinguish what was compile-tested, unit-tested, and live-tested on your platform.
-- **Run formatting and lints before pushing**:
-  ```bash
-  cargo fmt
-  cargo clippy --all-targets --locked -- -D warnings
-  cargo test --locked
-  bash -n scripts/*.sh
-  ```
+Перед отправкой PR убедитесь, что локально проходят все проверки:
 
-## Code of Conduct
+```bash
+cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+bash -n scripts/*.sh
+```
 
-Participation in this project is governed by our [Code of Conduct](CODE_OF_CONDUCT.md).
+## Гигиена и безопасность
 
-## Reporting Issues
+- **Никогда не коммитьте OAuth-токены, файлы из `~/.config/yandexfast`, `~/Library/Application Support/yandexfast`, скриншоты с личными данными аккаунта или локальные архивы с секретами.**
+- Не добавляйте обратно функции скачивания треков в локальные файлы.
+- Придерживайтесь русского языка в документации и комментариях в коде.
 
-- Use the [Bug Report](.github/ISSUE_TEMPLATE/bug_report.yml) or [Feature Request](.github/ISSUE_TEMPLATE/feature_request.yml) template.
-- For security vulnerabilities, please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+## Кодекс поведения
+
+Участие в проекте регулируется [Кодексом поведения](CODE_OF_CONDUCT.md).
+
+## Сообщения об ошибках и уязвимостях
+
+- Для багов и предложений используйте шаблоны [Отчёт об ошибке](.github/ISSUE_TEMPLATE/bug_report.yml) и [Предложение функции](.github/ISSUE_TEMPLATE/feature_request.yml).
+- По вопросам безопасности следуйте инструкциям в [SECURITY.md](SECURITY.md) вместо создания публичного Issue.

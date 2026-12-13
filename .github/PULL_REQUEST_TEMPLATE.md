@@ -1,13 +1,12 @@
-## Summary
+## Описание изменений
 
-<!-- Describe what changed and why. -->
+Кратко опишите, что изменено и зачем.
 
-## Verification
+## Чек-лист перед отправкой
 
-<!-- Be explicit about what was compile-tested, unit-tested, and live-tested. -->
-
-- [ ] `cargo fmt --check`
-- [ ] `cargo clippy --all-targets --locked -- -D warnings`
-- [ ] `cargo test --locked`
-- [ ] `bash -n scripts/*.sh` (if scripts were changed)
-- [ ] Confirmed no tokens, credentials, or personal paths are included
+- [ ] `cargo fmt --check` проходит без ошибок
+- [ ] `cargo clippy --all-targets --locked -- -D warnings` проходит без предупреждений
+- [ ] `cargo test --locked` проходит успешно
+- [ ] `bash -n scripts/*.sh` проходит без ошибок
+- [ ] В коммитах, логах и скриншотах нет OAuth-токенов и личных данных
+- [ ] Изменения не возвращают функции скачивания треков

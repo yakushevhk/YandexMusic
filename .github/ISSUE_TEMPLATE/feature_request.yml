@@ -1,24 +1,23 @@
-name: Feature Request
-description: Suggest an improvement or new capability for YandexFast
+name: Предложение функции
+description: Предложить улучшение для YandexFast (без функций скачивания треков)
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        YandexFast — неофициальный клиент на Rust + GPUI для тестирования возможностей Rust. Функции скачивания треков в локальные файлы в проект не добавляются.
   - type: textarea
     id: problem
     attributes:
-      label: Problem or motivation
-      description: What workflow or limitation does this address?
+      label: Какую задачу это решает?
+      description: Опишите сценарий использования.
     validations:
       required: true
   - type: textarea
-    id: proposal
+    id: solution
     attributes:
-      label: Proposed solution
-      description: Describe the behavior or UX you would like to see.
+      label: Предлагаемое решение
+      description: Как это должно работать в интерфейсе?
     validations:
       required: true
-  - type: textarea
-    id: alternatives
-    attributes:
-      label: Alternatives considered
-      description: Optional context, screenshots, or design notes.

@@ -1,16 +1,16 @@
-name: Bug Report
-description: Report a crash, playback issue, UI glitch, or packaging bug
+name: Отчёт об ошибке
+description: Сообщить о проблеме в неофициальном клиенте YandexFast
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a bug! **Never paste your Yandex OAuth token or personal account credentials.**
+        Спасибо за отчёт! **Никогда не прикладывайте свой OAuth-токен, содержимое файла `token` или личные данные аккаунта.**
   - type: dropdown
     id: platform
     attributes:
-      label: Platform
+      label: Платформа
       options:
         - macOS (Apple Silicon / arm64)
         - macOS (Intel / x86_64)
@@ -21,28 +21,31 @@ body:
   - type: input
     id: version
     attributes:
-      label: Version / Commit
-      placeholder: e.g. v0.1.0 or commit SHA
+      label: Версия приложения и ОС
+      placeholder: "например, YandexFast v0.2.0, macOS 15.3 / Ubuntu 24.04"
     validations:
       required: true
   - type: textarea
     id: description
     attributes:
-      label: What happened?
-      description: Clear description of the bug and expected behavior.
+      label: Описание проблемы
+      description: Что произошло и что вы ожидали увидеть?
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Steps to reproduce
+      label: Шаги воспроизведения
       placeholder: |
-        1. Launch YandexFast
-        2. ...
+        1. Открыть приложение
+        2. Перейти в ...
+        3. Нажать ...
     validations:
       required: true
-  - type: textarea
-    id: logs
+  - type: checkboxes
+    id: secrets
     attributes:
-      label: Relevant logs (redacted)
-      description: Paste any stderr output or error text after removing any personal paths or tokens.
+      label: Проверка приватности
+      options:
+        - label: Я убедился, что в тексте и скриншотах нет моего OAuth-токена и личных данных
+          required: true
