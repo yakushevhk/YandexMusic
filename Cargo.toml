@@ -21,7 +21,7 @@ rodio = "0.23"
 dirs = "6"
 url = "2"
 anyhow = "1"
-rand = "0.9"
+rand = "0.10"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 open = "5"
 lofty = "0.26"
