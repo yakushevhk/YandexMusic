@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=YandexFast
+Comment=Native Rust Yandex Music client
+Exec=yandexfast
+Icon=yandexfast
+Terminal=false
+Categories=Audio;Music;Player;
+StartupNotify=true

@@ -1,0 +1,12 @@
+/target
+/dist
+/.dist_backup
+**/*.rs.bk
+.DS_Store
+*.zip
+*.tar.gz
+*.dmg
+.env
+.env.*
+token
+settings.json

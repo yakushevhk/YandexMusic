@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+ZIP_PATH="${1:-dist/YandexFast-macOS-universal.zip}"
+APP_DIR="dist/YandexFast.app"
+ZIP_ROOT="dist/ziproot"
+
+rm -rf dist
+mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$ZIP_ROOT"
+
+for target in aarch64-apple-darwin x86_64-apple-darwin; do
+    rustup target add "$target"
+    cargo build --release --locked --bin yandexfast --target "$target"
+done
+
+lipo -create \
+    target/aarch64-apple-darwin/release/yandexfast \
+    target/x86_64-apple-darwin/release/yandexfast \
+    -output "$APP_DIR/Contents/MacOS/yandexfast"
+chmod 755 "$APP_DIR/Contents/MacOS/yandexfast"
+
+cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleExecutable</key>
+    <string>yandexfast</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.yandexfast.desktop</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>YandexFast</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>0.1.0</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>11.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+</dict>
+</plist>
+PLIST
+
+cp README.md "$APP_DIR/Contents/Resources/README.md"
+
+if command -v qlmanage >/dev/null 2>&1 && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
+    ICON_BUILD="dist/iconbuild"
+    ICONSET="$ICON_BUILD/YandexFast.iconset"
+    mkdir -p "$ICONSET"
+    qlmanage -t -s 1024 -o "$ICON_BUILD" packaging/linux/yandexfast.svg >/dev/null 2>&1 || true
+    if [[ -f "$ICON_BUILD/yandexfast.svg.png" ]]; then
+        sips -z 1024 1024 "$ICON_BUILD/yandexfast.svg.png" --out "$ICON_BUILD/icon_1024.png" >/dev/null 2>&1 || true
+    fi
+    if [[ -f "$ICON_BUILD/icon_1024.png" ]]; then
+        for spec in \
+            "16 16 icon_16x16.png" \
+            "32 32 icon_16x16@2x.png" \
+            "32 32 icon_32x32.png" \
+            "64 64 icon_32x32@2x.png" \
+            "128 128 icon_128x128.png" \
+            "256 256 icon_128x128@2x.png" \
+            "256 256 icon_256x256.png" \
+            "512 512 icon_256x256@2x.png" \
+            "512 512 icon_512x512.png" \
+            "1024 1024 icon_512x512@2x.png"; do
+            set -- $spec
+            sips -z "$1" "$2" "$ICON_BUILD/icon_1024.png" --out "$ICONSET/$3" >/dev/null 2>&1 || true
+        done
+        iconutil -c icns "$ICONSET" -o "$APP_DIR/Contents/Resources/AppIcon.icns" 2>/dev/null || true
+    fi
+fi
+
+codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
+
+cat > "$ZIP_ROOT/INSTALL.txt" <<'INSTALL'
+YandexFast for macOS
+
+1. Copy YandexFast.app to /Applications or keep it anywhere locally.
+2. The build is ad-hoc signed and not Apple-notarized. On first launch use right-click -> Open.
+   If macOS still refuses it, run:
+   xattr -dr com.apple.quarantine /Applications/YandexFast.app
+3. Sign in with ya.ru/device or paste a Yandex Music OAuth token.
+
+Universal binary: Apple Silicon (arm64) + Intel (x86_64). Minimum macOS: 11.0.
+INSTALL
+
+cp -R "$APP_DIR" "$ZIP_ROOT/"
+mkdir -p "$(dirname "$ZIP_PATH")"
+OUTPUT_PATH="$ZIP_PATH"
+if [[ "$OUTPUT_PATH" != /* ]]; then
+    OUTPUT_PATH="$(pwd)/$OUTPUT_PATH"
+fi
+rm -f "$OUTPUT_PATH"
+(
+    cd "$ZIP_ROOT"
+    zip -q -r -y "$OUTPUT_PATH" YandexFast.app INSTALL.txt
+)
+
+echo "Packaged $OUTPUT_PATH"
+shasum -a 256 "$OUTPUT_PATH"

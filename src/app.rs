@@ -1,0 +1,4490 @@
+use crate::api::*;
+use crate::player::{PlayerEvent, PlayerHandle};
+use crate::text::{humanize_error, parse_lrc, plain_lyric_lines, LyricLine};
+use anyhow::Result;
+use gpui_kit::actions;
+use gpui_kit::assets::IconName;
+use gpui_kit::base::Selectable;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::input::{Input, InputContentType, InputEvent, InputState};
+use gpui_kit::component::list::ListItem;
+use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
+use gpui_kit::component::{Icon, Sizable, StyledExt, Theme, ThemeMode, TitleBar};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+const YELLOW: gpui_kit::Hsla = gpui_kit::Hsla {
+    h: 0.145,
+    s: 1.0,
+    l: 0.52,
+    a: 1.0,
+};
+const BLACK: gpui_kit::Hsla = gpui_kit::Hsla {
+    h: 0.0,
+    s: 0.0,
+    l: 0.015,
+    a: 1.0,
+};
+const PANEL: gpui_kit::Hsla = gpui_kit::Hsla {
+    h: 0.0,
+    s: 0.0,
+    l: 0.065,
+    a: 1.0,
+};
+const PANEL2: gpui_kit::Hsla = gpui_kit::Hsla {
+    h: 0.0,
+    s: 0.0,
+    l: 0.11,
+    a: 1.0,
+};
+const BORDER: gpui_kit::Hsla = gpui_kit::Hsla {
+    h: 0.0,
+    s: 0.0,
+    l: 1.0,
+    a: 0.09,
+};
+const FG: gpui_kit::Hsla = gpui_kit::Hsla {
+    h: 0.0,
+    s: 0.0,
+    l: 0.96,
+    a: 1.0,
+};
+const MUTED: gpui_kit::Hsla = gpui_kit::Hsla {
+    h: 0.0,
+    s: 0.0,
+    l: 0.65,
+    a: 1.0,
+};
+const DIM: gpui_kit::Hsla = gpui_kit::Hsla {
+    h: 0.0,
+    s: 0.0,
+    l: 0.42,
+    a: 1.0,
+};
+
+actions!(
+    yandexfast,
+    [
+        TogglePlayback,
+        NextTrackAction,
+        PreviousTrackAction,
+        SeekForwardAction,
+        SeekBackwardAction,
+        VolumeUpAction,
+        VolumeDownAction,
+        LikeCurrentAction,
+        DownloadCurrentAction,
+        FocusSearchAction,
+        ShowQueueAction,
+        CloseOverlayAction,
+        QuitApplicationAction,
+        HideApplicationAction,
+        HideOthersAction,
+        MinimizeWindowAction,
+        ZoomWindowAction,
+        ToggleFullScreenWindowAction,
+        CloseWindowAction,
+    ]
+);
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Page {
+    Home,
+    Search,
+    Library,
+    Wave,
+    Chart,
+    Downloads,
+    Settings,
+    AlbumDetail,
+    ArtistDetail,
+    PlaylistDetail,
+    Queue,
+    Lyrics,
+    NowPlaying,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LibraryTab {
+    Tracks,
+    Playlists,
+    Albums,
+    Artists,
+}
+
+#[derive(Clone, Debug)]
+enum CardAction {
+    Album(String),
+    Artist(Artist),
+    Playlist(Playlist),
+}
+
+#[derive(Clone, Debug)]
+enum DetailData {
+    Album {
+        album: Album,
+        tracks: Vec<Track>,
+    },
+    Artist {
+        artist: Artist,
+        tracks: Vec<Track>,
+        albums: Vec<Album>,
+    },
+    Playlist {
+        playlist: Playlist,
+        tracks: Vec<Track>,
+    },
+}
+
+#[derive(Clone)]
+struct NavEntry {
+    page: Page,
+    detail: Option<DetailData>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RepeatMode {
+    Off,
+    All,
+    One,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct AppSettings {
+    lossless: bool,
+    volume: f32,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            lossless: false,
+            volume: 0.82,
+        }
+    }
+}
+
+fn settings_path() -> PathBuf {
+    config_dir().join("settings.json")
+}
+
+fn load_settings() -> AppSettings {
+    fs::read_to_string(settings_path())
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+fn save_settings(settings: AppSettings) {
+    let _ = fs::create_dir_all(config_dir());
+    if let Ok(text) = serde_json::to_string_pretty(&settings) {
+        let _ = fs::write(settings_path(), text);
+    }
+}
+
+pub struct YandexFast {
+    root_focus: FocusHandle,
+    token_input: Entity<InputState>,
+    search_input: Entity<InputState>,
+    playlist_input: Entity<InputState>,
+    volume_slider: Entity<SliderState>,
+    seek_slider: Entity<SliderState>,
+    token: String,
+    account: Option<Account>,
+    page: Page,
+    return_page: Page,
+    nav_history: Vec<NavEntry>,
+    library_tab: LibraryTab,
+    query: String,
+    search_generation: u64,
+    connecting: bool,
+    home_loading: bool,
+    library_loading: bool,
+    search_loading: bool,
+    detail_loading: bool,
+    wave_loading: bool,
+    home: Option<HomeData>,
+    library: Option<LibraryData>,
+    search_results: Option<SearchResults>,
+    detail: Option<DetailData>,
+    wave_tracks: Vec<Track>,
+    wave_session_id: Option<String>,
+    wave_batch_by_track: HashMap<String, String>,
+    wave_radio_started: bool,
+    wave_refill_loading: bool,
+    queue: Vec<Track>,
+    queue_is_wave: bool,
+    queue_index: Option<usize>,
+    current_track: Option<Track>,
+    generation: u64,
+    position: f64,
+    duration: f64,
+    paused: bool,
+    player_empty: bool,
+    audio_loading: bool,
+    audio_prefetch_keys: HashSet<String>,
+    volume: f32,
+    lossless: bool,
+    shuffle: bool,
+    repeat: RepeatMode,
+    liked_ids: HashSet<String>,
+    player: PlayerHandle,
+    status: String,
+    error: Option<String>,
+    error_at: Option<Instant>,
+    notice: Option<String>,
+    notice_at: Option<Instant>,
+    seek_dragging: bool,
+    device_code: Option<DeviceCodeUi>,
+    downloads: Vec<String>,
+    lyrics: Option<Vec<LyricLine>>,
+    lyrics_loading: bool,
+    _subscriptions: Vec<Subscription>,
+}
+
+#[derive(Clone, Debug)]
+struct DeviceCodeUi {
+    user_code: String,
+    verification_url: String,
+}
+
+fn fmt_duration(ms: u64) -> String {
+    let secs = ms / 1000;
+    format!("{}:{:02}", secs / 60, secs % 60)
+}
+
+fn fmt_secs(secs: f64) -> String {
+    let secs = secs.max(0.0) as u64;
+    format!("{}:{:02}", secs / 60, secs % 60)
+}
+
+fn section_title(title: impl Into<SharedString>) -> Div {
+    div()
+        .text_xl()
+        .font_semibold()
+        .text_color(FG)
+        .child(title.into())
+}
+
+fn muted(text: impl Into<SharedString>) -> Div {
+    div().text_sm().text_color(MUTED).child(text.into())
+}
+
+fn app_background() -> Background {
+    linear_gradient(
+        145.,
+        linear_color_stop(YELLOW.opacity(0.075), 0.),
+        linear_color_stop(BLACK, 0.48),
+    )
+}
+
+fn panel_background() -> Background {
+    linear_gradient(
+        150.,
+        linear_color_stop(PANEL2.opacity(0.92), 0.),
+        linear_color_stop(PANEL.opacity(0.92), 1.),
+    )
+}
+
+fn visualizer(id: &'static str, paused: bool) -> AnyElement {
+    let frame = div().h_flex().h(px(22.)).items_end().gap(px(3.));
+    if paused {
+        let bars: Vec<Div> = (0..7)
+            .map(|index| {
+                div()
+                    .w(px(3.))
+                    .h(px(4.0 + index as f32 % 2.0))
+                    .rounded_full()
+                    .bg(DIM)
+            })
+            .collect();
+        return frame.children(bars).into_any_element();
+    }
+
+    frame
+        .with_animation(
+            id,
+            Animation::new(Duration::from_millis(1150))
+                .repeat_synced()
+                .with_max_fps(20.),
+            move |this, delta| {
+                let phase = delta * std::f32::consts::TAU;
+                let bars: Vec<Div> = (0..7)
+                    .map(|index| {
+                        let offset = index as f32 * 0.73;
+                        let primary =
+                            ((phase * (1.0 + index as f32 * 0.06)) + offset).sin() * 0.5 + 0.5;
+                        let shimmer = ((phase * 2.0) + index as f32 * 0.39).cos() * 0.5 + 0.5;
+                        let height = 5.0 + primary * 13.0 + shimmer * 4.0;
+                        div()
+                            .w(px(3.))
+                            .h(px(height))
+                            .rounded_full()
+                            .bg(YELLOW.opacity(0.68 + primary * 0.32))
+                    })
+                    .collect();
+                this.children(bars)
+            },
+        )
+        .into_any_element()
+}
+
+fn wave_spectrum(active: bool) -> AnyElement {
+    let frame = div().h_flex().h(px(150.)).items_end().gap(px(4.)).px_2();
+    if !active {
+        let bars: Vec<Div> = (0..34)
+            .map(|index| {
+                let center = 1.0 - ((index as f32 - 16.5).abs() / 18.0);
+                let wave = ((index as f32) * 0.61).sin() * 0.5 + 0.5;
+                let height = 18.0 + center * (24.0 + wave * 42.0);
+                div()
+                    .w(px(5.))
+                    .h(px(height))
+                    .rounded_full()
+                    .bg(YELLOW.opacity(0.16 + center * 0.22 + wave * 0.08))
+            })
+            .collect();
+        return frame.children(bars).into_any_element();
+    }
+
+    frame
+        .with_animation(
+            "wave-hero-spectrum",
+            Animation::new(Duration::from_millis(1900))
+                .repeat_synced()
+                .with_max_fps(20.),
+            move |this, delta| {
+                let phase = delta * std::f32::consts::TAU;
+                let bars: Vec<Div> = (0..34)
+                    .map(|index| {
+                        let center = 1.0 - ((index as f32 - 16.5).abs() / 18.0);
+                        let offset = index as f32 * 0.51;
+                        let wave =
+                            ((phase * (1.0 + index as f32 * 0.025)) + offset).sin() * 0.5 + 0.5;
+                        let counter = ((phase * 1.7) - index as f32 * 0.34).cos() * 0.5 + 0.5;
+                        let height = 16.0 + center * (22.0 + wave * 82.0 + counter * 28.0);
+                        div()
+                            .w(px(5.))
+                            .h(px(height))
+                            .rounded_full()
+                            .bg(YELLOW.opacity(0.42 + center * 0.4 + wave * 0.18))
+                    })
+                    .collect();
+                this.children(bars)
+            },
+        )
+        .into_any_element()
+}
+
+fn cover(url: String, size: f32, rounded: bool) -> Div {
+    let radius = if rounded { size / 2.0 } else { 12.0 };
+    div()
+        .w(px(size))
+        .h(px(size))
+        .flex_shrink_0()
+        .rounded(px(radius))
+        .overflow_hidden()
+        .bg(PANEL2)
+        .flex()
+        .items_center()
+        .justify_center()
+        .when(url.is_empty(), |this| {
+            this.child(Icon::new(IconName::Music).text_color(DIM))
+        })
+        .when(!url.is_empty(), |this| {
+            let path = cover_cache_path(&url);
+            let image = if path.exists() { img(path) } else { img(url) };
+            this.child(image.object_fit(ObjectFit::Cover).w_full().h_full())
+        })
+}
+
+fn cover_cache_path(url: &str) -> PathBuf {
+    use sha2::Digest;
+    let digest = sha2::Sha256::digest(url.as_bytes());
+    cache_dir().join("covers").join(format!("{:x}.img", digest))
+}
+
+fn prefetch_cover_urls(urls: Vec<String>) {
+    {
+        let client = reqwest::blocking::Client::builder()
+            .user_agent("YandexFast/0.1")
+            .timeout(Duration::from_secs(15))
+            .build();
+        let Ok(client) = client else {
+            return;
+        };
+        let dir = cache_dir().join("covers");
+        let _ = fs::create_dir_all(&dir);
+        let mut handles = Vec::new();
+        for url in urls.into_iter().collect::<HashSet<_>>() {
+            if url.is_empty() {
+                continue;
+            }
+            let path = cover_cache_path(&url);
+            if path.exists() {
+                continue;
+            }
+            let client = client.clone();
+            handles.push(std::thread::spawn(move || {
+                if let Ok(mut response) = client.get(&url).send() {
+                    if response.status().is_success() {
+                        let mut bytes = Vec::new();
+                        if std::io::Read::read_to_end(&mut response, &mut bytes).is_ok()
+                            && bytes.len() > 100
+                        {
+                            let tmp = path.with_extension("tmp");
+                            if fs::write(&tmp, bytes).is_ok() {
+                                let _ = fs::rename(tmp, path);
+                            }
+                        }
+                    }
+                }
+            }));
+        }
+        for handle in handles {
+            let _ = handle.join();
+        }
+    }
+}
+
+fn cover_urls_for_tracks(tracks: &[Track]) -> Vec<String> {
+    tracks.iter().map(|t| t.cover_url("100x100")).collect()
+}
+
+fn prepare_audio(token: String, track: Track, lossless: bool) -> Result<(Vec<u8>, StreamInfo)> {
+    let client = YandexClient::new(token);
+    let info = client.stream_info(&track.id, lossless)?;
+    let ext = match info.codec.as_str() {
+        "flac-mp4" | "aac-mp4" | "he-aac-mp4" => "m4a",
+        "flac" => "flac",
+        "aac" | "he-aac" => "aac",
+        _ => "mp3",
+    };
+    let dir = cache_dir().join("audio");
+    fs::create_dir_all(&dir)?;
+    let path = dir.join(format!("{}-{}.{}", track.id, info.quality, ext));
+    if path.exists()
+        && fs::metadata(&path)
+            .map(|m| m.len() > 100_000)
+            .unwrap_or(false)
+    {
+        return Ok((fs::read(path)?, info));
+    }
+    let bytes = client.download_bytes(&info.url)?;
+    if bytes.len() > 1000 {
+        let _ = fs::write(path, &bytes);
+    }
+    Ok((bytes, info))
+}
+
+fn tag_downloaded_file(path: &std::path::Path, track: &Track, client: &YandexClient) -> Result<()> {
+    use lofty::config::WriteOptions;
+    use lofty::file::{AudioFile, TaggedFileExt};
+    use lofty::picture::{MimeType, Picture, PictureType};
+    use lofty::tag::{Accessor, ItemKey, Tag};
+
+    let mut tagged_file = lofty::read_from_path(path)?;
+    let tag_type = tagged_file.primary_tag_type();
+    let mut tag = Tag::new(tag_type);
+    tag.set_title(track.title.clone());
+    tag.set_artist(track.artist_line());
+    if !track.album_title.is_empty() {
+        tag.set_album(track.album_title.clone());
+    }
+
+    let cover_url = track.cover_url("1000x1000");
+    if !cover_url.is_empty() {
+        if let Ok(bytes) = client.download_bytes(&cover_url) {
+            let mime = if bytes.starts_with(b"\x89PNG") {
+                MimeType::Png
+            } else {
+                MimeType::Jpeg
+            };
+            tag.push_picture(
+                Picture::unchecked(bytes)
+                    .pic_type(PictureType::CoverFront)
+                    .mime_type(mime)
+                    .description("Cover")
+                    .build(),
+            );
+        }
+    }
+    if let Ok(lyrics) = client.lyrics(&track.id) {
+        tag.insert_text(ItemKey::UnsyncLyrics, lyrics);
+    }
+    tagged_file.insert_tag(tag);
+    tagged_file.save_to_path(path, WriteOptions::default())?;
+    Ok(())
+}
+
+fn download_track_file(token: String, track: Track) -> Result<String> {
+    let client = YandexClient::new(token);
+    let info = client.stream_info(&track.id, true)?;
+    let bytes = client.download_bytes(&info.url)?;
+    let ext = match info.codec.as_str() {
+        "flac-mp4" | "aac-mp4" | "he-aac-mp4" => "m4a",
+        "flac" => "flac",
+        "aac" | "he-aac" => "aac",
+        _ => "mp3",
+    };
+    let dir = downloads_dir();
+    fs::create_dir_all(&dir)?;
+    let clean = |s: &str| {
+        s.chars()
+            .map(|c| if "/\\:*?\"<>|".contains(c) { ' ' } else { c })
+            .collect::<String>()
+    };
+    let name = format!(
+        "{} - {}.{}",
+        clean(&track.artist_line()),
+        clean(&track.title),
+        ext
+    );
+    let path = dir.join(&name);
+    fs::write(&path, bytes)?;
+    let _ = tag_downloaded_file(&path, &track, &client);
+    Ok(path.display().to_string())
+}
+
+impl YandexFast {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        window.set_window_title("YandexFast");
+        Theme::change(ThemeMode::Dark, Some(window), cx);
+        Theme::update(cx, |theme| {
+            theme.primary = YELLOW;
+            theme.primary_hover = YELLOW.opacity(0.86);
+            theme.primary_active = YELLOW.opacity(0.72);
+            theme.primary_foreground = BLACK;
+            theme.button_primary = YELLOW;
+            theme.button_primary_hover = YELLOW.opacity(0.86);
+            theme.button_primary_active = YELLOW.opacity(0.72);
+            theme.button_primary_foreground = BLACK;
+            theme.accent = YELLOW.opacity(0.18);
+            theme.accent_foreground = YELLOW;
+            theme.link = YELLOW;
+            theme.caret = YELLOW;
+            theme.ring = YELLOW.opacity(0.55);
+            theme.selection = YELLOW.opacity(0.28);
+            theme.progress_bar = YELLOW;
+            theme.list_hover = PANEL2.opacity(0.46);
+            theme.radius = px(12.);
+            theme.radius_lg = px(20.);
+            theme.window_radius = px(18.);
+        });
+        let root_focus = cx.focus_handle().tab_stop(true);
+        root_focus.focus(window, cx);
+        let settings = load_settings();
+        let token_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("OAuth-токен Яндекс Музыки")
+                .masked(true)
+        });
+        let search_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("Треки, альбомы, артисты, плейлисты")
+        });
+        let playlist_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Название нового плейлиста"));
+        let volume_slider = cx.new(|_| {
+            SliderState::new()
+                .min(0.)
+                .max(100.)
+                .default_value(settings.volume * 100.)
+        });
+        let seek_slider = cx.new(|_| {
+            SliderState::new()
+                .min(0.)
+                .max(1000.)
+                .step(1.)
+                .default_value(0.)
+        });
+
+        let mut subscriptions = Vec::new();
+        subscriptions.push(cx.subscribe_in(
+            &search_input,
+            window,
+            |this, state, event: &InputEvent, _, cx| match event {
+                InputEvent::Change => {
+                    this.query = state.read(cx).value().to_string();
+                    this.search_generation = this.search_generation.wrapping_add(1);
+                    let generation = this.search_generation;
+                    if this.query.trim().chars().count() < 2 {
+                        this.search_loading = false;
+                        if this.query.trim().is_empty() {
+                            this.search_results = None;
+                        }
+                    } else {
+                        cx.spawn(async move |this, cx| {
+                            cx.background_executor()
+                                .timer(Duration::from_millis(550))
+                                .await;
+                            this.update(cx, |this, cx| {
+                                if this.search_generation == generation
+                                    && this.query.trim().chars().count() >= 2
+                                {
+                                    this.perform_search(cx);
+                                }
+                            })
+                            .ok();
+                        })
+                        .detach();
+                    }
+                    cx.notify();
+                }
+                InputEvent::PressEnter { .. } => this.perform_search(cx),
+                _ => {}
+            },
+        ));
+        subscriptions.push(
+            cx.subscribe(
+                &volume_slider,
+                |this, _, event: &SliderEvent, cx| match event {
+                    SliderEvent::Change(value) | SliderEvent::Release(value) => {
+                        this.volume = value.start() / 100.0;
+                        this.player.volume(this.volume);
+                        save_settings(AppSettings {
+                            lossless: this.lossless,
+                            volume: this.volume,
+                        });
+                        cx.notify();
+                    }
+                },
+            ),
+        );
+        subscriptions.push(cx.subscribe(
+            &seek_slider,
+            |this, _, event: &SliderEvent, cx| match event {
+                SliderEvent::Change(_) => {
+                    this.seek_dragging = true;
+                    cx.notify();
+                }
+                SliderEvent::Release(value) => {
+                    this.seek_dragging = false;
+                    if this.duration > 0.0 {
+                        this.player
+                            .seek((value.start() as f64 / 1000.0) * this.duration);
+                    }
+                    cx.notify();
+                }
+            },
+        ));
+
+        let mut app = Self {
+            root_focus,
+            token_input,
+            search_input,
+            playlist_input,
+            volume_slider,
+            seek_slider,
+            token: String::new(),
+            account: None,
+            page: Page::Home,
+            return_page: Page::Home,
+            nav_history: Vec::new(),
+            library_tab: LibraryTab::Tracks,
+            query: String::new(),
+            search_generation: 0,
+            connecting: false,
+            home_loading: false,
+            library_loading: false,
+            search_loading: false,
+            detail_loading: false,
+            wave_loading: false,
+            home: None,
+            library: None,
+            search_results: None,
+            detail: None,
+            wave_tracks: Vec::new(),
+            wave_session_id: None,
+            wave_batch_by_track: HashMap::new(),
+            wave_radio_started: false,
+            wave_refill_loading: false,
+            queue: Vec::new(),
+            queue_is_wave: false,
+            queue_index: None,
+            current_track: None,
+            generation: 0,
+            position: 0.0,
+            duration: 0.0,
+            paused: false,
+            player_empty: true,
+            audio_loading: false,
+            audio_prefetch_keys: HashSet::new(),
+            volume: settings.volume,
+            lossless: settings.lossless,
+            shuffle: false,
+            repeat: RepeatMode::Off,
+            liked_ids: HashSet::new(),
+            player: PlayerHandle::new(),
+            status: "Готов".into(),
+            error: None,
+            error_at: None,
+            notice: None,
+            notice_at: None,
+            seek_dragging: false,
+            device_code: None,
+            downloads: Vec::new(),
+            lyrics: None,
+            lyrics_loading: false,
+            _subscriptions: subscriptions,
+        };
+        app.player.volume(app.volume);
+        app.scan_downloads();
+        app.start_clock(cx);
+        if let Some(token) = load_token() {
+            app.connect_token(token, false, cx);
+        }
+        app
+    }
+
+    fn start_clock(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor()
+                .timer(Duration::from_millis(250))
+                .await;
+            if this.update(cx, |this, cx| this.tick(cx)).is_err() {
+                break;
+            }
+        })
+        .detach();
+    }
+
+    fn show_error(&mut self, error: String) {
+        self.error = Some(humanize_error(error));
+        self.error_at = Some(Instant::now());
+    }
+
+    fn show_notice(&mut self, notice: String) {
+        self.notice = Some(notice);
+        self.notice_at = Some(Instant::now());
+    }
+
+    fn tick(&mut self, cx: &mut Context<Self>) {
+        let mut dirty = false;
+        if self
+            .error_at
+            .is_some_and(|at| at.elapsed() > Duration::from_secs(8))
+        {
+            self.error = None;
+            self.error_at = None;
+            dirty = true;
+        }
+        if self
+            .notice_at
+            .is_some_and(|at| at.elapsed() > Duration::from_secs(5))
+        {
+            self.notice = None;
+            self.notice_at = None;
+            dirty = true;
+        }
+        let events = self.player.drain_events();
+        let mut advance = false;
+        for event in events {
+            match event {
+                PlayerEvent::Position {
+                    generation,
+                    position,
+                    paused,
+                    empty,
+                } => {
+                    if generation == self.generation
+                        && ((self.position - position).abs() > 0.001
+                            || self.paused != paused
+                            || self.player_empty != empty)
+                    {
+                        self.position = position;
+                        self.paused = paused;
+                        self.player_empty = empty;
+                        dirty = true;
+                    }
+                }
+                PlayerEvent::Ended { generation } => {
+                    if generation == self.generation {
+                        if let Some(track) = self.current_track.clone() {
+                            self.send_wave_feedback(
+                                "trackFinished",
+                                Some(track),
+                                Some(self.duration),
+                                Some(self.duration),
+                            );
+                        }
+                        advance = true;
+                    }
+                }
+                PlayerEvent::Error(err) => {
+                    self.show_error(err);
+                    dirty = true;
+                }
+            }
+        }
+        if advance {
+            self.next_track(false, cx);
+            dirty = true;
+        }
+        if dirty {
+            cx.notify();
+        }
+    }
+
+    fn connect_input(&mut self, cx: &mut Context<Self>) {
+        let token = self.token_input.read(cx).value().trim().to_string();
+        if token.is_empty() {
+            self.show_error("Вставьте OAuth-токен или используйте вход через устройство".into());
+            cx.notify();
+            return;
+        }
+        self.connect_token(token, true, cx);
+    }
+
+    fn connect_token(&mut self, token: String, persist: bool, cx: &mut Context<Self>) {
+        self.connecting = true;
+        self.error = None;
+        self.status = "Проверяю токен…".into();
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let outcome = cx
+                .background_spawn(async move {
+                    let client = YandexClient::new(token.clone());
+                    client.account().map(|account| (token, account))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.connecting = false;
+                match outcome {
+                    Ok((token, account)) => {
+                        if persist {
+                            let _ = save_token(&token);
+                        }
+                        this.token = token;
+                        this.account = Some(account);
+                        this.status = "Подключено".into();
+                        this.page = Page::Home;
+                        this.load_home(cx);
+                        this.load_library(cx);
+                    }
+                    Err(err) => {
+                        this.show_error(format!("Не удалось войти: {err:#}"));
+                        this.status = "Нужен вход".into();
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn start_device_login(&mut self, cx: &mut Context<Self>) {
+        self.error = None;
+        self.status = "Запрашиваю код устройства…".into();
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let code_result = cx
+                .background_spawn(async move { request_device_code() })
+                .await;
+            let Ok(code) = code_result else {
+                this.update(cx, |this, cx| {
+                    this.show_error(format!(
+                        "Device Flow не стартовал: {}",
+                        code_result.err().unwrap()
+                    ));
+                    cx.notify();
+                })
+                .ok();
+                return;
+            };
+            let device_code = code.device_code.clone();
+            let interval = code.interval.max(3);
+            let ui = DeviceCodeUi {
+                user_code: code.user_code.clone(),
+                verification_url: code.verification_url.clone(),
+            };
+            this.update(cx, |this, cx| {
+                this.device_code = Some(ui);
+                this.status = format!("Введите код {}", code.user_code);
+                cx.notify();
+            })
+            .ok();
+            let _ = open::that(&code.verification_url);
+
+            for _ in 0..100 {
+                cx.background_executor()
+                    .timer(Duration::from_secs(interval))
+                    .await;
+                let dc = device_code.clone();
+                let polled = cx
+                    .background_spawn(async move { poll_device_token(&dc) })
+                    .await;
+                match polled {
+                    Ok(Some(token)) => {
+                        this.update(cx, |this, cx| {
+                            this.device_code = None;
+                            this.connect_token(token, true, cx);
+                        })
+                        .ok();
+                        return;
+                    }
+                    Ok(None) => {}
+                    Err(err) => {
+                        this.update(cx, |this, cx| {
+                            this.show_error(format!("OAuth: {err:#}"));
+                            cx.notify();
+                        })
+                        .ok();
+                        return;
+                    }
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn load_home(&mut self, cx: &mut Context<Self>) {
+        if self.token.is_empty() || self.home_loading {
+            return;
+        }
+        self.home_loading = true;
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { YandexClient::new(token).home() })
+                .await;
+            this.update(cx, |this, cx| {
+                this.home_loading = false;
+                match result {
+                    Ok(home) => {
+                        let mut urls: Vec<String> = home
+                            .personal_playlists
+                            .iter()
+                            .map(|p| p.cover_url("400x400"))
+                            .collect();
+                        urls.extend(home.new_playlists.iter().map(|p| p.cover_url("400x400")));
+                        urls.extend(
+                            home.new_albums
+                                .iter()
+                                .map(|a| crate::api::cover_url(&a.cover_uri, "400x400")),
+                        );
+                        urls.extend(cover_urls_for_tracks(&home.chart));
+                        this.prefetch_covers(urls, cx);
+                        this.home = Some(home);
+                    }
+                    Err(err) => this.show_error(format!("Главная: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn load_library(&mut self, cx: &mut Context<Self>) {
+        if self.token.is_empty() || self.library_loading {
+            return;
+        }
+        let Some(account) = self.account.clone() else {
+            return;
+        };
+        self.library_loading = true;
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { YandexClient::new(token).library(account.uid) })
+                .await;
+            this.update(cx, |this, cx| {
+                this.library_loading = false;
+                match result {
+                    Ok(library) => {
+                        let mut urls: Vec<String> = cover_urls_for_tracks(&library.liked_tracks);
+                        urls.extend(
+                            library
+                                .albums
+                                .iter()
+                                .map(|a| crate::api::cover_url(&a.cover_uri, "400x400")),
+                        );
+                        urls.extend(
+                            library
+                                .artists
+                                .iter()
+                                .map(|a| crate::api::cover_url(&a.cover_uri, "400x400")),
+                        );
+                        urls.extend(library.playlists.iter().map(|p| p.cover_url("400x400")));
+                        this.prefetch_covers(urls, cx);
+                        this.liked_ids =
+                            library.liked_tracks.iter().map(|t| t.id.clone()).collect();
+                        this.library = Some(library);
+                    }
+                    Err(err) => this.show_error(format!("Моя музыка: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn create_playlist(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let title = self.playlist_input.read(cx).value().trim().to_string();
+        let Some(account) = self.account.clone() else {
+            return;
+        };
+        if title.is_empty() {
+            self.show_error("Введите название плейлиста".into());
+            return;
+        }
+        self.error = None;
+        self.playlist_input
+            .update(cx, |input, cx| input.clean(window, cx));
+        cx.notify();
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    YandexClient::new(token).create_playlist(account.uid, &title)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(playlist) => {
+                        if let Some(library) = &mut this.library {
+                            library.playlists.insert(0, playlist);
+                        }
+                        this.show_notice("Плейлист создан".into());
+                    }
+                    Err(err) => this.show_error(format!("Плейлист: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn like_object(
+        &mut self,
+        object_type: &'static str,
+        object_id: String,
+        owner_uid: u64,
+        kind: u64,
+        like: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(account) = self.account.clone() else {
+            return;
+        };
+        self.error = None;
+        cx.notify();
+        let token = self.token.clone();
+        let request_object_id = object_id.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    let client = YandexClient::new(token);
+                    match object_type {
+                        "album" => client.like_album(account.uid, &request_object_id, like),
+                        "artist" => client.like_artist(account.uid, &request_object_id, like),
+                        _ => client.like_playlist(account.uid, owner_uid, kind, like),
+                    }
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(()) => {
+                        if let Some(library) = &mut this.library {
+                            match object_type {
+                                "album" => {
+                                    if like {
+                                        if let Some(DetailData::Album { album, .. }) = &this.detail
+                                        {
+                                            if !library
+                                                .albums
+                                                .iter()
+                                                .any(|item| item.id == album.id)
+                                            {
+                                                library.albums.insert(0, album.clone());
+                                            }
+                                        }
+                                    } else {
+                                        library.albums.retain(|item| item.id != object_id);
+                                    }
+                                }
+                                "artist" => {
+                                    if like {
+                                        if let Some(DetailData::Artist { artist, .. }) =
+                                            &this.detail
+                                        {
+                                            if !library
+                                                .artists
+                                                .iter()
+                                                .any(|item| item.id == artist.id)
+                                            {
+                                                library.artists.insert(0, artist.clone());
+                                            }
+                                        }
+                                    } else {
+                                        library.artists.retain(|item| item.id != object_id);
+                                    }
+                                }
+                                _ => {
+                                    if like {
+                                        if let Some(DetailData::Playlist { playlist, .. }) =
+                                            &this.detail
+                                        {
+                                            if !library
+                                                .playlists
+                                                .iter()
+                                                .any(|item| item.kind == playlist.kind)
+                                            {
+                                                library.playlists.insert(0, playlist.clone());
+                                            }
+                                        }
+                                    } else {
+                                        library.playlists.retain(|item| item.kind != kind);
+                                    }
+                                }
+                            }
+                        }
+                        this.show_notice(if like {
+                            "Добавлено в избранное".into()
+                        } else {
+                            "Убрано из избранного".into()
+                        });
+                        this.load_library(cx);
+                    }
+                    Err(err) => this.show_error(format!("Избранное: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn add_current_to_playlist(&mut self, playlist: crate::api::Playlist, cx: &mut Context<Self>) {
+        let Some(account) = self.account.clone() else {
+            return;
+        };
+        let Some(track) = self.current_track.clone() else {
+            self.show_error("Сначала запустите трек".into());
+            return;
+        };
+        self.error = None;
+        cx.notify();
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let moved_track = track.clone();
+            let result = cx
+                .background_spawn(async move {
+                    YandexClient::new(token).playlist_add_track(
+                        account.uid,
+                        playlist.kind,
+                        playlist.revision,
+                        &moved_track,
+                    )
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(()) => {
+                        if let Some(DetailData::Playlist { playlist, tracks }) = &mut this.detail {
+                            tracks.insert(0, track.clone());
+                            playlist.revision += 1;
+                            playlist.track_count = tracks.len() as u32;
+                        }
+                        this.show_notice(format!("«{}» добавлен в плейлист", track.title));
+                    }
+                    Err(err) => this.show_error(format!("Добавление в плейлист: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn remove_playlist_track(
+        &mut self,
+        playlist: crate::api::Playlist,
+        position: usize,
+        track: Track,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(account) = self.account.clone() else {
+            return;
+        };
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let moved_track = track.clone();
+            let result = cx
+                .background_spawn(async move {
+                    YandexClient::new(token).playlist_remove_track(
+                        account.uid,
+                        playlist.kind,
+                        playlist.revision,
+                        position,
+                        &moved_track,
+                    )
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(()) => {
+                        if let Some(DetailData::Playlist { playlist, tracks }) = &mut this.detail {
+                            if tracks.get(position).is_some_and(|item| item.id == track.id) {
+                                tracks.remove(position);
+                                playlist.revision += 1;
+                                playlist.track_count = tracks.len() as u32;
+                            }
+                        }
+                        if let Some(library) = &mut this.library {
+                            if let Some(item) = library
+                                .playlists
+                                .iter_mut()
+                                .find(|item| item.kind == playlist.kind)
+                            {
+                                item.track_count = item.track_count.saturating_sub(1);
+                            }
+                        }
+                        this.show_notice(format!("«{}» убран из плейлиста", track.title));
+                    }
+                    Err(err) => this.show_error(format!("Удаление из плейлиста: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn delete_playlist(&mut self, kind: u64, cx: &mut Context<Self>) {
+        let Some(account) = self.account.clone() else {
+            return;
+        };
+        self.error = None;
+        cx.notify();
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    YandexClient::new(token).delete_playlist(account.uid, kind)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(()) => {
+                        if let Some(library) = &mut this.library {
+                            library.playlists.retain(|p| p.kind != kind);
+                        }
+                        this.detail = None;
+                        this.page = Page::Library;
+                        this.show_notice("Плейлист удалён".into());
+                    }
+                    Err(err) => this.show_error(format!("Удаление плейлиста: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn perform_search(&mut self, cx: &mut Context<Self>) {
+        let query = self.query.trim().to_string();
+        if query.is_empty() || self.token.is_empty() {
+            return;
+        }
+        self.page = Page::Search;
+        self.search_loading = true;
+        self.error = None;
+        let request_query_generation = self.search_generation;
+        cx.notify();
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { YandexClient::new(token).search(&query) })
+                .await;
+            this.update(cx, |this, cx| {
+                if this.search_generation != request_query_generation {
+                    return;
+                }
+                this.search_loading = false;
+                match result {
+                    Ok(results) => {
+                        let mut urls: Vec<String> = cover_urls_for_tracks(&results.tracks);
+                        urls.extend(
+                            results
+                                .albums
+                                .iter()
+                                .map(|a| crate::api::cover_url(&a.cover_uri, "400x400")),
+                        );
+                        urls.extend(
+                            results
+                                .artists
+                                .iter()
+                                .map(|a| crate::api::cover_url(&a.cover_uri, "400x400")),
+                        );
+                        urls.extend(results.playlists.iter().map(|p| p.cover_url("400x400")));
+                        this.prefetch_covers(urls, cx);
+                        this.search_results = Some(results);
+                    }
+                    Err(err) => this.show_error(format!("Поиск: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn push_detail_page(&mut self, page: Page) {
+        if self.page != page {
+            self.nav_history.push(NavEntry {
+                page: self.page,
+                detail: self.detail.clone(),
+            });
+            self.page = page;
+        }
+    }
+
+    fn go_back(&mut self, cx: &mut Context<Self>) {
+        if let Some(entry) = self.nav_history.pop() {
+            self.page = entry.page;
+            self.detail = entry.detail;
+            cx.notify();
+        }
+    }
+
+    fn open_album(&mut self, album_id: String, cx: &mut Context<Self>) {
+        self.push_detail_page(Page::AlbumDetail);
+        self.detail = None;
+        self.detail_loading = true;
+        cx.notify();
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { YandexClient::new(token).album_tracks(&album_id) })
+                .await;
+            this.update(cx, |this, cx| {
+                this.detail_loading = false;
+                match result {
+                    Ok((album, tracks)) => {
+                        let mut urls = cover_urls_for_tracks(&tracks);
+                        urls.insert(0, crate::api::cover_url(&album.cover_uri, "400x400"));
+                        this.prefetch_covers(urls, cx);
+                        this.detail = Some(DetailData::Album { album, tracks });
+                    }
+                    Err(err) => this.show_error(format!("Альбом: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn open_artist(&mut self, artist: Artist, cx: &mut Context<Self>) {
+        self.push_detail_page(Page::ArtistDetail);
+        self.detail = None;
+        self.detail_loading = true;
+        cx.notify();
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let artist_id = artist.id.clone();
+            let result = cx
+                .background_spawn(async move {
+                    let client = YandexClient::new(token);
+                    let full_artist = client
+                        .artist_info(&artist_id)
+                        .unwrap_or_else(|_| artist.clone());
+                    let tracks = client.artist_tracks(&artist_id)?;
+                    let albums = client.artist_albums(&artist_id).unwrap_or_default();
+                    Ok::<_, anyhow::Error>((full_artist, tracks, albums))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.detail_loading = false;
+                match result {
+                    Ok((artist, tracks, albums)) => {
+                        let mut urls = cover_urls_for_tracks(&tracks);
+                        urls.extend(
+                            albums
+                                .iter()
+                                .map(|a| crate::api::cover_url(&a.cover_uri, "400x400")),
+                        );
+                        urls.insert(0, crate::api::cover_url(&artist.cover_uri, "400x400"));
+                        this.prefetch_covers(urls, cx);
+                        this.detail = Some(DetailData::Artist {
+                            artist,
+                            tracks,
+                            albums,
+                        });
+                    }
+                    Err(err) => this.show_error(format!("Артист: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn open_playlist(&mut self, playlist: Playlist, cx: &mut Context<Self>) {
+        self.push_detail_page(Page::PlaylistDetail);
+        self.detail = None;
+        self.detail_loading = true;
+        cx.notify();
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    let client = YandexClient::new(token);
+                    match client.playlist_tracks(playlist.uid, playlist.kind) {
+                        Ok((pl, tracks)) if !tracks.is_empty() => Ok((pl, tracks)),
+                        _ if !playlist.generated_type.is_empty() => {
+                            let tracks =
+                                client.generated_playlist_tracks(&playlist.generated_type)?;
+                            Ok((playlist, tracks))
+                        }
+                        other => other,
+                    }
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.detail_loading = false;
+                match result {
+                    Ok((playlist, tracks)) => {
+                        let mut urls = cover_urls_for_tracks(&tracks);
+                        urls.insert(0, playlist.cover_url("400x400"));
+                        this.prefetch_covers(urls, cx);
+                        this.detail = Some(DetailData::Playlist { playlist, tracks });
+                    }
+                    Err(err) => this.show_error(format!("Плейлист: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn load_wave(&mut self, autoplay: bool, cx: &mut Context<Self>) {
+        if self.token.is_empty() {
+            return;
+        }
+        self.wave_loading = true;
+        cx.notify();
+        let token = self.token.clone();
+        let seed = self.current_track.as_ref().map(|t| t.id.clone());
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    YandexClient::new(token).wave_session_new(seed.as_deref())
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.wave_loading = false;
+                match result {
+                    Ok(batch) => {
+                        this.prefetch_covers(cover_urls_for_tracks(&batch.tracks), cx);
+                        this.wave_session_id = if batch.session_id.is_empty() {
+                            None
+                        } else {
+                            Some(batch.session_id)
+                        };
+                        this.wave_batch_by_track = batch
+                            .tracks
+                            .iter()
+                            .map(|track| (track.id.clone(), batch.batch_id.clone()))
+                            .collect();
+                        this.wave_radio_started = false;
+                        this.wave_tracks = batch.tracks;
+                        if autoplay && !this.wave_tracks.is_empty() {
+                            let tracks = this.wave_tracks.clone();
+                            this.play_tracks(tracks, 0, cx);
+                            this.queue_is_wave = true;
+                        }
+                    }
+                    Err(err) => this.show_error(format!("Моя Волна: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn play_tracks(&mut self, tracks: Vec<Track>, index: usize, cx: &mut Context<Self>) {
+        if tracks.is_empty() {
+            return;
+        }
+        self.queue = tracks;
+        self.queue_is_wave = false;
+        self.queue_index = Some(index.min(self.queue.len().saturating_sub(1)));
+        self.play_current(cx);
+    }
+
+    fn play_current(&mut self, cx: &mut Context<Self>) {
+        let Some(index) = self.queue_index else {
+            return;
+        };
+        let Some(track) = self.queue.get(index).cloned() else {
+            return;
+        };
+        self.generation = self.generation.wrapping_add(1);
+        let generation = self.generation;
+        self.current_track = Some(track.clone());
+        self.prefetch_covers(
+            vec![track.cover_url("120x120"), track.cover_url("400x400")],
+            cx,
+        );
+        self.duration = track.duration_ms as f64 / 1000.0;
+        self.position = 0.0;
+        self.audio_loading = true;
+        self.paused = false;
+        self.status = format!("Загружаю {} — {}", track.artist_line(), track.title);
+        cx.notify();
+        self.player.stop();
+        let token = self.token.clone();
+        let lossless = self.lossless;
+        cx.spawn(async move |this, cx| {
+            let prepared = cx
+                .background_spawn(async move { prepare_audio(token, track, lossless) })
+                .await;
+            this.update(cx, |this, cx| {
+                if this.generation == generation {
+                    this.audio_loading = false;
+                    match prepared {
+                        Ok((bytes, info)) => {
+                            this.status = format!("{} · {}", info.quality, info.codec);
+                            if this.queue_is_wave && !this.wave_radio_started {
+                                this.wave_radio_started = true;
+                                this.send_wave_feedback("radioStarted", None, None, None);
+                            }
+                            if let Some(track) = this.current_track.clone() {
+                                this.send_wave_feedback("trackStarted", Some(track), None, None);
+                            }
+                            this.player.load(bytes, generation);
+                            this.prefetch_upcoming_audio(cx);
+                        }
+                        Err(err) => {
+                            this.show_error(format!("Поток: {err:#}"));
+                            this.status = "Ошибка потока".into();
+                        }
+                    }
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+        self.maybe_refill_wave(cx);
+    }
+
+    fn prefetch_upcoming_audio(&mut self, cx: &mut Context<Self>) {
+        if self.token.is_empty() || self.queue.len() < 2 || self.repeat == RepeatMode::One {
+            return;
+        }
+        let Some(current) = self.queue_index else {
+            return;
+        };
+        let next = if current + 1 < self.queue.len() {
+            current + 1
+        } else if self.repeat == RepeatMode::All {
+            0
+        } else {
+            return;
+        };
+        if next == current {
+            return;
+        }
+        let Some(track) = self.queue.get(next).cloned() else {
+            return;
+        };
+        let key = format!("{}:{}", track.id, self.lossless);
+        if !self.audio_prefetch_keys.insert(key.clone()) {
+            return;
+        }
+        let token = self.token.clone();
+        let lossless = self.lossless;
+        cx.spawn(async move |this, cx| {
+            let prepared = cx
+                .background_spawn(async move { prepare_audio(token, track, lossless) })
+                .await;
+            if prepared.is_err() {
+                this.update(cx, |this, _| {
+                    this.audio_prefetch_keys.remove(&key);
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
+    fn send_wave_feedback(
+        &self,
+        event_type: &'static str,
+        track: Option<Track>,
+        total_played_seconds: Option<f64>,
+        track_length_seconds: Option<f64>,
+    ) {
+        if !self.queue_is_wave || self.token.is_empty() {
+            return;
+        }
+        let Some(session_id) = self.wave_session_id.clone() else {
+            return;
+        };
+        let batch_id = track
+            .as_ref()
+            .and_then(|track| self.wave_batch_by_track.get(&track.id).cloned());
+        let token = self.token.clone();
+        std::thread::spawn(move || {
+            let _ = YandexClient::new(token).wave_feedback(
+                &session_id,
+                batch_id.as_deref(),
+                event_type,
+                track.as_ref(),
+                total_played_seconds,
+                track_length_seconds,
+            );
+        });
+    }
+
+    fn maybe_refill_wave(&mut self, cx: &mut Context<Self>) {
+        if !self.queue_is_wave || self.wave_refill_loading || self.token.is_empty() {
+            return;
+        }
+        let Some(index) = self.queue_index else {
+            return;
+        };
+        if index + 2 < self.queue.len() {
+            return;
+        }
+        let Some(session_id) = self.wave_session_id.clone() else {
+            return;
+        };
+        self.wave_refill_loading = true;
+        let token = self.token.clone();
+        let queued_ids: Vec<String> = self.queue.iter().map(|track| track.id.clone()).collect();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    YandexClient::new(token).wave_session_tracks(&session_id, &queued_ids)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.wave_refill_loading = false;
+                if !this.queue_is_wave {
+                    return;
+                }
+                match result {
+                    Ok(batch) => {
+                        let existing: HashSet<String> =
+                            this.queue.iter().map(|track| track.id.clone()).collect();
+                        let batch_id = batch.batch_id.clone();
+                        let fresh: Vec<Track> = batch
+                            .tracks
+                            .into_iter()
+                            .filter(|track| !existing.contains(&track.id))
+                            .collect();
+                        if !fresh.is_empty() {
+                            for track in &fresh {
+                                this.wave_batch_by_track
+                                    .insert(track.id.clone(), batch_id.clone());
+                            }
+                            this.prefetch_covers(cover_urls_for_tracks(&fresh), cx);
+                            this.wave_tracks.extend(fresh.iter().cloned());
+                            this.queue.extend(fresh);
+                        }
+                    }
+                    Err(err) => this.show_error(format!("Моя Волна: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn next_track(&mut self, manual: bool, cx: &mut Context<Self>) {
+        if self.queue.is_empty() {
+            return;
+        }
+        let len = self.queue.len();
+        let current = self.queue_index.unwrap_or(0);
+        if !manual && self.repeat == RepeatMode::One {
+            self.play_current(cx);
+            return;
+        }
+        if manual {
+            if let Some(track) = self.current_track.clone() {
+                self.send_wave_feedback("skip", Some(track), Some(self.position), None);
+            }
+        }
+        let next = if self.shuffle && len > 1 {
+            let mut n = (rand::random::<u32>() as usize) % len;
+            if n == current {
+                n = (n + 1) % len;
+            }
+            n
+        } else if current + 1 < len {
+            current + 1
+        } else if manual || self.repeat == RepeatMode::All {
+            0
+        } else {
+            return;
+        };
+        self.queue_index = Some(next);
+        self.play_current(cx);
+    }
+
+    fn previous_track(&mut self, cx: &mut Context<Self>) {
+        if self.queue.is_empty() {
+            return;
+        }
+        if self.position > 4.0 {
+            self.player.seek(0.0);
+            return;
+        }
+        let current = self.queue_index.unwrap_or(0);
+        let prev = if current == 0 {
+            self.queue.len() - 1
+        } else {
+            current - 1
+        };
+        self.queue_index = Some(prev);
+        self.play_current(cx);
+    }
+
+    fn toggle_play(&mut self) {
+        if self.current_track.is_none() {
+            return;
+        }
+        if self.paused {
+            self.player.resume();
+        } else {
+            self.player.pause();
+        }
+    }
+
+    fn seek_by(&mut self, delta: f64) {
+        if self.duration > 0.0 {
+            self.player
+                .seek((self.position + delta).clamp(0.0, self.duration));
+        }
+    }
+
+    fn volume_by(&mut self, delta: f32, window: &mut Window, cx: &mut Context<Self>) {
+        self.volume = (self.volume + delta).clamp(0.0, 1.0);
+        self.player.volume(self.volume);
+        save_settings(AppSettings {
+            lossless: self.lossless,
+            volume: self.volume,
+        });
+        self.volume_slider.update(cx, |state, cx| {
+            state.set_value(self.volume * 100.0, window, cx)
+        });
+        cx.notify();
+    }
+
+    fn dislike_current(&mut self, cx: &mut Context<Self>) {
+        let Some(account) = self.account.clone() else {
+            return;
+        };
+        let Some(track) = self.current_track.clone() else {
+            return;
+        };
+        self.send_wave_feedback("dislike", Some(track.clone()), Some(self.position), None);
+        let token = self.token.clone();
+        self.status = "Не нравится — переключаю".into();
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    YandexClient::new(token).dislike_track(account.uid, &track.id)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                if let Err(err) = result {
+                    this.show_error(format!("Дизлайк: {err:#}"));
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        self.next_track(true, cx);
+    }
+
+    fn toggle_like_current(&mut self, cx: &mut Context<Self>) {
+        let Some(track) = self.current_track.clone() else {
+            return;
+        };
+        let Some(account) = self.account.clone() else {
+            return;
+        };
+        let liked = self.liked_ids.contains(&track.id);
+        self.send_wave_feedback(
+            if liked { "unlike" } else { "like" },
+            Some(track.clone()),
+            None,
+            None,
+        );
+        if liked {
+            self.liked_ids.remove(&track.id);
+        } else {
+            self.liked_ids.insert(track.id.clone());
+        }
+        cx.notify();
+        let token = self.token.clone();
+        let track_id = track.id.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    YandexClient::new(token).like_track(account.uid, &track_id, !liked)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                if let Err(err) = result {
+                    this.show_error(format!("Лайк: {err:#}"));
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn download_current(&mut self, cx: &mut Context<Self>) {
+        let Some(track) = self.current_track.clone() else {
+            return;
+        };
+        self.status = "Скачиваю lossless…".into();
+        cx.notify();
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { download_track_file(token, track) })
+                .await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(path) => {
+                        this.status = format!("Скачано: {}", path);
+                        this.scan_downloads();
+                    }
+                    Err(err) => this.show_error(format!("Скачивание: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn prefetch_covers(&mut self, urls: Vec<String>, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_spawn(async move { prefetch_cover_urls(urls) })
+                .await;
+            this.update(cx, |_, cx| cx.notify()).ok();
+        })
+        .detach();
+    }
+
+    fn request_lyrics(&mut self, cx: &mut Context<Self>) {
+        let Some(track) = self.current_track.clone() else {
+            return;
+        };
+        self.lyrics = None;
+        self.lyrics_loading = true;
+        cx.notify();
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    let client = YandexClient::new(token);
+                    if let Ok(lrc) = client.synced_lyrics(&track.id) {
+                        let lines = parse_lrc(&lrc);
+                        if !lines.is_empty() {
+                            return Ok::<_, anyhow::Error>(lines);
+                        }
+                    }
+                    client
+                        .lyrics(&track.id)
+                        .map(|text| plain_lyric_lines(&text))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.lyrics_loading = false;
+                match result {
+                    Ok(lines) => this.lyrics = Some(lines),
+                    Err(_) => this.lyrics = Some(Vec::new()),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn close_overlay(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.page, Page::NowPlaying | Page::Lyrics) {
+            self.page = self.return_page;
+            cx.notify();
+        } else if matches!(
+            self.page,
+            Page::AlbumDetail | Page::ArtistDetail | Page::PlaylistDetail
+        ) {
+            self.go_back(cx);
+        }
+    }
+
+    fn open_lyrics(&mut self, cx: &mut Context<Self>) {
+        if self.page != Page::Lyrics && self.page != Page::NowPlaying {
+            self.return_page = self.page;
+        }
+        self.page = Page::Lyrics;
+        self.request_lyrics(cx);
+    }
+
+    fn open_now_playing(&mut self, cx: &mut Context<Self>) {
+        if self.current_track.is_none() {
+            return;
+        }
+        if self.page != Page::Lyrics && self.page != Page::NowPlaying {
+            self.return_page = self.page;
+        }
+        self.page = Page::NowPlaying;
+        if self.lyrics.is_none() && !self.lyrics_loading {
+            self.request_lyrics(cx);
+        } else {
+            cx.notify();
+        }
+    }
+
+    fn play_download(&mut self, name: String, cx: &mut Context<Self>) {
+        let path = downloads_dir().join(&name);
+        let bytes = match fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(err) => {
+                self.show_error(format!("Файл не читается: {err}"));
+                cx.notify();
+                return;
+            }
+        };
+        let mut track = Track {
+            id: format!("local:{name}"),
+            title: path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or(&name)
+                .to_string(),
+            artists: vec!["Локальный файл".into()],
+            artist_ids: Vec::new(),
+            album_id: String::new(),
+            album_title: "Загрузки".into(),
+            duration_ms: 0,
+            cover_uri: String::new(),
+            available: true,
+            lyrics_available: false,
+            explicit: false,
+        };
+        if let Ok(tagged) = lofty::read_from_path(&path) {
+            use lofty::file::{AudioFile, TaggedFileExt};
+            use lofty::tag::Accessor;
+            track.duration_ms = tagged.properties().duration().as_millis() as u64;
+            if let Some(tag) = tagged.primary_tag() {
+                if let Some(title) = tag.title().filter(|s| !s.is_empty()) {
+                    track.title = title.to_string();
+                }
+                if let Some(artist) = tag.artist().filter(|s| !s.is_empty()) {
+                    track.artists = vec![artist.to_string()];
+                }
+                if let Some(album) = tag.album().filter(|s| !s.is_empty()) {
+                    track.album_title = album.to_string();
+                }
+            }
+        }
+        self.generation += 1;
+        self.queue = vec![track.clone()];
+        self.queue_index = Some(0);
+        self.current_track = Some(track.clone());
+        self.duration = track.duration_ms as f64 / 1000.0;
+        self.position = 0.0;
+        self.paused = false;
+        self.player.load(bytes, self.generation);
+        self.status = "локальный файл".into();
+        cx.notify();
+    }
+
+    fn scan_downloads(&mut self) {
+        let dir = downloads_dir();
+        self.downloads = fs::read_dir(dir)
+            .ok()
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| entry.ok())
+            .filter_map(|entry| entry.file_name().to_str().map(str::to_string))
+            .collect();
+        self.downloads.sort();
+    }
+
+    fn nav_item(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        icon: IconName,
+        page: Page,
+        cx: &mut Context<Self>,
+    ) -> ListItem {
+        let active = self.page == page;
+        ListItem::new(id)
+            .px_3()
+            .py_2()
+            .rounded_xl()
+            .bg(if active {
+                YELLOW.opacity(0.13)
+            } else {
+                BLACK.opacity(0.0)
+            })
+            .accessibility_label(label)
+            .child(
+                div()
+                    .h_flex()
+                    .gap_3()
+                    .items_center()
+                    .text_color(if active { YELLOW } else { FG })
+                    .child(
+                        Icon::new(icon)
+                            .small()
+                            .text_color(if active { YELLOW } else { MUTED }),
+                    )
+                    .child(div().font_medium().child(label)),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.page = page;
+                this.nav_history.clear();
+                if page == Page::Downloads {
+                    this.scan_downloads();
+                }
+                cx.notify();
+            }))
+    }
+
+    fn card(
+        &self,
+        action: CardAction,
+        title: String,
+        subtitle: String,
+        cover_url: String,
+        cx: &mut Context<Self>,
+    ) -> ListItem {
+        let id = match &action {
+            CardAction::Album(id) => format!("album-card-{id}"),
+            CardAction::Artist(a) => format!("artist-card-{}", a.id),
+            CardAction::Playlist(p) => format!("playlist-card-{}-{}", p.uid, p.kind),
+        };
+        ListItem::new(id)
+            .w(px(184.))
+            .p_3()
+            .rounded_2xl()
+            .bg(panel_background())
+            .border_1()
+            .border_color(BORDER)
+            .shadow_lg()
+            .accessibility_label(format!("{title}, {subtitle}"))
+            .child(
+                div()
+                    .v_flex()
+                    .gap_3()
+                    .child(cover(cover_url, 160.0, false))
+                    .child(
+                        div()
+                            .w_full()
+                            .truncate()
+                            .font_semibold()
+                            .text_color(FG)
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .truncate()
+                            .text_xs()
+                            .text_color(MUTED)
+                            .child(subtitle),
+                    ),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| match action.clone() {
+                CardAction::Album(id) => this.open_album(id, cx),
+                CardAction::Artist(artist) => this.open_artist(artist, cx),
+                CardAction::Playlist(playlist) => this.open_playlist(playlist, cx),
+            }))
+    }
+
+    fn track_row(
+        &self,
+        track: Track,
+        index: usize,
+        tracks: Vec<Track>,
+        wave: bool,
+        editable_playlist: Option<Playlist>,
+        cx: &mut Context<Self>,
+    ) -> ListItem {
+        let current = self
+            .current_track
+            .as_ref()
+            .is_some_and(|t| t.id == track.id);
+        let liked = self.liked_ids.contains(&track.id);
+        ListItem::new(format!("track-{}-{}", track.id, index))
+            .px_3()
+            .py_2()
+            .rounded_xl()
+            .bg(if current {
+                YELLOW.opacity(0.13)
+            } else {
+                BLACK.opacity(0.0)
+            })
+            .accessibility_label(format!("{} — {}", track.artist_line(), track.title))
+            .child(
+                div()
+                    .h_flex()
+                    .w_full()
+                    .items_center()
+                    .gap_3()
+                    .child(
+                        div()
+                            .id(format!("play-track-{}-{}", track.id, index))
+                            .h_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .items_center()
+                            .gap_3()
+                            .cursor_pointer()
+                            .child(
+                                div()
+                                    .w_6()
+                                    .text_xs()
+                                    .text_color(if current { YELLOW } else { DIM })
+                                    .child(format!("{}", index + 1)),
+                            )
+                            .child(cover(track.cover_url("100x100"), 42.0, false))
+                            .child(
+                                div()
+                                    .v_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .h_flex()
+                                            .gap_2()
+                                            .child(
+                                                div()
+                                                    .truncate()
+                                                    .font_medium()
+                                                    .text_color(if current { YELLOW } else { FG })
+                                                    .child(track.title.clone()),
+                                            )
+                                            .when(track.explicit, |this| {
+                                                this.child(
+                                                    div()
+                                                        .text_xs()
+                                                        .px_1()
+                                                        .rounded(px(3.))
+                                                        .bg(PANEL2)
+                                                        .text_color(MUTED)
+                                                        .child("E"),
+                                                )
+                                            }),
+                                    )
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .text_xs()
+                                            .text_color(MUTED)
+                                            .child(track.artist_line()),
+                                    ),
+                            )
+                            .on_click(cx.listener({
+                                let tracks = tracks.clone();
+                                move |this, _, _, cx| {
+                                    this.play_tracks(tracks.clone(), index, cx);
+                                    if wave {
+                                        this.queue_is_wave = true;
+                                    }
+                                }
+                            })),
+                    )
+                    .when_some(track.artist_ids.first().cloned(), |this, artist_id| {
+                        let artist_name = track.artists.first().cloned().unwrap_or_default();
+                        this.child(
+                            div()
+                                .id(format!("track-artist-{}-{}", track.id, index))
+                                .w_6()
+                                .cursor_pointer()
+                                .child(Icon::new(IconName::UserRound).small().text_color(DIM))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.open_artist(
+                                        Artist {
+                                            id: artist_id.clone(),
+                                            name: artist_name.clone(),
+                                            ..Default::default()
+                                        },
+                                        cx,
+                                    )
+                                })),
+                        )
+                    })
+                    .child(
+                        div()
+                            .id(format!("track-album-{}-{}", track.id, index))
+                            .w(px(220.))
+                            .truncate()
+                            .text_sm()
+                            .text_color(DIM)
+                            .cursor_pointer()
+                            .hover(|this| this.text_color(FG))
+                            .child(track.album_title.clone())
+                            .on_click(cx.listener({
+                                let album_id = track.album_id.clone();
+                                move |this, _, _, cx| this.open_album(album_id.clone(), cx)
+                            })),
+                    )
+                    .when_some(editable_playlist.clone(), |this, playlist| {
+                        this.child(
+                            Button::new(format!("remove-playlist-track-{}-{}", track.id, index))
+                                .ghost()
+                                .icon(IconName::Close)
+                                .accessibility_label("Убрать из плейлиста")
+                                .on_click(cx.listener({
+                                    let track = track.clone();
+                                    move |this, _, _, cx| {
+                                        this.remove_playlist_track(
+                                            playlist.clone(),
+                                            index,
+                                            track.clone(),
+                                            cx,
+                                        )
+                                    }
+                                })),
+                        )
+                    })
+                    .when(liked, |this| {
+                        this.child(Icon::new(IconName::Heart).small().text_color(YELLOW))
+                    })
+                    .child(
+                        div()
+                            .w_10()
+                            .text_right()
+                            .text_xs()
+                            .text_color(MUTED)
+                            .child(fmt_duration(track.duration_ms)),
+                    ),
+            )
+    }
+
+    fn track_list(&self, tracks: &[Track], cx: &mut Context<Self>) -> Div {
+        let rows: Vec<AnyElement> = tracks
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(i, track)| {
+                self.track_row(track, i, tracks.to_vec(), false, None, cx)
+                    .into_any_element()
+            })
+            .collect();
+        div()
+            .v_flex()
+            .w_full()
+            .gap_1()
+            .p_2()
+            .rounded_2xl()
+            .bg(PANEL.opacity(0.72))
+            .border_1()
+            .border_color(BORDER)
+            .children(rows)
+    }
+
+    fn wave_track_list(&self, tracks: &[Track], cx: &mut Context<Self>) -> Div {
+        let rows: Vec<AnyElement> = tracks
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(i, track)| {
+                self.track_row(track, i, tracks.to_vec(), true, None, cx)
+                    .into_any_element()
+            })
+            .collect();
+        div()
+            .v_flex()
+            .w_full()
+            .gap_1()
+            .p_2()
+            .rounded_2xl()
+            .bg(PANEL.opacity(0.72))
+            .border_1()
+            .border_color(BORDER)
+            .children(rows)
+    }
+
+    fn editable_track_list(
+        &self,
+        tracks: &[Track],
+        playlist: Playlist,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let rows: Vec<AnyElement> = tracks
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(i, track)| {
+                self.track_row(track, i, tracks.to_vec(), false, Some(playlist.clone()), cx)
+                    .into_any_element()
+            })
+            .collect();
+        div()
+            .v_flex()
+            .w_full()
+            .gap_1()
+            .p_2()
+            .rounded_2xl()
+            .bg(PANEL.opacity(0.72))
+            .border_1()
+            .border_color(BORDER)
+            .children(rows)
+    }
+
+    fn play_all_button(
+        &self,
+        id: &'static str,
+        tracks: Vec<Track>,
+        cx: &mut Context<Self>,
+    ) -> Button {
+        Button::new(id)
+            .primary()
+            .icon(IconName::Play)
+            .label("Слушать")
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.play_tracks(tracks.clone(), 0, cx);
+            }))
+    }
+
+    fn render_sidebar(&mut self, cx: &mut Context<Self>) -> Div {
+        div()
+            .v_flex()
+            .w(px(228.))
+            .h_full()
+            .flex_shrink_0()
+            .bg(BLACK.opacity(0.94))
+            .border_r_1()
+            .border_color(BORDER)
+            .p_4()
+            .gap_5()
+            .child(
+                div()
+                    .h_flex()
+                    .items_center()
+                    .gap_3()
+                    .child(
+                        div()
+                            .size_10()
+                            .rounded_2xl()
+                            .bg(YELLOW)
+                            .shadow_md()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(div().font_bold().text_lg().text_color(BLACK).child("Я")),
+                    )
+                    .child(
+                        div()
+                            .v_flex()
+                            .child(
+                                div()
+                                    .font_bold()
+                                    .text_lg()
+                                    .text_color(FG)
+                                    .child("YandexFast"),
+                            )
+                            .child(div().text_xs().text_color(MUTED).child("native rust music")),
+                    ),
+            )
+            .child(
+                div()
+                    .v_flex()
+                    .gap_1()
+                    .child(self.nav_item("nav-home", "Главная", IconName::House, Page::Home, cx))
+                    .child(self.nav_item("nav-search", "Поиск", IconName::Search, Page::Search, cx))
+                    .child(self.nav_item(
+                        "nav-library",
+                        "Моя музыка",
+                        IconName::Library,
+                        Page::Library,
+                        cx,
+                    ))
+                    .child(self.nav_item(
+                        "nav-wave",
+                        "Моя Волна",
+                        IconName::AudioWaveform,
+                        Page::Wave,
+                        cx,
+                    ))
+                    .child(self.nav_item(
+                        "nav-chart",
+                        "Чарт",
+                        IconName::ChartNoAxesColumn,
+                        Page::Chart,
+                        cx,
+                    ))
+                    .child(self.nav_item(
+                        "nav-downloads",
+                        "Загрузки",
+                        IconName::Download,
+                        Page::Downloads,
+                        cx,
+                    ))
+                    .child(self.nav_item(
+                        "nav-settings",
+                        "Настройки",
+                        IconName::Settings,
+                        Page::Settings,
+                        cx,
+                    )),
+            )
+            .child(div().flex_1())
+            .child(
+                div()
+                    .v_flex()
+                    .gap_2()
+                    .child(div().text_xs().text_color(DIM).child("Сейчас в очереди"))
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(MUTED)
+                            .child(format!("{} треков", self.queue.len())),
+                    ),
+            )
+    }
+
+    fn render_topbar(&mut self, cx: &mut Context<Self>) -> Div {
+        div()
+            .h_flex()
+            .h(px(66.))
+            .w_full()
+            .flex_shrink_0()
+            .items_center()
+            .gap_4()
+            .px_5()
+            .when(
+                matches!(
+                    self.page,
+                    Page::AlbumDetail | Page::ArtistDetail | Page::PlaylistDetail
+                ) && !self.nav_history.is_empty(),
+                |this| {
+                    this.child(
+                        Button::new("navigation-back")
+                            .ghost()
+                            .icon(IconName::ChevronLeft)
+                            .accessibility_label("Назад")
+                            .on_click(cx.listener(|this, _, _, cx| this.go_back(cx))),
+                    )
+                },
+            )
+            .child(
+                div()
+                    .w(px(590.))
+                    .max_w_full()
+                    .rounded_full()
+                    .bg(PANEL.opacity(0.82))
+                    .border_1()
+                    .border_color(BORDER)
+                    .shadow_sm()
+                    .child(
+                        Input::new(&self.search_input)
+                            .prefix(Icon::new(IconName::Search).small())
+                            .cleanable(true),
+                    ),
+            )
+            .child(div().flex_1())
+            .when_some(self.account.clone(), |this, account| {
+                this.child(
+                    div()
+                        .h_flex()
+                        .gap_2()
+                        .items_center()
+                        .rounded_full()
+                        .px_3()
+                        .py_2()
+                        .bg(PANEL.opacity(0.82))
+                        .border_1()
+                        .border_color(BORDER)
+                        .child(if account.plus {
+                            Icon::new(IconName::BadgeCheck).small().text_color(YELLOW)
+                        } else {
+                            Icon::new(IconName::UserRound).small().text_color(MUTED)
+                        })
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_medium()
+                                .text_color(FG)
+                                .child(account.display_name),
+                        ),
+                )
+            })
+    }
+
+    fn render_home(&mut self, cx: &mut Context<Self>) -> Div {
+        let mut content = div().v_flex().w_full().gap_7().p_6();
+        if self.home_loading {
+            return content.child("Загружаю персональные рекомендации…");
+        }
+        let Some(home) = self.home.clone() else {
+            return content.child("Пока нет данных. Проверьте подключение.");
+        };
+
+        if let Some(featured) = home.personal_playlists.first().cloned() {
+            let featured_open = featured.clone();
+            content = content.child(
+                div()
+                    .h_flex()
+                    .w_full()
+                    .min_h(px(218.))
+                    .rounded_3xl()
+                    .p_6()
+                    .gap_6()
+                    .bg(linear_gradient(
+                        125.,
+                        linear_color_stop(YELLOW.opacity(0.22), 0.),
+                        linear_color_stop(PANEL.opacity(0.96), 0.58),
+                    ))
+                    .border_1()
+                    .border_color(YELLOW.opacity(0.18))
+                    .shadow_lg()
+                    .child(
+                        div()
+                            .v_flex()
+                            .gap_3()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_semibold()
+                                    .text_color(YELLOW)
+                                    .child("ПЕРСОНАЛЬНЫЙ МИКС"),
+                            )
+                            .child(
+                                div()
+                                    .text_3xl()
+                                    .font_bold()
+                                    .text_color(FG)
+                                    .child(featured.title.clone()),
+                            )
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(MUTED)
+                                    .child(featured.description.clone()),
+                            )
+                            .child(div().flex_1())
+                            .child(
+                                div()
+                                    .h_flex()
+                                    .gap_2()
+                                    .items_center()
+                                    .child(
+                                        Button::new("hero-wave")
+                                            .primary()
+                                            .icon(IconName::Play)
+                                            .label("Слушать Волну")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.load_wave(true, cx)
+                                            })),
+                                    )
+                                    .child(
+                                        Button::new("hero-featured")
+                                            .ghost()
+                                            .label("Открыть плейлист")
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.open_playlist(featured_open.clone(), cx)
+                                            })),
+                                    ),
+                            ),
+                    )
+                    .child(cover(featured.cover_url("400x400"), 174.0, false)),
+            );
+        }
+
+        if !home.personal_playlists.is_empty() {
+            let cards: Vec<AnyElement> = home
+                .personal_playlists
+                .iter()
+                .map(|p| {
+                    self.card(
+                        CardAction::Playlist(p.clone()),
+                        p.title.clone(),
+                        p.description.clone(),
+                        p.cover_url("400x400"),
+                        cx,
+                    )
+                    .into_any_element()
+                })
+                .collect();
+            content = content.child(
+                div()
+                    .v_flex()
+                    .gap_3()
+                    .child(section_title("Собираем для вас"))
+                    .child(div().h_flex().gap_4().flex_wrap().children(cards)),
+            );
+        }
+        if !home.new_albums.is_empty() {
+            let cards: Vec<AnyElement> = home
+                .new_albums
+                .iter()
+                .take(14)
+                .map(|a| {
+                    self.card(
+                        CardAction::Album(a.id.clone()),
+                        a.title.clone(),
+                        a.artists.join(", "),
+                        crate::api::cover_url(&a.cover_uri, "400x400"),
+                        cx,
+                    )
+                    .into_any_element()
+                })
+                .collect();
+            content = content.child(
+                div()
+                    .v_flex()
+                    .gap_3()
+                    .child(section_title("Новые релизы"))
+                    .child(div().h_flex().gap_4().flex_wrap().children(cards)),
+            );
+        }
+        if !home.new_playlists.is_empty() {
+            let cards: Vec<AnyElement> = home
+                .new_playlists
+                .iter()
+                .take(10)
+                .map(|p| {
+                    self.card(
+                        CardAction::Playlist(p.clone()),
+                        p.title.clone(),
+                        p.owner.clone(),
+                        p.cover_url("400x400"),
+                        cx,
+                    )
+                    .into_any_element()
+                })
+                .collect();
+            content = content.child(
+                div()
+                    .v_flex()
+                    .gap_3()
+                    .child(section_title("Популярные плейлисты"))
+                    .child(div().h_flex().gap_4().flex_wrap().children(cards)),
+            );
+        }
+        if !home.chart.is_empty() {
+            content = content.child(
+                div()
+                    .v_flex()
+                    .gap_3()
+                    .child(
+                        div()
+                            .h_flex()
+                            .items_center()
+                            .justify_between()
+                            .child(section_title("Чарт прямо сейчас"))
+                            .child(self.play_all_button("play-chart-home", home.chart.clone(), cx)),
+                    )
+                    .child(
+                        self.track_list(
+                            &home.chart.iter().take(10).cloned().collect::<Vec<_>>(),
+                            cx,
+                        ),
+                    ),
+            );
+        }
+        content
+    }
+
+    fn render_search(&mut self, cx: &mut Context<Self>) -> Div {
+        let mut content = div().v_flex().w_full().gap_7().p_6();
+        if self.query.trim().is_empty() {
+            return content
+                .child(section_title("Поиск"))
+                .child(muted("Введите запрос сверху и нажмите Enter"));
+        }
+        if self.search_loading {
+            return content.child("Ищу…");
+        }
+        let Some(results) = self.search_results.clone() else {
+            return content.child("Ничего не найдено");
+        };
+        if !results.artists.is_empty() {
+            let cards: Vec<AnyElement> = results
+                .artists
+                .iter()
+                .take(8)
+                .map(|a| {
+                    self.card(
+                        CardAction::Artist(a.clone()),
+                        a.name.clone(),
+                        a.genres.join(", "),
+                        crate::api::cover_url(&a.cover_uri, "400x400"),
+                        cx,
+                    )
+                    .into_any_element()
+                })
+                .collect();
+            content = content.child(
+                div()
+                    .v_flex()
+                    .gap_3()
+                    .child(section_title("Артисты"))
+                    .child(div().h_flex().gap_4().flex_wrap().children(cards)),
+            );
+        }
+        if !results.tracks.is_empty() {
+            content = content.child(
+                div()
+                    .v_flex()
+                    .gap_3()
+                    .child(
+                        div()
+                            .h_flex()
+                            .items_center()
+                            .justify_between()
+                            .child(section_title("Треки"))
+                            .child(self.play_all_button("play-search", results.tracks.clone(), cx)),
+                    )
+                    .child(self.track_list(&results.tracks, cx)),
+            );
+        }
+        if !results.albums.is_empty() {
+            let cards: Vec<AnyElement> = results
+                .albums
+                .iter()
+                .take(10)
+                .map(|a| {
+                    self.card(
+                        CardAction::Album(a.id.clone()),
+                        a.title.clone(),
+                        format!("{} · {}", a.artists.join(", "), a.year),
+                        crate::api::cover_url(&a.cover_uri, "400x400"),
+                        cx,
+                    )
+                    .into_any_element()
+                })
+                .collect();
+            content = content.child(
+                div()
+                    .v_flex()
+                    .gap_3()
+                    .child(section_title("Альбомы"))
+                    .child(div().h_flex().gap_4().flex_wrap().children(cards)),
+            );
+        }
+        if !results.playlists.is_empty() {
+            let cards: Vec<AnyElement> = results
+                .playlists
+                .iter()
+                .take(10)
+                .map(|p| {
+                    self.card(
+                        CardAction::Playlist(p.clone()),
+                        p.title.clone(),
+                        p.owner.clone(),
+                        p.cover_url("400x400"),
+                        cx,
+                    )
+                    .into_any_element()
+                })
+                .collect();
+            content = content.child(
+                div()
+                    .v_flex()
+                    .gap_3()
+                    .child(section_title("Плейлисты"))
+                    .child(div().h_flex().gap_4().flex_wrap().children(cards)),
+            );
+        }
+        content
+    }
+
+    fn render_library(&mut self, cx: &mut Context<Self>) -> Div {
+        let mut content = div().v_flex().w_full().gap_5().p_6();
+        if self.library_loading {
+            return content.child("Загружаю библиотеку…");
+        }
+        let Some(library) = self.library.clone() else {
+            return content.child("Библиотека пока пуста");
+        };
+
+        let tab_button =
+            |id: &'static str, tab: LibraryTab, label: &'static str, cx: &mut Context<Self>| {
+                let active = self.library_tab == tab;
+                let button = Button::new(id)
+                    .label(label)
+                    .rounded_full()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.library_tab = tab;
+                        cx.notify();
+                    }));
+                if active {
+                    button.primary()
+                } else {
+                    button.ghost()
+                }
+            };
+        content = content.child(
+            div()
+                .h_flex()
+                .items_center()
+                .justify_between()
+                .child(section_title("Моя музыка"))
+                .child(
+                    div()
+                        .h_flex()
+                        .gap_1()
+                        .p_1()
+                        .rounded_full()
+                        .bg(PANEL.opacity(0.72))
+                        .border_1()
+                        .border_color(BORDER)
+                        .child(tab_button(
+                            "library-tracks",
+                            LibraryTab::Tracks,
+                            "Треки",
+                            cx,
+                        ))
+                        .child(tab_button(
+                            "library-playlists",
+                            LibraryTab::Playlists,
+                            "Плейлисты",
+                            cx,
+                        ))
+                        .child(tab_button(
+                            "library-albums",
+                            LibraryTab::Albums,
+                            "Альбомы",
+                            cx,
+                        ))
+                        .child(tab_button(
+                            "library-artists",
+                            LibraryTab::Artists,
+                            "Артисты",
+                            cx,
+                        )),
+                ),
+        );
+
+        match self.library_tab {
+            LibraryTab::Tracks => {
+                content = content.child(
+                    div()
+                        .h_flex()
+                        .items_center()
+                        .justify_between()
+                        .child(section_title("Мне нравится"))
+                        .child(self.play_all_button(
+                            "play-liked",
+                            library.liked_tracks.clone(),
+                            cx,
+                        )),
+                );
+                content = content.child(
+                    self.track_list(
+                        &library
+                            .liked_tracks
+                            .iter()
+                            .take(100)
+                            .cloned()
+                            .collect::<Vec<_>>(),
+                        cx,
+                    ),
+                );
+            }
+            LibraryTab::Playlists => {
+                content = content.child(
+                    div()
+                        .h_flex()
+                        .items_center()
+                        .gap_3()
+                        .child(Input::new(&self.playlist_input).w(px(280.)).rounded_xl())
+                        .child(
+                            Button::new("create-playlist")
+                                .primary()
+                                .icon(IconName::Plus)
+                                .label("Создать плейлист")
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.create_playlist(window, cx)
+                                })),
+                        ),
+                );
+                let cards: Vec<AnyElement> = library
+                    .playlists
+                    .iter()
+                    .map(|p| {
+                        self.card(
+                            CardAction::Playlist(p.clone()),
+                            p.title.clone(),
+                            format!("{} треков", p.track_count),
+                            p.cover_url("400x400"),
+                            cx,
+                        )
+                        .into_any_element()
+                    })
+                    .collect();
+                content = content
+                    .when(cards.is_empty(), |this| {
+                        this.child(muted("Плейлистов пока нет"))
+                    })
+                    .when(!cards.is_empty(), |this| {
+                        this.child(div().h_flex().gap_4().flex_wrap().children(cards))
+                    });
+            }
+            LibraryTab::Albums => {
+                let cards: Vec<AnyElement> = library
+                    .albums
+                    .iter()
+                    .map(|a| {
+                        self.card(
+                            CardAction::Album(a.id.clone()),
+                            a.title.clone(),
+                            a.artists.join(", "),
+                            crate::api::cover_url(&a.cover_uri, "400x400"),
+                            cx,
+                        )
+                        .into_any_element()
+                    })
+                    .collect();
+                content = content
+                    .when(cards.is_empty(), |this| {
+                        this.child(muted("Любимых альбомов пока нет"))
+                    })
+                    .when(!cards.is_empty(), |this| {
+                        this.child(div().h_flex().gap_4().flex_wrap().children(cards))
+                    });
+            }
+            LibraryTab::Artists => {
+                let cards: Vec<AnyElement> = library
+                    .artists
+                    .iter()
+                    .map(|a| {
+                        self.card(
+                            CardAction::Artist(a.clone()),
+                            a.name.clone(),
+                            a.genres.join(", "),
+                            crate::api::cover_url(&a.cover_uri, "400x400"),
+                            cx,
+                        )
+                        .into_any_element()
+                    })
+                    .collect();
+                content = content
+                    .when(cards.is_empty(), |this| {
+                        this.child(muted("Любимых артистов пока нет"))
+                    })
+                    .when(!cards.is_empty(), |this| {
+                        this.child(div().h_flex().gap_4().flex_wrap().children(cards))
+                    });
+            }
+        }
+        content
+    }
+
+    fn render_chart(&mut self, cx: &mut Context<Self>) -> Div {
+        let chart = self
+            .home
+            .as_ref()
+            .map(|h| h.chart.clone())
+            .unwrap_or_default();
+        div()
+            .v_flex()
+            .w_full()
+            .gap_5()
+            .p_6()
+            .child(
+                div()
+                    .h_flex()
+                    .items_center()
+                    .justify_between()
+                    .child(section_title("Чарт Яндекс Музыки"))
+                    .child(self.play_all_button("play-chart", chart.clone(), cx)),
+            )
+            .when(chart.is_empty(), |this| this.child("Чарт ещё загружается"))
+            .when(!chart.is_empty(), |this| {
+                this.child(self.track_list(&chart, cx))
+            })
+    }
+
+    fn render_wave(&mut self, cx: &mut Context<Self>) -> Div {
+        let tracks = self.wave_tracks.clone();
+        let wave_active = self.queue_is_wave && self.current_track.is_some();
+        let current = if self.queue_is_wave {
+            self.current_track.clone()
+        } else {
+            None
+        };
+        let queued_ahead = self
+            .queue_index
+            .map(|index| self.queue.len().saturating_sub(index + 1))
+            .unwrap_or(0);
+        div()
+            .v_flex()
+            .w_full()
+            .gap_5()
+            .p_6()
+            .child(
+                div()
+                    .rounded_xl()
+                    .overflow_hidden()
+                    .border_1()
+                    .border_color(YELLOW.opacity(0.16))
+                    .bg(linear_gradient(
+                        135.,
+                        linear_color_stop(
+                            YELLOW.opacity(if wave_active { 0.22 } else { 0.13 }),
+                            0.,
+                        ),
+                        linear_color_stop(PANEL, 0.58),
+                    ))
+                    .child(
+                        div()
+                            .h_flex()
+                            .w_full()
+                            .items_center()
+                            .justify_between()
+                            .gap_6()
+                            .p_6()
+                            .child(
+                                div()
+                                    .v_flex()
+                                    .gap_4()
+                                    .max_w(px(520.))
+                                    .child(
+                                        div()
+                                            .text_3xl()
+                                            .font_bold()
+                                            .text_color(FG)
+                                            .child("Моя Волна"),
+                                    )
+                                    .child(muted(
+                                        "Бесконечное персональное радио: Яндекс подбирает следующие треки по вашим лайкам, пропускам и завершённым прослушиваниям.",
+                                    ))
+                                    .child(
+                                        div()
+                                            .h_flex()
+                                            .gap_2()
+                                            .items_center()
+                                            .child(
+                                                Button::new("start-wave")
+                                                    .primary()
+                                                    .icon(IconName::Play)
+                                                    .label(if self.wave_loading {
+                                                        "Подбираю…"
+                                                    } else if wave_active {
+                                                        "Обновить Волну"
+                                                    } else {
+                                                        "Запустить Волну"
+                                                    })
+                                                    .loading(self.wave_loading)
+                                                    .on_click(cx.listener(|this, _, _, cx| {
+                                                        this.load_wave(true, cx)
+                                                    })),
+                                            )
+                                            .when(wave_active, |this| {
+                                                this.child(
+                                                    Button::new("wave-open-queue")
+                                                        .ghost()
+                                                        .icon(IconName::ListMusic)
+                                                        .label("Очередь")
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.page = Page::Queue;
+                                                            cx.notify();
+                                                        })),
+                                                )
+                                            }),
+                                    )
+                                    .child(
+                                        div()
+                                            .h_flex()
+                                            .gap_2()
+                                            .items_center()
+                                            .child(
+                                                div()
+                                                    .px_2()
+                                                    .py_1()
+                                                    .rounded_full()
+                                                    .bg(YELLOW.opacity(0.13))
+                                                    .text_xs()
+                                                    .text_color(YELLOW)
+                                                    .child(if wave_active {
+                                                        "Rotor session активна"
+                                                    } else {
+                                                        "Rotor session готова"
+                                                    }),
+                                            )
+                                            .child(
+                                                div()
+                                                    .px_2()
+                                                    .py_1()
+                                                    .rounded_full()
+                                                    .bg(PANEL2)
+                                                    .text_xs()
+                                                    .text_color(MUTED)
+                                                    .child(format!("впереди {queued_ahead}")),
+                                            )
+                                            .child(
+                                                div()
+                                                    .px_2()
+                                                    .py_1()
+                                                    .rounded_full()
+                                                    .bg(PANEL2)
+                                                    .text_xs()
+                                                    .text_color(MUTED)
+                                                    .child(if self.wave_refill_loading {
+                                                        "подгружаю ещё"
+                                                    } else {
+                                                        "лайки и скипы учитываются"
+                                                    }),
+                                            ),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .v_flex()
+                                    .items_end()
+                                    .gap_3()
+                                    .flex_shrink_0()
+                                    .child(wave_spectrum(wave_active && !self.paused))
+                                    .when_some(current, |this, track| {
+                                        this.child(
+                                            div()
+                                                .h_flex()
+                                                .items_center()
+                                                .gap_2()
+                                                .px_3()
+                                                .py_2()
+                                                .rounded_xl()
+                                                .bg(BLACK.opacity(0.34))
+                                                .border_1()
+                                                .border_color(BORDER)
+                                                .child(cover(track.cover_url("100x100"), 52.0, false))
+                                                .child(
+                                                    div()
+                                                        .v_flex()
+                                                        .max_w(px(240.))
+                                                        .child(
+                                                            div()
+                                                                .truncate()
+                                                                .text_sm()
+                                                                .font_medium()
+                                                                .text_color(FG)
+                                                                .child(track.title.clone()),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .truncate()
+                                                                .text_xs()
+                                                                .text_color(MUTED)
+                                                                .child(track.artist_line()),
+                                                        ),
+                                                ),
+                                        )
+                                    }),
+                            ),
+                    ),
+            )
+            .when(!tracks.is_empty(), |this| {
+                this.child(
+                    div()
+                        .v_flex()
+                        .gap_3()
+                        .child(section_title("Сейчас в Волне"))
+                        .child(self.wave_track_list(&tracks, cx)),
+                )
+            })
+    }
+
+    fn render_detail(&mut self, cx: &mut Context<Self>) -> Div {
+        if self.detail_loading {
+            return div().v_flex().p_6().child("Загружаю…");
+        }
+        let Some(detail) = self.detail.clone() else {
+            return div().v_flex().p_6().child("Нет данных");
+        };
+        match detail {
+            DetailData::Album { album, tracks } => {
+                div()
+                    .v_flex()
+                    .w_full()
+                    .gap_6()
+                    .p_6()
+                    .child(
+                        div()
+                            .h_flex()
+                            .gap_5()
+                            .items_end()
+                            .child(cover(
+                                crate::api::cover_url(&album.cover_uri, "400x400"),
+                                190.0,
+                                false,
+                            ))
+                            .child(
+                                div()
+                                    .v_flex()
+                                    .gap_2()
+                                    .child(div().text_xs().text_color(MUTED).child("АЛЬБОМ"))
+                                    .child(
+                                        div()
+                                            .text_2xl()
+                                            .font_bold()
+                                            .text_color(FG)
+                                            .child(album.title.clone()),
+                                    )
+                                    .child(muted(format!(
+                                        "{} · {} · {} треков",
+                                        album.artists.join(", "),
+                                        album.year,
+                                        tracks.len()
+                                    )))
+                                    .child(
+                                        div()
+                                            .h_flex()
+                                            .gap_2()
+                                            .items_center()
+                                            .child(self.play_all_button(
+                                                "play-album",
+                                                tracks.clone(),
+                                                cx,
+                                            ))
+                                            .child({
+                                                let liked =
+                                                    self.library.as_ref().is_some_and(|library| {
+                                                        library
+                                                            .albums
+                                                            .iter()
+                                                            .any(|item| item.id == album.id)
+                                                    });
+                                                Button::new("like-album")
+                                                    .ghost()
+                                                    .icon(Icon::new(IconName::Heart).text_color(
+                                                        if liked { YELLOW } else { MUTED },
+                                                    ))
+                                                    .label(if liked {
+                                                        "В избранном"
+                                                    } else {
+                                                        "В избранное"
+                                                    })
+                                                    .on_click(cx.listener({
+                                                        let id = album.id.clone();
+                                                        move |this, _, _, cx| {
+                                                            this.like_object(
+                                                                "album",
+                                                                id.clone(),
+                                                                0,
+                                                                0,
+                                                                !liked,
+                                                                cx,
+                                                            )
+                                                        }
+                                                    }))
+                                            }),
+                                    ),
+                            ),
+                    )
+                    .child(self.track_list(&tracks, cx))
+            }
+            DetailData::Artist {
+                artist,
+                tracks,
+                albums,
+            } => {
+                let cards: Vec<AnyElement> = albums
+                    .iter()
+                    .take(10)
+                    .map(|a| {
+                        self.card(
+                            CardAction::Album(a.id.clone()),
+                            a.title.clone(),
+                            a.year.clone(),
+                            crate::api::cover_url(&a.cover_uri, "400x400"),
+                            cx,
+                        )
+                        .into_any_element()
+                    })
+                    .collect();
+                div()
+                    .v_flex()
+                    .w_full()
+                    .gap_6()
+                    .p_6()
+                    .child(
+                        div()
+                            .h_flex()
+                            .gap_5()
+                            .items_end()
+                            .child(cover(
+                                crate::api::cover_url(&artist.cover_uri, "400x400"),
+                                190.0,
+                                true,
+                            ))
+                            .child(
+                                div()
+                                    .v_flex()
+                                    .gap_2()
+                                    .child(div().text_xs().text_color(MUTED).child("АРТИСТ"))
+                                    .child(
+                                        div()
+                                            .text_2xl()
+                                            .font_bold()
+                                            .text_color(FG)
+                                            .child(artist.name.clone()),
+                                    )
+                                    .child(muted(artist.genres.join(", ")))
+                                    .child(
+                                        div()
+                                            .h_flex()
+                                            .gap_2()
+                                            .items_center()
+                                            .child(self.play_all_button(
+                                                "play-artist",
+                                                tracks.clone(),
+                                                cx,
+                                            ))
+                                            .child({
+                                                let liked =
+                                                    self.library.as_ref().is_some_and(|library| {
+                                                        library
+                                                            .artists
+                                                            .iter()
+                                                            .any(|item| item.id == artist.id)
+                                                    });
+                                                Button::new("like-artist")
+                                                    .ghost()
+                                                    .icon(Icon::new(IconName::Heart).text_color(
+                                                        if liked { YELLOW } else { MUTED },
+                                                    ))
+                                                    .label(if liked {
+                                                        "В избранном"
+                                                    } else {
+                                                        "В избранное"
+                                                    })
+                                                    .on_click(cx.listener({
+                                                        let id = artist.id.clone();
+                                                        move |this, _, _, cx| {
+                                                            this.like_object(
+                                                                "artist",
+                                                                id.clone(),
+                                                                0,
+                                                                0,
+                                                                !liked,
+                                                                cx,
+                                                            )
+                                                        }
+                                                    }))
+                                            }),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .v_flex()
+                            .gap_3()
+                            .child(section_title("Популярные треки"))
+                            .child(self.track_list(&tracks, cx)),
+                    )
+                    .when(!albums.is_empty(), |this| {
+                        this.child(
+                            div()
+                                .v_flex()
+                                .gap_3()
+                                .child(section_title("Альбомы"))
+                                .child(div().h_flex().gap_4().flex_wrap().children(cards)),
+                        )
+                    })
+            }
+            DetailData::Playlist { playlist, tracks } => {
+                div()
+                    .v_flex()
+                    .w_full()
+                    .gap_6()
+                    .p_6()
+                    .child(
+                        div()
+                            .h_flex()
+                            .gap_5()
+                            .items_end()
+                            .child(cover(playlist.cover_url("400x400"), 190.0, false))
+                            .child(
+                                div()
+                                    .v_flex()
+                                    .gap_2()
+                                    .child(div().text_xs().text_color(MUTED).child("ПЛЕЙЛИСТ"))
+                                    .child(
+                                        div()
+                                            .text_2xl()
+                                            .font_bold()
+                                            .text_color(FG)
+                                            .child(playlist.title.clone()),
+                                    )
+                                    .child(muted(format!(
+                                        "{} · {} треков",
+                                        playlist.owner,
+                                        tracks.len()
+                                    )))
+                                    .when(!playlist.description.is_empty(), |this| {
+                                        this.child(muted(playlist.description.clone()))
+                                    })
+                                    .child(
+                                        div()
+                                            .h_flex()
+                                            .gap_2()
+                                            .items_center()
+                                            .child(self.play_all_button(
+                                                "play-playlist",
+                                                tracks.clone(),
+                                                cx,
+                                            ))
+                                            .child({
+                                                let liked =
+                                                    self.library.as_ref().is_some_and(|library| {
+                                                        library
+                                                            .playlists
+                                                            .iter()
+                                                            .any(|item| item.kind == playlist.kind)
+                                                    });
+                                                Button::new("like-playlist")
+                                                    .ghost()
+                                                    .icon(Icon::new(IconName::Heart).text_color(
+                                                        if liked { YELLOW } else { MUTED },
+                                                    ))
+                                                    .label(if liked {
+                                                        "В избранном"
+                                                    } else {
+                                                        "В избранное"
+                                                    })
+                                                    .on_click(cx.listener({
+                                                        let uid = playlist.uid;
+                                                        let kind = playlist.kind;
+                                                        move |this, _, _, cx| {
+                                                            this.like_object(
+                                                                "playlist",
+                                                                String::new(),
+                                                                uid,
+                                                                kind,
+                                                                !liked,
+                                                                cx,
+                                                            )
+                                                        }
+                                                    }))
+                                            })
+                                            .when_some(self.current_track.clone(), |this, _| {
+                                                this.child(
+                                                    Button::new("add-current-playlist")
+                                                        .ghost()
+                                                        .icon(IconName::Plus)
+                                                        .label("Добавить играющий")
+                                                        .on_click(cx.listener({
+                                                            let playlist = playlist.clone();
+                                                            move |this, _, _, cx| {
+                                                                this.add_current_to_playlist(
+                                                                    playlist.clone(),
+                                                                    cx,
+                                                                )
+                                                            }
+                                                        })),
+                                                )
+                                            })
+                                            .when(
+                                                self.account
+                                                    .as_ref()
+                                                    .is_some_and(|a| a.uid == playlist.uid),
+                                                |this| {
+                                                    this.child(
+                                                        Button::new("delete-playlist")
+                                                            .danger()
+                                                            .ghost()
+                                                            .icon(IconName::Trash)
+                                                            .label("Удалить")
+                                                            .on_click(cx.listener({
+                                                                let kind = playlist.kind;
+                                                                move |this, _, _, cx| {
+                                                                    this.delete_playlist(kind, cx)
+                                                                }
+                                                            })),
+                                                    )
+                                                },
+                                            ),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        if self.account.as_ref().is_some_and(|a| a.uid == playlist.uid) {
+                            self.editable_track_list(&tracks, playlist.clone(), cx)
+                        } else {
+                            self.track_list(&tracks, cx)
+                        },
+                    )
+            }
+        }
+    }
+
+    fn render_downloads(&mut self, cx: &mut Context<Self>) -> Div {
+        let files: Vec<AnyElement> = self
+            .downloads
+            .iter()
+            .map(|name| {
+                ListItem::new(format!("download-{name}"))
+                    .px_3()
+                    .py_2()
+                    .rounded_xl()
+                    .accessibility_label(format!("Играть {name}"))
+                    .child(
+                        div()
+                            .h_flex()
+                            .gap_3()
+                            .items_center()
+                            .text_color(FG)
+                            .child(Icon::new(IconName::FileMusic).small())
+                            .child(div().flex_1().truncate().child(name.clone()))
+                            .child(Icon::new(IconName::Play).small().text_color(MUTED)),
+                    )
+                    .on_click(cx.listener({
+                        let name = name.clone();
+                        move |this, _, _, cx| this.play_download(name.clone(), cx)
+                    }))
+                    .into_any_element()
+            })
+            .collect();
+        div()
+            .v_flex()
+            .w_full()
+            .gap_4()
+            .p_6()
+            .child(
+                div()
+                    .h_flex()
+                    .items_center()
+                    .gap_3()
+                    .child(section_title("Загрузки"))
+                    .child(
+                        Button::new("open-downloads")
+                            .ghost()
+                            .icon(IconName::Folder)
+                            .label("Открыть папку")
+                            .on_click(cx.listener(|_, _, _, _| {
+                                let _ = open::that(downloads_dir());
+                            })),
+                    ),
+            )
+            .child(muted(format!(
+                "Папка: {} · клик по файлу играет его без сети",
+                downloads_dir().display()
+            )))
+            .when(files.is_empty(), |this| {
+                this.child("Пока нет скачанных треков. Нажмите Download в плеере.")
+            })
+            .when(!files.is_empty(), |this| {
+                this.child(div().v_flex().gap_1().children(files))
+            })
+    }
+
+    fn render_now_playing(&mut self, cx: &mut Context<Self>) -> Div {
+        let Some(track) = self.current_track.clone() else {
+            return div()
+                .v_flex()
+                .p_8()
+                .child(section_title("Сейчас ничего не играет"));
+        };
+        let lyrics = self.lyrics.clone().unwrap_or_default();
+        let synced = lyrics.first().is_some_and(|line| line.time < 999_999.0);
+        let active = if synced {
+            lyrics
+                .iter()
+                .enumerate()
+                .filter(|(_, line)| line.time <= self.position + 0.15)
+                .map(|(index, _)| index)
+                .next_back()
+        } else {
+            None
+        };
+        let lyric_rows: Vec<AnyElement> = lyrics
+            .iter()
+            .enumerate()
+            .take(80)
+            .map(|(index, line)| {
+                let is_active = active == Some(index);
+                div()
+                    .py_1()
+                    .text_lg()
+                    .line_height(px(28.))
+                    .font_weight(if is_active {
+                        FontWeight::BOLD
+                    } else {
+                        FontWeight::NORMAL
+                    })
+                    .text_color(if is_active {
+                        YELLOW
+                    } else if synced {
+                        DIM
+                    } else {
+                        MUTED
+                    })
+                    .child(line.text.clone())
+                    .into_any_element()
+            })
+            .collect();
+
+        div()
+            .h_flex()
+            .w_full()
+            .gap_8()
+            .p_8()
+            .bg(linear_gradient(
+                135.,
+                linear_color_stop(YELLOW.opacity(0.11), 0.),
+                linear_color_stop(BLACK.opacity(0.0), 0.55),
+            ))
+            .child(
+                div()
+                    .v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .items_center()
+                    .gap_3()
+                    .pt_6()
+                    .child(cover(track.cover_url("400x400"), 280.0, false).shadow_lg())
+                    .child(visualizer("now-playing-visualizer", self.paused))
+                    .child(
+                        div()
+                            .text_3xl()
+                            .font_bold()
+                            .text_color(FG)
+                            .child(track.title.clone()),
+                    )
+                    .child(div().text_xl().text_color(MUTED).child(track.artist_line()))
+                    .child(
+                        div()
+                            .h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(
+                                div()
+                                    .px_2()
+                                    .py_1()
+                                    .rounded_full()
+                                    .bg(YELLOW.opacity(0.13))
+                                    .text_xs()
+                                    .font_semibold()
+                                    .text_color(YELLOW)
+                                    .child(self.status.clone()),
+                            )
+                            .child(
+                                div()
+                                    .px_2()
+                                    .py_1()
+                                    .rounded_full()
+                                    .bg(PANEL2)
+                                    .text_xs()
+                                    .text_color(MUTED)
+                                    .child(format!(
+                                        "{} / {}",
+                                        fmt_secs(self.position),
+                                        fmt_secs(self.duration)
+                                    )),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .v_flex()
+                    .w(px(430.))
+                    .flex_shrink_0()
+                    .gap_4()
+                    .p_6()
+                    .rounded_3xl()
+                    .bg(PANEL.opacity(0.76))
+                    .border_1()
+                    .border_color(BORDER)
+                    .shadow_lg()
+                    .child(
+                        div()
+                            .h_flex()
+                            .items_center()
+                            .justify_between()
+                            .child(section_title("Текст"))
+                            .child(
+                                Button::new("now-playing-close")
+                                    .ghost()
+                                    .label("Свернуть")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.page = this.return_page;
+                                        cx.notify();
+                                    })),
+                            ),
+                    )
+                    .when(self.lyrics_loading, |this| {
+                        this.child(muted("Загружаю синхронный текст…"))
+                    })
+                    .when(!self.lyrics_loading && lyric_rows.is_empty(), |this| {
+                        this.child(muted("Для этого трека текст не найден"))
+                    })
+                    .when(!lyric_rows.is_empty(), |this| {
+                        this.child(div().v_flex().gap_1().children(lyric_rows))
+                    }),
+            )
+    }
+
+    fn render_queue(&mut self, cx: &mut Context<Self>) -> Div {
+        let queue = self.queue.clone();
+        div()
+            .v_flex()
+            .w_full()
+            .gap_4()
+            .p_6()
+            .child(section_title("Очередь"))
+            .child(muted(format!("{} треков", queue.len())))
+            .when(queue.is_empty(), |this| this.child("Очередь пуста"))
+            .when(!queue.is_empty(), |this| {
+                this.child(self.track_list(&queue, cx))
+            })
+    }
+
+    fn render_lyrics(&mut self, _cx: &mut Context<Self>) -> Div {
+        let track = self.current_track.clone();
+        div()
+            .v_flex()
+            .w_full()
+            .gap_4()
+            .p_6()
+            .child(section_title("Текст песни"))
+            .when_some(track, |this, track| {
+                this.child(muted(format!("{} — {}", track.artist_line(), track.title)))
+            })
+            .when(self.lyrics_loading, |this| this.child("Загружаю текст…"))
+            .when_some(self.lyrics.clone(), |this, lyrics| {
+                let synced = lyrics.first().is_some_and(|line| line.time < 999_999.0);
+                let active = if synced {
+                    lyrics
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, line)| line.time <= self.position + 0.15)
+                        .map(|(index, _)| index)
+                        .next_back()
+                } else {
+                    None
+                };
+                this.child(
+                    div()
+                        .v_flex()
+                        .gap_1()
+                        .children(lyrics.iter().enumerate().map(|(index, line)| {
+                            let is_active = active == Some(index);
+                            div()
+                                .text_base()
+                                .line_height(px(24.))
+                                .text_color(if is_active {
+                                    YELLOW
+                                } else if synced && line.time > self.position {
+                                    DIM
+                                } else {
+                                    FG
+                                })
+                                .font_weight(if is_active {
+                                    gpui_kit::FontWeight::SEMIBOLD
+                                } else {
+                                    gpui_kit::FontWeight::NORMAL
+                                })
+                                .child(if line.text.is_empty() {
+                                    " ".to_string()
+                                } else {
+                                    line.text.clone()
+                                })
+                        })),
+                )
+            })
+            .when(!self.lyrics_loading && self.lyrics.is_none(), |this| {
+                this.child(muted("Текст не найден или ещё не запрошен"))
+            })
+    }
+
+    fn render_settings(&mut self, cx: &mut Context<Self>) -> Div {
+        div().v_flex().w_full().gap_5().p_6()
+            .child(section_title("Настройки"))
+            .child(
+                div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
+                    .child(div().font_semibold().child("Качество потока"))
+                    .child(muted("HQ MP3 стартует быстрее; Lossless использует FLAC/FLAC-MP4, когда Яндекс его отдаёт."))
+                    .child(
+                        div().h_flex().gap_2()
+                            .child({
+                                let button = Button::new("quality-hq").label("HQ / быстро").on_click(cx.listener(|this, _, _, cx| { this.lossless = false; save_settings(AppSettings { lossless: false, volume: this.volume }); cx.notify(); }));
+                                if !self.lossless { button.primary() } else { button.ghost() }
+                            })
+                            .child({
+                                let button = Button::new("quality-lossless").label("Lossless").on_click(cx.listener(|this, _, _, cx| { this.lossless = true; save_settings(AppSettings { lossless: true, volume: this.volume }); cx.notify(); }));
+                                if self.lossless { button.primary() } else { button.ghost() }
+                            })
+                    )
+            )
+            .child(
+                div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
+                    .child(div().font_semibold().child("Авторизация"))
+                    .child(muted("Токен хранится локально в ~/.config/yandexfast/token с правами 600."))
+                    .child(
+                        div().h_flex().gap_2()
+                            .child(Button::new("logout").danger().label("Выйти").on_click(cx.listener(|this, _, _, cx| {
+                                let _ = fs::remove_file(config_dir().join("token"));
+                                this.generation = this.generation.wrapping_add(1);
+                                this.player.stop();
+                                this.token.clear();
+                                this.account = None;
+                                this.home = None;
+                                this.library = None;
+                                this.search_results = None;
+                                this.detail = None;
+                                this.wave_tracks.clear();
+                                this.queue.clear();
+                                this.queue_index = None;
+                                this.current_track = None;
+                                this.position = 0.0;
+                                this.duration = 0.0;
+                                this.audio_loading = false;
+                                this.error = None;
+                                this.error_at = None;
+                                this.status = "Готов".into();
+                                cx.notify();
+                            })))
+                            .child(Button::new("device-login-settings").label("Войти через устройство").on_click(cx.listener(|this, _, _, cx| this.start_device_login(cx))))
+                    )
+            )
+            .child(
+                div().v_flex().gap_2().p_5().rounded_xl().bg(PANEL)
+                    .child(div().font_semibold().child("Горячие клавиши"))
+                    .child(muted("Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±10 секунд"))
+                    .child(muted("Ctrl+↑/↓ — громкость · Ctrl+L — лайк · Ctrl+D — скачать · Ctrl+Q — очередь · Ctrl+F — поиск"))
+            )
+            .child(
+                div().v_flex().gap_2().p_5().rounded_xl().bg(PANEL)
+                    .child(div().font_semibold().child("О приложении"))
+                    .child(muted("YandexFast 0.1 · Rust · GPUI Kit · без Chromium"))
+                    .child(muted(self.status.clone()))
+            )
+    }
+
+    fn render_auth(&mut self, cx: &mut Context<Self>) -> Div {
+        div().v_flex()
+            .size_full()
+            .items_center()
+            .justify_center()
+            .bg(app_background())
+            .child(
+                div().v_flex()
+                    .w(px(460.))
+                    .gap_5()
+                    .p_6()
+                    .rounded_xl()
+                    .bg(PANEL)
+                    .border_1()
+                    .border_color(BORDER)
+                    .child(
+                        div().h_flex().items_center().gap_3()
+                            .child(div().size_10().rounded_full().bg(YELLOW).flex().items_center().justify_center().child(div().font_bold().text_xl().text_color(BLACK).child("Я")))
+                            .child(div().v_flex().child(div().text_xl().font_bold().child("YandexFast")).child(div().text_xs().text_color(MUTED).child("Яндекс Музыка без Chromium")))
+                    )
+                    .child(muted("Войдите через официальный OAuth Device Flow или вставьте готовый OAuth token."))
+                    .child(Input::new(&self.token_input).content_type(InputContentType::Password).mask_toggle().cleanable(true))
+                    .child(
+                        div().h_flex().gap_2()
+                            .child(Button::new("connect").primary().label("Подключить").loading(self.connecting).on_click(cx.listener(|this, _, _, cx| this.connect_input(cx))))
+                            .child(Button::new("device-login").label("Войти через ya.ru/device").on_click(cx.listener(|this, _, _, cx| this.start_device_login(cx))))
+                    )
+                    .when_some(self.device_code.clone(), |this, code| {
+                        this.child(
+                            div().v_flex().gap_2().p_4().rounded_xl().bg(PANEL2)
+                                .child(div().text_xs().text_color(MUTED).child("Код подтверждения"))
+                                .child(div().text_2xl().font_bold().text_color(YELLOW).child(code.user_code))
+                                .child(div().text_sm().text_color(MUTED).child(code.verification_url))
+                        )
+                    })
+                    .when_some(self.error.clone(), |this, error| {
+                        this.child(div().text_sm().text_color(gpui_kit::red()).child(error))
+                    })
+            )
+    }
+
+    fn render_player(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let track = self.current_track.clone();
+        let liked = track
+            .as_ref()
+            .is_some_and(|t| self.liked_ids.contains(&t.id));
+        let seek_value = if self.duration > 0.0 {
+            (self.position / self.duration).clamp(0.0, 1.0) * 1000.0
+        } else {
+            0.0
+        } as f32;
+        let current_slider_value = self.seek_slider.read(cx).value().start();
+        if !self.seek_dragging && (current_slider_value - seek_value).abs() > 1.0 {
+            self.seek_slider
+                .update(cx, |state, cx| state.set_value(seek_value, window, cx));
+        }
+        div()
+            .h_flex()
+            .h(px(96.))
+            .w_full()
+            .flex_shrink_0()
+            .items_center()
+            .gap_4()
+            .px_4()
+            .mx_3()
+            .mb_3()
+            .mt_2()
+            .rounded_3xl()
+            .border_1()
+            .border_color(BORDER)
+            .shadow_lg()
+            .bg(panel_background())
+            .child(div().h_flex().w(px(310.)).gap_3().items_center().when_some(
+                track.clone(),
+                |this, track| {
+                    this.child(cover(track.cover_url("120x120"), 58.0, false))
+                        .child(
+                            div()
+                                .v_flex()
+                                .min_w_0()
+                                .flex_1()
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .font_medium()
+                                        .text_color(FG)
+                                        .child(track.title.clone()),
+                                )
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .text_xs()
+                                        .text_color(MUTED)
+                                        .child(track.artist_line()),
+                                ),
+                        )
+                },
+            ))
+            .child(
+                div()
+                    .v_flex()
+                    .flex_1()
+                    .gap_1()
+                    .items_center()
+                    .child(
+                        div()
+                            .h_flex()
+                            .items_center()
+                            .gap_2()
+                            .child(visualizer(
+                                "player-visualizer",
+                                self.paused || self.current_track.is_none(),
+                            ))
+                            .child(
+                                Button::new("shuffle")
+                                    .ghost()
+                                    .xsmall()
+                                    .icon(IconName::Shuffle)
+                                    .selected(self.shuffle)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.shuffle = !this.shuffle;
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                Button::new("prev")
+                                    .ghost()
+                                    .icon(IconName::SkipBack)
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.previous_track(cx)),
+                                    ),
+                            )
+                            .child(
+                                Button::new("play")
+                                    .primary()
+                                    .large()
+                                    .icon(if self.paused {
+                                        IconName::Play
+                                    } else {
+                                        IconName::Pause
+                                    })
+                                    .loading(self.audio_loading)
+                                    .on_click(cx.listener(|this, _, _, _| this.toggle_play())),
+                            )
+                            .child(
+                                Button::new("next")
+                                    .ghost()
+                                    .icon(IconName::SkipForward)
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.next_track(true, cx)),
+                                    ),
+                            )
+                            .child(
+                                Button::new("repeat")
+                                    .ghost()
+                                    .xsmall()
+                                    .icon(IconName::Repeat)
+                                    .selected(self.repeat != RepeatMode::Off)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.repeat = match this.repeat {
+                                            RepeatMode::Off => RepeatMode::All,
+                                            RepeatMode::All => RepeatMode::One,
+                                            RepeatMode::One => RepeatMode::Off,
+                                        };
+                                        cx.notify();
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .h_flex()
+                            .w_full()
+                            .max_w(px(680.))
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .w_10()
+                                    .text_xs()
+                                    .text_color(MUTED)
+                                    .child(fmt_secs(self.position)),
+                            )
+                            .child(
+                                Button::new("back10")
+                                    .ghost()
+                                    .small()
+                                    .icon(IconName::Rewind)
+                                    .accessibility_label("Назад на 10 секунд")
+                                    .on_click(cx.listener(|this, _, _, _| this.seek_by(-10.0))),
+                            )
+                            .child(div().flex_1().child(Slider::new(&self.seek_slider)))
+                            .child(
+                                Button::new("fwd10")
+                                    .ghost()
+                                    .small()
+                                    .icon(IconName::FastForward)
+                                    .accessibility_label("Вперёд на 10 секунд")
+                                    .on_click(cx.listener(|this, _, _, _| this.seek_by(10.0))),
+                            )
+                            .child(
+                                div()
+                                    .w_10()
+                                    .text_xs()
+                                    .text_color(MUTED)
+                                    .child(fmt_secs(self.duration)),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .h_flex()
+                    .w(px(320.))
+                    .justify_end()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        Button::new("now-playing-open")
+                            .ghost()
+                            .icon(IconName::Maximize)
+                            .accessibility_label("Развернуть сейчас играет")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.page == Page::NowPlaying {
+                                    this.close_overlay(cx);
+                                } else {
+                                    this.open_now_playing(cx);
+                                }
+                            })),
+                    )
+                    .child(
+                        Button::new("queue-open")
+                            .ghost()
+                            .icon(IconName::ListMusic)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.page = Page::Queue;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("lyrics-open")
+                            .ghost()
+                            .icon(IconName::MicVocal)
+                            .on_click(cx.listener(|this, _, _, cx| this.open_lyrics(cx))),
+                    )
+                    .child(
+                        Button::new("dislike-current")
+                            .ghost()
+                            .icon(IconName::ThumbsDown)
+                            .accessibility_label("Не нравится")
+                            .on_click(cx.listener(|this, _, _, cx| this.dislike_current(cx))),
+                    )
+                    .child(
+                        Button::new("like-current")
+                            .ghost()
+                            .icon(Icon::new(IconName::Heart).text_color(if liked {
+                                YELLOW
+                            } else {
+                                MUTED
+                            }))
+                            .on_click(cx.listener(|this, _, _, cx| this.toggle_like_current(cx))),
+                    )
+                    .child(
+                        Button::new("download-current")
+                            .ghost()
+                            .icon(IconName::Download)
+                            .on_click(cx.listener(|this, _, _, cx| this.download_current(cx))),
+                    )
+                    .child(Icon::new(IconName::Volume2).small().text_color(MUTED))
+                    .child(div().w(px(96.)).child(Slider::new(&self.volume_slider))),
+            )
+    }
+
+    fn render_content(&mut self, cx: &mut Context<Self>) -> Div {
+        match self.page {
+            Page::Home => self.render_home(cx),
+            Page::Search => self.render_search(cx),
+            Page::Library => self.render_library(cx),
+            Page::Wave => self.render_wave(cx),
+            Page::Chart => self.render_chart(cx),
+            Page::Downloads => self.render_downloads(cx),
+            Page::Queue => self.render_queue(cx),
+            Page::Lyrics => self.render_lyrics(cx),
+            Page::NowPlaying => self.render_now_playing(cx),
+            Page::Settings => self.render_settings(cx),
+            Page::AlbumDetail | Page::ArtistDetail | Page::PlaylistDetail => self.render_detail(cx),
+        }
+    }
+}
+
+impl Render for YandexFast {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let title_bar = TitleBar::new()
+            .bg(BLACK)
+            .border_color(BLACK)
+            .window_controls(true);
+
+        if self.account.is_none() {
+            return div()
+                .v_flex()
+                .size_full()
+                .bg(BLACK)
+                .text_color(FG)
+                .child(title_bar)
+                .child(div().flex_1().min_h_0().child(self.render_auth(cx)))
+                .into_any_element();
+        }
+
+        let error_banner = self.error.clone();
+        let notice_banner = self.notice.clone();
+        let has_error = error_banner.is_some();
+        div()
+            .v_flex()
+            .id("yandexfast-root")
+            .track_focus(&self.root_focus)
+            .key_context("YandexFast")
+            .size_full()
+            .bg(app_background())
+            .text_color(FG)
+            .on_action(cx.listener(|this, _: &TogglePlayback, _, cx| {
+                this.toggle_play();
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &NextTrackAction, _, cx| this.next_track(true, cx)))
+            .on_action(cx.listener(|this, _: &PreviousTrackAction, _, cx| this.previous_track(cx)))
+            .on_action(cx.listener(|this, _: &SeekForwardAction, _, cx| {
+                this.seek_by(10.0);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &SeekBackwardAction, _, cx| {
+                this.seek_by(-10.0);
+                cx.notify();
+            }))
+            .on_action(
+                cx.listener(|this, _: &VolumeUpAction, window, cx| {
+                    this.volume_by(0.08, window, cx)
+                }),
+            )
+            .on_action(cx.listener(|this, _: &VolumeDownAction, window, cx| {
+                this.volume_by(-0.08, window, cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &LikeCurrentAction, _, cx| this.toggle_like_current(cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &DownloadCurrentAction, _, cx| this.download_current(cx)),
+            )
+            .on_action(cx.listener(|this, _: &FocusSearchAction, window, cx| {
+                let handle = this.search_input.read(cx).focus_handle(cx);
+                handle.focus(window, cx);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &ShowQueueAction, _, cx| {
+                this.page = Page::Queue;
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &CloseOverlayAction, _, cx| this.close_overlay(cx)))
+            .child(title_bar)
+            .child(
+                div()
+                    .h_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .child(self.render_sidebar(cx))
+                    .child(
+                        div()
+                            .v_flex()
+                            .relative()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .child(self.render_topbar(cx))
+                            .child(
+                                div()
+                                    .id("content-scroll")
+                                    .flex_1()
+                                    .min_h_0()
+                                    .overflow_y_scroll()
+                                    .child(self.render_content(cx)),
+                            )
+                            .child(self.render_player(window, cx))
+                            .when_some(error_banner, |this, error| {
+                                this.child(
+                                    div()
+                                        .absolute()
+                                        .top(px(72.))
+                                        .left(relative(0.5))
+                                        .ml(-px(260.))
+                                        .w(px(520.))
+                                        .h_flex()
+                                        .px_4()
+                                        .py_2()
+                                        .rounded_xl()
+                                        .bg(BLACK.opacity(0.94))
+                                        .border_1()
+                                        .border_color(gpui_kit::red().opacity(0.35))
+                                        .shadow_lg()
+                                        .items_center()
+                                        .gap_2()
+                                        .child(
+                                            Icon::new(IconName::CircleAlert)
+                                                .small()
+                                                .text_color(gpui_kit::red()),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_sm()
+                                                .text_color(gpui_kit::red())
+                                                .child(error),
+                                        ),
+                                )
+                            })
+                            .when_some(notice_banner, |this, notice| {
+                                this.child(
+                                    div()
+                                        .absolute()
+                                        .top(px(if has_error { 114. } else { 72. }))
+                                        .left(relative(0.5))
+                                        .ml(-px(260.))
+                                        .w(px(520.))
+                                        .h_flex()
+                                        .px_4()
+                                        .py_2()
+                                        .rounded_xl()
+                                        .bg(BLACK.opacity(0.94))
+                                        .border_1()
+                                        .border_color(YELLOW.opacity(0.32))
+                                        .shadow_lg()
+                                        .items_center()
+                                        .gap_2()
+                                        .child(
+                                            Icon::new(IconName::CircleCheck)
+                                                .small()
+                                                .text_color(YELLOW),
+                                        )
+                                        .child(div().text_sm().text_color(YELLOW).child(notice)),
+                                )
+                            }),
+                    ),
+            )
+            .into_any_element()
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn quit_application(_: &QuitApplicationAction, cx: &mut App) {
+    cx.quit();
+}
+
+#[cfg(target_os = "macos")]
+fn hide_application(_: &HideApplicationAction, cx: &mut App) {
+    cx.hide();
+}
+
+#[cfg(target_os = "macos")]
+fn hide_other_applications(_: &HideOthersAction, cx: &mut App) {
+    cx.hide_other_apps();
+}
+
+#[cfg(target_os = "macos")]
+fn with_active_window(cx: &mut App, update: impl FnOnce(&mut Window) + 'static) {
+    let window = cx
+        .active_window()
+        .or_else(|| cx.window_stack().and_then(|stack| stack.into_iter().next()))
+        .or_else(|| cx.windows().into_iter().next());
+    if let Some(window) = window {
+        cx.defer(move |cx| {
+            let _ = window.update(cx, |_, window, _| update(window));
+        });
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn minimize_active_window(_: &MinimizeWindowAction, cx: &mut App) {
+    with_active_window(cx, |window| window.minimize_window());
+}
+
+#[cfg(target_os = "macos")]
+fn zoom_active_window(_: &ZoomWindowAction, cx: &mut App) {
+    with_active_window(cx, |window| window.zoom_window());
+}
+
+#[cfg(target_os = "macos")]
+fn toggle_active_window_fullscreen(_: &ToggleFullScreenWindowAction, cx: &mut App) {
+    with_active_window(cx, |window| window.toggle_fullscreen());
+}
+
+#[cfg(target_os = "macos")]
+fn close_active_window(_: &CloseWindowAction, cx: &mut App) {
+    with_active_window(cx, |window| window.remove_window());
+}
+
+#[cfg(target_os = "macos")]
+fn configure_macos_menus(cx: &mut App) {
+    cx.set_menus([
+        Menu::new("YandexFast").items([
+            MenuItem::os_submenu("Services", SystemMenuType::Services),
+            MenuItem::separator(),
+            MenuItem::action("Hide YandexFast", HideApplicationAction),
+            MenuItem::action("Hide Others", HideOthersAction),
+            MenuItem::separator(),
+            MenuItem::action("Quit YandexFast", QuitApplicationAction),
+        ]),
+        Menu::new("File").items([MenuItem::action("Close Window", CloseWindowAction)]),
+        Menu::new("Edit").items([
+            MenuItem::os_action("Undo", gpui_kit::component::input::Undo, OsAction::Undo),
+            MenuItem::os_action("Redo", gpui_kit::component::input::Redo, OsAction::Redo),
+            MenuItem::separator(),
+            MenuItem::os_action("Cut", gpui_kit::component::input::Cut, OsAction::Cut),
+            MenuItem::os_action("Copy", gpui_kit::component::input::Copy, OsAction::Copy),
+            MenuItem::os_action("Paste", gpui_kit::component::input::Paste, OsAction::Paste),
+            MenuItem::os_action(
+                "Select All",
+                gpui_kit::component::input::SelectAll,
+                OsAction::SelectAll,
+            ),
+        ]),
+        Menu::new("Playback").items([
+            MenuItem::action("Play/Pause", TogglePlayback),
+            MenuItem::action("Next Track", NextTrackAction),
+            MenuItem::action("Previous Track", PreviousTrackAction),
+            MenuItem::separator(),
+            MenuItem::action("Seek Forward 10 Seconds", SeekForwardAction),
+            MenuItem::action("Seek Backward 10 Seconds", SeekBackwardAction),
+            MenuItem::separator(),
+            MenuItem::action("Like Current Track", LikeCurrentAction),
+            MenuItem::action("Download Current Track", DownloadCurrentAction),
+            MenuItem::separator(),
+            MenuItem::action("Show Queue", ShowQueueAction),
+        ]),
+        Menu::new("Window").items([
+            MenuItem::action("Minimize", MinimizeWindowAction),
+            MenuItem::action("Zoom", ZoomWindowAction),
+            MenuItem::separator(),
+            MenuItem::action("Enter Full Screen", ToggleFullScreenWindowAction),
+        ]),
+    ]);
+}
+
+fn main_window_options(cx: &mut App) -> WindowOptions {
+    WindowOptions {
+        window_bounds: Some(WindowBounds::centered(None, size(px(1280.), px(820.)), cx)),
+        window_min_size: Some(size(px(980.), px(640.))),
+        window_decorations: Some(WindowDecorations::Client),
+        app_id: Some("com.yandexfast.app".into()),
+        ..TitleBar::window_options()
+    }
+}
+
+fn open_main_window(cx: &mut App) {
+    let options = main_window_options(cx);
+    gpui_kit::open_window(options, cx, |window, cx| {
+        cx.new(|cx| YandexFast::new(window, cx))
+    })
+    .detach_and_log_err(cx);
+}
+
+pub fn run() {
+    let application = gpui_kit::application().with_assets(gpui_kit::assets::AllAssets);
+    #[cfg(target_os = "macos")]
+    application.on_reopen(|cx| {
+        if cx.windows().is_empty() {
+            open_main_window(cx);
+        }
+    });
+    application.run(|cx| {
+        gpui_kit::init(cx);
+        #[cfg(target_os = "macos")]
+        {
+            cx.on_action(quit_application);
+            cx.on_action(hide_application);
+            cx.on_action(hide_other_applications);
+            cx.on_action(minimize_active_window);
+            cx.on_action(zoom_active_window);
+            cx.on_action(toggle_active_window_fullscreen);
+            cx.on_action(close_active_window);
+            cx.bind_keys([
+                KeyBinding::new("cmd-q", QuitApplicationAction, None),
+                KeyBinding::new("cmd-h", HideApplicationAction, None),
+                KeyBinding::new("cmd-alt-h", HideOthersAction, None),
+                KeyBinding::new("cmd-w", CloseWindowAction, None),
+                KeyBinding::new("cmd-m", MinimizeWindowAction, None),
+                KeyBinding::new("cmd-ctrl-f", ToggleFullScreenWindowAction, None),
+                KeyBinding::new("cmd-z", gpui_kit::component::input::Undo, None),
+                KeyBinding::new("cmd-shift-z", gpui_kit::component::input::Redo, None),
+                KeyBinding::new("cmd-x", gpui_kit::component::input::Cut, None),
+                KeyBinding::new("cmd-c", gpui_kit::component::input::Copy, None),
+                KeyBinding::new("cmd-v", gpui_kit::component::input::Paste, None),
+                KeyBinding::new("cmd-a", gpui_kit::component::input::SelectAll, None),
+            ]);
+        }
+        cx.bind_keys([
+            KeyBinding::new("ctrl-space", TogglePlayback, Some("YandexFast")),
+            KeyBinding::new("ctrl-right", NextTrackAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-left", PreviousTrackAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-shift-right", SeekForwardAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-shift-left", SeekBackwardAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-up", VolumeUpAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-down", VolumeDownAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-l", LikeCurrentAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-d", DownloadCurrentAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-f", FocusSearchAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-q", ShowQueueAction, Some("YandexFast")),
+            KeyBinding::new("escape", CloseOverlayAction, Some("YandexFast")),
+        ]);
+        #[cfg(target_os = "macos")]
+        configure_macos_menus(cx);
+        open_main_window(cx);
+    });
+}
