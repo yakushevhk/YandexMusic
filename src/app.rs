@@ -2689,6 +2689,9 @@ impl YandexFast {
             self.player.resume();
         } else {
             self.player.pause();
+            // Пауза — естественная точка синхронизации книги: если приложение закроют
+            // сразу после неё, официальный клиент всё равно увидит актуальную позицию.
+            self.persist_playback_position(true);
         }
     }
 
