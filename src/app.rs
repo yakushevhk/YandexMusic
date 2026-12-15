@@ -195,6 +195,7 @@ pub struct YandexFast {
     token_input: Entity<InputState>,
     search_input: Entity<InputState>,
     playlist_input: Entity<InputState>,
+    detail_filter_input: Entity<InputState>,
     volume_slider: Entity<SliderState>,
     seek_slider: Entity<SliderState>,
     token: String,
@@ -525,6 +526,8 @@ impl YandexFast {
         });
         let playlist_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("Название нового плейлиста"));
+        let detail_filter_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Поиск в списке треков"));
         let volume_slider = cx.new(|_| {
             SliderState::new()
                 .min(0.)
@@ -575,6 +578,15 @@ impl YandexFast {
                 _ => {}
             },
         ));
+        subscriptions.push(cx.subscribe_in(
+            &detail_filter_input,
+            window,
+            |_, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            },
+        ));
         subscriptions.push(
             cx.subscribe(
                 &volume_slider,
@@ -615,6 +627,7 @@ impl YandexFast {
             token_input,
             search_input,
             playlist_input,
+            detail_filter_input,
             volume_slider,
             seek_slider,
             token: String::new(),
@@ -2336,7 +2349,13 @@ impl YandexFast {
                                 .text_color(FG)
                                 .child(playlist.title.clone()),
                         )
-                        .child(div().text_xs().text_color(DIM).child("Плейлист")),
+                        .child(div().text_xs().text_color(DIM).child(
+                            if playlist.owner.is_empty() {
+                                "Плейлист".to_string()
+                            } else {
+                                playlist.owner.clone()
+                            },
+                        )),
                 ),
         )
         .on_click(cx.listener(move |this, _, _, cx| this.open_playlist(playlist.clone(), cx)))
@@ -2486,12 +2505,19 @@ impl YandexFast {
                                         .text_color(FG)
                                         .child(account.display_name),
                                 )
-                                .child(
+                                .child(if account.plus {
                                     div()
+                                        .px_2()
+                                        .py_1()
+                                        .rounded_full()
+                                        .bg(YELLOW)
                                         .text_xs()
-                                        .text_color(if account.plus { YELLOW } else { DIM })
-                                        .child(if account.plus { "Plus" } else { "Без Plus" }),
-                                ),
+                                        .font_bold()
+                                        .text_color(BLACK)
+                                        .child("Plus")
+                                } else {
+                                    div().text_xs().text_color(DIM).child("Без Plus")
+                                }),
                         ),
                 )
             })
@@ -3621,6 +3647,59 @@ impl YandexFast {
             )
     }
 
+    fn filtered_detail_tracks(&self, tracks: &[Track], cx: &mut Context<Self>) -> Vec<Track> {
+        let query = self
+            .detail_filter_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_lowercase();
+        if query.is_empty() {
+            return tracks.to_vec();
+        }
+        tracks
+            .iter()
+            .filter(|track| {
+                track.title.to_lowercase().contains(&query)
+                    || track.artist_line().to_lowercase().contains(&query)
+                    || track.album_title.to_lowercase().contains(&query)
+            })
+            .cloned()
+            .collect()
+    }
+
+    fn render_detail_filter(&self) -> Div {
+        div()
+            .h_flex()
+            .items_center()
+            .gap_3()
+            .child(
+                div()
+                    .w(px(430.))
+                    .max_w_full()
+                    .rounded_full()
+                    .bg(PANEL.opacity(0.82))
+                    .border_1()
+                    .border_color(BORDER)
+                    .child(
+                        Input::new(&self.detail_filter_input)
+                            .prefix(Icon::new(IconName::Search).small())
+                            .cleanable(true),
+                    ),
+            )
+            .child(
+                div()
+                    .px_4()
+                    .py_2()
+                    .rounded_full()
+                    .bg(YELLOW)
+                    .text_sm()
+                    .font_semibold()
+                    .text_color(BLACK)
+                    .child("Все"),
+            )
+    }
+
     fn render_detail(&mut self, cx: &mut Context<Self>) -> Div {
         if self.detail_loading {
             return div().v_flex().p_6().child("Загружаю…");
@@ -3630,6 +3709,7 @@ impl YandexFast {
         };
         match detail {
             DetailData::Album { album, tracks } => {
+                let visible_tracks = self.filtered_detail_tracks(&tracks, cx);
                 div()
                     .v_flex()
                     .w_full()
@@ -3710,7 +3790,8 @@ impl YandexFast {
                                     ),
                             ),
                     )
-                    .child(self.track_list(&tracks, cx))
+                    .child(self.render_detail_filter())
+                    .child(self.track_list(&visible_tracks, cx))
             }
             DetailData::Artist {
                 artist,
@@ -3731,6 +3812,7 @@ impl YandexFast {
                         .into_any_element()
                     })
                     .collect();
+                let visible_tracks = self.filtered_detail_tracks(&tracks, cx);
                 div()
                     .v_flex()
                     .w_full()
@@ -3811,7 +3893,8 @@ impl YandexFast {
                             .v_flex()
                             .gap_3()
                             .child(section_title("Популярные треки"))
-                            .child(self.track_list(&tracks, cx)),
+                            .child(self.render_detail_filter())
+                            .child(self.track_list(&visible_tracks, cx)),
                     )
                     .when(!albums.is_empty(), |this| {
                         this.child(
@@ -3824,6 +3907,7 @@ impl YandexFast {
                     })
             }
             DetailData::Playlist { playlist, tracks } => {
+                let visible_tracks = self.filtered_detail_tracks(&tracks, cx);
                 div()
                     .v_flex()
                     .w_full()
@@ -3940,11 +4024,12 @@ impl YandexFast {
                                     ),
                             ),
                     )
+                    .child(self.render_detail_filter())
                     .child(
                         if self.account.as_ref().is_some_and(|a| a.uid == playlist.uid) {
-                            self.editable_track_list(&tracks, playlist.clone(), cx)
+                            self.editable_track_list(&visible_tracks, playlist.clone(), cx)
                         } else {
-                            self.track_list(&tracks, cx)
+                            self.track_list(&visible_tracks, cx)
                         },
                     )
             }
