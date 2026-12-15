@@ -8,7 +8,7 @@ YandexFast — неофициальный нативный десктоп-кли
 
 | Платформа | Архив | Примечание |
 | --- | --- | --- |
-| macOS (Apple Silicon и Intel) | `yandexfast-macos-universal.zip` | Универсальный `.app` (`arm64` + `x86_64`), macOS 11.0+ |
+| macOS (Apple Silicon и Intel) | `yandexfast-macos-universal.dmg` | DMG с универсальным `.app` (`arm64` + `x86_64`), macOS 11.0+; ZIP также доступен |
 | Linux (`x86_64`) | `yandexfast-linux-x86_64.tar.gz` | Самодостаточный бинарник `yandexfast` + документация |
 | Windows (`x86_64`) | `yandexfast-windows-x86_64.zip` | Самодостаточный `yandexfast.exe` + документация |
 
@@ -29,7 +29,7 @@ Get-FileHash .\yandexfast-windows-x86_64.zip -Algorithm SHA256
 
 ### Первый запуск на macOS (ad-hoc подпись, без нотаризации Apple)
 
-1. Распакуйте `yandexfast-macos-universal.zip` и перенесите `YandexFast.app` в `/Applications`.
+1. Откройте `yandexfast-macos-universal.dmg` и перенесите `YandexFast.app` в `/Applications` (или распакуйте ZIP-вариант).
 2. При первом запуске нажмите правой кнопкой мыши на `YandexFast.app` и выберите **Открыть** (либо снимите атрибут карантина):
    ```bash
    xattr -dr com.apple.quarantine /Applications/YandexFast.app
@@ -88,10 +88,10 @@ cargo build --release --locked
 ### Упаковка универсального `.app` для macOS
 
 ```bash
-./scripts/package-macos.sh dist/yandexfast-macos-universal.zip
+./scripts/package-macos.sh dist/yandexfast-macos-universal.zip dist/yandexfast-macos-universal.dmg
 ```
 
-Скрипт соберёт `aarch64-apple-darwin` и `x86_64-apple-darwin`, объединит бинарник через `lipo`, соберёт `AppIcon.icns`, подпишет пакет ad-hoc и создаст готовый zip-архив.
+Скрипт соберёт `aarch64-apple-darwin` и `x86_64-apple-darwin`, объединит бинарник через `lipo`, соберёт `AppIcon.icns`, подпишет пакет ad-hoc и создаст готовые ZIP- и DMG-пакеты.
 
 ### Локальная установка на Linux (`~/.local`)
 

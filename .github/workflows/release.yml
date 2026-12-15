@@ -18,7 +18,7 @@ jobs:
         include:
           - os: ubuntu-latest
             artifact: yandexfast-linux-x86_64
-          - os: macos-latest
+          - os: macos-15
             artifact: yandexfast-macos-universal
           - os: windows-latest
             artifact: yandexfast-windows-x86_64
@@ -44,7 +44,7 @@ jobs:
           tar -czf "${{ matrix.artifact }}.tar.gz" -C dist .
       - name: Package macOS app bundle
         if: runner.os == 'macOS'
-        run: ./scripts/package-macos.sh "${{ matrix.artifact }}.zip"
+        run: ./scripts/package-macos.sh "${{ matrix.artifact }}.zip" "${{ matrix.artifact }}.dmg"
       - name: Package Windows binary
         if: runner.os == 'Windows'
         shell: pwsh
@@ -59,6 +59,7 @@ jobs:
           path: |
             *.tar.gz
             *.zip
+            *.dmg
           if-no-files-found: error
 
   publish:

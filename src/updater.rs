@@ -121,7 +121,16 @@ fn perform_update(tx: mpsc::Sender<UpdateEvent>) -> Result<UpdateOutcome> {
         .retries(2)
         .timeout(Duration::from_secs(300))
         .max_download_size(MAX_DOWNLOAD_SIZE)
-        .checksum_from_asset(CHECKSUM_ASSET);
+        .checksum_from_asset(CHECKSUM_ASSET)
+        .asset_matcher(move |assets| {
+            assets
+                .iter()
+                .find(|asset| {
+                    asset.name().contains(target)
+                        && (asset.name().ends_with(".zip") || asset.name().ends_with(".tar.gz"))
+                })
+                .cloned()
+        });
     if let Ok(token) = std::env::var(GITHUB_TOKEN_ENV) {
         let token = token.trim();
         if !token.is_empty() {

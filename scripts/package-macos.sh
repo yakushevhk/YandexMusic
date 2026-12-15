@@ -4,13 +4,15 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-ZIP_PATH="${1:-dist/YandexFast-macOS-universal.zip}"
+ZIP_PATH="${1:-dist/yandexfast-macos-universal.zip}"
+DMG_PATH="${2:-dist/yandexfast-macos-universal.dmg}"
 APP_DIR="dist/YandexFast.app"
 ZIP_ROOT="dist/ziproot"
+DMG_ROOT="dist/dmgroot"
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
 
 rm -rf dist
-mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$ZIP_ROOT"
+mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$ZIP_ROOT" "$DMG_ROOT"
 
 for target in aarch64-apple-darwin x86_64-apple-darwin; do
     rustup target add "$target"
@@ -111,5 +113,22 @@ rm -f "$OUTPUT_PATH"
     zip -q -r -y "$OUTPUT_PATH" YandexFast.app INSTALL.txt
 )
 
+cp -R "$APP_DIR" "$DMG_ROOT/"
+ln -s /Applications "$DMG_ROOT/Applications"
+
+DMG_OUTPUT_PATH="$DMG_PATH"
+if [[ "$DMG_OUTPUT_PATH" != /* ]]; then
+    DMG_OUTPUT_PATH="$(pwd)/$DMG_OUTPUT_PATH"
+fi
+rm -f "$DMG_OUTPUT_PATH"
+hdiutil create \
+    -volname YandexFast \
+    -srcfolder "$DMG_ROOT" \
+    -ov \
+    -format UDZO \
+    -imagekey zlib-level=9 \
+    "$DMG_OUTPUT_PATH" >/dev/null
+
 echo "Packaged $OUTPUT_PATH"
-shasum -a 256 "$OUTPUT_PATH"
+echo "Packaged $DMG_OUTPUT_PATH"
+shasum -a 256 "$OUTPUT_PATH" "$DMG_OUTPUT_PATH"
