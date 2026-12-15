@@ -6167,6 +6167,42 @@ impl YandexFast {
             )
     }
 
+    fn content_scroll_id(&self) -> String {
+        match self.page {
+            Page::Home => "home".into(),
+            Page::Search => format!("search-{}", self.query),
+            Page::Library => match self.library_tab {
+                LibraryTab::Tracks => "library-tracks".into(),
+                LibraryTab::Playlists => "library-playlists".into(),
+                LibraryTab::Albums => "library-albums".into(),
+                LibraryTab::Artists => "library-artists".into(),
+            },
+            Page::Wave => "wave".into(),
+            Page::Chart => "chart".into(),
+            Page::Settings => "settings".into(),
+            Page::Queue => "queue".into(),
+            Page::Lyrics => format!(
+                "lyrics-{}",
+                self.lyrics_track_id.clone().unwrap_or_default()
+            ),
+            Page::NowPlaying => "now-playing".into(),
+            Page::AlbumDetail => match &self.detail {
+                Some(DetailData::Album { album, .. }) => format!("album-{}", album.id),
+                _ => "album-detail".into(),
+            },
+            Page::ArtistDetail => match &self.detail {
+                Some(DetailData::Artist { artist, .. }) => format!("artist-{}", artist.id),
+                _ => "artist-detail".into(),
+            },
+            Page::PlaylistDetail => match &self.detail {
+                Some(DetailData::Playlist { playlist, .. }) => {
+                    format!("playlist-{}-{}", playlist.uid, playlist.kind)
+                }
+                _ => "playlist-detail".into(),
+            },
+        }
+    }
+
     fn render_content(&mut self, cx: &mut Context<Self>, viewport: Size<Pixels>) -> Div {
         match self.page {
             Page::Home => self.render_home(cx),
@@ -6305,7 +6341,7 @@ impl Render for YandexFast {
                                             })
                                             .child(
                                                 div()
-                                                    .id("content-scroll")
+                                                    .id(self.content_scroll_id())
                                                     .size_full()
                                                     .overflow_y_scroll()
                                                     .child(self.render_content(
