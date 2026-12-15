@@ -3796,16 +3796,6 @@ impl YandexFast {
                 wave_active && !self.paused,
                 animation_quality,
             ))
-                                        .child(
-                                            div()
-                                                .text_xs()
-                                                .text_color(FG.opacity(0.6))
-                                                .child(if self.wave_refill_loading {
-                                                    "подбираю ещё треки"
-                                                } else {
-                                                    "персональный поток"
-                                                }),
-                                        ),
                                 ),
                         )
                     })
@@ -4018,9 +4008,13 @@ impl YandexFast {
                                     div()
                                         .text_xs()
                                         .text_color(FG.opacity(0.62))
-                                        .child(format!(
-                                            "впереди {queued_ahead} · лайки и пропуски учитываются"
-                                        )),
+                                        .child(if self.wave_refill_loading {
+                                            "подбираю ещё треки…".to_string()
+                                        } else {
+                                            format!(
+                                                "впереди {queued_ahead} · лайки и пропуски учитываются"
+                                            )
+                                        }),
                                 )
                             })
                             .when(current.is_none(), |this| {
