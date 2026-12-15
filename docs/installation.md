@@ -9,7 +9,7 @@ YandexFast — неофициальный нативный десктоп-кли
 | Платформа | Архив | Примечание |
 | --- | --- | --- |
 | macOS (Apple Silicon и Intel) | `yandexfast-macos-universal.dmg` | DMG с универсальным `.app` (`arm64` + `x86_64`), macOS 11.0+; ZIP также доступен |
-| Linux (`x86_64`) | `yandexfast-linux-x86_64.tar.gz` | Самодостаточный бинарник `yandexfast` + документация |
+| Linux (`x86_64`) | `yandexfast-linux-x86_64.tar.gz` | Один бинарник `yandexfast` + документация; для запуска нужны стандартные ALSA/X11-библиотеки desktop Linux |
 | Windows (`x86_64`) | `yandexfast-windows-x86_64.zip` | Самодостаточный `yandexfast.exe` + документация |
 
 ### Проверка контрольных сумм (`SHA256SUMS.txt`)

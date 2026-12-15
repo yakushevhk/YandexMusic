@@ -45,7 +45,7 @@
 | Платформа | Артефакт | Примечание |
 | --- | --- | --- |
 | macOS (Apple Silicon + Intel) | `yandexfast-macos-universal.dmg` | DMG с универсальным `YandexFast.app`, macOS 11.0+; ZIP также доступен |
-| Linux (`x86_64`) | `yandexfast-linux-x86_64.tar.gz` | Самодостаточный бинарник `yandexfast` |
+| Linux (`x86_64`) | `yandexfast-linux-x86_64.tar.gz` | Один бинарник `yandexfast`; нужны стандартные ALSA/X11-библиотеки desktop Linux |
 | Windows (`x86_64`) | `yandexfast-windows-x86_64.zip` | `yandexfast.exe` |
 
 Подробная инструкция, в том числе про Gatekeeper/quarantine на macOS: [docs/installation.md](docs/installation.md).
