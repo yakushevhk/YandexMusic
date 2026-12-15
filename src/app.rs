@@ -4537,6 +4537,7 @@ impl YandexFast {
                                         .font_bold()
                                         .text_size(px(title_size))
                                         .line_height(px(title_size + 2.0))
+                                        .whitespace_normal()
                                         .line_clamp(2)
                                         .text_color(FG)
                                         .child(track.artist_line().to_uppercase()),
@@ -4562,6 +4563,20 @@ impl YandexFast {
                                                 .bottom_0()
                                                 .w(relative(track_progress as f32))
                                                 .bg(YELLOW.opacity(0.34)),
+                                        )
+                                        .child(
+                                            div()
+                                                .absolute()
+                                                .left(px(44.))
+                                                .right(px(44.))
+                                                .top_0()
+                                                .bottom_0()
+                                                .opacity(0.0)
+                                                .child(
+                                                    Slider::new(&self.seek_slider)
+                                                        .tab_stop(false)
+                                                        .accessibility_label("Перемотка трека"),
+                                                ),
                                         )
                                         .child(
                                             div()
