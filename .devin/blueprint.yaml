@@ -1,0 +1,18 @@
+# https://docs.devin.ai/onboard-devin/environment-yaml
+# Commands run from the repo root.
+initialize: |
+  sudo apt-get update
+  sudo apt-get install -y libasound2-dev pkg-config libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig1-dev cmake
+maintenance: |
+  cargo fetch --locked
+knowledge:
+  - name: lint
+    contents: |
+      cargo fmt --check
+      cargo clippy --all-targets --locked -- -D warnings
+  - name: test
+    contents: |
+      cargo test --locked
+  - name: build
+    contents: |
+      cargo build --release --locked --bin yandexfast
