@@ -1,6 +1,6 @@
 [package]
 name = "yandexfast"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "MIT"
 description = "Неофициальный нативный десктоп-клиент Яндекс Музыки на Rust + GPUI Kit для проверки возможностей Rust"
@@ -24,3 +24,4 @@ anyhow = "1"
 rand = "0.9"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 open = "5"
+self_update = { version = "1.4.0", default-features = false, features = ["github", "ureq", "rustls", "archive-tar", "compression-tar-gz", "archive-zip", "compression-zip-deflate", "checksums"] }

@@ -4,6 +4,7 @@
 use crate::api::*;
 use crate::player::{PlayerEvent, PlayerHandle};
 use crate::text::{humanize_error, parse_lrc, plain_lyric_lines, LyricLine};
+use crate::updater::{spawn_update_check, UpdateEvent};
 use anyhow::Result;
 use gpui_kit::actions;
 use gpui_kit::assets::IconName;
@@ -19,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 const YELLOW: gpui_kit::Hsla = gpui_kit::Hsla {
@@ -244,6 +246,8 @@ pub struct YandexFast {
     device_code: Option<DeviceCodeUi>,
     lyrics: Option<Vec<LyricLine>>,
     lyrics_loading: bool,
+    update_rx: mpsc::Receiver<UpdateEvent>,
+    update_status: UpdateEvent,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -604,6 +608,7 @@ impl YandexFast {
             },
         ));
 
+        let update_rx = spawn_update_check();
         let mut app = Self {
             root_focus,
             token_input,
@@ -660,6 +665,8 @@ impl YandexFast {
             device_code: None,
             lyrics: None,
             lyrics_loading: false,
+            update_rx,
+            update_status: UpdateEvent::Checking,
             _subscriptions: subscriptions,
         };
         app.player.volume(app.volume);
@@ -692,6 +699,53 @@ impl YandexFast {
         self.notice_at = Some(Instant::now());
     }
 
+    fn start_update_check(&mut self, cx: &mut Context<Self>) {
+        if matches!(
+            self.update_status,
+            UpdateEvent::Checking | UpdateEvent::Downloading { .. }
+        ) {
+            return;
+        }
+        self.update_rx = spawn_update_check();
+        self.update_status = UpdateEvent::Checking;
+        cx.notify();
+    }
+
+    fn apply_update_event(&mut self, event: UpdateEvent) {
+        if let UpdateEvent::Installed { version } = &event {
+            self.show_notice(format!(
+                "Обновление {version} установлено. Перезапустите приложение."
+            ));
+        }
+        self.update_status = event;
+    }
+
+    fn restart_after_update(&mut self, cx: &mut Context<Self>) {
+        if let Err(error) = crate::updater::restart_updated_app() {
+            self.show_error(format!("Не удалось перезапустить приложение: {error:#}"));
+            cx.notify();
+        }
+    }
+
+    fn update_status_text(&self) -> String {
+        match &self.update_status {
+            UpdateEvent::Disabled => "Автообновление отключено в dev-сборке".into(),
+            UpdateEvent::UnsupportedPlatform => {
+                "Для этой платформы нет готовой сборки обновления".into()
+            }
+            UpdateEvent::Checking => "Проверка обновлений…".into(),
+            UpdateEvent::Downloading { percent } => match percent {
+                Some(percent) => format!("Скачивание и установка обновления: {percent}%"),
+                None => "Скачивание и установка обновления…".into(),
+            },
+            UpdateEvent::UpToDate { version } => format!("Установлена актуальная версия {version}"),
+            UpdateEvent::Installed { version } => {
+                format!("Версия {version} установлена — нужен перезапуск")
+            }
+            UpdateEvent::Error(error) => error.clone(),
+        }
+    }
+
     fn tick(&mut self, cx: &mut Context<Self>) {
         let mut dirty = false;
         if self
@@ -708,6 +762,10 @@ impl YandexFast {
         {
             self.notice = None;
             self.notice_at = None;
+            dirty = true;
+        }
+        while let Ok(event) = self.update_rx.try_recv() {
+            self.apply_update_event(event);
             dirty = true;
         }
         let events = self.player.drain_events();
@@ -3602,6 +3660,19 @@ impl YandexFast {
             )
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
+                    .child(div().font_semibold().child("Обновления"))
+                    .child(muted(self.update_status_text()))
+                    .child(
+                        div().h_flex().gap_2()
+                            .child(Button::new("check-updates").ghost().label("Проверить").on_click(cx.listener(|this, _, _, cx| this.start_update_check(cx))))
+                            .when(matches!(&self.update_status, UpdateEvent::Installed { .. }), |this| {
+                                this.child(Button::new("restart-after-update").primary().label("Перезапустить").on_click(cx.listener(|this, _, _, cx| this.restart_after_update(cx))))
+                            })
+                    )
+                    .child(muted("При запуске приложение само проверяет GitHub Releases, скачивает сборку для текущей платформы, проверяет SHA-256 и устанавливает обновление."))
+            )
+            .child(
+                div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
                     .child(div().font_semibold().child("Авторизация"))
                     .child(muted("Токен хранится локально в ~/.config/yandexfast/token с правами 600."))
                     .child(
@@ -3640,7 +3711,7 @@ impl YandexFast {
             .child(
                 div().v_flex().gap_2().p_5().rounded_xl().bg(PANEL)
                     .child(div().font_semibold().child("О приложении"))
-                    .child(muted("YandexFast 0.2 · Неофициальный клиент · Rust + GPUI Kit · без Chromium"))
+                    .child(muted(format!("YandexFast {} · Неофициальный клиент · Rust + GPUI Kit · без Chromium", env!("CARGO_PKG_VERSION"))))
                     .child(muted(self.status.clone()))
             )
     }

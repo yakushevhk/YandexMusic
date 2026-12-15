@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 ZIP_PATH="${1:-dist/YandexFast-macOS-universal.zip}"
 APP_DIR="dist/YandexFast.app"
 ZIP_ROOT="dist/ziproot"
+VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
 
 rm -rf dist
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$ZIP_ROOT"
@@ -22,7 +23,7 @@ lipo -create \
     -output "$APP_DIR/Contents/MacOS/yandexfast"
 chmod 755 "$APP_DIR/Contents/MacOS/yandexfast"
 
-cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
+cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -42,9 +43,9 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.2.0</string>
+    <string>${VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>0.2.0</string>
+    <string>${VERSION}</string>
     <key>LSMinimumSystemVersion</key>
     <string>11.0</string>
     <key>NSHighResolutionCapable</key>
