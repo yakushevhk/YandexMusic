@@ -2521,21 +2521,23 @@ impl YandexFast {
                     )
                 },
             )
-            .child(
-                div()
-                    .w(px(590.))
-                    .max_w_full()
-                    .rounded_full()
-                    .bg(PANEL.opacity(0.82))
-                    .border_1()
-                    .border_color(BORDER)
-                    .shadow_sm()
-                    .child(
-                        Input::new(&self.search_input)
-                            .prefix(Icon::new(IconName::Search).small())
-                            .cleanable(true),
-                    ),
-            )
+            .when(self.page == Page::Search, |this| {
+                this.child(
+                    div()
+                        .w(px(590.))
+                        .max_w_full()
+                        .rounded_full()
+                        .bg(PANEL.opacity(0.82))
+                        .border_1()
+                        .border_color(BORDER)
+                        .shadow_sm()
+                        .child(
+                            Input::new(&self.search_input)
+                                .prefix(Icon::new(IconName::Search).small())
+                                .cleanable(true),
+                        ),
+                )
+            })
             .child(div().flex_1())
             .when_some(self.account.clone(), |this, account| {
                 this.child(
@@ -2566,14 +2568,174 @@ impl YandexFast {
     }
 
     fn render_home(&mut self, cx: &mut Context<Self>) -> Div {
-        let mut content = div().v_flex().w_full().gap_7().p_6().child(
+        let mut content = div()
+            .v_flex()
+            .w_full()
+            .max_w(px(1400.))
+            .gap_7()
+            .p_6()
+            .child(
+                div()
+                    .text_size(px(42.))
+                    .line_height(px(42.))
+                    .font_bold()
+                    .text_color(FG)
+                    .child("Для вас и тренды"),
+            );
+        content = content.child(
             div()
-                .text_size(px(42.))
-                .line_height(px(42.))
-                .font_bold()
-                .text_color(FG)
-                .child("Для вас и тренды"),
+                .h_flex()
+                .items_center()
+                .gap_2()
+                .child(
+                    div()
+                        .px_4()
+                        .py_2()
+                        .rounded_full()
+                        .bg(YELLOW)
+                        .text_sm()
+                        .font_semibold()
+                        .text_color(BLACK)
+                        .child("Для вас"),
+                )
+                .child(
+                    div()
+                        .id("home-trends-tab")
+                        .px_4()
+                        .py_2()
+                        .rounded_full()
+                        .bg(PANEL2)
+                        .cursor_pointer()
+                        .text_sm()
+                        .font_medium()
+                        .text_color(FG)
+                        .child("Тренды")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.page = Page::Chart;
+                            cx.notify();
+                        })),
+                ),
         );
+
+        let liked_count = self
+            .library
+            .as_ref()
+            .map(|library| library.liked_tracks.len())
+            .unwrap_or(0);
+        let liked_cover = self
+            .library
+            .as_ref()
+            .and_then(|library| library.liked_tracks.first())
+            .map(|track| track.cover_url("400x400"))
+            .filter(|url| !url.is_empty())
+            .or_else(|| {
+                self.home.as_ref().and_then(|home| {
+                    home.personal_playlists
+                        .first()
+                        .map(|playlist| playlist.cover_url("400x400"))
+                })
+            })
+            .unwrap_or_default();
+        let wave_cover = self
+            .current_track
+            .as_ref()
+            .or_else(|| self.wave_tracks.first())
+            .map(|track| track.cover_url("400x400"))
+            .filter(|url| !url.is_empty())
+            .or_else(|| {
+                self.home.as_ref().and_then(|home| {
+                    home.personal_playlists
+                        .first()
+                        .map(|playlist| playlist.cover_url("400x400"))
+                })
+            })
+            .unwrap_or_default();
+        content = content.child(
+            div()
+                .h_flex()
+                .w_full()
+                .gap_4()
+                .child(
+                    div()
+                        .id("home-liked-card")
+                        .h_flex()
+                        .flex_1()
+                        .items_center()
+                        .gap_3()
+                        .p_3()
+                        .rounded_2xl()
+                        .bg(PANEL.opacity(0.88))
+                        .border_1()
+                        .border_color(BORDER)
+                        .cursor_pointer()
+                        .child(cover(liked_cover, 64.0, false))
+                        .child(
+                            div()
+                                .v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .child(div().font_semibold().text_color(FG).child("Мне нравится"))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(MUTED)
+                                        .child(format!("{liked_count} треков")),
+                                ),
+                        )
+                        .child(Icon::new(IconName::ChevronRight).small().text_color(DIM))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.library_tab = LibraryTab::Tracks;
+                            this.page = Page::Library;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    div()
+                        .id("home-wave-card")
+                        .h_flex()
+                        .flex_1()
+                        .items_center()
+                        .gap_3()
+                        .p_3()
+                        .rounded_2xl()
+                        .bg(linear_gradient(
+                            110.,
+                            linear_color_stop(
+                                gpui_kit::Hsla {
+                                    h: 0.98,
+                                    s: 0.68,
+                                    l: 0.22,
+                                    a: 1.0,
+                                },
+                                0.,
+                            ),
+                            linear_color_stop(PANEL.opacity(0.94), 1.),
+                        ))
+                        .border_1()
+                        .border_color(BORDER)
+                        .cursor_pointer()
+                        .child(cover(wave_cover, 64.0, false))
+                        .child(
+                            div()
+                                .v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .child(div().font_semibold().text_color(FG).child("Моя Волна"))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(MUTED)
+                                        .child("персональное радио"),
+                                ),
+                        )
+                        .child(Icon::new(IconName::ChevronRight).small().text_color(DIM))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.page = Page::Wave;
+                            cx.notify();
+                        })),
+                ),
+        );
+
         if self.home_loading {
             return content.child("Загружаю персональные рекомендации…");
         }
@@ -3086,7 +3248,7 @@ impl YandexFast {
             .py_2()
             .rounded_xl()
             .cursor_pointer()
-            .child(cover(track.cover_url("100x100"), 44.0, false))
+            .child(cover(track.cover_url("100x100"), 50.0, false))
             .child(
                 div()
                     .v_flex()
@@ -3243,16 +3405,16 @@ impl YandexFast {
                                         .max_w(px(900.))
                                         .text_center()
                                         .font_bold()
-                                        .text_size(px(76.))
-                                        .line_height(px(78.))
+                                        .text_size(px(92.))
+                                        .line_height(px(94.))
                                         .text_color(FG)
                                         .child(track.artist_line().to_uppercase()),
                                 )
-                                .child(cover(track.cover_url("400x400"), 154.0, false))
+                                .child(cover(track.cover_url("400x400"), 204.0, false))
                                 .child(
                                     div()
                                         .h_flex()
-                                        .w(px(520.))
+                                        .w(px(620.))
                                         .items_center()
                                         .gap_2()
                                         .px_3()
@@ -3306,36 +3468,71 @@ impl YandexFast {
                                         .items_center()
                                         .gap_3()
                                         .child(
-                                            Button::new("wave-prev-large")
-                                                .ghost()
-                                                .large()
-                                                .icon(IconName::SkipBack)
-                                                .accessibility_label("Предыдущий трек")
+                                            div()
+                                                .id("wave-prev-main")
+                                                .w(px(52.))
+                                                .h(px(52.))
+                                                .rounded_full()
+                                                .cursor_pointer()
+                                                .bg(FG.opacity(0.1))
+                                                .border_1()
+                                                .border_color(FG.opacity(0.1))
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .child(
+                                                    Icon::new(IconName::SkipBack)
+                                                        .size_6()
+                                                        .text_color(FG.opacity(0.82)),
+                                                )
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.previous_track(cx)
                                                 })),
                                         )
                                         .child(
-                                            Button::new("wave-play-large")
-                                                .primary()
-                                                .large()
-                                                .icon(if self.paused {
-                                                    IconName::Play
-                                                } else {
-                                                    IconName::Pause
-                                                })
-                                                .loading(self.audio_loading)
-                                                .accessibility_label("Пауза или воспроизведение")
+                                            div()
+                                                .id("wave-play-main")
+                                                .w(px(74.))
+                                                .h(px(74.))
+                                                .rounded_full()
+                                                .cursor_pointer()
+                                                .bg(FG.opacity(0.18))
+                                                .border_1()
+                                                .border_color(FG.opacity(0.16))
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .child(
+                                                    Icon::new(if self.paused {
+                                                        IconName::Play
+                                                    } else {
+                                                        IconName::Pause
+                                                    })
+                                                    .size_8()
+                                                    .text_color(FG),
+                                                )
                                                 .on_click(cx.listener(|this, _, _, _| {
                                                     this.toggle_play()
                                                 })),
                                         )
                                         .child(
-                                            Button::new("wave-next-large")
-                                                .ghost()
-                                                .large()
-                                                .icon(IconName::SkipForward)
-                                                .accessibility_label("Следующий трек")
+                                            div()
+                                                .id("wave-next-main")
+                                                .w(px(52.))
+                                                .h(px(52.))
+                                                .rounded_full()
+                                                .cursor_pointer()
+                                                .bg(FG.opacity(0.1))
+                                                .border_1()
+                                                .border_color(FG.opacity(0.1))
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .child(
+                                                    Icon::new(IconName::SkipForward)
+                                                        .size_6()
+                                                        .text_color(FG.opacity(0.82)),
+                                                )
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.next_track(true, cx)
                                                 })),
@@ -3436,6 +3633,7 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .w_full()
+                    .max_w(px(1400.))
                     .gap_6()
                     .p_6()
                     .child(
@@ -3536,6 +3734,7 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .w_full()
+                    .max_w(px(1400.))
                     .gap_6()
                     .p_6()
                     .child(
@@ -3628,6 +3827,7 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .w_full()
+                    .max_w(px(1400.))
                     .gap_6()
                     .p_6()
                     .child(
