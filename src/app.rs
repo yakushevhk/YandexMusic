@@ -1840,25 +1840,33 @@ impl YandexFast {
         self.next_track(true, cx);
     }
 
-    fn toggle_like_current(&mut self, cx: &mut Context<Self>) {
-        let Some(track) = self.current_track.clone() else {
-            return;
-        };
+    fn apply_like_state(&mut self, track: Track, liked: bool, library_index: Option<usize>) {
+        if liked {
+            self.liked_ids.insert(track.id.clone());
+        } else {
+            self.liked_ids.remove(&track.id);
+        }
+        if let Some(library) = &mut self.library {
+            library.liked_tracks.retain(|item| item.id != track.id);
+            if liked {
+                let index = library_index.unwrap_or(0).min(library.liked_tracks.len());
+                library.liked_tracks.insert(index, track);
+            }
+        }
+    }
+
+    fn toggle_track_like(&mut self, track: Track, cx: &mut Context<Self>) {
         let Some(account) = self.account.clone() else {
             return;
         };
         let liked = self.liked_ids.contains(&track.id);
-        self.send_wave_feedback(
-            if liked { "unlike" } else { "like" },
-            Some(track.clone()),
-            None,
-            None,
-        );
-        if liked {
-            self.liked_ids.remove(&track.id);
-        } else {
-            self.liked_ids.insert(track.id.clone());
-        }
+        let previous_library_index = self.library.as_ref().and_then(|library| {
+            library
+                .liked_tracks
+                .iter()
+                .position(|item| item.id == track.id)
+        });
+        self.apply_like_state(track.clone(), !liked, None);
         cx.notify();
         let token = self.token.clone();
         let track_id = track.id.clone();
@@ -1870,6 +1878,7 @@ impl YandexFast {
                 .await;
             this.update(cx, |this, cx| {
                 if let Err(err) = result {
+                    this.apply_like_state(track, liked, previous_library_index);
                     this.show_error(format!("Лайк: {err:#}"));
                     cx.notify();
                 }
@@ -1877,6 +1886,20 @@ impl YandexFast {
             .ok();
         })
         .detach();
+    }
+
+    fn toggle_like_current(&mut self, cx: &mut Context<Self>) {
+        let Some(track) = self.current_track.clone() else {
+            return;
+        };
+        let liked = self.liked_ids.contains(&track.id);
+        self.send_wave_feedback(
+            if liked { "unlike" } else { "like" },
+            Some(track.clone()),
+            None,
+            None,
+        );
+        self.toggle_track_like(track, cx);
     }
 
     fn prefetch_covers(&mut self, urls: Vec<String>, cx: &mut Context<Self>) {
@@ -2196,9 +2219,21 @@ impl YandexFast {
                                 })),
                         )
                     })
-                    .when(liked, |this| {
-                        this.child(Icon::new(IconName::Heart).small().text_color(YELLOW))
-                    })
+                    .child(
+                        div()
+                            .id(format!("track-like-{}-{}", track.id, index))
+                            .w_6()
+                            .cursor_pointer()
+                            .child(Icon::new(IconName::Heart).small().text_color(if liked {
+                                YELLOW
+                            } else {
+                                DIM.opacity(0.48)
+                            }))
+                            .on_click(cx.listener({
+                                let track = track.clone();
+                                move |this, _, _, cx| this.toggle_track_like(track.clone(), cx)
+                            })),
+                    )
                     .child(
                         div()
                             .w_10()
