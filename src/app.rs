@@ -237,6 +237,7 @@ pub struct YandexFast {
     shuffle: bool,
     repeat: RepeatMode,
     liked_ids: HashSet<String>,
+    liked_playlist_keys: HashSet<(u64, u64)>,
     player: PlayerHandle,
     status: String,
     error: Option<String>,
@@ -246,6 +247,7 @@ pub struct YandexFast {
     seek_dragging: bool,
     device_code: Option<DeviceCodeUi>,
     lyrics: Option<Vec<LyricLine>>,
+    lyrics_track_id: Option<String>,
     lyrics_loading: bool,
     update_rx: mpsc::Receiver<UpdateEvent>,
     update_status: UpdateEvent,
@@ -387,6 +389,163 @@ fn wave_spectrum(active: bool) -> AnyElement {
         .into_any_element()
 }
 
+fn hsl_css(color: gpui_kit::Hsla) -> String {
+    let chroma = (1.0 - (2.0 * color.l - 1.0).abs()) * color.s;
+    let hue = color.h * 6.0;
+    let x = chroma * (1.0 - ((hue % 2.0) - 1.0).abs());
+    let (red, green, blue) = match hue as u32 {
+        0 => (chroma, x, 0.0),
+        1 => (x, chroma, 0.0),
+        2 => (0.0, chroma, x),
+        3 => (0.0, x, chroma),
+        4 => (x, 0.0, chroma),
+        _ => (chroma, 0.0, x),
+    };
+    let lightness = color.l - chroma / 2.0;
+    format!(
+        "#{:02x}{:02x}{:02x}",
+        ((red + lightness) * 255.0).round() as u8,
+        ((green + lightness) * 255.0).round() as u8,
+        ((blue + lightness) * 255.0).round() as u8,
+    )
+}
+
+fn wave_blob_svg(color: gpui_kit::Hsla, opacity: f32) -> Vec<u8> {
+    let color = hsl_css(color);
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><radialGradient id="g"><stop offset="0%" stop-color="{color}" stop-opacity="{opacity:.2}"/><stop offset="48%" stop-color="{color}" stop-opacity="{mid:.2}"/><stop offset="100%" stop-color="{color}" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#g)"/></svg>"#,
+        color = color,
+        opacity = opacity,
+        mid = opacity * 0.42,
+    )
+    .into_bytes()
+}
+
+fn wave_dot_svg(color: gpui_kit::Hsla, opacity: f32) -> Vec<u8> {
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="{}" opacity="{:.2}"/></svg>"#,
+        hsl_css(color),
+        opacity,
+    )
+    .into_bytes()
+}
+
+fn wave_drift(
+    period_ms: u64,
+    dx: f32,
+    dy: f32,
+    scale: f32,
+    alpha: f32,
+    max_fps: f32,
+) -> gpui_kit::TimedTransformation {
+    gpui_kit::TimedTransformation::new(Duration::from_millis(period_ms))
+        .from(
+            gpui_kit::Transformation::translate(point(px(-dx), px(-dy)))
+                .with_scaling(size(scale * 0.94, scale * 0.94))
+                .with_alpha(alpha * 0.72),
+        )
+        .to(gpui_kit::Transformation::translate(point(px(dx), px(dy)))
+            .with_scaling(size(scale * 1.06, scale * 1.06))
+            .with_alpha(alpha))
+        .alternate()
+        .with_max_fps(max_fps)
+}
+
+fn wave_particles(active: bool) -> AnyElement {
+    let palette = [
+        gpui_kit::Hsla {
+            h: 0.94,
+            s: 0.9,
+            l: 0.62,
+            a: 1.0,
+        },
+        gpui_kit::Hsla {
+            h: 0.99,
+            s: 0.86,
+            l: 0.48,
+            a: 1.0,
+        },
+        gpui_kit::Hsla {
+            h: 0.12,
+            s: 0.95,
+            l: 0.58,
+            a: 1.0,
+        },
+        gpui_kit::Hsla {
+            h: 0.86,
+            s: 0.72,
+            l: 0.58,
+            a: 1.0,
+        },
+    ];
+    let blob_x = [0.02, 0.25, 0.52, 0.74, 0.14, 0.62, 0.38];
+    let blob_y = [0.1, 0.62, 0.18, 0.52, 0.76, 0.04, 0.4];
+    let blob_size = [330.0, 420.0, 290.0, 380.0, 300.0, 350.0, 260.0];
+    let blob_opacity = if active { 0.28 } else { 0.2 };
+    let mut children: Vec<AnyElement> = (0..7)
+        .map(|index| {
+            let data = wave_blob_svg(palette[index % palette.len()], blob_opacity);
+            svg()
+                .absolute()
+                .left(relative(blob_x[index]))
+                .top(relative(blob_y[index]))
+                .w(px(blob_size[index]))
+                .h(px(blob_size[index]))
+                .data(&data)
+                .text_color(palette[index % palette.len()])
+                .into_any_element()
+        })
+        .collect();
+
+    let particle_opacity = if active { 0.78 } else { 0.42 };
+    let particle_fps = 12.0;
+    let particles: Vec<AnyElement> = (0..42)
+        .map(|index| {
+            let seed = index as f32;
+            let x = (((seed + 1.0) * 12.9898).sin() * 43_758.547)
+                .fract()
+                .abs()
+                .clamp(0.015, 0.96);
+            let y = (((seed + 1.0) * 78.233).sin() * 24_680.135)
+                .fract()
+                .abs()
+                .clamp(0.03, 0.93);
+            let color = if index % 5 == 0 { YELLOW } else { FG };
+            let data = wave_dot_svg(color, particle_opacity);
+            let size_px = 3.0 + (index % 4) as f32 * 1.3;
+            let particle = svg()
+                .absolute()
+                .left(relative(x))
+                .top(relative(y))
+                .w(px(size_px))
+                .h(px(size_px))
+                .data(&data)
+                .text_color(color);
+            let particle = if active {
+                particle.with_timed_transformation(wave_drift(
+                    6_800 + index as u64 * 310,
+                    9.0 + (index % 5) as f32 * 4.0,
+                    13.0 + (index % 7) as f32 * 3.0,
+                    1.0,
+                    1.0,
+                    particle_fps,
+                ))
+            } else {
+                particle
+            };
+            particle.into_any_element()
+        })
+        .collect();
+    children.extend(particles);
+
+    div()
+        .absolute()
+        .inset_0()
+        .overflow_hidden()
+        .children(children)
+        .into_any_element()
+}
+
 fn cover(url: String, size: f32, rounded: bool) -> Div {
     let radius = if rounded { size / 2.0 } else { 12.0 };
     div()
@@ -465,26 +624,7 @@ fn cover_urls_for_tracks(tracks: &[Track]) -> Vec<String> {
 fn prepare_audio(token: String, track: Track, lossless: bool) -> Result<(Vec<u8>, StreamInfo)> {
     let client = YandexClient::new(token);
     let info = client.stream_info(&track.id, lossless)?;
-    let ext = match info.codec.as_str() {
-        "flac-mp4" | "aac-mp4" | "he-aac-mp4" => "m4a",
-        "flac" => "flac",
-        "aac" | "he-aac" => "aac",
-        _ => "mp3",
-    };
-    let dir = cache_dir().join("audio");
-    fs::create_dir_all(&dir)?;
-    let path = dir.join(format!("{}-{}.{}", track.id, info.quality, ext));
-    if path.exists()
-        && fs::metadata(&path)
-            .map(|m| m.len() > 100_000)
-            .unwrap_or(false)
-    {
-        return Ok((fs::read(path)?, info));
-    }
-    let bytes = client.download_bytes(&info.url)?;
-    if bytes.len() > 1000 {
-        let _ = fs::write(path, &bytes);
-    }
+    let bytes = client.fetch_stream_bytes(&info.url)?;
     Ok((bytes, info))
 }
 
@@ -669,6 +809,7 @@ impl YandexFast {
             shuffle: false,
             repeat: RepeatMode::Off,
             liked_ids: HashSet::new(),
+            liked_playlist_keys: HashSet::new(),
             player: PlayerHandle::new(),
             status: "Готов".into(),
             error: None,
@@ -678,6 +819,7 @@ impl YandexFast {
             seek_dragging: false,
             device_code: None,
             lyrics: None,
+            lyrics_track_id: None,
             lyrics_loading: false,
             update_rx,
             update_status: UpdateEvent::Checking,
@@ -866,6 +1008,7 @@ impl YandexFast {
                         this.page = Page::Home;
                         this.load_home(cx);
                         this.load_library(cx);
+                        this.load_liked_playlist_keys(cx);
                     }
                     Err(err) => {
                         this.show_error(format!("Не удалось войти: {err:#}"));
@@ -1016,6 +1159,31 @@ impl YandexFast {
         .detach();
     }
 
+    fn load_liked_playlist_keys(&mut self, cx: &mut Context<Self>) {
+        if self.token.is_empty() {
+            return;
+        }
+        let Some(account) = self.account.clone() else {
+            return;
+        };
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    YandexClient::new(token).liked_playlist_keys(account.uid)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                if let Ok(keys) = result {
+                    this.liked_playlist_keys = keys.into_iter().collect();
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     fn load_library(&mut self, cx: &mut Context<Self>) {
         if self.token.is_empty() || self.library_loading {
             return;
@@ -1128,6 +1296,13 @@ impl YandexFast {
             this.update(cx, |this, cx| {
                 match result {
                     Ok(()) => {
+                        if object_type == "playlist" {
+                            if like {
+                                this.liked_playlist_keys.insert((owner_uid, kind));
+                            } else {
+                                this.liked_playlist_keys.remove(&(owner_uid, kind));
+                            }
+                        }
                         if let Some(library) = &mut this.library {
                             match object_type {
                                 "album" => {
@@ -1168,16 +1343,17 @@ impl YandexFast {
                                         if let Some(DetailData::Playlist { playlist, .. }) =
                                             &this.detail
                                         {
-                                            if !library
-                                                .playlists
-                                                .iter()
-                                                .any(|item| item.kind == playlist.kind)
-                                            {
+                                            if !library.playlists.iter().any(|item| {
+                                                item.kind == playlist.kind
+                                                    && item.uid == playlist.uid
+                                            }) {
                                                 library.playlists.insert(0, playlist.clone());
                                             }
                                         }
                                     } else {
-                                        library.playlists.retain(|item| item.kind != kind);
+                                        library.playlists.retain(|item| {
+                                            !(item.kind == kind && item.uid == owner_uid)
+                                        });
                                     }
                                 }
                             }
@@ -1538,8 +1714,7 @@ impl YandexFast {
                         this.wave_tracks = batch.tracks;
                         if autoplay && !this.wave_tracks.is_empty() {
                             let tracks = this.wave_tracks.clone();
-                            this.play_tracks(tracks, 0, cx);
-                            this.queue_is_wave = true;
+                            this.play_tracks_with_mode(tracks, 0, true, cx);
                         }
                     }
                     Err(err) => this.show_error(format!("Моя Волна: {err:#}")),
@@ -1552,11 +1727,21 @@ impl YandexFast {
     }
 
     fn play_tracks(&mut self, tracks: Vec<Track>, index: usize, cx: &mut Context<Self>) {
+        self.play_tracks_with_mode(tracks, index, false, cx);
+    }
+
+    fn play_tracks_with_mode(
+        &mut self,
+        tracks: Vec<Track>,
+        index: usize,
+        wave: bool,
+        cx: &mut Context<Self>,
+    ) {
         if tracks.is_empty() {
             return;
         }
         self.queue = tracks;
-        self.queue_is_wave = false;
+        self.queue_is_wave = wave;
         self.queue_index = Some(index.min(self.queue.len().saturating_sub(1)));
         self.play_current(cx);
     }
@@ -1571,6 +1756,9 @@ impl YandexFast {
         self.generation = self.generation.wrapping_add(1);
         let generation = self.generation;
         self.current_track = Some(track.clone());
+        self.lyrics = None;
+        self.lyrics_track_id = None;
+        self.lyrics_loading = false;
         self.prefetch_covers(
             vec![track.cover_url("120x120"), track.cover_url("400x400")],
             cx,
@@ -1616,6 +1804,9 @@ impl YandexFast {
         })
         .detach();
         self.maybe_refill_wave(cx);
+        if matches!(self.page, Page::NowPlaying | Page::Lyrics) {
+            self.request_lyrics(cx);
+        }
     }
 
     fn prefetch_upcoming_audio(&mut self, cx: &mut Context<Self>) {
@@ -1758,7 +1949,7 @@ impl YandexFast {
                 self.send_wave_feedback("skip", Some(track), Some(self.position), None);
             }
         }
-        let next = if self.shuffle && len > 1 {
+        let next = if self.shuffle && !self.queue_is_wave && len > 1 {
             let mut n = (rand::random::<u32>() as usize) % len;
             if n == current {
                 n = (n + 1) % len;
@@ -1766,7 +1957,7 @@ impl YandexFast {
             n
         } else if current + 1 < len {
             current + 1
-        } else if manual || self.repeat == RepeatMode::All {
+        } else if self.repeat == RepeatMode::All {
             0
         } else {
             return;
@@ -1929,9 +2120,11 @@ impl YandexFast {
             return;
         };
         self.lyrics = None;
+        self.lyrics_track_id = Some(track.id.clone());
         self.lyrics_loading = true;
         cx.notify();
         let token = self.token.clone();
+        let request_track_id = track.id.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
@@ -1948,12 +2141,18 @@ impl YandexFast {
                 })
                 .await;
             this.update(cx, |this, cx| {
-                this.lyrics_loading = false;
-                match result {
-                    Ok(lines) => this.lyrics = Some(lines),
-                    Err(_) => this.lyrics = Some(Vec::new()),
+                if this
+                    .current_track
+                    .as_ref()
+                    .is_some_and(|track| track.id == request_track_id)
+                {
+                    this.lyrics_loading = false;
+                    match result {
+                        Ok(lines) => this.lyrics = Some(lines),
+                        Err(_) => this.lyrics = Some(Vec::new()),
+                    }
+                    cx.notify();
                 }
-                cx.notify();
             })
             .ok();
         })
@@ -1988,7 +2187,11 @@ impl YandexFast {
             self.return_page = self.page;
         }
         self.page = Page::NowPlaying;
-        if self.lyrics.is_none() && !self.lyrics_loading {
+        let lyrics_match = self
+            .current_track
+            .as_ref()
+            .is_some_and(|track| self.lyrics_track_id.as_ref() == Some(&track.id));
+        if (!lyrics_match || self.lyrics.is_none()) && !self.lyrics_loading {
             self.request_lyrics(cx);
         } else {
             cx.notify();
@@ -2171,10 +2374,7 @@ impl YandexFast {
                             .on_click(cx.listener({
                                 let tracks = tracks.clone();
                                 move |this, _, _, cx| {
-                                    this.play_tracks(tracks.clone(), index, cx);
-                                    if wave {
-                                        this.queue_is_wave = true;
-                                    }
+                                    this.play_tracks_with_mode(tracks.clone(), index, wave, cx);
                                 }
                             })),
                     )
@@ -2259,12 +2459,16 @@ impl YandexFast {
     }
 
     fn track_list(&self, tracks: &[Track], cx: &mut Context<Self>) -> Div {
+        self.track_list_with_wave(tracks, false, cx)
+    }
+
+    fn track_list_with_wave(&self, tracks: &[Track], wave: bool, cx: &mut Context<Self>) -> Div {
         let rows: Vec<AnyElement> = tracks
             .iter()
             .cloned()
             .enumerate()
             .map(|(i, track)| {
-                self.track_row(track, i, tracks.to_vec(), false, None, cx)
+                self.track_row(track, i, tracks.to_vec(), wave, None, cx)
                     .into_any_element()
             })
             .collect();
@@ -2318,7 +2522,16 @@ impl YandexFast {
             .icon(IconName::Play)
             .label("Слушать")
             .on_click(cx.listener(move |this, _, _, cx| {
-                this.play_tracks(tracks.clone(), 0, cx);
+                let playable: Vec<Track> = tracks
+                    .iter()
+                    .filter(|track| track.available && track.duration_ms > 0)
+                    .cloned()
+                    .collect();
+                if playable.is_empty() {
+                    this.show_error("В этом списке нет доступных треков".into());
+                } else {
+                    this.play_tracks(playable, 0, cx);
+                }
             }))
     }
 
@@ -2940,9 +3153,9 @@ impl YandexFast {
     fn render_search(&mut self, cx: &mut Context<Self>) -> Div {
         let mut content = div().v_flex().w_full().gap_7().p_6();
         if self.query.trim().is_empty() {
-            return content
-                .child(section_title("Поиск"))
-                .child(muted("Введите запрос сверху и нажмите Enter"));
+            return content.child(section_title("Поиск")).child(muted(
+                "Введите запрос сверху — поиск начнётся автоматически",
+            ));
         }
         if self.search_loading {
             return content.child("Ищу…");
@@ -3338,6 +3551,7 @@ impl YandexFast {
 
         div()
             .v_flex()
+            .relative()
             .w_full()
             .h_full()
             .overflow_hidden()
@@ -3362,6 +3576,7 @@ impl YandexFast {
                     1.,
                 ),
             ))
+            .child(wave_particles(wave_active && !self.paused))
             .child(
                 div()
                     .h_flex()
@@ -3952,13 +4167,17 @@ impl YandexFast {
                                                 cx,
                                             ))
                                             .child({
-                                                let liked =
-                                                    self.library.as_ref().is_some_and(|library| {
-                                                        library
-                                                            .playlists
-                                                            .iter()
-                                                            .any(|item| item.kind == playlist.kind)
-                                                    });
+                                                let liked = self
+                                                    .liked_playlist_keys
+                                                    .contains(&(playlist.uid, playlist.kind))
+                                                    || self.library.as_ref().is_some_and(
+                                                        |library| {
+                                                            library.playlists.iter().any(|item| {
+                                                                item.kind == playlist.kind
+                                                                    && item.uid == playlist.uid
+                                                            })
+                                                        },
+                                                    );
                                                 Button::new("like-playlist")
                                                     .ghost()
                                                     .icon(Icon::new(IconName::Heart).text_color(
@@ -3984,23 +4203,30 @@ impl YandexFast {
                                                         }
                                                     }))
                                             })
-                                            .when_some(self.current_track.clone(), |this, _| {
-                                                this.child(
-                                                    Button::new("add-current-playlist")
-                                                        .ghost()
-                                                        .icon(IconName::Plus)
-                                                        .label("Добавить играющий")
-                                                        .on_click(cx.listener({
-                                                            let playlist = playlist.clone();
-                                                            move |this, _, _, cx| {
-                                                                this.add_current_to_playlist(
-                                                                    playlist.clone(),
-                                                                    cx,
-                                                                )
-                                                            }
-                                                        })),
-                                                )
-                                            })
+                                            .when(
+                                                self.current_track.is_some()
+                                                    && self
+                                                        .account
+                                                        .as_ref()
+                                                        .is_some_and(|a| a.uid == playlist.uid),
+                                                |this| {
+                                                    this.child(
+                                                        Button::new("add-current-playlist")
+                                                            .ghost()
+                                                            .icon(IconName::Plus)
+                                                            .label("Добавить играющий")
+                                                            .on_click(cx.listener({
+                                                                let playlist = playlist.clone();
+                                                                move |this, _, _, cx| {
+                                                                    this.add_current_to_playlist(
+                                                                        playlist.clone(),
+                                                                        cx,
+                                                                    )
+                                                                }
+                                                            })),
+                                                    )
+                                                },
+                                            )
                                             .when(
                                                 self.account
                                                     .as_ref()
@@ -4193,7 +4419,7 @@ impl YandexFast {
             .child(muted(format!("{} треков", queue.len())))
             .when(queue.is_empty(), |this| this.child("Очередь пуста"))
             .when(!queue.is_empty(), |this| {
-                this.child(self.track_list(&queue, cx))
+                this.child(self.track_list_with_wave(&queue, self.queue_is_wave, cx))
             })
     }
 
@@ -4491,19 +4717,40 @@ impl YandexFast {
                                     ),
                             )
                             .child(
-                                Button::new("repeat")
-                                    .ghost()
-                                    .xsmall()
-                                    .icon(IconName::Repeat)
-                                    .selected(self.repeat != RepeatMode::Off)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.repeat = match this.repeat {
-                                            RepeatMode::Off => RepeatMode::All,
-                                            RepeatMode::All => RepeatMode::One,
-                                            RepeatMode::One => RepeatMode::Off,
-                                        };
-                                        cx.notify();
-                                    })),
+                                div()
+                                    .relative()
+                                    .child(
+                                        Button::new("repeat")
+                                            .ghost()
+                                            .xsmall()
+                                            .icon(IconName::Repeat)
+                                            .selected(self.repeat != RepeatMode::Off)
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.repeat = match this.repeat {
+                                                    RepeatMode::Off => RepeatMode::All,
+                                                    RepeatMode::All => RepeatMode::One,
+                                                    RepeatMode::One => RepeatMode::Off,
+                                                };
+                                                cx.notify();
+                                            })),
+                                    )
+                                    .when(self.repeat == RepeatMode::One, |this| {
+                                        this.child(
+                                            div()
+                                                .absolute()
+                                                .right(px(-2.))
+                                                .bottom(px(-2.))
+                                                .w(px(12.))
+                                                .h(px(12.))
+                                                .rounded_full()
+                                                .bg(YELLOW)
+                                                .text_color(BLACK)
+                                                .text_size(px(8.))
+                                                .line_height(px(12.))
+                                                .text_center()
+                                                .child("1"),
+                                        )
+                                    }),
                             ),
                     )
                     .child(
@@ -4674,6 +4921,7 @@ impl Render for YandexFast {
                 cx.listener(|this, _: &LikeCurrentAction, _, cx| this.toggle_like_current(cx)),
             )
             .on_action(cx.listener(|this, _: &FocusSearchAction, window, cx| {
+                this.page = Page::Search;
                 let handle = this.search_input.read(cx).focus_handle(cx);
                 handle.focus(window, cx);
                 cx.notify();
