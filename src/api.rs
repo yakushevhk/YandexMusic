@@ -163,6 +163,7 @@ pub struct DeviceCode {
     pub user_code: String,
     pub verification_url: String,
     pub interval: u64,
+    pub expires_in: u64,
 }
 
 fn unix_ts() -> u64 {
@@ -1170,6 +1171,10 @@ pub fn request_device_code() -> Result<DeviceCode> {
         verification_url: get_string(&json, "verification_url")
             .or_else(|| "https://ya.ru/device".into()),
         interval: get_u64(&json, "interval").max(3),
+        expires_in: match get_u64(&json, "expires_in") {
+            0 => 600,
+            value => value,
+        },
     })
 }
 

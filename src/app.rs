@@ -255,6 +255,7 @@ pub struct YandexFast {
 struct DeviceCodeUi {
     user_code: String,
     verification_url: String,
+    expires_in: u64,
 }
 
 fn fmt_duration(ms: u64) -> String {
@@ -866,6 +867,13 @@ impl YandexFast {
     }
 
     fn start_device_login(&mut self, cx: &mut Context<Self>) {
+        if self.device_code.is_some() {
+            self.show_notice(
+                "Код устройства уже активен. Введите его или дождитесь истечения.".into(),
+            );
+            cx.notify();
+            return;
+        }
         self.error = None;
         self.status = "Запрашиваю код устройства…".into();
         cx.notify();
@@ -885,10 +893,12 @@ impl YandexFast {
                 return;
             };
             let device_code = code.device_code.clone();
+            let user_code = code.user_code.clone();
             let interval = code.interval.max(3);
             let ui = DeviceCodeUi {
-                user_code: code.user_code.clone(),
+                user_code: user_code.clone(),
                 verification_url: code.verification_url.clone(),
+                expires_in: code.expires_in,
             };
             this.update(cx, |this, cx| {
                 this.device_code = Some(ui);
@@ -898,7 +908,8 @@ impl YandexFast {
             .ok();
             let _ = open::that(&code.verification_url);
 
-            for _ in 0..100 {
+            let deadline = Instant::now() + Duration::from_secs(code.expires_in);
+            while Instant::now() < deadline {
                 cx.background_executor()
                     .timer(Duration::from_secs(interval))
                     .await;
@@ -918,7 +929,16 @@ impl YandexFast {
                     Ok(None) => {}
                     Err(err) => {
                         this.update(cx, |this, cx| {
-                            this.show_error(format!("OAuth: {err:#}"));
+                            if this
+                                .device_code
+                                .as_ref()
+                                .is_some_and(|active| active.user_code == user_code)
+                            {
+                                this.device_code = None;
+                            }
+                            this.show_error(format!(
+                                "Вход через устройство не завершился: {err:#}. Запросите новый код."
+                            ));
                             cx.notify();
                         })
                         .ok();
@@ -926,6 +946,21 @@ impl YandexFast {
                     }
                 }
             }
+            this.update(cx, |this, cx| {
+                if this
+                    .device_code
+                    .as_ref()
+                    .is_some_and(|active| active.user_code == user_code)
+                {
+                    this.device_code = None;
+                }
+                this.status = "Нужен вход".into();
+                this.show_error(
+                    "Код устройства истёк. Нажмите «Войти через ya.ru/device» ещё раз.".into(),
+                );
+                cx.notify();
+            })
+            .ok();
         })
         .detach();
     }
@@ -3749,6 +3784,7 @@ impl YandexFast {
                                 .child(div().text_xs().text_color(MUTED).child("Код подтверждения"))
                                 .child(div().text_2xl().font_bold().text_color(YELLOW).child(code.user_code))
                                 .child(div().text_sm().text_color(MUTED).child(code.verification_url))
+                                .child(div().text_xs().text_color(MUTED).child(format!("Код действует около {} мин. Если не успели — запросите новый.", code.expires_in.div_ceil(60))))
                         )
                     })
                     .when_some(self.error.clone(), |this, error| {
