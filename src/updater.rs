@@ -121,7 +121,6 @@ fn perform_update(tx: mpsc::Sender<UpdateEvent>) -> Result<UpdateOutcome> {
         .retries(2)
         .timeout(Duration::from_secs(300))
         .max_download_size(MAX_DOWNLOAD_SIZE)
-        .check_install_path_writable(true)
         .checksum_from_asset(CHECKSUM_ASSET);
     if let Ok(token) = std::env::var(GITHUB_TOKEN_ENV) {
         let token = token.trim();
