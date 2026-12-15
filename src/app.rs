@@ -305,6 +305,7 @@ pub struct YandexFast {
     generation: u64,
     position: f64,
     position_save_last: f64,
+    position_sync_last: f64,
     playback_positions: HashMap<String, f64>,
     duration: f64,
     paused: bool,
@@ -312,6 +313,7 @@ pub struct YandexFast {
     audio_loading: bool,
     audio_envelope: Option<AudioEnvelope>,
     audio_prefetch_keys: HashSet<String>,
+    audio_prefetch_cache: HashMap<String, (Vec<u8>, StreamInfo)>,
     volume: f32,
     muted_volume: Option<f32>,
     lossless: bool,
@@ -1291,6 +1293,7 @@ impl YandexFast {
             generation: 0,
             position: 0.0,
             position_save_last: 0.0,
+            position_sync_last: 0.0,
             playback_positions: load_playback_positions(),
             duration: 0.0,
             paused: false,
@@ -1298,6 +1301,7 @@ impl YandexFast {
             audio_loading: false,
             audio_envelope: None,
             audio_prefetch_keys: HashSet::new(),
+            audio_prefetch_cache: HashMap::new(),
             volume: settings.volume,
             muted_volume: None,
             lossless: settings.lossless,
@@ -1475,6 +1479,7 @@ impl YandexFast {
                     if generation == self.generation {
                         if let Some(track) = self.current_track.clone() {
                             self.clear_playback_position(&track.id);
+                            self.send_stream_position(&track, self.duration, true);
                             self.send_wave_feedback(
                                 "trackFinished",
                                 Some(track),
@@ -2327,12 +2332,35 @@ impl YandexFast {
         let existing = self.playback_positions.get(&track.id).copied();
         let changed = existing.is_none_or(|old| (old - position).abs() >= 2.0);
         if worth_saving && (force || changed) {
-            self.playback_positions.insert(track.id, position);
+            self.playback_positions.insert(track.id.clone(), position);
             self.position_save_last = position;
             save_playback_positions(&self.playback_positions);
+            if force || (position - self.position_sync_last).abs() >= 30.0 {
+                self.position_sync_last = position;
+                self.send_stream_position(&track, position, false);
+            }
         } else if !worth_saving && position < 10.0 {
             self.clear_playback_position(&track.id);
         }
+    }
+
+    // Синхронизация идёт через тот же streams/progress/sync endpoint, что использует
+    // официальный клиент. Ошибки фоновой синхронизации не должны прерывать прослушивание.
+    fn send_stream_position(&self, track: &Track, position: f64, finished: bool) {
+        if !track.remember_position || self.token.is_empty() || track.duration_ms == 0 {
+            return;
+        }
+        let token = self.token.clone();
+        let track_id = track.id.clone();
+        let duration = track.duration_ms as f64 / 1000.0;
+        std::thread::spawn(move || {
+            let _ = YandexClient::new(token).sync_stream_position(
+                &track_id,
+                position.max(0.0),
+                duration,
+                finished,
+            );
+        });
     }
 
     fn clear_playback_position(&mut self, track_id: &str) {
@@ -2349,9 +2377,13 @@ impl YandexFast {
         let Some(track) = self.queue.get(index).cloned() else {
             return;
         };
+        let local_position = self.playback_positions.get(&track.id).copied();
+        let server_position = (!track.stream_finished)
+            .then_some(track.stream_position_sec)
+            .flatten();
         let resume_position = track
             .remember_position
-            .then(|| self.playback_positions.get(&track.id).copied())
+            .then(|| server_position.or(local_position))
             .flatten()
             .filter(|position| {
                 *position >= 10.0 && *position + 10.0 < track.duration_ms as f64 / 1000.0
@@ -2369,17 +2401,29 @@ impl YandexFast {
         self.duration = track.duration_ms as f64 / 1000.0;
         self.position = resume_position.unwrap_or(0.0);
         self.position_save_last = self.position;
+        self.position_sync_last = self.position;
         self.audio_loading = true;
         self.audio_envelope = None;
         self.paused = false;
         self.status = format!("Загружаю {} — {}", track.artist_line(), track.title);
+        let audio_key = format!("{}:{}", track.id, self.lossless);
+        let cached_audio = self.audio_prefetch_cache.remove(&audio_key);
+        // Держим не больше одного-двух следующих потоков и только в памяти.
+        // На диск аудио не пишется даже для prefetch — это принципиальное ограничение клиента.
+        self.audio_prefetch_cache.clear();
         cx.notify();
         self.player.stop();
         let token = self.token.clone();
         let lossless = self.lossless;
         cx.spawn(async move |this, cx| {
             let prepared = cx
-                .background_spawn(async move { prepare_audio(token, track, lossless) })
+                .background_spawn(async move {
+                    if let Some(prepared) = cached_audio {
+                        Ok(prepared)
+                    } else {
+                        prepare_audio(token, track, lossless)
+                    }
+                })
                 .await;
             this.update(cx, |this, cx| {
                 if this.generation == generation {
@@ -2457,7 +2501,9 @@ impl YandexFast {
             return;
         };
         let key = format!("{}:{}", track.id, self.lossless);
-        if !self.audio_prefetch_keys.insert(key.clone()) {
+        if self.audio_prefetch_cache.contains_key(&key)
+            || !self.audio_prefetch_keys.insert(key.clone())
+        {
             return;
         }
         let token = self.token.clone();
@@ -2466,12 +2512,15 @@ impl YandexFast {
             let prepared = cx
                 .background_spawn(async move { prepare_audio(token, track, lossless) })
                 .await;
-            if prepared.is_err() {
-                this.update(cx, |this, _| {
-                    this.audio_prefetch_keys.remove(&key);
-                })
-                .ok();
-            }
+            this.update(cx, |this, _| {
+                this.audio_prefetch_keys.remove(&key);
+                if let Ok(prepared) = prepared {
+                    if this.audio_prefetch_cache.len() < 2 {
+                        this.audio_prefetch_cache.insert(key, prepared);
+                    }
+                }
+            })
+            .ok();
         })
         .detach();
     }

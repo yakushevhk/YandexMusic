@@ -71,6 +71,10 @@ pub struct Track {
     pub content_type: String,
     #[serde(default)]
     pub remember_position: bool,
+    #[serde(default)]
+    pub stream_position_sec: Option<f64>,
+    #[serde(default)]
+    pub stream_finished: bool,
 }
 
 impl Track {
@@ -296,6 +300,15 @@ fn parse_track(v: &Value) -> Track {
         explicit: get_bool(v, "explicit") || get_string(v, "contentWarning").contains("explicit"),
         content_type: normalize_track_type(&get_string(v, "type")),
         remember_position: get_bool(v, "rememberPosition"),
+        stream_position_sec: v
+            .get("streamProgress")
+            .and_then(|progress| progress.get("endPositionSec"))
+            .and_then(|position| position.as_f64()),
+        stream_finished: v
+            .get("streamProgress")
+            .and_then(|progress| progress.get("everFinished"))
+            .and_then(|finished| finished.as_bool())
+            .unwrap_or(false),
     }
 }
 
@@ -1193,6 +1206,30 @@ impl YandexClient {
             serde_json::json!({ "queue": queue }),
         )?;
         Ok(Self::parse_wave_batch(json))
+    }
+
+    pub fn sync_stream_position(
+        &self,
+        track_id: &str,
+        position_sec: f64,
+        track_length_sec: f64,
+        finished: bool,
+    ) -> Result<()> {
+        let timestamp = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+        self.post_json(
+            "/streams/progress/sync",
+            serde_json::json!({
+                "lastSyncTimestamp": timestamp,
+                "trackStreams": [{
+                    "trackId": track_id,
+                    "positionSec": position_sec.floor(),
+                    "trackLengthSec": track_length_sec.floor(),
+                    "finished": finished,
+                    "timestamp": timestamp,
+                }],
+            }),
+        )?;
+        Ok(())
     }
 
     pub fn wave_feedback(
