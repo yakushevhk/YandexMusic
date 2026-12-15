@@ -91,6 +91,7 @@ actions!(
         GoChartAction,
         GoSettingsAction,
         LikeCurrentAction,
+        TrackRadioAction,
         FocusSearchAction,
         ShowQueueAction,
         CloseOverlayAction,
@@ -1758,13 +1759,29 @@ impl YandexFast {
     }
 
     fn load_wave(&mut self, autoplay: bool, cx: &mut Context<Self>) {
+        self.load_wave_with_seed(None, autoplay, cx);
+    }
+
+    fn load_track_radio(&mut self, cx: &mut Context<Self>) {
+        let Some(track) = self.current_track.clone() else {
+            return;
+        };
+        self.page = Page::Wave;
+        self.load_wave_with_seed(Some(track.id), true, cx);
+    }
+
+    fn load_wave_with_seed(
+        &mut self,
+        seed: Option<String>,
+        autoplay: bool,
+        cx: &mut Context<Self>,
+    ) {
         if self.token.is_empty() {
             return;
         }
         self.wave_loading = true;
         cx.notify();
         let token = self.token.clone();
-        let seed = self.current_track.as_ref().map(|t| t.id.clone());
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
@@ -1880,7 +1897,7 @@ impl YandexFast {
         })
         .detach();
         self.maybe_refill_wave(cx);
-        if matches!(self.page, Page::NowPlaying | Page::Lyrics) {
+        if matches!(self.page, Page::NowPlaying | Page::Lyrics | Page::Wave) {
             self.request_lyrics(cx);
         }
     }
@@ -3643,6 +3660,30 @@ impl YandexFast {
         let viewport_height: f32 = viewport.height.into();
         let compact_width = viewport_width < 1120.0;
         let short_layout = viewport_height < 740.0;
+        let current_lyric = if short_layout {
+            None
+        } else {
+            current.as_ref().and_then(|track| {
+                if self.lyrics_track_id.as_ref() == Some(&track.id) {
+                    self.lyrics.as_ref().and_then(|lines| {
+                        if lines.first().is_some_and(|line| line.time < 999_999.0) {
+                            lines
+                                .iter()
+                                .rev()
+                                .find(|line| {
+                                    line.time <= self.position + 0.15
+                                        && !line.text.trim().is_empty()
+                                })
+                                .map(|line| line.text.clone())
+                        } else {
+                            None
+                        }
+                    })
+                } else {
+                    None
+                }
+            })
+        };
         let rail_width = if compact_width {
             0.0
         } else if viewport_width < 1350.0 {
@@ -3957,6 +3998,18 @@ impl YandexFast {
                                                 })),
                                         ),
                                 )
+                                .when_some(current_lyric.clone(), |this, line| {
+                                    this.child(
+                                        div()
+                                            .max_w(px(760.))
+                                            .text_center()
+                                            .truncate()
+                                            .text_sm()
+                                            .font_medium()
+                                            .text_color(FG.opacity(0.78))
+                                            .child(line),
+                                    )
+                                })
                                 .child(
                                     div()
                                         .text_xs()
@@ -5010,6 +5063,13 @@ impl YandexFast {
                     )
                     .when(!compact_player, |this| {
                         this.child(
+                            Button::new("track-radio-current")
+                                .ghost()
+                                .icon(IconName::Radio)
+                                .accessibility_label("Радио по текущему треку")
+                                .on_click(cx.listener(|this, _, _, cx| this.load_track_radio(cx))),
+                        )
+                        .child(
                             Button::new("lyrics-open")
                                 .ghost()
                                 .icon(IconName::MicVocal)
@@ -5128,6 +5188,7 @@ impl Render for YandexFast {
             .on_action(
                 cx.listener(|this, _: &LikeCurrentAction, _, cx| this.toggle_like_current(cx)),
             )
+            .on_action(cx.listener(|this, _: &TrackRadioAction, _, cx| this.load_track_radio(cx)))
             .on_action(cx.listener(|this, _: &FocusSearchAction, window, cx| {
                 this.page = Page::Search;
                 let handle = this.search_input.read(cx).focus_handle(cx);
@@ -5320,6 +5381,7 @@ fn configure_macos_menus(cx: &mut App) {
             MenuItem::action("Seek Backward 10 Seconds", SeekBackwardAction),
             MenuItem::separator(),
             MenuItem::action("Like Current Track", LikeCurrentAction),
+            MenuItem::action("Radio by Current Track", TrackRadioAction),
             MenuItem::separator(),
             MenuItem::action("Show Queue", ShowQueueAction),
         ]),
@@ -5405,6 +5467,7 @@ pub fn run() {
             KeyBinding::new("ctrl-4", GoChartAction, Some("YandexFast")),
             KeyBinding::new("ctrl-5", GoSettingsAction, Some("YandexFast")),
             KeyBinding::new("ctrl-l", LikeCurrentAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-t", TrackRadioAction, Some("YandexFast")),
             KeyBinding::new("ctrl-f", FocusSearchAction, Some("YandexFast")),
             KeyBinding::new("ctrl-q", ShowQueueAction, Some("YandexFast")),
             KeyBinding::new("escape", CloseOverlayAction, Some("YandexFast")),
