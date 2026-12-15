@@ -2267,28 +2267,6 @@ impl YandexFast {
             .children(rows)
     }
 
-    fn wave_track_list(&self, tracks: &[Track], cx: &mut Context<Self>) -> Div {
-        let rows: Vec<AnyElement> = tracks
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(i, track)| {
-                self.track_row(track, i, tracks.to_vec(), true, None, cx)
-                    .into_any_element()
-            })
-            .collect();
-        div()
-            .v_flex()
-            .w_full()
-            .gap_1()
-            .p_2()
-            .rounded_2xl()
-            .bg(PANEL.opacity(0.72))
-            .border_1()
-            .border_color(BORDER)
-            .children(rows)
-    }
-
     fn editable_track_list(
         &self,
         tracks: &[Track],
@@ -2331,33 +2309,68 @@ impl YandexFast {
             }))
     }
 
+    fn sidebar_playlist_item(&self, playlist: Playlist, cx: &mut Context<Self>) -> ListItem {
+        ListItem::new(format!(
+            "sidebar-playlist-{}-{}",
+            playlist.uid, playlist.kind
+        ))
+        .px_2()
+        .py_2()
+        .rounded_xl()
+        .accessibility_label(format!("Плейлист {}", playlist.title))
+        .child(
+            div()
+                .h_flex()
+                .items_center()
+                .gap_3()
+                .child(cover(playlist.cover_url("100x100"), 34.0, false))
+                .child(
+                    div()
+                        .v_flex()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .truncate()
+                                .text_sm()
+                                .font_medium()
+                                .text_color(FG)
+                                .child(playlist.title.clone()),
+                        )
+                        .child(div().text_xs().text_color(DIM).child("Плейлист")),
+                ),
+        )
+        .on_click(cx.listener(move |this, _, _, cx| this.open_playlist(playlist.clone(), cx)))
+    }
+
     fn render_sidebar(&mut self, cx: &mut Context<Self>) -> Div {
+        let playlist_rows: Vec<AnyElement> = self
+            .library
+            .as_ref()
+            .map(|library| {
+                library
+                    .playlists
+                    .iter()
+                    .take(5)
+                    .cloned()
+                    .map(|playlist| self.sidebar_playlist_item(playlist, cx).into_any_element())
+                    .collect()
+            })
+            .unwrap_or_default();
+
         div()
             .v_flex()
-            .w(px(228.))
+            .w(px(252.))
             .h_full()
             .flex_shrink_0()
-            .bg(BLACK.opacity(0.94))
-            .border_r_1()
-            .border_color(BORDER)
-            .p_4()
-            .gap_5()
+            .bg(BLACK)
+            .p_5()
+            .gap_6()
             .child(
                 div()
                     .h_flex()
                     .items_center()
-                    .gap_3()
-                    .child(
-                        div()
-                            .size_10()
-                            .rounded_2xl()
-                            .bg(YELLOW)
-                            .shadow_md()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(div().font_bold().text_lg().text_color(BLACK).child("Я")),
-                    )
+                    .gap_2()
+                    .child(Icon::new(IconName::Asterisk).size_8().text_color(YELLOW))
                     .child(
                         div()
                             .v_flex()
@@ -2365,30 +2378,38 @@ impl YandexFast {
                                 div()
                                     .font_bold()
                                     .text_lg()
-                                    .text_color(FG)
-                                    .child("YandexFast"),
+                                    .line_height(px(20.))
+                                    .text_color(YELLOW)
+                                    .child("Yandex"),
                             )
-                            .child(div().text_xs().text_color(MUTED).child("native rust music")),
+                            .child(
+                                div()
+                                    .font_bold()
+                                    .text_lg()
+                                    .line_height(px(20.))
+                                    .text_color(YELLOW)
+                                    .child("Music"),
+                            ),
                     ),
             )
             .child(
                 div()
                     .v_flex()
                     .gap_1()
-                    .child(self.nav_item("nav-home", "Главная", IconName::House, Page::Home, cx))
                     .child(self.nav_item("nav-search", "Поиск", IconName::Search, Page::Search, cx))
-                    .child(self.nav_item(
-                        "nav-library",
-                        "Моя музыка",
-                        IconName::Library,
-                        Page::Library,
-                        cx,
-                    ))
                     .child(self.nav_item(
                         "nav-wave",
                         "Моя Волна",
                         IconName::AudioWaveform,
                         Page::Wave,
+                        cx,
+                    ))
+                    .child(self.nav_item("nav-home", "Для вас", IconName::Sparkles, Page::Home, cx))
+                    .child(self.nav_item(
+                        "nav-library",
+                        "Моя коллекция",
+                        IconName::Library,
+                        Page::Library,
                         cx,
                     ))
                     .child(self.nav_item(
@@ -2406,19 +2427,74 @@ impl YandexFast {
                         cx,
                     )),
             )
+            .when(!playlist_rows.is_empty(), |this| {
+                this.child(
+                    div()
+                        .v_flex()
+                        .gap_1()
+                        .child(
+                            div()
+                                .px_2()
+                                .pb_1()
+                                .text_xs()
+                                .font_medium()
+                                .text_color(DIM)
+                                .child("Плейлисты"),
+                        )
+                        .children(playlist_rows),
+                )
+            })
             .child(div().flex_1())
-            .child(
-                div()
-                    .v_flex()
-                    .gap_2()
-                    .child(div().text_xs().text_color(DIM).child("Сейчас в очереди"))
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(MUTED)
-                            .child(format!("{} треков", self.queue.len())),
-                    ),
-            )
+            .when_some(self.account.clone(), |this, account| {
+                let initial = account
+                    .display_name
+                    .chars()
+                    .next()
+                    .unwrap_or('Я')
+                    .to_uppercase()
+                    .collect::<String>();
+                this.child(
+                    div()
+                        .h_flex()
+                        .items_center()
+                        .gap_3()
+                        .child(
+                            div()
+                                .size_10()
+                                .rounded_full()
+                                .bg(PANEL2)
+                                .border_1()
+                                .border_color(if account.plus {
+                                    YELLOW.opacity(0.72)
+                                } else {
+                                    BORDER
+                                })
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(div().font_semibold().text_color(FG).child(initial)),
+                        )
+                        .child(
+                            div()
+                                .v_flex()
+                                .min_w_0()
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .text_sm()
+                                        .font_medium()
+                                        .text_color(FG)
+                                        .child(account.display_name),
+                                )
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(if account.plus { YELLOW } else { DIM })
+                                        .child(if account.plus { "Plus" } else { "Без Plus" }),
+                                ),
+                        ),
+                )
+            })
     }
 
     fn render_topbar(&mut self, cx: &mut Context<Self>) -> Div {
@@ -2490,7 +2566,14 @@ impl YandexFast {
     }
 
     fn render_home(&mut self, cx: &mut Context<Self>) -> Div {
-        let mut content = div().v_flex().w_full().gap_7().p_6();
+        let mut content = div().v_flex().w_full().gap_7().p_6().child(
+            div()
+                .text_size(px(42.))
+                .line_height(px(42.))
+                .font_bold()
+                .text_color(FG)
+                .child("Для вас и тренды"),
+        );
         if self.home_loading {
             return content.child("Загружаю персональные рекомендации…");
         }
@@ -2977,6 +3060,59 @@ impl YandexFast {
             })
     }
 
+    fn play_wave_selection(&mut self, tracks: Vec<Track>, index: usize, cx: &mut Context<Self>) {
+        if tracks.is_empty() {
+            return;
+        }
+        self.queue = tracks;
+        self.queue_index = Some(index.min(self.queue.len().saturating_sub(1)));
+        self.queue_is_wave = true;
+        self.play_current(cx);
+    }
+
+    fn wave_upcoming_row(
+        &self,
+        track: Track,
+        tracks: Vec<Track>,
+        index: usize,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        div()
+            .id(format!("wave-upcoming-{}-{}", track.id, index))
+            .h_flex()
+            .items_center()
+            .gap_3()
+            .px_2()
+            .py_2()
+            .rounded_xl()
+            .cursor_pointer()
+            .child(cover(track.cover_url("100x100"), 44.0, false))
+            .child(
+                div()
+                    .v_flex()
+                    .min_w_0()
+                    .flex_1()
+                    .child(
+                        div()
+                            .truncate()
+                            .text_sm()
+                            .font_medium()
+                            .text_color(FG)
+                            .child(track.title.clone()),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .text_xs()
+                            .text_color(FG.opacity(0.62))
+                            .child(track.artist_line()),
+                    ),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.play_wave_selection(tracks.clone(), index, cx)
+            }))
+    }
+
     fn render_wave(&mut self, cx: &mut Context<Self>) -> Div {
         let tracks = self.wave_tracks.clone();
         let wave_active = self.queue_is_wave && self.current_track.is_some();
@@ -2989,181 +3125,303 @@ impl YandexFast {
             .queue_index
             .map(|index| self.queue.len().saturating_sub(index + 1))
             .unwrap_or(0);
+        let current_liked = current
+            .as_ref()
+            .map(|track| self.liked_ids.contains(&track.id))
+            .unwrap_or(false);
+        let mut upcoming_rows: Vec<AnyElement> = Vec::new();
+        if wave_active {
+            let queue = self.queue.clone();
+            let start = self.queue_index.map(|index| index + 1).unwrap_or(0);
+            for (offset, track) in queue.iter().skip(start).take(5).cloned().enumerate() {
+                upcoming_rows.push(
+                    self.wave_upcoming_row(track, queue.clone(), start + offset, cx)
+                        .into_any_element(),
+                );
+            }
+        } else {
+            for (index, track) in tracks.iter().take(5).cloned().enumerate() {
+                upcoming_rows.push(
+                    self.wave_upcoming_row(track, tracks.clone(), index, cx)
+                        .into_any_element(),
+                );
+            }
+        }
+
         div()
             .v_flex()
             .w_full()
-            .gap_5()
-            .p_6()
+            .h_full()
+            .overflow_hidden()
+            .bg(linear_gradient(
+                115.,
+                linear_color_stop(
+                    gpui_kit::Hsla {
+                        h: 0.99,
+                        s: 0.72,
+                        l: 0.13,
+                        a: 1.0,
+                    },
+                    0.,
+                ),
+                linear_color_stop(
+                    gpui_kit::Hsla {
+                        h: 0.955,
+                        s: 0.78,
+                        l: 0.39,
+                        a: 1.0,
+                    },
+                    1.,
+                ),
+            ))
             .child(
                 div()
-                    .rounded_xl()
-                    .overflow_hidden()
-                    .border_1()
-                    .border_color(YELLOW.opacity(0.16))
-                    .bg(linear_gradient(
-                        135.,
-                        linear_color_stop(
-                            YELLOW.opacity(if wave_active { 0.22 } else { 0.13 }),
-                            0.,
-                        ),
-                        linear_color_stop(PANEL, 0.58),
-                    ))
+                    .h_flex()
+                    .w_full()
+                    .h_full()
+                    .when(!upcoming_rows.is_empty(), |this| {
+                        this.child(
+                            div()
+                                .v_flex()
+                                .w(px(278.))
+                                .h_full()
+                                .flex_shrink_0()
+                                .gap_2()
+                                .p_5()
+                                .bg(BLACK.opacity(0.13))
+                                .child(
+                                    div()
+                                        .px_2()
+                                        .pb_2()
+                                        .text_xs()
+                                        .font_semibold()
+                                        .text_color(FG.opacity(0.72))
+                                        .child("Дальше в Волне"),
+                                )
+                                .children(upcoming_rows)
+                                .child(div().flex_1())
+                                .child(
+                                    div()
+                                        .h_flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .px_2()
+                                        .child(wave_spectrum(wave_active && !self.paused))
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(FG.opacity(0.6))
+                                                .child(if self.wave_refill_loading {
+                                                    "подбираю ещё треки"
+                                                } else {
+                                                    "персональный поток"
+                                                }),
+                                        ),
+                                ),
+                        )
+                    })
                     .child(
                         div()
-                            .h_flex()
-                            .w_full()
+                            .v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
                             .items_center()
-                            .justify_between()
-                            .gap_6()
+                            .justify_center()
+                            .gap_4()
                             .p_6()
                             .child(
                                 div()
-                                    .v_flex()
-                                    .gap_4()
-                                    .max_w(px(520.))
-                                    .child(
-                                        div()
-                                            .text_3xl()
-                                            .font_bold()
-                                            .text_color(FG)
-                                            .child("Моя Волна"),
-                                    )
-                                    .child(muted(
-                                        "Бесконечное персональное радио: Яндекс подбирает следующие треки по вашим лайкам, пропускам и завершённым прослушиваниям.",
-                                    ))
-                                    .child(
-                                        div()
-                                            .h_flex()
-                                            .gap_2()
-                                            .items_center()
-                                            .child(
-                                                Button::new("start-wave")
-                                                    .primary()
-                                                    .icon(IconName::Play)
-                                                    .label(if self.wave_loading {
-                                                        "Подбираю…"
-                                                    } else if wave_active {
-                                                        "Обновить Волну"
-                                                    } else {
-                                                        "Запустить Волну"
-                                                    })
-                                                    .loading(self.wave_loading)
-                                                    .on_click(cx.listener(|this, _, _, cx| {
-                                                        this.load_wave(true, cx)
-                                                    })),
-                                            )
-                                            .when(wave_active, |this| {
-                                                this.child(
-                                                    Button::new("wave-open-queue")
-                                                        .ghost()
-                                                        .icon(IconName::ListMusic)
-                                                        .label("Очередь")
-                                                        .on_click(cx.listener(|this, _, _, cx| {
-                                                            this.page = Page::Queue;
-                                                            cx.notify();
-                                                        })),
-                                                )
-                                            }),
-                                    )
-                                    .child(
-                                        div()
-                                            .h_flex()
-                                            .gap_2()
-                                            .items_center()
-                                            .child(
-                                                div()
-                                                    .px_2()
-                                                    .py_1()
-                                                    .rounded_full()
-                                                    .bg(YELLOW.opacity(0.13))
-                                                    .text_xs()
-                                                    .text_color(YELLOW)
-                                                    .child(if wave_active {
-                                                        "Rotor session активна"
-                                                    } else {
-                                                        "Rotor session готова"
-                                                    }),
-                                            )
-                                            .child(
-                                                div()
-                                                    .px_2()
-                                                    .py_1()
-                                                    .rounded_full()
-                                                    .bg(PANEL2)
-                                                    .text_xs()
-                                                    .text_color(MUTED)
-                                                    .child(format!("впереди {queued_ahead}")),
-                                            )
-                                            .child(
-                                                div()
-                                                    .px_2()
-                                                    .py_1()
-                                                    .rounded_full()
-                                                    .bg(PANEL2)
-                                                    .text_xs()
-                                                    .text_color(MUTED)
-                                                    .child(if self.wave_refill_loading {
-                                                        "подгружаю ещё"
-                                                    } else {
-                                                        "лайки и скипы учитываются"
-                                                    }),
-                                            ),
-                                    ),
+                                    .text_xs()
+                                    .font_bold()
+                                    .text_color(YELLOW)
+                                    .child("MY VIBE"),
                             )
-                            .child(
-                                div()
-                                    .v_flex()
-                                    .items_end()
-                                    .gap_3()
-                                    .flex_shrink_0()
-                                    .child(wave_spectrum(wave_active && !self.paused))
-                                    .when_some(current, |this, track| {
-                                        this.child(
-                                            div()
-                                                .h_flex()
-                                                .items_center()
-                                                .gap_2()
-                                                .px_3()
-                                                .py_2()
-                                                .rounded_xl()
-                                                .bg(BLACK.opacity(0.34))
-                                                .border_1()
-                                                .border_color(BORDER)
-                                                .child(cover(track.cover_url("100x100"), 52.0, false))
-                                                .child(
-                                                    div()
-                                                        .v_flex()
-                                                        .max_w(px(240.))
-                                                        .child(
-                                                            div()
-                                                                .truncate()
-                                                                .text_sm()
-                                                                .font_medium()
-                                                                .text_color(FG)
-                                                                .child(track.title.clone()),
-                                                        )
-                                                        .child(
-                                                            div()
-                                                                .truncate()
-                                                                .text_xs()
-                                                                .text_color(MUTED)
-                                                                .child(track.artist_line()),
-                                                        ),
-                                                ),
+                            .when_some(current.clone(), |this, track| {
+                                this.child(
+                                    div()
+                                        .max_w(px(900.))
+                                        .text_center()
+                                        .font_bold()
+                                        .text_size(px(76.))
+                                        .line_height(px(78.))
+                                        .text_color(FG)
+                                        .child(track.artist_line().to_uppercase()),
+                                )
+                                .child(cover(track.cover_url("400x400"), 154.0, false))
+                                .child(
+                                    div()
+                                        .h_flex()
+                                        .w(px(520.))
+                                        .items_center()
+                                        .gap_2()
+                                        .px_3()
+                                        .py_2()
+                                        .rounded_full()
+                                        .bg(BLACK.opacity(0.27))
+                                        .border_1()
+                                        .border_color(FG.opacity(0.12))
+                                        .child(
+                                            Button::new("wave-inline-queue")
+                                                .ghost()
+                                                .xsmall()
+                                                .icon(IconName::ListMusic)
+                                                .accessibility_label("Открыть очередь")
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.page = Page::Queue;
+                                                    cx.notify();
+                                                })),
                                         )
-                                    }),
-                            ),
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .text_center()
+                                                .truncate()
+                                                .text_sm()
+                                                .font_medium()
+                                                .text_color(FG)
+                                                .child(track.title.clone()),
+                                        )
+                                        .child(
+                                            Button::new("wave-inline-like")
+                                                .ghost()
+                                                .xsmall()
+                                                .icon(Icon::new(IconName::Heart).text_color(
+                                                    if current_liked {
+                                                        YELLOW
+                                                    } else {
+                                                        FG.opacity(0.66)
+                                                    },
+                                                ))
+                                                .accessibility_label("Лайк текущего трека")
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.toggle_like_current(cx)
+                                                })),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .h_flex()
+                                        .items_center()
+                                        .gap_3()
+                                        .child(
+                                            Button::new("wave-prev-large")
+                                                .ghost()
+                                                .large()
+                                                .icon(IconName::SkipBack)
+                                                .accessibility_label("Предыдущий трек")
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.previous_track(cx)
+                                                })),
+                                        )
+                                        .child(
+                                            Button::new("wave-play-large")
+                                                .primary()
+                                                .large()
+                                                .icon(if self.paused {
+                                                    IconName::Play
+                                                } else {
+                                                    IconName::Pause
+                                                })
+                                                .loading(self.audio_loading)
+                                                .accessibility_label("Пауза или воспроизведение")
+                                                .on_click(cx.listener(|this, _, _, _| {
+                                                    this.toggle_play()
+                                                })),
+                                        )
+                                        .child(
+                                            Button::new("wave-next-large")
+                                                .ghost()
+                                                .large()
+                                                .icon(IconName::SkipForward)
+                                                .accessibility_label("Следующий трек")
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.next_track(true, cx)
+                                                })),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .h_flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .child(
+                                            Button::new("wave-like-current")
+                                                .ghost()
+                                                .icon(IconName::Heart)
+                                                .label(if current_liked { "Нравится" } else { "Лайк" })
+                                                .selected(current_liked)
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.toggle_like_current(cx)
+                                                })),
+                                        )
+                                        .child(
+                                            Button::new("wave-dislike-current")
+                                                .ghost()
+                                                .icon(IconName::ThumbsDown)
+                                                .label("Пропустить")
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.dislike_current(cx)
+                                                })),
+                                        )
+                                        .child(
+                                            Button::new("wave-refresh")
+                                                .ghost()
+                                                .icon(IconName::AudioWaveform)
+                                                .label(if self.wave_loading { "Подбираю…" } else { "Обновить" })
+                                                .loading(self.wave_loading)
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.load_wave(true, cx)
+                                                })),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(FG.opacity(0.62))
+                                        .child(format!(
+                                            "впереди {queued_ahead} · лайки и пропуски учитываются"
+                                        )),
+                                )
+                            })
+                            .when(current.is_none(), |this| {
+                                this.child(
+                                    div()
+                                        .text_center()
+                                        .font_bold()
+                                        .text_size(px(64.))
+                                        .line_height(px(64.))
+                                        .text_color(FG)
+                                        .child("MY VIBE"),
+                                )
+                                .child(
+                                    div()
+                                        .max_w(px(520.))
+                                        .text_center()
+                                        .text_color(FG.opacity(0.68))
+                                        .child(
+                                            "Бесконечное персональное радио, которое подстраивается под лайки, пропуски и завершённые прослушивания.",
+                                        ),
+                                )
+                                .child(
+                                    Button::new("start-wave")
+                                        .primary()
+                                        .large()
+                                        .icon(IconName::Play)
+                                        .label(if self.wave_loading {
+                                            "Подбираю…"
+                                        } else {
+                                            "Запустить Волну"
+                                        })
+                                        .loading(self.wave_loading)
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.load_wave(true, cx)
+                                        })),
+                                )
+                            }),
                     ),
             )
-            .when(!tracks.is_empty(), |this| {
-                this.child(
-                    div()
-                        .v_flex()
-                        .gap_3()
-                        .child(section_title("Сейчас в Волне"))
-                        .child(self.wave_track_list(&tracks, cx)),
-                )
-            })
     }
 
     fn render_detail(&mut self, cx: &mut Context<Self>) -> Div {
@@ -3187,7 +3445,7 @@ impl YandexFast {
                             .items_end()
                             .child(cover(
                                 crate::api::cover_url(&album.cover_uri, "400x400"),
-                                190.0,
+                                224.0,
                                 false,
                             ))
                             .child(
@@ -3197,7 +3455,8 @@ impl YandexFast {
                                     .child(div().text_xs().text_color(MUTED).child("АЛЬБОМ"))
                                     .child(
                                         div()
-                                            .text_2xl()
+                                            .text_size(px(42.))
+                                            .line_height(px(42.))
                                             .font_bold()
                                             .text_color(FG)
                                             .child(album.title.clone()),
@@ -3286,7 +3545,7 @@ impl YandexFast {
                             .items_end()
                             .child(cover(
                                 crate::api::cover_url(&artist.cover_uri, "400x400"),
-                                190.0,
+                                224.0,
                                 true,
                             ))
                             .child(
@@ -3296,7 +3555,8 @@ impl YandexFast {
                                     .child(div().text_xs().text_color(MUTED).child("АРТИСТ"))
                                     .child(
                                         div()
-                                            .text_2xl()
+                                            .text_size(px(42.))
+                                            .line_height(px(42.))
                                             .font_bold()
                                             .text_color(FG)
                                             .child(artist.name.clone()),
@@ -3375,7 +3635,7 @@ impl YandexFast {
                             .h_flex()
                             .gap_5()
                             .items_end()
-                            .child(cover(playlist.cover_url("400x400"), 190.0, false))
+                            .child(cover(playlist.cover_url("400x400"), 224.0, false))
                             .child(
                                 div()
                                     .v_flex()
@@ -3383,7 +3643,8 @@ impl YandexFast {
                                     .child(div().text_xs().text_color(MUTED).child("ПЛЕЙЛИСТ"))
                                     .child(
                                         div()
-                                            .text_2xl()
+                                            .text_size(px(42.))
+                                            .line_height(px(42.))
                                             .font_bold()
                                             .text_color(FG)
                                             .child(playlist.title.clone()),
@@ -3845,20 +4106,25 @@ impl YandexFast {
         }
         div()
             .h_flex()
-            .h(px(96.))
+            .h(px(84.))
             .w_full()
             .flex_shrink_0()
             .items_center()
             .gap_4()
-            .px_4()
-            .mx_3()
-            .mb_3()
-            .mt_2()
-            .rounded_3xl()
-            .border_1()
-            .border_color(BORDER)
-            .shadow_lg()
-            .bg(panel_background())
+            .px_5()
+            .bg(linear_gradient(
+                90.,
+                linear_color_stop(PANEL.opacity(0.96), 0.),
+                linear_color_stop(
+                    gpui_kit::Hsla {
+                        h: 0.98,
+                        s: 0.48,
+                        l: 0.12,
+                        a: 1.0,
+                    },
+                    1.,
+                ),
+            ))
             .child(div().h_flex().w(px(310.)).gap_3().items_center().when_some(
                 track.clone(),
                 |this, track| {
@@ -4147,7 +4413,16 @@ impl Render for YandexFast {
                             .flex_1()
                             .min_w_0()
                             .h_full()
-                            .child(self.render_topbar(cx))
+                            .when(
+                                matches!(
+                                    self.page,
+                                    Page::Search
+                                        | Page::AlbumDetail
+                                        | Page::ArtistDetail
+                                        | Page::PlaylistDetail
+                                ),
+                                |this| this.child(self.render_topbar(cx)),
+                            )
                             .child(
                                 div()
                                     .id("content-scroll")
@@ -4156,7 +4431,9 @@ impl Render for YandexFast {
                                     .overflow_y_scroll()
                                     .child(self.render_content(cx)),
                             )
-                            .child(self.render_player(window, cx))
+                            .when(self.page != Page::Wave, |this| {
+                                this.child(self.render_player(window, cx))
+                            })
                             .when_some(error_banner, |this, error| {
                                 this.child(
                                     div()
