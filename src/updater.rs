@@ -54,9 +54,7 @@ pub fn spawn_update_check() -> mpsc::Receiver<UpdateEvent> {
                 let _ = tx.send(UpdateEvent::Installed { version });
             }
             Err(error) => {
-                let _ = tx.send(UpdateEvent::Error(format!(
-                    "Не удалось установить обновление: {error:#}"
-                )));
+                let _ = tx.send(UpdateEvent::Error(update_error_message(&error)));
             }
         }
     });
@@ -104,6 +102,21 @@ fn release_target() -> Option<&'static str> {
     None
 }
 
+fn update_error_message(error: &anyhow::Error) -> String {
+    let raw = format!("{error:#}");
+    let lower = raw.to_lowercase();
+    if lower.contains("rate limited") || lower.contains("ratelimited") {
+        return "GitHub временно ограничил проверку обновлений с этого IP. Попробуйте позже; для частых проверок можно задать YANDEXFAST_GITHUB_TOKEN.".into();
+    }
+    if lower.contains("timed out") || lower.contains("timeout") {
+        return "GitHub не ответил вовремя. Проверьте сеть и повторите проверку обновления.".into();
+    }
+    if lower.contains("dns") || lower.contains("connect") || lower.contains("network") {
+        return "Не удалось подключиться к GitHub Releases. Проверьте сеть, прокси или VPN.".into();
+    }
+    format!("Не удалось установить обновление: {raw}")
+}
+
 fn perform_update(tx: mpsc::Sender<UpdateEvent>) -> Result<UpdateOutcome> {
     let Some(target) = release_target() else {
         return Ok(UpdateOutcome::UnsupportedPlatform);
@@ -123,6 +136,8 @@ fn perform_update(tx: mpsc::Sender<UpdateEvent>) -> Result<UpdateOutcome> {
         .max_download_size(MAX_DOWNLOAD_SIZE)
         .checksum_from_asset(CHECKSUM_ASSET)
         .asset_matcher(move |assets| {
+            // DMG предназначен только для ручной установки macOS. Автообновлению нужен
+            // zip/tar-архив с предсказуемым путём к исполняемому файлу внутри.
             assets
                 .iter()
                 .find(|asset| {
@@ -215,6 +230,13 @@ mod tests {
             all(target_os = "windows", target_arch = "x86_64")
         ))]
         assert!(release_target().is_some());
+    }
+
+    #[test]
+    fn github_rate_limit_is_humanized() {
+        let message = update_error_message(&anyhow::anyhow!("request was rate limited"));
+        assert!(message.contains("временно ограничил"));
+        assert!(!message.contains("rate limited"));
     }
 
     #[test]

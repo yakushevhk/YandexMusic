@@ -67,6 +67,10 @@ pub struct Track {
     pub available: bool,
     pub lyrics_available: bool,
     pub explicit: bool,
+    #[serde(default)]
+    pub content_type: String,
+    #[serde(default)]
+    pub remember_position: bool,
 }
 
 impl Track {
@@ -90,6 +94,8 @@ pub struct Album {
     pub year: String,
     pub cover_uri: String,
     pub track_count: u32,
+    #[serde(default)]
+    pub content_type: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -140,6 +146,8 @@ pub struct SearchResults {
     pub albums: Vec<Album>,
     pub artists: Vec<Artist>,
     pub playlists: Vec<Playlist>,
+    pub podcast_episodes: Vec<Track>,
+    pub podcasts: Vec<Album>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -286,6 +294,18 @@ fn parse_track(v: &Value) -> Track {
         available: get_bool(v, "available"),
         lyrics_available: get_bool(v, "lyricsAvailable"),
         explicit: get_bool(v, "explicit") || get_string(v, "contentWarning").contains("explicit"),
+        content_type: normalize_track_type(&get_string(v, "type")),
+        remember_position: get_bool(v, "rememberPosition"),
+    }
+}
+
+// У музыкальных треков `type` нестабилен или отсутствует, поэтому сохраняем только
+// non-music типы, которые реально влияют на подписи и поведение UI.
+fn normalize_track_type(raw: &str) -> String {
+    match raw {
+        "audiobook" => "audiobook".into(),
+        "podcast-episode" => "podcast".into(),
+        _ => String::new(),
     }
 }
 
@@ -298,6 +318,7 @@ fn parse_album(v: &Value) -> Album {
             .or_else(|| get_string(v, "releaseDate").chars().take(4).collect()),
         cover_uri: get_string(v, "coverUri").or_else(|| get_string(v, "ogImage")),
         track_count: get_u64(v, "trackCount") as u32,
+        content_type: get_string(v, "type"),
     }
 }
 
@@ -525,6 +546,18 @@ impl YandexClient {
                 .iter()
                 .map(parse_playlist)
                 .filter(|x| x.kind != 0)
+                .collect(),
+            // Аудиокниги и подкасты приходят отдельными search-секциями, но по форме почти
+            // совпадают с треками/альбомами — это позволяет переиспользовать playback и detail pipeline.
+            podcast_episodes: section("podcast_episodes")
+                .iter()
+                .map(parse_track)
+                .filter(|t| !t.id.is_empty())
+                .collect(),
+            podcasts: section("podcasts")
+                .iter()
+                .map(parse_album)
+                .filter(|x| !x.id.is_empty())
                 .collect(),
         })
     }
@@ -1343,6 +1376,36 @@ mod tests {
         assert_eq!(batch.tracks.len(), 1);
         assert_eq!(batch.tracks[0].id, "42");
         assert_eq!(batch.tracks[0].album_id, "9");
+    }
+
+    #[test]
+    fn podcast_and_audiobook_types_are_preserved() {
+        let episode = parse_track(&serde_json::json!({
+            "id": "100",
+            "title": "Chapter 1",
+            "type": "audiobook",
+            "rememberPosition": true,
+            "durationMs": 1200000,
+            "available": true,
+            "albums": [{"id": "200", "title": "Book"}]
+        }));
+        assert_eq!(episode.content_type, "audiobook");
+        assert!(episode.remember_position);
+
+        let episode = parse_track(&serde_json::json!({
+            "id": "101",
+            "title": "Episode 1",
+            "type": "podcast-episode"
+        }));
+        assert_eq!(episode.content_type, "podcast");
+
+        let album = parse_album(&serde_json::json!({
+            "id": "200",
+            "title": "Book",
+            "type": "audiobook",
+            "trackCount": 12
+        }));
+        assert_eq!(album.content_type, "audiobook");
     }
 
     #[test]

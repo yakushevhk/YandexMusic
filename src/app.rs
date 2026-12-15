@@ -206,6 +206,24 @@ fn settings_path() -> PathBuf {
     config_dir().join("settings.json")
 }
 
+fn playback_positions_path() -> PathBuf {
+    config_dir().join("positions.json")
+}
+
+fn load_playback_positions() -> HashMap<String, f64> {
+    fs::read_to_string(playback_positions_path())
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+fn save_playback_positions(positions: &HashMap<String, f64>) {
+    let _ = fs::create_dir_all(config_dir());
+    if let Ok(text) = serde_json::to_string_pretty(positions) {
+        let _ = fs::write(playback_positions_path(), text);
+    }
+}
+
 fn load_settings() -> AppSettings {
     fs::read_to_string(settings_path())
         .ok()
@@ -286,6 +304,8 @@ pub struct YandexFast {
     current_track: Option<Track>,
     generation: u64,
     position: f64,
+    position_save_last: f64,
+    playback_positions: HashMap<String, f64>,
     duration: f64,
     paused: bool,
     player_empty: bool,
@@ -331,6 +351,41 @@ fn fmt_duration(ms: u64) -> String {
 fn fmt_secs(secs: f64) -> String {
     let secs = secs.max(0.0) as u64;
     format!("{}:{:02}", secs / 60, secs % 60)
+}
+
+// В русском нельзя подставлять одну форму «треков» для всех чисел:
+// 1 трек, 2–4 трека, всё остальное — треков.
+fn fmt_track_count(count: usize) -> String {
+    let tens = count % 100;
+    let ones = count % 10;
+    let word = if (11..=14).contains(&tens) {
+        "треков"
+    } else if ones == 1 {
+        "трек"
+    } else if (2..=4).contains(&ones) {
+        "трека"
+    } else {
+        "треков"
+    };
+    format!("{count} {word}")
+}
+
+fn track_content_label(content_type: &str) -> Option<&'static str> {
+    match content_type {
+        "audiobook" => Some("Книга"),
+        "podcast" => Some("Подкаст"),
+        _ => None,
+    }
+}
+
+fn album_content_label(content_type: &str) -> &'static str {
+    match content_type {
+        "audiobook" => "Аудиокнига",
+        "podcast" => "Подкаст",
+        "single" => "Сингл",
+        "compilation" => "Сборник",
+        _ => "Альбом",
+    }
 }
 
 fn section_title(title: impl Into<SharedString>) -> Div {
@@ -842,6 +897,8 @@ fn download_cover(client: &reqwest::blocking::Client, url: &str, path: PathBuf) 
     downloaded
 }
 
+// Обложки грузятся маленькими пачками: без ограничения большая библиотека могла бы
+// создать тысячи одновременных потоков и уронить приложение ещё до первого экрана.
 fn download_cover_batch(client: &reqwest::blocking::Client, urls: &[String]) -> Vec<String> {
     let mut missing = Vec::new();
     for group in urls.chunks(8) {
@@ -946,6 +1003,8 @@ fn cover_urls_for_tracks(tracks: &[Track]) -> Vec<String> {
         .collect()
 }
 
+// Аудио живёт только в памяти декодера. Намеренно не пишем даже временный файл:
+// офлайн-скачивание треков в этом клиенте запрещено.
 fn prepare_audio(token: String, track: Track, lossless: bool) -> Result<(Vec<u8>, StreamInfo)> {
     let client = YandexClient::new(token);
     let info = client.stream_info(&track.id, lossless)?;
@@ -1096,7 +1155,7 @@ impl YandexFast {
                 .masked(true)
         });
         let search_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("Треки, альбомы, артисты, плейлисты")
+            InputState::new(window, cx).placeholder("Треки, книги, подкасты, альбомы, артисты")
         });
         let playlist_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("Название нового плейлиста"));
@@ -1231,6 +1290,8 @@ impl YandexFast {
             current_track: None,
             generation: 0,
             position: 0.0,
+            position_save_last: 0.0,
+            playback_positions: load_playback_positions(),
             duration: 0.0,
             paused: false,
             player_empty: true,
@@ -1404,12 +1465,16 @@ impl YandexFast {
                         self.position = position;
                         self.paused = paused;
                         self.player_empty = empty;
+                        if (position - self.position_save_last).abs() >= 10.0 {
+                            self.persist_playback_position(false);
+                        }
                         dirty |= second_changed || state_changed;
                     }
                 }
                 PlayerEvent::Ended { generation } => {
                     if generation == self.generation {
                         if let Some(track) = self.current_track.clone() {
+                            self.clear_playback_position(&track.id);
                             self.send_wave_feedback(
                                 "trackFinished",
                                 Some(track),
@@ -1997,6 +2062,7 @@ impl YandexFast {
                 match result {
                     Ok(results) => {
                         let mut urls: Vec<String> = cover_urls_for_tracks(&results.tracks);
+                        urls.extend(cover_urls_for_tracks(&results.podcast_episodes));
                         urls.extend(
                             results
                                 .albums
@@ -2006,6 +2072,12 @@ impl YandexFast {
                         urls.extend(
                             results
                                 .artists
+                                .iter()
+                                .map(|a| crate::api::cover_url(&a.cover_uri, "400x400")),
+                        );
+                        urls.extend(
+                            results
+                                .podcasts
                                 .iter()
                                 .map(|a| crate::api::cover_url(&a.cover_uri, "400x400")),
                         );
@@ -2240,13 +2312,50 @@ impl YandexFast {
         self.play_current(cx);
     }
 
+    // Позиции книг/подкастов храним локально и только для треков, где Яндекс
+    // явно присылает rememberPosition=true. Музыку этот файл не трогает.
+    fn persist_playback_position(&mut self, force: bool) {
+        let Some(track) = self.current_track.clone() else {
+            return;
+        };
+        if !track.remember_position {
+            return;
+        }
+        let position = self.position;
+        let duration = track.duration_ms as f64 / 1000.0;
+        let worth_saving = position >= 10.0 && position + 10.0 < duration;
+        let existing = self.playback_positions.get(&track.id).copied();
+        let changed = existing.is_none_or(|old| (old - position).abs() >= 2.0);
+        if worth_saving && (force || changed) {
+            self.playback_positions.insert(track.id, position);
+            self.position_save_last = position;
+            save_playback_positions(&self.playback_positions);
+        } else if !worth_saving && position < 10.0 {
+            self.clear_playback_position(&track.id);
+        }
+    }
+
+    fn clear_playback_position(&mut self, track_id: &str) {
+        if self.playback_positions.remove(track_id).is_some() {
+            save_playback_positions(&self.playback_positions);
+        }
+    }
+
     fn play_current(&mut self, cx: &mut Context<Self>) {
+        self.persist_playback_position(true);
         let Some(index) = self.queue_index else {
             return;
         };
         let Some(track) = self.queue.get(index).cloned() else {
             return;
         };
+        let resume_position = track
+            .remember_position
+            .then(|| self.playback_positions.get(&track.id).copied())
+            .flatten()
+            .filter(|position| {
+                *position >= 10.0 && *position + 10.0 < track.duration_ms as f64 / 1000.0
+            });
         self.generation = self.generation.wrapping_add(1);
         let generation = self.generation;
         self.current_track = Some(track.clone());
@@ -2258,7 +2367,8 @@ impl YandexFast {
             cx,
         );
         self.duration = track.duration_ms as f64 / 1000.0;
-        self.position = 0.0;
+        self.position = resume_position.unwrap_or(0.0);
+        self.position_save_last = self.position;
         self.audio_loading = true;
         self.audio_envelope = None;
         self.paused = false;
@@ -2286,6 +2396,10 @@ impl YandexFast {
                             }
                             let analysis_bytes = bytes.clone();
                             this.player.load(bytes, generation);
+                            if let Some(position) = resume_position {
+                                this.player.seek(position);
+                                this.show_notice(format!("Продолжаю с {}", fmt_secs(position)));
+                            }
                             this.start_audio_analysis(analysis_bytes, generation, cx);
                             this.prefetch_upcoming_audio(cx);
                         }
@@ -2906,7 +3020,21 @@ impl YandexFast {
                                                         .text_color(MUTED)
                                                         .child("E"),
                                                 )
-                                            }),
+                                            })
+                                            .when_some(
+                                                track_content_label(&track.content_type),
+                                                |this, label| {
+                                                    this.child(
+                                                        div()
+                                                            .text_xs()
+                                                            .px_1()
+                                                            .rounded(px(3.))
+                                                            .bg(YELLOW.opacity(0.16))
+                                                            .text_color(YELLOW)
+                                                            .child(label),
+                                                    )
+                                                },
+                                            ),
                                     )
                                     .child(
                                         div()
@@ -2994,7 +3122,7 @@ impl YandexFast {
                     )
                     .child(
                         div()
-                            .w_10()
+                            .w(px(56.))
                             .text_right()
                             .text_xs()
                             .text_color(MUTED)
@@ -3355,7 +3483,7 @@ impl YandexFast {
         let mut content = div()
             .v_flex()
             .w_full()
-            .max_w(px(1400.))
+            .max_w(px(1760.))
             .gap_7()
             .p_6()
             .child(
@@ -3465,7 +3593,7 @@ impl YandexFast {
                                     div()
                                         .text_xs()
                                         .text_color(MUTED)
-                                        .child(format!("{liked_count} треков")),
+                                        .child(fmt_track_count(liked_count)),
                                 ),
                         )
                         .child(Icon::new(IconName::ChevronRight).small().text_color(DIM))
@@ -3750,16 +3878,42 @@ impl YandexFast {
                     .child(self.track_list(&results.tracks, cx)),
             );
         }
+        if !results.podcast_episodes.is_empty() {
+            content = content.child(
+                div()
+                    .v_flex()
+                    .gap_3()
+                    .child(
+                        div()
+                            .h_flex()
+                            .items_center()
+                            .justify_between()
+                            .child(section_title("Главы и выпуски"))
+                            .child(self.play_all_button(
+                                "play-search-episodes",
+                                results.podcast_episodes.clone(),
+                                cx,
+                            )),
+                    )
+                    .child(self.track_list(&results.podcast_episodes, cx)),
+            );
+        }
         if !results.albums.is_empty() {
             let cards: Vec<AnyElement> = results
                 .albums
                 .iter()
                 .take(10)
                 .map(|a| {
+                    let kind = album_content_label(&a.content_type);
+                    let subtitle = if a.artists.is_empty() {
+                        format!("{kind} · {}", a.year)
+                    } else {
+                        format!("{kind} · {} · {}", a.artists.join(", "), a.year)
+                    };
                     self.card(
                         CardAction::Album(a.id.clone()),
                         a.title.clone(),
-                        format!("{} · {}", a.artists.join(", "), a.year),
+                        subtitle,
                         crate::api::cover_url(&a.cover_uri, "400x400"),
                         cx,
                     )
@@ -3771,6 +3925,34 @@ impl YandexFast {
                     .v_flex()
                     .gap_3()
                     .child(section_title("Альбомы"))
+                    .child(div().h_flex().gap_4().flex_wrap().children(cards)),
+            );
+        }
+        if !results.podcasts.is_empty() {
+            let cards: Vec<AnyElement> = results
+                .podcasts
+                .iter()
+                .take(10)
+                .map(|a| {
+                    self.card(
+                        CardAction::Album(a.id.clone()),
+                        a.title.clone(),
+                        format!(
+                            "{} · {}",
+                            album_content_label(&a.content_type),
+                            fmt_track_count(a.track_count as usize)
+                        ),
+                        crate::api::cover_url(&a.cover_uri, "400x400"),
+                        cx,
+                    )
+                    .into_any_element()
+                })
+                .collect();
+            content = content.child(
+                div()
+                    .v_flex()
+                    .gap_3()
+                    .child(section_title("Книги и подкасты"))
                     .child(div().h_flex().gap_4().flex_wrap().children(cards)),
             );
         }
@@ -3915,7 +4097,7 @@ impl YandexFast {
                         self.card(
                             CardAction::Playlist(p.clone()),
                             p.title.clone(),
-                            format!("{} треков", p.track_count),
+                            fmt_track_count(p.track_count as usize),
                             p.cover_url("400x400"),
                             cx,
                         )
@@ -3935,10 +4117,16 @@ impl YandexFast {
                     .albums
                     .iter()
                     .map(|a| {
+                        let kind = album_content_label(&a.content_type);
+                        let subtitle = if a.artists.is_empty() {
+                            kind.to_string()
+                        } else {
+                            format!("{kind} · {}", a.artists.join(", "))
+                        };
                         self.card(
                             CardAction::Album(a.id.clone()),
                             a.title.clone(),
-                            a.artists.join(", "),
+                            subtitle,
                             crate::api::cover_url(&a.cover_uri, "400x400"),
                             cx,
                         )
@@ -4891,7 +5079,7 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .w_full()
-                    .max_w(px(1400.))
+                    .max_w(px(1760.))
                     .gap_6()
                     .p_6()
                     .child(
@@ -4908,7 +5096,9 @@ impl YandexFast {
                                 div()
                                     .v_flex()
                                     .gap_2()
-                                    .child(div().text_xs().text_color(MUTED).child("АЛЬБОМ"))
+                                    .child(div().text_xs().text_color(MUTED).child(
+                                        album_content_label(&album.content_type).to_uppercase(),
+                                    ))
                                     .child(
                                         div()
                                             .text_size(px(42.))
@@ -4918,10 +5108,10 @@ impl YandexFast {
                                             .child(album.title.clone()),
                                     )
                                     .child(muted(format!(
-                                        "{} · {} · {} треков",
+                                        "{} · {} · {}",
                                         album.artists.join(", "),
                                         album.year,
-                                        tracks.len()
+                                        fmt_track_count(tracks.len())
                                     )))
                                     .child(
                                         div()
@@ -4994,7 +5184,7 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .w_full()
-                    .max_w(px(1400.))
+                    .max_w(px(1760.))
                     .gap_6()
                     .p_6()
                     .child(
@@ -5089,7 +5279,7 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .w_full()
-                    .max_w(px(1400.))
+                    .max_w(px(1760.))
                     .gap_6()
                     .p_6()
                     .child(
@@ -5112,9 +5302,9 @@ impl YandexFast {
                                             .child(playlist.title.clone()),
                                     )
                                     .child(muted(format!(
-                                        "{} · {} треков",
+                                        "{} · {}",
                                         playlist.owner,
-                                        tracks.len()
+                                        fmt_track_count(tracks.len())
                                     )))
                                     .when(!playlist.description.is_empty(), |this| {
                                         this.child(muted(playlist.description.clone()))
@@ -5383,7 +5573,7 @@ impl YandexFast {
             .gap_4()
             .p_6()
             .child(section_title("Очередь"))
-            .child(muted(format!("{} треков", queue.len())))
+            .child(muted(fmt_track_count(queue.len())))
             .when(queue.is_empty(), |this| this.child("Очередь пуста"))
             .when(!queue.is_empty(), |this| {
                 this.child(self.track_list_with_wave(&queue, self.queue_is_wave, cx))
@@ -5665,10 +5855,32 @@ impl YandexFast {
                                     .flex_1()
                                     .child(
                                         div()
-                                            .truncate()
-                                            .font_medium()
-                                            .text_color(FG)
-                                            .child(track.title.clone()),
+                                            .h_flex()
+                                            .min_w_0()
+                                            .gap_1()
+                                            .child(
+                                                div()
+                                                    .truncate()
+                                                    .font_medium()
+                                                    .text_color(FG)
+                                                    .child(track.title.clone()),
+                                            )
+                                            .when_some(
+                                                track_content_label(&track.content_type)
+                                                    .filter(|_| !tiny_player),
+                                                |this, label| {
+                                                    this.child(
+                                                        div()
+                                                            .flex_shrink_0()
+                                                            .text_xs()
+                                                            .px_1()
+                                                            .rounded(px(3.))
+                                                            .bg(YELLOW.opacity(0.16))
+                                                            .text_color(YELLOW)
+                                                            .child(label),
+                                                    )
+                                                },
+                                            ),
                                     )
                                     .child(
                                         div()
