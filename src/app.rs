@@ -82,6 +82,14 @@ actions!(
         SeekBackwardAction,
         VolumeUpAction,
         VolumeDownAction,
+        MuteAction,
+        ToggleShuffleAction,
+        CycleRepeatAction,
+        GoHomeAction,
+        GoWaveAction,
+        GoLibraryAction,
+        GoChartAction,
+        GoSettingsAction,
         LikeCurrentAction,
         FocusSearchAction,
         ShowQueueAction,
@@ -157,10 +165,22 @@ enum RepeatMode {
     One,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum AnimationQuality {
+    #[default]
+    Auto,
+    Full,
+    Balanced,
+    Eco,
+}
+
 #[derive(Clone, Copy, Serialize, Deserialize)]
 struct AppSettings {
     lossless: bool,
     volume: f32,
+    #[serde(default)]
+    animation_quality: AnimationQuality,
 }
 
 impl Default for AppSettings {
@@ -168,8 +188,13 @@ impl Default for AppSettings {
         Self {
             lossless: false,
             volume: 0.82,
+            animation_quality: AnimationQuality::Auto,
         }
     }
+}
+
+fn software_rendering() -> bool {
+    cfg!(target_os = "linux") && !std::path::Path::new("/dev/dri").exists()
 }
 
 fn settings_path() -> PathBuf {
@@ -233,7 +258,9 @@ pub struct YandexFast {
     audio_loading: bool,
     audio_prefetch_keys: HashSet<String>,
     volume: f32,
+    muted_volume: Option<f32>,
     lossless: bool,
+    animation_quality: AnimationQuality,
     shuffle: bool,
     repeat: RepeatMode,
     liked_ids: HashSet<String>,
@@ -299,9 +326,9 @@ fn panel_background() -> Background {
     )
 }
 
-fn visualizer(id: &'static str, paused: bool) -> AnyElement {
+fn visualizer(id: &'static str, paused: bool, quality: AnimationQuality) -> AnyElement {
     let frame = div().h_flex().h(px(22.)).items_end().gap(px(3.));
-    if paused {
+    if paused || quality != AnimationQuality::Full {
         let bars: Vec<Div> = (0..7)
             .map(|index| {
                 div()
@@ -314,12 +341,16 @@ fn visualizer(id: &'static str, paused: bool) -> AnyElement {
         return frame.children(bars).into_any_element();
     }
 
+    let max_fps = match quality {
+        AnimationQuality::Full => 10.0,
+        _ => 6.0,
+    };
     frame
         .with_animation(
             id,
             Animation::new(Duration::from_millis(1150))
                 .repeat_synced()
-                .with_max_fps(20.),
+                .with_max_fps(max_fps),
             move |this, delta| {
                 let phase = delta * std::f32::consts::TAU;
                 let bars: Vec<Div> = (0..7)
@@ -342,9 +373,9 @@ fn visualizer(id: &'static str, paused: bool) -> AnyElement {
         .into_any_element()
 }
 
-fn wave_spectrum(active: bool) -> AnyElement {
+fn wave_spectrum(active: bool, quality: AnimationQuality) -> AnyElement {
     let frame = div().h_flex().h(px(150.)).items_end().gap(px(4.)).px_2();
-    if !active {
+    if !active || quality != AnimationQuality::Full {
         let bars: Vec<Div> = (0..34)
             .map(|index| {
                 let center = 1.0 - ((index as f32 - 16.5).abs() / 18.0);
@@ -360,12 +391,16 @@ fn wave_spectrum(active: bool) -> AnyElement {
         return frame.children(bars).into_any_element();
     }
 
+    let max_fps = match quality {
+        AnimationQuality::Full => 8.0,
+        _ => 5.0,
+    };
     frame
         .with_animation(
             "wave-hero-spectrum",
             Animation::new(Duration::from_millis(1900))
                 .repeat_synced()
-                .with_max_fps(20.),
+                .with_max_fps(max_fps),
             move |this, delta| {
                 let phase = delta * std::f32::consts::TAU;
                 let bars: Vec<Div> = (0..34)
@@ -451,7 +486,7 @@ fn wave_drift(
         .with_max_fps(max_fps)
 }
 
-fn wave_particles(active: bool) -> AnyElement {
+fn wave_particles(active: bool, quality: AnimationQuality) -> AnyElement {
     let palette = [
         gpui_kit::Hsla {
             h: 0.94,
@@ -482,7 +517,11 @@ fn wave_particles(active: bool) -> AnyElement {
     let blob_y = [0.1, 0.62, 0.18, 0.52, 0.76, 0.04, 0.4];
     let blob_size = [330.0, 420.0, 290.0, 380.0, 300.0, 350.0, 260.0];
     let blob_opacity = if active { 0.28 } else { 0.2 };
-    let mut children: Vec<AnyElement> = (0..7)
+    let blob_count = match quality {
+        AnimationQuality::Full => 7,
+        _ => 5,
+    };
+    let mut children: Vec<AnyElement> = (0..blob_count)
         .map(|index| {
             let data = wave_blob_svg(palette[index % palette.len()], blob_opacity);
             svg()
@@ -498,8 +537,13 @@ fn wave_particles(active: bool) -> AnyElement {
         .collect();
 
     let particle_opacity = if active { 0.78 } else { 0.42 };
-    let particle_fps = 12.0;
-    let particles: Vec<AnyElement> = (0..42)
+    let (particle_count, particle_fps) = match quality {
+        AnimationQuality::Full => (42, 8.0),
+        AnimationQuality::Balanced => (18, 2.0),
+        _ => (18, 1.0),
+    };
+    let animate_particles = active && quality != AnimationQuality::Eco;
+    let particles: Vec<AnyElement> = (0..particle_count)
         .map(|index| {
             let seed = index as f32;
             let x = (((seed + 1.0) * 12.9898).sin() * 43_758.547)
@@ -521,7 +565,7 @@ fn wave_particles(active: bool) -> AnyElement {
                 .h(px(size_px))
                 .data(&data)
                 .text_color(color);
-            let particle = if active {
+            let particle = if animate_particles {
                 particle.with_timed_transformation(wave_drift(
                     6_800 + index as u64 * 310,
                     9.0 + (index % 5) as f32 * 4.0,
@@ -575,26 +619,32 @@ fn cover_cache_path(url: &str) -> PathBuf {
 }
 
 fn prefetch_cover_urls(urls: Vec<String>) {
-    {
-        let client = reqwest::blocking::Client::builder()
-            .user_agent("YandexFast/0.1")
-            .timeout(Duration::from_secs(15))
-            .build();
-        let Ok(client) = client else {
-            return;
-        };
-        let dir = cache_dir().join("covers");
-        let _ = fs::create_dir_all(&dir);
+    let client = reqwest::blocking::Client::builder()
+        .user_agent("YandexFast/0.1")
+        .timeout(Duration::from_secs(15))
+        .build();
+    let Ok(client) = client else {
+        return;
+    };
+    let dir = cache_dir().join("covers");
+    let _ = fs::create_dir_all(&dir);
+
+    let mut seen = HashSet::new();
+    let urls: Vec<String> = urls
+        .into_iter()
+        .filter(|url| !url.is_empty() && seen.insert(url.clone()))
+        .take(240)
+        .collect();
+
+    for group in urls.chunks(8) {
         let mut handles = Vec::new();
-        for url in urls.into_iter().collect::<HashSet<_>>() {
-            if url.is_empty() {
-                continue;
-            }
-            let path = cover_cache_path(&url);
+        for url in group {
+            let path = cover_cache_path(url);
             if path.exists() {
                 continue;
             }
             let client = client.clone();
+            let url = url.clone();
             handles.push(std::thread::spawn(move || {
                 if let Ok(mut response) = client.get(&url).send() {
                     if response.status().is_success() {
@@ -734,10 +784,7 @@ impl YandexFast {
                     SliderEvent::Change(value) | SliderEvent::Release(value) => {
                         this.volume = value.start() / 100.0;
                         this.player.volume(this.volume);
-                        save_settings(AppSettings {
-                            lossless: this.lossless,
-                            volume: this.volume,
-                        });
+                        this.persist_settings();
                         cx.notify();
                     }
                 },
@@ -805,7 +852,9 @@ impl YandexFast {
             audio_loading: false,
             audio_prefetch_keys: HashSet::new(),
             volume: settings.volume,
+            muted_volume: None,
             lossless: settings.lossless,
+            animation_quality: settings.animation_quality,
             shuffle: false,
             repeat: RepeatMode::Off,
             liked_ids: HashSet::new(),
@@ -853,6 +902,28 @@ impl YandexFast {
     fn show_notice(&mut self, notice: String) {
         self.notice = Some(notice);
         self.notice_at = Some(Instant::now());
+    }
+
+    fn effective_animation_quality(&self) -> AnimationQuality {
+        match self.animation_quality {
+            AnimationQuality::Auto if software_rendering() => AnimationQuality::Eco,
+            AnimationQuality::Auto => AnimationQuality::Full,
+            quality => quality,
+        }
+    }
+
+    fn persist_settings(&self) {
+        save_settings(AppSettings {
+            lossless: self.lossless,
+            volume: self.volume,
+            animation_quality: self.animation_quality,
+        });
+    }
+
+    fn set_animation_quality(&mut self, quality: AnimationQuality, cx: &mut Context<Self>) {
+        self.animation_quality = quality;
+        self.persist_settings();
+        cx.notify();
     }
 
     fn start_update_check(&mut self, cx: &mut Context<Self>) {
@@ -934,15 +1005,20 @@ impl YandexFast {
                     paused,
                     empty,
                 } => {
-                    if generation == self.generation
-                        && ((self.position - position).abs() > 0.001
-                            || self.paused != paused
-                            || self.player_empty != empty)
-                    {
+                    if generation == self.generation {
+                        let position_quantum =
+                            if self.effective_animation_quality() == AnimationQuality::Eco {
+                                2.0
+                            } else {
+                                1.0
+                            };
+                        let second_changed = (position / position_quantum).floor() as u64
+                            != (self.position / position_quantum).floor() as u64;
+                        let state_changed = self.paused != paused || self.player_empty != empty;
                         self.position = position;
                         self.paused = paused;
                         self.player_empty = empty;
-                        dirty = true;
+                        dirty |= second_changed || state_changed;
                     }
                 }
                 PlayerEvent::Ended { generation } => {
@@ -2005,13 +2081,45 @@ impl YandexFast {
     fn volume_by(&mut self, delta: f32, window: &mut Window, cx: &mut Context<Self>) {
         self.volume = (self.volume + delta).clamp(0.0, 1.0);
         self.player.volume(self.volume);
-        save_settings(AppSettings {
-            lossless: self.lossless,
-            volume: self.volume,
-        });
+        self.persist_settings();
         self.volume_slider.update(cx, |state, cx| {
             state.set_value(self.volume * 100.0, window, cx)
         });
+        cx.notify();
+    }
+
+    fn toggle_mute(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.volume > 0.001 {
+            self.muted_volume = Some(self.volume);
+            self.volume = 0.0;
+        } else {
+            self.volume = self.muted_volume.take().unwrap_or(0.82);
+        }
+        self.player.volume(self.volume);
+        self.persist_settings();
+        self.volume_slider.update(cx, |state, cx| {
+            state.set_value(self.volume * 100.0, window, cx)
+        });
+        cx.notify();
+    }
+
+    fn open_main_page(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.page = page;
+        self.nav_history.clear();
+        cx.notify();
+    }
+
+    fn toggle_shuffle(&mut self, cx: &mut Context<Self>) {
+        self.shuffle = !self.shuffle;
+        cx.notify();
+    }
+
+    fn cycle_repeat(&mut self, cx: &mut Context<Self>) {
+        self.repeat = match self.repeat {
+            RepeatMode::Off => RepeatMode::All,
+            RepeatMode::All => RepeatMode::One,
+            RepeatMode::One => RepeatMode::Off,
+        };
         cx.notify();
     }
 
@@ -3514,7 +3622,7 @@ impl YandexFast {
             }))
     }
 
-    fn render_wave(&mut self, cx: &mut Context<Self>) -> Div {
+    fn render_wave(&mut self, cx: &mut Context<Self>, viewport: Size<Pixels>) -> Div {
         let tracks = self.wave_tracks.clone();
         let wave_active = self.queue_is_wave && self.current_track.is_some();
         let current = if self.queue_is_wave {
@@ -3530,6 +3638,34 @@ impl YandexFast {
             .as_ref()
             .map(|track| self.liked_ids.contains(&track.id))
             .unwrap_or(false);
+        let animation_quality = self.effective_animation_quality();
+        let viewport_width: f32 = viewport.width.into();
+        let viewport_height: f32 = viewport.height.into();
+        let compact_width = viewport_width < 1120.0;
+        let short_layout = viewport_height < 740.0;
+        let rail_width = if compact_width {
+            0.0
+        } else if viewport_width < 1350.0 {
+            224.0
+        } else {
+            278.0
+        };
+        let title_size = if short_layout {
+            56.0
+        } else if compact_width {
+            68.0
+        } else {
+            92.0
+        };
+        let cover_size = if short_layout {
+            128.0
+        } else if compact_width {
+            168.0
+        } else {
+            204.0
+        };
+        let vertical_gap = if short_layout { 8.0 } else { 16.0 };
+        let vertical_padding = if short_layout { 12.0 } else { 24.0 };
         let mut upcoming_rows: Vec<AnyElement> = Vec::new();
         if wave_active {
             let queue = self.queue.clone();
@@ -3576,17 +3712,20 @@ impl YandexFast {
                     1.,
                 ),
             ))
-            .child(wave_particles(wave_active && !self.paused))
+            .child(wave_particles(
+                wave_active && !self.paused,
+                animation_quality,
+            ))
             .child(
                 div()
                     .h_flex()
                     .w_full()
                     .h_full()
-                    .when(!upcoming_rows.is_empty(), |this| {
+                    .when(!upcoming_rows.is_empty() && rail_width > 0.0, |this| {
                         this.child(
                             div()
                                 .v_flex()
-                                .w(px(278.))
+                                .w(px(rail_width))
                                 .h_full()
                                 .flex_shrink_0()
                                 .gap_2()
@@ -3609,7 +3748,10 @@ impl YandexFast {
                                         .items_center()
                                         .gap_2()
                                         .px_2()
-                                        .child(wave_spectrum(wave_active && !self.paused))
+                                        .child(wave_spectrum(
+                wave_active && !self.paused,
+                animation_quality,
+            ))
                                         .child(
                                             div()
                                                 .text_xs()
@@ -3631,8 +3773,8 @@ impl YandexFast {
                             .h_full()
                             .items_center()
                             .justify_center()
-                            .gap_4()
-                            .p_6()
+                            .gap(px(vertical_gap))
+                            .p(px(vertical_padding))
                             .child(
                                 div()
                                     .text_xs()
@@ -3646,16 +3788,17 @@ impl YandexFast {
                                         .max_w(px(900.))
                                         .text_center()
                                         .font_bold()
-                                        .text_size(px(92.))
-                                        .line_height(px(94.))
+                                        .text_size(px(title_size))
+                                        .line_height(px(title_size + 2.0))
                                         .text_color(FG)
                                         .child(track.artist_line().to_uppercase()),
                                 )
-                                .child(cover(track.cover_url("400x400"), 204.0, false))
+                                .child(cover(track.cover_url("400x400"), cover_size, false))
                                 .child(
                                     div()
                                         .h_flex()
-                                        .w(px(620.))
+                                        .w_full()
+                                        .max_w(px(620.))
                                         .items_center()
                                         .gap_2()
                                         .px_3()
@@ -4327,7 +4470,11 @@ impl YandexFast {
                     .gap_3()
                     .pt_6()
                     .child(cover(track.cover_url("400x400"), 280.0, false).shadow_lg())
-                    .child(visualizer("now-playing-visualizer", self.paused))
+                    .child(visualizer(
+                        "now-playing-visualizer",
+                        self.paused,
+                        self.effective_animation_quality(),
+                    ))
                     .child(
                         div()
                             .text_3xl()
@@ -4482,6 +4629,12 @@ impl YandexFast {
     }
 
     fn render_settings(&mut self, cx: &mut Context<Self>) -> Div {
+        let effective_animation = match self.effective_animation_quality() {
+            AnimationQuality::Full => "полные",
+            AnimationQuality::Balanced => "сбалансированные",
+            AnimationQuality::Eco => "экономные",
+            AnimationQuality::Auto => "авто",
+        };
         div().v_flex().w_full().gap_5().p_6()
             .child(section_title("Настройки"))
             .child(
@@ -4491,13 +4644,35 @@ impl YandexFast {
                     .child(
                         div().h_flex().gap_2()
                             .child({
-                                let button = Button::new("quality-hq").label("HQ / быстро").on_click(cx.listener(|this, _, _, cx| { this.lossless = false; save_settings(AppSettings { lossless: false, volume: this.volume }); cx.notify(); }));
+                                let button = Button::new("quality-hq").label("HQ / быстро").on_click(cx.listener(|this, _, _, cx| { this.lossless = false; this.persist_settings(); cx.notify(); }));
                                 if !self.lossless { button.primary() } else { button.ghost() }
                             })
                             .child({
-                                let button = Button::new("quality-lossless").label("Lossless").on_click(cx.listener(|this, _, _, cx| { this.lossless = true; save_settings(AppSettings { lossless: true, volume: this.volume }); cx.notify(); }));
+                                let button = Button::new("quality-lossless").label("Lossless").on_click(cx.listener(|this, _, _, cx| { this.lossless = true; this.persist_settings(); cx.notify(); }));
                                 if self.lossless { button.primary() } else { button.ghost() }
                             })
+                    )
+            )
+            .child(
+                div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
+                    .child(div().font_semibold().child("Анимации"))
+                    .child(muted(format!("Авто использует полную анимацию на GPU и экономную при software rendering. Сейчас: {effective_animation}.")))
+                    .child(
+                        div().h_flex().gap_2().children(
+                            [
+                                (AnimationQuality::Auto, "anim-auto", "Авто"),
+                                (AnimationQuality::Full, "anim-full", "Полные"),
+                                (AnimationQuality::Balanced, "anim-balanced", "Баланс"),
+                                (AnimationQuality::Eco, "anim-eco", "Эконом"),
+                            ]
+                            .into_iter()
+                            .map(|(quality, id, label)| {
+                                let button = Button::new(id).label(label).on_click(cx.listener(move |this, _, _, cx| {
+                                    this.set_animation_quality(quality, cx);
+                                }));
+                                if self.animation_quality == quality { button.primary() } else { button.ghost() }
+                            }),
+                        )
                     )
             )
             .child(
@@ -4548,7 +4723,8 @@ impl YandexFast {
                 div().v_flex().gap_2().p_5().rounded_xl().bg(PANEL)
                     .child(div().font_semibold().child("Горячие клавиши"))
                     .child(muted("Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±10 секунд"))
-                    .child(muted("Ctrl+↑/↓ — громкость · Ctrl+L — лайк · Ctrl+Q — очередь · Ctrl+F — поиск"))
+                    .child(muted("Ctrl+↑/↓ — громкость · Ctrl+M — mute · Ctrl+Shift+S/R — shuffle/repeat"))
+                    .child(muted("Ctrl+1…5 — разделы · Ctrl+L — лайк · Ctrl+Q — очередь · Ctrl+F — поиск"))
             )
             .child(
                 div().v_flex().gap_2().p_5().rounded_xl().bg(PANEL)
@@ -4601,6 +4777,11 @@ impl YandexFast {
     }
 
     fn render_player(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let viewport_width: f32 = window.viewport_size().width.into();
+        let compact_player = viewport_width < 1180.0;
+        let left_width = if compact_player { 190.0 } else { 310.0 };
+        let right_width = if compact_player { 142.0 } else { 320.0 };
+        let cover_size = if compact_player { 44.0 } else { 58.0 };
         let track = self.current_track.clone();
         let liked = track
             .as_ref()
@@ -4636,32 +4817,36 @@ impl YandexFast {
                     1.,
                 ),
             ))
-            .child(div().h_flex().w(px(310.)).gap_3().items_center().when_some(
-                track.clone(),
-                |this, track| {
-                    this.child(cover(track.cover_url("120x120"), 58.0, false))
-                        .child(
-                            div()
-                                .v_flex()
-                                .min_w_0()
-                                .flex_1()
-                                .child(
-                                    div()
-                                        .truncate()
-                                        .font_medium()
-                                        .text_color(FG)
-                                        .child(track.title.clone()),
-                                )
-                                .child(
-                                    div()
-                                        .truncate()
-                                        .text_xs()
-                                        .text_color(MUTED)
-                                        .child(track.artist_line()),
-                                ),
-                        )
-                },
-            ))
+            .child(
+                div()
+                    .h_flex()
+                    .w(px(left_width))
+                    .gap_3()
+                    .items_center()
+                    .when_some(track.clone(), |this, track| {
+                        this.child(cover(track.cover_url("120x120"), cover_size, false))
+                            .child(
+                                div()
+                                    .v_flex()
+                                    .min_w_0()
+                                    .flex_1()
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .font_medium()
+                                            .text_color(FG)
+                                            .child(track.title.clone()),
+                                    )
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .text_xs()
+                                            .text_color(MUTED)
+                                            .child(track.artist_line()),
+                                    ),
+                            )
+                    }),
+            )
             .child(
                 div()
                     .v_flex()
@@ -4676,6 +4861,7 @@ impl YandexFast {
                             .child(visualizer(
                                 "player-visualizer",
                                 self.paused || self.current_track.is_none(),
+                                self.effective_animation_quality(),
                             ))
                             .child(
                                 Button::new("shuffle")
@@ -4796,7 +4982,7 @@ impl YandexFast {
             .child(
                 div()
                     .h_flex()
-                    .w(px(320.))
+                    .w(px(right_width))
                     .justify_end()
                     .items_center()
                     .gap_2()
@@ -4822,19 +5008,21 @@ impl YandexFast {
                                 cx.notify();
                             })),
                     )
-                    .child(
-                        Button::new("lyrics-open")
-                            .ghost()
-                            .icon(IconName::MicVocal)
-                            .on_click(cx.listener(|this, _, _, cx| this.open_lyrics(cx))),
-                    )
-                    .child(
-                        Button::new("dislike-current")
-                            .ghost()
-                            .icon(IconName::ThumbsDown)
-                            .accessibility_label("Не нравится")
-                            .on_click(cx.listener(|this, _, _, cx| this.dislike_current(cx))),
-                    )
+                    .when(!compact_player, |this| {
+                        this.child(
+                            Button::new("lyrics-open")
+                                .ghost()
+                                .icon(IconName::MicVocal)
+                                .on_click(cx.listener(|this, _, _, cx| this.open_lyrics(cx))),
+                        )
+                        .child(
+                            Button::new("dislike-current")
+                                .ghost()
+                                .icon(IconName::ThumbsDown)
+                                .accessibility_label("Не нравится")
+                                .on_click(cx.listener(|this, _, _, cx| this.dislike_current(cx))),
+                        )
+                    })
                     .child(
                         Button::new("like-current")
                             .ghost()
@@ -4845,17 +5033,19 @@ impl YandexFast {
                             }))
                             .on_click(cx.listener(|this, _, _, cx| this.toggle_like_current(cx))),
                     )
-                    .child(Icon::new(IconName::Volume2).small().text_color(MUTED))
-                    .child(div().w(px(96.)).child(Slider::new(&self.volume_slider))),
+                    .when(!compact_player, |this| {
+                        this.child(Icon::new(IconName::Volume2).small().text_color(MUTED))
+                            .child(div().w(px(96.)).child(Slider::new(&self.volume_slider)))
+                    }),
             )
     }
 
-    fn render_content(&mut self, cx: &mut Context<Self>) -> Div {
+    fn render_content(&mut self, cx: &mut Context<Self>, viewport: Size<Pixels>) -> Div {
         match self.page {
             Page::Home => self.render_home(cx),
             Page::Search => self.render_search(cx),
             Page::Library => self.render_library(cx),
-            Page::Wave => self.render_wave(cx),
+            Page::Wave => self.render_wave(cx, viewport),
             Page::Chart => self.render_chart(cx),
             Page::Queue => self.render_queue(cx),
             Page::Lyrics => self.render_lyrics(cx),
@@ -4917,6 +5107,24 @@ impl Render for YandexFast {
             .on_action(cx.listener(|this, _: &VolumeDownAction, window, cx| {
                 this.volume_by(-0.08, window, cx)
             }))
+            .on_action(cx.listener(|this, _: &MuteAction, window, cx| this.toggle_mute(window, cx)))
+            .on_action(cx.listener(|this, _: &ToggleShuffleAction, _, cx| this.toggle_shuffle(cx)))
+            .on_action(cx.listener(|this, _: &CycleRepeatAction, _, cx| this.cycle_repeat(cx)))
+            .on_action(
+                cx.listener(|this, _: &GoHomeAction, _, cx| this.open_main_page(Page::Home, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &GoWaveAction, _, cx| this.open_main_page(Page::Wave, cx)),
+            )
+            .on_action(cx.listener(|this, _: &GoLibraryAction, _, cx| {
+                this.open_main_page(Page::Library, cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &GoChartAction, _, cx| this.open_main_page(Page::Chart, cx)),
+            )
+            .on_action(cx.listener(|this, _: &GoSettingsAction, _, cx| {
+                this.open_main_page(Page::Settings, cx)
+            }))
             .on_action(
                 cx.listener(|this, _: &LikeCurrentAction, _, cx| this.toggle_like_current(cx)),
             )
@@ -4962,7 +5170,7 @@ impl Render for YandexFast {
                                     .flex_1()
                                     .min_h_0()
                                     .overflow_y_scroll()
-                                    .child(self.render_content(cx)),
+                                    .child(self.render_content(cx, window.viewport_size())),
                             )
                             .when(self.page != Page::Wave, |this| {
                                 this.child(self.render_player(window, cx))
@@ -5152,6 +5360,10 @@ pub fn run() {
     });
     application.run(|cx| {
         gpui_kit::init(cx);
+        if software_rendering() {
+            gpui_kit::base::Theme::global_mut(cx).cursor_blink =
+                gpui_kit::base::input::CursorBlink::steady();
+        }
         #[cfg(target_os = "macos")]
         {
             cx.on_action(quit_application);
@@ -5184,6 +5396,14 @@ pub fn run() {
             KeyBinding::new("ctrl-shift-left", SeekBackwardAction, Some("YandexFast")),
             KeyBinding::new("ctrl-up", VolumeUpAction, Some("YandexFast")),
             KeyBinding::new("ctrl-down", VolumeDownAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-m", MuteAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-shift-s", ToggleShuffleAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-shift-r", CycleRepeatAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-1", GoHomeAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-2", GoWaveAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-3", GoLibraryAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-4", GoChartAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-5", GoSettingsAction, Some("YandexFast")),
             KeyBinding::new("ctrl-l", LikeCurrentAction, Some("YandexFast")),
             KeyBinding::new("ctrl-f", FocusSearchAction, Some("YandexFast")),
             KeyBinding::new("ctrl-q", ShowQueueAction, Some("YandexFast")),

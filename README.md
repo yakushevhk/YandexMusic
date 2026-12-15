@@ -1,152 +1,135 @@
+<div align="center">
+
 # YandexFast
 
-[![CI](https://github.com/yakushevhk/YandexMusic/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yakushevhk/YandexMusic/actions/workflows/ci.yml)
-[![Release](https://github.com/yakushevhk/YandexMusic/actions/workflows/release.yml/badge.svg)](https://github.com/yakushevhk/YandexMusic/actions/workflows/release.yml)
+**Неофициальный нативный десктоп-клиент Яндекс Музыки на Rust + GPUI**
+
+Экспериментальный проект: проверить, насколько быстрым, лёгким и приятным может быть музыкальный клиент без Electron и Chromium.
+
+[![CI](https://github.com/yakushevhk/YandexMusic/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yakushevhk/YandexMusic?display_name=tag)](../../releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Rust](https://img.shields.io/badge/Rust-2021-orange.svg)](https://www.rust-lang.org/)
 
-**Неофициальный нативный десктоп-клиент для Яндекс Музыки на Rust + GPUI — без Electron, без Chromium и без WebView.**
+</div>
 
-> **Важное предупреждение:** YandexFast — независимый **неофициальный** проект с открытым исходным кодом, созданный для **тестирования и демонстрации возможностей Rust и GPUI** при разработке нативных десктопных приложений. Проект не связан с ООО «Яндекс» и не поддерживается им. Скачивание треков в локальные файлы намеренно отсутствует — клиент предназначен только для потокового прослушивания.
+## Возможности
 
----
+- Потоковое воспроизведение HQ / Lossless без сохранения треков в файлы.
+- «Моя Волна» с Rotor-рекомендациями, feedback лайк/пропуск, догрузкой очереди и атмосферным particle-фоном.
+- Главная с персональными подборками, Чарт, Поиск, Моя музыка: треки, плейлисты, альбомы и артисты.
+- Лайки треков, альбомов и плейлистов с оптимистичным UI и откатом при ошибке API.
+- Очередь, shuffle, repeat off/all/one, seek ±10 секунд, предзагрузка следующего трека.
+- Синхронизированные LRC и обычные тексты песен, экран «Сейчас играет».
+- Настройки качества потока и режима анимаций: `Авто`, `Полные`, `Баланс`, `Эконом`.
+- Автообновление из GitHub Releases с проверкой SHA-256 и перезапуском после установки.
+- Нативное меню macOS и единый кроссплатформенный интерфейс на Linux/Windows.
 
-## Зачем этот проект (возможности Rust + GPUI)
+> Скачивание треков и офлайн-файлы намеренно отсутствуют. Аудиопоток используется только в памяти; клиент предназначен исключительно для потокового прослушивания.
 
-YandexFast показывает, что современный музыкальный десктоп-клиент можно собрать целиком на Rust без браузерного движка:
+## Скриншоты
 
-- **Нативная производительность и GPU-рендеринг:** интерфейс рисуется через [`gpui-kit`](https://crates.io/crates/gpui-kit) с аппаратным ускорением (Metal на macOS, Vulkan/OpenGL/DirectX на Linux и Windows) — без DOM, без Electron и без сотен мегабайт Chromium в оперативной памяти.
-- **Безопасность памяти и многопоточность:** асинхронные HTTP-запросы, предзагрузка следующего трека, декодирование аудио в отдельном потоке `rodio` и обновление UI работают без гонок данных благодаря системе владения Rust.
-- **Один самодостаточный бинарник:** на выходе получается один исполняемый файл (или стандартный `.app`-бандл на macOS), которому не нужны сторонние рантаймы.
-- **Кроссплатформенность из одной кодовой базы:** единый код на Rust собирается под **macOS** (`arm64` + `x86_64` Universal), **Linux** (`x86_64`) и **Windows** (`x86_64`).
+Актуальные скриншоты интерфейса `0.3.0`, снятые на Linux. Визуальная схема на macOS/Windows та же, кроме платформенного меню и оконного декора.
 
----
-
-## Скриншоты (macOS)
-
-Реальные скриншоты нативного приложения на macOS (`arm64`). Имя аккаунта и временный код входа на изображениях скрыты.
-
-### Главная и «Моя волна»
-
-| Главная (подборки, новинки, чарт) | Моя волна (анимация спектра и очередь) |
+| Главная | Моя Волна |
 | --- | --- |
-| ![Главная](docs/screenshots/macos-home.png) | ![Моя волна](docs/screenshots/macos-wave.png) |
+| ![Главная](docs/screenshots/linux-home.png) | ![Моя Волна](docs/screenshots/linux-wave.png) |
 
-### Поиск, медиатека и экран воспроизведения
-
-| Авто-поиск с debounce | Моя музыка (лайки и плейлисты) |
+| Поиск | Чарт |
 | --- | --- |
-| ![Поиск](docs/screenshots/macos-search.png) | ![Моя музыка](docs/screenshots/macos-library.png) |
-
-| Сейчас играет и синхронный текст | Нативное меню macOS и экран входа |
-| --- | --- |
-| ![Сейчас играет](docs/screenshots/macos-now-playing.png) | ![Меню macOS](docs/screenshots/macos-native-menu.png) |
-
-<details>
-<summary>Ещё скриншоты: экран входа и OAuth Device Flow</summary>
-
-| Экран входа | Вход через устройство (`ya.ru/device`) |
-| --- | --- |
-| ![Экран входа](docs/screenshots/macos-login.png) | ![Device Flow](docs/screenshots/macos-device-flow.png) |
-
-</details>
-
----
-
-## Основные возможности
-
-- **Потоковое воспроизведение:** HQ и Lossless (при наличии подписки Яндекс Плюс), предзагрузка следующего трека, ленивая инициализация аудиоустройства (без ошибок аудио до запуска воспроизведения).
-- **Моя волна (Rotor):** запуск и перенастройка волны, выбор настроения/характера, анимированный GPU-визуализатор спектра.
-- **Навигация по каталогу:** Главная, Чарт, Поиск с автоматическим debounce и защитой от устаревших ответов, Моя музыка (лайки, плейлисты, альбомы, исполнители).
-- **Тексты песен:** синхронизированный текст (LRC) и обычный текст.
-- **Авторизация:** вход через OAuth Device Flow (`ya.ru/device`) или ручной ввод OAuth-токена с локальным хранением (`0600` на Unix).
-- **Нативная интеграция на macOS:** полноценное системное меню (`YandexFast`, `File`, `Edit`, `Playback`, `Window`), стандартные горячие клавиши (`Cmd+Q`, `Cmd+H`, `Cmd+M`, `Cmd+W` с повторным открытием окна из Dock, `Ctrl+Cmd+F`).
-- **Автообновление:** при запуске клиент проверяет GitHub Releases, скачивает сборку для текущей платформы, проверяет SHA-256 и устанавливает обновление в фоне; статус и перезапуск доступны в настройках.
-
----
+| ![Поиск](docs/screenshots/linux-search.png) | ![Чарт](docs/screenshots/linux-chart.png) |
 
 ## Установка
 
-Готовые сборки доступны на странице [GitHub Releases](https://github.com/yakushevhk/YandexMusic/releases).
+Скачайте сборку для своей платформы из [последнего релиза](../../releases/latest):
 
-| Платформа | Архив | Примечание |
+| Платформа | Артефакт | Примечание |
 | --- | --- | --- |
-| macOS (Apple Silicon + Intel) | `yandexfast-macos-universal.zip` | Универсальный `YandexFast.app` (`arm64` + `x86_64`), macOS 11.0+ |
+| macOS (Apple Silicon + Intel) | `yandexfast-macos-universal.zip` | Универсальный `YandexFast.app`, macOS 11.0+ |
 | Linux (`x86_64`) | `yandexfast-linux-x86_64.tar.gz` | Самодостаточный бинарник `yandexfast` |
-| Windows (`x86_64`) | `yandexfast-windows-x86_64.zip` | Самодостаточный `yandexfast.exe` |
-| Контрольные суммы | `SHA256SUMS.txt` | SHA-256 для проверки всех архивов |
+| Windows (`x86_64`) | `yandexfast-windows-x86_64.zip` | `yandexfast.exe` |
 
-Подробная инструкция по установке, первому запуску неподписанных сборок, автообновлении и сборке из исходников — в [docs/installation.md](docs/installation.md).
+Подробная инструкция, в том числе про Gatekeeper/quarantine на macOS: [docs/installation.md](docs/installation.md).
 
-### Быстрая сборка из исходников
+## Автообновления
 
-```bash
-# Linux (Ubuntu/Debian) — системные заголовки для аудио и GPUI
-sudo apt-get update && sudo apt-get install -y \
-  libasound2-dev pkg-config libxkbcommon-dev libxkbcommon-x11-dev \
-  libxcb1-dev libwayland-dev libfontconfig1-dev
+Начиная с `0.3.0`, приложение при запуске проверяет GitHub Releases, скачивает подходящий архив, сверяет SHA-256 с `SHA256SUMS.txt` и устанавливает обновление в фоне. В **Настройки → Обновления** есть статус, ручная проверка и кнопка перезапуска после установки.
 
-cargo build --release --locked
-```
-
----
-
-## Авторизация и хранение токена
-
-Подробности — в [docs/authentication.md](docs/authentication.md) и [SECURITY.md](SECURITY.md).
-
-- Поддерживаются два способа входа: **OAuth Device Flow** (`ya.ru/device`) и ручной ввод OAuth-токена.
-- Токен хранится только локально на вашем устройстве:
-  - **macOS:** `~/Library/Application Support/yandexfast/token` (права `0600`)
-  - **Linux:** `~/.config/yandexfast/token` (права `0600`)
-  - **Windows:** `%APPDATA%\yandexfast\token`
-- Приложение не отправляет телеметрию, не передаёт токен третьим сторонам и не печатает его в логи.
-
----
+- macOS обновляет целый `YandexFast.app` bundle.
+- Linux и Windows заменяют текущий исполняемый файл, если он доступен для записи.
+- Токен Яндекса, лайки, кэш обложек и настройки не передаются в GitHub и не входят в обновление.
 
 ## Горячие клавиши
 
-| Сочетание | Действие |
+| Действие | Сочетание |
 | --- | --- |
-| `Ctrl+Space` | Пауза / воспроизведение |
-| `Ctrl+←` / `Ctrl+→` | Предыдущий / следующий трек |
-| `Ctrl+Shift+←` / `Ctrl+Shift+→` | Перемотка на ±10 секунд |
-| `Ctrl+↑` / `Ctrl+↓` | Громкость выше / ниже |
-| `Ctrl+L` | Лайк текущему треку |
-| `Ctrl+F` | Фокус в строку поиска |
-| `Ctrl+Q` | Открыть очередь воспроизведения |
-| `Esc` | Закрыть текущий экран / вернуться назад |
-| `Cmd+Q` / `Cmd+H` / `Cmd+M` / `Cmd+W` / `Ctrl+Cmd+F` | Системные команды окна на macOS |
+| Пауза / продолжить | `Ctrl+Space` |
+| Следующий / предыдущий трек | `Ctrl+→` / `Ctrl+←` |
+| Перемотка ±10 секунд | `Ctrl+Shift+→` / `Ctrl+Shift+←` |
+| Громкость | `Ctrl+↑` / `Ctrl+↓` |
+| Mute / unmute | `Ctrl+M` |
+| Shuffle | `Ctrl+Shift+S` |
+| Repeat off → all → one | `Ctrl+Shift+R` |
+| Главная / Волна / Коллекция / Чарт / Настройки | `Ctrl+1…5` |
+| Лайк текущего трека | `Ctrl+L` |
+| Поиск | `Ctrl+F` |
+| Очередь | `Ctrl+Q` |
+| Закрыть overlay | `Esc` |
 
----
+На macOS дополнительно работают нативные `Cmd+Q`, `Cmd+W`, `Cmd+M`, `Cmd+H`, `Ctrl+Cmd+F` и стандартные команды редактирования.
 
-## Статус проверки платформ
+## Бенчмарк и сравнение с официальным клиентом
 
-Подробная таблица с честным разделением на сборку, CI и живой запуск — в [docs/verification.md](docs/verification.md).
+Краткая сводка из [docs/benchmarks.md](docs/benchmarks.md), Linux VM без GPU/software rendering, не macOS runtime:
 
-| Платформа | Сборка и тесты (CI) | Живой запуск UI | Ограничения проверки |
-| --- | --- | --- | --- |
-| macOS (`arm64`) | Пройдено | Пройдено (авторизованный UI, меню, шорткаты) | Headless VM без динамиков: проверена корректная обработка отсутствия аудиоустройства без краша |
-| macOS (`x86_64`) | Пройдено (Universal) | Не проверялось под Rosetta | Статически проверен `lipo` (`x86_64 arm64`) |
-| Linux (`x86_64`) | Пройдено | Проверено до публикации | Скриншоты Linux не сняты (нет доступа к Linux VM) |
-| Windows (`x86_64`) | Пройдено | Не проверялось вручную | Подтверждена сборка `PE32+` и прохождение тестов в CI |
+| Клиент / сценарий | RSS | CPU одного ядра |
+| --- | ---: | ---: |
+| Официальный клиент 5.131.0, окно входа | ~880.8 МиБ, 9 процессов | ~1.2–1.5% |
+| YandexFast, экран входа | ~155 МиБ, 1 процесс | ~1–2% |
+| YandexFast, авторизованная Главная idle | ~240.7 МиБ | ~0.2–0.6% |
+| YandexFast, Волна играет, Auto→Эконом | ~270 МиБ | ~11.5–16.3% |
 
----
+Официальный клиент `5.131.0` построен на Electron `38.2.2` / Chromium `140.0.7339.133` / Node.js `22.19.0` / V8 `14.0.365.4`. YandexFast использует Rust + GPUI и не несёт Chromium в дистрибутиве.
+
+## Сборка из исходников
+
+Требования: stable Rust 1.100+, системные библиотеки ALSA на Linux, Xcode Command Line Tools на macOS или MSVC Build Tools на Windows.
+
+```bash
+git clone https://github.com/yakushevhk/YandexMusic.git
+cd YandexMusic
+cargo build --release
+./target/release/yandexfast   # Linux/macOS
+```
+
+Проверки перед отправкой изменений:
+
+```bash
+cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+cargo build --release --locked
+```
 
 ## Документация
 
-- [Установка и сборка из исходников](docs/installation.md)
-- [Авторизация и хранение токена](docs/authentication.md)
-- [Архитектура приложения](docs/architecture.md)
-- [Матрица проверок и известные ограничения](docs/verification.md)
-- [Решение проблем (Troubleshooting)](docs/troubleshooting.md)
-- [История изменений (CHANGELOG)](CHANGELOG.md)
-- [Как внести вклад (CONTRIBUTING)](CONTRIBUTING.md)
-- [Безопасность (SECURITY)](SECURITY.md)
-- [Кодекс поведения (CODE_OF_CONDUCT)](CODE_OF_CONDUCT.md)
+| Документ | Содержание |
+| --- | --- |
+| [docs/installation.md](docs/installation.md) | Установка релизов, macOS Gatekeeper, сборка |
+| [docs/authentication.md](docs/authentication.md) | OAuth Device Flow и хранение токена |
+| [docs/architecture.md](docs/architecture.md) | Модули, аудио, UI, потоки и зависимости |
+| [docs/benchmarks.md](docs/benchmarks.md) | Методика и детальные замеры памяти/CPU/размера |
+| [docs/verification.md](docs/verification.md) | Что проверено на каждой платформе, ограничения |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | Частые проблемы и диагностика |
+| [CHANGELOG.md](CHANGELOG.md) | История версий |
+| [SECURITY.md](SECURITY.md) | Политика безопасности |
 
----
+## Статус проекта и ограничения
 
-## Лицензия
+- Проект неофициальный и не связан с Яндексом.
+- API может измениться в любой момент; воспроизведение и рекомендации зависят от доступности Яндекс Музыки в регионе аккаунта.
+- Windows-сборка проверяется CI, но интерактивный UI там пока не проходил полную ручную регрессию.
+- В VM без физического аудиовыхода можно проверить плеерную логику, но нельзя физически услышать звук.
 
-Проект распространяется под лицензией [MIT](LICENSE).
+## Вклад и лицензия
+
+Правила участия: [CONTRIBUTING.md](CONTRIBUTING.md). Код распространяется под [MIT License](LICENSE).
