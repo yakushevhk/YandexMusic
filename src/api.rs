@@ -163,6 +163,7 @@ pub struct DeviceCode {
     pub user_code: String,
     pub verification_url: String,
     pub interval: u64,
+    pub expires_in: u64,
 }
 
 fn unix_ts() -> u64 {
@@ -532,17 +533,37 @@ impl YandexClient {
         if ids.is_empty() {
             return Ok(vec![]);
         }
+        let chunks: Vec<Vec<String>> = ids.chunks(100).map(|chunk| chunk.to_vec()).collect();
         let mut all = Vec::new();
-        for chunk in ids.chunks(100) {
-            let json = self.post_form(
-                "/tracks",
-                &[
-                    ("track-ids", chunk.join(",")),
-                    ("with-positions", "True".into()),
-                ],
-            )?;
-            if let Some(arr) = json.get("result").and_then(|x| x.as_array()) {
-                all.extend(arr.iter().map(parse_track).filter(|t| !t.id.is_empty()));
+        for group in chunks.chunks(6) {
+            let mut results = std::thread::scope(|scope| {
+                let handles: Vec<_> = group
+                    .iter()
+                    .enumerate()
+                    .map(|(index, chunk)| {
+                        scope.spawn(move || {
+                            let result = self.post_form(
+                                "/tracks",
+                                &[
+                                    ("track-ids", chunk.join(",")),
+                                    ("with-positions", "True".into()),
+                                ],
+                            );
+                            (index, result)
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|handle| handle.join().expect("track metadata worker"))
+                    .collect::<Vec<_>>()
+            });
+            results.sort_by_key(|(index, _)| *index);
+            for (_, result) in results {
+                let json = result?;
+                if let Some(arr) = json.get("result").and_then(|x| x.as_array()) {
+                    all.extend(arr.iter().map(parse_track).filter(|t| !t.id.is_empty()));
+                }
             }
         }
         Ok(all)
@@ -763,7 +784,7 @@ impl YandexClient {
         let liked_tracks = self.tracks(&ids)?;
 
         let playlists_json = self.get(&format!("/users/{}/playlists/list", uid), &[])?;
-        let playlists = playlists_json
+        let playlists: Vec<Playlist> = playlists_json
             .get("result")
             .and_then(|x| x.as_array())
             .cloned()
@@ -798,10 +819,34 @@ impl YandexClient {
             .cloned()
             .unwrap_or_default()
             .iter()
-            .filter_map(|like| like.get("artist"))
+            .map(|like| like.get("artist").unwrap_or(like))
             .map(parse_artist)
             .filter(|x| !x.id.is_empty())
             .collect();
+
+        let liked_playlists_json = self.get(
+            &format!("/users/{}/likes/playlists", uid),
+            &[("rich", "True".into())],
+        )?;
+        let liked_playlists: Vec<Playlist> = liked_playlists_json
+            .get("result")
+            .and_then(|x| x.as_array())
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|like| like.get("playlist"))
+            .map(parse_playlist)
+            .filter(|x| x.kind != 0)
+            .collect();
+        let mut playlists = playlists;
+        for playlist in liked_playlists {
+            if !playlists
+                .iter()
+                .any(|item| item.uid == playlist.uid && item.kind == playlist.kind)
+            {
+                playlists.push(playlist);
+            }
+        }
 
         Ok(LibraryData {
             liked_tracks,
@@ -809,6 +854,23 @@ impl YandexClient {
             albums,
             artists,
         })
+    }
+
+    pub fn liked_playlist_keys(&self, uid: u64) -> Result<Vec<(u64, u64)>> {
+        let json = self.get(
+            &format!("/users/{}/likes/playlists", uid),
+            &[("rich", "True".into())],
+        )?;
+        Ok(json
+            .get("result")
+            .and_then(|x| x.as_array())
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|like| like.get("playlist"))
+            .map(|playlist| (get_u64(playlist, "uid"), get_u64(playlist, "kind")))
+            .filter(|(owner, kind)| *owner != 0 && *kind != 0)
+            .collect())
     }
 
     pub fn like_track(&self, uid: u64, track_id: &str, like: bool) -> Result<()> {
@@ -859,24 +921,18 @@ impl YandexClient {
     }
 
     pub fn like_playlist(&self, uid: u64, owner_uid: u64, kind: u64, like: bool) -> Result<()> {
-        if like {
-            self.post_empty(
-                &format!("/users/{}/likes/playlists/add", uid),
-                &[
-                    ("owner-uid", owner_uid.to_string()),
-                    ("kind", kind.to_string()),
-                ],
-            )?;
+        let action = if like { "add-multiple" } else { "remove" };
+        let json = self.post_form(
+            &format!("/users/{}/likes/playlists/{}", uid, action),
+            &[("playlist-ids", format!("{}:{}", owner_uid, kind))],
+        )?;
+        if json.get("result").and_then(|x| x.as_str()) == Some("ok") {
+            Ok(())
         } else {
-            self.post_empty(
-                &format!(
-                    "/users/{}/likes/playlists/{}-{}/remove",
-                    uid, owner_uid, kind
-                ),
-                &[],
-            )?;
+            Err(anyhow!(
+                "Яндекс не подтвердил изменение избранного плейлиста"
+            ))
         }
-        Ok(())
     }
 
     pub fn create_playlist(&self, uid: u64, title: &str) -> Result<Playlist> {
@@ -979,7 +1035,7 @@ impl YandexClient {
         })
     }
 
-    pub fn download_bytes(&self, url: &str) -> Result<Vec<u8>> {
+    pub fn fetch_stream_bytes(&self, url: &str) -> Result<Vec<u8>> {
         let mut resp = self.http.get(url).send().context("download failed")?;
         if !resp.status().is_success() {
             return Err(anyhow!("HTTP {}", resp.status()));
@@ -1170,6 +1226,10 @@ pub fn request_device_code() -> Result<DeviceCode> {
         verification_url: get_string(&json, "verification_url")
             .or_else(|| "https://ya.ru/device".into()),
         interval: get_u64(&json, "interval").max(3),
+        expires_in: match get_u64(&json, "expires_in") {
+            0 => 600,
+            value => value,
+        },
     })
 }
 

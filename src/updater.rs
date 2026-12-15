@@ -1,0 +1,220 @@
+//! Автоматическая проверка и установка обновлений из GitHub Releases.
+
+use anyhow::Result;
+use self_update::backends::github;
+use self_update::{ReleaseStatus, UpdateStrategy};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{mpsc, Arc};
+use std::thread;
+use std::time::Duration;
+
+const REPO_OWNER: &str = "yakushevhk";
+const REPO_NAME: &str = "YandexMusic";
+const CHECKSUM_ASSET: &str = "SHA256SUMS.txt";
+const ENABLE_UPDATER_ENV: &str = "YANDEXFAST_ENABLE_UPDATER";
+const CURRENT_VERSION_ENV: &str = "YANDEXFAST_UPDATE_CURRENT_VERSION";
+#[cfg(not(target_os = "macos"))]
+const INSTALL_PATH_ENV: &str = "YANDEXFAST_UPDATE_INSTALL_PATH";
+const GITHUB_TOKEN_ENV: &str = "YANDEXFAST_GITHUB_TOKEN";
+const MAX_DOWNLOAD_SIZE: u64 = 150 * 1024 * 1024;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UpdateEvent {
+    Disabled,
+    UnsupportedPlatform,
+    Checking,
+    Downloading { percent: Option<u8> },
+    UpToDate { version: String },
+    Installed { version: String },
+    Error(String),
+}
+
+enum UpdateOutcome {
+    UnsupportedPlatform,
+    UpToDate { version: String },
+    Installed { version: String },
+}
+
+pub fn spawn_update_check() -> mpsc::Receiver<UpdateEvent> {
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        if !updates_enabled() {
+            let _ = tx.send(UpdateEvent::Disabled);
+            return;
+        }
+        let _ = tx.send(UpdateEvent::Checking);
+        match perform_update(tx.clone()) {
+            Ok(UpdateOutcome::UnsupportedPlatform) => {
+                let _ = tx.send(UpdateEvent::UnsupportedPlatform);
+            }
+            Ok(UpdateOutcome::UpToDate { version }) => {
+                let _ = tx.send(UpdateEvent::UpToDate { version });
+            }
+            Ok(UpdateOutcome::Installed { version }) => {
+                let _ = tx.send(UpdateEvent::Installed { version });
+            }
+            Err(error) => {
+                let _ = tx.send(UpdateEvent::Error(format!(
+                    "Не удалось установить обновление: {error:#}"
+                )));
+            }
+        }
+    });
+    rx
+}
+
+fn updates_enabled() -> bool {
+    if !cfg!(debug_assertions) {
+        return true;
+    }
+    std::env::var(ENABLE_UPDATER_ENV)
+        .map(|value| value != "0")
+        .unwrap_or(false)
+}
+
+fn current_version() -> String {
+    std::env::var(CURRENT_VERSION_ENV)
+        .ok()
+        .map(|version| version.trim().trim_start_matches('v').to_string())
+        .filter(|version| !version.is_empty())
+        .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string())
+}
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn release_target() -> Option<&'static str> {
+    Some("linux-x86_64")
+}
+
+#[cfg(target_os = "macos")]
+fn release_target() -> Option<&'static str> {
+    Some("macos-universal")
+}
+
+#[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+fn release_target() -> Option<&'static str> {
+    Some("windows-x86_64")
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", target_arch = "x86_64"),
+    target_os = "macos",
+    all(target_os = "windows", target_arch = "x86_64")
+)))]
+fn release_target() -> Option<&'static str> {
+    None
+}
+
+fn perform_update(tx: mpsc::Sender<UpdateEvent>) -> Result<UpdateOutcome> {
+    let Some(target) = release_target() else {
+        return Ok(UpdateOutcome::UnsupportedPlatform);
+    };
+    let version = current_version();
+    let mut builder = github::Update::configure();
+    builder
+        .repo_owner(REPO_OWNER)
+        .repo_name(REPO_NAME)
+        .bin_name("yandexfast")
+        .current_version(&version)
+        .target(target)
+        .unattended()
+        .update_strategy(UpdateStrategy::Latest)
+        .retries(2)
+        .timeout(Duration::from_secs(300))
+        .max_download_size(MAX_DOWNLOAD_SIZE)
+        .checksum_from_asset(CHECKSUM_ASSET);
+    if let Ok(token) = std::env::var(GITHUB_TOKEN_ENV) {
+        let token = token.trim();
+        if !token.is_empty() {
+            builder.auth_token(token);
+        }
+    }
+
+    let last_progress_key = Arc::new(AtomicU64::new(u64::MAX));
+    let progress_key = Arc::clone(&last_progress_key);
+    builder.progress_callback(move |downloaded, total| {
+        let percent = total
+            .filter(|total| *total > 0)
+            .map(|total| ((downloaded.saturating_mul(100) / total).min(100)) as u8);
+        let key = percent
+            .map(u64::from)
+            .unwrap_or(downloaded / (4 * 1024 * 1024));
+        if progress_key.swap(key, Ordering::Relaxed) != key {
+            let _ = tx.send(UpdateEvent::Downloading { percent });
+        }
+    });
+
+    #[cfg(target_os = "macos")]
+    configure_macos_update(&mut builder);
+
+    #[cfg(not(target_os = "macos"))]
+    if let Some(path) = install_path_override() {
+        builder.bin_install_path(path);
+    }
+
+    let updater = builder.build()?;
+    match updater.update_extended()? {
+        ReleaseStatus::UpToDate => Ok(UpdateOutcome::UpToDate { version }),
+        ReleaseStatus::Updated(release) => Ok(UpdateOutcome::Installed {
+            version: release.version().to_string(),
+        }),
+        _ => Err(anyhow::anyhow!("неизвестный статус обновления")),
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn install_path_override() -> Option<std::path::PathBuf> {
+    std::env::var(INSTALL_PATH_ENV)
+        .ok()
+        .map(|path| path.trim().to_string())
+        .filter(|path| !path.is_empty())
+        .map(std::path::PathBuf::from)
+}
+
+#[cfg(target_os = "macos")]
+fn configure_macos_update(builder: &mut github::UpdateBuilder) {
+    if mac_app_bundle().is_some() {
+        builder.bundle_path_in_archive("YandexFast.app");
+    } else {
+        builder.bin_path_in_archive("YandexFast.app/Contents/MacOS/yandexfast");
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn mac_app_bundle() -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    exe.ancestors()
+        .find(|path| path.extension().is_some_and(|extension| extension == "app"))
+        .map(std::path::Path::to_path_buf)
+}
+
+pub fn restart_updated_app() -> Result<()> {
+    match self_update::restart::restart() {
+        Ok(infallible) => match infallible {},
+        Err(error) => Err(error.into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn supported_desktop_platforms_have_release_targets() {
+        #[cfg(any(
+            all(target_os = "linux", target_arch = "x86_64"),
+            target_os = "macos",
+            all(target_os = "windows", target_arch = "x86_64")
+        ))]
+        assert!(release_target().is_some());
+    }
+
+    #[test]
+    fn release_target_names_match_release_assets() {
+        if let Some(target) = release_target() {
+            assert!(matches!(
+                target,
+                "linux-x86_64" | "macos-universal" | "windows-x86_64"
+            ));
+        }
+    }
+}

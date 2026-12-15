@@ -5,6 +5,7 @@ mod api;
 mod app;
 mod player;
 mod text;
+mod updater;
 
 fn main() {
     app::run();
