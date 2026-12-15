@@ -313,7 +313,7 @@ pub struct YandexFast {
     audio_loading: bool,
     audio_envelope: Option<AudioEnvelope>,
     audio_prefetch_keys: HashSet<String>,
-    audio_prefetch_cache: HashMap<String, (Vec<u8>, StreamInfo)>,
+    audio_prefetch_cache: HashMap<String, PreparedAudio>,
     volume: f32,
     muted_volume: Option<f32>,
     lossless: bool,
@@ -1007,11 +1007,24 @@ fn cover_urls_for_tracks(tracks: &[Track]) -> Vec<String> {
 
 // Аудио живёт только в памяти декодера. Намеренно не пишем даже временный файл:
 // офлайн-скачивание треков в этом клиенте запрещено.
-fn prepare_audio(token: String, track: Track, lossless: bool) -> Result<(Vec<u8>, StreamInfo)> {
+type PreparedAudio = (Vec<u8>, StreamInfo, Option<f64>, bool);
+
+fn prepare_audio(token: String, track: Track, lossless: bool) -> Result<PreparedAudio> {
     let client = YandexClient::new(token);
+    let mut stream_position = track.stream_position_sec;
+    let mut stream_finished = track.stream_finished;
+    if track.remember_position && stream_position.is_none() {
+        // Search-секции глав часто содержат rememberPosition, но не содержат streamProgress.
+        // Для них догружаем карточку трека, иначе прямой запуск главы из поиска
+        // всегда начинался бы с нуля несмотря на прогресс в официальных клиентах.
+        if let Ok(fresh) = client.track(&track.id) {
+            stream_position = fresh.stream_position_sec;
+            stream_finished = fresh.stream_finished;
+        }
+    }
     let info = client.stream_info(&track.id, lossless)?;
     let bytes = client.fetch_stream_bytes(&info.url)?;
-    Ok((bytes, info))
+    Ok((bytes, info, stream_position, stream_finished))
 }
 
 fn normalize_envelope(values: Vec<f32>) -> Vec<f32> {
@@ -2429,7 +2442,7 @@ impl YandexFast {
                 if this.generation == generation {
                     this.audio_loading = false;
                     match prepared {
-                        Ok((bytes, info)) => {
+                        Ok((bytes, info, prepared_position, prepared_finished)) => {
                             this.status = format!("{} · {}", info.quality, info.codec);
                             if this.queue_is_wave && !this.wave_radio_started {
                                 this.wave_radio_started = true;
@@ -2440,7 +2453,15 @@ impl YandexFast {
                             }
                             let analysis_bytes = bytes.clone();
                             this.player.load(bytes, generation);
-                            if let Some(position) = resume_position {
+                            let effective_resume = resume_position.or_else(|| {
+                                (!prepared_finished)
+                                    .then_some(prepared_position)
+                                    .flatten()
+                                    .filter(|position| {
+                                        *position >= 10.0 && *position + 10.0 < this.duration
+                                    })
+                            });
+                            if let Some(position) = effective_resume {
                                 this.player.seek(position);
                                 this.show_notice(format!("Продолжаю с {}", fmt_secs(position)));
                             }

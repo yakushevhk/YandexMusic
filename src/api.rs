@@ -520,6 +520,16 @@ impl YandexClient {
         })
     }
 
+    pub fn track(&self, track_id: &str) -> Result<Track> {
+        let json = self.get(&format!("/tracks/{track_id}"), &[])?;
+        json.get("result")
+            .and_then(|result| result.as_array())
+            .and_then(|tracks| tracks.first())
+            .map(parse_track)
+            .filter(|track| !track.id.is_empty())
+            .ok_or_else(|| anyhow!("трек не найден"))
+    }
+
     pub fn search(&self, text: &str) -> Result<SearchResults> {
         let json = self.get(
             "/search",
