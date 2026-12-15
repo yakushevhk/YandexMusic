@@ -16,11 +16,12 @@ use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::{Icon, Sizable, StyledExt, Theme, ThemeMode, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use rodio::Source as _;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::PathBuf;
-use std::sync::mpsc;
+use std::path::{Path, PathBuf};
+use std::sync::{mpsc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 const YELLOW: gpui_kit::Hsla = gpui_kit::Hsla {
@@ -71,6 +72,9 @@ const DIM: gpui_kit::Hsla = gpui_kit::Hsla {
     l: 0.42,
     a: 1.0,
 };
+
+static COVER_PREFETCH_IN_FLIGHT: LazyLock<Mutex<HashSet<String>>> =
+    LazyLock::new(|| Mutex::new(HashSet::new()));
 
 actions!(
     yandexfast,
@@ -216,6 +220,34 @@ fn save_settings(settings: AppSettings) {
     }
 }
 
+#[derive(Clone)]
+struct AudioEnvelope {
+    low: Vec<f32>,
+    mid: Vec<f32>,
+    high: Vec<f32>,
+    fps: f32,
+    beat_ms: Option<u64>,
+}
+
+impl AudioEnvelope {
+    fn level(&self, values: &[f32], position: f64, offset: isize) -> f32 {
+        if values.is_empty() || self.fps <= 0.0 {
+            return 0.32;
+        }
+        let center = (position.max(0.0) * self.fps as f64) as isize + offset;
+        let index = center.clamp(0, values.len().saturating_sub(1) as isize) as usize;
+        values[index]
+    }
+
+    fn bands(&self, position: f64, offset: isize) -> (f32, f32, f32) {
+        (
+            self.level(&self.low, position, offset),
+            self.level(&self.mid, position, offset),
+            self.level(&self.high, position, offset),
+        )
+    }
+}
+
 pub struct YandexFast {
     root_focus: FocusHandle,
     token_input: Entity<InputState>,
@@ -258,6 +290,7 @@ pub struct YandexFast {
     paused: bool,
     player_empty: bool,
     audio_loading: bool,
+    audio_envelope: Option<AudioEnvelope>,
     audio_prefetch_keys: HashSet<String>,
     volume: f32,
     muted_volume: Option<f32>,
@@ -315,8 +348,8 @@ fn muted(text: impl Into<SharedString>) -> Div {
 fn app_background() -> Background {
     linear_gradient(
         145.,
-        linear_color_stop(YELLOW.opacity(0.075), 0.),
-        linear_color_stop(BLACK, 0.48),
+        linear_color_stop(BLACK, 0.),
+        linear_color_stop(BLACK, 1.),
     )
 }
 
@@ -375,28 +408,64 @@ fn visualizer(id: &'static str, paused: bool, quality: AnimationQuality) -> AnyE
         .into_any_element()
 }
 
-fn wave_spectrum(active: bool, quality: AnimationQuality) -> AnyElement {
-    let frame = div().h_flex().h(px(150.)).items_end().gap(px(4.)).px_2();
-    if !active || quality != AnimationQuality::Full {
+fn wave_spectrum(
+    active: bool,
+    quality: AnimationQuality,
+    position: f64,
+    envelope: Option<AudioEnvelope>,
+    height: f32,
+) -> AnyElement {
+    let frame = div().h_flex().h(px(height)).items_end().gap(px(4.)).px_2();
+    let size_scale = height / 150.0;
+    let max_bar_height = height * 0.92;
+    let band_height = move |index: usize, position: f64, phase: f32| -> (f32, f32) {
+        let center = 1.0 - ((index as f32 - 16.5).abs() / 18.0);
+        if let Some(envelope) = envelope.as_ref() {
+            let offset = ((index as isize - 16) / 2).clamp(-8, 8);
+            let (low, mid, high) = envelope.bands(position, offset);
+            let edge = ((index as f32 - 16.5).abs() / 16.5).clamp(0.0, 1.0);
+            let energy = if edge > 0.68 {
+                high * 0.72 + mid * 0.28
+            } else if edge < 0.34 {
+                low * 0.82 + mid * 0.18
+            } else {
+                mid * 0.72 + high * 0.16 + low * 0.12
+            };
+            return (
+                center,
+                (12.0 + energy * (54.0 + center * 42.0)) * size_scale,
+            );
+        }
+        let offset = index as f32 * 0.51;
+        let wave = ((phase * (1.0 + index as f32 * 0.025)) + offset).sin() * 0.5 + 0.5;
+        let counter = ((phase * 1.7) - index as f32 * 0.34).cos() * 0.5 + 0.5;
+        (
+            center,
+            (16.0 + center * (22.0 + wave * 82.0 + counter * 28.0)) * size_scale,
+        )
+    };
+
+    if !active || quality == AnimationQuality::Eco {
         let bars: Vec<Div> = (0..34)
             .map(|index| {
-                let center = 1.0 - ((index as f32 - 16.5).abs() / 18.0);
-                let wave = ((index as f32) * 0.61).sin() * 0.5 + 0.5;
-                let height = 18.0 + center * (24.0 + wave * 42.0);
+                let (center, height) = band_height(index, position, 0.7);
                 div()
                     .w(px(5.))
-                    .h(px(height))
+                    .h(px(height.min(max_bar_height)))
                     .rounded_full()
-                    .bg(YELLOW.opacity(0.16 + center * 0.22 + wave * 0.08))
+                    .bg(YELLOW.opacity(0.18 + center * 0.28))
             })
             .collect();
         return frame.children(bars).into_any_element();
     }
 
     let max_fps = match quality {
-        AnimationQuality::Full => 8.0,
-        _ => 5.0,
+        AnimationQuality::Full => 24.0,
+        AnimationQuality::Balanced => 10.0,
+        _ => 6.0,
     };
+    let base_position = position;
+    let rendered_at = Instant::now();
     frame
         .with_animation(
             "wave-hero-spectrum",
@@ -405,19 +474,15 @@ fn wave_spectrum(active: bool, quality: AnimationQuality) -> AnyElement {
                 .with_max_fps(max_fps),
             move |this, delta| {
                 let phase = delta * std::f32::consts::TAU;
+                let live_position = base_position + rendered_at.elapsed().as_secs_f64();
                 let bars: Vec<Div> = (0..34)
                     .map(|index| {
-                        let center = 1.0 - ((index as f32 - 16.5).abs() / 18.0);
-                        let offset = index as f32 * 0.51;
-                        let wave =
-                            ((phase * (1.0 + index as f32 * 0.025)) + offset).sin() * 0.5 + 0.5;
-                        let counter = ((phase * 1.7) - index as f32 * 0.34).cos() * 0.5 + 0.5;
-                        let height = 16.0 + center * (22.0 + wave * 82.0 + counter * 28.0);
+                        let (center, height) = band_height(index, live_position, phase);
                         div()
                             .w(px(5.))
-                            .h(px(height))
+                            .h(px(height.min(max_bar_height)))
                             .rounded_full()
-                            .bg(YELLOW.opacity(0.42 + center * 0.4 + wave * 0.18))
+                            .bg(YELLOW.opacity(0.42 + center * 0.4))
                     })
                     .collect();
                 this.children(bars)
@@ -447,13 +512,14 @@ fn hsl_css(color: gpui_kit::Hsla) -> String {
     )
 }
 
-fn wave_blob_svg(color: gpui_kit::Hsla, opacity: f32) -> Vec<u8> {
-    let color = hsl_css(color);
+fn wave_blob_svg(opacity: f32) -> Vec<u8> {
+    // GPUI uses SVG luminance/alpha as a monochrome mask; the element's text color supplies the tint.
+    // Multiple soft ellipses make the shape read as an irregular Gaussian cloud rather than a flat circle.
     format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><radialGradient id="g"><stop offset="0%" stop-color="{color}" stop-opacity="{opacity:.2}"/><stop offset="48%" stop-color="{color}" stop-opacity="{mid:.2}"/><stop offset="100%" stop-color="{color}" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#g)"/></svg>"#,
-        color = color,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><radialGradient id="g"><stop offset="0%" stop-color="#fff" stop-opacity="{opacity:.2}"/><stop offset="34%" stop-color="#fff" stop-opacity="{high:.2}"/><stop offset="62%" stop-color="#fff" stop-opacity="{mid:.2}"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><ellipse cx="50" cy="50" rx="42" ry="32" fill="url(#g)" transform="rotate(-13 50 50)"/><ellipse cx="38" cy="43" rx="22" ry="16" fill="url(#g)" opacity="0.72" transform="rotate(21 38 43)"/><ellipse cx="64" cy="58" rx="24" ry="17" fill="url(#g)" opacity="0.58" transform="rotate(-28 64 58)"/></svg>"##,
         opacity = opacity,
-        mid = opacity * 0.42,
+        high = opacity * 0.72,
+        mid = opacity * 0.28,
     )
     .into_bytes()
 }
@@ -484,65 +550,128 @@ fn wave_drift(
         .to(gpui_kit::Transformation::translate(point(px(dx), px(dy)))
             .with_scaling(size(scale * 1.06, scale * 1.06))
             .with_alpha(alpha))
+        .with_easing(gpui_kit::Easing::EaseInOut)
         .alternate()
         .with_max_fps(max_fps)
 }
 
-fn wave_particles(active: bool, quality: AnimationQuality) -> AnyElement {
-    let palette = [
-        gpui_kit::Hsla {
-            h: 0.94,
-            s: 0.9,
-            l: 0.62,
-            a: 1.0,
-        },
-        gpui_kit::Hsla {
-            h: 0.99,
-            s: 0.86,
-            l: 0.48,
-            a: 1.0,
-        },
-        gpui_kit::Hsla {
-            h: 0.12,
-            s: 0.95,
-            l: 0.58,
-            a: 1.0,
-        },
-        gpui_kit::Hsla {
-            h: 0.86,
-            s: 0.72,
-            l: 0.58,
-            a: 1.0,
-        },
-    ];
-    let blob_x = [0.02, 0.25, 0.52, 0.74, 0.14, 0.62, 0.38];
-    let blob_y = [0.1, 0.62, 0.18, 0.52, 0.76, 0.04, 0.4];
-    let blob_size = [330.0, 420.0, 290.0, 380.0, 300.0, 350.0, 260.0];
-    let blob_opacity = if active { 0.28 } else { 0.2 };
-    let blob_count = match quality {
-        AnimationQuality::Full => 7,
-        _ => 5,
+fn nebula_beat(
+    period_ms: u64,
+    scale: f32,
+    alpha: f32,
+    max_fps: f32,
+) -> gpui_kit::TimedTransformation {
+    gpui_kit::TimedTransformation::new(Duration::from_millis(period_ms))
+        .from(
+            gpui_kit::Transformation::default()
+                .with_scaling(size(scale * 0.92, scale * 0.92))
+                .with_alpha(alpha * 0.58),
+        )
+        .to(gpui_kit::Transformation::default()
+            .with_scaling(size(scale * 1.1, scale * 1.1))
+            .with_alpha(alpha))
+        .with_scale_easing(gpui_kit::Easing::Heartbeat)
+        .with_alpha_easing(gpui_kit::Easing::Heartbeat)
+        .with_max_fps(max_fps)
+}
+
+fn wave_particles(
+    active: bool,
+    quality: AnimationQuality,
+    viewport_width: f32,
+    beat_ms: Option<u64>,
+) -> AnyElement {
+    let yellow = gpui_kit::Hsla {
+        h: 0.135,
+        s: 1.0,
+        l: 0.56,
+        a: 1.0,
     };
+    let orange = gpui_kit::Hsla {
+        h: 0.075,
+        s: 1.0,
+        l: 0.55,
+        a: 1.0,
+    };
+    let magenta = gpui_kit::Hsla {
+        h: 0.875,
+        s: 0.92,
+        l: 0.57,
+        a: 1.0,
+    };
+    let purple = gpui_kit::Hsla {
+        h: 0.735,
+        s: 0.82,
+        l: 0.55,
+        a: 1.0,
+    };
+
+    let nebula_scale = (viewport_width / 950.0).clamp(0.88, 1.42);
+    // Four large, carefully ordered layers give the same nebula silhouette as the original
+    // while halving fullscreen alpha overdraw compared with many repeated blobs.
+    let blob_x = [0.08, 0.14, 0.20, 0.26];
+    let blob_y = [-0.10, 0.0, 0.10, 0.06];
+    let blob_size = [
+        950.0 * nebula_scale,
+        850.0 * nebula_scale,
+        760.0 * nebula_scale,
+        590.0 * nebula_scale,
+    ];
+    let blob_colors = [purple, magenta, orange, yellow];
+    let drift_periods = [34_000, 29_000, 25_000, 27_000];
+    let blob_alpha = if active { 0.46 } else { 0.32 };
+    let blob_count = 4;
+    let fps = match quality {
+        AnimationQuality::Full => 60.0,
+        AnimationQuality::Balanced => 24.0,
+        AnimationQuality::Eco | AnimationQuality::Auto => 5.0,
+    };
+    let heartbeat_fps = match quality {
+        AnimationQuality::Full => 60.0,
+        AnimationQuality::Balanced => 18.0,
+        AnimationQuality::Eco | AnimationQuality::Auto => 6.0,
+    };
+
     let mut children: Vec<AnyElement> = (0..blob_count)
         .map(|index| {
-            let data = wave_blob_svg(palette[index % palette.len()], blob_opacity);
-            svg()
+            let data = wave_blob_svg(blob_alpha);
+            let color = blob_colors[index];
+            let base = svg()
                 .absolute()
                 .left(relative(blob_x[index]))
                 .top(relative(blob_y[index]))
                 .w(px(blob_size[index]))
                 .h(px(blob_size[index]))
                 .data(&data)
-                .text_color(palette[index % palette.len()])
-                .into_any_element()
+                .text_color(color);
+            let animated = if !active || quality == AnimationQuality::Eco {
+                base
+            } else if index >= 2 {
+                base.with_timed_transformation(nebula_beat(
+                    beat_ms.unwrap_or(1_180 + index as u64 * 170),
+                    1.0,
+                    0.92,
+                    heartbeat_fps,
+                ))
+            } else {
+                base.with_timed_transformation(wave_drift(
+                    drift_periods[index],
+                    12.0 + index as f32 * 2.5,
+                    10.0 + (index % 4) as f32 * 4.0,
+                    1.0,
+                    1.0,
+                    fps,
+                ))
+            };
+            animated.into_any_element()
         })
         .collect();
 
-    let particle_opacity = if active { 0.78 } else { 0.42 };
+    let particle_opacity = if active { 0.56 } else { 0.28 };
     let (particle_count, particle_fps) = match quality {
-        AnimationQuality::Full => (42, 8.0),
-        AnimationQuality::Balanced => (18, 2.0),
-        _ => (18, 1.0),
+        AnimationQuality::Full => (24, 18.0),
+        AnimationQuality::Balanced => (12, 4.0),
+        AnimationQuality::Eco | AnimationQuality::Auto => (8, 1.0),
     };
     let animate_particles = active && quality != AnimationQuality::Eco;
     let particles: Vec<AnyElement> = (0..particle_count)
@@ -558,7 +687,7 @@ fn wave_particles(active: bool, quality: AnimationQuality) -> AnyElement {
                 .clamp(0.03, 0.93);
             let color = if index % 5 == 0 { YELLOW } else { FG };
             let data = wave_dot_svg(color, particle_opacity);
-            let size_px = 3.0 + (index % 4) as f32 * 1.3;
+            let size_px = 2.5 + (index % 4) as f32 * 1.1;
             let particle = svg()
                 .absolute()
                 .left(relative(x))
@@ -569,9 +698,9 @@ fn wave_particles(active: bool, quality: AnimationQuality) -> AnyElement {
                 .text_color(color);
             let particle = if animate_particles {
                 particle.with_timed_transformation(wave_drift(
-                    6_800 + index as u64 * 310,
-                    9.0 + (index % 5) as f32 * 4.0,
-                    13.0 + (index % 7) as f32 * 3.0,
+                    8_800 + index as u64 * 370,
+                    8.0 + (index % 5) as f32 * 3.0,
+                    11.0 + (index % 7) as f32 * 2.5,
                     1.0,
                     1.0,
                     particle_fps,
@@ -592,6 +721,26 @@ fn wave_particles(active: bool, quality: AnimationQuality) -> AnyElement {
         .into_any_element()
 }
 
+fn alternate_cover_url(url: &str, size: &str) -> Option<String> {
+    let (prefix, current) = url.rsplit_once('/')?;
+    let looks_like_size = current.len() >= 5
+        && current.contains('x')
+        && current.chars().all(|ch| ch.is_ascii_digit() || ch == 'x');
+    looks_like_size.then(|| format!("{prefix}/{size}"))
+}
+
+fn cached_cover_variant(url: &str) -> Option<PathBuf> {
+    let exact = cover_cache_path(url);
+    if exact.exists() {
+        return Some(exact);
+    }
+    ["100x100", "120x120", "400x400"].iter().find_map(|size| {
+        let alternate = alternate_cover_url(url, size)?;
+        let path = cover_cache_path(&alternate);
+        path.exists().then_some(path)
+    })
+}
+
 fn cover(url: String, size: f32, rounded: bool) -> Div {
     let radius = if rounded { size / 2.0 } else { 12.0 };
     div()
@@ -608,22 +757,127 @@ fn cover(url: String, size: f32, rounded: bool) -> Div {
             this.child(Icon::new(IconName::Music).text_color(DIM))
         })
         .when(!url.is_empty(), |this| {
-            let path = cover_cache_path(&url);
-            let image = if path.exists() { img(path) } else { img(url) };
+            let image = if let Some(path) = cached_cover_variant(&url) {
+                img(path)
+            } else {
+                img(url)
+            };
             this.child(image.object_fit(ObjectFit::Cover).w_full().h_full())
         })
 }
 
-fn cover_cache_path(url: &str) -> PathBuf {
+fn cover_digest(url: &str) -> String {
     use sha2::Digest;
-    let digest = sha2::Sha256::digest(url.as_bytes());
-    cache_dir().join("covers").join(format!("{:x}.img", digest))
+    format!("{:x}", sha2::Sha256::digest(url.as_bytes()))
+}
+
+fn cover_cache_path(url: &str) -> PathBuf {
+    cache_dir()
+        .join("covers")
+        .join(format!("{}.img", cover_digest(url)))
+}
+
+fn cover_failure_path(url: &str) -> PathBuf {
+    cache_dir()
+        .join("covers")
+        .join(format!("{}.fail", cover_digest(url)))
+}
+
+fn valid_image_bytes(bytes: &[u8]) -> bool {
+    (bytes.len() >= 3 && bytes[..3] == [0xff, 0xd8, 0xff])
+        || (bytes.len() >= 8 && bytes[..8] == [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a])
+        || (bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP")
+        || (bytes.len() >= 6 && (&bytes[..6] == b"GIF87a" || &bytes[..6] == b"GIF89a"))
+        || (bytes.len() >= 12 && &bytes[4..8] == b"ftyp")
+        || (bytes.len() >= 2 && &bytes[..2] == b"BM")
+}
+
+fn cached_cover_valid(path: &Path) -> bool {
+    let Ok(mut file) = fs::File::open(path) else {
+        return false;
+    };
+    let mut header = [0_u8; 16];
+    let Ok(read) = std::io::Read::read(&mut file, &mut header) else {
+        return false;
+    };
+    valid_image_bytes(&header[..read])
+}
+
+fn failure_recent(path: &Path, cooldown: Duration) -> bool {
+    path.metadata()
+        .and_then(|metadata| metadata.modified())
+        .ok()
+        .and_then(|modified| modified.elapsed().ok())
+        .is_some_and(|elapsed| elapsed < cooldown)
+}
+
+fn write_cover_failure(path: &Path) {
+    let _ = fs::write(path, b"failed");
+}
+
+fn download_cover(client: &reqwest::blocking::Client, url: &str, path: PathBuf) -> bool {
+    let failure_path = cover_failure_path(url);
+    let downloaded = (|| {
+        let mut response = client.get(url).send().ok()?;
+        if !response.status().is_success() {
+            return None;
+        }
+        let mut bytes = Vec::new();
+        std::io::Read::read_to_end(&mut response, &mut bytes).ok()?;
+        if bytes.len() <= 100 || !valid_image_bytes(&bytes) {
+            return None;
+        }
+        let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
+        fs::write(&tmp, bytes).ok()?;
+        fs::rename(&tmp, &path).ok()?;
+        Some(())
+    })()
+    .is_some();
+
+    if downloaded {
+        let _ = fs::remove_file(failure_path);
+    } else {
+        write_cover_failure(&failure_path);
+    }
+    downloaded
+}
+
+fn download_cover_batch(client: &reqwest::blocking::Client, urls: &[String]) -> Vec<String> {
+    let mut missing = Vec::new();
+    for group in urls.chunks(8) {
+        let mut handles = Vec::new();
+        for url in group {
+            let path = cover_cache_path(url);
+            if path.exists() && cached_cover_valid(&path) {
+                continue;
+            }
+            if path.exists() {
+                let _ = fs::remove_file(&path);
+            }
+            let client = client.clone();
+            let url = url.clone();
+            handles.push(std::thread::spawn(move || {
+                if download_cover(&client, &url, path) {
+                    None
+                } else {
+                    Some(url)
+                }
+            }));
+        }
+        for handle in handles {
+            if let Ok(Some(url)) = handle.join() {
+                missing.push(url);
+            }
+        }
+    }
+    missing
 }
 
 fn prefetch_cover_urls(urls: Vec<String>) {
     let client = reqwest::blocking::Client::builder()
-        .user_agent("YandexFast/0.1")
-        .timeout(Duration::from_secs(15))
+        .user_agent("YandexFast/0.4")
+        .connect_timeout(Duration::from_secs(3))
+        .timeout(Duration::from_secs(8))
         .build();
     let Ok(client) = client else {
         return;
@@ -637,40 +891,59 @@ fn prefetch_cover_urls(urls: Vec<String>) {
         .filter(|url| !url.is_empty() && seen.insert(url.clone()))
         .take(240)
         .collect();
+    let urls: Vec<String> = {
+        let mut in_flight = COVER_PREFETCH_IN_FLIGHT
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        urls.into_iter()
+            .filter(|url| in_flight.insert(url.clone()))
+            .collect()
+    };
+    if urls.is_empty() {
+        return;
+    }
 
-    for group in urls.chunks(8) {
-        let mut handles = Vec::new();
-        for url in group {
-            let path = cover_cache_path(url);
-            if path.exists() {
-                continue;
-            }
-            let client = client.clone();
-            let url = url.clone();
-            handles.push(std::thread::spawn(move || {
-                if let Ok(mut response) = client.get(&url).send() {
-                    if response.status().is_success() {
-                        let mut bytes = Vec::new();
-                        if std::io::Read::read_to_end(&mut response, &mut bytes).is_ok()
-                            && bytes.len() > 100
-                        {
-                            let tmp = path.with_extension("tmp");
-                            if fs::write(&tmp, bytes).is_ok() {
-                                let _ = fs::rename(tmp, path);
-                            }
-                        }
-                    }
-                }
-            }));
+    let (deferred, ready): (Vec<String>, Vec<String>) = urls
+        .iter()
+        .cloned()
+        .partition(|url| failure_recent(&cover_failure_path(url), Duration::from_secs(45)));
+
+    let mut retry = download_cover_batch(&client, &ready);
+    retry.extend(deferred);
+    retry.sort();
+    retry.dedup();
+    if !retry.is_empty() {
+        // Let the first successful batch repaint immediately; transient failures retry quietly
+        // in detached passes instead of delaying every other cover behind them.
+        let retry: Vec<String> = retry.into_iter().take(100).collect();
+        for delay in [18_u64, 60_u64] {
+            let retry_client = client.clone();
+            let retry_urls = retry.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(delay));
+                let pending: Vec<String> = retry_urls
+                    .into_iter()
+                    .take(80)
+                    .filter(|url| !cached_cover_valid(&cover_cache_path(url)))
+                    .collect();
+                download_cover_batch(&retry_client, &pending);
+            });
         }
-        for handle in handles {
-            let _ = handle.join();
-        }
+    }
+
+    let mut in_flight = COVER_PREFETCH_IN_FLIGHT
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    for url in urls {
+        in_flight.remove(&url);
     }
 }
 
 fn cover_urls_for_tracks(tracks: &[Track]) -> Vec<String> {
-    tracks.iter().map(|t| t.cover_url("100x100")).collect()
+    tracks
+        .iter()
+        .flat_map(|t| [t.cover_url("100x100"), t.cover_url("400x400")])
+        .collect()
 }
 
 fn prepare_audio(token: String, track: Track, lossless: bool) -> Result<(Vec<u8>, StreamInfo)> {
@@ -678,6 +951,115 @@ fn prepare_audio(token: String, track: Track, lossless: bool) -> Result<(Vec<u8>
     let info = client.stream_info(&track.id, lossless)?;
     let bytes = client.fetch_stream_bytes(&info.url)?;
     Ok((bytes, info))
+}
+
+fn normalize_envelope(values: Vec<f32>) -> Vec<f32> {
+    if values.is_empty() {
+        return values;
+    }
+    let mut sorted = values.clone();
+    sorted.sort_by(|a, b| a.total_cmp(b));
+    let percentile = sorted[(sorted.len() * 95 / 100).min(sorted.len() - 1)].max(0.0001);
+    values
+        .into_iter()
+        .map(|value| (value / percentile).clamp(0.0, 1.0).powf(0.68))
+        .collect()
+}
+
+fn detect_beat_period_ms(values: &[f32], fps: f32) -> Option<u64> {
+    let min_gap = (fps * 0.35).round().max(2.0) as usize;
+    let max_gap = (fps * 1.5).round() as usize;
+    if values.len() < max_gap * 4 {
+        return None;
+    }
+
+    let mut peaks: Vec<usize> = Vec::new();
+    for index in 1..values.len().saturating_sub(1) {
+        let value = values[index];
+        if value < 0.38 || value < values[index - 1] || value < values[index + 1] {
+            continue;
+        }
+        if let Some(last) = peaks.last_mut() {
+            let distance = index.saturating_sub(*last);
+            if distance < min_gap {
+                if value > values[*last] {
+                    *last = index;
+                }
+                continue;
+            }
+        }
+        peaks.push(index);
+    }
+
+    let mut histogram: HashMap<usize, usize> = HashMap::new();
+    for pair in peaks.windows(2) {
+        let distance = pair[1].saturating_sub(pair[0]);
+        if (min_gap..=max_gap).contains(&distance) {
+            *histogram.entry(distance).or_default() += 1;
+        }
+    }
+    histogram
+        .into_iter()
+        .filter(|(_, count)| *count >= 2)
+        .max_by_key(|(distance, count)| (*count, -(*distance as isize)))
+        .map(|(distance, _)| ((distance as f32 * 1000.0) / fps).round() as u64)
+        .filter(|period| (350..=1500).contains(period))
+}
+
+fn analyze_audio_envelope(bytes: Vec<u8>) -> Option<AudioEnvelope> {
+    let byte_len = bytes.len() as u64;
+    let mut decoder = rodio::Decoder::builder()
+        .with_data(std::io::Cursor::new(bytes))
+        .with_byte_len(byte_len)
+        .build()
+        .ok()?;
+    let channels = usize::from(decoder.channels().get());
+    let sample_rate = decoder.sample_rate().get() as usize;
+    let fps = 12.0_f32;
+    let window = ((sample_rate * channels) as f32 / fps).max(32.0) as usize;
+    let mut low = Vec::new();
+    let mut mid = Vec::new();
+    let mut high = Vec::new();
+    let mut sumsq = 0.0_f32;
+    let mut diff_sum = 0.0_f32;
+    let mut crossings = 0_usize;
+    let mut count = 0_usize;
+    let mut previous = 0.0_f32;
+
+    for sample in &mut decoder {
+        sumsq += sample * sample;
+        diff_sum += (sample - previous).abs();
+        if sample.signum() != previous.signum() && sample.abs() > 0.0005 {
+            crossings += 1;
+        }
+        previous = sample;
+        count += 1;
+        if count == window {
+            let denom = count as f32;
+            let rms = (sumsq / denom).sqrt();
+            let transient = (diff_sum / denom) * 4.0;
+            let zcr = crossings as f32 / denom * 24.0;
+            low.push((rms * (1.15 - zcr.min(0.7))).max(0.0));
+            mid.push(rms + transient * 0.25);
+            high.push(transient + zcr * rms);
+            sumsq = 0.0;
+            diff_sum = 0.0;
+            crossings = 0;
+            count = 0;
+        }
+    }
+    if low.len() < 8 {
+        return None;
+    }
+    let low = normalize_envelope(low);
+    let beat_ms = detect_beat_period_ms(&low, fps);
+    Some(AudioEnvelope {
+        low,
+        mid: normalize_envelope(mid),
+        high: normalize_envelope(high),
+        fps,
+        beat_ms,
+    })
 }
 
 impl YandexFast {
@@ -853,6 +1235,7 @@ impl YandexFast {
             paused: false,
             player_empty: true,
             audio_loading: false,
+            audio_envelope: None,
             audio_prefetch_keys: HashSet::new(),
             volume: settings.volume,
             muted_volume: None,
@@ -1217,9 +1600,13 @@ impl YandexFast {
                         let mut urls: Vec<String> = home
                             .personal_playlists
                             .iter()
-                            .map(|p| p.cover_url("400x400"))
+                            .flat_map(|p| [p.cover_url("100x100"), p.cover_url("400x400")])
                             .collect();
-                        urls.extend(home.new_playlists.iter().map(|p| p.cover_url("400x400")));
+                        urls.extend(
+                            home.new_playlists
+                                .iter()
+                                .flat_map(|p| [p.cover_url("100x100"), p.cover_url("400x400")]),
+                        );
                         urls.extend(
                             home.new_albums
                                 .iter()
@@ -1280,7 +1667,13 @@ impl YandexFast {
                 this.library_loading = false;
                 match result {
                     Ok(library) => {
-                        let mut urls: Vec<String> = cover_urls_for_tracks(&library.liked_tracks);
+                        // Sidebar playlist covers are always visible, so prioritize them ahead of
+                        // the potentially huge liked-track cover list (prefetch is bounded).
+                        let mut urls: Vec<String> = library
+                            .playlists
+                            .iter()
+                            .flat_map(|p| [p.cover_url("100x100"), p.cover_url("400x400")])
+                            .collect();
                         urls.extend(
                             library
                                 .albums
@@ -1293,7 +1686,7 @@ impl YandexFast {
                                 .iter()
                                 .map(|a| crate::api::cover_url(&a.cover_uri, "400x400")),
                         );
-                        urls.extend(library.playlists.iter().map(|p| p.cover_url("400x400")));
+                        urls.extend(cover_urls_for_tracks(&library.liked_tracks));
                         this.prefetch_covers(urls, cx);
                         this.liked_ids =
                             library.liked_tracks.iter().map(|t| t.id.clone()).collect();
@@ -1616,7 +2009,12 @@ impl YandexFast {
                                 .iter()
                                 .map(|a| crate::api::cover_url(&a.cover_uri, "400x400")),
                         );
-                        urls.extend(results.playlists.iter().map(|p| p.cover_url("400x400")));
+                        urls.extend(
+                            results
+                                .playlists
+                                .iter()
+                                .flat_map(|p| [p.cover_url("100x100"), p.cover_url("400x400")]),
+                        );
                         this.prefetch_covers(urls, cx);
                         this.search_results = Some(results);
                     }
@@ -1769,7 +2167,7 @@ impl YandexFast {
             return;
         };
         self.page = Page::Wave;
-        self.load_wave_with_seed(Some(track.id), true, cx);
+        self.load_wave_with_seed(Some(format!("track:{}", track.id)), true, cx);
     }
 
     fn load_wave_with_seed(
@@ -1862,6 +2260,7 @@ impl YandexFast {
         self.duration = track.duration_ms as f64 / 1000.0;
         self.position = 0.0;
         self.audio_loading = true;
+        self.audio_envelope = None;
         self.paused = false;
         self.status = format!("Загружаю {} — {}", track.artist_line(), track.title);
         cx.notify();
@@ -1885,7 +2284,9 @@ impl YandexFast {
                             if let Some(track) = this.current_track.clone() {
                                 this.send_wave_feedback("trackStarted", Some(track), None, None);
                             }
+                            let analysis_bytes = bytes.clone();
                             this.player.load(bytes, generation);
+                            this.start_audio_analysis(analysis_bytes, generation, cx);
                             this.prefetch_upcoming_audio(cx);
                         }
                         Err(err) => {
@@ -1903,6 +2304,22 @@ impl YandexFast {
         if matches!(self.page, Page::NowPlaying | Page::Lyrics | Page::Wave) {
             self.request_lyrics(cx);
         }
+    }
+
+    fn start_audio_analysis(&mut self, bytes: Vec<u8>, generation: u64, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let envelope = cx
+                .background_spawn(async move { analyze_audio_envelope(bytes) })
+                .await;
+            this.update(cx, |this, cx| {
+                if this.generation == generation {
+                    this.audio_envelope = envelope;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn prefetch_upcoming_audio(&mut self, cx: &mut Context<Self>) {
@@ -2340,7 +2757,7 @@ impl YandexFast {
             .py_2()
             .rounded_xl()
             .bg(if active {
-                YELLOW.opacity(0.13)
+                FG.opacity(0.07)
             } else {
                 BLACK.opacity(0.0)
             })
@@ -2350,11 +2767,11 @@ impl YandexFast {
                     .h_flex()
                     .gap_3()
                     .items_center()
-                    .text_color(if active { YELLOW } else { FG })
+                    .text_color(FG)
                     .child(
                         Icon::new(icon)
                             .small()
-                            .text_color(if active { YELLOW } else { MUTED }),
+                            .text_color(if active { FG } else { MUTED }),
                     )
                     .child(div().font_medium().child(label)),
             )
@@ -2959,10 +3376,12 @@ impl YandexFast {
                         .px_4()
                         .py_2()
                         .rounded_full()
-                        .bg(YELLOW)
+                        .bg(PANEL2)
+                        .border_1()
+                        .border_color(YELLOW.opacity(0.72))
                         .text_sm()
                         .font_semibold()
-                        .text_color(BLACK)
+                        .text_color(FG)
                         .child("Для вас"),
                 )
                 .child(
@@ -3394,18 +3813,15 @@ impl YandexFast {
         let tab_button =
             |id: &'static str, tab: LibraryTab, label: &'static str, cx: &mut Context<Self>| {
                 let active = self.library_tab == tab;
-                let button = Button::new(id)
+                Button::new(id)
                     .label(label)
                     .rounded_full()
+                    .ghost()
+                    .selected(active)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.library_tab = tab;
                         cx.notify();
-                    }));
-                if active {
-                    button.primary()
-                } else {
-                    button.ghost()
-                }
+                    }))
             };
         content = content.child(
             div()
@@ -3642,6 +4058,117 @@ impl YandexFast {
             }))
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn wave_mood_button(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        seed: &'static str,
+        color_a: gpui_kit::Hsla,
+        color_b: gpui_kit::Hsla,
+        offset: f32,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let selected = self.wave_seed.as_deref() == Some(seed);
+        div()
+            .id(id)
+            .h_flex()
+            .items_center()
+            .gap_2()
+            .ml(px(offset))
+            .px_2()
+            .py_1()
+            .rounded_full()
+            .cursor_pointer()
+            .bg(if selected {
+                FG.opacity(0.1)
+            } else {
+                BLACK.opacity(0.0)
+            })
+            .child(
+                div()
+                    .w(px(30.))
+                    .h(px(30.))
+                    .rounded_full()
+                    .bg(linear_gradient(
+                        135.,
+                        linear_color_stop(color_a, 0.),
+                        linear_color_stop(color_b, 1.),
+                    ))
+                    .border_1()
+                    .border_color(if selected {
+                        YELLOW.opacity(0.72)
+                    } else {
+                        FG.opacity(0.1)
+                    })
+                    .shadow_lg(),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .font_medium()
+                    .text_color(if selected { FG } else { FG.opacity(0.76) })
+                    .child(label),
+            )
+            .hover(|this| this.bg(FG.opacity(0.08)))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.load_wave_with_seed(Some(seed.to_string()), true, cx)
+            }))
+    }
+
+    fn wave_mood_chip(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        seed: &'static str,
+        color_a: gpui_kit::Hsla,
+        color_b: gpui_kit::Hsla,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let selected = self.wave_seed.as_deref() == Some(seed);
+        div()
+            .id(id)
+            .h_flex()
+            .items_center()
+            .gap_1()
+            .px_2()
+            .py_1()
+            .rounded_full()
+            .cursor_pointer()
+            .bg(if selected {
+                FG.opacity(0.12)
+            } else {
+                BLACK.opacity(0.2)
+            })
+            .border_1()
+            .border_color(if selected {
+                YELLOW.opacity(0.72)
+            } else {
+                FG.opacity(0.1)
+            })
+            .child(
+                div()
+                    .w(px(12.))
+                    .h(px(12.))
+                    .rounded_full()
+                    .bg(linear_gradient(
+                        135.,
+                        linear_color_stop(color_a, 0.),
+                        linear_color_stop(color_b, 1.),
+                    )),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .font_medium()
+                    .text_color(if selected { FG } else { FG.opacity(0.72) })
+                    .child(label),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.load_wave_with_seed(Some(seed.to_string()), true, cx)
+            }))
+    }
+
     fn render_wave(&mut self, cx: &mut Context<Self>, viewport: Size<Pixels>) -> Div {
         let tracks = self.wave_tracks.clone();
         let wave_active = self.queue_is_wave && self.current_track.is_some();
@@ -3658,6 +4185,11 @@ impl YandexFast {
             .as_ref()
             .map(|track| self.liked_ids.contains(&track.id))
             .unwrap_or(false);
+        let track_progress = if self.duration > 0.0 {
+            (self.position / self.duration).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         let animation_quality = self.effective_animation_quality();
         let viewport_width: f32 = viewport.width.into();
         let viewport_height: f32 = viewport.height.into();
@@ -3694,12 +4226,21 @@ impl YandexFast {
         } else {
             278.0
         };
-        let title_size = if short_layout {
+        let base_title_size: f32 = if short_layout {
             56.0
         } else if compact_width {
             68.0
         } else {
             92.0
+        };
+        let artist_len = current
+            .as_ref()
+            .map(|track| track.artist_line().chars().count())
+            .unwrap_or(0) as f32;
+        let title_size = if artist_len > 20.0 {
+            base_title_size.min(1700.0 / (artist_len * 0.68)).max(38.0)
+        } else {
+            base_title_size
         };
         let cover_size = if short_layout {
             128.0
@@ -3729,43 +4270,190 @@ impl YandexFast {
             }
         }
 
+        let mood_rows: Vec<AnyElement> = if rail_width > 0.0 {
+            [
+                (
+                    "wave-mood-energy",
+                    "Энергия",
+                    "mood:energetic",
+                    gpui_kit::Hsla {
+                        h: 0.13,
+                        s: 1.0,
+                        l: 0.56,
+                        a: 1.0,
+                    },
+                    gpui_kit::Hsla {
+                        h: 0.055,
+                        s: 1.0,
+                        l: 0.52,
+                        a: 1.0,
+                    },
+                    0.0,
+                ),
+                (
+                    "wave-mood-calm",
+                    "Спокойствие",
+                    "mood:calm",
+                    gpui_kit::Hsla {
+                        h: 0.62,
+                        s: 0.78,
+                        l: 0.58,
+                        a: 1.0,
+                    },
+                    gpui_kit::Hsla {
+                        h: 0.76,
+                        s: 0.76,
+                        l: 0.56,
+                        a: 1.0,
+                    },
+                    18.0,
+                ),
+                (
+                    "wave-mood-happy",
+                    "Счастье",
+                    "mood:happy",
+                    gpui_kit::Hsla {
+                        h: 0.9,
+                        s: 0.9,
+                        l: 0.62,
+                        a: 1.0,
+                    },
+                    gpui_kit::Hsla {
+                        h: 0.13,
+                        s: 1.0,
+                        l: 0.58,
+                        a: 1.0,
+                    },
+                    5.0,
+                ),
+                (
+                    "wave-mood-electronic",
+                    "Электроника",
+                    "genre:electronic",
+                    gpui_kit::Hsla {
+                        h: 0.74,
+                        s: 0.88,
+                        l: 0.6,
+                        a: 1.0,
+                    },
+                    gpui_kit::Hsla {
+                        h: 0.56,
+                        s: 0.9,
+                        l: 0.58,
+                        a: 1.0,
+                    },
+                    24.0,
+                ),
+            ]
+            .into_iter()
+            .map(|(id, label, seed, color_a, color_b, offset)| {
+                self.wave_mood_button(id, label, seed, color_a, color_b, offset, cx)
+                    .into_any_element()
+            })
+            .collect()
+        } else {
+            Vec::new()
+        };
+        let compact_mood_rows: Vec<AnyElement> = if rail_width == 0.0 {
+            [
+                (
+                    "wave-mood-energy",
+                    "Энергия",
+                    "mood:energetic",
+                    gpui_kit::Hsla {
+                        h: 0.13,
+                        s: 1.0,
+                        l: 0.56,
+                        a: 1.0,
+                    },
+                    gpui_kit::Hsla {
+                        h: 0.055,
+                        s: 1.0,
+                        l: 0.52,
+                        a: 1.0,
+                    },
+                ),
+                (
+                    "wave-mood-calm",
+                    "Спокойно",
+                    "mood:calm",
+                    gpui_kit::Hsla {
+                        h: 0.62,
+                        s: 0.78,
+                        l: 0.58,
+                        a: 1.0,
+                    },
+                    gpui_kit::Hsla {
+                        h: 0.76,
+                        s: 0.76,
+                        l: 0.56,
+                        a: 1.0,
+                    },
+                ),
+                (
+                    "wave-mood-happy",
+                    "Счастье",
+                    "mood:happy",
+                    gpui_kit::Hsla {
+                        h: 0.9,
+                        s: 0.9,
+                        l: 0.62,
+                        a: 1.0,
+                    },
+                    gpui_kit::Hsla {
+                        h: 0.13,
+                        s: 1.0,
+                        l: 0.58,
+                        a: 1.0,
+                    },
+                ),
+                (
+                    "wave-mood-electronic",
+                    "Электро",
+                    "genre:electronic",
+                    gpui_kit::Hsla {
+                        h: 0.74,
+                        s: 0.88,
+                        l: 0.6,
+                        a: 1.0,
+                    },
+                    gpui_kit::Hsla {
+                        h: 0.56,
+                        s: 0.9,
+                        l: 0.58,
+                        a: 1.0,
+                    },
+                ),
+            ]
+            .into_iter()
+            .map(|(id, label, seed, color_a, color_b)| {
+                self.wave_mood_chip(id, label, seed, color_a, color_b, cx)
+                    .into_any_element()
+            })
+            .collect()
+        } else {
+            Vec::new()
+        };
+
         div()
             .v_flex()
             .relative()
             .w_full()
             .h_full()
             .overflow_hidden()
-            .bg(linear_gradient(
-                115.,
-                linear_color_stop(
-                    gpui_kit::Hsla {
-                        h: 0.99,
-                        s: 0.72,
-                        l: 0.13,
-                        a: 1.0,
-                    },
-                    0.,
-                ),
-                linear_color_stop(
-                    gpui_kit::Hsla {
-                        h: 0.955,
-                        s: 0.78,
-                        l: 0.39,
-                        a: 1.0,
-                    },
-                    1.,
-                ),
-            ))
+            .bg(BLACK)
             .child(wave_particles(
                 wave_active && !self.paused,
                 animation_quality,
+                viewport_width,
+                self.audio_envelope.as_ref().and_then(|envelope| envelope.beat_ms),
             ))
             .child(
                 div()
                     .h_flex()
                     .w_full()
                     .h_full()
-                    .when(!upcoming_rows.is_empty() && rail_width > 0.0, |this| {
+                    .when(rail_width > 0.0, |this| {
                         this.child(
                             div()
                                 .v_flex()
@@ -3778,6 +4466,17 @@ impl YandexFast {
                                 .child(
                                     div()
                                         .px_2()
+                                        .pb_1()
+                                        .text_xs()
+                                        .font_semibold()
+                                        .text_color(FG.opacity(0.58))
+                                        .child("Настроение Волны"),
+                                )
+                                .children(mood_rows)
+                                .child(
+                                    div()
+                                        .px_2()
+                                        .pt_2()
                                         .pb_2()
                                         .text_xs()
                                         .font_semibold()
@@ -3795,6 +4494,9 @@ impl YandexFast {
                                         .child(wave_spectrum(
                 wave_active && !self.paused,
                 animation_quality,
+                self.position,
+                self.audio_envelope.clone(),
+                150.0,
             ))
                                 ),
                         )
@@ -3816,6 +4518,17 @@ impl YandexFast {
                                     .text_color(YELLOW)
                                     .child("MY VIBE"),
                             )
+                            .when(rail_width == 0.0, |this| {
+                                this.child(
+                                    div()
+                                        .h_flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .gap_1()
+                                        .flex_wrap()
+                                        .children(compact_mood_rows),
+                                )
+                            })
                             .when_some(current.clone(), |this, track| {
                                 this.child(
                                     div()
@@ -3824,60 +4537,83 @@ impl YandexFast {
                                         .font_bold()
                                         .text_size(px(title_size))
                                         .line_height(px(title_size + 2.0))
+                                        .line_clamp(2)
                                         .text_color(FG)
                                         .child(track.artist_line().to_uppercase()),
                                 )
                                 .child(cover(track.cover_url("400x400"), cover_size, false))
                                 .child(
                                     div()
-                                        .h_flex()
+                                        .relative()
                                         .w_full()
                                         .max_w(px(620.))
-                                        .items_center()
-                                        .gap_2()
-                                        .px_3()
-                                        .py_2()
+                                        .h(px(42.))
+                                        .flex_shrink_0()
+                                        .overflow_hidden()
                                         .rounded_full()
-                                        .bg(BLACK.opacity(0.27))
+                                        .bg(PANEL2.opacity(0.76))
                                         .border_1()
                                         .border_color(FG.opacity(0.12))
                                         .child(
-                                            Button::new("wave-inline-queue")
-                                                .ghost()
-                                                .xsmall()
-                                                .icon(IconName::ListMusic)
-                                                .accessibility_label("Открыть очередь")
-                                                .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.page = Page::Queue;
-                                                    cx.notify();
-                                                })),
+                                            div()
+                                                .absolute()
+                                                .left_0()
+                                                .top_0()
+                                                .bottom_0()
+                                                .w(relative(track_progress as f32))
+                                                .bg(YELLOW.opacity(0.34)),
                                         )
                                         .child(
                                             div()
-                                                .flex_1()
-                                                .min_w_0()
-                                                .text_center()
-                                                .truncate()
-                                                .text_sm()
-                                                .font_medium()
-                                                .text_color(FG)
-                                                .child(track.title.clone()),
-                                        )
-                                        .child(
-                                            Button::new("wave-inline-like")
-                                                .ghost()
-                                                .xsmall()
-                                                .icon(Icon::new(IconName::Heart).text_color(
-                                                    if current_liked {
-                                                        YELLOW
-                                                    } else {
-                                                        FG.opacity(0.66)
-                                                    },
-                                                ))
-                                                .accessibility_label("Лайк текущего трека")
-                                                .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.toggle_like_current(cx)
-                                                })),
+                                                .h_flex()
+                                                .relative()
+                                                .w_full()
+                                                .h_full()
+                                                .items_center()
+                                                .gap_2()
+                                                .px_3()
+                                                .child(
+                                                    Button::new("wave-inline-queue")
+                                                        .ghost()
+                                                        .xsmall()
+                                                        .icon(IconName::ListMusic)
+                                                        .accessibility_label("Открыть очередь")
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.page = Page::Queue;
+                                                            cx.notify();
+                                                        })),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .flex_1()
+                                                        .min_w_0()
+                                                        .text_center()
+                                                        .truncate()
+                                                        .text_sm()
+                                                        .font_medium()
+                                                        .text_color(FG)
+                                                        .child(format!(
+                                                            "{} — {}",
+                                                            track.artist_line(),
+                                                            track.title
+                                                        )),
+                                                )
+                                                .child(
+                                                    Button::new("wave-inline-like")
+                                                        .ghost()
+                                                        .xsmall()
+                                                        .icon(Icon::new(IconName::Heart).text_color(
+                                                            if current_liked {
+                                                                YELLOW
+                                                            } else {
+                                                                FG.opacity(0.66)
+                                                            },
+                                                        ))
+                                                        .accessibility_label("Лайк текущего трека")
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.toggle_like_current(cx)
+                                                        })),
+                                                ),
                                         ),
                                 )
                                 .child(
@@ -3910,13 +4646,11 @@ impl YandexFast {
                                         .child(
                                             div()
                                                 .id("wave-play-main")
-                                                .w(px(74.))
-                                                .h(px(74.))
+                                                .w(px(64.))
+                                                .h(px(64.))
                                                 .rounded_full()
                                                 .cursor_pointer()
-                                                .bg(FG.opacity(0.18))
-                                                .border_1()
-                                                .border_color(FG.opacity(0.16))
+                                                .bg(YELLOW)
                                                 .flex()
                                                 .items_center()
                                                 .justify_center()
@@ -3927,7 +4661,7 @@ impl YandexFast {
                                                         IconName::Pause
                                                     })
                                                     .size_8()
-                                                    .text_color(FG),
+                                                    .text_color(BLACK),
                                                 )
                                                 .on_click(cx.listener(|this, _, _, _| {
                                                     this.toggle_play()
@@ -4054,6 +4788,24 @@ impl YandexFast {
                             }),
                     ),
             )
+            .when(wave_active && rail_width == 0.0, |this| {
+                this.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .bottom(px(8.))
+                        .h_flex()
+                        .justify_center()
+                        .child(wave_spectrum(
+                            wave_active && !self.paused,
+                            animation_quality,
+                            self.position,
+                            self.audio_envelope.clone(),
+                            64.0,
+                        )),
+                )
+            })
     }
 
     fn filtered_detail_tracks(&self, tracks: &[Track], cx: &mut Context<Self>) -> Vec<Track> {
@@ -4101,10 +4853,12 @@ impl YandexFast {
                     .px_4()
                     .py_2()
                     .rounded_full()
-                    .bg(YELLOW)
+                    .bg(PANEL2.opacity(0.42))
+                    .border_1()
+                    .border_color(YELLOW.opacity(0.82))
                     .text_sm()
                     .font_semibold()
-                    .text_color(BLACK)
+                    .text_color(FG)
                     .child("Все"),
             )
     }
@@ -4831,9 +5585,29 @@ impl YandexFast {
     fn render_player(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let viewport_width: f32 = window.viewport_size().width.into();
         let compact_player = viewport_width < 1180.0;
-        let left_width = if compact_player { 190.0 } else { 310.0 };
-        let right_width = if compact_player { 142.0 } else { 320.0 };
-        let cover_size = if compact_player { 44.0 } else { 58.0 };
+        let tiny_player = viewport_width < 1000.0;
+        let left_width = if tiny_player {
+            150.0
+        } else if compact_player {
+            190.0
+        } else {
+            310.0
+        };
+        let right_width = if tiny_player {
+            104.0
+        } else if compact_player {
+            142.0
+        } else {
+            320.0
+        };
+        let cover_size = if tiny_player {
+            40.0
+        } else if compact_player {
+            44.0
+        } else {
+            58.0
+        };
+        let player_gap = if tiny_player { 8.0 } else { 16.0 };
         let track = self.current_track.clone();
         let liked = track
             .as_ref()
@@ -4854,21 +5628,13 @@ impl YandexFast {
             .w_full()
             .flex_shrink_0()
             .items_center()
-            .gap_4()
-            .px_5()
-            .bg(linear_gradient(
-                90.,
-                linear_color_stop(PANEL.opacity(0.96), 0.),
-                linear_color_stop(
-                    gpui_kit::Hsla {
-                        h: 0.98,
-                        s: 0.48,
-                        l: 0.12,
-                        a: 1.0,
-                    },
-                    1.,
-                ),
-            ))
+            .gap(px(player_gap))
+            .px(if tiny_player { px(12.) } else { px(20.) })
+            .rounded_2xl()
+            .bg(PANEL2.opacity(0.97))
+            .border_1()
+            .border_color(BORDER)
+            .shadow_lg()
             .child(
                 div()
                     .h_flex()
@@ -4910,11 +5676,13 @@ impl YandexFast {
                             .h_flex()
                             .items_center()
                             .gap_2()
-                            .child(visualizer(
-                                "player-visualizer",
-                                self.paused || self.current_track.is_none(),
-                                self.effective_animation_quality(),
-                            ))
+                            .when(!tiny_player, |this| {
+                                this.child(visualizer(
+                                    "player-visualizer",
+                                    self.paused || self.current_track.is_none(),
+                                    self.effective_animation_quality(),
+                                ))
+                            })
                             .child(
                                 Button::new("shuffle")
                                     .ghost()
@@ -5226,14 +5994,36 @@ impl Render for YandexFast {
                             )
                             .child(
                                 div()
-                                    .id("content-scroll")
                                     .flex_1()
                                     .min_h_0()
-                                    .overflow_y_scroll()
-                                    .child(self.render_content(cx, window.viewport_size())),
+                                    .when(self.page != Page::Wave, |this| this.p_3())
+                                    .child(
+                                        div()
+                                            .size_full()
+                                            .when(self.page != Page::Wave, |this| {
+                                                this.rounded_3xl().bg(PANEL2).overflow_hidden()
+                                            })
+                                            .child(
+                                                div()
+                                                    .id("content-scroll")
+                                                    .size_full()
+                                                    .overflow_y_scroll()
+                                                    .child(self.render_content(
+                                                        cx,
+                                                        window.viewport_size(),
+                                                    )),
+                                            ),
+                                    ),
                             )
                             .when(self.page != Page::Wave, |this| {
-                                this.child(self.render_player(window, cx))
+                                this.child(
+                                    div()
+                                        .w_full()
+                                        .flex_shrink_0()
+                                        .px_4()
+                                        .pb_3()
+                                        .child(self.render_player(window, cx)),
+                                )
                             })
                             .when_some(error_banner, |this, error| {
                                 this.child(

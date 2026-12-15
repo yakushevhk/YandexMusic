@@ -1141,7 +1141,7 @@ impl YandexClient {
 
     pub fn wave_session_new(&self, seed: Option<&str>) -> Result<WaveBatch> {
         let station = seed
-            .map(|s| format!("track:{}", s))
+            .map(str::to_string)
             .unwrap_or_else(|| "user:onyourwave".into());
         let json = self.post_json(
             "/rotor/session/new",
