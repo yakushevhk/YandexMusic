@@ -244,6 +244,7 @@ pub struct YandexFast {
     detail: Option<DetailData>,
     wave_tracks: Vec<Track>,
     wave_session_id: Option<String>,
+    wave_seed: Option<String>,
     wave_batch_by_track: HashMap<String, String>,
     wave_radio_started: bool,
     wave_refill_loading: bool,
@@ -838,6 +839,7 @@ impl YandexFast {
             detail: None,
             wave_tracks: Vec::new(),
             wave_session_id: None,
+            wave_seed: None,
             wave_batch_by_track: HashMap::new(),
             wave_radio_started: false,
             wave_refill_loading: false,
@@ -1780,6 +1782,7 @@ impl YandexFast {
             return;
         }
         self.wave_loading = true;
+        self.wave_seed = seed.clone();
         cx.notify();
         let token = self.token.clone();
         cx.spawn(async move |this, cx| {
@@ -3994,7 +3997,8 @@ impl YandexFast {
                                                 .label(if self.wave_loading { "Подбираю…" } else { "Обновить" })
                                                 .loading(self.wave_loading)
                                                 .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.load_wave(true, cx)
+                                                    let seed = this.wave_seed.clone();
+                                                    this.load_wave_with_seed(seed, true, cx)
                                                 })),
                                         ),
                                 )
@@ -4758,6 +4762,7 @@ impl YandexFast {
                                 this.search_results = None;
                                 this.detail = None;
                                 this.wave_tracks.clear();
+                                this.wave_seed = None;
                                 this.queue.clear();
                                 this.queue_index = None;
                                 this.current_track = None;
@@ -4777,7 +4782,7 @@ impl YandexFast {
                     .child(div().font_semibold().child("Горячие клавиши"))
                     .child(muted("Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±10 секунд"))
                     .child(muted("Ctrl+↑/↓ — громкость · Ctrl+M — mute · Ctrl+Shift+S/R — shuffle/repeat"))
-                    .child(muted("Ctrl+1…5 — разделы · Ctrl+L — лайк · Ctrl+Q — очередь · Ctrl+F — поиск"))
+                    .child(muted("Ctrl+1…5 — разделы · Ctrl+L — лайк · Ctrl+T — радио · Ctrl+Q — очередь · Ctrl+F — поиск"))
             )
             .child(
                 div().v_flex().gap_2().p_5().rounded_xl().bg(PANEL)
