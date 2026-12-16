@@ -3126,12 +3126,24 @@ impl YandexFast {
         }
         if let Some(library) = &mut self.library {
             let library = Arc::make_mut(library);
+            let removed_index = library
+                .liked_track_ids
+                .iter()
+                .position(|id| id == &track.id);
             library.liked_tracks.retain(|item| item.id != track.id);
             library.liked_track_ids.retain(|id| id != &track.id);
+            if let Some(index) = removed_index {
+                if index < library.liked_tracks_cursor {
+                    library.liked_tracks_cursor = library.liked_tracks_cursor.saturating_sub(1);
+                }
+            }
             if liked {
                 let index = library_index.unwrap_or(0).min(library.liked_tracks.len());
                 library.liked_track_ids.insert(index, track.id.clone());
                 library.liked_tracks.insert(index, track);
+                if index <= library.liked_tracks_cursor {
+                    library.liked_tracks_cursor += 1;
+                }
             }
             library.liked_tracks_cursor = library
                 .liked_tracks_cursor
@@ -3636,7 +3648,10 @@ impl YandexFast {
     ) -> Div {
         let shared_library = library;
         let track_count = shared_library.liked_tracks.len();
-        let can_load_more = track_count < total_liked;
+        // Cursor — это граница уже запрошенных id, а не количество успешно разобранных
+        // треков: недоступные/удалённые элементы не должны оставлять бесконечный footer.
+        let metadata_cursor = shared_library.liked_tracks_cursor.min(total_liked);
+        let can_load_more = metadata_cursor < total_liked;
         let item_count = track_count + usize::from(can_load_more);
         let show_album = self.viewport_width >= 1120.0;
         let list = uniform_list(
@@ -3688,7 +3703,7 @@ impl YandexFast {
                                         format!(
                                             "Загружаю ещё {}…",
                                             fmt_track_count(
-                                                (total_liked - track_count)
+                                                (total_liked - metadata_cursor)
                                                     .min(LIKED_TRACKS_PAGE_SIZE)
                                             )
                                         )
