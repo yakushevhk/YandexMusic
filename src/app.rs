@@ -85,6 +85,7 @@ static COVER_PREFETCH_IN_FLIGHT: LazyLock<Mutex<HashSet<String>>> =
 static EXTERNAL_URL_EVENTS: LazyLock<Mutex<Vec<String>>> = LazyLock::new(|| Mutex::new(Vec::new()));
 
 const LIKED_TRACKS_PAGE_SIZE: usize = 120;
+const OVERLAY_CLICK_GRACE_MS: u64 = 120;
 
 actions!(
     yandexfast,
@@ -103,6 +104,7 @@ actions!(
         GoWaveAction,
         GoLibraryAction,
         GoChartAction,
+        GoStationsAction,
         GoSettingsAction,
         LikeCurrentAction,
         TrackRadioAction,
@@ -189,6 +191,13 @@ enum DetailData {
         playlist: Playlist,
         tracks: Vec<Track>,
     },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ShortcutHintMode {
+    All,
+    Navigation,
+    Playback,
 }
 
 #[derive(Clone)]
@@ -518,6 +527,7 @@ pub struct YandexFast {
     window_height: f32,
     observed_window_size: Option<(u32, u32)>,
     window_size_changed_at: Option<Instant>,
+    shortcut_hint_mode: Option<ShortcutHintMode>,
     shortcut_hints_since: Option<Instant>,
     playlist_input: Entity<InputState>,
     import_input: Entity<InputState>,
@@ -652,7 +662,6 @@ pub struct YandexFast {
     lyrics_loading: bool,
     update_rx: mpsc::Receiver<UpdateEvent>,
     update_status: UpdateEvent,
-    shortcut_hints_visible: bool,
     viewport_width: f32,
     _subscriptions: Vec<Subscription>,
 }
@@ -1057,111 +1066,29 @@ fn wave_karaoke_block(
         )
 }
 
-fn shortcut_hint(key: &str, label: &str) -> Div {
+fn inline_shortcut_badge(label: &str) -> Div {
     div()
-        .h_flex()
-        .items_center()
-        .gap_2()
-        .child(
-            div()
-                .min_w(px(74.))
-                .px_2()
-                .py_1()
-                .rounded_lg()
-                .bg(FG.opacity(0.09))
-                .border_1()
-                .border_color(FG.opacity(0.11))
-                .text_xs()
-                .font_semibold()
-                .text_center()
-                .text_color(FG)
-                .child(key.to_string()),
-        )
-        .child(
-            div()
-                .text_xs()
-                .text_color(FG.opacity(0.68))
-                .child(label.to_string()),
-        )
-}
-
-fn shortcut_hints_overlay(nav_key: &str, playback_key: &str, width: f32) -> Div {
-    let nav = |suffix: &str| format!("{nav_key}+{suffix}");
-    let playback = |suffix: &str| format!("{playback_key}+{suffix}");
-    div()
-        .absolute()
-        .left(relative(0.5))
-        .bottom(px(22.))
-        .ml(-px(width / 2.0))
-        .w(px(width))
-        .rounded_3xl()
+        .min_w(px(16.))
+        .h(px(16.))
+        .px(px(4.))
+        .rounded_full()
         .bg(BLACK.opacity(0.9))
         .border_1()
-        .border_color(FG.opacity(0.13))
-        .shadow_lg()
-        .p_4()
-        .v_flex()
-        .gap_3()
-        .child(
-            div()
-                .h_flex()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_sm()
-                        .font_semibold()
-                        .text_color(FG)
-                        .child("Быстрые клавиши"),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(FG.opacity(0.48))
-                        .child("удерживайте модификатор"),
-                ),
-        )
-        .child(
-            div()
-                .h_flex()
-                .gap_5()
-                .flex_wrap()
-                .child(
-                    div()
-                        .v_flex()
-                        .flex_1()
-                        .gap_2()
-                        .child(shortcut_hint(&nav("1"), "Для вас"))
-                        .child(shortcut_hint(&nav("2"), "Моя Волна"))
-                        .child(shortcut_hint(&nav("3"), "Моя коллекция"))
-                        .child(shortcut_hint(&nav("4"), "Чарт"))
-                        .child(shortcut_hint(&nav("5"), "Настройки")),
-                )
-                .child(
-                    div()
-                        .v_flex()
-                        .flex_1()
-                        .gap_2()
-                        .child(shortcut_hint(&playback("Space"), "пауза / play"))
-                        .child(shortcut_hint(&playback("←/→"), "предыдущий / следующий"))
-                        .child(shortcut_hint(&playback("Shift+←/→"), "перемотка ±15 сек"))
-                        .child(shortcut_hint(&nav("F"), "поиск"))
-                        .child(shortcut_hint(&playback("Q"), "очередь")),
-                )
-                .child(
-                    div()
-                        .v_flex()
-                        .flex_1()
-                        .gap_2()
-                        .child(shortcut_hint(&nav("L"), "лайк"))
-                        .child(shortcut_hint(&nav("T"), "радио по треку"))
-                        .child(shortcut_hint(&playback("↑/↓"), "громкость"))
-                        .child(shortcut_hint(&nav("K"), "command palette"))
-                        .child(shortcut_hint("↑/↓ + Enter", "выбор и запуск"))
-                        .child(shortcut_hint(&playback("Shift+M"), "mini player"))
-                        .child(shortcut_hint("Esc", "закрыть экран")),
-                ),
-        )
+        .border_color(YELLOW.opacity(0.72))
+        .shadow_sm()
+        .text_size(px(9.))
+        .line_height(px(14.))
+        .font_bold()
+        .text_center()
+        .text_color(YELLOW)
+        .child(label.to_string())
+}
+
+fn overlay_shortcut_badge(label: &str) -> Div {
+    inline_shortcut_badge(label)
+        .absolute()
+        .top(px(-5.))
+        .right(px(-5.))
 }
 
 fn empty_state(title: &str, body: &str) -> Div {
@@ -2604,6 +2531,7 @@ impl YandexFast {
             },
             observed_window_size: None,
             window_size_changed_at: None,
+            shortcut_hint_mode: None,
             shortcut_hints_since: None,
             playlist_input,
             import_input,
@@ -2739,7 +2667,6 @@ impl YandexFast {
             lyrics_loading: false,
             update_rx,
             update_status: UpdateEvent::Checking,
-            shortcut_hints_visible: false,
             viewport_width: 1440.0,
             _subscriptions: subscriptions,
         };
@@ -2791,6 +2718,20 @@ impl YandexFast {
             AnimationQuality::Auto => AnimationQuality::Balanced,
             quality => quality,
         }
+    }
+
+    fn navigation_hints_visible(&self) -> bool {
+        matches!(
+            self.shortcut_hint_mode,
+            Some(ShortcutHintMode::All | ShortcutHintMode::Navigation)
+        )
+    }
+
+    fn playback_hints_visible(&self) -> bool {
+        matches!(
+            self.shortcut_hint_mode,
+            Some(ShortcutHintMode::All | ShortcutHintMode::Playback)
+        )
     }
 
     fn wave_audio_bands(&self) -> (f32, f32, f32) {
@@ -3006,10 +2947,11 @@ impl YandexFast {
         self.persist_settings();
         // Не убираем overlay синхронно внутри mouse-click dispatch: иначе hit test
         // того же клика может продолжиться уже в станцию/карточку под модалкой.
-        // Короткая отсрочка визуально незаметна, но click остаётся поглощённым backdrop'ом.
+        // Отсрочка должна быть длиннее обычного mouse-down/up: 24 мс недостаточно,
+        // иначе медленный человеческий клик успевает попасть в карточку под модалкой.
         cx.spawn(async move |this, cx| {
             cx.background_spawn(async move {
-                std::thread::sleep(Duration::from_millis(24));
+                std::thread::sleep(Duration::from_millis(OVERLAY_CLICK_GRACE_MS));
             })
             .await;
             this.update(cx, |this, cx| {
@@ -3130,12 +3072,12 @@ impl YandexFast {
         }
         // Release модификатора может не долететь до root, если клавиша была
         // отпущена над сфокусированным input. Страхуем шпаргалку коротким TTL.
-        if self.shortcut_hints_visible
+        if self.shortcut_hint_mode.is_some()
             && self
                 .shortcut_hints_since
                 .is_some_and(|since| since.elapsed() > Duration::from_secs(8))
         {
-            self.shortcut_hints_visible = false;
+            self.shortcut_hint_mode = None;
             self.shortcut_hints_since = None;
             dirty = true;
         }
@@ -4171,7 +4113,7 @@ impl YandexFast {
     fn clear_queue_selection_deferred(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             cx.background_spawn(async move {
-                std::thread::sleep(Duration::from_millis(24));
+                std::thread::sleep(Duration::from_millis(OVERLAY_CLICK_GRACE_MS));
             })
             .await;
             this.update(cx, |this, cx| {
@@ -4187,7 +4129,7 @@ impl YandexFast {
     fn clear_detail_selection_deferred(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             cx.background_spawn(async move {
-                std::thread::sleep(Duration::from_millis(24));
+                std::thread::sleep(Duration::from_millis(OVERLAY_CLICK_GRACE_MS));
             })
             .await;
             this.update(cx, |this, cx| {
@@ -5881,6 +5823,24 @@ impl YandexFast {
         }
     }
 
+    fn queue_track_next(&mut self, track: Track, cx: &mut Context<Self>) {
+        let insert_at = self
+            .queue_index
+            .map(|index| index + 1)
+            .unwrap_or(self.queue.len())
+            .min(self.queue.len());
+        self.queue.insert(insert_at, track);
+        self.show_notice("Трек будет следующим".into());
+        self.prefetch_upcoming_audio(cx);
+        cx.notify();
+    }
+
+    fn queue_track_end(&mut self, track: Track, cx: &mut Context<Self>) {
+        self.queue.push(track);
+        self.show_notice("Трек добавлен в конец очереди".into());
+        cx.notify();
+    }
+
     fn toggle_track_like(&mut self, track: Track, cx: &mut Context<Self>) {
         let Some(account) = self.account.clone() else {
             return;
@@ -6039,7 +5999,7 @@ impl YandexFast {
     fn close_context_menu_deferred(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             cx.background_spawn(async move {
-                std::thread::sleep(Duration::from_millis(24));
+                std::thread::sleep(Duration::from_millis(OVERLAY_CLICK_GRACE_MS));
             })
             .await;
             this.update(cx, |this, cx| {
@@ -6093,16 +6053,13 @@ impl YandexFast {
         let menu_width = 244.0;
         let row_count = match &menu.target {
             ContextMenuTarget::Track { track, .. } => {
-                if track.album_id.is_empty() {
-                    4.0
-                } else {
-                    5.0
-                }
+                6.0 + f32::from(!track.album_id.is_empty())
+                    + f32::from(!track.artist_ids.is_empty())
             }
             ContextMenuTarget::Playlist(_) | ContextMenuTarget::Account => 4.0,
             ContextMenuTarget::Album(_) | ContextMenuTarget::Artist(_) => 3.0,
         };
-        let menu_height = row_count * 36.0 + 18.0;
+        let menu_height = row_count * 40.0 + 10.0;
         let x = menu
             .x
             .clamp(8.0, (viewport_width - menu_width - 8.0).max(8.0));
@@ -6163,6 +6120,24 @@ impl YandexFast {
                         this.close_context_menu_deferred(cx);
                     })
                 );
+                let next_track = track.clone();
+                menu_row!(
+                    "context-track-play-next",
+                    "Играть следующим",
+                    cx.listener(move |this, _, _, cx| {
+                        this.queue_track_next(next_track.clone(), cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                let end_track = track.clone();
+                menu_row!(
+                    "context-track-queue-end",
+                    "Добавить в конец очереди",
+                    cx.listener(move |this, _, _, cx| {
+                        this.queue_track_end(end_track.clone(), cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
                 let like_track = track.clone();
                 let liked = self.liked_ids.contains(&track.id);
                 menu_row!(
@@ -6184,6 +6159,30 @@ impl YandexFast {
                         "Открыть альбом",
                         cx.listener(move |this, _, window, cx| {
                             this.open_album(album_id.clone(), Some(window), cx);
+                            this.close_context_menu_deferred(cx);
+                        })
+                    );
+                }
+                if let Some(artist_id) = track.artist_ids.first().cloned() {
+                    let artist_name = track
+                        .artists
+                        .first()
+                        .cloned()
+                        .unwrap_or_else(|| "Исполнитель".into());
+                    menu_row!(
+                        "context-track-artist",
+                        "Открыть исполнителя",
+                        cx.listener(move |this, _, window, cx| {
+                            this.open_artist(
+                                Artist {
+                                    id: artist_id.clone(),
+                                    name: artist_name.clone(),
+                                    cover_uri: String::new(),
+                                    genres: Vec::new(),
+                                },
+                                Some(window),
+                                cx,
+                            );
                             this.close_context_menu_deferred(cx);
                         })
                     );
@@ -6598,6 +6597,7 @@ impl YandexFast {
                                             .small()
                                             .icon(IconName::SkipBack)
                                             .accessibility_label("Предыдущий трек")
+                                            .disabled(self.current_track.is_none())
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.previous_track(cx)
                                             })),
@@ -6606,6 +6606,7 @@ impl YandexFast {
                                         Button::new("mini-play")
                                             .primary()
                                             .accessibility_label("Пауза или воспроизведение")
+                                            .disabled(self.current_track.is_none())
                                             .icon(if self.paused {
                                                 IconName::Play
                                             } else {
@@ -6622,6 +6623,7 @@ impl YandexFast {
                                             .small()
                                             .icon(IconName::SkipForward)
                                             .accessibility_label("Следующий трек")
+                                            .disabled(self.current_track.is_none())
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.next_track(true, cx)
                                             })),
@@ -6704,14 +6706,16 @@ impl YandexFast {
         cx.notify();
     }
 
-    fn render_onboarding(&mut self, cx: &mut Context<Self>) -> Div {
+    fn render_onboarding(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
         div()
+            .id("onboarding-backdrop")
             .absolute()
             .inset_0()
             .bg(BLACK.opacity(0.64))
             .flex()
             .items_center()
             .justify_center()
+            .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
             .child(
                 div()
                     .v_flex()
@@ -6730,7 +6734,10 @@ impl YandexFast {
                         Button::new("onboarding-start")
                             .primary()
                             .label(self.tr("Понятно, начать", "Got it, start"))
-                            .on_click(cx.listener(|this, _, _, cx| this.dismiss_onboarding(cx))),
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.dismiss_onboarding(cx);
+                            })),
                     ),
             )
     }
@@ -6745,7 +6752,7 @@ impl YandexFast {
             .flex()
             .items_center()
             .justify_center()
-            .on_click(cx.listener(|_, _, _, _| {}))
+            .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
             .child(
                 div()
                     .v_flex()
@@ -6778,7 +6785,7 @@ impl YandexFast {
                                     .line_height(px(if heading { 20.0 } else { 17.0 }))
                                     .font_weight(if heading { FontWeight::SEMIBOLD } else { FontWeight::NORMAL })
                                     .text_color(if heading { YELLOW } else { FG.opacity(0.82) })
-                                    .child(line.trim_start_matches("### ").to_string())
+                                    .child(line.trim_start_matches("### ").replace("**", "").replace('`', ""))
                                     .into_any_element()
                             })),
                     )
@@ -6786,7 +6793,10 @@ impl YandexFast {
                         Button::new("changelog-close")
                             .primary()
                             .label(self.tr("Понятно", "Got it"))
-                            .on_click(cx.listener(|this, _, _, cx| this.dismiss_changelog(cx))),
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.dismiss_changelog(cx);
+                            })),
                     ),
             )
     }
@@ -6819,6 +6829,7 @@ impl YandexFast {
                     .text_color(FG)
                     .child(label)
                     .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
                         this.run_command_palette_item(command, cx);
                     }))
             }))
@@ -6833,6 +6844,17 @@ impl YandexFast {
         cx: &mut Context<Self>,
     ) -> ListItem {
         let active = self.page == page;
+        let shortcut = match page {
+            Page::Home => Some("1"),
+            Page::Wave => Some("2"),
+            Page::Library => Some("3"),
+            Page::Chart => Some("4"),
+            Page::Settings => Some("5"),
+            Page::Stations => Some("6"),
+            Page::Search => Some("F"),
+            _ => None,
+        }
+        .filter(|_| self.navigation_hints_visible());
         ListItem::new(id)
             .px_3()
             .py_2()
@@ -6846,6 +6868,7 @@ impl YandexFast {
             .child(
                 div()
                     .h_flex()
+                    .w_full()
                     .gap_3()
                     .items_center()
                     .text_color(FG)
@@ -6854,7 +6877,11 @@ impl YandexFast {
                             .small()
                             .text_color(if active { FG } else { MUTED }),
                     )
-                    .child(div().font_medium().child(label)),
+                    .child(div().font_medium().child(label))
+                    .child(div().flex_1())
+                    .when_some(shortcut, |this, shortcut| {
+                        this.child(inline_shortcut_badge(shortcut))
+                    }),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.open_main_page(page, cx);
@@ -10275,6 +10302,7 @@ impl YandexFast {
                                                             },
                                                         ))
                                                         .accessibility_label("Лайк текущего трека")
+                                    .disabled(self.current_track.is_none())
                                                         .on_click(cx.listener(|this, _, _, cx| {
                                                             this.toggle_like_current(cx)
                                                         })),
@@ -12117,6 +12145,46 @@ impl YandexFast {
                                         },
                                     ),
                             )
+                    })
+                    .when(track.is_none(), |this| {
+                        this.child(
+                            div()
+                                .h_flex()
+                                .items_center()
+                                .gap_3()
+                                .child(
+                                    div()
+                                        .size(px(cover_size))
+                                        .rounded_xl()
+                                        .bg(FG.opacity(0.045))
+                                        .border_1()
+                                        .border_color(FG.opacity(0.06))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .child(
+                                            Icon::new(IconName::Music).small().text_color(MUTED),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .v_flex()
+                                        .gap_1()
+                                        .child(
+                                            div()
+                                                .text_sm()
+                                                .font_medium()
+                                                .text_color(FG.opacity(0.68))
+                                                .child(
+                                                    self.tr("Ничего не играет", "Nothing playing"),
+                                                ),
+                                        )
+                                        .child(div().text_xs().text_color(MUTED).child(self.tr(
+                                            "Выбери трек, станцию или Волну",
+                                            "Pick a track, station, or Wave",
+                                        ))),
+                                ),
+                        )
                     }),
             )
             .child(
@@ -12125,6 +12193,11 @@ impl YandexFast {
                     .flex_1()
                     .gap_1()
                     .items_center()
+                    .opacity(if self.current_track.is_none() {
+                        0.46
+                    } else {
+                        1.0
+                    })
                     .child(
                         div()
                             .h_flex()
@@ -12138,47 +12211,77 @@ impl YandexFast {
                                 ))
                             })
                             .child(
-                                Button::new("shuffle")
-                                    .ghost()
-                                    .xsmall()
-                                    .icon(IconName::Shuffle)
-                                    .accessibility_label("Перемешать")
-                                    .selected(self.shuffle)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.shuffle = !this.shuffle;
-                                        cx.notify();
-                                    })),
+                                div()
+                                    .relative()
+                                    .child(
+                                        Button::new("shuffle")
+                                            .ghost()
+                                            .xsmall()
+                                            .icon(IconName::Shuffle)
+                                            .accessibility_label("Перемешать")
+                                            .selected(self.shuffle)
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.shuffle = !this.shuffle;
+                                                cx.notify();
+                                            })),
+                                    )
+                                    .when(self.playback_hints_visible(), |this| {
+                                        this.child(overlay_shortcut_badge("⇧S"))
+                                    }),
                             )
                             .child(
-                                Button::new("prev")
-                                    .ghost()
-                                    .icon(IconName::SkipBack)
-                                    .accessibility_label("Предыдущий трек")
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.previous_track(cx)),
-                                    ),
+                                div()
+                                    .relative()
+                                    .child(
+                                        Button::new("prev")
+                                            .ghost()
+                                            .icon(IconName::SkipBack)
+                                            .accessibility_label("Предыдущий трек")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.previous_track(cx)
+                                            })),
+                                    )
+                                    .when(self.playback_hints_visible(), |this| {
+                                        this.child(overlay_shortcut_badge("←"))
+                                    }),
                             )
                             .child(
-                                Button::new("play")
-                                    .primary()
-                                    .large()
-                                    .accessibility_label("Пауза или воспроизведение")
-                                    .icon(if self.paused || self.current_track.is_none() {
-                                        IconName::Play
-                                    } else {
-                                        IconName::Pause
-                                    })
-                                    .loading(self.audio_loading)
-                                    .on_click(cx.listener(|this, _, _, _| this.toggle_play())),
+                                div()
+                                    .relative()
+                                    .child(
+                                        Button::new("play")
+                                            .primary()
+                                            .large()
+                                            .accessibility_label("Пауза или воспроизведение")
+                                            .icon(if self.paused || self.current_track.is_none() {
+                                                IconName::Play
+                                            } else {
+                                                IconName::Pause
+                                            })
+                                            .loading(self.audio_loading)
+                                            .on_click(
+                                                cx.listener(|this, _, _, _| this.toggle_play()),
+                                            ),
+                                    )
+                                    .when(self.playback_hints_visible(), |this| {
+                                        this.child(overlay_shortcut_badge("Space"))
+                                    }),
                             )
                             .child(
-                                Button::new("next")
-                                    .ghost()
-                                    .icon(IconName::SkipForward)
-                                    .accessibility_label("Следующий трек")
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.next_track(true, cx)),
-                                    ),
+                                div()
+                                    .relative()
+                                    .child(
+                                        Button::new("next")
+                                            .ghost()
+                                            .icon(IconName::SkipForward)
+                                            .accessibility_label("Следующий трек")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.next_track(true, cx)
+                                            })),
+                                    )
+                                    .when(self.playback_hints_visible(), |this| {
+                                        this.child(overlay_shortcut_badge("→"))
+                                    }),
                             )
                             .child(
                                 div()
@@ -12199,6 +12302,9 @@ impl YandexFast {
                                                 cx.notify();
                                             })),
                                     )
+                                    .when(self.playback_hints_visible(), |this| {
+                                        this.child(overlay_shortcut_badge("⇧R"))
+                                    })
                                     .when(self.repeat == RepeatMode::One, |this| {
                                         this.child(
                                             div()
@@ -12263,21 +12369,41 @@ impl YandexFast {
                                     .child(fmt_secs(self.position)),
                             )
                             .child(
-                                Button::new("back10")
-                                    .ghost()
-                                    .small()
-                                    .icon(IconName::Rewind)
-                                    .accessibility_label("Назад на 15 секунд")
-                                    .on_click(cx.listener(|this, _, _, _| this.seek_by(-15.0))),
+                                div()
+                                    .relative()
+                                    .child(
+                                        Button::new("back10")
+                                            .ghost()
+                                            .small()
+                                            .icon(IconName::Rewind)
+                                            .accessibility_label("Назад на 15 секунд")
+                                            .disabled(self.current_track.is_none())
+                                            .on_click(
+                                                cx.listener(|this, _, _, _| this.seek_by(-15.0)),
+                                            ),
+                                    )
+                                    .when(self.playback_hints_visible(), |this| {
+                                        this.child(overlay_shortcut_badge("⇧←"))
+                                    }),
                             )
                             .child(div().flex_1().child(Slider::new(&self.seek_slider)))
                             .child(
-                                Button::new("fwd10")
-                                    .ghost()
-                                    .small()
-                                    .icon(IconName::FastForward)
-                                    .accessibility_label("Вперёд на 15 секунд")
-                                    .on_click(cx.listener(|this, _, _, _| this.seek_by(15.0))),
+                                div()
+                                    .relative()
+                                    .child(
+                                        Button::new("fwd10")
+                                            .ghost()
+                                            .small()
+                                            .icon(IconName::FastForward)
+                                            .accessibility_label("Вперёд на 15 секунд")
+                                            .disabled(self.current_track.is_none())
+                                            .on_click(
+                                                cx.listener(|this, _, _, _| this.seek_by(15.0)),
+                                            ),
+                                    )
+                                    .when(self.playback_hints_visible(), |this| {
+                                        this.child(overlay_shortcut_badge("⇧→"))
+                                    }),
                             )
                             .child(
                                 div()
@@ -12296,13 +12422,20 @@ impl YandexFast {
                     .items_center()
                     .gap_2()
                     .child(
-                        Button::new("mini-player-open")
-                            .ghost()
-                            .icon(IconName::Minimize)
-                            .accessibility_label(self.tr("Мини-плеер", "Mini player"))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.toggle_mini_player(window, cx)
-                            })),
+                        div()
+                            .relative()
+                            .child(
+                                Button::new("mini-player-open")
+                                    .ghost()
+                                    .icon(IconName::Minimize)
+                                    .accessibility_label(self.tr("Мини-плеер", "Mini player"))
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.toggle_mini_player(window, cx)
+                                    })),
+                            )
+                            .when(self.playback_hints_visible(), |this| {
+                                this.child(overlay_shortcut_badge("⇧M"))
+                            }),
                     )
                     .child(
                         Button::new("now-playing-open")
@@ -12318,21 +12451,38 @@ impl YandexFast {
                             })),
                     )
                     .child(
-                        Button::new("queue-open")
-                            .ghost()
-                            .icon(IconName::ListMusic)
-                            .accessibility_label(self.tr("Очередь", "Queue"))
-                            .on_click(
-                                cx.listener(|this, _, _, cx| this.show_queue_focus_current(cx)),
-                            ),
+                        div()
+                            .relative()
+                            .child(
+                                Button::new("queue-open")
+                                    .ghost()
+                                    .icon(IconName::ListMusic)
+                                    .accessibility_label(self.tr("Очередь", "Queue"))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.show_queue_focus_current(cx)
+                                    })),
+                            )
+                            .when(self.playback_hints_visible(), |this| {
+                                this.child(overlay_shortcut_badge("Q"))
+                            }),
                     )
                     .when(!compact_player, |this| {
                         this.child(
-                            Button::new("track-radio-current")
-                                .ghost()
-                                .icon(IconName::Radio)
-                                .accessibility_label("Радио по текущему треку")
-                                .on_click(cx.listener(|this, _, _, cx| this.load_track_radio(cx))),
+                            div()
+                                .relative()
+                                .child(
+                                    Button::new("track-radio-current")
+                                        .ghost()
+                                        .icon(IconName::Radio)
+                                        .accessibility_label("Радио по текущему треку")
+                                        .disabled(self.current_track.is_none())
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| this.load_track_radio(cx)),
+                                        ),
+                                )
+                                .when(self.playback_hints_visible(), |this| {
+                                    this.child(overlay_shortcut_badge("T"))
+                                }),
                         )
                         .child(
                             Button::new("lyrics-open")
@@ -12344,6 +12494,7 @@ impl YandexFast {
                         .child(
                             Button::new("dislike-current")
                                 .ghost()
+                                .disabled(self.current_track.is_none())
                                 .icon(Icon::new(IconName::ThumbsDown).text_color(if disliked {
                                     YELLOW
                                 } else {
@@ -12358,15 +12509,24 @@ impl YandexFast {
                         )
                     })
                     .child(
-                        Button::new("like-current")
-                            .ghost()
-                            .accessibility_label("Лайк текущего трека")
-                            .icon(Icon::new(IconName::Heart).text_color(if liked {
-                                YELLOW
-                            } else {
-                                MUTED
-                            }))
-                            .on_click(cx.listener(|this, _, _, cx| this.toggle_like_current(cx))),
+                        div()
+                            .relative()
+                            .child(
+                                Button::new("like-current")
+                                    .ghost()
+                                    .accessibility_label("Лайк текущего трека")
+                                    .icon(Icon::new(IconName::Heart).text_color(if liked {
+                                        YELLOW
+                                    } else {
+                                        MUTED
+                                    }))
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.toggle_like_current(cx)),
+                                    ),
+                            )
+                            .when(self.playback_hints_visible(), |this| {
+                                this.child(overlay_shortcut_badge("L"))
+                            }),
                     )
                     .when(!compact_player, |this| {
                         this.child(Icon::new(IconName::Volume2).small().text_color(MUTED))
@@ -12569,15 +12729,24 @@ impl Render for YandexFast {
                 }),
             )
             .on_modifiers_changed(cx.listener(|this, event: &ModifiersChangedEvent, _, cx| {
-                let primary = if cfg!(target_os = "macos") {
-                    event.modifiers.platform
+                let mode = if event.modifiers.alt || event.modifiers.function {
+                    None
+                } else if cfg!(target_os = "macos") {
+                    if event.modifiers.platform {
+                        Some(ShortcutHintMode::Navigation)
+                    } else if event.modifiers.control {
+                        Some(ShortcutHintMode::Playback)
+                    } else {
+                        None
+                    }
+                } else if event.modifiers.control || event.modifiers.platform {
+                    Some(ShortcutHintMode::All)
                 } else {
-                    event.modifiers.control
+                    None
                 };
-                let visible = primary && !event.modifiers.alt && !event.modifiers.function;
-                if this.shortcut_hints_visible != visible {
-                    this.shortcut_hints_visible = visible;
-                    this.shortcut_hints_since = visible.then(Instant::now);
+                if this.shortcut_hint_mode != mode {
+                    this.shortcut_hint_mode = mode;
+                    this.shortcut_hints_since = mode.map(|_| Instant::now());
                     cx.notify();
                 }
             }))
@@ -12623,6 +12792,9 @@ impl Render for YandexFast {
             .on_action(
                 cx.listener(|this, _: &GoChartAction, _, cx| this.open_main_page(Page::Chart, cx)),
             )
+            .on_action(cx.listener(|this, _: &GoStationsAction, _, cx| {
+                this.open_main_page(Page::Stations, cx)
+            }))
             .on_action(cx.listener(|this, _: &GoSettingsAction, _, cx| {
                 this.open_main_page(Page::Settings, cx)
             }))
@@ -12850,17 +13022,6 @@ impl Render for YandexFast {
             })
             .when(self.command_palette_visible, |this| {
                 this.child(self.render_command_palette(cx))
-            })
-            .when(self.shortcut_hints_visible, |this| {
-                this.child(shortcut_hints_overlay(
-                    if cfg!(target_os = "macos") {
-                        "⌘"
-                    } else {
-                        "Ctrl"
-                    },
-                    "Ctrl",
-                    (root_viewport_width - 48.0).clamp(420.0, 660.0),
-                ))
             })
             .into_any_element()
     }
@@ -13095,6 +13256,7 @@ pub fn run() {
                 KeyBinding::new("cmd-3", GoLibraryAction, Some("YandexFast")),
                 KeyBinding::new("cmd-4", GoChartAction, Some("YandexFast")),
                 KeyBinding::new("cmd-5", GoSettingsAction, Some("YandexFast")),
+                KeyBinding::new("cmd-6", GoStationsAction, Some("YandexFast")),
                 KeyBinding::new("cmd-f", FocusSearchAction, Some("YandexFast")),
                 KeyBinding::new("cmd-l", LikeCurrentAction, Some("YandexFast")),
                 KeyBinding::new("cmd-t", TrackRadioAction, Some("YandexFast")),
@@ -13118,6 +13280,7 @@ pub fn run() {
             KeyBinding::new("ctrl-3", GoLibraryAction, Some("YandexFast")),
             KeyBinding::new("ctrl-4", GoChartAction, Some("YandexFast")),
             KeyBinding::new("ctrl-5", GoSettingsAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-6", GoStationsAction, Some("YandexFast")),
             KeyBinding::new("ctrl-l", LikeCurrentAction, Some("YandexFast")),
             KeyBinding::new("ctrl-t", TrackRadioAction, Some("YandexFast")),
             KeyBinding::new("ctrl-f", FocusSearchAction, Some("YandexFast")),
