@@ -5460,7 +5460,7 @@ impl YandexFast {
         }
 
         let mut compact_upcoming_rows: Vec<AnyElement> = Vec::new();
-        if rail_width == 0.0 && !short_layout {
+        if rail_width == 0.0 && viewport_height >= 660.0 {
             if wave_active {
                 let queue = self.queue.clone();
                 let start = self.queue_index.map(|index| index + 1).unwrap_or(0);
