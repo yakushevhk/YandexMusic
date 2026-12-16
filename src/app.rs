@@ -6586,7 +6586,8 @@ impl Render for YandexFast {
         // Полноэкранный режим Волны включается только после запуска её очереди.
         // До этого обычный плеер остаётся видимым, чтобы фоновый трек не потерял
         // единственные кнопки управления.
-        let wave_immersive = self.page == Page::Wave && !self.wave_tracks.is_empty();
+        let wave_immersive =
+            self.page == Page::Wave && self.queue_is_wave && self.current_track.is_some();
         let has_error = error_banner.is_some();
         div()
             .v_flex()
