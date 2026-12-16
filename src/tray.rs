@@ -9,6 +9,7 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, 
 
 pub struct TrayIntegration {
     icon: TrayIcon,
+    track_item: MenuItem,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,12 +41,13 @@ impl TrayIntegration {
                 "Выйти",
             )
         };
+        let track_item = MenuItem::with_id("track", "YandexFast", false, None);
         let toggle = MenuItem::with_id("toggle", toggle_label, true, None);
         let previous = MenuItem::with_id("previous", previous_label, true, None);
         let next = MenuItem::with_id("next", next_label, true, None);
         let show = MenuItem::with_id("show", show_label, true, None);
         let quit = MenuItem::with_id("quit", quit_label, true, None);
-        menu.append_items(&[&toggle, &previous, &next, &show, &quit])
+        menu.append_items(&[&track_item, &toggle, &previous, &next, &show, &quit])
             .ok()?;
 
         let icon = TrayIconBuilder::new()
@@ -55,14 +57,28 @@ impl TrayIntegration {
             .with_icon(tray_icon_image())
             .build()
             .ok()?;
-        Some(Self { icon })
+        Some(Self { icon, track_item })
     }
 
-    pub fn update_track(&mut self, title: &str, artist: &str, paused: bool) {
+    pub fn update_track(
+        &mut self,
+        title: &str,
+        artist: &str,
+        paused: bool,
+        position: f64,
+        duration: f64,
+    ) {
         let state = if paused { "Paused" } else { "Playing" };
-        let _ = self
-            .icon
-            .set_tooltip(Some(format!("YandexFast — {state}: {artist} — {title}")));
+        let progress = if duration > 1.0 {
+            format!(" · {:.0}%", (position / duration).clamp(0.0, 1.0) * 100.0)
+        } else {
+            String::new()
+        };
+        self.track_item
+            .set_text(format!("{artist} — {title}{progress}"));
+        let _ = self.icon.set_tooltip(Some(format!(
+            "YandexFast — {state}: {artist} — {title}{progress}"
+        )));
     }
 
     pub fn stopped(&mut self) {
