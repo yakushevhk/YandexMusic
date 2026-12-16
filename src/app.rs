@@ -3795,7 +3795,12 @@ impl YandexFast {
         }
     }
 
-    fn move_track_keyboard_focus(&mut self, direction: isize, cx: &mut Context<Self>) {
+    fn move_track_keyboard_focus(
+        &mut self,
+        direction: isize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.command_palette_visible || self.onboarding_visible {
             return;
         }
@@ -3823,6 +3828,9 @@ impl YandexFast {
             self.liked_tracks_scroll
                 .scroll_to_item(next, ScrollStrategy::Nearest);
         }
+        // После первой стрелки фокус intentionally уходит из поля поиска обратно
+        // в список: иначе Enter продолжал бы submit input, а не запуск выбранного трека.
+        self.root_focus.focus(window, cx);
         cx.notify();
     }
 
@@ -9753,14 +9761,12 @@ impl Render for YandexFast {
             .on_action(cx.listener(|this, _: &MiniPlayerAction, window, cx| {
                 this.toggle_mini_player(window, cx)
             }))
-            .on_action(
-                cx.listener(|this, _: &ListUpAction, _, cx| this.move_track_keyboard_focus(-1, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &ListDownAction, _, cx| {
-                    this.move_track_keyboard_focus(1, cx)
-                }),
-            )
+            .on_action(cx.listener(|this, _: &ListUpAction, window, cx| {
+                this.move_track_keyboard_focus(-1, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ListDownAction, window, cx| {
+                this.move_track_keyboard_focus(1, window, cx)
+            }))
             .on_action(
                 cx.listener(|this, _: &ListActivateAction, _, cx| this.activate_keyboard_track(cx)),
             )
