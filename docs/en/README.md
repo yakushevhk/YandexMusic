@@ -10,11 +10,11 @@ YandexFast is an unofficial, independent, open-source desktop client for Yandex 
 - My Wave with Rotor feedback, mood/genre/activity stations, cover-derived baked backgrounds, synchronized karaoke lines and a clean Focus mode.
 - Home discovery: continue-listening cards, forgotten liked tracks, new releases from loved artists, and a Discovery mix built from the server-side similar-tracks API.
 - Library: liked tracks, playlists, albums, artists, podcasts, listening history, daily statistics, top artists and top tracks.
-- Playlist management, including creating, renaming, deleting, reordering tracks, scrolling the complete sidebar list and pinning important playlists.
+- Playlist management, including creating, renaming, deleting, reordering tracks, queue drag-and-drop, multi-select/bulk actions, metadata-only JSON export/import, scrolling the complete sidebar list, pinning playlists and custom sidebar ordering.
 - Audiobooks and podcasts: chapters/episodes, collection progress, continue buttons, playback speed, ±15 second controls and local bookmarks.
 - Player controls: DSP EQ, configurable crossfade, prefetch modes, output-device selection, stream recovery, live quality/codec/bitrate indicator and progressive buffering display.
-- Desktop integration where supported: media keys/Now Playing metadata, tray controls, global hotkeys, mini-player, trackpad gestures and command palette.
-- GitHub Releases auto-update with SHA-256 verification and an in-app changelog after updating.
+- Desktop integration where supported: media keys/Now Playing metadata, tray progress, global hotkeys, persistent mini-player/window size, browser-like back/forward navigation, trackpad gestures, command palette and `yandexfast://` deep links on macOS/Linux.
+- GitHub Releases auto-update with SHA-256 verification, in-app changelog after updating, diagnostics copy/GitHub issue draft and an opt-in performance overlay.
 
 ## Privacy and safety boundaries
 

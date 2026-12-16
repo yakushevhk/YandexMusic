@@ -10426,42 +10426,46 @@ impl YandexFast {
                             ),
                     )
                     .child(self.render_detail_filter())
-                    .when(!self.detail_selected.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .h_flex()
-                                .gap_2()
-                                .items_center()
-                                .child(muted(format!(
-                                    "Выбрано в плейлисте: {}",
-                                    self.detail_selected.len()
-                                )))
-                                .child(
-                                    Button::new("playlist-remove-selected")
-                                        .danger()
-                                        .ghost()
-                                        .icon(IconName::Trash)
-                                        .label("Убрать выбранные")
-                                        .on_click(cx.listener({
-                                            let playlist = playlist.clone();
-                                            move |this, _, _, cx| {
-                                                this.remove_selected_playlist_tracks(
-                                                    playlist.clone(),
-                                                    cx,
-                                                )
-                                            }
-                                        })),
+                    .child(
+                        div()
+                            .h(px(32.))
+                            .when(!self.detail_selected.is_empty(), |this| {
+                                this.child(
+                                    div()
+                                        .h_flex()
+                                        .gap_2()
+                                        .items_center()
+                                        .child(muted(format!(
+                                            "Выбрано в плейлисте: {}",
+                                            self.detail_selected.len()
+                                        )))
+                                        .child(
+                                            Button::new("playlist-remove-selected")
+                                                .danger()
+                                                .ghost()
+                                                .icon(IconName::Trash)
+                                                .label("Убрать выбранные")
+                                                .on_click(cx.listener({
+                                                    let playlist = playlist.clone();
+                                                    move |this, _, _, cx| {
+                                                        this.remove_selected_playlist_tracks(
+                                                            playlist.clone(),
+                                                            cx,
+                                                        )
+                                                    }
+                                                })),
+                                        )
+                                        .child(
+                                            Button::new("playlist-clear-selected")
+                                                .ghost()
+                                                .label("Снять выбор")
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.clear_detail_selection_deferred(cx)
+                                                })),
+                                        ),
                                 )
-                                .child(
-                                    Button::new("playlist-clear-selected")
-                                        .ghost()
-                                        .label("Снять выбор")
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.clear_detail_selection_deferred(cx)
-                                        })),
-                                ),
-                        )
-                    })
+                            }),
+                    )
                     .child(if visible_tracks.is_empty() {
                         empty_state(
                             if tracks.is_empty() {
@@ -10781,33 +10785,37 @@ impl YandexFast {
                 "{} · Ctrl/Cmd-click — выбрать, Shift-click — диапазон, ⋮⋮ — перетащить",
                 fmt_track_count(queue.len())
             )))
-            .when(!self.queue_selected.is_empty(), |this| {
-                this.child(
-                    div()
-                        .h_flex()
-                        .gap_2()
-                        .items_center()
-                        .child(muted(format!("Выбрано: {}", self.queue_selected.len())))
-                        .child(
-                            Button::new("queue-remove-selected")
-                                .danger()
-                                .ghost()
-                                .icon(IconName::Trash)
-                                .label("Убрать выбранные")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.remove_selected_queue_tracks(cx)
-                                })),
+            .child(
+                div()
+                    .h(px(32.))
+                    .when(!self.queue_selected.is_empty(), |this| {
+                        this.child(
+                            div()
+                                .h_flex()
+                                .gap_2()
+                                .items_center()
+                                .child(muted(format!("Выбрано: {}", self.queue_selected.len())))
+                                .child(
+                                    Button::new("queue-remove-selected")
+                                        .danger()
+                                        .ghost()
+                                        .icon(IconName::Trash)
+                                        .label("Убрать выбранные")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.remove_selected_queue_tracks(cx)
+                                        })),
+                                )
+                                .child(
+                                    Button::new("queue-clear-selected")
+                                        .ghost()
+                                        .label("Снять выбор")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.clear_queue_selection_deferred(cx)
+                                        })),
+                                ),
                         )
-                        .child(
-                            Button::new("queue-clear-selected")
-                                .ghost()
-                                .label("Снять выбор")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.clear_queue_selection_deferred(cx)
-                                })),
-                        ),
-                )
-            })
+                    }),
+            )
             .when(queue.is_empty(), |this| {
                 this.child(self.tr("Очередь пуста", "Queue is empty"))
             })

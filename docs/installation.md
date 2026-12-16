@@ -98,3 +98,7 @@ cargo build --release --locked
 ```bash
 ./scripts/install-linux.sh
 ```
+
+## Ссылки `yandexfast://`
+
+После установки приложение умеет принимать deep links вида `yandexfast://track/<id>`, `yandexfast://album/<id>`, `yandexfast://artist/<id>`, `yandexfast://playlist/<uid>/<kind>` и `yandexfast://open?url=<encoded music.yandex URL>`. На macOS регистрация входит в `YandexFast.app`; на Linux создаётся пользовательский desktop entry в `~/.local/share/applications` без root. Если scheme не нужен, этот файл можно удалить — основное приложение от этого не зависит.
