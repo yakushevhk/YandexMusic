@@ -16,7 +16,7 @@
 
 ### Производительность
 - В Linux software rendering контрольный сценарий `Авто` остаётся статичным и держится около прежних `26%` одного ядра / `357 МиБ` RSS во время progressive playback.
-- Принудительный `Баланс` с живой сценой в той же software VM занимает около `128%` одного ядра / `355 МиБ` RSS; это верхняя pessimistic-оценка llvmpipe. На macOS слои двигаются GPU-compositing'ом с cadence cap `2 fps` в `Баланс` и `8 fps` в `Полные`, поэтому не должны повторять старую continuous full-window SVG-нагрузку.
+- Принудительный `Баланс` с живой сценой в той же software VM занимает около `209%` одного ядра / `362 МиБ` RSS; это верхняя pessimistic-оценка llvmpipe. На macOS слои двигаются GPU-compositing'ом с cadence cap `4 fps` в `Баланс` и `8 fps` в `Полные`, поэтому не должны повторять старую continuous full-window SVG-нагрузку.
 - Release cache больше не инвалидируется только из-за изменения `version` в `Cargo.toml`/`Cargo.lock`: fingerprint зависимостей всё равно проверяет Cargo, поэтому следующие macOS release builds должны переиспользовать уже собранные зависимости вместо полного 20–30-минутного rebuild.
 
 ## [0.6.0] - 2026-12-17

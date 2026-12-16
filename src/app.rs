@@ -1753,7 +1753,7 @@ fn wave_particles(
         let motion_fps = if quality == AnimationQuality::Full {
             8.0
         } else {
-            2.0
+            4.0
         };
         let layer_alpha =
             (if active { 0.24 + energy * 0.06 } else { 0.16 } * intensity).clamp(0.1, 0.32);
@@ -1845,7 +1845,7 @@ fn wave_particles(
         (if active { 0.4 + energy * 0.16 } else { 0.24 } * intensity).clamp(0.08, 0.62);
     let (mut particle_count, particle_fps) = match quality {
         AnimationQuality::Full => (10, 8.0),
-        AnimationQuality::Balanced => (6, 2.0),
+        AnimationQuality::Balanced => (6, 4.0),
         AnimationQuality::Eco | AnimationQuality::Auto => (4, 0.0),
     };
     if style == AnimationStyle::Comet {
