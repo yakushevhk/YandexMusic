@@ -139,6 +139,15 @@ if [[ "$DMG_OUTPUT_PATH" != /* ]]; then
     DMG_OUTPUT_PATH="$(pwd)/$DMG_OUTPUT_PATH"
 fi
 rm -f "$DMG_OUTPUT_PATH"
+if [[ "${CI:-}" == "true" ]]; then
+    # В split-release схеме компиляция уже закончилась на других runner'ах.
+    # Перед hdiutil освобождаем эфемерный GitHub macOS image от Xcode/simulators,
+    # потому что даже чистый package-runner может стартовать почти без свободного места.
+    sudo rm -rf /Applications/Xcode*.app /Library/Developer/CoreSimulator \
+        /Library/Developer/Xcode /Users/runner/Library/Android/sdk \
+        /usr/local/share/dotnet 2>/dev/null || true
+    df -h /
+fi
 hdiutil create \
     -volname YandexFast \
     -srcfolder "$DMG_ROOT" \
