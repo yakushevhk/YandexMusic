@@ -449,6 +449,7 @@ pub struct YandexFast {
     onboarding_visible: bool,
     english_ui: bool,
     output_device: Option<String>,
+    output_devices: Vec<(String, bool)>,
     shuffle: bool,
     repeat: RepeatMode,
     liked_ids: HashSet<String>,
@@ -1138,7 +1139,7 @@ fn nebula_beat(
 }
 
 fn shift_hue(mut color: gpui_kit::Hsla, amount: f32) -> gpui_kit::Hsla {
-    color.h = (color.h + amount).fract();
+    color.h = (color.h + amount).rem_euclid(1.0);
     color
 }
 
@@ -1167,6 +1168,150 @@ fn rgb_to_hsla(red: f32, green: f32, blue: f32, alpha: f32) -> gpui_kit::Hsla {
         l: lightness.clamp(0.0, 1.0),
         a: alpha,
     }
+}
+
+fn hsla_to_rgb(color: gpui_kit::Hsla) -> (u8, u8, u8) {
+    let lightness = color.l.clamp(0.0, 1.0);
+    let saturation = color.s.clamp(0.0, 1.0);
+    let chroma = (1.0 - (2.0 * lightness - 1.0).abs()) * saturation;
+    let hue = color.h.rem_euclid(1.0) * 6.0;
+    let x = chroma * (1.0 - ((hue % 2.0) - 1.0).abs());
+    let (red, green, blue) = if hue < 1.0 {
+        (chroma, x, 0.0)
+    } else if hue < 2.0 {
+        (x, chroma, 0.0)
+    } else if hue < 3.0 {
+        (0.0, chroma, x)
+    } else if hue < 4.0 {
+        (0.0, x, chroma)
+    } else if hue < 5.0 {
+        (x, 0.0, chroma)
+    } else {
+        (chroma, 0.0, x)
+    };
+    let offset = lightness - chroma / 2.0;
+    (
+        ((red + offset) * 255.0).round().clamp(0.0, 255.0) as u8,
+        ((green + offset) * 255.0).round().clamp(0.0, 255.0) as u8,
+        ((blue + offset) * 255.0).round().clamp(0.0, 255.0) as u8,
+    )
+}
+
+fn wave_scene_colors(
+    accent: gpui_kit::Hsla,
+    fallback: [gpui_kit::Hsla; 6],
+    use_palette: bool,
+) -> [gpui_kit::Hsla; 6] {
+    if use_palette {
+        [
+            shift_hue(accent, 0.56),
+            shift_hue(accent, 0.72),
+            shift_hue(accent, 0.86),
+            shift_hue(accent, 0.04),
+            shift_hue(accent, -0.055),
+            accent,
+        ]
+    } else {
+        fallback
+    }
+}
+
+// Главная оптимизация Волны: шесть цветных облаков запекаются один раз в маленькую
+// opaque-текстуру 320×180. В кадре остаётся один full-screen bitmap вместо нескольких
+// огромных monochrome alpha-sprites; низкочастотная туманность при upscale выглядит
+// так же мягко, а fill-rate и память GPU/CPU падают в разы.
+fn wave_scene_texture(colors: &[gpui_kit::Hsla; 6], style: AnimationStyle) -> PathBuf {
+    let mut key = match style {
+        AnimationStyle::Nebula => "nebula",
+        AnimationStyle::Aurora => "aurora",
+        AnimationStyle::Comet => "comet",
+    }
+    .to_string();
+    for color in colors {
+        let (red, green, blue) = hsla_to_rgb(*color);
+        key.push_str(&format!("-{red:02x}{green:02x}{blue:02x}"));
+    }
+    let dir = cache_dir().join("wave");
+    let path = dir.join(format!("scene-{key}.png"));
+    if path.exists() {
+        return path;
+    }
+    let _ = fs::create_dir_all(&dir);
+    let width = 320_u32;
+    let height = 180_u32;
+    let mut image = image::RgbaImage::new(width, height);
+    let centers = [
+        (0.10, 0.26),
+        (0.22, 0.78),
+        (0.48, 0.36),
+        (0.78, 0.69),
+        (0.47, 0.94),
+        (0.77, 0.17),
+    ];
+    let radii = [
+        (0.58, 0.70),
+        (0.54, 0.58),
+        (0.52, 0.48),
+        (0.49, 0.55),
+        (0.50, 0.45),
+        (0.43, 0.46),
+    ];
+    let strengths = [0.92, 0.78, 0.72, 0.68, 0.62, 0.58];
+    for y in 0..height {
+        for x in 0..width {
+            let u = (x as f32 + 0.5) / width as f32;
+            let v = (y as f32 + 0.5) / height as f32;
+            let aspect = width as f32 / height as f32;
+            let mut out = [0.012_f32, 0.012, 0.014];
+            for index in 0..6 {
+                let (cx, cy) = centers[index];
+                let (mut rx, mut ry) = radii[index];
+                match style {
+                    AnimationStyle::Nebula => {}
+                    AnimationStyle::Aurora => {
+                        rx *= 1.34;
+                        ry *= 0.62;
+                    }
+                    AnimationStyle::Comet => {
+                        rx *= 0.78;
+                        ry *= 0.78;
+                    }
+                }
+                let dx = (u - cx) * aspect;
+                let dy = v - cy;
+                let angle = -0.32 + index as f32 * 0.13;
+                let rotated_x = dx * angle.cos() - dy * angle.sin();
+                let rotated_y = dx * angle.sin() + dy * angle.cos();
+                let distance = (rotated_x / rx).powi(2) + (rotated_y / ry).powi(2);
+                let influence = (-distance * 2.45).exp() * strengths[index];
+                let (red, green, blue) = hsla_to_rgb(colors[index]);
+                for (channel, source) in [
+                    (0_usize, red as f32 / 255.0),
+                    (1_usize, green as f32 / 255.0),
+                    (2_usize, blue as f32 / 255.0),
+                ] {
+                    // Screen blending сохраняет яркое свечение без мгновенного выгорания
+                    // центра в белое при пересечении нескольких цветов.
+                    out[channel] = 1.0 - (1.0 - out[channel]) * (1.0 - source * influence);
+                }
+            }
+            image.put_pixel(
+                x,
+                y,
+                image::Rgba([
+                    (out[0] * 0.86 * 255.0).round().clamp(0.0, 255.0) as u8,
+                    (out[1] * 0.86 * 255.0).round().clamp(0.0, 255.0) as u8,
+                    (out[2] * 0.86 * 255.0).round().clamp(0.0, 255.0) as u8,
+                    255,
+                ]),
+            );
+        }
+    }
+    let temporary = path.with_extension("tmp.png");
+    if image.save(&temporary).is_ok() {
+        let _ = fs::rename(temporary, &path);
+    }
+    path
 }
 
 fn analyze_cover_palette(path: &Path) -> Option<gpui_kit::Hsla> {
@@ -1279,114 +1424,83 @@ fn wave_particles(
         a: 1.0,
     };
 
-    let viewport_basis = viewport_width.max(viewport_height * 1.45);
-    let energy_gain = (0.78 + energy * 0.48).clamp(0.72, 1.26);
-    let nebula_scale = (viewport_basis / 1160.0).clamp(0.9, 1.72) * energy_gain;
-    // Слои выходят за края контента: это даёт мягкое гауссово свечение без резкой
-    // границы и позволяет Волне занимать весь экран, а не только центральный прямоугольник.
-    let blob_x = [-0.43, -0.25, 0.02, 0.27, -0.12, 0.20];
-    let blob_y = [-0.20, 0.08, -0.11, 0.16, 0.38, 0.48];
-    let blob_size = [
-        1050.0 * nebula_scale,
-        940.0 * nebula_scale,
-        900.0 * nebula_scale,
-        820.0 * nebula_scale,
-        740.0 * nebula_scale,
-        680.0 * nebula_scale,
-    ];
     let accent = palette.unwrap_or(yellow);
-    let blob_colors = if palette.is_some() {
-        [
-            shift_hue(accent, 0.56),
-            shift_hue(accent, 0.72),
-            shift_hue(accent, 0.86),
-            shift_hue(accent, 0.04),
-            shift_hue(accent, -0.055),
-            accent,
-        ]
-    } else {
-        [blue, purple, magenta, coral, amber, yellow]
-    };
-    let drift_periods = match style {
-        AnimationStyle::Nebula => [38_000, 31_000, 27_000, 34_000, 24_000, 29_000],
-        AnimationStyle::Aurora => [30_000, 24_000, 21_000, 27_000, 19_000, 23_000],
-        AnimationStyle::Comet => [24_000, 19_000, 17_000, 21_000, 15_000, 18_000],
-    };
-    let style_gain = match style {
-        AnimationStyle::Nebula => 1.0,
-        AnimationStyle::Aurora => 1.08 + mid_band * 0.12,
-        AnimationStyle::Comet => 0.86 + high_band * 0.1,
-    };
-    let blob_alpha = if active {
-        (0.32 + energy * 0.24 + low_band * 0.08) * style_gain
-    } else {
-        0.28
-    };
-    let fps = match quality {
-        AnimationQuality::Full => 60.0,
-        AnimationQuality::Balanced => 24.0,
-        AnimationQuality::Eco | AnimationQuality::Auto => 5.0,
-    };
+    let scene_colors = wave_scene_colors(
+        accent,
+        [blue, purple, magenta, coral, amber, yellow],
+        palette.is_some(),
+    );
+
+    // Все шесть цветов уже находятся в одной статической baked texture. Это и есть
+    // основной фон; он не создаёт ни continuous SVG rasterization, ни несколько
+    // полупрозрачных full-screen passes на каждый кадр.
+    let scene = img(wave_scene_texture(&scene_colors, style))
+        .absolute()
+        .inset_0()
+        .size_full()
+        .object_fit(ObjectFit::Cover)
+        .opacity(if active { 1.0 } else { 0.82 });
+    let mut children: Vec<AnyElement> = vec![scene.into_any_element()];
+
+    let viewport_basis = viewport_width.max(viewport_height * 1.45);
     let heartbeat_fps = match quality {
-        AnimationQuality::Full => 60.0,
-        AnimationQuality::Balanced => 18.0,
-        AnimationQuality::Eco | AnimationQuality::Auto => 6.0,
+        AnimationQuality::Full => 15.0,
+        AnimationQuality::Balanced => 8.0,
+        AnimationQuality::Eco | AnimationQuality::Auto => 0.0,
     };
+    // Один меньший accent-sprite остаётся живым и beat-synced. Он намеренно не
+    // растрируется в полном размере: облако мягкое, поэтому upscale через GPU
+    // неотличим визуально, но существенно дешевле по памяти и fill-rate.
+    let raster_scale = 2.0;
+    let full_width = viewport_basis * 0.54;
+    let full_height = full_width * 0.78;
+    let draw_width = full_width / raster_scale;
+    let draw_height = full_height / raster_scale;
+    let origin_x = 0.22 + (full_width - draw_width) * 0.5 / viewport_width.max(1.0);
+    let origin_y = 0.12 + (full_height - draw_height) * 0.5 / viewport_height.max(1.0);
+    let mask_alpha = 0.8;
+    let pulse_alpha = if active {
+        (0.3 + energy * 0.28 + low_band * 0.08).clamp(0.28, 0.68)
+    } else {
+        0.22
+    };
+    let pulse_data = wave_blob_svg(mask_alpha);
+    let pulse = svg()
+        .absolute()
+        .left(relative(origin_x))
+        .top(relative(origin_y))
+        .w(px(draw_width))
+        .h(px(draw_height))
+        .data(&pulse_data)
+        .text_color(accent.opacity((pulse_alpha / mask_alpha).clamp(0.0, 1.0)));
+    let pulse = if active && quality == AnimationQuality::Full {
+        // Период берётся из автокорреляции аудио. Это не фазовый beat-sync,
+        // но пульс всё же следует реальному темпу трека, а не мерцает случайно.
+        pulse.with_timed_transformation(nebula_beat(
+            beat_ms
+                .map(|period| period.saturating_mul(2))
+                .unwrap_or(1_080),
+            raster_scale,
+            0.9,
+            heartbeat_fps,
+        ))
+    } else {
+        pulse.with_transformation(
+            gpui_kit::Transformation::default().with_scaling(size(raster_scale, raster_scale)),
+        )
+    };
+    children.push(pulse.into_any_element());
 
-    let mut children: Vec<AnyElement> = (0..blob_colors.len())
-        .map(|index| {
-            let data = wave_blob_svg(blob_alpha);
-            let color = blob_colors[index];
-            let (width_factor, height_factor) = match style {
-                AnimationStyle::Nebula => (1.0, 1.0),
-                AnimationStyle::Aurora => (1.42 + mid_band * 0.18, 0.58 + low_band * 0.1),
-                AnimationStyle::Comet => (0.78, 0.78),
-            };
-            let base = svg()
-                .absolute()
-                .left(relative(blob_x[index]))
-                .top(relative(blob_y[index]))
-                .w(px(blob_size[index] * width_factor))
-                .h(px(blob_size[index] * height_factor))
-                .data(&data)
-                .text_color(color);
-            let animated = if !active || quality == AnimationQuality::Eco {
-                base
-            } else if index % 3 == 1 {
-                // Период берётся из автокорреляции аудио. Это не фазовый beat-sync,
-                // но пульс всё же следует реальному темпу трека, а не мерцает случайно.
-                base.with_timed_transformation(nebula_beat(
-                    beat_ms
-                        .map(|period| period.saturating_mul(2))
-                        .unwrap_or(1_080 + index as u64 * 130),
-                    1.0,
-                    0.9,
-                    heartbeat_fps,
-                ))
-            } else {
-                base.with_timed_transformation(wave_drift(
-                    drift_periods[index],
-                    18.0 + index as f32 * 3.5,
-                    15.0 + (index % 4) as f32 * 5.0,
-                    1.0,
-                    1.0,
-                    fps,
-                ))
-            };
-            animated.into_any_element()
-        })
-        .collect();
-
-    let particle_opacity = if active { 0.44 + energy * 0.18 } else { 0.28 };
+    let particle_opacity = if active { 0.4 + energy * 0.16 } else { 0.24 };
     let (mut particle_count, particle_fps) = match quality {
-        AnimationQuality::Full => (28, 18.0),
-        AnimationQuality::Balanced => (12, 4.0),
-        AnimationQuality::Eco | AnimationQuality::Auto => (8, 1.0),
+        AnimationQuality::Full => (10, 8.0),
+        AnimationQuality::Balanced => (6, 4.0),
+        AnimationQuality::Eco | AnimationQuality::Auto => (4, 0.0),
     };
     if style == AnimationStyle::Comet {
-        particle_count = (particle_count as f32 * 1.45) as usize;
+        particle_count = (particle_count as f32 * 1.35) as usize;
     }
-    let animate_particles = active && quality != AnimationQuality::Eco;
+    let animate_particles = active && quality == AnimationQuality::Full;
     let particles: Vec<AnyElement> = (0..particle_count)
         .map(|index| {
             let seed = index as f32;
@@ -1399,8 +1513,9 @@ fn wave_particles(
                 .abs()
                 .clamp(0.03, 0.93);
             let color = if index % 6 == 0 { accent } else { FG };
-            let data = wave_dot_svg(color, particle_opacity);
-            let size_px = (2.2 + (index % 4) as f32 * 1.0) * (1.0 + high_band * 0.3);
+            let particle_mask_alpha = 0.5;
+            let data = wave_dot_svg(color, particle_mask_alpha);
+            let size_px = 2.2 + (index % 4) as f32;
             let particle = svg()
                 .absolute()
                 .left(relative(x))
@@ -1408,7 +1523,9 @@ fn wave_particles(
                 .w(px(size_px))
                 .h(px(size_px))
                 .data(&data)
-                .text_color(color);
+                .text_color(
+                    color.opacity((particle_opacity / particle_mask_alpha).clamp(0.0, 1.0)),
+                );
             let particle = if animate_particles {
                 particle.with_timed_transformation(wave_drift(
                     8_800 + index as u64 * 370,
@@ -1796,8 +1913,14 @@ fn analyze_audio_envelope(data: AudioData) -> Option<AudioEnvelope> {
     let mut crossings = 0_usize;
     let mut count = 0_usize;
     let mut previous = 0.0_f32;
+    let mut processed_samples = 0_usize;
+    // Для beat/envelope достаточно первых 45 секунд. Без этого анализ
+    // progressive-потока декодировал весь трек в фоне и держал лишнюю CPU-нагрузку
+    // почти всё время прослушивания, хотя визуально поздние значения почти не важны.
+    let max_samples = sample_rate.saturating_mul(channels).saturating_mul(45);
 
     for sample in &mut decoder {
+        processed_samples += 1;
         sumsq += sample * sample;
         diff_sum += (sample - previous).abs();
         if sample.signum() != previous.signum() && sample.abs() > 0.0005 {
@@ -1817,6 +1940,9 @@ fn analyze_audio_envelope(data: AudioData) -> Option<AudioEnvelope> {
             diff_sum = 0.0;
             crossings = 0;
             count = 0;
+        }
+        if processed_samples >= max_samples {
+            break;
         }
     }
     if low.len() < 8 {
@@ -2086,6 +2212,7 @@ impl YandexFast {
             onboarding_visible: !settings.onboarding_seen,
             english_ui: settings.english_ui,
             output_device: settings.output_device.clone(),
+            output_devices: Vec::new(),
             shuffle: false,
             repeat: RepeatMode::Off,
             liked_ids: HashSet::new(),
@@ -2150,7 +2277,11 @@ impl YandexFast {
     fn effective_animation_quality(&self) -> AnimationQuality {
         match self.animation_quality {
             AnimationQuality::Auto if software_rendering() => AnimationQuality::Eco,
-            AnimationQuality::Auto => AnimationQuality::Full,
+            // Auto intentionally не включает continuous Full даже на GPU: на реальном
+            // Mac самым дорогим оказался не один repaint, а постоянный compositing
+            // анимированного фона. Balanced сохраняет яркую сцену и музыкальный пульс
+            // через position-updates почти без дополнительной цены.
+            AnimationQuality::Auto => AnimationQuality::Balanced,
             quality => quality,
         }
     }
@@ -2445,7 +2576,7 @@ impl YandexFast {
                     if generation == self.generation {
                         let position_quantum = match self.effective_animation_quality() {
                             AnimationQuality::Eco => 2.0,
-                            AnimationQuality::Balanced => 0.5,
+                            AnimationQuality::Balanced => 1.0,
                             AnimationQuality::Full | AnimationQuality::Auto => 0.25,
                         };
                         let second_changed = (position / position_quantum).floor() as u64
@@ -4114,9 +4245,20 @@ impl YandexFast {
         self.cover_palette = None;
         let url = track.cover_url("400x400");
         let track_id = track.id.clone();
+        let style = self.animation_style;
         cx.spawn(async move |this, cx| {
             let palette = cx
-                .background_spawn(async move { download_and_analyze_palette(url) })
+                .background_spawn(async move {
+                    let palette = download_and_analyze_palette(url);
+                    if let Some(accent) = palette {
+                        let fallback = [accent; 6];
+                        let colors = wave_scene_colors(accent, fallback, true);
+                        // Тяжёлая часть procedural texture считается заранее в background,
+                        // поэтому смена палитры не создаёт main-thread stutter на новом треке.
+                        let _ = wave_scene_texture(&colors, style);
+                    }
+                    palette
+                })
                 .await;
             this.update(cx, |this, cx| {
                 if this.generation == generation
@@ -4449,6 +4591,11 @@ impl YandexFast {
         self.focused_track_index = None;
         self.invalidate_detail_requests();
         self.detail_loading = false;
+        if page == Page::Settings && self.page != Page::Settings {
+            // cpal enumeration может быть заметно дорогой, поэтому она выполняется
+            // только при входе в настройки, а не на каждый position-tick render.
+            self.output_devices = crate::player::output_devices();
+        }
         self.page = page;
         self.page_transition_epoch = self.page_transition_epoch.wrapping_add(1);
         self.nav_history.clear();
@@ -5774,7 +5921,7 @@ impl YandexFast {
             .flex_shrink_0()
             .bg(
                 if self.page == Page::Wave && self.queue_is_wave && self.current_track.is_some() {
-                    BLACK.opacity(0.08)
+                    BLACK.opacity(0.32)
                 } else {
                     BLACK
                 },
@@ -8933,7 +9080,7 @@ impl YandexFast {
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
                     .child(div().font_semibold().child(self.tr("Анимации", "Animations")))
-                    .child(muted(format!("Авто использует полную анимацию на GPU и экономную при software rendering. Сейчас: {effective_animation}.")))
+                    .child(muted(format!("Авто использует сбалансированную сцену на GPU и экономную при software rendering; непрерывное движение остаётся в режиме «Полные». Сейчас: {effective_animation}.")))
                     .child(
                         div().h_flex().gap_2().children(
                             [
@@ -8951,7 +9098,7 @@ impl YandexFast {
                             }),
                         )
                     )
-                    .child(muted("Характер Волны: Nebula — туманность, Aurora — широкие цветные потоки, Comet — больше движущихся частиц."))
+                    .child(muted("Характер Волны: Nebula — туманность, Aurora — широкие цветные потоки, Comet — компактные облака и больше частиц."))
                     .child(
                         div().h_flex().gap_2().children(
                             [
@@ -9042,7 +9189,7 @@ impl YandexFast {
                                             }));
                                         if self.output_device.is_none() { button.primary() } else { button.ghost() }
                                     })
-                                    .children(crate::player::output_devices().into_iter().take(6).map(|(name, is_default)| {
+                                    .children(self.output_devices.clone().into_iter().take(6).map(|(name, is_default)| {
                                         let selected = self.output_device.as_deref() == Some(name.as_str());
                                         let button = Button::new(format!("output-{}", name.replace(' ', "-")))
                                             .label(if is_default {
