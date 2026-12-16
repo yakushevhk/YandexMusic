@@ -2664,10 +2664,23 @@ impl YandexFast {
     }
 
     fn dismiss_changelog(&mut self, cx: &mut Context<Self>) {
-        self.changelog_visible = false;
         self.last_changelog_version = latest_changelog().0;
         self.persist_settings();
-        cx.notify();
+        // Не убираем overlay синхронно внутри mouse-click dispatch: иначе hit test
+        // того же клика может продолжиться уже в станцию/карточку под модалкой.
+        // Короткая отсрочка визуально незаметна, но click остаётся поглощённым backdrop'ом.
+        cx.spawn(async move |this, cx| {
+            cx.background_spawn(async move {
+                std::thread::sleep(Duration::from_millis(24));
+            })
+            .await;
+            this.update(cx, |this, cx| {
+                this.changelog_visible = false;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn copy_diagnostics_report(&mut self, cx: &mut Context<Self>) {
