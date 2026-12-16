@@ -13,7 +13,7 @@ pub struct MediaIntegration {
 }
 
 impl MediaIntegration {
-    pub fn new() -> Option<Self> {
+    pub fn new(native_hwnd: Option<*mut std::ffi::c_void>) -> Option<Self> {
         // В headless/limited Linux-сессии session bus может отсутствовать. souvlaki
         // в zbus-режиме паникует в фоновом потоке при таком подключении, поэтому
         // интеграцию заранее отключаем, а обычный плеер продолжает работать.
@@ -27,15 +27,13 @@ impl MediaIntegration {
             }
         }
         #[cfg(target_os = "windows")]
-        {
-            // souvlaki требует HWND для SMTC, а gpui-kit пока не отдаёт его наружу.
-            // Лучше корректно работать без системной интеграции, чем падать при запуске.
+        if native_hwnd.is_none() {
             return None;
         }
         let config = PlatformConfig {
             display_name: "YandexFast",
             dbus_name: "yandexfast",
-            hwnd: None,
+            hwnd: native_hwnd,
         };
         let mut controls = MediaControls::new(config).ok()?;
         let (tx, events) = channel();

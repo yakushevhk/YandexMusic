@@ -106,6 +106,9 @@ actions!(
         FocusSearchAction,
         CommandPaletteAction,
         MiniPlayerAction,
+        ListUpAction,
+        ListDownAction,
+        ListActivateAction,
         ShowQueueAction,
         CloseOverlayAction,
         QuitApplicationAction,
@@ -403,6 +406,9 @@ pub struct YandexFast {
     queue: Vec<Track>,
     queue_is_wave: bool,
     queue_index: Option<usize>,
+    focused_track_index: Option<usize>,
+    swipe_x: f32,
+    swipe_y: f32,
     current_track: Option<Track>,
     generation: u64,
     position: f64,
@@ -922,6 +928,7 @@ fn shortcut_hints_overlay(nav_key: &str, playback_key: &str, width: f32) -> Div 
                         .child(shortcut_hint(&nav("T"), "радио по треку"))
                         .child(shortcut_hint(&playback("↑/↓"), "громкость"))
                         .child(shortcut_hint(&nav("K"), "command palette"))
+                        .child(shortcut_hint("↑/↓ + Enter", "выбор и запуск"))
                         .child(shortcut_hint(&playback("Shift+M"), "mini player"))
                         .child(shortcut_hint("Esc", "закрыть экран")),
                 ),
@@ -1853,6 +1860,22 @@ impl YandexFast {
         });
         let root_focus = cx.focus_handle().tab_stop(true);
         root_focus.focus(window, cx);
+        #[cfg(target_os = "windows")]
+        let native_hwnd = {
+            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            window
+                .window_handle()
+                .ok()
+                .and_then(|handle| match handle.as_raw() {
+                    RawWindowHandle::Win32(handle) => {
+                        Some(handle.hwnd.get() as *mut std::ffi::c_void)
+                    }
+                    _ => None,
+                })
+        };
+        #[cfg(not(target_os = "windows"))]
+        let native_hwnd = None;
+
         let settings = load_settings();
         let token_input = cx.new(|cx| {
             InputState::new(window, cx)
@@ -2020,6 +2043,9 @@ impl YandexFast {
             queue: Vec::new(),
             queue_is_wave: false,
             queue_index: None,
+            focused_track_index: None,
+            swipe_x: 0.0,
+            swipe_y: 0.0,
             current_track: None,
             generation: 0,
             position: 0.0,
@@ -2066,7 +2092,7 @@ impl YandexFast {
             disliked_ids: HashSet::new(),
             liked_playlist_keys: HashSet::new(),
             player: PlayerHandle::new(),
-            media: MediaIntegration::new(),
+            media: MediaIntegration::new(native_hwnd),
             tray: TrayIntegration::new(settings.english_ui),
             global_hotkeys: GlobalHotkeys::new(),
             media_track_id: None,
@@ -3681,6 +3707,142 @@ impl YandexFast {
         .detach();
     }
 
+    fn handle_horizontal_swipe(
+        &mut self,
+        event: &ScrollEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.command_palette_visible || self.onboarding_visible || self.mini_player {
+            return;
+        }
+        let (x, y) = match event.delta {
+            ScrollDelta::Pixels(point) => (f32::from(point.x), f32::from(point.y)),
+            ScrollDelta::Lines(point) => (point.x * 32.0, point.y * 32.0),
+        };
+        match event.touch_phase {
+            TouchPhase::Started => {
+                self.swipe_x = x;
+                self.swipe_y = y;
+                return;
+            }
+            TouchPhase::Moved => {
+                self.swipe_x += x;
+                self.swipe_y += y;
+                return;
+            }
+            TouchPhase::Ended | TouchPhase::Cancelled => {}
+        }
+        let total_x = self.swipe_x + x;
+        let total_y = self.swipe_y + y;
+        self.swipe_x = 0.0;
+        self.swipe_y = 0.0;
+        if event.touch_phase != TouchPhase::Ended
+            || total_x.abs() < 110.0
+            || total_x.abs() < total_y.abs() * 1.35
+        {
+            return;
+        }
+
+        let viewport_height: f32 = window.viewport_size().height.into();
+        let event_y: f32 = event.position.y.into();
+        let over_player = event_y > viewport_height - 150.0;
+        // Swipe left advances like turning a page; swipe right returns to the
+        // previous track/page. Exact platform sign can differ, but the pair is
+        // intentionally symmetric so the reverse gesture always undoes it.
+        if over_player || self.page == Page::Queue {
+            if total_x < 0.0 {
+                self.next_track(true, cx);
+            } else {
+                self.previous_track(cx);
+            }
+        } else if total_x > 0.0 && !self.nav_history.is_empty() {
+            self.go_back(cx);
+        }
+        cx.notify();
+    }
+
+    fn keyboard_tracks(&self, cx: &mut Context<Self>) -> (Vec<Track>, bool) {
+        match self.page {
+            Page::Queue => (self.queue.clone(), self.queue_is_wave),
+            Page::Library if self.library_tab == LibraryTab::Tracks => (
+                self.library
+                    .as_ref()
+                    .map(|library| library.liked_tracks.clone())
+                    .unwrap_or_default(),
+                false,
+            ),
+            Page::Search => {
+                let Some(results) = self.search_results.as_ref() else {
+                    return (Vec::new(), false);
+                };
+                match self.search_filter {
+                    SearchFilter::All | SearchFilter::Tracks => (results.tracks.clone(), false),
+                    SearchFilter::Books => (results.podcast_episodes.clone(), false),
+                    _ => (Vec::new(), false),
+                }
+            }
+            Page::AlbumDetail | Page::ArtistDetail | Page::PlaylistDetail => {
+                let tracks = match self.detail.as_ref() {
+                    Some(DetailData::Album { tracks, .. })
+                    | Some(DetailData::Artist { tracks, .. })
+                    | Some(DetailData::Playlist { tracks, .. }) => tracks.clone(),
+                    None => Vec::new(),
+                };
+                (self.filtered_detail_tracks(&tracks, cx), false)
+            }
+            _ => (Vec::new(), false),
+        }
+    }
+
+    fn move_track_keyboard_focus(&mut self, direction: isize, cx: &mut Context<Self>) {
+        if self.command_palette_visible || self.onboarding_visible {
+            return;
+        }
+        let (tracks, _) = self.keyboard_tracks(cx);
+        if tracks.is_empty() {
+            self.focused_track_index = None;
+            cx.notify();
+            return;
+        }
+        let len = tracks.len();
+        let next = match self.focused_track_index {
+            Some(index) if direction < 0 => {
+                if index == 0 {
+                    len - 1
+                } else {
+                    index - 1
+                }
+            }
+            Some(index) => (index + 1) % len,
+            None if direction < 0 => len - 1,
+            None => 0,
+        };
+        self.focused_track_index = Some(next.min(len - 1));
+        if self.page == Page::Library && self.library_tab == LibraryTab::Tracks {
+            self.liked_tracks_scroll
+                .scroll_to_item(next, ScrollStrategy::Nearest);
+        }
+        cx.notify();
+    }
+
+    fn activate_keyboard_track(&mut self, cx: &mut Context<Self>) {
+        if self.command_palette_visible || self.onboarding_visible {
+            return;
+        }
+        let (tracks, wave) = self.keyboard_tracks(cx);
+        let Some(index) = self.focused_track_index else {
+            if !tracks.is_empty() {
+                self.focused_track_index = Some(0);
+                cx.notify();
+            }
+            return;
+        };
+        if index < tracks.len() {
+            self.play_tracks_with_mode(tracks, index, wave, cx);
+        }
+    }
+
     fn play_tracks_shuffled(&mut self, mut tracks: Vec<Track>, cx: &mut Context<Self>) {
         tracks.shuffle(&mut rand::rng());
         self.play_tracks(tracks, 0, cx);
@@ -4276,6 +4438,7 @@ impl YandexFast {
 
     fn open_main_page(&mut self, page: Page, cx: &mut Context<Self>) {
         self.command_palette_visible = false;
+        self.focused_track_index = None;
         self.invalidate_detail_requests();
         self.detail_loading = false;
         self.page = page;
@@ -4973,6 +5136,7 @@ impl YandexFast {
         editable_playlist: Option<Playlist>,
         queue_reorder: bool,
         show_album: bool,
+        keyboard_selected: bool,
         cx: &mut Context<Self>,
     ) -> ListItem {
         let current = self
@@ -4999,6 +5163,14 @@ impl YandexFast {
             .rounded_xl()
             .bg(if current {
                 YELLOW.opacity(0.13)
+            } else if keyboard_selected {
+                PANEL2.opacity(0.72)
+            } else {
+                BLACK.opacity(0.0)
+            })
+            .border_1()
+            .border_color(if keyboard_selected {
+                YELLOW.opacity(0.52)
             } else {
                 BLACK.opacity(0.0)
             })
@@ -5320,6 +5492,7 @@ impl YandexFast {
                                     None,
                                     false,
                                     show_album,
+                                    this.focused_track_index == Some(index),
                                     cx,
                                 ))
                         } else {
@@ -5384,6 +5557,7 @@ impl YandexFast {
                     None,
                     false,
                     self.viewport_width >= 1120.0,
+                    self.focused_track_index == Some(i),
                     cx,
                 )
                 .into_any_element()
@@ -5416,6 +5590,7 @@ impl YandexFast {
                     None,
                     true,
                     self.viewport_width >= 1120.0,
+                    self.focused_track_index == Some(i),
                     cx,
                 )
                 .into_any_element()
@@ -5448,6 +5623,7 @@ impl YandexFast {
                     None,
                     false,
                     false,
+                    self.focused_track_index == Some(i),
                     cx,
                 )
                 .into_any_element()
@@ -5485,6 +5661,7 @@ impl YandexFast {
                     Some(playlist.clone()),
                     false,
                     self.viewport_width >= 1120.0,
+                    self.focused_track_index == Some(i),
                     cx,
                 )
                 .into_any_element()
@@ -9515,6 +9692,9 @@ impl Render for YandexFast {
                     cx.notify();
                 }
             }))
+            .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
+                this.handle_horizontal_swipe(event, window, cx)
+            }))
             .bg(app_background())
             .text_color(FG)
             .on_action(cx.listener(|this, _: &TogglePlayback, _, cx| {
@@ -9573,6 +9753,17 @@ impl Render for YandexFast {
             .on_action(cx.listener(|this, _: &MiniPlayerAction, window, cx| {
                 this.toggle_mini_player(window, cx)
             }))
+            .on_action(
+                cx.listener(|this, _: &ListUpAction, _, cx| this.move_track_keyboard_focus(-1, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ListDownAction, _, cx| {
+                    this.move_track_keyboard_focus(1, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &ListActivateAction, _, cx| this.activate_keyboard_track(cx)),
+            )
             .on_action(cx.listener(|this, _: &ShowQueueAction, _, cx| {
                 this.open_main_page(Page::Queue, cx);
             }))
@@ -9928,6 +10119,9 @@ pub fn run() {
             KeyBinding::new("ctrl-f", FocusSearchAction, Some("YandexFast")),
             KeyBinding::new("ctrl-q", ShowQueueAction, Some("YandexFast")),
             KeyBinding::new("ctrl-k", CommandPaletteAction, Some("YandexFast")),
+            KeyBinding::new("up", ListUpAction, Some("YandexFast")),
+            KeyBinding::new("down", ListDownAction, Some("YandexFast")),
+            KeyBinding::new("enter", ListActivateAction, Some("YandexFast")),
             KeyBinding::new("escape", CloseOverlayAction, Some("YandexFast")),
         ]);
         #[cfg(target_os = "macos")]
