@@ -24,6 +24,8 @@ pub struct ListeningStats {
     pub completed_plays: u64,
     pub skips: u64,
     pub seconds_by_artist: HashMap<String, u64>,
+    #[serde(default)]
+    pub seconds_by_day: HashMap<String, u64>,
     pub seconds_by_track: HashMap<String, u64>,
     pub plays_by_track: HashMap<String, u64>,
 }
@@ -33,6 +35,9 @@ impl ListeningStats {
         let seconds = seconds.max(0.0).round() as u64;
         if seconds > 0 {
             self.total_seconds = self.total_seconds.saturating_add(seconds);
+            let day = chrono::Local::now().format("%Y-%m-%d").to_string();
+            let day_seconds = self.seconds_by_day.entry(day).or_default();
+            *day_seconds = day_seconds.saturating_add(seconds);
             let track_seconds = self.seconds_by_track.entry(track.id.clone()).or_default();
             *track_seconds = track_seconds.saturating_add(seconds);
             for artist in &track.artists {

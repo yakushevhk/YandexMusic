@@ -7844,6 +7844,47 @@ impl YandexFast {
                             .child(div().v_flex().min_w(px(180.)).p_4().rounded_xl().bg(PANEL).child(div().text_2xl().font_bold().text_color(YELLOW).child(self.stats.completed_plays.to_string())).child(muted("дослушано треков")))
                             .child(div().v_flex().min_w(px(180.)).p_4().rounded_xl().bg(PANEL).child(div().text_2xl().font_bold().text_color(YELLOW).child(self.stats.skips.to_string())).child(muted("пропусков")))
                     )
+                    .child(section_title(self.tr("Динамика по дням", "Daily listening")))
+                    .child({
+                        let today = chrono::Local::now().date_naive();
+                        let day_rows: Vec<(String, u64)> = (0..14)
+                            .rev()
+                            .map(|offset| {
+                                let day = today - chrono::Duration::days(offset);
+                                let key = day.format("%Y-%m-%d").to_string();
+                                let seconds = self.stats.seconds_by_day.get(&key).copied().unwrap_or(0);
+                                (day.format("%d.%m").to_string(), seconds)
+                            })
+                            .collect();
+                        let max_seconds = day_rows.iter().map(|(_, seconds)| *seconds).max().unwrap_or(1).max(1);
+                        let current_week: u64 = day_rows.iter().skip(7).map(|(_, seconds)| *seconds).sum();
+                        let previous_week: u64 = day_rows.iter().take(7).map(|(_, seconds)| *seconds).sum();
+                        let trend = if previous_week == 0 {
+                            if current_week > 0 { "новая активность за 7 дней".to_string() } else { "пока нет данных за 14 дней".to_string() }
+                        } else {
+                            let diff = (current_week as f64 / previous_week as f64 - 1.0) * 100.0;
+                            format!("{}% к прошлым 7 дням", if diff >= 0.0 { format!("+{diff:.0}") } else { format!("{diff:.0}") })
+                        };
+                        div().v_flex().gap_2().p_4().rounded_xl().bg(PANEL)
+                            .child(
+                                div().h_flex().items_end().gap_2().h(px(112.))
+                                    .children(day_rows.into_iter().map(|(day, seconds)| {
+                                        div().v_flex().items_center().justify_end().gap_1().h_full().w(px(28.))
+                                            .child(
+                                                div().w(px(18.))
+                                                    .h(px((seconds as f32 / max_seconds as f32 * 72.0).max(if seconds > 0 { 5.0 } else { 2.0 })))
+                                                    .rounded_md()
+                                                    .bg(if seconds > 0 { YELLOW.opacity(0.82) } else { PANEL2 }),
+                                            )
+                                            .child(div().text_size(px(9.)).text_color(MUTED).child(day))
+                                    })),
+                            )
+                            .child(muted(format!(
+                                "{} мин за последние 7 дней · {}",
+                                current_week / 60,
+                                trend
+                            )))
+                    })
                     .child(section_title(self.tr("Топ артистов", "Top artists")))
                     .when(artists.is_empty(), |this| this.child(muted("Пока недостаточно данных")))
                     .children(artists.into_iter().take(12).enumerate().map(|(index, (artist, seconds))| {
@@ -7861,7 +7902,40 @@ impl YandexFast {
                                         ),
                                 ))
                             .child(muted(format!("{} мин", seconds / 60)))
-                    }));
+                    }))
+                    .child(section_title(self.tr("Топ треков", "Top tracks")))
+                    .child({
+                        let mut tracks: Vec<(String, u64)> = self
+                            .stats
+                            .seconds_by_track
+                            .iter()
+                            .map(|(track_id, seconds)| (track_id.clone(), *seconds))
+                            .collect();
+                        tracks.sort_by_key(|(_, seconds)| u64::MAX - *seconds);
+                        let rows: Vec<AnyElement> = tracks
+                            .into_iter()
+                            .take(8)
+                            .enumerate()
+                            .map(|(index, (track_id, seconds))| {
+                                let label = self
+                                    .history
+                                    .iter()
+                                    .find(|entry| entry.track.id == track_id)
+                                    .map(|entry| format!("{} — {}", entry.track.artist_line(), entry.track.title))
+                                    .unwrap_or(track_id);
+                                div().h_flex().items_center().gap_3().px_3().py_2().rounded_xl().bg(if index % 2 == 0 { FG.opacity(0.03) } else { FG.opacity(0.015) })
+                                    .child(div().w(px(24.)).text_color(YELLOW).font_semibold().child(format!("{}", index + 1)))
+                                    .child(div().flex_1().truncate().text_color(FG).child(label))
+                                    .child(muted(format!("{} мин", seconds / 60)))
+                                    .into_any_element()
+                            })
+                            .collect();
+                        if rows.is_empty() {
+                            div().child(muted("Пока недостаточно данных"))
+                        } else {
+                            div().v_flex().gap_1().children(rows)
+                        }
+                    });
             }
         }
         content
