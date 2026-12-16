@@ -4496,6 +4496,11 @@ impl YandexFast {
     }
 
     fn go_back(&mut self, cx: &mut Context<Self>) {
+        eprintln!(
+            "NAVDBG back history={} forward={}",
+            self.nav_history.len(),
+            self.nav_forward.len()
+        );
         self.invalidate_detail_requests();
         self.detail_loading = false;
         if let Some(entry) = self.nav_history.pop() {
@@ -4507,9 +4512,20 @@ impl YandexFast {
             self.detail = entry.detail;
             cx.notify();
         }
+        eprintln!(
+            "NAVDBG after-back history={} forward={} page={:?}",
+            self.nav_history.len(),
+            self.nav_forward.len(),
+            self.page
+        );
     }
 
     fn go_forward(&mut self, cx: &mut Context<Self>) {
+        eprintln!(
+            "NAVDBG forward history={} forward={}",
+            self.nav_history.len(),
+            self.nav_forward.len()
+        );
         self.invalidate_detail_requests();
         self.detail_loading = false;
         if let Some(entry) = self.nav_forward.pop() {
@@ -7351,10 +7367,7 @@ impl YandexFast {
             .gap_4()
             .px_5()
             .when(
-                matches!(
-                    self.page,
-                    Page::AlbumDetail | Page::ArtistDetail | Page::PlaylistDetail
-                ) && !self.nav_history.is_empty(),
+                !self.nav_history.is_empty() || !self.nav_forward.is_empty(),
                 |this| {
                     this.child(
                         div()
@@ -7365,6 +7378,7 @@ impl YandexFast {
                                     .ghost()
                                     .icon(IconName::ChevronLeft)
                                     .accessibility_label("Назад")
+                                    .disabled(self.nav_history.is_empty())
                                     .on_click(cx.listener(|this, _, _, cx| this.go_back(cx))),
                             )
                             .child(
@@ -12103,7 +12117,8 @@ impl Render for YandexFast {
                                         | Page::AlbumDetail
                                         | Page::ArtistDetail
                                         | Page::PlaylistDetail
-                                ),
+                                ) || !self.nav_history.is_empty()
+                                    || !self.nav_forward.is_empty(),
                                 |this| this.child(self.render_topbar(cx)),
                             )
                             .child(
