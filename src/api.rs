@@ -303,7 +303,10 @@ fn parse_track(v: &Value) -> Track {
         duration_ms: get_u64(v, "durationMs"),
         cover_uri: get_string(v, "coverUri").or_if_empty(|| get_string(v, "ogImage")),
         available: get_bool(v, "available"),
-        lyrics_available: get_bool(v, "lyricsAvailable"),
+        lyrics_available: get_bool(v, "lyricsAvailable")
+            || v.get("lyricsInfo").is_some_and(|info| {
+                get_bool(info, "hasAvailableSyncLyrics") || get_bool(info, "hasAvailableTextLyrics")
+            }),
         explicit: get_bool(v, "explicit") || get_string(v, "contentWarning").contains("explicit"),
         content_type: normalize_track_type(&get_string(v, "type")),
         remember_position: get_bool(v, "rememberPosition"),
@@ -1554,6 +1557,20 @@ mod tests {
             "trackCount": 12
         }));
         assert_eq!(album.content_type, "audiobook");
+    }
+
+    #[test]
+    fn lyrics_info_counts_as_available_even_when_legacy_flag_is_false() {
+        let track = parse_track(&serde_json::json!({
+            "id": "157620572",
+            "title": "Song",
+            "lyricsAvailable": false,
+            "lyricsInfo": {
+                "hasAvailableSyncLyrics": true,
+                "hasAvailableTextLyrics": true
+            }
+        }));
+        assert!(track.lyrics_available);
     }
 
     #[test]

@@ -520,6 +520,82 @@ fn skeleton_page(label: &str, rows: bool) -> Div {
         })
 }
 
+fn wave_lyric_window(
+    lines: &[LyricLine],
+    position: f64,
+) -> Option<(Option<String>, String, Option<String>)> {
+    let timed: Vec<&LyricLine> = lines
+        .iter()
+        .filter(|line| line.time < 999_999.0 && !line.text.trim().is_empty())
+        .collect();
+    let active = timed
+        .iter()
+        .rposition(|line| line.time <= position + 0.15)?;
+    Some((
+        active
+            .checked_sub(1)
+            .and_then(|index| timed.get(index))
+            .map(|line| line.text.clone()),
+        timed.get(active)?.text.clone(),
+        timed.get(active + 1).map(|line| line.text.clone()),
+    ))
+}
+
+fn wave_karaoke_block(
+    previous: Option<String>,
+    current: String,
+    next: Option<String>,
+    compact_width: bool,
+    short_layout: bool,
+    max_width: f32,
+) -> Div {
+    let current_size = if short_layout {
+        21.0
+    } else if compact_width {
+        23.0
+    } else {
+        28.0
+    };
+    let side_size = if short_layout { 12.0 } else { 13.0 };
+    let side_line = |text: String, opacity: f32| {
+        div()
+            .w_full()
+            .text_center()
+            .truncate()
+            .text_size(px(side_size))
+            .line_height(px(side_size + 4.0))
+            .text_color(FG.opacity(opacity))
+            .child(text)
+    };
+    div()
+        .v_flex()
+        .w_full()
+        .max_w(px(max_width))
+        .items_center()
+        .gap_1()
+        .px_4()
+        .py_2()
+        .rounded_3xl()
+        .bg(BLACK.opacity(0.22))
+        .border_1()
+        .border_color(FG.opacity(0.075))
+        .shadow_lg()
+        .when_some(previous, |this, line| this.child(side_line(line, 0.42)))
+        .child(
+            div()
+                .w_full()
+                .text_center()
+                .whitespace_normal()
+                .line_clamp(2)
+                .text_size(px(current_size))
+                .line_height(px(current_size + 5.0))
+                .font_bold()
+                .text_color(YELLOW)
+                .child(current),
+        )
+        .when_some(next, |this, line| this.child(side_line(line, 0.58)))
+}
+
 fn shortcut_hint(key: &str, label: &str) -> Div {
     div()
         .h_flex()
@@ -2861,6 +2937,9 @@ impl YandexFast {
             vec![track.cover_url("120x120"), track.cover_url("400x400")],
             cx,
         );
+        if self.queue_is_wave && track.lyrics_available {
+            self.request_lyrics(cx);
+        }
         self.duration = track.duration_ms as f64 / 1000.0;
         self.position = resume_position.unwrap_or(0.0);
         self.position_save_last = self.position;
@@ -5382,30 +5461,16 @@ impl YandexFast {
         let content_width = (viewport_width - 252.0).max(360.0);
         let compact_width = content_width < 1120.0;
         let short_layout = viewport_height < 740.0;
-        let current_lyric = if short_layout {
-            None
-        } else {
-            current.as_ref().and_then(|track| {
-                if self.lyrics_track_id.as_ref() == Some(&track.id) {
-                    self.lyrics.as_ref().and_then(|lines| {
-                        if lines.first().is_some_and(|line| line.time < 999_999.0) {
-                            lines
-                                .iter()
-                                .rev()
-                                .find(|line| {
-                                    line.time <= self.position + 0.15
-                                        && !line.text.trim().is_empty()
-                                })
-                                .map(|line| line.text.clone())
-                        } else {
-                            None
-                        }
-                    })
-                } else {
-                    None
-                }
-            })
-        };
+        let lyric_window = current.as_ref().and_then(|track| {
+            if self.lyrics_track_id.as_ref() == Some(&track.id) {
+                self.lyrics
+                    .as_deref()
+                    .and_then(|lines| wave_lyric_window(lines, self.position))
+            } else {
+                None
+            }
+        });
+        let karaoke_visible = lyric_window.is_some();
         let rail_width = if compact_width {
             0.0
         } else if viewport_width < 1350.0 {
@@ -5419,6 +5484,14 @@ impl YandexFast {
             68.0
         } else {
             92.0
+        } - if karaoke_visible {
+            if short_layout {
+                6.0
+            } else {
+                10.0
+            }
+        } else {
+            0.0
         };
         let artist_len = current
             .as_ref()
@@ -5431,15 +5504,16 @@ impl YandexFast {
             base_title_size
         };
         let title_size = base_title_size.min(two_line_title_size);
-        let cover_size = if short_layout {
-            128.0
+        let cover_size: f32 = (if short_layout {
+            128.0_f32
         } else if compact_width {
             168.0
         } else {
             204.0
-        };
+        } - if karaoke_visible { 24.0 } else { 0.0 })
+        .max(104.0_f32);
         let vertical_gap = if short_layout { 8.0 } else { 16.0 };
-        let vertical_padding = if short_layout { 12.0 } else { 24.0 };
+        let vertical_padding = if short_layout { 10.0 } else { 22.0 };
         let mut upcoming_rows: Vec<AnyElement> = Vec::new();
         if wave_active {
             let queue = self.queue.clone();
@@ -5460,7 +5534,10 @@ impl YandexFast {
         }
 
         let mut compact_upcoming_rows: Vec<AnyElement> = Vec::new();
-        if rail_width == 0.0 && viewport_height >= 660.0 {
+        if rail_width == 0.0
+            && viewport_height >= 660.0
+            && (!karaoke_visible || viewport_height >= 780.0)
+        {
             if wave_active {
                 let queue = self.queue.clone();
                 let start = self.queue_index.map(|index| index + 1).unwrap_or(0);
@@ -5758,6 +5835,16 @@ impl YandexFast {
                                         .children(compact_upcoming_rows),
                                 )
                             })
+                            .when_some(lyric_window.clone(), |this, (previous, line, next)| {
+                                this.child(wave_karaoke_block(
+                                    previous,
+                                    line,
+                                    next,
+                                    compact_width,
+                                    short_layout,
+                                    central_width.min(680.0),
+                                ))
+                            })
                             .when_some(current.clone(), |this, track| {
                                 this.child(
                                     div()
@@ -5979,18 +6066,6 @@ impl YandexFast {
                                                 })),
                                         ),
                                 )
-                                .when_some(current_lyric.clone(), |this, line| {
-                                    this.child(
-                                        div()
-                                            .max_w(px(760.))
-                                            .text_center()
-                                            .truncate()
-                                            .text_sm()
-                                            .font_medium()
-                                            .text_color(FG.opacity(0.78))
-                                            .child(line),
-                                    )
-                                })
                                 .child(
                                     div()
                                         .text_xs()
