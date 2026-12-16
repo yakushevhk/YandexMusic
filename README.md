@@ -48,9 +48,13 @@
 | --- | --- |
 | ![Станции](docs/screenshots/linux-stations.png) | ![Чарт](docs/screenshots/linux-chart.png) |
 
-| Поиск |
+| Поиск | Очередь с multi-select |
+| --- | --- |
+| ![Поиск](docs/screenshots/linux-search.png) | ![Очередь](docs/screenshots/linux-queue.png) |
+
+| Настройки |
 | --- |
-| ![Поиск](docs/screenshots/linux-search.png) |
+| ![Настройки](docs/screenshots/linux-settings.png) |
 
 | Аудиокнига |
 | --- |
