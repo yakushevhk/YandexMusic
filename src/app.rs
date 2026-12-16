@@ -2668,6 +2668,9 @@ impl YandexFast {
         app.player.output_device(app.output_device.clone());
         app.start_clock(cx);
         if let Some(token) = load_token() {
+            // token нужен синхронно уже до завершения account(): в первую секунду
+            // deep link из argv/on_open_urls может запросить трек по API.
+            app.token = token.clone();
             app.connect_token(token, false, cx);
         }
         app
