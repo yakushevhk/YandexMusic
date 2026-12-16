@@ -157,6 +157,10 @@ pub struct SearchResults {
 #[derive(Clone, Debug, Default)]
 pub struct LibraryData {
     pub liked_tracks: Vec<Track>,
+    // Полный список id нужен для сердечек и ленивой подгрузки: у больших коллекций
+    // нет смысла скачивать метаданные тысяч треков до того, как пользователь их открыл.
+    pub liked_track_ids: Vec<String>,
+    pub liked_tracks_cursor: usize,
     pub playlists: Vec<Playlist>,
     pub albums: Vec<Album>,
     pub artists: Vec<Artist>,
@@ -749,16 +753,26 @@ impl YandexClient {
     }
 
     pub fn home(&self) -> Result<HomeData> {
-        let json = self.get(
-            "/landing3",
-            &[
-                (
-                    "blocks",
-                    "personalplaylists,new-releases,new-playlists".into(),
-                ),
-                ("eitherUserId", "10254713668400548221".into()),
-            ],
-        )?;
+        let (landing_result, chart_result) = std::thread::scope(|scope| {
+            let landing_handle = scope.spawn(|| {
+                self.get(
+                    "/landing3",
+                    &[
+                        (
+                            "blocks",
+                            "personalplaylists,new-releases,new-playlists".into(),
+                        ),
+                        ("eitherUserId", "10254713668400548221".into()),
+                    ],
+                )
+            });
+            let chart_handle = scope.spawn(|| self.chart());
+            (
+                landing_handle.join().expect("landing worker"),
+                chart_handle.join().expect("chart worker"),
+            )
+        });
+        let json = landing_result?;
         let blocks = json
             .get("result")
             .and_then(|r| r.get("blocks"))
@@ -802,7 +816,7 @@ impl YandexClient {
                 }
             }
         }
-        home.chart = self.chart()?;
+        home.chart = chart_result?;
         Ok(home)
     }
 
@@ -839,9 +853,55 @@ impl YandexClient {
             .map(|x| get_string(x, "id"))
             .filter(|x| !x.is_empty())
             .collect();
-        let liked_tracks = self.tracks(&ids)?;
+        let initial_ids: Vec<String> = ids.iter().take(120).cloned().collect();
+        // Секции библиотеки независимы, поэтому запрашиваем их параллельно.
+        // До ленивой подгрузки эти round-trip'ы складывались в несколько секунд
+        // даже до того, как sidebar получал первый плейлист.
+        let (
+            liked_tracks_result,
+            playlists_json_result,
+            albums_json_result,
+            artists_json_result,
+            liked_playlists_json_result,
+        ) = std::thread::scope(|scope| {
+            let tracks_handle = scope.spawn(|| self.tracks(&initial_ids));
+            let playlists_handle =
+                scope.spawn(|| self.get(&format!("/users/{}/playlists/list", uid), &[]));
+            let albums_handle = scope.spawn(|| {
+                self.get(
+                    &format!("/users/{}/likes/albums", uid),
+                    &[("rich", "True".into())],
+                )
+            });
+            let artists_handle = scope.spawn(|| {
+                self.get(
+                    &format!("/users/{}/likes/artists", uid),
+                    &[("rich", "True".into())],
+                )
+            });
+            let liked_playlists_handle = scope.spawn(|| {
+                self.get(
+                    &format!("/users/{}/likes/playlists", uid),
+                    &[("rich", "True".into())],
+                )
+            });
+            (
+                tracks_handle.join().expect("liked tracks worker"),
+                playlists_handle.join().expect("playlists worker"),
+                albums_handle.join().expect("albums worker"),
+                artists_handle.join().expect("artists worker"),
+                liked_playlists_handle
+                    .join()
+                    .expect("liked playlists worker"),
+            )
+        });
+        let liked_tracks = liked_tracks_result?;
+        let liked_tracks_cursor = initial_ids.len();
+        let playlists_json = playlists_json_result?;
+        let albums_json = albums_json_result?;
+        let artists_json = artists_json_result?;
+        let liked_playlists_json = liked_playlists_json_result?;
 
-        let playlists_json = self.get(&format!("/users/{}/playlists/list", uid), &[])?;
         let playlists: Vec<Playlist> = playlists_json
             .get("result")
             .and_then(|x| x.as_array())
@@ -852,10 +912,6 @@ impl YandexClient {
             .filter(|p| p.kind != 0)
             .collect();
 
-        let albums_json = self.get(
-            &format!("/users/{}/likes/albums", uid),
-            &[("rich", "True".into())],
-        )?;
         let albums = albums_json
             .get("result")
             .and_then(|x| x.as_array())
@@ -867,10 +923,6 @@ impl YandexClient {
             .filter(|x| !x.id.is_empty())
             .collect();
 
-        let artists_json = self.get(
-            &format!("/users/{}/likes/artists", uid),
-            &[("rich", "True".into())],
-        )?;
         let artists = artists_json
             .get("result")
             .and_then(|x| x.as_array())
@@ -882,10 +934,6 @@ impl YandexClient {
             .filter(|x| !x.id.is_empty())
             .collect();
 
-        let liked_playlists_json = self.get(
-            &format!("/users/{}/likes/playlists", uid),
-            &[("rich", "True".into())],
-        )?;
         let liked_playlists: Vec<Playlist> = liked_playlists_json
             .get("result")
             .and_then(|x| x.as_array())
@@ -908,6 +956,8 @@ impl YandexClient {
 
         Ok(LibraryData {
             liked_tracks,
+            liked_track_ids: ids,
+            liked_tracks_cursor,
             playlists,
             albums,
             artists,

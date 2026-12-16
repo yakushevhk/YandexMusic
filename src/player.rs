@@ -3,12 +3,13 @@
 use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player};
 use std::io::Cursor;
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
 #[derive(Debug)]
 pub enum PlayerCommand {
-    Load { bytes: Vec<u8>, generation: u64 },
+    Load { bytes: Arc<[u8]>, generation: u64 },
     Pause,
     Resume,
     Stop,
@@ -44,7 +45,7 @@ impl PlayerHandle {
         Self { tx, rx }
     }
 
-    pub fn load(&self, bytes: Vec<u8>, generation: u64) {
+    pub fn load(&self, bytes: Arc<[u8]>, generation: u64) {
         let _ = self.tx.send(PlayerCommand::Load { bytes, generation });
     }
     pub fn pause(&self) {
