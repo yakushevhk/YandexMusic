@@ -1666,17 +1666,50 @@ fn wave_particles(
     // При смене обложки/станции baked scene плавно проявляется за 600 мс.
     // Старая текстура не перерисовывается каждый кадр: анимация меняет только opacity
     // уже готового bitmap, поэтому плавность почти бесплатна для GPU/CPU.
+    thread_local! {
+        static LAST_SCENE_TEXTURE: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+    }
+    let previous_scene = LAST_SCENE_TEXTURE.with(|last| {
+        let mut last = last.borrow_mut();
+        if last.as_ref() == Some(&scene_texture) {
+            None
+        } else {
+            last.replace(scene_texture.clone())
+        }
+    });
     let scene = img(scene_texture)
         .absolute()
         .inset_0()
         .size_full()
         .object_fit(ObjectFit::Cover)
         .with_animation(
-            scene_key,
+            scene_key.clone(),
             Animation::new(Duration::from_millis(600)).with_max_fps(24.0),
             move |scene, delta| scene.opacity(scene_opacity * delta),
         );
-    let mut children: Vec<AnyElement> = vec![scene.into_any_element()];
+    let mut children: Vec<AnyElement> = Vec::new();
+    if let Some(previous_scene) = previous_scene {
+        let previous_key = format!("{}-out", scene_key);
+        // Старая сцена не исчезает резко: один уже готовый bitmap уходит в ноль,
+        // пока новый проявляется поверх. Перерисовки пикселей при этом нет — меняется
+        // только opacity, поэтому crossfade остаётся дешёвым даже в Balanced/Auto.
+        children.push(
+            img(previous_scene)
+                .absolute()
+                .inset_0()
+                .size_full()
+                .object_fit(ObjectFit::Cover)
+                .with_animation(
+                    previous_key,
+                    Animation::new(Duration::from_millis(600)).with_max_fps(24.0),
+                    move |scene, delta| {
+                        scene.opacity(scene_opacity * (1.0 - delta).clamp(0.0, 1.0))
+                    },
+                )
+                .into_any_element(),
+        );
+    }
+    children.push(scene.into_any_element());
 
     let viewport_basis = viewport_width.max(viewport_height * 1.45);
     let heartbeat_fps = match quality {
@@ -3937,8 +3970,20 @@ impl YandexFast {
                     let mut revision = playlist.revision;
                     let mut added = 0_usize;
                     for track in export.tracks.iter().rev().take(300) {
+                        let mut track = track.clone();
+                        if track.album_id.is_empty() {
+                            // В старых/частично доступных элементах плейлиста Яндекс иногда
+                            // не отдаёт albumId внутри списка. Догружаем полную metadata точечно,
+                            // иначе change-relative API корректно отказывает такому треку.
+                            if let Ok(full) = client.track(&track.id) {
+                                track.album_id = full.album_id;
+                            }
+                        }
+                        if track.album_id.is_empty() {
+                            continue;
+                        }
                         if client
-                            .playlist_add_track(account.uid, playlist.kind, revision, track)
+                            .playlist_add_track(account.uid, playlist.kind, revision, &track)
                             .is_ok()
                         {
                             revision += 1;
@@ -4035,6 +4080,38 @@ impl YandexFast {
         self.queue_selection_anchor = None;
         self.prefetch_upcoming_audio(cx);
         cx.notify();
+    }
+
+    fn clear_queue_selection_deferred(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_spawn(async move {
+                std::thread::sleep(Duration::from_millis(24));
+            })
+            .await;
+            this.update(cx, |this, cx| {
+                this.queue_selected.clear();
+                this.queue_selection_anchor = None;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn clear_detail_selection_deferred(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_spawn(async move {
+                std::thread::sleep(Duration::from_millis(24));
+            })
+            .await;
+            this.update(cx, |this, cx| {
+                this.detail_selected.clear();
+                this.detail_selection_anchor = None;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn remove_selected_queue_tracks(&mut self, cx: &mut Context<Self>) {
@@ -10380,9 +10457,7 @@ impl YandexFast {
                                         .ghost()
                                         .label("Снять выбор")
                                         .on_click(cx.listener(|this, _, _, cx| {
-                                            this.detail_selected.clear();
-                                            this.detail_selection_anchor = None;
-                                            cx.notify();
+                                            this.clear_detail_selection_deferred(cx)
                                         })),
                                 ),
                         )
@@ -10728,9 +10803,7 @@ impl YandexFast {
                                 .ghost()
                                 .label("Снять выбор")
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    this.queue_selected.clear();
-                                    this.queue_selection_anchor = None;
-                                    cx.notify();
+                                    this.clear_queue_selection_deferred(cx)
                                 })),
                         ),
                 )
@@ -12301,7 +12374,61 @@ fn open_main_window(cx: &mut App) {
     .detach_and_log_err(cx);
 }
 
+#[cfg(target_os = "linux")]
+fn register_linux_url_scheme() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let Some(home) = std::env::var_os("HOME") else {
+        return;
+    };
+    let applications = PathBuf::from(home).join(".local/share/applications");
+    if fs::create_dir_all(&applications).is_err() {
+        return;
+    }
+    let desktop = applications.join("yandexfast.desktop");
+    let exec = exe.to_string_lossy().replace(' ', "\\ ");
+    let content = format!(
+        "[Desktop Entry]\nType=Application\nName=YandexFast\nExec={exec} %u\nNoDisplay=false\nTerminal=false\nMimeType=x-scheme-handler/yandexfast;\nCategories=Audio;Music;\n"
+    );
+    if fs::read_to_string(&desktop).ok().as_deref() != Some(content.as_str())
+        && fs::write(&desktop, content).is_err()
+    {
+        return;
+    }
+    // Регистрация локальная для пользователя и обратимая удалением desktop-файла.
+    // Ошибки xdg-utils не критичны: файл всё равно остаётся корректной декларацией.
+    let _ = std::process::Command::new("update-desktop-database")
+        .arg(&applications)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+    let _ = std::process::Command::new("xdg-mime")
+        .args([
+            "default",
+            "yandexfast.desktop",
+            "x-scheme-handler/yandexfast",
+        ])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+}
+
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    register_linux_url_scheme();
+
+    // Linux/Windows передают custom URL как argv при запуске через desktop/реестр;
+    // macOS дополнительно присылает повторные открытия через on_open_urls ниже.
+    for arg in std::env::args().skip(1) {
+        if arg.starts_with("yandexfast://") || parse_yandex_music_link(&arg).is_some() {
+            EXTERNAL_URL_EVENTS
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .push(arg);
+        }
+    }
+
     let application = gpui_kit::application().with_assets(gpui_kit::assets::AllAssets);
     application.on_open_urls(|urls| {
         let mut pending = EXTERNAL_URL_EVENTS
