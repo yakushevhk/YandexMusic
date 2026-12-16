@@ -6,6 +6,9 @@
 
 mod api;
 mod app;
+mod global_hotkeys;
+mod local;
+mod media;
 mod player;
 mod text;
 mod updater;

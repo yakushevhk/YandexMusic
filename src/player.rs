@@ -3,7 +3,10 @@
 //! Потоки хранятся только в оперативной памяти во время прослушивания. Это осознанное
 //! ограничение неофициального open-source клиента, а не offline-download функция.
 
-use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player};
+use rodio::{
+    cpal::traits::{DeviceTrait, HostTrait},
+    Decoder, DeviceSinkBuilder, MixerDeviceSink, Player,
+};
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -400,6 +403,8 @@ pub enum PlayerCommand {
     Stop,
     Seek(f64),
     Volume(f32),
+    Speed(f32),
+    OutputDevice(Option<String>),
     Shutdown,
 }
 
@@ -448,6 +453,12 @@ impl PlayerHandle {
     pub fn volume(&self, volume: f32) {
         let _ = self.tx.send(PlayerCommand::Volume(volume));
     }
+    pub fn speed(&self, speed: f32) {
+        let _ = self.tx.send(PlayerCommand::Speed(speed));
+    }
+    pub fn output_device(&self, device: Option<String>) {
+        let _ = self.tx.send(PlayerCommand::OutputDevice(device));
+    }
     pub fn drain_events(&self) -> Vec<PlayerEvent> {
         let mut out = Vec::new();
         while let Ok(ev) = self.rx.try_recv() {
@@ -457,8 +468,54 @@ impl PlayerHandle {
     }
 }
 
-fn open_music_sink() -> Result<MixerDeviceSink, rodio::DeviceSinkError> {
-    DeviceSinkBuilder::from_default_device()
+pub fn output_devices() -> Vec<(String, bool)> {
+    let host = rodio::cpal::default_host();
+    let default = host.default_output_device().and_then(|device| {
+        device
+            .description()
+            .map(|description| description.name().to_string())
+            .ok()
+    });
+    host.output_devices()
+        .map(|devices| {
+            devices
+                .filter_map(|device| {
+                    device
+                        .description()
+                        .map(|description| description.name().to_string())
+                        .ok()
+                })
+                .map(|name| {
+                    let is_default = default.as_deref() == Some(name.as_str());
+                    (name, is_default)
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn open_music_sink(device_name: Option<&str>) -> Result<MixerDeviceSink, rodio::DeviceSinkError> {
+    let selected = device_name.and_then(|name| {
+        rodio::cpal::default_host()
+            .output_devices()
+            .ok()
+            .and_then(|mut devices| {
+                devices.find(|device| {
+                    device
+                        .description()
+                        .map(|description| description.name().to_string())
+                        .ok()
+                        .as_deref()
+                        == Some(name)
+                })
+            })
+    });
+    let builder = if let Some(device) = selected {
+        DeviceSinkBuilder::from_device(device)
+    } else {
+        DeviceSinkBuilder::from_default_device()
+    };
+    builder
         .and_then(|builder| {
             builder
                 .with_buffer_size(rodio::cpal::BufferSize::Fixed(4096))
@@ -467,8 +524,8 @@ fn open_music_sink() -> Result<MixerDeviceSink, rodio::DeviceSinkError> {
         .or_else(|_| DeviceSinkBuilder::open_default_sink())
 }
 
-fn open_sink(events: &Sender<PlayerEvent>) -> Option<MixerDeviceSink> {
-    match open_music_sink() {
+fn open_sink(events: &Sender<PlayerEvent>, device_name: Option<&str>) -> Option<MixerDeviceSink> {
+    match open_music_sink(device_name) {
         Ok(mut sink) => {
             sink.log_on_drop(false);
             Some(sink)
@@ -489,6 +546,9 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
     let mut generation = 0_u64;
     let mut was_empty = true;
     let mut volume = 0.82_f32;
+    let mut speed = 1.0_f32;
+    let mut output_device: Option<String> = None;
+    let mut output_dirty = false;
 
     loop {
         while let Ok(cmd) = rx.try_recv() {
@@ -498,8 +558,9 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
                     generation: gen,
                 } => {
                     generation = gen;
-                    if sink.is_none() {
-                        sink = open_sink(&events);
+                    if sink.is_none() || output_dirty {
+                        sink = open_sink(&events, output_device.as_deref());
+                        output_dirty = false;
                     }
                     let Some(sink) = sink.as_ref() else {
                         continue;
@@ -507,6 +568,7 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
 
                     let next_player = Player::connect_new(sink.mixer());
                     next_player.set_volume(volume);
+                    next_player.set_speed(speed);
                     let byte_len = data.byte_len();
                     let builder = Decoder::builder().with_data(data).with_seekable(true);
                     let builder = if let Some(byte_len) = byte_len {
@@ -559,6 +621,18 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
                     volume = v.clamp(0.0, 1.0);
                     if let Some(player) = player.as_ref() {
                         player.set_volume(volume);
+                    }
+                }
+                PlayerCommand::Speed(value) => {
+                    speed = value.clamp(0.5, 2.5);
+                    if let Some(player) = player.as_ref() {
+                        player.set_speed(speed);
+                    }
+                }
+                PlayerCommand::OutputDevice(device) => {
+                    if output_device != device {
+                        output_device = device;
+                        output_dirty = true;
                     }
                 }
                 PlayerCommand::Shutdown => return,

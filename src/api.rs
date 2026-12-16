@@ -167,6 +167,7 @@ pub struct LibraryData {
     pub playlists: Vec<Playlist>,
     pub albums: Vec<Album>,
     pub artists: Vec<Artist>,
+    pub podcasts: Vec<Album>,
 }
 
 #[derive(Clone, Debug)]
@@ -686,6 +687,34 @@ impl YandexClient {
             .collect())
     }
 
+    pub fn similar_artists(&self, artist_id: &str) -> Result<Vec<Artist>> {
+        let json = self.get(&format!("/artists/{}/similar", artist_id), &[])?;
+        Ok(json
+            .get("result")
+            .and_then(|result| result.get("similarArtists"))
+            .and_then(|artists| artists.as_array())
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .map(parse_artist)
+            .filter(|artist| !artist.id.is_empty() && artist.name != "unknown")
+            .collect())
+    }
+
+    pub fn similar_tracks(&self, track_id: &str) -> Result<Vec<Track>> {
+        let json = self.get(&format!("/tracks/{}/similar", track_id), &[])?;
+        Ok(json
+            .get("result")
+            .and_then(|result| result.get("similarTracks"))
+            .and_then(|tracks| tracks.as_array())
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .map(parse_track)
+            .filter(|track| !track.id.is_empty())
+            .collect())
+    }
+
     pub fn artist_albums(&self, artist_id: &str) -> Result<Vec<Album>> {
         let json = self.get(
             &format!("/artists/{}/direct-albums", artist_id),
@@ -843,6 +872,33 @@ impl YandexClient {
             .collect())
     }
 
+    pub fn podcasts_landing(&self) -> Result<Vec<Album>> {
+        let json = self.get("/landing3/podcasts", &[])?;
+        let ids: Vec<String> = json
+            .get("result")
+            .and_then(|result| result.get("podcasts"))
+            .and_then(|podcasts| podcasts.as_array())
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .take(24)
+            .filter_map(|id| id.as_u64().map(|value| value.to_string()))
+            .collect();
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let albums_json = self.get("/albums", &[("album-ids", ids.join(","))])?;
+        Ok(albums_json
+            .get("result")
+            .and_then(|albums| albums.as_array())
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .map(parse_album)
+            .filter(|album| !album.id.is_empty())
+            .collect())
+    }
+
     pub fn library(&self, uid: u64) -> Result<LibraryData> {
         let likes_json = self.get(
             &format!("/users/{}/likes/tracks", uid),
@@ -869,6 +925,7 @@ impl YandexClient {
             albums_json_result,
             artists_json_result,
             liked_playlists_json_result,
+            podcasts_result,
         ) = std::thread::scope(|scope| {
             let tracks_handle = scope.spawn(|| self.tracks(&initial_ids));
             let playlists_handle =
@@ -891,6 +948,7 @@ impl YandexClient {
                     &[("rich", "True".into())],
                 )
             });
+            let podcasts_handle = scope.spawn(|| self.podcasts_landing());
             (
                 tracks_handle.join().expect("liked tracks worker"),
                 playlists_handle.join().expect("playlists worker"),
@@ -899,6 +957,7 @@ impl YandexClient {
                 liked_playlists_handle
                     .join()
                     .expect("liked playlists worker"),
+                podcasts_handle.join().expect("podcasts worker"),
             )
         });
         let liked_tracks = liked_tracks_result?;
@@ -907,6 +966,7 @@ impl YandexClient {
         let albums_json = albums_json_result?;
         let artists_json = artists_json_result?;
         let liked_playlists_json = liked_playlists_json_result?;
+        let podcasts = podcasts_result.unwrap_or_default();
 
         let playlists: Vec<Playlist> = playlists_json
             .get("result")
@@ -967,6 +1027,7 @@ impl YandexClient {
             playlists,
             albums,
             artists,
+            podcasts,
         })
     }
 
@@ -1089,6 +1150,52 @@ impl YandexClient {
 
     pub fn delete_playlist(&self, uid: u64, kind: u64) -> Result<()> {
         self.post_empty(&format!("/users/{}/playlists/{}/delete", uid, kind), &[])?;
+        Ok(())
+    }
+
+    pub fn playlist_rename(&self, uid: u64, kind: u64, title: &str) -> Result<Playlist> {
+        let json = self.post_form(
+            &format!("/users/{}/playlists/{}/name", uid, kind),
+            &[("value", title.into())],
+        )?;
+        let playlist = parse_playlist(json.get("result").unwrap_or(&Value::Null));
+        if playlist.kind == 0 {
+            Err(anyhow!("Яндекс не подтвердил переименование плейлиста"))
+        } else {
+            Ok(playlist)
+        }
+    }
+
+    pub fn playlist_move_track(
+        &self,
+        uid: u64,
+        kind: u64,
+        revision: u64,
+        from: usize,
+        to: usize,
+        track: &Track,
+    ) -> Result<()> {
+        let diff = serde_json::json!([
+            {
+                "op": "delete",
+                "from": from,
+                "to": from + 1
+            },
+            {
+                "op": "insert",
+                "at": to,
+                "tracks": [{ "id": track.id, "albumId": track.album_id }]
+            }
+        ])
+        .to_string();
+        self.post_form(
+            &format!("/users/{}/playlists/{}/change", uid, kind),
+            &[
+                ("kind", kind.to_string()),
+                ("diff", diff),
+                ("revision", revision.to_string()),
+            ],
+        )?;
         Ok(())
     }
 

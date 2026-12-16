@@ -23,16 +23,28 @@ pub enum UpdateEvent {
     Disabled,
     UnsupportedPlatform,
     Checking,
-    Downloading { percent: Option<u8> },
-    UpToDate { version: String },
-    Installed { version: String },
+    Downloading {
+        percent: Option<u8>,
+    },
+    UpToDate {
+        version: String,
+    },
+    Installed {
+        version: String,
+        notes: Option<String>,
+    },
     Error(String),
 }
 
 enum UpdateOutcome {
     UnsupportedPlatform,
-    UpToDate { version: String },
-    Installed { version: String },
+    UpToDate {
+        version: String,
+    },
+    Installed {
+        version: String,
+        notes: Option<String>,
+    },
 }
 
 pub fn spawn_update_check() -> mpsc::Receiver<UpdateEvent> {
@@ -50,8 +62,8 @@ pub fn spawn_update_check() -> mpsc::Receiver<UpdateEvent> {
             Ok(UpdateOutcome::UpToDate { version }) => {
                 let _ = tx.send(UpdateEvent::UpToDate { version });
             }
-            Ok(UpdateOutcome::Installed { version }) => {
-                let _ = tx.send(UpdateEvent::Installed { version });
+            Ok(UpdateOutcome::Installed { version, notes }) => {
+                let _ = tx.send(UpdateEvent::Installed { version, notes });
             }
             Err(error) => {
                 let _ = tx.send(UpdateEvent::Error(update_error_message(&error)));
@@ -180,6 +192,7 @@ fn perform_update(tx: mpsc::Sender<UpdateEvent>) -> Result<UpdateOutcome> {
         ReleaseStatus::UpToDate => Ok(UpdateOutcome::UpToDate { version }),
         ReleaseStatus::Updated(release) => Ok(UpdateOutcome::Installed {
             version: release.version().to_string(),
+            notes: release.body().map(|body| body.chars().take(1600).collect()),
         }),
         _ => Err(anyhow::anyhow!("неизвестный статус обновления")),
     }
