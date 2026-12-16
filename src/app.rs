@@ -6012,6 +6012,30 @@ impl YandexFast {
         cx.notify();
     }
 
+    fn open_current_track_context_menu(
+        &mut self,
+        track: Track,
+        position: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let (queue, index) =
+            if let Some(index) = self.queue.iter().position(|queued| queued.id == track.id) {
+                (self.queue.clone(), index)
+            } else {
+                (vec![track.clone()], 0)
+            };
+        self.open_context_menu(
+            ContextMenuTarget::Track {
+                track,
+                tracks: TrackRowQueue::Snapshot(Arc::new(queue)),
+                index,
+                wave: self.queue_is_wave,
+            },
+            position,
+            cx,
+        );
+    }
+
     fn close_context_menu_deferred(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             cx.background_spawn(async move {
@@ -10079,10 +10103,25 @@ impl YandexFast {
                                 )
                             })
                             .when_some(current.clone(), |this, track| {
+                                let context_track = track.clone();
                                 this.child(
                                     div()
+                                        .id("wave-current-title")
                                         .w_full()
                                         .max_w(px(900.))
+                                        .on_mouse_down(
+                                            MouseButton::Right,
+                                            cx.listener({
+                                                let track = context_track.clone();
+                                                move |this, event: &MouseDownEvent, _, cx| {
+                                                    this.open_current_track_context_menu(
+                                                        track.clone(),
+                                                        event.position,
+                                                        cx,
+                                                    );
+                                                }
+                                            }),
+                                        )
                                         .text_center()
                                         .font_bold()
                                         .text_size(px(title_size))
@@ -10094,10 +10133,24 @@ impl YandexFast {
                                 )
                                 .child(
                                     div()
+                                        .id("wave-current-cover")
                                         .p_4()
                                         .rounded_full()
                                         .bg(self.cover_palette.unwrap_or(YELLOW).opacity(0.13))
                                         .shadow_lg()
+                                        .on_mouse_down(
+                                            MouseButton::Right,
+                                            cx.listener({
+                                                let track = context_track.clone();
+                                                move |this, event: &MouseDownEvent, _, cx| {
+                                                    this.open_current_track_context_menu(
+                                                        track.clone(),
+                                                        event.position,
+                                                        cx,
+                                                    );
+                                                }
+                                            }),
+                                        )
                                         .child(cover(track.cover_url("400x400"), cover_size, false)),
                                 )
                                 .child(
@@ -11973,10 +12026,22 @@ impl YandexFast {
             .shadow_lg()
             .child(
                 div()
+                    .id("player-current-track")
                     .h_flex()
                     .w(px(left_width))
                     .gap_3()
                     .items_center()
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener({
+                            let track = track.clone();
+                            move |this, event: &MouseDownEvent, _, cx| {
+                                if let Some(track) = track.clone() {
+                                    this.open_current_track_context_menu(track, event.position, cx);
+                                }
+                            }
+                        }),
+                    )
                     .when_some(track.clone(), |this, track| {
                         this.child(cover(track.cover_url("120x120"), cover_size, false))
                             .child(
