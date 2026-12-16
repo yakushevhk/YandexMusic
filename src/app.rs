@@ -4589,13 +4589,19 @@ impl YandexFast {
         self.player.stop();
         let token = self.token.clone();
         let lossless = self.lossless;
+        // Для seek-resume и глав аудиокниг держим поток только в памяти: progressive reader
+        // умеет HTTP Range, но AAC/MP4 decoder не всегда корректно переживает прыжок внутрь
+        // недогруженного compressed stream. На диск аудио по-прежнему не пишется.
+        let force_memory_audio = self.pending_resume_position.is_some()
+            || resume_position.is_some()
+            || track.remember_position;
         cx.spawn(async move |this, cx| {
             let prepared = cx
                 .background_spawn(async move {
                     if let Some(prepared) = cached_audio {
                         Ok(prepared)
                     } else {
-                        prepare_audio(token, track, lossless, true)
+                        prepare_audio(token, track, lossless, !force_memory_audio)
                     }
                 })
                 .await;
@@ -5040,9 +5046,14 @@ impl YandexFast {
             self.output_devices = crate::player::output_devices();
         }
         let should_load_stations = page == Page::Stations && self.stations.is_empty();
+        let should_load_loved_releases =
+            page == Page::Home && self.loved_releases.is_empty() && !self.loved_releases_loading;
         self.page = page;
         if should_load_stations {
             self.load_stations(cx);
+        }
+        if should_load_loved_releases {
+            self.load_loved_releases(cx);
         }
         self.page_transition_epoch = self.page_transition_epoch.wrapping_add(1);
         self.nav_history.clear();
@@ -8404,6 +8415,7 @@ impl YandexFast {
 
         let mut compact_upcoming_rows: Vec<AnyElement> = Vec::new();
         if rail_width == 0.0
+            && !self.wave_focus_mode
             && viewport_height >= 660.0
             && (!karaoke_visible || viewport_height >= 780.0)
         {
