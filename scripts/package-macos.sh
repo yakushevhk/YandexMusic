@@ -14,26 +14,33 @@ VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
 rm -rf dist
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$ZIP_ROOT" "$DMG_ROOT"
 
-for target in aarch64-apple-darwin x86_64-apple-darwin; do
-    rustup target add "$target"
-    cargo build --release --locked --bin yandexfast --target "$target"
-    if [[ "$target" == "aarch64-apple-darwin" ]]; then
-        # Intel-runner'ы GitHub имеют маленький диск. Object/rlib artifacts первой
-        # архитектуры после копирования binary больше не нужны, а без их очистки
-        # universal build может занять весь диск до создания DMG.
-        cp "target/$target/release/yandexfast" "dist/yandexfast-aarch64"
-        rm -rf "target/$target/release/deps" "target/$target/release/incremental"
-    fi
-done
+PREBUILT_AARCH64="${3:-}"
+PREBUILT_X86_64="${4:-}"
+
+if [[ -n "$PREBUILT_AARCH64" && -n "$PREBUILT_X86_64" ]]; then
+    cp "$PREBUILT_AARCH64" dist/yandexfast-aarch64
+    cp "$PREBUILT_X86_64" dist/yandexfast-x86_64
+else
+    for target in aarch64-apple-darwin x86_64-apple-darwin; do
+        rustup target add "$target"
+        cargo build --release --locked --bin yandexfast --target "$target"
+        if [[ "$target" == "aarch64-apple-darwin" ]]; then
+            cp "target/$target/release/yandexfast" dist/yandexfast-aarch64
+        else
+            cp "target/$target/release/yandexfast" dist/yandexfast-x86_64
+        fi
+    done
+fi
 
 lipo -create \
     dist/yandexfast-aarch64 \
-    target/x86_64-apple-darwin/release/yandexfast \
+    dist/yandexfast-x86_64 \
     -output "$APP_DIR/Contents/MacOS/yandexfast"
 chmod 755 "$APP_DIR/Contents/MacOS/yandexfast"
 
-# DMG создаётся после обеих компиляций, поэтому здесь освобождаем несколько
-# гигабайт target/ artifacts; universal binary уже лежит внутри .app.
+# После локальной universal-сборки target/ больше не нужен. В CI финальный
+# package-job получает готовые per-arch binaries и поэтому не компилирует
+# несколько гигабайт dependencies перед созданием DMG.
 rm -rf target/aarch64-apple-darwin target/x86_64-apple-darwin
 
 cat > "$APP_DIR/Contents/Info.plist" <<PLIST

@@ -18,13 +18,8 @@ jobs:
         include:
           - os: ubuntu-22.04
             artifact: yandexfast-linux-x86_64
-            test_args: ""
-          - os: macos-15-intel
-            artifact: yandexfast-macos-universal
-            test_args: --target x86_64-apple-darwin
           - os: windows-latest
             artifact: yandexfast-windows-x86_64
-            test_args: ""
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -34,13 +29,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libasound2-dev pkg-config libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig1-dev
       - uses: Swatinem/rust-cache@v2
-      - name: Install macOS x86_64 test target
-        if: runner.os == 'macOS'
-        run: rustup target add x86_64-apple-darwin
-      - run: cargo test --release --locked ${{ matrix.test_args }}
-      - name: Build release binary
-        if: runner.os != 'macOS'
-        run: cargo build --release --locked --bin yandexfast
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked --bin yandexfast
       - name: Package Linux binary
         if: runner.os == 'Linux'
         run: |
@@ -48,9 +38,6 @@ jobs:
           cp target/release/yandexfast dist/
           cp README.md LICENSE dist/
           tar -czf "${{ matrix.artifact }}.tar.gz" -C dist .
-      - name: Package macOS app bundle
-        if: runner.os == 'macOS'
-        run: ./scripts/package-macos.sh "${{ matrix.artifact }}.zip" "${{ matrix.artifact }}.dmg"
       - name: Package Windows binary
         if: runner.os == 'Windows'
         shell: pwsh
@@ -65,18 +52,69 @@ jobs:
           path: |
             *.tar.gz
             *.zip
+          if-no-files-found: error
+
+  build-macos:
+    name: macOS ${{ matrix.target }}
+    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            binary: yandexfast-aarch64
+            artifact: intermediate-macos-aarch64
+          - target: x86_64-apple-darwin
+            binary: yandexfast-x86_64
+            artifact: intermediate-macos-x86_64
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos-${{ matrix.target }}
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked --bin yandexfast --target ${{ matrix.target }}
+      - run: |
+          mkdir -p dist
+          cp "target/${{ matrix.target }}/release/yandexfast" "dist/${{ matrix.binary }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.binary }}
+          if-no-files-found: error
+
+  package-macos:
+    name: Package macOS universal
+    needs: build-macos
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: intermediate-macos-*
+          path: macos-binaries
+          merge-multiple: true
+      - run: chmod +x macos-binaries/yandexfast-*
+      - run: ./scripts/package-macos.sh yandexfast-macos-universal.zip yandexfast-macos-universal.dmg macos-binaries/yandexfast-aarch64 macos-binaries/yandexfast-x86_64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: yandexfast-macos-universal
+          path: |
+            *.zip
             *.dmg
           if-no-files-found: error
 
   publish:
     name: Publish GitHub Release
-    needs: build
+    needs: [build, build-macos, package-macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
+          pattern: yandexfast-*
           path: release-assets
           merge-multiple: true
       - name: Generate SHA256SUMS
