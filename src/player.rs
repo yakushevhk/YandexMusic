@@ -8,7 +8,7 @@ use rodio::{
     Decoder, DeviceSinkBuilder, MixerDeviceSink, Player,
 };
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
@@ -395,6 +395,135 @@ impl std::fmt::Debug for AudioData {
     }
 }
 
+// Трёхполосный EQ реализован как in-memory DSP перед отправкой в output mixer.
+// Никакие обработанные аудиоданные не сохраняются: фильтрация живёт только в потоке.
+struct EqShared {
+    bass: AtomicU32,
+    mid: AtomicU32,
+    treble: AtomicU32,
+}
+
+impl EqShared {
+    fn new() -> Self {
+        Self {
+            bass: AtomicU32::new(1.0_f32.to_bits()),
+            mid: AtomicU32::new(1.0_f32.to_bits()),
+            treble: AtomicU32::new(1.0_f32.to_bits()),
+        }
+    }
+
+    fn set_db(&self, bass_db: f32, mid_db: f32, treble_db: f32) {
+        let linear = |db: f32| 10.0_f32.powf(db.clamp(-6.0, 6.0) / 20.0);
+        self.bass
+            .store(linear(bass_db).to_bits(), Ordering::Relaxed);
+        self.mid.store(linear(mid_db).to_bits(), Ordering::Relaxed);
+        self.treble
+            .store(linear(treble_db).to_bits(), Ordering::Relaxed);
+    }
+
+    fn gains(&self) -> (f32, f32, f32) {
+        (
+            f32::from_bits(self.bass.load(Ordering::Relaxed)),
+            f32::from_bits(self.mid.load(Ordering::Relaxed)),
+            f32::from_bits(self.treble.load(Ordering::Relaxed)),
+        )
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct EqChannelState {
+    low: f32,
+    high_out: f32,
+    previous_input: f32,
+}
+
+struct EqSource<S> {
+    input: S,
+    shared: Arc<EqShared>,
+    states: Vec<EqChannelState>,
+    channel: usize,
+    low_alpha: f32,
+    high_alpha: f32,
+}
+
+impl<S> EqSource<S>
+where
+    S: rodio::Source,
+{
+    fn new(input: S, shared: Arc<EqShared>) -> Self {
+        let channels = input.channels().get() as usize;
+        let sample_rate = input.sample_rate().get() as f32;
+        let dt = 1.0 / sample_rate.max(1.0);
+        let low_alpha = dt / (1.0 / (2.0 * std::f32::consts::PI * 220.0) + dt);
+        let high_alpha = (1.0 / (2.0 * std::f32::consts::PI * 3_800.0))
+            / ((1.0 / (2.0 * std::f32::consts::PI * 3_800.0)) + dt);
+        Self {
+            input,
+            shared,
+            states: vec![EqChannelState::default(); channels.max(1)],
+            channel: 0,
+            low_alpha,
+            high_alpha,
+        }
+    }
+}
+
+impl<S> Iterator for EqSource<S>
+where
+    S: rodio::Source,
+{
+    type Item = rodio::Sample;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let input = self.input.next()?;
+        if self.states.is_empty() {
+            return Some(input);
+        }
+        let state = &mut self.states[self.channel];
+        state.low += self.low_alpha * (input - state.low);
+        let high = self.high_alpha * (state.high_out + input - state.previous_input);
+        state.previous_input = input;
+        state.high_out = high;
+        let mid = input - state.low - high;
+        let (bass_gain, mid_gain, treble_gain) = self.shared.gains();
+        let output = (state.low * bass_gain + mid * mid_gain + high * treble_gain).clamp(-1.0, 1.0);
+        self.channel = (self.channel + 1) % self.states.len();
+        Some(output)
+    }
+}
+
+impl<S> rodio::Source for EqSource<S>
+where
+    S: rodio::Source,
+{
+    fn current_span_len(&self) -> Option<usize> {
+        self.input.current_span_len()
+    }
+
+    fn channels(&self) -> rodio::ChannelCount {
+        self.input.channels()
+    }
+
+    fn sample_rate(&self) -> rodio::SampleRate {
+        self.input.sample_rate()
+    }
+
+    fn total_duration(&self) -> Option<Duration> {
+        self.input.total_duration()
+    }
+
+    fn try_seek(&mut self, pos: Duration) -> Result<(), rodio::source::SeekError> {
+        let result = self.input.try_seek(pos);
+        if result.is_ok() {
+            for state in &mut self.states {
+                *state = EqChannelState::default();
+            }
+            self.channel = 0;
+        }
+        result
+    }
+}
+
 #[derive(Debug)]
 pub enum PlayerCommand {
     Load { data: AudioData, generation: u64 },
@@ -404,6 +533,8 @@ pub enum PlayerCommand {
     Seek(f64),
     Volume(f32),
     Speed(f32),
+    Eq([f32; 3]),
+    Crossfade(bool),
     OutputDevice(Option<String>),
     Shutdown,
 }
@@ -455,6 +586,12 @@ impl PlayerHandle {
     }
     pub fn speed(&self, speed: f32) {
         let _ = self.tx.send(PlayerCommand::Speed(speed));
+    }
+    pub fn eq(&self, gains_db: [f32; 3]) {
+        let _ = self.tx.send(PlayerCommand::Eq(gains_db));
+    }
+    pub fn crossfade(&self, enabled: bool) {
+        let _ = self.tx.send(PlayerCommand::Crossfade(enabled));
     }
     pub fn output_device(&self, device: Option<String>) {
         let _ = self.tx.send(PlayerCommand::OutputDevice(device));
@@ -543,10 +680,14 @@ fn open_sink(events: &Sender<PlayerEvent>, device_name: Option<&str>) -> Option<
 fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
     let mut sink: Option<MixerDeviceSink> = None;
     let mut player: Option<Player> = None;
+    let mut fading_out: Vec<(Player, f32)> = Vec::new();
+    let mut active_fade = 1.0_f32;
+    let mut crossfade_enabled = true;
     let mut generation = 0_u64;
     let mut was_empty = true;
     let mut volume = 0.82_f32;
     let mut speed = 1.0_f32;
+    let eq_shared = Arc::new(EqShared::new());
     let mut output_device: Option<String> = None;
     let mut output_dirty = false;
 
@@ -567,7 +708,16 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
                     };
 
                     let next_player = Player::connect_new(sink.mixer());
-                    next_player.set_volume(volume);
+                    let previous_player = player.take();
+                    let has_overlap = crossfade_enabled && previous_player.is_some();
+                    if let Some(previous) = previous_player {
+                        if crossfade_enabled {
+                            previous.set_volume(volume * 0.62);
+                            fading_out.push((previous, 0.62));
+                        }
+                    }
+                    active_fade = if has_overlap { 0.18 } else { 1.0 };
+                    next_player.set_volume(volume * active_fade);
                     next_player.set_speed(speed);
                     let byte_len = data.byte_len();
                     let builder = Decoder::builder().with_data(data).with_seekable(true);
@@ -578,7 +728,7 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
                     };
                     match builder.build() {
                         Ok(source) => {
-                            next_player.append(source);
+                            next_player.append(EqSource::new(source, Arc::clone(&eq_shared)));
                             next_player.play();
                             was_empty = false;
                             player = Some(next_player);
@@ -606,6 +756,9 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
                     if let Some(player) = player.take() {
                         player.stop();
                     }
+                    for (player, _) in fading_out.drain(..) {
+                        player.stop();
+                    }
                 }
                 PlayerCommand::Seek(pos) => {
                     if let Some(player) = player.as_ref() {
@@ -620,7 +773,7 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
                 PlayerCommand::Volume(v) => {
                     volume = v.clamp(0.0, 1.0);
                     if let Some(player) = player.as_ref() {
-                        player.set_volume(volume);
+                        player.set_volume(volume * active_fade);
                     }
                 }
                 PlayerCommand::Speed(value) => {
@@ -628,6 +781,12 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
                     if let Some(player) = player.as_ref() {
                         player.set_speed(speed);
                     }
+                }
+                PlayerCommand::Eq(gains) => {
+                    eq_shared.set_db(gains[0], gains[1], gains[2]);
+                }
+                PlayerCommand::Crossfade(enabled) => {
+                    crossfade_enabled = enabled;
                 }
                 PlayerCommand::OutputDevice(device) => {
                     if output_device != device {
@@ -638,6 +797,24 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
                 PlayerCommand::Shutdown => return,
             }
         }
+
+        if active_fade < 1.0 {
+            active_fade = (active_fade + 0.18).min(1.0);
+            if let Some(player) = player.as_ref() {
+                player.set_volume(volume * active_fade);
+            }
+        }
+        let mut still_fading = Vec::with_capacity(fading_out.len());
+        for (old_player, mut fade) in fading_out.drain(..) {
+            fade -= 0.18;
+            if fade <= 0.0 || old_player.empty() {
+                old_player.stop();
+            } else {
+                old_player.set_volume(volume * fade);
+                still_fading.push((old_player, fade));
+            }
+        }
+        fading_out = still_fading;
 
         let (empty, paused, position) = if let Some(player) = player.as_ref() {
             (
@@ -740,6 +917,37 @@ mod tests {
         reader.read_to_end(&mut rest).unwrap();
         assert_eq!(&rest, b"llo");
         wait_until(|| reader.buffered_fraction() == Some(1.0));
+    }
+
+    #[test]
+    fn eq_flat_preset_is_bit_transparent_and_bass_preset_changes_signal() {
+        use std::num::{NonZeroU16, NonZeroU32};
+
+        let pcm = vec![0.1_f32, -0.2, 0.3, -0.1, 0.05, -0.03];
+        let make_source = || {
+            rodio::buffer::SamplesBuffer::new(
+                NonZeroU16::new(1).unwrap(),
+                NonZeroU32::new(44_100).unwrap(),
+                pcm.clone(),
+            )
+        };
+
+        let flat_shared = Arc::new(EqShared::new());
+        flat_shared.set_db(0.0, 0.0, 0.0);
+        let flat: Vec<f32> = EqSource::new(make_source(), flat_shared).collect();
+        assert!(flat
+            .iter()
+            .zip(&pcm)
+            .all(|(processed, original)| { (processed - original).abs() < 0.000_01 }));
+
+        let bass_shared = Arc::new(EqShared::new());
+        bass_shared.set_db(4.0, 0.0, -1.0);
+        let bass: Vec<f32> = EqSource::new(make_source(), bass_shared).collect();
+        assert_eq!(bass.len(), pcm.len());
+        assert!(bass
+            .iter()
+            .zip(&pcm)
+            .any(|(processed, original)| { (processed - original).abs() > 0.0001 }));
     }
 
     #[test]

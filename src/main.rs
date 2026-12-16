@@ -11,6 +11,7 @@ mod local;
 mod media;
 mod player;
 mod text;
+mod tray;
 mod updater;
 
 fn main() {

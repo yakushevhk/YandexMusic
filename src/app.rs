@@ -7,6 +7,7 @@ use crate::local::{self, HistoryEntry, ListeningStats};
 use crate::media::MediaIntegration;
 use crate::player::{AudioData, PlayerEvent, PlayerHandle};
 use crate::text::{humanize_error, parse_lrc, plain_lyric_lines, LyricLine};
+use crate::tray::{TrayAction, TrayIntegration};
 use crate::updater::{spawn_update_check, UpdateEvent};
 use anyhow::Result;
 use gpui_kit::actions;
@@ -104,6 +105,7 @@ actions!(
         TrackRadioAction,
         FocusSearchAction,
         CommandPaletteAction,
+        MiniPlayerAction,
         ShowQueueAction,
         CloseOverlayAction,
         QuitApplicationAction,
@@ -216,6 +218,27 @@ enum AnimationStyle {
     Comet,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum EqPreset {
+    #[default]
+    Flat,
+    Bass,
+    Vocal,
+    Treble,
+}
+
+impl EqPreset {
+    fn gains_db(self) -> [f32; 3] {
+        match self {
+            Self::Flat => [0.0, 0.0, 0.0],
+            Self::Bass => [4.0, 0.0, -1.0],
+            Self::Vocal => [-1.0, 3.0, 1.0],
+            Self::Treble => [-1.0, 0.0, 4.0],
+        }
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 struct AppSettings {
     lossless: bool,
@@ -226,6 +249,10 @@ struct AppSettings {
     animation_style: AnimationStyle,
     #[serde(default = "default_playback_speed")]
     playback_speed: f32,
+    #[serde(default)]
+    eq_preset: EqPreset,
+    #[serde(default = "default_crossfade_enabled")]
+    crossfade_enabled: bool,
     #[serde(default)]
     onboarding_seen: bool,
     #[serde(default)]
@@ -238,6 +265,10 @@ fn default_playback_speed() -> f32 {
     1.0
 }
 
+fn default_crossfade_enabled() -> bool {
+    true
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -246,6 +277,8 @@ impl Default for AppSettings {
             animation_quality: AnimationQuality::Auto,
             animation_style: AnimationStyle::Nebula,
             playback_speed: 1.0,
+            eq_preset: EqPreset::Flat,
+            crossfade_enabled: true,
             onboarding_seen: false,
             english_ui: false,
             output_device: None,
@@ -327,6 +360,9 @@ pub struct YandexFast {
     search_input: Entity<InputState>,
     command_input: Entity<InputState>,
     command_palette_visible: bool,
+    mini_player: bool,
+    mini_player_requested: bool,
+    normal_window_size: Option<Size<Pixels>>,
     shortcut_hints_since: Option<Instant>,
     playlist_input: Entity<InputState>,
     detail_filter_input: Entity<InputState>,
@@ -335,6 +371,7 @@ pub struct YandexFast {
     token: String,
     account: Option<Account>,
     page: Page,
+    page_transition_epoch: u64,
     return_page: Page,
     nav_history: Vec<NavEntry>,
     library_tab: LibraryTab,
@@ -391,6 +428,9 @@ pub struct YandexFast {
     cover_palette: Option<gpui_kit::Hsla>,
     cover_palette_track_id: Option<String>,
     playback_speed: f32,
+    eq_preset: EqPreset,
+    crossfade_enabled: bool,
+    crossfade_triggered_generation: u64,
     sleep_timer: Option<SleepTimer>,
     history: Vec<HistoryEntry>,
     stats: ListeningStats,
@@ -410,8 +450,10 @@ pub struct YandexFast {
     liked_playlist_keys: HashSet<(u64, u64)>,
     player: PlayerHandle,
     media: Option<MediaIntegration>,
+    tray: Option<TrayIntegration>,
     global_hotkeys: Option<GlobalHotkeys>,
     media_track_id: Option<String>,
+    window_activation_requested: bool,
     status: String,
     error: Option<String>,
     error_at: Option<Instant>,
@@ -867,7 +909,7 @@ fn shortcut_hints_overlay(nav_key: &str, playback_key: &str, width: f32) -> Div 
                         .gap_2()
                         .child(shortcut_hint(&playback("Space"), "пауза / play"))
                         .child(shortcut_hint(&playback("←/→"), "предыдущий / следующий"))
-                        .child(shortcut_hint(&playback("Shift+←/→"), "перемотка ±10 сек"))
+                        .child(shortcut_hint(&playback("Shift+←/→"), "перемотка ±15 сек"))
                         .child(shortcut_hint(&nav("F"), "поиск"))
                         .child(shortcut_hint(&playback("Q"), "очередь")),
                 )
@@ -879,7 +921,8 @@ fn shortcut_hints_overlay(nav_key: &str, playback_key: &str, width: f32) -> Div 
                         .child(shortcut_hint(&nav("L"), "лайк"))
                         .child(shortcut_hint(&nav("T"), "радио по треку"))
                         .child(shortcut_hint(&playback("↑/↓"), "громкость"))
-                        .child(shortcut_hint(&playback("M"), "mute"))
+                        .child(shortcut_hint(&nav("K"), "command palette"))
+                        .child(shortcut_hint(&playback("Shift+M"), "mini player"))
                         .child(shortcut_hint("Esc", "закрыть экран")),
                 ),
         )
@@ -1934,6 +1977,9 @@ impl YandexFast {
             search_input,
             command_input,
             command_palette_visible: false,
+            mini_player: false,
+            mini_player_requested: false,
+            normal_window_size: None,
             shortcut_hints_since: None,
             playlist_input,
             detail_filter_input,
@@ -1942,6 +1988,7 @@ impl YandexFast {
             token: String::new(),
             account: None,
             page: Page::Home,
+            page_transition_epoch: 0,
             return_page: Page::Home,
             nav_history: Vec::new(),
             library_tab: LibraryTab::Tracks,
@@ -1998,6 +2045,9 @@ impl YandexFast {
             cover_palette: None,
             cover_palette_track_id: None,
             playback_speed: settings.playback_speed,
+            eq_preset: settings.eq_preset,
+            crossfade_enabled: settings.crossfade_enabled,
+            crossfade_triggered_generation: 0,
             sleep_timer: None,
             history: local::load_history(),
             stats: local::load_stats(),
@@ -2017,8 +2067,10 @@ impl YandexFast {
             liked_playlist_keys: HashSet::new(),
             player: PlayerHandle::new(),
             media: MediaIntegration::new(),
+            tray: TrayIntegration::new(settings.english_ui),
             global_hotkeys: GlobalHotkeys::new(),
             media_track_id: None,
+            window_activation_requested: false,
             status: "Готов".into(),
             error: None,
             error_at: None,
@@ -2037,6 +2089,8 @@ impl YandexFast {
         };
         app.player.volume(app.volume);
         app.player.speed(app.playback_speed);
+        app.player.eq(app.eq_preset.gains_db());
+        app.player.crossfade(app.crossfade_enabled);
         app.player.output_device(app.output_device.clone());
         app.start_clock(cx);
         if let Some(token) = load_token() {
@@ -2096,6 +2150,8 @@ impl YandexFast {
             animation_quality: self.animation_quality,
             animation_style: self.animation_style,
             playback_speed: self.playback_speed,
+            eq_preset: self.eq_preset,
+            crossfade_enabled: self.crossfade_enabled,
             onboarding_seen: self.onboarding_seen,
             english_ui: self.english_ui,
             output_device: self.output_device.clone(),
@@ -2198,12 +2254,35 @@ impl YandexFast {
         cx.notify();
     }
 
+    fn set_eq_preset(&mut self, preset: EqPreset, cx: &mut Context<Self>) {
+        self.eq_preset = preset;
+        self.player.eq(preset.gains_db());
+        self.persist_settings();
+        cx.notify();
+    }
+
+    fn set_crossfade_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.crossfade_enabled = enabled;
+        self.player.crossfade(enabled);
+        self.persist_settings();
+        cx.notify();
+    }
+
     fn sync_media_metadata(&mut self) {
-        let Some(media) = self.media.as_mut() else {
+        let Some(track) = self.current_track.as_ref() else {
+            if let Some(media) = self.media.as_mut() {
+                media.stopped();
+            }
+            if let Some(tray) = self.tray.as_mut() {
+                tray.stopped();
+            }
             return;
         };
-        let Some(track) = self.current_track.as_ref() else {
-            media.stopped();
+        if let Some(tray) = self.tray.as_mut() {
+            tray.update_track(&track.title, &track.artist_line(), self.paused);
+        }
+        let Some(media) = self.media.as_mut() else {
+            self.media_track_id = Some(track.id.clone());
             return;
         };
         let cover_path = cached_cover_variant(&track.cover_url("400x400"))
@@ -2232,6 +2311,23 @@ impl YandexFast {
         {
             self.shortcut_hints_visible = false;
             self.shortcut_hints_since = None;
+            dirty = true;
+        }
+        let tray_actions = self
+            .tray
+            .as_ref()
+            .map(TrayIntegration::drain_actions)
+            .unwrap_or_default();
+        for action in tray_actions {
+            match action {
+                TrayAction::Toggle => self.toggle_play(),
+                TrayAction::Next => self.next_track(true, cx),
+                TrayAction::Previous => self.previous_track(cx),
+                TrayAction::Show => {
+                    self.window_activation_requested = true;
+                }
+                TrayAction::Quit => cx.quit(),
+            }
             dirty = true;
         }
         let media_events = self
@@ -2332,6 +2428,20 @@ impl YandexFast {
                         self.position = position;
                         self.paused = paused;
                         self.player_empty = empty;
+                        let remaining = self.duration - position;
+                        if self.crossfade_enabled
+                            && !empty
+                            && !paused
+                            && self.duration > 8.0
+                            && remaining > 0.0
+                            && remaining <= 0.72
+                            && self.crossfade_triggered_generation != generation
+                        {
+                            self.crossfade_triggered_generation = generation;
+                            self.finish_current_listen();
+                            self.next_track(false, cx);
+                            dirty = true;
+                        }
                         if (position - self.position_save_last).abs() >= 10.0 {
                             self.persist_playback_position(false);
                         }
@@ -2339,23 +2449,18 @@ impl YandexFast {
                             if let Some(media) = self.media.as_mut() {
                                 media.update_playback(self.paused, self.position);
                             }
+                            if let (Some(tray), Some(track)) =
+                                (self.tray.as_mut(), self.current_track.as_ref())
+                            {
+                                tray.update_track(&track.title, &track.artist_line(), self.paused);
+                            }
                         }
                         dirty |= second_changed || state_changed;
                     }
                 }
                 PlayerEvent::Ended { generation } => {
                     if generation == self.generation {
-                        self.record_current_listen(true, false);
-                        if let Some(track) = self.current_track.clone() {
-                            self.clear_playback_position(&track.id);
-                            self.send_stream_position(&track, self.duration, true);
-                            self.send_wave_feedback(
-                                "trackFinished",
-                                Some(track),
-                                Some(self.duration),
-                                Some(self.duration),
-                            );
-                        }
+                        self.finish_current_listen();
                         if self.sleep_timer == Some(SleepTimer::EndOfTrack) {
                             self.sleep_timer = None;
                             stop_after_track = true;
@@ -4035,6 +4140,20 @@ impl YandexFast {
         .detach();
     }
 
+    fn finish_current_listen(&mut self) {
+        self.record_current_listen(true, false);
+        if let Some(track) = self.current_track.clone() {
+            self.clear_playback_position(&track.id);
+            self.send_stream_position(&track, self.duration, true);
+            self.send_wave_feedback(
+                "trackFinished",
+                Some(track),
+                Some(self.duration),
+                Some(self.duration),
+            );
+        }
+    }
+
     fn next_track(&mut self, manual: bool, cx: &mut Context<Self>) {
         if self.queue.is_empty() {
             return;
@@ -4160,6 +4279,7 @@ impl YandexFast {
         self.invalidate_detail_requests();
         self.detail_loading = false;
         self.page = page;
+        self.page_transition_epoch = self.page_transition_epoch.wrapping_add(1);
         self.nav_history.clear();
         cx.notify();
     }
@@ -4386,6 +4506,7 @@ impl YandexFast {
         }
         if matches!(self.page, Page::NowPlaying | Page::Lyrics) {
             self.page = self.return_page;
+            self.page_transition_epoch = self.page_transition_epoch.wrapping_add(1);
             cx.notify();
         } else if matches!(
             self.page,
@@ -4400,6 +4521,7 @@ impl YandexFast {
             self.return_page = self.page;
         }
         self.page = Page::Lyrics;
+        self.page_transition_epoch = self.page_transition_epoch.wrapping_add(1);
         let lyrics_match = self
             .current_track
             .as_ref()
@@ -4419,6 +4541,7 @@ impl YandexFast {
             self.return_page = self.page;
         }
         self.page = Page::NowPlaying;
+        self.page_transition_epoch = self.page_transition_epoch.wrapping_add(1);
         let lyrics_match = self
             .current_track
             .as_ref()
@@ -4451,6 +4574,7 @@ impl YandexFast {
             ("settings", self.tr("Перейти: Настройки", "Go: Settings")),
             ("search", self.tr("Перейти: Поиск", "Go: Search")),
             ("queue", self.tr("Показать очередь", "Show queue")),
+            ("mini", self.tr("Мини-плеер", "Mini player")),
             ("now", self.tr("Сейчас играет", "Now playing")),
             ("lyrics", self.tr("Текст песни", "Lyrics")),
             ("play", self.tr("Пауза / воспроизведение", "Pause / play")),
@@ -4494,6 +4618,155 @@ impl YandexFast {
         cx.notify();
     }
 
+    fn toggle_mini_player(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.mini_player = !self.mini_player;
+        if self.mini_player {
+            self.normal_window_size = Some(window.viewport_size());
+            window.resize(size(px(460.), px(168.)));
+        } else {
+            window.resize(
+                self.normal_window_size
+                    .take()
+                    .unwrap_or_else(|| size(px(1180.), px(780.))),
+            );
+        }
+        cx.notify();
+    }
+
+    fn request_mini_player_toggle(&mut self, cx: &mut Context<Self>) {
+        // Command palette не имеет прямого доступа к Window. Запрос помечается
+        // здесь, а фактический resize выполняется в следующем render.
+        self.mini_player_requested = true;
+        cx.notify();
+    }
+
+    fn render_mini_player(&mut self, cx: &mut Context<Self>) -> Div {
+        let progress = if self.duration > 0.0 {
+            (self.position / self.duration).clamp(0.0, 1.0) as f32
+        } else {
+            0.0
+        };
+        div()
+            .h_flex()
+            .flex_1()
+            .min_h_0()
+            .items_center()
+            .gap_3()
+            .p_3()
+            .when_some(self.current_track.clone(), |this, track| {
+                this.child(cover(track.cover_url("200x200"), 82.0, false))
+                    .child(
+                        div()
+                            .v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .w_full()
+                                    .truncate()
+                                    .font_semibold()
+                                    .text_color(FG)
+                                    .child(track.title.clone()),
+                            )
+                            .child(
+                                div()
+                                    .w_full()
+                                    .truncate()
+                                    .text_sm()
+                                    .text_color(MUTED)
+                                    .child(track.artist_line()),
+                            )
+                            .child(
+                                div()
+                                    .h(px(4.))
+                                    .w_full()
+                                    .rounded_full()
+                                    .bg(FG.opacity(0.12))
+                                    .child(
+                                        div()
+                                            .h_full()
+                                            .w(relative(progress))
+                                            .rounded_full()
+                                            .bg(YELLOW),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .h_flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .child(
+                                        Button::new("mini-prev")
+                                            .ghost()
+                                            .small()
+                                            .icon(IconName::SkipBack)
+                                            .accessibility_label("Предыдущий трек")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.previous_track(cx)
+                                            })),
+                                    )
+                                    .child(
+                                        Button::new("mini-play")
+                                            .primary()
+                                            .accessibility_label("Пауза или воспроизведение")
+                                            .icon(if self.paused {
+                                                IconName::Play
+                                            } else {
+                                                IconName::Pause
+                                            })
+                                            .loading(self.audio_loading)
+                                            .on_click(
+                                                cx.listener(|this, _, _, _| this.toggle_play()),
+                                            ),
+                                    )
+                                    .child(
+                                        Button::new("mini-next")
+                                            .ghost()
+                                            .small()
+                                            .icon(IconName::SkipForward)
+                                            .accessibility_label("Следующий трек")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.next_track(true, cx)
+                                            })),
+                                    )
+                                    .child(
+                                        Button::new("mini-like")
+                                            .ghost()
+                                            .small()
+                                            .icon(IconName::Heart)
+                                            .accessibility_label("Лайк")
+                                            .selected(self.liked_ids.contains(&track.id))
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.toggle_like_current(cx)
+                                            })),
+                                    ),
+                            ),
+                    )
+            })
+            .when(self.current_track.is_none(), |this| {
+                this.child(
+                    div()
+                        .flex_1()
+                        .text_center()
+                        .text_color(MUTED)
+                        .child(self.tr(
+                            "Выберите трек для mini player",
+                            "Choose a track for mini player",
+                        )),
+                )
+            })
+            .child(
+                Button::new("mini-restore")
+                    .ghost()
+                    .icon(IconName::Maximize)
+                    .accessibility_label(self.tr("Развернуть окно", "Restore window"))
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.toggle_mini_player(window, cx)),
+                    ),
+            )
+    }
+
     fn run_command_palette_item(&mut self, command: &str, cx: &mut Context<Self>) {
         self.command_palette_visible = false;
         match command {
@@ -4504,6 +4777,7 @@ impl YandexFast {
             "settings" => self.open_main_page(Page::Settings, cx),
             "search" => self.open_main_page(Page::Search, cx),
             "queue" => self.open_main_page(Page::Queue, cx),
+            "mini" => self.request_mini_player_toggle(cx),
             "now" => self.open_now_playing(cx),
             "lyrics" => self.open_lyrics(cx),
             "play" => self.toggle_play(),
@@ -7901,6 +8175,7 @@ impl YandexFast {
                                     .child(
                                         div()
                                             .h_flex()
+                                            .flex_wrap()
                                             .gap_2()
                                             .items_center()
                                             .child(self.play_all_button(
@@ -8529,6 +8804,45 @@ impl YandexFast {
                         div()
                             .v_flex()
                             .gap_2()
+                            .child(div().text_sm().text_color(DIM).child(self.tr("Эквалайзер", "Equalizer")))
+                            .child(
+                                div().h_flex().gap_2().flex_wrap().children(
+                                    [
+                                        (EqPreset::Flat, "eq-flat", self.tr("Ровный", "Flat")),
+                                        (EqPreset::Bass, "eq-bass", self.tr("Бас", "Bass")),
+                                        (EqPreset::Vocal, "eq-vocal", self.tr("Вокал", "Vocal")),
+                                        (EqPreset::Treble, "eq-treble", self.tr("Верх", "Treble")),
+                                    ]
+                                    .into_iter()
+                                    .map(|(preset, id, label)| {
+                                        let button = Button::new(id).label(label).on_click(cx.listener(move |this, _, _, cx| {
+                                            this.set_eq_preset(preset, cx)
+                                        }));
+                                        if self.eq_preset == preset { button.primary() } else { button.ghost() }
+                                    }),
+                                )
+                            )
+                    )
+                    .child(
+                        div()
+                            .h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child({
+                                let button = Button::new("crossfade-toggle")
+                                    .label(self.tr("Плавный переход", "Crossfade"))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        let enabled = !this.crossfade_enabled;
+                                        this.set_crossfade_enabled(enabled, cx)
+                                    }));
+                                if self.crossfade_enabled { button.primary() } else { button.ghost() }
+                            })
+                            .child(muted(self.tr("короткое overlap-смешивание при смене треков", "short overlap when tracks change"))),
+                    )
+                    .child(
+                        div()
+                            .v_flex()
+                            .gap_2()
                             .child(div().text_sm().text_color(DIM).child(self.tr("Аудиоустройство", "Audio output")))
                             .child(
                                 div()
@@ -8973,6 +9287,15 @@ impl YandexFast {
                     .items_center()
                     .gap_2()
                     .child(
+                        Button::new("mini-player-open")
+                            .ghost()
+                            .icon(IconName::Minimize)
+                            .accessibility_label(self.tr("Мини-плеер", "Mini player"))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.toggle_mini_player(window, cx)
+                            })),
+                    )
+                    .child(
                         Button::new("now-playing-open")
                             .ghost()
                             .icon(IconName::Maximize)
@@ -9117,6 +9440,43 @@ impl Render for YandexFast {
                 .into_any_element();
         }
 
+        if self.window_activation_requested {
+            self.window_activation_requested = false;
+            window.activate_window();
+        }
+
+        if self.mini_player_requested {
+            self.mini_player_requested = false;
+            self.toggle_mini_player(window, cx);
+        }
+
+        if self.mini_player {
+            return div()
+                .v_flex()
+                .id("yandexfast-mini-root")
+                .track_focus(&self.root_focus)
+                .key_context("YandexFast")
+                .size_full()
+                .bg(BLACK)
+                .text_color(FG)
+                .on_action(cx.listener(|this, _: &TogglePlayback, _, cx| {
+                    this.toggle_play();
+                    cx.notify();
+                }))
+                .on_action(
+                    cx.listener(|this, _: &NextTrackAction, _, cx| this.next_track(true, cx)),
+                )
+                .on_action(
+                    cx.listener(|this, _: &PreviousTrackAction, _, cx| this.previous_track(cx)),
+                )
+                .on_action(cx.listener(|this, _: &MiniPlayerAction, window, cx| {
+                    this.toggle_mini_player(window, cx)
+                }))
+                .child(title_bar)
+                .child(self.render_mini_player(cx))
+                .into_any_element();
+        }
+
         let error_banner = self.error.clone();
         let notice_banner = self.notice.clone();
         // Полноэкранный режим Волны включается только после запуска её очереди.
@@ -9134,6 +9494,7 @@ impl Render for YandexFast {
         let wave_animation_quality = self.effective_animation_quality();
         let wave_background_active = wave_immersive && !self.paused;
         let has_error = error_banner.is_some();
+        let page_transition_epoch = self.page_transition_epoch;
         div()
             .v_flex()
             .id("yandexfast-root")
@@ -9209,6 +9570,9 @@ impl Render for YandexFast {
             .on_action(cx.listener(|this, _: &CommandPaletteAction, window, cx| {
                 this.toggle_command_palette(window, cx);
             }))
+            .on_action(cx.listener(|this, _: &MiniPlayerAction, window, cx| {
+                this.toggle_mini_player(window, cx)
+            }))
             .on_action(cx.listener(|this, _: &ShowQueueAction, _, cx| {
                 this.open_main_page(Page::Queue, cx);
             }))
@@ -9276,6 +9640,17 @@ impl Render for YandexFast {
                                                         self.render_content(
                                                             cx,
                                                             window.viewport_size(),
+                                                        )
+                                                        .with_animation(
+                                                            ElementId::NamedInteger(
+                                                                "page-transition".into(),
+                                                                page_transition_epoch,
+                                                            ),
+                                                            Animation::new(Duration::from_millis(
+                                                                180,
+                                                            ))
+                                                            .with_easing(ease_out_quint()),
+                                                            |content, delta| content.opacity(delta),
                                                         ),
                                                     )
                                             }),
@@ -9469,7 +9844,7 @@ fn configure_macos_menus(cx: &mut App) {
 fn main_window_options(cx: &mut App) -> WindowOptions {
     WindowOptions {
         window_bounds: Some(WindowBounds::centered(None, size(px(1280.), px(820.)), cx)),
-        window_min_size: Some(size(px(980.), px(640.))),
+        window_min_size: Some(size(px(460.), px(180.))),
         window_decorations: Some(WindowDecorations::Client),
         app_id: Some("com.yandexfast.app".into()),
         ..TitleBar::window_options()
@@ -9540,6 +9915,7 @@ pub fn run() {
             KeyBinding::new("ctrl-up", VolumeUpAction, Some("YandexFast")),
             KeyBinding::new("ctrl-down", VolumeDownAction, Some("YandexFast")),
             KeyBinding::new("ctrl-m", MuteAction, Some("YandexFast")),
+            KeyBinding::new("ctrl-shift-m", MiniPlayerAction, Some("YandexFast")),
             KeyBinding::new("ctrl-shift-s", ToggleShuffleAction, Some("YandexFast")),
             KeyBinding::new("ctrl-shift-r", CycleRepeatAction, Some("YandexFast")),
             KeyBinding::new("ctrl-1", GoHomeAction, Some("YandexFast")),
