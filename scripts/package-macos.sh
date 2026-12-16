@@ -139,21 +139,22 @@ if [[ "$DMG_OUTPUT_PATH" != /* ]]; then
     DMG_OUTPUT_PATH="$(pwd)/$DMG_OUTPUT_PATH"
 fi
 rm -f "$DMG_OUTPUT_PATH"
-if [[ "${CI:-}" == "true" ]]; then
-    # В split-release схеме компиляция уже закончилась на других runner'ах.
-    # Перед hdiutil освобождаем эфемерный GitHub macOS image от Xcode/simulators,
-    # потому что даже чистый package-runner может стартовать почти без свободного места.
-    sudo rm -rf /Applications/Xcode*.app /Library/Developer/CoreSimulator \
-        /Library/Developer/Xcode /Users/runner/Library/Android/sdk \
-        /usr/local/share/dotnet 2>/dev/null || true
-    df -h /
-fi
+# hdiutil иногда ошибочно падает с ENOSPC, если сам оценивает размер образа,
+# даже когда на runner'е свободны десятки гигабайт. Считаем staging payload
+# через du (symlink /Applications не разворачивается) и задаём явный запас.
+# Незанятые сектора всё равно удаляются UDZO-сжатием, поэтому финальный DMG
+# не становится большим из-за этого headroom.
+PAYLOAD_KIB="$(du -sk "$DMG_ROOT" | awk '{print $1}')"
+DMG_SIZE_MB=$(( PAYLOAD_KIB * 4 / 1024 + 256 ))
+echo "DMG payload: ${PAYLOAD_KIB} KiB; explicit image size: ${DMG_SIZE_MB} MiB"
+df -h /
 hdiutil create \
     -volname YandexFast \
     -srcfolder "$DMG_ROOT" \
     -ov \
     -format UDZO \
     -imagekey zlib-level=9 \
+    -size "${DMG_SIZE_MB}m" \
     "$DMG_OUTPUT_PATH" >/dev/null
 
 echo "Packaged $OUTPUT_PATH"
