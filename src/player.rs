@@ -211,7 +211,7 @@ impl ProgressiveReader {
             if len == 0 {
                 1.0
             } else {
-                ((inner.base + inner.bytes.len() as u64) as f32 / len as f32).clamp(0.0, 1.0)
+                (inner.bytes.len() as f32 / len as f32).clamp(0.0, 1.0)
             }
         })
     }
