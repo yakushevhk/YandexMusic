@@ -29,6 +29,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libasound2-dev pkg-config libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig1-dev
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Cargo сам проверяет fingerprints зависимостей, поэтому изменение
+          # только version в Cargo.toml не должно сбрасывать весь macOS/Linux cache.
+          add-rust-environment-hash-key: false
       - run: cargo test --release --locked
       - run: cargo build --release --locked --bin yandexfast
       - name: Package Linux binary
@@ -73,6 +77,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: macos-${{ matrix.target }}
+          add-rust-environment-hash-key: false
       - run: rustup target add ${{ matrix.target }}
       - run: cargo build --release --locked --bin yandexfast --target ${{ matrix.target }}
       - run: |

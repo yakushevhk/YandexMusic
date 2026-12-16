@@ -192,6 +192,27 @@ enum DetailData {
 }
 
 #[derive(Clone)]
+enum ContextMenuTarget {
+    Track {
+        track: Track,
+        tracks: TrackRowQueue,
+        index: usize,
+        wave: bool,
+    },
+    Album(String),
+    Artist(Artist),
+    Playlist(Playlist),
+    Account,
+}
+
+#[derive(Clone)]
+struct ContextMenuState {
+    x: f32,
+    y: f32,
+    target: ContextMenuTarget,
+}
+
+#[derive(Clone)]
 struct NavEntry {
     page: Page,
     detail: Option<DetailData>,
@@ -489,6 +510,7 @@ pub struct YandexFast {
     search_input: Entity<InputState>,
     command_input: Entity<InputState>,
     command_palette_visible: bool,
+    context_menu: Option<ContextMenuState>,
     mini_player: bool,
     mini_player_requested: bool,
     normal_window_size: Option<Size<Pixels>>,
@@ -1722,6 +1744,54 @@ fn wave_particles(
     }
     children.push(scene.into_any_element());
 
+    // Видимое движение делается не перерисовкой огромного фона, а композитингом
+    // трёх уже растрированных мягких SVG-слоёв. Они меняют только transform/alpha,
+    // поэтому на GPU дают живой переливающийся фон почти бесплатно, а на software
+    // rendering Auto остаётся Eco и не включает эту непрерывную анимацию.
+    let motion_enabled = matches!(quality, AnimationQuality::Full | AnimationQuality::Balanced);
+    if motion_enabled {
+        let motion_fps = if quality == AnimationQuality::Full {
+            8.0
+        } else {
+            2.0
+        };
+        let layer_alpha =
+            (if active { 0.24 + energy * 0.06 } else { 0.16 } * intensity).clamp(0.1, 0.32);
+        let aurora_scale = 1.72;
+        let accent_warm = shift_hue(accent, -0.075);
+        let accent_cool = shift_hue(accent, 0.085);
+        let layers = [
+            (accent, 0.03, 0.05, 0.2, 0.22, 17_800, 34.0, 26.0),
+            (accent_warm, 0.38, 0.24, 0.17, 0.24, 21_400, -38.0, 30.0),
+            (accent_cool, 0.64, 0.06, 0.15, 0.22, 15_600, 28.0, -34.0),
+        ];
+        for (index, (color, x, y, width_factor, height_factor, period, dx, dy)) in
+            layers.into_iter().enumerate()
+        {
+            let width = viewport_width * width_factor / aurora_scale;
+            let height = viewport_height * height_factor / aurora_scale;
+            let mask_alpha = 0.72;
+            let data = wave_blob_svg(mask_alpha);
+            let layer = svg()
+                .absolute()
+                .left(relative(x))
+                .top(relative(y))
+                .w(px(width.max(120.0)))
+                .h(px(height.max(100.0)))
+                .data(&data)
+                .text_color(color.opacity((layer_alpha / mask_alpha).clamp(0.0, 1.0)));
+            let layer = layer.with_timed_transformation(wave_drift(
+                period + index as u64 * 260,
+                dx,
+                dy,
+                aurora_scale,
+                1.0,
+                motion_fps,
+            ));
+            children.push(layer.into_any_element());
+        }
+    }
+
     let viewport_basis = viewport_width.max(viewport_height * 1.45);
     let heartbeat_fps = match quality {
         AnimationQuality::Full => 15.0,
@@ -1775,7 +1845,7 @@ fn wave_particles(
         (if active { 0.4 + energy * 0.16 } else { 0.24 } * intensity).clamp(0.08, 0.62);
     let (mut particle_count, particle_fps) = match quality {
         AnimationQuality::Full => (10, 8.0),
-        AnimationQuality::Balanced => (6, 4.0),
+        AnimationQuality::Balanced => (6, 2.0),
         AnimationQuality::Eco | AnimationQuality::Auto => (4, 0.0),
     };
     if style == AnimationStyle::Comet {
@@ -1784,7 +1854,8 @@ fn wave_particles(
     particle_count = ((particle_count as f32) * (0.65 + intensity * 0.35))
         .round()
         .max(2.0) as usize;
-    let animate_particles = active && quality == AnimationQuality::Full;
+    let animate_particles =
+        active && matches!(quality, AnimationQuality::Full | AnimationQuality::Balanced);
     let particles: Vec<AnyElement> = (0..particle_count)
         .map(|index| {
             let seed = index as f32;
@@ -1799,7 +1870,7 @@ fn wave_particles(
             let color = if index % 6 == 0 { accent } else { FG };
             let particle_mask_alpha = 0.5;
             let data = wave_dot_svg(color, particle_mask_alpha);
-            let size_px = 2.2 + (index % 4) as f32;
+            let size_px = 2.8 + (index % 4) as f32;
             let particle = svg()
                 .absolute()
                 .left(relative(x))
@@ -2517,6 +2588,7 @@ impl YandexFast {
             search_input,
             command_input,
             command_palette_visible: false,
+            context_menu: None,
             mini_player: false,
             mini_player_requested: settings.mini_player,
             normal_window_size: None,
@@ -5925,7 +5997,363 @@ impl YandexFast {
         .detach();
     }
 
+    fn open_context_menu(
+        &mut self,
+        target: ContextMenuTarget,
+        position: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        self.context_menu = Some(ContextMenuState {
+            x: position.x.into(),
+            y: position.y.into(),
+            target,
+        });
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn close_context_menu_deferred(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_spawn(async move {
+                std::thread::sleep(Duration::from_millis(24));
+            })
+            .await;
+            this.update(cx, |this, cx| {
+                if this.context_menu.take().is_some() {
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn copy_share_link(&mut self, url: String, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(ClipboardItem::new_string(url));
+        self.show_notice("Ссылка скопирована".into());
+        self.close_context_menu_deferred(cx);
+    }
+
+    fn logout(&mut self, cx: &mut Context<Self>) {
+        let _ = fs::remove_file(config_dir().join("token"));
+        self.generation = self.generation.wrapping_add(1);
+        self.player.stop();
+        self.token.clear();
+        self.account = None;
+        self.home = None;
+        self.library = None;
+        self.search_results = None;
+        self.detail = None;
+        self.wave_tracks.clear();
+        self.wave_seed = None;
+        self.queue.clear();
+        self.queue_index = None;
+        self.current_track = None;
+        self.position = 0.0;
+        self.duration = 0.0;
+        self.audio_loading = false;
+        self.error = None;
+        self.error_at = None;
+        self.status = "Готов".into();
+        self.context_menu = None;
+        cx.notify();
+    }
+
+    fn render_context_menu(
+        &mut self,
+        cx: &mut Context<Self>,
+        viewport_width: f32,
+        viewport_height: f32,
+    ) -> Option<Stateful<Div>> {
+        let menu = self.context_menu.clone()?;
+        let menu_width = 244.0;
+        let row_count = match &menu.target {
+            ContextMenuTarget::Track { track, .. } => {
+                if track.album_id.is_empty() {
+                    4.0
+                } else {
+                    5.0
+                }
+            }
+            ContextMenuTarget::Playlist(_) | ContextMenuTarget::Account => 4.0,
+            ContextMenuTarget::Album(_) | ContextMenuTarget::Artist(_) => 3.0,
+        };
+        let menu_height = row_count * 36.0 + 18.0;
+        let x = menu
+            .x
+            .clamp(8.0, (viewport_width - menu_width - 8.0).max(8.0));
+        // Оставляем дополнительный нижний запас: absolute overlay в GPUI уходит
+        // под titlebar/bottom player на несколько десятков пикселей, иначе compact
+        // menu у нижнего account block визуально обрезается последней строкой.
+        let y = menu
+            .y
+            .clamp(8.0, (viewport_height - menu_height - 56.0).max(8.0));
+        let mut rows: Vec<AnyElement> = Vec::new();
+        macro_rules! menu_row {
+            ($id:expr, $label:expr, $handler:expr) => {
+                rows.push(
+                    div()
+                        .id($id)
+                        .h_flex()
+                        .w_full()
+                        .items_center()
+                        .px_3()
+                        .py_2()
+                        .rounded_lg()
+                        .cursor_pointer()
+                        .text_sm()
+                        .text_color(FG.opacity(0.88))
+                        .hover(|this| this.bg(FG.opacity(0.075)).text_color(FG))
+                        .child($label)
+                        .on_click($handler)
+                        .into_any_element(),
+                );
+            };
+        }
+
+        match &menu.target {
+            ContextMenuTarget::Track {
+                track,
+                tracks,
+                index,
+                wave,
+            } => {
+                let track = track.clone();
+                let tracks = tracks.clone();
+                let index = *index;
+                let wave = *wave;
+                let play_tracks = tracks.clone();
+                menu_row!(
+                    "context-track-play",
+                    "Слушать",
+                    cx.listener(move |this, _, _, cx| {
+                        let queue = match &play_tracks {
+                            TrackRowQueue::Snapshot(tracks) => tracks.as_ref().clone(),
+                            TrackRowQueue::LikedLibrary => this
+                                .library
+                                .as_ref()
+                                .map(|library| library.liked_tracks.clone())
+                                .unwrap_or_default(),
+                        };
+                        this.play_tracks_with_mode(queue, index, wave, cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                let like_track = track.clone();
+                let liked = self.liked_ids.contains(&track.id);
+                menu_row!(
+                    "context-track-like",
+                    if liked {
+                        "Убрать лайк"
+                    } else {
+                        "Лайк"
+                    },
+                    cx.listener(move |this, _, _, cx| {
+                        this.toggle_track_like(like_track.clone(), cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                if !track.album_id.is_empty() {
+                    let album_id = track.album_id.clone();
+                    menu_row!(
+                        "context-track-album",
+                        "Открыть альбом",
+                        cx.listener(move |this, _, window, cx| {
+                            this.open_album(album_id.clone(), Some(window), cx);
+                            this.close_context_menu_deferred(cx);
+                        })
+                    );
+                }
+                let url = format!("https://music.yandex.ru/track/{}", track.id);
+                let copy_url = url.clone();
+                menu_row!(
+                    "context-track-copy",
+                    "Поделиться — копировать ссылку",
+                    cx.listener(move |this, _, _, cx| {
+                        this.copy_share_link(copy_url.clone(), cx)
+                    })
+                );
+                menu_row!(
+                    "context-track-browser",
+                    "Открыть в браузере",
+                    cx.listener(move |this, _, _, cx| {
+                        let _ = open::that(&url);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+            }
+            ContextMenuTarget::Playlist(playlist) => {
+                let playlist = playlist.clone();
+                let open_playlist = playlist.clone();
+                menu_row!(
+                    "context-playlist-open",
+                    "Открыть плейлист",
+                    cx.listener(move |this, _, window, cx| {
+                        this.open_playlist(open_playlist.clone(), Some(window), cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                let pin_playlist = playlist.clone();
+                let pinned = self
+                    .pinned_playlists
+                    .contains(&Self::playlist_key(&playlist));
+                menu_row!(
+                    "context-playlist-pin",
+                    if pinned {
+                        "Открепить"
+                    } else {
+                        "Закрепить"
+                    },
+                    cx.listener(move |this, _, _, cx| {
+                        this.toggle_playlist_pin(pin_playlist.clone(), cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                let url = format!(
+                    "https://music.yandex.ru/users/{}/playlists/{}",
+                    playlist.uid, playlist.kind
+                );
+                let copy_url = url.clone();
+                menu_row!(
+                    "context-playlist-copy",
+                    "Поделиться — копировать ссылку",
+                    cx.listener(move |this, _, _, cx| {
+                        this.copy_share_link(copy_url.clone(), cx)
+                    })
+                );
+                menu_row!(
+                    "context-playlist-browser",
+                    "Открыть в браузере",
+                    cx.listener(move |this, _, _, cx| {
+                        let _ = open::that(&url);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+            }
+            ContextMenuTarget::Album(album_id) => {
+                let album_id = album_id.clone();
+                let open_id = album_id.clone();
+                menu_row!(
+                    "context-album-open",
+                    "Открыть альбом",
+                    cx.listener(move |this, _, window, cx| {
+                        this.open_album(open_id.clone(), Some(window), cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                let url = format!("https://music.yandex.ru/album/{album_id}");
+                let copy_url = url.clone();
+                menu_row!(
+                    "context-album-copy",
+                    "Поделиться — копировать ссылку",
+                    cx.listener(move |this, _, _, cx| {
+                        this.copy_share_link(copy_url.clone(), cx)
+                    })
+                );
+                menu_row!(
+                    "context-album-browser",
+                    "Открыть в браузере",
+                    cx.listener(move |this, _, _, cx| {
+                        let _ = open::that(&url);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+            }
+            ContextMenuTarget::Artist(artist) => {
+                let artist = artist.clone();
+                let open_artist = artist.clone();
+                menu_row!(
+                    "context-artist-open",
+                    "Открыть исполнителя",
+                    cx.listener(move |this, _, window, cx| {
+                        this.open_artist(open_artist.clone(), Some(window), cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                let url = format!("https://music.yandex.ru/artist/{}", artist.id);
+                let copy_url = url.clone();
+                menu_row!(
+                    "context-artist-copy",
+                    "Поделиться — копировать ссылку",
+                    cx.listener(move |this, _, _, cx| {
+                        this.copy_share_link(copy_url.clone(), cx)
+                    })
+                );
+                menu_row!(
+                    "context-artist-browser",
+                    "Открыть в браузере",
+                    cx.listener(move |this, _, _, cx| {
+                        let _ = open::that(&url);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+            }
+            ContextMenuTarget::Account => {
+                menu_row!(
+                    "context-account-settings",
+                    "Настройки аккаунта",
+                    cx.listener(move |this, _, _, cx| {
+                        this.open_main_page(Page::Settings, cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                menu_row!(
+                    "context-account-diagnostics",
+                    "Скопировать диагностику",
+                    cx.listener(move |this, _, _, cx| {
+                        this.copy_diagnostics_report(cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                menu_row!(
+                    "context-account-browser",
+                    "Открыть аккаунт в браузере",
+                    cx.listener(move |this, _, _, cx| {
+                        let _ = open::that("https://passport.yandex.ru/profile");
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                menu_row!(
+                    "context-account-logout",
+                    "Выйти",
+                    cx.listener(move |this, _, _, cx| this.logout(cx))
+                );
+            }
+        }
+
+        Some(
+            div()
+                .id("context-menu-backdrop")
+                .absolute()
+                .inset_0()
+                .on_click(cx.listener(|this, _, _, cx| this.close_context_menu_deferred(cx)))
+                .child(
+                    div()
+                        .id("context-menu-panel")
+                        .absolute()
+                        .left(px(x))
+                        .top(px(y))
+                        .w(px(menu_width))
+                        .v_flex()
+                        .gap_1()
+                        .p_2()
+                        .rounded_xl()
+                        .bg(BLACK.opacity(0.94))
+                        .border_1()
+                        .border_color(FG.opacity(0.14))
+                        .shadow_lg()
+                        .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
+                        .children(rows),
+                ),
+        )
+    }
+
     fn close_overlay(&mut self, cx: &mut Context<Self>) {
+        if self.context_menu.is_some() {
+            self.context_menu = None;
+            cx.notify();
+            return;
+        }
         if self.command_palette_visible || self.onboarding_visible || self.changelog_visible {
             self.command_palette_visible = false;
             self.onboarding_visible = false;
@@ -6422,6 +6850,7 @@ impl YandexFast {
             CardAction::Artist(a) => format!("artist-card-{}", a.id),
             CardAction::Playlist(p) => format!("playlist-card-{}-{}", p.uid, p.kind),
         };
+        let context_action = action.clone();
         ListItem::new(id)
             .w(px(184.))
             .p_3()
@@ -6452,6 +6881,17 @@ impl YandexFast {
                             .text_color(MUTED)
                             .child(subtitle),
                     ),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                    let target = match context_action.clone() {
+                        CardAction::Album(id) => ContextMenuTarget::Album(id),
+                        CardAction::Artist(artist) => ContextMenuTarget::Artist(artist),
+                        CardAction::Playlist(playlist) => ContextMenuTarget::Playlist(playlist),
+                    };
+                    this.open_context_menu(target, event.position, cx);
+                }),
             )
             .on_click(
                 cx.listener(move |this, _, window, cx| match action.clone() {
@@ -6520,6 +6960,25 @@ impl YandexFast {
                 BLACK.opacity(0.0)
             })
             .accessibility_label(format!("{} — {}", track.artist_line(), track.title))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener({
+                    let track = track.clone();
+                    let tracks = tracks.clone();
+                    move |this, event: &MouseDownEvent, _, cx| {
+                        this.open_context_menu(
+                            ContextMenuTarget::Track {
+                                track: track.clone(),
+                                tracks: tracks.clone(),
+                                index,
+                                wave,
+                            },
+                            event.position,
+                            cx,
+                        );
+                    }
+                }),
+            )
             .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
                 if queue_reorder && event.dragging() {
                     if let Some(from) = this.queue_dragging {
@@ -7122,6 +7581,7 @@ impl YandexFast {
     }
 
     fn sidebar_playlist_item(&self, playlist: Playlist, cx: &mut Context<Self>) -> ListItem {
+        let context_playlist = playlist.clone();
         ListItem::new(format!(
             "sidebar-playlist-{}-{}",
             playlist.uid, playlist.kind
@@ -7164,6 +7624,16 @@ impl YandexFast {
                             }
                         })),
                 ),
+        )
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                this.open_context_menu(
+                    ContextMenuTarget::Playlist(context_playlist.clone()),
+                    event.position,
+                    cx,
+                );
+            }),
         )
         .on_click(cx.listener(move |this, _, window, cx| {
             this.open_playlist(playlist.clone(), Some(window), cx)
@@ -7319,9 +7789,21 @@ impl YandexFast {
                     .collect::<String>();
                 this.child(
                     div()
+                        .id("sidebar-account")
                         .h_flex()
                         .items_center()
                         .gap_3()
+                        .p_2()
+                        .rounded_xl()
+                        .cursor_pointer()
+                        .hover(|this| this.bg(FG.opacity(0.055)))
+                        .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
+                            this.open_context_menu(
+                                ContextMenuTarget::Account,
+                                event.position(),
+                                cx,
+                            );
+                        }))
                         .child(
                             div()
                                 .size_10()
@@ -8782,6 +9264,25 @@ impl YandexFast {
                     ),
             )
             .hover(|this| this.bg(FG.opacity(0.09)).border_color(YELLOW.opacity(0.18)))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener({
+                    let track = track.clone();
+                    let tracks = tracks.clone();
+                    move |this, event: &MouseDownEvent, _, cx| {
+                        this.open_context_menu(
+                            ContextMenuTarget::Track {
+                                track: track.clone(),
+                                tracks: TrackRowQueue::Snapshot(Arc::new(tracks.clone())),
+                                index,
+                                wave: true,
+                            },
+                            event.position,
+                            cx,
+                        );
+                    }
+                }),
+            )
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.play_wave_selection(tracks.clone(), index, cx)
             }))
@@ -8800,24 +9301,24 @@ impl YandexFast {
             .h_flex()
             .w_full()
             .items_center()
-            .gap_3()
+            .gap_2()
             .px_2()
-            .py_2()
-            .rounded_2xl()
+            .py_1()
+            .rounded_xl()
             .cursor_pointer()
-            .bg(FG.opacity(0.035))
+            .bg(FG.opacity(0.018))
             .border_1()
-            .border_color(FG.opacity(0.045))
+            .border_color(FG.opacity(0.025))
             .child(
                 div()
-                    .w(px(22.))
+                    .w(px(20.))
                     .flex_shrink_0()
                     .text_xs()
                     .font_semibold()
                     .text_color(YELLOW.opacity(0.72))
                     .child(format!("{:02}", index + 1)),
             )
-            .child(cover(track.cover_url("100x100"), 52.0, false))
+            .child(cover(track.cover_url("100x100"), 40.0, false))
             .child(
                 div()
                     .v_flex()
@@ -8850,6 +9351,25 @@ impl YandexFast {
                 this.bg(FG.opacity(0.075))
                     .border_color(YELLOW.opacity(0.18))
             })
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener({
+                    let track = track.clone();
+                    let tracks = tracks.clone();
+                    move |this, event: &MouseDownEvent, _, cx| {
+                        this.open_context_menu(
+                            ContextMenuTarget::Track {
+                                track: track.clone(),
+                                tracks: TrackRowQueue::Snapshot(Arc::new(tracks.clone())),
+                                index,
+                                wave: true,
+                            },
+                            event.position,
+                            cx,
+                        );
+                    }
+                }),
+            )
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.play_wave_selection(tracks.clone(), index, cx)
             }))
@@ -8863,10 +9383,11 @@ impl YandexFast {
         seed: &'static str,
         color_a: gpui_kit::Hsla,
         color_b: gpui_kit::Hsla,
-        _offset: f32,
+        rail_width: f32,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let selected = self.wave_seed.as_deref() == Some(seed);
+        let compact_rail = rail_width < 248.0;
         let hint = match seed {
             "mood:energetic" => "плотнее и быстрее",
             "mood:calm" => "мягче и шире",
@@ -8879,10 +9400,10 @@ impl YandexFast {
             .h_flex()
             .w_full()
             .items_center()
-            .gap_3()
-            .px_3()
-            .py_2()
-            .rounded_2xl()
+            .gap_2()
+            .px_2()
+            .py_1()
+            .rounded_xl()
             .cursor_pointer()
             .bg(if selected {
                 linear_gradient(
@@ -8905,8 +9426,8 @@ impl YandexFast {
             })
             .child(
                 div()
-                    .w(px(38.))
-                    .h(px(38.))
+                    .w(px(if compact_rail { 20.0 } else { 24.0 }))
+                    .h(px(if compact_rail { 20.0 } else { 24.0 }))
                     .rounded_full()
                     .flex_shrink_0()
                     .bg(linear_gradient(
@@ -8930,22 +9451,24 @@ impl YandexFast {
                     .child(
                         div()
                             .truncate()
-                            .text_sm()
+                            .text_xs()
                             .font_semibold()
                             .text_color(if selected { FG } else { FG.opacity(0.82) })
                             .child(label),
                     )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_xs()
-                            .text_color(if selected {
-                                FG.opacity(0.58)
-                            } else {
-                                FG.opacity(0.42)
-                            })
-                            .child(hint),
-                    ),
+                    .when(!compact_rail, |this| {
+                        this.child(
+                            div()
+                                .truncate()
+                                .text_size(px(10.))
+                                .text_color(if selected {
+                                    FG.opacity(0.58)
+                                } else {
+                                    FG.opacity(0.42)
+                                })
+                                .child(hint),
+                        )
+                    }),
             )
             .when(selected, |this| {
                 this.child(
@@ -9189,19 +9712,19 @@ impl YandexFast {
             }
         });
         let karaoke_visible = lyric_window.is_some();
-        let rail_width = if compact_width || self.wave_focus_mode {
+        let rail_width = if compact_width || self.wave_focus_mode || content_width < 980.0 {
             0.0
-        } else if viewport_width < 1350.0 {
-            254.0
         } else {
-            310.0
+            // Панель настроения масштабируется вместе с контентом, а не прыгает
+            // между двумя фиксированными размерами при изменении окна.
+            (content_width * 0.235).clamp(218.0, 292.0)
         };
         let base_title_size: f32 = if short_layout {
-            56.0
+            46.0
         } else if compact_width {
-            68.0
+            56.0
         } else {
-            92.0
+            72.0
         } - if karaoke_visible {
             if short_layout {
                 6.0
@@ -9217,7 +9740,7 @@ impl YandexFast {
             .unwrap_or(0) as f32;
         let central_width = (content_width - rail_width - 64.0).max(280.0);
         let two_line_title_size = if artist_len > 1.0 {
-            ((central_width * 1.84) / (artist_len * 0.62)).clamp(34.0, 96.0)
+            ((central_width * 1.72) / (artist_len * 0.62)).clamp(30.0, 68.0)
         } else {
             base_title_size
         };
@@ -9353,7 +9876,8 @@ impl YandexFast {
             ]
             .into_iter()
             .map(|(id, label, seed, color_a, color_b, offset)| {
-                self.wave_mood_button(id, label, seed, color_a, color_b, offset, cx)
+                let _ = offset;
+                self.wave_mood_button(id, label, seed, color_a, color_b, rail_width, cx)
                     .into_any_element()
             })
             .collect()
@@ -9498,25 +10022,7 @@ impl YandexFast {
                                         .child("Дальше в Волне"),
                                 )
                                 .children(upcoming_rows)
-                                .child(div().flex_1())
-                                .child(
-                                    div()
-                                        .mx_2()
-                                        .mb_1()
-                                        .px_3()
-                                        .py_2()
-                                        .rounded_xl()
-                                        .bg(FG.opacity(0.055))
-                                        .border_1()
-                                        .border_color(FG.opacity(0.07))
-                                        .text_xs()
-                                        .text_color(FG.opacity(0.52))
-                                        .child(if self.audio_envelope.as_ref().and_then(|envelope| envelope.beat_ms).is_some() {
-                                            "пульс синхронизирован с треком"
-                                        } else {
-                                            "палитра дышит вместе с музыкой"
-                                        }),
-                                ),
+                                .child(div().flex_1()),
                         )
                     })
                     .child(
@@ -9603,26 +10109,58 @@ impl YandexFast {
                                         .flex_shrink_0()
                                         .overflow_hidden()
                                         .rounded_full()
-                                        .bg(PANEL2.opacity(0.76))
+                                        .bg(BLACK.opacity(0.24))
                                         .border_1()
-                                        .border_color(FG.opacity(0.12))
+                                        .border_color(FG.opacity(0.09))
                                         .child(
                                             div()
                                                 .absolute()
-                                                .left_0()
+                                                .left(px(44.))
+                                                .right(px(44.))
                                                 .top_0()
                                                 .bottom_0()
-                                                .w(relative(buffer_progress))
-                                                .bg(FG.opacity(0.11)),
-                                        )
-                                        .child(
-                                            div()
-                                                .absolute()
-                                                .left_0()
-                                                .top_0()
-                                                .bottom_0()
-                                                .w(relative(track_progress as f32))
-                                                .bg(YELLOW.opacity(0.34)),
+                                                .child(
+                                                    div()
+                                                        .absolute()
+                                                        .left_0()
+                                                        .right_0()
+                                                        .top(px(19.))
+                                                        .h(px(4.))
+                                                        .rounded_full()
+                                                        .bg(FG.opacity(0.11)),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .absolute()
+                                                        .left_0()
+                                                        .top(px(19.))
+                                                        .h(px(4.))
+                                                        .rounded_full()
+                                                        .w(relative(buffer_progress))
+                                                        .bg(FG.opacity(0.2)),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .absolute()
+                                                        .left_0()
+                                                        .top(px(19.))
+                                                        .h(px(4.))
+                                                        .rounded_full()
+                                                        .w(relative(track_progress as f32))
+                                                        .bg(YELLOW.opacity(0.9)),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .absolute()
+                                                        .left(relative(track_progress as f32))
+                                                        .ml(-px(4.))
+                                                        .top(px(17.))
+                                                        .w(px(8.))
+                                                        .h(px(8.))
+                                                        .rounded_full()
+                                                        .bg(YELLOW)
+                                                        .shadow_lg(),
+                                                ),
                                         )
                                         .child(
                                             div()
@@ -9829,10 +10367,10 @@ impl YandexFast {
                                     div()
                                         .text_center()
                                         .font_bold()
-                                        .text_size(px(64.))
-                                        .line_height(px(64.))
+                                        .text_size(px(if compact_width { 38.0 } else { 46.0 }))
+                                        .line_height(px(if compact_width { 40.0 } else { 48.0 }))
                                         .text_color(FG)
-                                        .child("MY VIBE"),
+                                        .child("Выбери настроение"),
                                 )
                                 .child(
                                     div()
@@ -11060,7 +11598,7 @@ impl YandexFast {
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
                     .child(div().font_semibold().child(self.tr("Анимации", "Animations")))
-                    .child(muted(format!("Авто использует сбалансированную сцену на GPU и экономную при software rendering; непрерывное движение остаётся в режиме «Полные». Сейчас: {effective_animation}.")))
+                    .child(muted(format!("Авто использует живую сбалансированную сцену на GPU и экономную статичную при software rendering. Сейчас: {effective_animation}.")))
                     .child(
                         div().h_flex().gap_2().children(
                             [
@@ -11296,29 +11834,7 @@ impl YandexFast {
                     .child(muted("Токен хранится локально в ~/.config/yandexfast/token с правами 600."))
                     .child(
                         div().h_flex().gap_2()
-                            .child(Button::new("logout").danger().label("Выйти").on_click(cx.listener(|this, _, _, cx| {
-                                let _ = fs::remove_file(config_dir().join("token"));
-                                this.generation = this.generation.wrapping_add(1);
-                                this.player.stop();
-                                this.token.clear();
-                                this.account = None;
-                                this.home = None;
-                                this.library = None;
-                                this.search_results = None;
-                                this.detail = None;
-                                this.wave_tracks.clear();
-                                this.wave_seed = None;
-                                this.queue.clear();
-                                this.queue_index = None;
-                                this.current_track = None;
-                                this.position = 0.0;
-                                this.duration = 0.0;
-                                this.audio_loading = false;
-                                this.error = None;
-                                this.error_at = None;
-                                this.status = "Готов".into();
-                                cx.notify();
-                            })))
+                            .child(Button::new("logout").danger().label("Выйти").on_click(cx.listener(|this, _, _, cx| this.logout(cx))))
                             .child(Button::new("device-login-settings").label("Войти через устройство").on_click(cx.listener(|this, _, _, cx| this.start_device_login(cx))))
                     )
             )
@@ -11963,6 +12479,7 @@ impl Render for YandexFast {
         } else {
             None
         };
+        let context_menu = self.render_context_menu(cx, root_viewport_width, root_viewport_height);
         div()
             .v_flex()
             .id("yandexfast-root")
@@ -12259,6 +12776,7 @@ impl Render for YandexFast {
                         .child(lines),
                 )
             })
+            .when_some(context_menu, |this, menu| this.child(menu))
             .when(self.changelog_visible && !self.onboarding_visible, |this| {
                 this.child(self.render_changelog_overlay(cx))
             })
