@@ -1646,7 +1646,18 @@ fn wave_particles(
         l: 0.57,
         a: 1.0,
     });
-    let accent = palette.or(seed_accent).unwrap_or(yellow);
+    // У explicit mood/genre/activity-станций характер сцены важнее случайной
+    // палитры очередной обложки: иначе «Спокойствие» может остаться красным от
+    // прошлого трека. Для обычной пользовательской Волны обложка по-прежнему важнее.
+    let station_seed_accent = mood_seed
+        .filter(|seed| {
+            seed.starts_with("mood:") || seed.starts_with("genre:") || seed.starts_with("activity:")
+        })
+        .and(seed_accent);
+    let accent = station_seed_accent
+        .or(palette)
+        .or(seed_accent)
+        .unwrap_or(yellow);
     let scene_colors = wave_scene_colors(
         accent,
         [blue, purple, magenta, coral, amber, yellow],
