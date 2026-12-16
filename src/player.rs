@@ -534,7 +534,7 @@ pub enum PlayerCommand {
     Volume(f32),
     Speed(f32),
     Eq([f32; 3]),
-    Crossfade(bool),
+    Crossfade { enabled: bool, seconds: f32 },
     OutputDevice(Option<String>),
     Shutdown,
 }
@@ -590,8 +590,8 @@ impl PlayerHandle {
     pub fn eq(&self, gains_db: [f32; 3]) {
         let _ = self.tx.send(PlayerCommand::Eq(gains_db));
     }
-    pub fn crossfade(&self, enabled: bool) {
-        let _ = self.tx.send(PlayerCommand::Crossfade(enabled));
+    pub fn crossfade(&self, enabled: bool, seconds: f32) {
+        let _ = self.tx.send(PlayerCommand::Crossfade { enabled, seconds });
     }
     pub fn output_device(&self, device: Option<String>) {
         let _ = self.tx.send(PlayerCommand::OutputDevice(device));
@@ -683,6 +683,7 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
     let mut fading_out: Vec<(Player, f32)> = Vec::new();
     let mut active_fade = 1.0_f32;
     let mut crossfade_enabled = true;
+    let mut crossfade_seconds = 0.7_f32;
     let mut generation = 0_u64;
     let mut was_empty = true;
     let mut volume = 0.82_f32;
@@ -785,8 +786,9 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
                 PlayerCommand::Eq(gains) => {
                     eq_shared.set_db(gains[0], gains[1], gains[2]);
                 }
-                PlayerCommand::Crossfade(enabled) => {
+                PlayerCommand::Crossfade { enabled, seconds } => {
                     crossfade_enabled = enabled;
+                    crossfade_seconds = seconds.clamp(0.4, 6.0);
                 }
                 PlayerCommand::OutputDevice(device) => {
                     if output_device != device {
@@ -798,15 +800,16 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
             }
         }
 
+        let fade_step = (0.12 / crossfade_seconds.max(0.4)).clamp(0.015, 0.3);
         if active_fade < 1.0 {
-            active_fade = (active_fade + 0.18).min(1.0);
+            active_fade = (active_fade + fade_step).min(1.0);
             if let Some(player) = player.as_ref() {
                 player.set_volume(volume * active_fade);
             }
         }
         let mut still_fading = Vec::with_capacity(fading_out.len());
         for (old_player, mut fade) in fading_out.drain(..) {
-            fade -= 0.18;
+            fade -= fade_step;
             if fade <= 0.0 || old_player.empty() {
                 old_player.stop();
             } else {

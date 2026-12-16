@@ -140,6 +140,16 @@ pub struct WaveBatch {
 }
 
 #[derive(Clone, Debug, Default)]
+pub struct StationInfo {
+    pub seed: String,
+    pub kind: String,
+    pub tag: String,
+    pub name: String,
+    pub description: String,
+    pub image_url: String,
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct HomeData {
     pub personal_playlists: Vec<Playlist>,
     pub new_albums: Vec<Album>,
@@ -175,6 +185,7 @@ pub struct StreamInfo {
     pub url: String,
     pub codec: String,
     pub quality: String,
+    pub bitrate: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -1278,6 +1289,7 @@ impl YandexClient {
             url,
             codec: get_string(&d, "codec"),
             quality: get_string(&d, "quality"),
+            bitrate: get_u64(&d, "bitrate") as u32,
         })
     }
 
@@ -1404,6 +1416,53 @@ impl YandexClient {
             batch_id: get_string(&result, "batchId"),
             tracks,
         }
+    }
+
+    pub fn rotor_stations(&self) -> Result<Vec<StationInfo>> {
+        let json = self.get("/rotor/stations/list", &[])?;
+        let rows = json
+            .get("result")
+            .and_then(|result| result.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let mut stations = Vec::new();
+        for row in rows {
+            let station = row.get("station").cloned().unwrap_or(Value::Null);
+            let id = station.get("id").cloned().unwrap_or(Value::Null);
+            let kind = get_string(&id, "type");
+            let tag = get_string(&id, "tag");
+            if !matches!(kind.as_str(), "mood" | "genre" | "activity") || tag.is_empty() {
+                continue;
+            }
+            let name = get_string(&station, "name");
+            if name.is_empty() {
+                continue;
+            }
+            let image_url = get_string(&station, "fullImageUrl")
+                .or_if_empty(|| {
+                    station
+                        .get("icon")
+                        .map(|icon| get_string(icon, "imageUrl"))
+                        .unwrap_or_default()
+                })
+                .replace("%%", "300x300");
+            stations.push(StationInfo {
+                seed: format!("{kind}:{tag}"),
+                kind,
+                tag,
+                name,
+                description: get_string(&row, "rupDescription")
+                    .or_if_empty(|| get_string(&row, "rupTitle")),
+                image_url: if image_url.is_empty() {
+                    String::new()
+                } else {
+                    format!("https://{image_url}")
+                },
+            });
+        }
+        stations.sort_by(|a, b| a.kind.cmp(&b.kind).then(a.name.cmp(&b.name)));
+        stations.dedup_by(|a, b| a.seed == b.seed);
+        Ok(stations)
     }
 
     pub fn wave_session_new(&self, seed: Option<&str>) -> Result<WaveBatch> {
