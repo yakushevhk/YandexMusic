@@ -202,6 +202,20 @@ impl ProgressiveReader {
         }
     }
 
+    pub fn buffered_fraction(&self) -> Option<f32> {
+        let inner = self.state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if inner.done && inner.error.is_none() {
+            return Some(1.0);
+        }
+        self.byte_len.map(|len| {
+            if len == 0 {
+                1.0
+            } else {
+                ((inner.base + inner.bytes.len() as u64) as f32 / len as f32).clamp(0.0, 1.0)
+            }
+        })
+    }
+
     fn request_restart(&self, position: u64) {
         if self.state.restart_at.load(Ordering::Relaxed) != position {
             self.state.restart_at.store(position, Ordering::Relaxed);
@@ -334,6 +348,13 @@ impl AudioData {
         match self {
             Self::Memory(cursor) => Some(Self::Memory(cursor.clone())),
             Self::Progressive(reader) => Some(Self::Progressive(reader.secondary())),
+        }
+    }
+
+    pub fn buffered_fraction(&self) -> Option<f32> {
+        match self {
+            Self::Memory(_) => Some(1.0),
+            Self::Progressive(reader) => reader.buffered_fraction(),
         }
     }
 }
@@ -637,12 +658,14 @@ mod tests {
         assert_eq!(reader.seek(SeekFrom::Start(0)).unwrap(), 0);
         reader.read_exact(&mut buf).unwrap();
         assert_eq!(&buf, b"he");
+        assert_eq!(reader.buffered_fraction(), Some(0.4));
 
         tx.send(b"llo".to_vec()).unwrap();
         drop(tx);
         let mut rest = Vec::new();
         reader.read_to_end(&mut rest).unwrap();
         assert_eq!(&rest, b"llo");
+        wait_until(|| reader.buffered_fraction() == Some(1.0));
     }
 
     #[test]
