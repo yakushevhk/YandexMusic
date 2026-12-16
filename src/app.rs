@@ -282,6 +282,7 @@ pub struct YandexFast {
     library_tab: LibraryTab,
     query: String,
     search_generation: u64,
+    detail_generation: u64,
     connecting: bool,
     home_loading: bool,
     library_loading: bool,
@@ -335,6 +336,7 @@ pub struct YandexFast {
     lyrics_loading: bool,
     update_rx: mpsc::Receiver<UpdateEvent>,
     update_status: UpdateEvent,
+    viewport_width: f32,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -355,21 +357,33 @@ fn fmt_secs(secs: f64) -> String {
     format!("{}:{:02}", secs / 60, secs % 60)
 }
 
-// В русском нельзя подставлять одну форму «треков» для всех чисел:
-// 1 трек, 2–4 трека, всё остальное — треков.
-fn fmt_track_count(count: usize) -> String {
+// В русском нельзя подставлять одну форму существительного для всех чисел:
+// 1 трек/глава, 2–4 трека/главы, всё остальное — треков/глав.
+fn fmt_plural_count(count: usize, one: &str, few: &str, many: &str) -> String {
     let tens = count % 100;
     let ones = count % 10;
     let word = if (11..=14).contains(&tens) {
-        "треков"
+        many
     } else if ones == 1 {
-        "трек"
+        one
     } else if (2..=4).contains(&ones) {
-        "трека"
+        few
     } else {
-        "треков"
+        many
     };
     format!("{count} {word}")
+}
+
+fn fmt_track_count(count: usize) -> String {
+    fmt_plural_count(count, "трек", "трека", "треков")
+}
+
+fn fmt_collection_item_count(content_type: &str, count: usize) -> String {
+    match content_type {
+        "audiobook" => fmt_plural_count(count, "глава", "главы", "глав"),
+        "podcast" => fmt_plural_count(count, "выпуск", "выпуска", "выпусков"),
+        _ => fmt_track_count(count),
+    }
 }
 
 fn track_content_label(content_type: &str) -> Option<&'static str> {
@@ -932,14 +946,14 @@ fn download_cover_batch(client: &reqwest::blocking::Client, urls: &[String]) -> 
     missing
 }
 
-fn prefetch_cover_urls(urls: Vec<String>) {
+fn prefetch_cover_urls(urls: Vec<String>) -> bool {
     let client = reqwest::blocking::Client::builder()
         .user_agent("YandexFast/0.4")
         .connect_timeout(Duration::from_secs(3))
         .timeout(Duration::from_secs(8))
         .build();
     let Ok(client) = client else {
-        return;
+        return false;
     };
     let dir = cache_dir().join("covers");
     let _ = fs::create_dir_all(&dir);
@@ -959,7 +973,7 @@ fn prefetch_cover_urls(urls: Vec<String>) {
             .collect()
     };
     if urls.is_empty() {
-        return;
+        return false;
     }
 
     let (deferred, ready): (Vec<String>, Vec<String>) = urls
@@ -971,7 +985,8 @@ fn prefetch_cover_urls(urls: Vec<String>) {
     retry.extend(deferred);
     retry.sort();
     retry.dedup();
-    if !retry.is_empty() {
+    let retry_scheduled = !retry.is_empty();
+    if retry_scheduled {
         // Let the first successful batch repaint immediately; transient failures retry quietly
         // in detached passes instead of delaying every other cover behind them.
         let retry: Vec<String> = retry.into_iter().take(100).collect();
@@ -996,6 +1011,7 @@ fn prefetch_cover_urls(urls: Vec<String>) {
     for url in urls {
         in_flight.remove(&url);
     }
+    retry_scheduled
 }
 
 fn cover_urls_for_tracks(tracks: &[Track]) -> Vec<String> {
@@ -1283,6 +1299,7 @@ impl YandexFast {
             library_tab: LibraryTab::Tracks,
             query: String::new(),
             search_generation: 0,
+            detail_generation: 0,
             connecting: false,
             home_loading: false,
             library_loading: false,
@@ -1336,6 +1353,7 @@ impl YandexFast {
             lyrics_loading: false,
             update_rx,
             update_status: UpdateEvent::Checking,
+            viewport_width: 1440.0,
             _subscriptions: subscriptions,
         };
         app.player.volume(app.volume);
@@ -2117,6 +2135,13 @@ impl YandexFast {
         .detach();
     }
 
+    // Detail-запросы медленные и пользователь может уйти на другую страницу до ответа.
+    // Поколение делает такие ответы stale и не даёт старому альбому перезаписать новый.
+    fn invalidate_detail_requests(&mut self) -> u64 {
+        self.detail_generation = self.detail_generation.wrapping_add(1);
+        self.detail_generation
+    }
+
     fn push_detail_page(&mut self, page: Page) {
         if self.page != page {
             self.nav_history.push(NavEntry {
@@ -2128,6 +2153,8 @@ impl YandexFast {
     }
 
     fn go_back(&mut self, cx: &mut Context<Self>) {
+        self.invalidate_detail_requests();
+        self.detail_loading = false;
         if let Some(entry) = self.nav_history.pop() {
             self.page = entry.page;
             self.detail = entry.detail;
@@ -2139,6 +2166,7 @@ impl YandexFast {
         self.push_detail_page(Page::AlbumDetail);
         self.detail = None;
         self.detail_loading = true;
+        let request_generation = self.invalidate_detail_requests();
         cx.notify();
         let token = self.token.clone();
         cx.spawn(async move |this, cx| {
@@ -2146,6 +2174,9 @@ impl YandexFast {
                 .background_spawn(async move { YandexClient::new(token).album_tracks(&album_id) })
                 .await;
             this.update(cx, |this, cx| {
+                if this.detail_generation != request_generation {
+                    return;
+                }
                 this.detail_loading = false;
                 match result {
                     Ok((album, tracks)) => {
@@ -2167,6 +2198,7 @@ impl YandexFast {
         self.push_detail_page(Page::ArtistDetail);
         self.detail = None;
         self.detail_loading = true;
+        let request_generation = self.invalidate_detail_requests();
         cx.notify();
         let token = self.token.clone();
         cx.spawn(async move |this, cx| {
@@ -2183,6 +2215,9 @@ impl YandexFast {
                 })
                 .await;
             this.update(cx, |this, cx| {
+                if this.detail_generation != request_generation {
+                    return;
+                }
                 this.detail_loading = false;
                 match result {
                     Ok((artist, tracks, albums)) => {
@@ -2213,6 +2248,7 @@ impl YandexFast {
         self.push_detail_page(Page::PlaylistDetail);
         self.detail = None;
         self.detail_loading = true;
+        let request_generation = self.invalidate_detail_requests();
         cx.notify();
         let token = self.token.clone();
         cx.spawn(async move |this, cx| {
@@ -2231,6 +2267,9 @@ impl YandexFast {
                 })
                 .await;
             this.update(cx, |this, cx| {
+                if this.detail_generation != request_generation {
+                    return;
+                }
                 this.detail_loading = false;
                 match result {
                     Ok((playlist, tracks)) => {
@@ -2728,6 +2767,8 @@ impl YandexFast {
     }
 
     fn open_main_page(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.invalidate_detail_requests();
+        self.detail_loading = false;
         self.page = page;
         self.nav_history.clear();
         cx.notify();
@@ -2840,9 +2881,25 @@ impl YandexFast {
 
     fn prefetch_covers(&mut self, urls: Vec<String>, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            cx.background_spawn(async move { prefetch_cover_urls(urls) })
+            let retry_scheduled = cx
+                .background_spawn(async move { prefetch_cover_urls(urls) })
                 .await;
             this.update(cx, |_, cx| cx.notify()).ok();
+            if retry_scheduled {
+                // Retry-потоки не имеют доступа к UI. Даём им завершиться и затем
+                // отдельно просим перерисовку, иначе восстановленные обложки могли
+                // оставаться placeholder до случайного клика или следующего трека.
+                cx.background_spawn(async move {
+                    std::thread::sleep(Duration::from_secs(20));
+                })
+                .await;
+                this.update(cx, |_, cx| cx.notify()).ok();
+                cx.background_spawn(async move {
+                    std::thread::sleep(Duration::from_secs(42));
+                })
+                .await;
+                this.update(cx, |_, cx| cx.notify()).ok();
+            }
         })
         .detach();
     }
@@ -3020,6 +3077,7 @@ impl YandexFast {
             }))
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn track_row(
         &self,
         track: Track,
@@ -3027,6 +3085,7 @@ impl YandexFast {
         tracks: Vec<Track>,
         wave: bool,
         editable_playlist: Option<Playlist>,
+        show_album: bool,
         cx: &mut Context<Self>,
     ) -> ListItem {
         let current = self
@@ -3034,6 +3093,19 @@ impl YandexFast {
             .as_ref()
             .is_some_and(|t| t.id == track.id);
         let liked = self.liked_ids.contains(&track.id);
+        let duration = track.duration_ms as f64 / 1000.0;
+        let progress_position = if track.remember_position && !track.stream_finished {
+            if current {
+                Some(self.position)
+            } else {
+                track
+                    .stream_position_sec
+                    .or_else(|| self.playback_positions.get(&track.id).copied())
+            }
+        } else {
+            None
+        }
+        .filter(|position| *position >= 1.0 && *position + 1.0 < duration);
         ListItem::new(format!("track-{}-{}", track.id, index))
             .px_3()
             .py_2()
@@ -3072,6 +3144,7 @@ impl YandexFast {
                                     .v_flex()
                                     .flex_1()
                                     .min_w_0()
+                                    .gap_1()
                                     .child(
                                         div()
                                             .h_flex()
@@ -3107,7 +3180,14 @@ impl YandexFast {
                                                             .child(label),
                                                     )
                                                 },
-                                            ),
+                                            )
+                                            .when(track.stream_finished, |this| {
+                                                this.child(
+                                                    Icon::new(IconName::CircleCheck)
+                                                        .small()
+                                                        .text_color(YELLOW),
+                                                )
+                                            }),
                                     )
                                     .child(
                                         div()
@@ -3115,7 +3195,28 @@ impl YandexFast {
                                             .text_xs()
                                             .text_color(MUTED)
                                             .child(track.artist_line()),
-                                    ),
+                                    )
+                                    .when_some(progress_position, |this, position| {
+                                        let fraction =
+                                            (position / duration.max(1.0)).clamp(0.015, 1.0) as f32;
+                                        this.child(
+                                            div().pt_1().child(
+                                                div()
+                                                    .h(px(3.))
+                                                    .w_full()
+                                                    .max_w(px(220.))
+                                                    .rounded_full()
+                                                    .bg(PANEL2)
+                                                    .child(
+                                                        div()
+                                                            .h_full()
+                                                            .w(relative(fraction))
+                                                            .rounded_full()
+                                                            .bg(YELLOW.opacity(0.86)),
+                                                    ),
+                                            ),
+                                        )
+                                    }),
                             )
                             .on_click(cx.listener({
                                 let tracks = tracks.clone();
@@ -3144,21 +3245,23 @@ impl YandexFast {
                                 })),
                         )
                     })
-                    .child(
-                        div()
-                            .id(format!("track-album-{}-{}", track.id, index))
-                            .w(px(220.))
-                            .truncate()
-                            .text_sm()
-                            .text_color(DIM)
-                            .cursor_pointer()
-                            .hover(|this| this.text_color(FG))
-                            .child(track.album_title.clone())
-                            .on_click(cx.listener({
-                                let album_id = track.album_id.clone();
-                                move |this, _, _, cx| this.open_album(album_id.clone(), cx)
-                            })),
-                    )
+                    .when(show_album, |this| {
+                        this.child(
+                            div()
+                                .id(format!("track-album-{}-{}", track.id, index))
+                                .w(px(220.))
+                                .truncate()
+                                .text_sm()
+                                .text_color(DIM)
+                                .cursor_pointer()
+                                .hover(|this| this.text_color(FG))
+                                .child(track.album_title.clone())
+                                .on_click(cx.listener({
+                                    let album_id = track.album_id.clone();
+                                    move |this, _, _, cx| this.open_album(album_id.clone(), cx)
+                                })),
+                        )
+                    })
                     .when_some(editable_playlist.clone(), |this, playlist| {
                         this.child(
                             Button::new(format!("remove-playlist-track-{}-{}", track.id, index))
@@ -3214,7 +3317,37 @@ impl YandexFast {
             .cloned()
             .enumerate()
             .map(|(i, track)| {
-                self.track_row(track, i, tracks.to_vec(), wave, None, cx)
+                self.track_row(
+                    track,
+                    i,
+                    tracks.to_vec(),
+                    wave,
+                    None,
+                    self.viewport_width >= 1120.0,
+                    cx,
+                )
+                .into_any_element()
+            })
+            .collect();
+        div()
+            .v_flex()
+            .w_full()
+            .gap_1()
+            .p_2()
+            .rounded_2xl()
+            .bg(PANEL.opacity(0.72))
+            .border_1()
+            .border_color(BORDER)
+            .children(rows)
+    }
+
+    fn detail_track_list(&self, tracks: &[Track], cx: &mut Context<Self>) -> Div {
+        let rows: Vec<AnyElement> = tracks
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(i, track)| {
+                self.track_row(track, i, tracks.to_vec(), false, None, false, cx)
                     .into_any_element()
             })
             .collect();
@@ -3241,8 +3374,16 @@ impl YandexFast {
             .cloned()
             .enumerate()
             .map(|(i, track)| {
-                self.track_row(track, i, tracks.to_vec(), false, Some(playlist.clone()), cx)
-                    .into_any_element()
+                self.track_row(
+                    track,
+                    i,
+                    tracks.to_vec(),
+                    false,
+                    Some(playlist.clone()),
+                    self.viewport_width >= 1120.0,
+                    cx,
+                )
+                .into_any_element()
             })
             .collect();
         div()
@@ -5184,7 +5325,10 @@ impl YandexFast {
                                         "{} · {} · {}",
                                         album.artists.join(", "),
                                         album.year,
-                                        fmt_track_count(tracks.len())
+                                        fmt_collection_item_count(
+                                            &album.content_type,
+                                            tracks.len()
+                                        )
                                     )))
                                     .child(
                                         div()
@@ -5232,7 +5376,7 @@ impl YandexFast {
                             ),
                     )
                     .child(self.render_detail_filter())
-                    .child(self.track_list(&visible_tracks, cx))
+                    .child(self.detail_track_list(&visible_tracks, cx))
             }
             DetailData::Artist {
                 artist,
@@ -6204,6 +6348,7 @@ impl YandexFast {
     }
 
     fn render_content(&mut self, cx: &mut Context<Self>, viewport: Size<Pixels>) -> Div {
+        self.viewport_width = viewport.width.into();
         match self.page {
             Page::Home => self.render_home(cx),
             Page::Search => self.render_search(cx),

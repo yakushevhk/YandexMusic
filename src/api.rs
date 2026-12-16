@@ -294,7 +294,7 @@ fn parse_track(v: &Value) -> Track {
         album_id: get_string(&album, "id"),
         album_title: get_string(&album, "title"),
         duration_ms: get_u64(v, "durationMs"),
-        cover_uri: get_string(v, "coverUri").or_else(|| get_string(v, "ogImage")),
+        cover_uri: get_string(v, "coverUri").or_if_empty(|| get_string(v, "ogImage")),
         available: get_bool(v, "available"),
         lyrics_available: get_bool(v, "lyricsAvailable"),
         explicit: get_bool(v, "explicit") || get_string(v, "contentWarning").contains("explicit"),
@@ -328,8 +328,8 @@ fn parse_album(v: &Value) -> Album {
         title: get_string(v, "title"),
         artists: artist_names(v),
         year: get_string(v, "year")
-            .or_else(|| get_string(v, "releaseDate").chars().take(4).collect()),
-        cover_uri: get_string(v, "coverUri").or_else(|| get_string(v, "ogImage")),
+            .or_if_empty(|| get_string(v, "releaseDate").chars().take(4).collect()),
+        cover_uri: get_string(v, "coverUri").or_if_empty(|| get_string(v, "ogImage")),
         track_count: get_u64(v, "trackCount") as u32,
         content_type: get_string(v, "type"),
     }
@@ -389,18 +389,20 @@ fn parse_playlist(v: &Value) -> Playlist {
         track_count: get_u64(data, "trackCount") as u32,
         cover_uri,
         description: get_string(data, "descriptionFormatted")
-            .or_else(|| get_string(data, "description")),
+            .or_if_empty(|| get_string(data, "description")),
         generated_type: get_string(data, "generatedPlaylistType")
-            .or_else(|| get_string(data, "type")),
+            .or_if_empty(|| get_string(data, "type")),
         revision: get_u64(data, "revision"),
     }
 }
 
+// Небольшой аналог Option::or_else для пустых строк. Отдельное имя выбрано
+// специально, чтобы в парсерах не путать fallback строки с fallback Option.
 trait StringOrEmpty {
-    fn or_else<F: FnOnce() -> String>(self, f: F) -> String;
+    fn or_if_empty<F: FnOnce() -> String>(self, f: F) -> String;
 }
 impl StringOrEmpty for String {
-    fn or_else<F: FnOnce() -> String>(self, f: F) -> String {
+    fn or_if_empty<F: FnOnce() -> String>(self, f: F) -> String {
         if self.is_empty() {
             f()
         } else {
@@ -514,7 +516,7 @@ impl YandexClient {
         Ok(Account {
             uid,
             login: get_string(&a, "login"),
-            display_name: get_string(&a, "displayName").or_else(|| get_string(&a, "login")),
+            display_name: get_string(&a, "displayName").or_if_empty(|| get_string(&a, "login")),
             plus,
             region: get_string(&a, "regionCode"),
         })
@@ -1074,7 +1076,7 @@ impl YandexClient {
             .and_then(|r| r.get("downloadInfo"))
             .cloned()
             .unwrap_or(Value::Null);
-        let url = get_string(&d, "url").or_else(|| {
+        let url = get_string(&d, "url").or_if_empty(|| {
             d.get("urls")
                 .and_then(|a| a.as_array())
                 .and_then(|a| a.first())
@@ -1304,7 +1306,7 @@ pub fn request_device_code() -> Result<DeviceCode> {
         device_code: get_string(&json, "device_code"),
         user_code: get_string(&json, "user_code"),
         verification_url: get_string(&json, "verification_url")
-            .or_else(|| "https://ya.ru/device".into()),
+            .or_if_empty(|| "https://ya.ru/device".into()),
         interval: get_u64(&json, "interval").max(3),
         expires_in: match get_u64(&json, "expires_in") {
             0 => 600,

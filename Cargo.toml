@@ -1,6 +1,6 @@
 [package]
 name = "yandexfast"
-version = "0.4.1"
+version = "0.4.2"
 edition = "2021"
 license = "MIT"
 description = "Неофициальный нативный десктоп-клиент Яндекс Музыки на Rust + GPUI Kit для проверки возможностей Rust"
