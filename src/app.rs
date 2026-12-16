@@ -4255,7 +4255,23 @@ impl YandexFast {
             this.update(cx, |this, cx| {
                 this.stations_loading = false;
                 match result {
-                    Ok(stations) => this.stations = stations,
+                    Ok(stations) => {
+                        let mut prefetch_order = stations.clone();
+                        prefetch_order.sort_by_key(|station| match station.kind.as_str() {
+                            "mood" => 0,
+                            "genre" => 1,
+                            "activity" => 2,
+                            _ => 3,
+                        });
+                        let covers: Vec<String> = prefetch_order
+                            .iter()
+                            .take(96)
+                            .map(|station| station.image_url.clone())
+                            .filter(|url| !url.is_empty())
+                            .collect();
+                        this.stations = stations;
+                        this.prefetch_covers(covers, cx);
+                    }
                     Err(err) => this.show_error(format!("Станции: {err:#}")),
                 }
                 cx.notify();
@@ -5630,15 +5646,17 @@ impl YandexFast {
             )
     }
 
-    fn render_changelog_overlay(&mut self, cx: &mut Context<Self>) -> Div {
+    fn render_changelog_overlay(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
         let (version, lines) = latest_changelog();
         div()
+            .id("changelog-backdrop")
             .absolute()
             .inset_0()
             .bg(BLACK.opacity(0.66))
             .flex()
             .items_center()
             .justify_center()
+            .on_click(cx.listener(|_, _, _, _| {}))
             .child(
                 div()
                     .v_flex()
