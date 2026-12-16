@@ -6106,12 +6106,12 @@ impl YandexFast {
         let x = menu
             .x
             .clamp(8.0, (viewport_width - menu_width - 8.0).max(8.0));
-        // Оставляем дополнительный нижний запас: absolute overlay в GPUI уходит
-        // под titlebar/bottom player на несколько десятков пикселей, иначе compact
-        // menu у нижнего account block визуально обрезается последней строкой.
+        // У нижнего края учитываем и titlebar-смещение absolute overlay, и высоту
+        // bottom player: иначе последние строки menu у account/current-track визуально
+        // прячутся под плеером или обрезаются окном.
         let y = menu
             .y
-            .clamp(8.0, (viewport_height - menu_height - 56.0).max(8.0));
+            .clamp(8.0, (viewport_height - menu_height - 140.0).max(8.0));
         let mut rows: Vec<AnyElement> = Vec::new();
         macro_rules! menu_row {
             ($id:expr, $label:expr, $handler:expr) => {
