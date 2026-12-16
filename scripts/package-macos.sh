@@ -17,13 +17,24 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$ZIP_ROOT" "$D
 for target in aarch64-apple-darwin x86_64-apple-darwin; do
     rustup target add "$target"
     cargo build --release --locked --bin yandexfast --target "$target"
+    if [[ "$target" == "aarch64-apple-darwin" ]]; then
+        # Intel-runner'ы GitHub имеют маленький диск. Object/rlib artifacts первой
+        # архитектуры после копирования binary больше не нужны, а без их очистки
+        # universal build может занять весь диск до создания DMG.
+        cp "target/$target/release/yandexfast" "dist/yandexfast-aarch64"
+        rm -rf "target/$target/release/deps" "target/$target/release/incremental"
+    fi
 done
 
 lipo -create \
-    target/aarch64-apple-darwin/release/yandexfast \
+    dist/yandexfast-aarch64 \
     target/x86_64-apple-darwin/release/yandexfast \
     -output "$APP_DIR/Contents/MacOS/yandexfast"
 chmod 755 "$APP_DIR/Contents/MacOS/yandexfast"
+
+# DMG создаётся после обеих компиляций, поэтому здесь освобождаем несколько
+# гигабайт target/ artifacts; universal binary уже лежит внутри .app.
+rm -rf target/aarch64-apple-darwin target/x86_64-apple-darwin
 
 cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

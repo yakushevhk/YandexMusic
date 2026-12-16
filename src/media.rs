@@ -27,9 +27,7 @@ impl MediaIntegration {
             }
         }
         #[cfg(target_os = "windows")]
-        if native_hwnd.is_none() {
-            return None;
-        }
+        native_hwnd?;
         let config = PlatformConfig {
             display_name: "YandexFast",
             dbus_name: "yandexfast",
