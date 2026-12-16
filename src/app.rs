@@ -82,6 +82,7 @@ const DIM: gpui_kit::Hsla = gpui_kit::Hsla {
 
 static COVER_PREFETCH_IN_FLIGHT: LazyLock<Mutex<HashSet<String>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
+static EXTERNAL_URL_EVENTS: LazyLock<Mutex<Vec<String>>> = LazyLock::new(|| Mutex::new(Vec::new()));
 
 const LIKED_TRACKS_PAGE_SIZE: usize = 120;
 
@@ -302,6 +303,8 @@ struct AppSettings {
     #[serde(default)]
     output_device: Option<String>,
     #[serde(default)]
+    mini_player: bool,
+    #[serde(default)]
     window_width: f32,
     #[serde(default)]
     window_height: f32,
@@ -368,6 +371,7 @@ impl Default for AppSettings {
             english_ui: false,
             debug_overlay: false,
             output_device: None,
+            mini_player: false,
             window_width: 1280.0,
             window_height: 820.0,
         }
@@ -542,6 +546,8 @@ pub struct YandexFast {
     queue_selected: HashSet<usize>,
     queue_selection_anchor: Option<usize>,
     queue_dragging: Option<usize>,
+    detail_selected: HashSet<usize>,
+    detail_selection_anchor: Option<usize>,
     focused_track_index: Option<usize>,
     swipe_x: f32,
     swipe_y: f32,
@@ -672,6 +678,40 @@ fn parse_yandex_music_link(input: &str) -> Option<YandexLink> {
         ["users", uid, "playlists", kind] => {
             Some(YandexLink::Playlist(uid.parse().ok()?, kind.parse().ok()?))
         }
+        _ => None,
+    }
+}
+
+fn parse_external_music_url(input: &str) -> Option<YandexLink> {
+    if let Some(link) = parse_yandex_music_link(input) {
+        return Some(link);
+    }
+    let url = url::Url::parse(input).ok()?;
+    if url.scheme() != "yandexfast" {
+        return None;
+    }
+    let host = url.host_str().unwrap_or_default();
+    let segments: Vec<&str> = url
+        .path_segments()
+        .map(|segments| segments.filter(|segment| !segment.is_empty()).collect())
+        .unwrap_or_default();
+    match (host, segments.as_slice()) {
+        ("track", [id]) | ("", ["track", id]) => {
+            numeric_segment(id).map(|id| YandexLink::Track(id.to_string()))
+        }
+        ("album", [id]) | ("", ["album", id]) => {
+            numeric_segment(id).map(|id| YandexLink::Album(id.to_string()))
+        }
+        ("artist", [id]) | ("", ["artist", id]) => {
+            numeric_segment(id).map(|id| YandexLink::Artist(id.to_string()))
+        }
+        ("playlist", [uid, kind]) | ("", ["playlist", uid, kind]) => {
+            Some(YandexLink::Playlist(uid.parse().ok()?, kind.parse().ok()?))
+        }
+        ("open", []) | ("", ["open"]) => url
+            .query_pairs()
+            .find(|(key, _)| key == "url")
+            .and_then(|(_, value)| parse_yandex_music_link(&value)),
         _ => None,
     }
 }
@@ -1616,12 +1656,26 @@ fn wave_particles(
     // Все шесть цветов уже находятся в одной статической baked texture. Это и есть
     // основной фон; он не создаёт ни continuous SVG rasterization, ни несколько
     // полупрозрачных full-screen passes на каждый кадр.
-    let scene = img(wave_scene_texture(&scene_colors, style))
+    let scene_texture = wave_scene_texture(&scene_colors, style);
+    let scene_key = scene_texture
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("wave-scene")
+        .to_string();
+    let scene_opacity = (if active { 1.0 } else { 0.82 } * intensity).clamp(0.16, 1.0);
+    // При смене обложки/станции baked scene плавно проявляется за 600 мс.
+    // Старая текстура не перерисовывается каждый кадр: анимация меняет только opacity
+    // уже готового bitmap, поэтому плавность почти бесплатна для GPU/CPU.
+    let scene = img(scene_texture)
         .absolute()
         .inset_0()
         .size_full()
         .object_fit(ObjectFit::Cover)
-        .opacity((if active { 1.0 } else { 0.82 } * intensity).clamp(0.16, 1.0));
+        .with_animation(
+            scene_key,
+            Animation::new(Duration::from_millis(600)).with_max_fps(24.0),
+            move |scene, delta| scene.opacity(scene_opacity * delta),
+        );
     let mut children: Vec<AnyElement> = vec![scene.into_any_element()];
 
     let viewport_basis = viewport_width.max(viewport_height * 1.45);
@@ -2420,7 +2474,7 @@ impl YandexFast {
             command_input,
             command_palette_visible: false,
             mini_player: false,
-            mini_player_requested: false,
+            mini_player_requested: settings.mini_player,
             normal_window_size: None,
             window_width: if settings.window_width > 0.0 {
                 settings.window_width
@@ -2484,6 +2538,8 @@ impl YandexFast {
             queue_selected: HashSet::new(),
             queue_selection_anchor: None,
             queue_dragging: None,
+            detail_selected: HashSet::new(),
+            detail_selection_anchor: None,
             focused_track_index: None,
             swipe_x: 0.0,
             swipe_y: 0.0,
@@ -2651,6 +2707,7 @@ impl YandexFast {
             english_ui: self.english_ui,
             debug_overlay: self.debug_overlay,
             output_device: self.output_device.clone(),
+            mini_player: self.mini_player,
             window_width: self.window_width,
             window_height: self.window_height,
         });
@@ -2935,6 +2992,22 @@ impl YandexFast {
             self.debug_cpu_percent = cpu;
             self.debug_memory_mb = memory;
             dirty = true;
+        }
+        let external_urls: Vec<String> = {
+            let mut pending = EXTERNAL_URL_EVENTS
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            std::mem::take(&mut *pending)
+        };
+        for url in external_urls {
+            if let Some(link) = parse_external_music_url(&url) {
+                self.open_yandex_link(link, cx);
+                self.window_activation_requested = true;
+                dirty = true;
+            } else {
+                self.show_notice("Внешняя yandexfast:// ссылка не распознана".into());
+                dirty = true;
+            }
         }
         // Release модификатора может не долететь до root, если клавиша была
         // отпущена над сфокусированным input. Страхуем шпаргалку коротким TTL.
@@ -4048,6 +4121,68 @@ impl YandexFast {
         .detach();
     }
 
+    fn remove_selected_playlist_tracks(
+        &mut self,
+        playlist: crate::api::Playlist,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(account) = self.account.clone() else {
+            return;
+        };
+        let Some(DetailData::Playlist { tracks, .. }) = &self.detail else {
+            return;
+        };
+        let mut indices: Vec<usize> = self.detail_selected.iter().copied().collect();
+        indices.sort_unstable_by(|a, b| b.cmp(a));
+        let selected_tracks: Vec<(usize, Track)> = indices
+            .into_iter()
+            .filter_map(|index| tracks.get(index).cloned().map(|track| (index, track)))
+            .collect();
+        if selected_tracks.is_empty() {
+            return;
+        }
+        self.detail_selected.clear();
+        self.detail_selection_anchor = None;
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    let client = YandexClient::new(token);
+                    let mut revision = playlist.revision;
+                    let mut removed = 0_usize;
+                    for (index, track) in selected_tracks.into_iter().take(80) {
+                        if client
+                            .playlist_remove_track(
+                                account.uid,
+                                playlist.kind,
+                                revision,
+                                index,
+                                &track,
+                            )
+                            .is_ok()
+                        {
+                            revision += 1;
+                            removed += 1;
+                        }
+                    }
+                    Ok::<_, anyhow::Error>(removed)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(removed) => {
+                        this.show_notice(format!("Убрано из плейлиста: {removed}"));
+                        this.open_playlist(playlist, None, cx);
+                    }
+                    Err(err) => this.show_error(format!("Плейлист: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     fn remove_playlist_track(
         &mut self,
         playlist: crate::api::Playlist,
@@ -4263,6 +4398,8 @@ impl YandexFast {
     // Detail-запросы медленные и пользователь может уйти на другую страницу до ответа.
     // Поколение делает такие ответы stale и не даёт старому альбому перезаписать новый.
     fn invalidate_detail_requests(&mut self) -> u64 {
+        self.detail_selected.clear();
+        self.detail_selection_anchor = None;
         self.detail_generation = self.detail_generation.wrapping_add(1);
         self.detail_generation
     }
@@ -5819,6 +5956,7 @@ impl YandexFast {
 
     fn toggle_mini_player(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.mini_player = !self.mini_player;
+        self.persist_settings();
         if self.mini_player {
             self.normal_window_size = Some(window.viewport_size());
             window.resize(size(px(460.), px(168.)));
@@ -6236,7 +6374,9 @@ impl YandexFast {
             .current_track
             .as_ref()
             .is_some_and(|t| t.id == track.id);
-        let multi_selected = queue_reorder && self.queue_selected.contains(&index);
+        let editable_row = editable_playlist.is_some();
+        let multi_selected = (queue_reorder && self.queue_selected.contains(&index))
+            || (editable_row && self.detail_selected.contains(&index));
         let liked = self.liked_ids.contains(&track.id);
         let duration = track.duration_ms as f64 / 1000.0;
         let progress_position = if track.remember_position && !track.stream_finished {
@@ -6397,22 +6537,41 @@ impl YandexFast {
                                 let tracks = tracks.clone();
                                 move |this, event: &ClickEvent, _, cx| {
                                     let modifiers = event.modifiers();
-                                    if queue_reorder && (modifiers.control || modifiers.platform) {
-                                        if !this.queue_selected.insert(index) {
-                                            this.queue_selected.remove(&index);
+                                    if (queue_reorder || editable_row)
+                                        && (modifiers.control || modifiers.platform)
+                                    {
+                                        if editable_row {
+                                            if !this.detail_selected.insert(index) {
+                                                this.detail_selected.remove(&index);
+                                            }
+                                            this.detail_selection_anchor = Some(index);
+                                        } else {
+                                            if !this.queue_selected.insert(index) {
+                                                this.queue_selected.remove(&index);
+                                            }
+                                            this.queue_selection_anchor = Some(index);
                                         }
-                                        this.queue_selection_anchor = Some(index);
                                         cx.notify();
                                         return;
                                     }
-                                    if queue_reorder && modifiers.shift {
-                                        let anchor = this.queue_selection_anchor.unwrap_or(index);
+                                    if (queue_reorder || editable_row) && modifiers.shift {
+                                        let (anchor, selected) = if editable_row {
+                                            (
+                                                this.detail_selection_anchor.unwrap_or(index),
+                                                &mut this.detail_selected,
+                                            )
+                                        } else {
+                                            (
+                                                this.queue_selection_anchor.unwrap_or(index),
+                                                &mut this.queue_selected,
+                                            )
+                                        };
                                         let (start, end) = if anchor <= index {
                                             (anchor, index)
                                         } else {
                                             (index, anchor)
                                         };
-                                        this.queue_selected.extend(start..=end);
+                                        selected.extend(start..=end);
                                         cx.notify();
                                         return;
                                     }
@@ -10190,6 +10349,44 @@ impl YandexFast {
                             ),
                     )
                     .child(self.render_detail_filter())
+                    .when(!self.detail_selected.is_empty(), |this| {
+                        this.child(
+                            div()
+                                .h_flex()
+                                .gap_2()
+                                .items_center()
+                                .child(muted(format!(
+                                    "Выбрано в плейлисте: {}",
+                                    self.detail_selected.len()
+                                )))
+                                .child(
+                                    Button::new("playlist-remove-selected")
+                                        .danger()
+                                        .ghost()
+                                        .icon(IconName::Trash)
+                                        .label("Убрать выбранные")
+                                        .on_click(cx.listener({
+                                            let playlist = playlist.clone();
+                                            move |this, _, _, cx| {
+                                                this.remove_selected_playlist_tracks(
+                                                    playlist.clone(),
+                                                    cx,
+                                                )
+                                            }
+                                        })),
+                                )
+                                .child(
+                                    Button::new("playlist-clear-selected")
+                                        .ghost()
+                                        .label("Снять выбор")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.detail_selected.clear();
+                                            this.detail_selection_anchor = None;
+                                            cx.notify();
+                                        })),
+                                ),
+                        )
+                    })
                     .child(if visible_tracks.is_empty() {
                         empty_state(
                             if tracks.is_empty() {
@@ -12106,6 +12303,12 @@ fn open_main_window(cx: &mut App) {
 
 pub fn run() {
     let application = gpui_kit::application().with_assets(gpui_kit::assets::AllAssets);
+    application.on_open_urls(|urls| {
+        let mut pending = EXTERNAL_URL_EVENTS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        pending.extend(urls);
+    });
     #[cfg(target_os = "macos")]
     application.on_reopen(|cx| {
         if cx.windows().is_empty() {
