@@ -2,7 +2,7 @@
 //! Поддерживает стриминг, «Мою волну», поиск, библиотеку, тексты песен и нативное меню macOS.
 
 use crate::api::*;
-use crate::player::{PlayerEvent, PlayerHandle};
+use crate::player::{AudioData, PlayerEvent, PlayerHandle};
 use crate::text::{humanize_error, parse_lrc, plain_lyric_lines, LyricLine};
 use crate::updater::{spawn_update_check, UpdateEvent};
 use anyhow::Result;
@@ -290,11 +290,14 @@ pub struct YandexFast {
     library_loading: bool,
     library_generation: u64,
     liked_tracks_loading: bool,
+    liked_tracks_autoplay_pending: bool,
+    liked_tracks_retry_after: Option<Instant>,
+    liked_tracks_scroll: UniformListScrollHandle,
     search_loading: bool,
     detail_loading: bool,
     wave_loading: bool,
     home: Option<HomeData>,
-    library: Option<LibraryData>,
+    library: Option<Arc<LibraryData>>,
     search_results: Option<SearchResults>,
     detail: Option<DetailData>,
     wave_tracks: Vec<Track>,
@@ -326,6 +329,7 @@ pub struct YandexFast {
     shuffle: bool,
     repeat: RepeatMode,
     liked_ids: HashSet<String>,
+    disliked_ids: HashSet<String>,
     liked_playlist_keys: HashSet<(u64, u64)>,
     player: PlayerHandle,
     status: String,
@@ -418,6 +422,25 @@ fn section_title(title: impl Into<SharedString>) -> Div {
 
 fn muted(text: impl Into<SharedString>) -> Div {
     div().text_sm().text_color(MUTED).child(text.into())
+}
+
+fn empty_state(title: &str, body: &str) -> Div {
+    div()
+        .v_flex()
+        .w_full()
+        .gap_2()
+        .p_5()
+        .rounded_2xl()
+        .bg(PANEL.opacity(0.62))
+        .border_1()
+        .border_color(BORDER)
+        .child(
+            div()
+                .font_semibold()
+                .text_color(FG)
+                .child(title.to_string()),
+        )
+        .child(muted(body.to_string()))
 }
 
 fn app_background() -> Background {
@@ -1025,11 +1048,27 @@ fn cover_urls_for_tracks(tracks: &[Track]) -> Vec<String> {
     tracks.iter().map(|t| t.cover_url("100x100")).collect()
 }
 
-// Аудио живёт только в памяти декодера. Намеренно не пишем даже временный файл:
-// офлайн-скачивание треков в этом клиенте запрещено.
-type PreparedAudio = (Arc<[u8]>, StreamInfo, Option<f64>, bool);
+#[derive(Clone)]
+enum TrackRowQueue {
+    Snapshot(Arc<Vec<Track>>),
+    LikedLibrary,
+}
 
-fn prepare_audio(token: String, track: Track, lossless: bool) -> Result<PreparedAudio> {
+// Аудио живёт только в памяти декодера/progressive-буфера. Намеренно не пишем даже
+// временный файл: офлайн-скачивание треков в этом клиенте запрещено.
+struct PreparedAudio {
+    data: AudioData,
+    info: StreamInfo,
+    stream_position: Option<f64>,
+    stream_finished: bool,
+}
+
+fn prepare_audio(
+    token: String,
+    track: Track,
+    lossless: bool,
+    progressive: bool,
+) -> Result<PreparedAudio> {
     let client = YandexClient::new(token);
     let mut stream_position = track.stream_position_sec;
     let mut stream_finished = track.stream_finished;
@@ -1043,8 +1082,27 @@ fn prepare_audio(token: String, track: Track, lossless: bool) -> Result<Prepared
         }
     }
     let info = client.stream_info(&track.id, lossless)?;
-    let bytes = client.fetch_stream_bytes(&info.url)?;
-    Ok((bytes.into(), info, stream_position, stream_finished))
+    let data = if progressive {
+        let response = client.open_stream(&info.url)?;
+        let byte_len = response.content_length();
+        let restart_client = client.clone();
+        let restart_url = info.url.clone();
+        let restart: Arc<crate::player::RestartFactory> = Arc::new(move |offset| {
+            restart_client
+                .open_stream_range(&restart_url, offset)
+                .map(|response| Box::new(response) as Box<dyn std::io::Read + Send>)
+                .map_err(|err| std::io::Error::other(err.to_string()))
+        });
+        AudioData::progressive_with_restart(response, byte_len, restart)
+    } else {
+        AudioData::memory(client.fetch_stream_bytes(&info.url)?.into())
+    };
+    Ok(PreparedAudio {
+        data,
+        info,
+        stream_position,
+        stream_finished,
+    })
 }
 
 fn normalize_envelope(values: Vec<f32>) -> Vec<f32> {
@@ -1100,13 +1158,17 @@ fn detect_beat_period_ms(values: &[f32], fps: f32) -> Option<u64> {
         .filter(|period| (350..=1500).contains(period))
 }
 
-fn analyze_audio_envelope(bytes: Arc<[u8]>) -> Option<AudioEnvelope> {
-    let byte_len = bytes.len() as u64;
-    let mut decoder = rodio::Decoder::builder()
-        .with_data(std::io::Cursor::new(bytes))
-        .with_byte_len(byte_len)
-        .build()
-        .ok()?;
+fn analyze_audio_envelope(data: AudioData) -> Option<AudioEnvelope> {
+    let byte_len = data.byte_len();
+    let builder = rodio::Decoder::builder()
+        .with_data(data)
+        .with_seekable(true);
+    let builder = if let Some(byte_len) = byte_len {
+        builder.with_byte_len(byte_len)
+    } else {
+        builder
+    };
+    let mut decoder = builder.build().ok()?;
     let channels = usize::from(decoder.channels().get());
     let sample_rate = decoder.sample_rate().get() as usize;
     let fps = 12.0_f32;
@@ -1309,6 +1371,9 @@ impl YandexFast {
             library_loading: false,
             library_generation: 0,
             liked_tracks_loading: false,
+            liked_tracks_autoplay_pending: false,
+            liked_tracks_retry_after: None,
+            liked_tracks_scroll: UniformListScrollHandle::new(),
             search_loading: false,
             detail_loading: false,
             wave_loading: false,
@@ -1345,6 +1410,7 @@ impl YandexFast {
             shuffle: false,
             repeat: RepeatMode::Off,
             liked_ids: HashSet::new(),
+            disliked_ids: HashSet::new(),
             liked_playlist_keys: HashSet::new(),
             player: PlayerHandle::new(),
             status: "Готов".into(),
@@ -1771,7 +1837,13 @@ impl YandexFast {
         let token = self.token.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
-                .background_spawn(async move { YandexClient::new(token).library(account.uid) })
+                .background_spawn(async move {
+                    let client = YandexClient::new(token);
+                    let disliked_ids = client.disliked_track_ids(account.uid).unwrap_or_default();
+                    client
+                        .library(account.uid)
+                        .map(|library| (library, disliked_ids))
+                })
                 .await;
             this.update(cx, |this, cx| {
                 this.library_loading = false;
@@ -1779,14 +1851,18 @@ impl YandexFast {
                     return;
                 }
                 match result {
-                    Ok(library) => {
-                        // Sidebar playlist covers are always visible, so prioritize them ahead of
-                        // the potentially huge liked-track cover list (prefetch is bounded).
+                    Ok((library, disliked_ids)) => {
+                        this.disliked_ids = disliked_ids.into_iter().collect();
+                        // Sidebar playlist covers are always visible and the first liked rows are
+                        // the next most likely viewport content. Large album/artist variants go last:
+                        // the bounded prefetch must not starve visible 100x100 row covers.
                         let mut urls: Vec<String> = library
                             .playlists
                             .iter()
-                            .flat_map(|p| [p.cover_url("100x100"), p.cover_url("400x400")])
+                            .map(|p| p.cover_url("100x100"))
                             .collect();
+                        urls.extend(cover_urls_for_tracks(&library.liked_tracks));
+                        urls.extend(library.playlists.iter().map(|p| p.cover_url("400x400")));
                         urls.extend(
                             library
                                 .albums
@@ -1799,10 +1875,9 @@ impl YandexFast {
                                 .iter()
                                 .map(|a| crate::api::cover_url(&a.cover_uri, "400x400")),
                         );
-                        urls.extend(cover_urls_for_tracks(&library.liked_tracks));
                         this.prefetch_covers(urls, cx);
                         this.liked_ids = library.liked_track_ids.iter().cloned().collect();
-                        this.library = Some(library);
+                        this.library = Some(Arc::new(library));
                     }
                     Err(err) => this.show_error(format!("Моя музыка: {err:#}")),
                 }
@@ -1848,14 +1923,25 @@ impl YandexFast {
     }
 
     // Большие коллекции подгружаются страницами. Метаданные остальных тысяч треков
-    // не нужны для первого экрана, но остаются доступны по кнопке или перед play-all.
+    // не нужны для первого экрана, но остаются доступны при прокрутке вниз или перед play-all.
     fn load_liked_track_batch(
         &mut self,
         all_remaining: bool,
         autoplay_after: bool,
         cx: &mut Context<Self>,
     ) {
-        if self.token.is_empty() || self.liked_tracks_loading {
+        if self.token.is_empty() {
+            return;
+        }
+        if self.liked_tracks_loading {
+            // Автодогрузка могла уже забрать следующую страницу. Если пользователь в это
+            // время нажал «Слушать», не теряем intent: после завершения страницы запросим
+            // оставшуюся коллекцию и запустим воспроизведение.
+            if autoplay_after {
+                self.liked_tracks_autoplay_pending = true;
+                self.status = "Жду загрузку коллекции…".into();
+                cx.notify();
+            }
             return;
         }
         let Some(snapshot) = self.library.clone() else {
@@ -1886,6 +1972,12 @@ impl YandexFast {
             "Загружаю ещё треки…".into()
         };
         cx.notify();
+        let order: HashMap<String, usize> = request_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| (id, index))
+            .collect();
         let token = self.token.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
@@ -1894,21 +1986,17 @@ impl YandexFast {
             this.update(cx, |this, cx| {
                 this.liked_tracks_loading = false;
                 if this.library_generation != generation {
+                    this.liked_tracks_autoplay_pending = false;
                     return;
                 }
                 match result {
                     Ok(mut fresh) => {
-                        let order: HashMap<String, usize> = snapshot.liked_track_ids[cursor..end]
-                            .iter()
-                            .cloned()
-                            .enumerate()
-                            .map(|(index, id)| (id, index))
-                            .collect();
                         fresh.sort_by_key(|track| {
                             order.get(&track.id).copied().unwrap_or(usize::MAX)
                         });
                         let mut loaded_now = Vec::new();
                         if let Some(library) = &mut this.library {
+                            let library = Arc::make_mut(library);
                             let existing: HashSet<String> = library
                                 .liked_tracks
                                 .iter()
@@ -1920,12 +2008,22 @@ impl YandexFast {
                             loaded_now = fresh;
                         }
                         this.prefetch_covers(cover_urls_for_tracks(&loaded_now), cx);
+                        this.liked_tracks_retry_after = None;
                         this.status = "Подключено".into();
                         if autoplay_after {
                             this.play_loaded_liked_tracks(cx);
                         }
                     }
-                    Err(err) => this.show_error(format!("Моя музыка: {err:#}")),
+                    Err(err) => {
+                        this.liked_tracks_autoplay_pending = false;
+                        this.liked_tracks_retry_after =
+                            Some(Instant::now() + Duration::from_secs(5));
+                        this.show_error(format!("Моя музыка: {err:#}"));
+                    }
+                }
+                if this.liked_tracks_autoplay_pending {
+                    this.liked_tracks_autoplay_pending = false;
+                    this.load_liked_track_batch(true, true, cx);
                 }
                 cx.notify();
             })
@@ -1958,6 +2056,7 @@ impl YandexFast {
                 match result {
                     Ok(playlist) => {
                         if let Some(library) = &mut this.library {
+                            let library = Arc::make_mut(library);
                             library.playlists.insert(0, playlist);
                         }
                         this.show_notice("Плейлист создан".into());
@@ -2009,6 +2108,7 @@ impl YandexFast {
                             }
                         }
                         if let Some(library) = &mut this.library {
+                            let library = Arc::make_mut(library);
                             match object_type {
                                 "album" => {
                                     if like {
@@ -2156,6 +2256,7 @@ impl YandexFast {
                             }
                         }
                         if let Some(library) = &mut this.library {
+                            let library = Arc::make_mut(library);
                             if let Some(item) = library
                                 .playlists
                                 .iter_mut()
@@ -2192,6 +2293,7 @@ impl YandexFast {
                 match result {
                     Ok(()) => {
                         if let Some(library) = &mut this.library {
+                            let library = Arc::make_mut(library);
                             library.playlists.retain(|p| p.kind != kind);
                         }
                         this.detail = None;
@@ -2611,7 +2713,7 @@ impl YandexFast {
                     if let Some(prepared) = cached_audio {
                         Ok(prepared)
                     } else {
-                        prepare_audio(token, track, lossless)
+                        prepare_audio(token, track, lossless, true)
                     }
                 })
                 .await;
@@ -2619,7 +2721,10 @@ impl YandexFast {
                 if this.generation == generation {
                     this.audio_loading = false;
                     match prepared {
-                        Ok((bytes, info, prepared_position, prepared_finished)) => {
+                        Ok(prepared) => {
+                            let info = prepared.info.clone();
+                            let prepared_position = prepared.stream_position;
+                            let prepared_finished = prepared.stream_finished;
                             this.status = format!("{} · {}", info.quality, info.codec);
                             if this.queue_is_wave && !this.wave_radio_started {
                                 this.wave_radio_started = true;
@@ -2628,8 +2733,8 @@ impl YandexFast {
                             if let Some(track) = this.current_track.clone() {
                                 this.send_wave_feedback("trackStarted", Some(track), None, None);
                             }
-                            let analysis_bytes = bytes.clone();
-                            this.player.load(bytes, generation);
+                            let analysis_data = prepared.data.try_clone();
+                            this.player.load(prepared.data, generation);
                             let effective_resume = resume_position.or_else(|| {
                                 (!prepared_finished)
                                     .then_some(prepared_position)
@@ -2643,7 +2748,9 @@ impl YandexFast {
                                 this.show_notice(format!("Продолжаю с {}", fmt_secs(position)));
                             }
                             if this.effective_animation_quality() != AnimationQuality::Eco {
-                                this.start_audio_analysis(analysis_bytes, generation, cx);
+                                if let Some(analysis_data) = analysis_data {
+                                    this.start_audio_analysis(analysis_data, generation, cx);
+                                }
                             }
                             this.prefetch_upcoming_audio(cx);
                         }
@@ -2664,10 +2771,10 @@ impl YandexFast {
         }
     }
 
-    fn start_audio_analysis(&mut self, bytes: Arc<[u8]>, generation: u64, cx: &mut Context<Self>) {
+    fn start_audio_analysis(&mut self, data: AudioData, generation: u64, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             let envelope = cx
-                .background_spawn(async move { analyze_audio_envelope(bytes) })
+                .background_spawn(async move { analyze_audio_envelope(data) })
                 .await;
             this.update(cx, |this, cx| {
                 if this.generation == generation {
@@ -2714,12 +2821,39 @@ impl YandexFast {
         }
         let token = self.token.clone();
         let lossless = self.lossless;
+        let generation = self.generation;
+        let expected_track_id = track.id.clone();
         cx.spawn(async move |this, cx| {
+            // Даём текущему progressive-потоку забрать первые секунды аудио до того,
+            // как начнём качать следующий трек. Заодно пропускаем prefetch при быстром
+            // переключении треков, чтобы не тратить трафик на уже ненужную очередь.
+            cx.background_executor()
+                .timer(Duration::from_millis(2500))
+                .await;
+            let still_needed = this
+                .update(cx, |this, _| {
+                    let valid = this.generation == generation
+                        && this
+                            .queue
+                            .get(next)
+                            .is_some_and(|track| track.id == expected_track_id);
+                    if !valid {
+                        this.audio_prefetch_keys.remove(&key);
+                    }
+                    valid
+                })
+                .unwrap_or(false);
+            if !still_needed {
+                return;
+            }
             let prepared = cx
-                .background_spawn(async move { prepare_audio(token, track, lossless) })
+                .background_spawn(async move { prepare_audio(token, track, lossless, false) })
                 .await;
             this.update(cx, |this, _| {
                 this.audio_prefetch_keys.remove(&key);
+                if this.generation != generation {
+                    return;
+                }
                 if let Ok(prepared) = prepared {
                     if this.audio_prefetch_cache.len() < 2 {
                         this.audio_prefetch_cache.insert(key, prepared);
@@ -2941,18 +3075,37 @@ impl YandexFast {
         let Some(track) = self.current_track.clone() else {
             return;
         };
-        self.send_wave_feedback("dislike", Some(track.clone()), Some(self.position), None);
-        let token = self.token.clone();
-        self.status = "Не нравится — переключаю".into();
+        let undoing = self.disliked_ids.contains(&track.id);
+        let track_id = track.id.clone();
+        if undoing {
+            self.disliked_ids.remove(&track_id);
+            self.status = "Убираю дизлайк".into();
+        } else {
+            self.disliked_ids.insert(track_id.clone());
+            self.send_wave_feedback("dislike", Some(track), Some(self.position), None);
+            self.status = "Не нравится — переключаю".into();
+        }
         cx.notify();
+        let token = self.token.clone();
+        let request_track_id = track_id.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
-                    YandexClient::new(token).dislike_track(account.uid, &track.id)
+                    let client = YandexClient::new(token);
+                    if undoing {
+                        client.undislike_track(account.uid, &request_track_id)
+                    } else {
+                        client.dislike_track(account.uid, &request_track_id)
+                    }
                 })
                 .await;
             this.update(cx, |this, cx| {
                 if let Err(err) = result {
+                    if undoing {
+                        this.disliked_ids.insert(track_id.clone());
+                    } else {
+                        this.disliked_ids.remove(&track_id);
+                    }
                     this.show_error(format!("Дизлайк: {err:#}"));
                 }
                 cx.notify();
@@ -2960,7 +3113,9 @@ impl YandexFast {
             .ok();
         })
         .detach();
-        self.next_track(true, cx);
+        if !undoing {
+            self.next_track(true, cx);
+        }
     }
 
     fn apply_like_state(&mut self, track: Track, liked: bool, library_index: Option<usize>) {
@@ -2970,6 +3125,7 @@ impl YandexFast {
             self.liked_ids.remove(&track.id);
         }
         if let Some(library) = &mut self.library {
+            let library = Arc::make_mut(library);
             library.liked_tracks.retain(|item| item.id != track.id);
             library.liked_track_ids.retain(|id| id != &track.id);
             if liked {
@@ -3233,7 +3389,7 @@ impl YandexFast {
         &self,
         track: Track,
         index: usize,
-        tracks: Arc<Vec<Track>>,
+        tracks: TrackRowQueue,
         wave: bool,
         editable_playlist: Option<Playlist>,
         show_album: bool,
@@ -3372,12 +3528,15 @@ impl YandexFast {
                             .on_click(cx.listener({
                                 let tracks = tracks.clone();
                                 move |this, _, _, cx| {
-                                    this.play_tracks_with_mode(
-                                        tracks.as_ref().clone(),
-                                        index,
-                                        wave,
-                                        cx,
-                                    );
+                                    let queue = match &tracks {
+                                        TrackRowQueue::Snapshot(tracks) => tracks.as_ref().clone(),
+                                        TrackRowQueue::LikedLibrary => this
+                                            .library
+                                            .as_ref()
+                                            .map(|library| library.liked_tracks.clone())
+                                            .unwrap_or_default(),
+                                    };
+                                    this.play_tracks_with_mode(queue, index, wave, cx);
                                 }
                             })),
                     )
@@ -3466,6 +3625,100 @@ impl YandexFast {
             )
     }
 
+    // Виртуализируем только большую ленту «Мне нравится»: строки там однородные,
+    // а коллекция может содержать тысячи элементов. Остальные списки обычно короткие,
+    // поэтому для них обычный layout предсказуемее и не даёт вложенной прокрутки.
+    fn virtual_liked_track_list(
+        &mut self,
+        library: Arc<LibraryData>,
+        total_liked: usize,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let shared_library = library;
+        let track_count = shared_library.liked_tracks.len();
+        let can_load_more = track_count < total_liked;
+        let item_count = track_count + usize::from(can_load_more);
+        let show_album = self.viewport_width >= 1120.0;
+        let list = uniform_list(
+            "liked-tracks-virtual",
+            item_count,
+            cx.processor(move |this, range: std::ops::Range<usize>, window, cx| {
+                let retry_ready = this
+                    .liked_tracks_retry_after
+                    .is_none_or(|retry_after| Instant::now() >= retry_after);
+                if can_load_more
+                    && retry_ready
+                    && range.end + 8 >= track_count
+                    && !this.liked_tracks_loading
+                {
+                    cx.on_next_frame(window, |this, _, cx| {
+                        if this.page == Page::Library && this.library_tab == LibraryTab::Tracks {
+                            this.load_more_liked_tracks(cx);
+                        }
+                    });
+                }
+                range
+                    .map(|index| {
+                        if index < track_count {
+                            let track = shared_library.liked_tracks[index].clone();
+                            div()
+                                .h(px(76.))
+                                .w_full()
+                                .px_1()
+                                .py_1()
+                                .overflow_hidden()
+                                .child(this.track_row(
+                                    track,
+                                    index,
+                                    TrackRowQueue::LikedLibrary,
+                                    false,
+                                    None,
+                                    show_album,
+                                    cx,
+                                ))
+                        } else {
+                            div()
+                                .h(px(76.))
+                                .w_full()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(div().text_sm().text_color(MUTED).child(
+                                    if this.liked_tracks_loading {
+                                        format!(
+                                            "Загружаю ещё {}…",
+                                            fmt_track_count(
+                                                (total_liked - track_count)
+                                                    .min(LIKED_TRACKS_PAGE_SIZE)
+                                            )
+                                        )
+                                    } else if this.liked_tracks_retry_after.is_some() {
+                                        "Ошибка загрузки — повторю через несколько секунд".into()
+                                    } else {
+                                        "Прокрутите ниже — загрузятся ещё треки".into()
+                                    },
+                                ))
+                        }
+                    })
+                    .collect::<Vec<_>>()
+            }),
+        )
+        .track_scroll(&self.liked_tracks_scroll)
+        .size_full();
+
+        div()
+            .v_flex()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .p_2()
+            .rounded_2xl()
+            .bg(PANEL.opacity(0.72))
+            .border_1()
+            .border_color(BORDER)
+            .child(list)
+    }
+
     fn track_list(&self, tracks: &[Track], cx: &mut Context<Self>) -> Div {
         self.track_list_with_wave(tracks, false, cx)
     }
@@ -3480,7 +3733,7 @@ impl YandexFast {
                 self.track_row(
                     track,
                     i,
-                    shared_tracks.clone(),
+                    TrackRowQueue::Snapshot(shared_tracks.clone()),
                     wave,
                     None,
                     self.viewport_width >= 1120.0,
@@ -3508,8 +3761,16 @@ impl YandexFast {
             .cloned()
             .enumerate()
             .map(|(i, track)| {
-                self.track_row(track, i, shared_tracks.clone(), false, None, false, cx)
-                    .into_any_element()
+                self.track_row(
+                    track,
+                    i,
+                    TrackRowQueue::Snapshot(shared_tracks.clone()),
+                    false,
+                    None,
+                    false,
+                    cx,
+                )
+                .into_any_element()
             })
             .collect();
         div()
@@ -3539,7 +3800,7 @@ impl YandexFast {
                 self.track_row(
                     track,
                     i,
-                    shared_tracks.clone(),
+                    TrackRowQueue::Snapshot(shared_tracks.clone()),
                     false,
                     Some(playlist.clone()),
                     self.viewport_width >= 1120.0,
@@ -4217,8 +4478,23 @@ impl YandexFast {
             return content.child("Ищу…");
         }
         let Some(results) = self.search_results.clone() else {
-            return content.child("Ничего не найдено");
+            return content.child(empty_state(
+                "Ничего не найдено",
+                "Попробуйте изменить запрос или проверить написание.",
+            ));
         };
+        if results.artists.is_empty()
+            && results.tracks.is_empty()
+            && results.podcast_episodes.is_empty()
+            && results.albums.is_empty()
+            && results.podcasts.is_empty()
+            && results.playlists.is_empty()
+        {
+            return content.child(empty_state(
+                "Ничего не найдено",
+                "По этому запросу Яндекс не вернул треки, альбомы, книги или плейлисты.",
+            ));
+        }
         if !results.artists.is_empty() {
             let cards: Vec<AnyElement> = results
                 .artists
@@ -4365,7 +4641,11 @@ impl YandexFast {
     }
 
     fn render_library(&mut self, cx: &mut Context<Self>) -> Div {
+        let virtual_tracks = self.library_tab == LibraryTab::Tracks;
         let mut content = div().v_flex().w_full().gap_5().p_6();
+        if virtual_tracks {
+            content = content.h_full().min_h_0().overflow_hidden();
+        }
         if self.library_loading {
             return content.child("Загружаю библиотеку…");
         }
@@ -4447,37 +4727,15 @@ impl YandexFast {
                                 ),
                         ),
                 );
-                content = content.child(self.track_list(&library.liked_tracks, cx));
                 let total_liked = library.liked_track_ids.len();
                 let loaded_liked = library.liked_tracks.len();
-                if library.liked_tracks_cursor < total_liked {
-                    let next_count =
-                        (total_liked - library.liked_tracks_cursor).min(LIKED_TRACKS_PAGE_SIZE);
-                    content = content.child(
-                        div()
-                            .h_flex()
-                            .items_center()
-                            .justify_between()
-                            .gap_3()
-                            .p_3()
-                            .rounded_xl()
-                            .bg(PANEL.opacity(0.62))
-                            .child(muted(format!(
-                                "Показано {} из {}",
-                                fmt_track_count(loaded_liked),
-                                fmt_track_count(total_liked)
-                            )))
-                            .child(
-                                Button::new("load-more-liked")
-                                    .ghost()
-                                    .label(format!("Показать ещё {next_count}"))
-                                    .loading(self.liked_tracks_loading)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.load_more_liked_tracks(cx)
-                                    })),
-                            ),
-                    );
-                }
+                content = content.child(div().px_1().child(muted(format!(
+                    "Показано {} из {} · список виртуализирован и догружается у нижнего края",
+                    fmt_track_count(loaded_liked),
+                    fmt_track_count(total_liked)
+                ))));
+                content =
+                    content.child(self.virtual_liked_track_list(library.clone(), total_liked, cx));
             }
             LibraryTab::Playlists => {
                 content = content.child(
@@ -5568,7 +5826,18 @@ impl YandexFast {
                             ),
                     )
                     .child(self.render_detail_filter())
-                    .child(self.detail_track_list(&visible_tracks, cx))
+                    .child(if visible_tracks.is_empty() {
+                        empty_state(
+                            if tracks.is_empty() {
+                                "Здесь пока нет треков"
+                            } else {
+                                "Ничего не найдено в этом списке"
+                            },
+                            "Измените или очистите фильтр над списком.",
+                        )
+                    } else {
+                        self.detail_track_list(&visible_tracks, cx)
+                    })
             }
             DetailData::Artist {
                 artist,
@@ -5671,7 +5940,18 @@ impl YandexFast {
                             .gap_3()
                             .child(section_title("Популярные треки"))
                             .child(self.render_detail_filter())
-                            .child(self.track_list(&visible_tracks, cx)),
+                            .child(if visible_tracks.is_empty() {
+                                empty_state(
+                                    if tracks.is_empty() {
+                                        "Здесь пока нет треков"
+                                    } else {
+                                        "Ничего не найдено в этом списке"
+                                    },
+                                    "Измените или очистите фильтр над списком.",
+                                )
+                            } else {
+                                self.track_list(&visible_tracks, cx)
+                            }),
                     )
                     .when(!albums.is_empty(), |this| {
                         this.child(
@@ -5813,13 +6093,20 @@ impl YandexFast {
                             ),
                     )
                     .child(self.render_detail_filter())
-                    .child(
-                        if self.account.as_ref().is_some_and(|a| a.uid == playlist.uid) {
-                            self.editable_track_list(&visible_tracks, playlist.clone(), cx)
-                        } else {
-                            self.track_list(&visible_tracks, cx)
-                        },
-                    )
+                    .child(if visible_tracks.is_empty() {
+                        empty_state(
+                            if tracks.is_empty() {
+                                "Здесь пока нет треков"
+                            } else {
+                                "Ничего не найдено в этом списке"
+                            },
+                            "Измените или очистите фильтр над списком.",
+                        )
+                    } else if self.account.as_ref().is_some_and(|a| a.uid == playlist.uid) {
+                        self.editable_track_list(&visible_tracks, playlist.clone(), cx)
+                    } else {
+                        self.track_list(&visible_tracks, cx)
+                    })
             }
         }
     }
@@ -6150,6 +6437,17 @@ impl YandexFast {
                 div().v_flex().gap_2().p_5().rounded_xl().bg(PANEL)
                     .child(div().font_semibold().child("О приложении"))
                     .child(muted(format!("YandexFast {} · Неофициальный клиент · Rust + GPUI Kit · без Chromium", env!("CARGO_PKG_VERSION"))))
+                    .child(muted("Публичная open-source сборка для энтузиастов. Не является продуктом Яндекса, не аффилирована с ним и не одобрена им."))
+                    .child(muted("Сервис, товарные знаки и контент принадлежат их правообладателям. Приложение распространяется as-is по MIT."))
+                    .child(muted("Вопросы и ошибки: владелец проекта через GitHub Issues."))
+                    .child(
+                        Button::new("open-github-issues")
+                            .ghost()
+                            .label("Открыть GitHub Issues")
+                            .on_click(cx.listener(|_, _, _, _| {
+                                let _ = open::that("https://github.com/yakushevhk/YandexMusic/issues");
+                            })),
+                    )
                     .child(muted(self.status.clone()))
             )
     }
@@ -6175,6 +6473,7 @@ impl YandexFast {
                             .child(div().v_flex().child(div().text_xl().font_bold().child("YandexFast")).child(div().text_xs().text_color(MUTED).child("Яндекс Музыка без Chromium")))
                     )
                     .child(muted("Войдите через официальный OAuth Device Flow или вставьте готовый OAuth token."))
+                    .child(muted("Независимая open-source сборка для энтузиастов; не аффилирована с Яндексом."))
                     .child(Input::new(&self.token_input).content_type(InputContentType::Password).mask_toggle().cleanable(true))
                     .child(
                         div().h_flex().gap_2()
@@ -6226,6 +6525,9 @@ impl YandexFast {
         let liked = track
             .as_ref()
             .is_some_and(|t| self.liked_ids.contains(&t.id));
+        let disliked = track
+            .as_ref()
+            .is_some_and(|t| self.disliked_ids.contains(&t.id));
         let seek_value = if self.duration > 0.0 {
             (self.position / self.duration).clamp(0.0, 1.0) * 1000.0
         } else {
@@ -6487,8 +6789,16 @@ impl YandexFast {
                         .child(
                             Button::new("dislike-current")
                                 .ghost()
-                                .icon(IconName::ThumbsDown)
-                                .accessibility_label("Не нравится")
+                                .icon(Icon::new(IconName::ThumbsDown).text_color(if disliked {
+                                    YELLOW
+                                } else {
+                                    MUTED
+                                }))
+                                .accessibility_label(if disliked {
+                                    "Убрать дизлайк"
+                                } else {
+                                    "Не нравится"
+                                })
                                 .on_click(cx.listener(|this, _, _, cx| this.dislike_current(cx))),
                         )
                     })
@@ -6687,16 +6997,23 @@ impl Render for YandexFast {
                                             .when(!wave_immersive, |this| {
                                                 this.rounded_3xl().bg(PANEL2).overflow_hidden()
                                             })
-                                            .child(
+                                            .child({
+                                                let virtual_library_tracks = self.page
+                                                    == Page::Library
+                                                    && self.library_tab == LibraryTab::Tracks;
                                                 div()
                                                     .id(self.content_scroll_id())
                                                     .size_full()
-                                                    .overflow_y_scroll()
-                                                    .child(self.render_content(
-                                                        cx,
-                                                        window.viewport_size(),
-                                                    )),
-                                            ),
+                                                    .when(!virtual_library_tracks, |this| {
+                                                        this.overflow_y_scroll()
+                                                    })
+                                                    .child(
+                                                        self.render_content(
+                                                            cx,
+                                                            window.viewport_size(),
+                                                        ),
+                                                    )
+                                            }),
                                     ),
                             )
                             .when(!wave_immersive, |this| {

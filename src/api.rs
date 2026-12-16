@@ -1,4 +1,7 @@
 //! Клиент неофициального HTTP API Яндекс Музыки и локальное хранение OAuth-токена.
+//!
+//! Этот код — часть независимого open-source клиента энтузиастов. Он не аффилирован
+//! с Яндексом, не поддержан Яндексом и не предоставляет никаких прав на контент сервиса.
 
 use anyhow::{anyhow, Context as _, Result};
 use base64::Engine;
@@ -998,6 +1001,31 @@ impl YandexClient {
         Ok(())
     }
 
+    pub fn undislike_track(&self, uid: u64, track_id: &str) -> Result<()> {
+        self.post_form(
+            &format!("/users/{}/dislikes/tracks/remove", uid),
+            &[("track-ids", track_id.into())],
+        )?;
+        Ok(())
+    }
+
+    pub fn disliked_track_ids(&self, uid: u64) -> Result<Vec<String>> {
+        let json = self.get(&format!("/users/{}/dislikes/tracks", uid), &[])?;
+        Ok(json
+            .get("result")
+            .and_then(|result| result.get("library"))
+            .and_then(|library| library.get("tracks"))
+            .and_then(|tracks| tracks.as_array())
+            .map(|tracks| {
+                tracks
+                    .iter()
+                    .map(|track| get_string(track, "id"))
+                    .filter(|id| !id.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default())
+    }
+
     pub fn like_album(&self, uid: u64, album_id: &str, like: bool) -> Result<()> {
         if like {
             self.post_empty(
@@ -1143,11 +1171,32 @@ impl YandexClient {
         })
     }
 
-    pub fn fetch_stream_bytes(&self, url: &str) -> Result<Vec<u8>> {
-        let mut resp = self.http.get(url).send().context("download failed")?;
+    pub fn open_stream(&self, url: &str) -> Result<reqwest::blocking::Response> {
+        let resp = self.http.get(url).send().context("download failed")?;
         if !resp.status().is_success() {
             return Err(anyhow!("HTTP {}", resp.status()));
         }
+        Ok(resp)
+    }
+
+    pub fn open_stream_range(&self, url: &str, start: u64) -> Result<reqwest::blocking::Response> {
+        let resp = self
+            .http
+            .get(url)
+            .header(reqwest::header::RANGE, format!("bytes={}-", start))
+            .send()
+            .context("range download failed")?;
+        if resp.status() == reqwest::StatusCode::PARTIAL_CONTENT {
+            return Ok(resp);
+        }
+        if resp.status().is_success() {
+            return Err(anyhow!("сервер не поддержал HTTP Range seek"));
+        }
+        Err(anyhow!("HTTP {}", resp.status()))
+    }
+
+    pub fn fetch_stream_bytes(&self, url: &str) -> Result<Vec<u8>> {
+        let mut resp = self.open_stream(url)?;
         let mut bytes = Vec::new();
         std::io::copy(&mut resp, &mut bytes).context("reading stream")?;
         Ok(bytes)

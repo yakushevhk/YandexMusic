@@ -1,15 +1,379 @@
 //! Фоновый аудиоплеер на базе `rodio` с ленивой инициализацией аудиоустройства.
+//!
+//! Потоки хранятся только в оперативной памяти во время прослушивания. Это осознанное
+//! ограничение неофициального open-source клиента, а не offline-download функция.
 
 use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player};
-use std::io::Cursor;
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::Arc;
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
+// ProgressiveAudio — это не offline-cache: сетевой поток складывается только в память
+// процесса и никогда не пишется на диск. Плеер начинает декодирование после первых
+// аудиобайт, а seek назад возможен сразу, потому что уже скачанный префикс остаётся в RAM.
+// Если decoder просит далёкий seek вперёд или назад, основной reader перезапускает поток
+// HTTP Range-запросом от нужного байта. Для длинных глав и подкастов это принципиально:
+// иначе перемотка на середину часового выпуска потребовала бы скачать весь префикс.
+pub type RestartFactory = dyn Fn(u64) -> io::Result<Box<dyn Read + Send>> + Send + Sync;
+
+struct ProgressiveState {
+    inner: Mutex<ProgressiveInner>,
+    available: Condvar,
+    cancel: AtomicBool,
+    restart_at: std::sync::atomic::AtomicU64,
+    restart_generation: std::sync::atomic::AtomicU64,
+}
+
+struct ProgressiveInner {
+    base: u64,
+    bytes: Vec<u8>,
+    done: bool,
+    error: Option<String>,
+    generation: u64,
+}
+
+pub struct ProgressiveReader {
+    state: Arc<ProgressiveState>,
+    position: u64,
+    byte_len: Option<u64>,
+    primary: bool,
+}
+
+impl ProgressiveReader {
+    #[cfg(test)]
+    pub fn new<R>(source: R, byte_len: Option<u64>) -> Self
+    where
+        R: Read + Send + 'static,
+    {
+        Self::with_restart(source, byte_len, None)
+    }
+
+    pub fn with_restart<R>(
+        source: R,
+        byte_len: Option<u64>,
+        restart: Option<Arc<RestartFactory>>,
+    ) -> Self
+    where
+        R: Read + Send + 'static,
+    {
+        let state = Arc::new(ProgressiveState {
+            inner: Mutex::new(ProgressiveInner {
+                base: 0,
+                bytes: Vec::with_capacity(byte_len.unwrap_or(0).min(1024 * 1024) as usize),
+                done: false,
+                error: None,
+                generation: 0,
+            }),
+            available: Condvar::new(),
+            cancel: AtomicBool::new(false),
+            restart_at: std::sync::atomic::AtomicU64::new(0),
+            restart_generation: std::sync::atomic::AtomicU64::new(0),
+        });
+        let worker_state = Arc::clone(&state);
+        let mut source: Box<dyn Read + Send> = Box::new(source);
+        thread::Builder::new()
+            .name("yf-progressive".into())
+            .spawn(move || {
+                let mut chunk = [0_u8; 32 * 1024];
+                let mut generation = 0_u64;
+                'worker: loop {
+                    if worker_state.cancel.load(Ordering::Relaxed) {
+                        let mut inner =
+                            worker_state.inner.lock().unwrap_or_else(|e| e.into_inner());
+                        inner.done = true;
+                        worker_state.available.notify_all();
+                        break;
+                    }
+
+                    let requested_generation =
+                        worker_state.restart_generation.load(Ordering::Relaxed);
+                    if requested_generation != generation {
+                        if let Some(factory) = restart.as_ref() {
+                            let start = worker_state.restart_at.load(Ordering::Relaxed);
+                            match factory(start) {
+                                Ok(next_source) => {
+                                    source = next_source;
+                                    generation = requested_generation;
+                                    let mut inner = worker_state
+                                        .inner
+                                        .lock()
+                                        .unwrap_or_else(|e| e.into_inner());
+                                    if inner.generation <= generation {
+                                        inner.base = start;
+                                        inner.bytes = Vec::new();
+                                        inner.done = false;
+                                        inner.error = None;
+                                        inner.generation = generation;
+                                    }
+                                    worker_state.available.notify_all();
+                                    continue;
+                                }
+                                Err(err) => {
+                                    let mut inner = worker_state
+                                        .inner
+                                        .lock()
+                                        .unwrap_or_else(|e| e.into_inner());
+                                    if inner.generation <= requested_generation {
+                                        inner.done = true;
+                                        inner.error = Some(format!("Range seek failed: {err}"));
+                                        inner.generation = requested_generation;
+                                    }
+                                    worker_state.available.notify_all();
+                                    generation = requested_generation;
+                                }
+                            }
+                        } else {
+                            generation = requested_generation;
+                        }
+                    }
+
+                    match source.read(&mut chunk) {
+                        Ok(0) => {
+                            if worker_state.restart_generation.load(Ordering::Relaxed) == generation
+                            {
+                                let mut inner =
+                                    worker_state.inner.lock().unwrap_or_else(|e| e.into_inner());
+                                if inner.generation == generation {
+                                    inner.done = true;
+                                }
+                                drop(inner);
+                                worker_state.available.notify_all();
+                                if restart.is_none() {
+                                    break;
+                                }
+                                loop {
+                                    if worker_state.cancel.load(Ordering::Relaxed) {
+                                        break 'worker;
+                                    }
+                                    if worker_state.restart_generation.load(Ordering::Relaxed)
+                                        != generation
+                                    {
+                                        break;
+                                    }
+                                    thread::sleep(Duration::from_millis(20));
+                                }
+                            }
+                        }
+                        Ok(read) => {
+                            if worker_state.restart_generation.load(Ordering::Relaxed) == generation
+                            {
+                                let mut inner =
+                                    worker_state.inner.lock().unwrap_or_else(|e| e.into_inner());
+                                if inner.generation == generation {
+                                    inner.bytes.extend_from_slice(&chunk[..read]);
+                                }
+                                worker_state.available.notify_all();
+                            }
+                        }
+                        Err(err) => {
+                            if worker_state.restart_generation.load(Ordering::Relaxed) == generation
+                            {
+                                let mut inner =
+                                    worker_state.inner.lock().unwrap_or_else(|e| e.into_inner());
+                                if inner.generation == generation {
+                                    inner.done = true;
+                                    inner.error = Some(err.to_string());
+                                }
+                                worker_state.available.notify_all();
+                                break;
+                            }
+                        }
+                    }
+                }
+            })
+            .expect("spawn progressive stream worker");
+        Self {
+            state,
+            position: 0,
+            byte_len,
+            primary: true,
+        }
+    }
+
+    fn secondary(&self) -> Self {
+        Self {
+            state: Arc::clone(&self.state),
+            position: 0,
+            byte_len: self.byte_len,
+            primary: false,
+        }
+    }
+
+    fn request_restart(&self, position: u64) {
+        if self.state.restart_at.load(Ordering::Relaxed) != position {
+            self.state.restart_at.store(position, Ordering::Relaxed);
+            self.state
+                .restart_generation
+                .fetch_add(1, Ordering::Relaxed);
+        }
+        self.state.available.notify_all();
+    }
+}
+
+impl Drop for ProgressiveReader {
+    fn drop(&mut self) {
+        if self.primary {
+            self.state.cancel.store(true, Ordering::Relaxed);
+            self.state.available.notify_all();
+        }
+    }
+}
+
+impl Read for ProgressiveReader {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        loop {
+            let mut inner = self.state.inner.lock().unwrap_or_else(|e| e.into_inner());
+            let end = inner.base.saturating_add(inner.bytes.len() as u64);
+            if self.position >= inner.base && self.position < end {
+                let offset = (self.position - inner.base) as usize;
+                let available = inner.bytes.len() - offset;
+                let count = available.min(buf.len());
+                buf[..count].copy_from_slice(&inner.bytes[offset..offset + count]);
+                self.position += count as u64;
+                return Ok(count);
+            }
+            if self.byte_len.is_some_and(|len| self.position >= len) {
+                return Ok(0);
+            }
+
+            let before_buffer = self.position < inner.base;
+            let far_after_buffer = self.position > end.saturating_add(256 * 1024);
+            let restart_requested = before_buffer || far_after_buffer;
+            if restart_requested {
+                if !self.primary {
+                    return Ok(0);
+                }
+                self.request_restart(self.position);
+            } else {
+                if let Some(error) = inner.error.clone() {
+                    return Err(io::Error::other(error));
+                }
+                if inner.done && self.position >= end {
+                    return Ok(0);
+                }
+            }
+            if self.state.cancel.load(Ordering::Relaxed) {
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "progressive stream cancelled",
+                ));
+            }
+
+            let (guard, _) = self
+                .state
+                .available
+                .wait_timeout(inner, Duration::from_millis(100))
+                .unwrap_or_else(|e| e.into_inner());
+            inner = guard;
+            drop(inner);
+        }
+    }
+}
+
+impl Seek for ProgressiveReader {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        let len = self.byte_len.unwrap_or_else(|| {
+            let inner = self.state.inner.lock().unwrap_or_else(|e| e.into_inner());
+            inner.base + inner.bytes.len() as u64
+        }) as i128;
+        let next = match pos {
+            SeekFrom::Start(value) => value as i128,
+            SeekFrom::End(offset) => len + offset as i128,
+            SeekFrom::Current(offset) => self.position as i128 + offset as i128,
+        };
+        if next < 0 || next > u64::MAX as i128 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid progressive stream seek",
+            ));
+        }
+        self.position = next as u64;
+        Ok(self.position)
+    }
+}
+
+pub enum AudioData {
+    Memory(Cursor<Arc<[u8]>>),
+    Progressive(ProgressiveReader),
+}
+
+impl AudioData {
+    pub fn memory(bytes: Arc<[u8]>) -> Self {
+        Self::Memory(Cursor::new(bytes))
+    }
+
+    pub fn progressive_with_restart<R>(
+        source: R,
+        byte_len: Option<u64>,
+        restart: Arc<RestartFactory>,
+    ) -> Self
+    where
+        R: Read + Send + 'static,
+    {
+        Self::Progressive(ProgressiveReader::with_restart(
+            source,
+            byte_len,
+            Some(restart),
+        ))
+    }
+
+    pub fn byte_len(&self) -> Option<u64> {
+        match self {
+            Self::Memory(cursor) => Some(cursor.get_ref().len() as u64),
+            Self::Progressive(reader) => reader.byte_len,
+        }
+    }
+
+    pub fn try_clone(&self) -> Option<Self> {
+        match self {
+            Self::Memory(cursor) => Some(Self::Memory(cursor.clone())),
+            Self::Progressive(reader) => Some(Self::Progressive(reader.secondary())),
+        }
+    }
+}
+
+impl Read for AudioData {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match self {
+            Self::Memory(cursor) => cursor.read(buf),
+            Self::Progressive(reader) => reader.read(buf),
+        }
+    }
+}
+
+impl Seek for AudioData {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        match self {
+            Self::Memory(cursor) => cursor.seek(pos),
+            Self::Progressive(reader) => reader.seek(pos),
+        }
+    }
+}
+
+impl std::fmt::Debug for AudioData {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Memory(cursor) => f
+                .debug_tuple("Memory")
+                .field(&cursor.get_ref().len())
+                .finish(),
+            Self::Progressive(reader) => f
+                .debug_struct("Progressive")
+                .field("byte_len", &reader.byte_len)
+                .finish(),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub enum PlayerCommand {
-    Load { bytes: Arc<[u8]>, generation: u64 },
+    Load { data: AudioData, generation: u64 },
     Pause,
     Resume,
     Stop,
@@ -45,8 +409,8 @@ impl PlayerHandle {
         Self { tx, rx }
     }
 
-    pub fn load(&self, bytes: Arc<[u8]>, generation: u64) {
-        let _ = self.tx.send(PlayerCommand::Load { bytes, generation });
+    pub fn load(&self, data: AudioData, generation: u64) {
+        let _ = self.tx.send(PlayerCommand::Load { data, generation });
     }
     pub fn pause(&self) {
         let _ = self.tx.send(PlayerCommand::Pause);
@@ -109,7 +473,7 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
         while let Ok(cmd) = rx.try_recv() {
             match cmd {
                 PlayerCommand::Load {
-                    bytes,
+                    data,
                     generation: gen,
                 } => {
                     generation = gen;
@@ -122,13 +486,14 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
 
                     let next_player = Player::connect_new(sink.mixer());
                     next_player.set_volume(volume);
-                    let byte_len = bytes.len() as u64;
-                    match Decoder::builder()
-                        .with_data(Cursor::new(bytes))
-                        .with_byte_len(byte_len)
-                        .with_seekable(true)
-                        .build()
-                    {
+                    let byte_len = data.byte_len();
+                    let builder = Decoder::builder().with_data(data).with_seekable(true);
+                    let builder = if let Some(byte_len) = byte_len {
+                        builder.with_byte_len(byte_len)
+                    } else {
+                        builder
+                    };
+                    match builder.build() {
                         Ok(source) => {
                             next_player.append(source);
                             next_player.play();
@@ -205,5 +570,114 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
 impl Drop for PlayerHandle {
     fn drop(&mut self) {
         let _ = self.tx.send(PlayerCommand::Shutdown);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc::{channel, Receiver};
+
+    struct ChunkedReader {
+        rx: Receiver<Vec<u8>>,
+        current: std::collections::VecDeque<u8>,
+    }
+
+    impl Read for ChunkedReader {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            while self.current.is_empty() {
+                match self.rx.recv() {
+                    Ok(chunk) => self.current.extend(chunk),
+                    Err(_) => return Ok(0),
+                }
+            }
+            let count = self.current.len().min(buf.len());
+            for slot in &mut buf[..count] {
+                *slot = self.current.pop_front().unwrap();
+            }
+            Ok(count)
+        }
+    }
+
+    fn wait_until(mut ready: impl FnMut() -> bool) {
+        for _ in 0..50 {
+            if ready() {
+                return;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        panic!("condition was not reached");
+    }
+
+    #[test]
+    fn progressive_reader_reads_prefix_and_seeks_back_before_completion() {
+        let (tx, rx) = channel();
+        let mut reader = ProgressiveReader::new(
+            ChunkedReader {
+                rx,
+                current: Default::default(),
+            },
+            Some(5),
+        );
+        tx.send(b"he".to_vec()).unwrap();
+        wait_until(|| {
+            reader
+                .state
+                .inner
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .bytes
+                .len()
+                >= 2
+        });
+
+        let mut buf = [0; 2];
+        reader.read_exact(&mut buf).unwrap();
+        assert_eq!(&buf, b"he");
+        assert_eq!(reader.seek(SeekFrom::Start(0)).unwrap(), 0);
+        reader.read_exact(&mut buf).unwrap();
+        assert_eq!(&buf, b"he");
+
+        tx.send(b"llo".to_vec()).unwrap();
+        drop(tx);
+        let mut rest = Vec::new();
+        reader.read_to_end(&mut rest).unwrap();
+        assert_eq!(&rest, b"llo");
+    }
+
+    #[test]
+    fn audio_data_memory_is_seekable_and_cloneable() {
+        let data = AudioData::memory(vec![1, 2, 3, 4].into());
+        assert_eq!(data.byte_len(), Some(4));
+        let mut clone = data.try_clone().unwrap();
+        assert_eq!(clone.seek(SeekFrom::Start(2)).unwrap(), 2);
+        let mut out = Vec::new();
+        clone.read_to_end(&mut out).unwrap();
+        assert_eq!(out, vec![3, 4]);
+    }
+
+    #[test]
+    fn progressive_reader_uses_range_restart_for_far_seek() {
+        use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
+
+        let bytes: Arc<Vec<u8>> = Arc::new((0..=255_u8).cycle().take(600_000).collect());
+        let calls = Arc::new(AtomicUsize::new(0));
+        let factory_bytes = Arc::clone(&bytes);
+        let factory_calls = Arc::clone(&calls);
+        let restart: Arc<RestartFactory> = Arc::new(move |offset| {
+            factory_calls.fetch_add(1, AtomicOrdering::Relaxed);
+            Ok(
+                Box::new(Cursor::new(factory_bytes[offset as usize..].to_vec()))
+                    as Box<dyn Read + Send>,
+            )
+        });
+        let initial = Cursor::new(Vec::new());
+        let mut reader =
+            ProgressiveReader::with_restart(initial, Some(bytes.len() as u64), Some(restart));
+        assert_eq!(reader.seek(SeekFrom::Start(400_000)).unwrap(), 400_000);
+        let mut out = [0_u8; 4];
+        reader.read_exact(&mut out).unwrap();
+        assert_eq!(out, bytes[400_000..400_004]);
+        assert!(calls.load(AtomicOrdering::Relaxed) >= 1);
     }
 }
