@@ -25,6 +25,7 @@ use gpui_kit::*;
 use rand::seq::SliceRandom;
 use rodio::Source as _;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -85,12 +86,14 @@ const MUTED: gpui_kit::Hsla = gpui_kit::Hsla {
 const DIM: gpui_kit::Hsla = gpui_kit::Hsla {
     h: 0.0,
     s: 0.0,
-    l: 0.42,
+    l: 0.52,
     a: 1.0,
 };
 
 static COVER_PREFETCH_IN_FLIGHT: LazyLock<Mutex<HashSet<String>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
+static COVER_PATH_CACHE: LazyLock<Mutex<HashMap<String, PathBuf>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 static EXTERNAL_URL_EVENTS: LazyLock<Mutex<Vec<String>>> = LazyLock::new(|| Mutex::new(Vec::new()));
 
 const LIKED_TRACKS_PAGE_SIZE: usize = 120;
@@ -813,11 +816,19 @@ fn fmt_duration(ms: u64) -> String {
 }
 
 fn compact_device_label(name: &str) -> String {
+    let lower = name.to_lowercase();
+    let friendly = if lower == "playback/recording through the pulseaudio sound server" {
+        "PulseAudio"
+    } else if lower == "jack audio connection kit" {
+        "JACK"
+    } else {
+        name
+    };
     const LIMIT: usize = 30;
-    if name.chars().count() <= LIMIT {
-        return name.to_string();
+    if friendly.chars().count() <= LIMIT {
+        return friendly.to_string();
     }
-    let mut compact: String = name.chars().take(LIMIT.saturating_sub(1)).collect();
+    let mut compact: String = friendly.chars().take(LIMIT.saturating_sub(1)).collect();
     compact.push('…');
     compact
 }
@@ -1047,11 +1058,11 @@ fn wave_karaoke_block(
     max_width: f32,
 ) -> Div {
     let current_size = if short_layout {
-        16.0
+        18.5
     } else if compact_width {
-        19.0
+        21.0
     } else {
-        (max_width / 27.0).clamp(22.0, 27.0)
+        (max_width / 27.0).clamp(23.0, 28.0)
     };
     let WaveLyricWindow {
         before,
@@ -1059,7 +1070,7 @@ fn wave_karaoke_block(
         after,
         line_progress,
     } = window;
-    let side_size = if short_layout { 10.5 } else { 11.5 };
+    let side_size = if short_layout { 11.5 } else { 12.5 };
     let side_line = |text: String, opacity: f32| {
         div()
             .w_full()
@@ -1077,17 +1088,20 @@ fn wave_karaoke_block(
         .items_center()
         .gap_1()
         .px_4()
-        .py_2()
+        .py_3()
         .rounded_3xl()
-        .bg(BLACK.opacity(0.16))
+        .bg(BLACK.opacity(0.24))
         .border_1()
-        .border_color(FG.opacity(0.045))
-        .children(
+        .border_color(FG.opacity(0.07))
+        .children({
             before
                 .iter()
                 .enumerate()
-                .map(|(index, line)| side_line(line.clone(), 0.25 + index as f32 * 0.17)),
-        )
+                // В коротком layout мини-karaoke — одна чистая активная строка,
+                // а не стена мелкого текста. Полный контекст остаётся на странице lyrics.
+                .filter(|_| !short_layout)
+                .map(|(index, line)| side_line(line.clone(), 0.25 + index as f32 * 0.17))
+        })
         .child(
             div()
                 .v_flex()
@@ -1120,24 +1134,27 @@ fn wave_karaoke_block(
                                 .child(word)
                         }))
                 })
-                .child(
-                    div()
-                        .w(px(max_width * 0.42))
-                        .h(px(2.))
-                        .rounded_full()
-                        .bg(FG.opacity(0.12))
-                        .child(
-                            div()
-                                .h_full()
-                                .w(relative(line_progress.clamp(0.02, 1.0)))
-                                .rounded_full()
-                                .bg(YELLOW.opacity(0.82)),
-                        ),
-                ),
+                .when(!short_layout, |this| {
+                    this.child(
+                        div()
+                            .w(px(max_width * 0.42))
+                            .h(px(2.))
+                            .rounded_full()
+                            .bg(FG.opacity(0.12))
+                            .child(
+                                div()
+                                    .h_full()
+                                    .w(relative(line_progress.clamp(0.02, 1.0)))
+                                    .rounded_full()
+                                    .bg(YELLOW.opacity(0.82)),
+                            ),
+                    )
+                }),
         )
         .children(
             after
                 .iter()
+                .take(if short_layout { 0 } else { 2 })
                 .enumerate()
                 .map(|(index, line)| side_line(line.clone(), 0.58 - index as f32 * 0.13)),
         )
@@ -1179,16 +1196,16 @@ fn wave_circle_control(icon: IconName, diameter: f32, emphasized: bool) -> Div {
 
 fn inline_shortcut_badge(label: &str) -> Div {
     div()
-        .min_w(px(16.))
-        .h(px(16.))
-        .px(px(4.))
+        .min_w(px(18.))
+        .h(px(18.))
+        .px(px(5.))
         .rounded_full()
         .bg(BLACK.opacity(0.9))
         .border_1()
         .border_color(YELLOW.opacity(0.72))
         .shadow_sm()
-        .text_size(px(9.))
-        .line_height(px(14.))
+        .text_size(px(10.))
+        .line_height(px(16.))
         .font_bold()
         .text_center()
         .text_color(YELLOW)
@@ -2007,15 +2024,42 @@ fn process_performance_sample() -> (Option<f32>, Option<f32>) {
 }
 
 fn cached_cover_variant(url: &str) -> Option<PathBuf> {
+    if let Some(path) = COVER_PATH_CACHE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .get(url)
+        .cloned()
+    {
+        // Cache maintenance может удалить старый файл после превышения лимита.
+        // Тогда stale entry убираем и один раз проходим обычный filesystem lookup.
+        if path.exists() {
+            return Some(path);
+        }
+        COVER_PATH_CACHE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(url);
+    }
     let exact = cover_cache_path(url);
     if exact.exists() {
+        COVER_PATH_CACHE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(url.to_string(), exact.clone());
         return Some(exact);
     }
-    ["100x100", "120x120", "400x400"].iter().find_map(|size| {
+    let found = ["100x100", "120x120", "400x400"].iter().find_map(|size| {
         let alternate = alternate_cover_url(url, size)?;
         let path = cover_cache_path(&alternate);
         path.exists().then_some(path)
-    })
+    });
+    if let Some(path) = found.as_ref() {
+        COVER_PATH_CACHE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(url.to_string(), path.clone());
+    }
+    found
 }
 
 fn cover(url: String, size: f32, rounded: bool) -> Div {
@@ -2474,6 +2518,7 @@ impl YandexFast {
         window.set_window_title("YandexFast");
         Theme::change(ThemeMode::Dark, Some(window), cx);
         Theme::update(cx, |theme| {
+            theme.font_family = "Inter".into();
             theme.primary = YELLOW;
             theme.primary_hover = YELLOW.opacity(0.86);
             theme.primary_active = YELLOW.opacity(0.72);
@@ -2604,9 +2649,17 @@ impl YandexFast {
             cx.subscribe(
                 &volume_slider,
                 |this, _, event: &SliderEvent, cx| match event {
-                    SliderEvent::Change(value) | SliderEvent::Release(value) => {
+                    SliderEvent::Change(value) => {
                         this.volume = value.start() / 100.0;
                         this.player.volume(this.volume);
+                        cx.notify();
+                    }
+                    SliderEvent::Release(value) => {
+                        this.volume = value.start() / 100.0;
+                        this.player.volume(this.volume);
+                        // Drag по volume присылает Change почти на каждый пиксель.
+                        // Настройку пишем только один раз на release, а не десятки
+                        // JSON-файлов за один жест.
                         this.persist_settings();
                         cx.notify();
                     }
@@ -2826,12 +2879,14 @@ impl YandexFast {
     }
 
     fn start_clock(&mut self, cx: &mut Context<Self>) {
-        cx.spawn(async move |this, cx| loop {
-            cx.background_executor()
-                .timer(Duration::from_millis(250))
-                .await;
-            if this.update(cx, |this, cx| this.tick(cx)).is_err() {
-                break;
+        cx.spawn(async move |this, cx| {
+            let mut delay = Duration::from_millis(250);
+            loop {
+                cx.background_executor().timer(delay).await;
+                match this.update(cx, |this, cx| this.tick(cx)) {
+                    Ok(next_delay) => delay = next_delay,
+                    Err(_) => break,
+                }
             }
         })
         .detach();
@@ -3260,7 +3315,7 @@ impl YandexFast {
         self.media_track_id = Some(track.id.clone());
     }
 
-    fn tick(&mut self, cx: &mut Context<Self>) {
+    fn tick(&mut self, cx: &mut Context<Self>) -> Duration {
         let mut dirty = false;
         if self.debug_overlay && self.debug_measured_at.elapsed() >= Duration::from_secs(1) {
             let elapsed = self.debug_measured_at.elapsed().as_secs_f32().max(0.1);
@@ -3517,6 +3572,19 @@ impl YandexFast {
         }
         if dirty {
             cx.notify();
+        }
+        // Idle-приложение не должно просыпаться 4 раза в секунду только ради
+        // polling'а каналов. В активном воспроизведении сохраняем прежние
+        // 250 мс, а в паузе/без трека опрашиваем в 2.4 раза реже.
+        if self.debug_overlay
+            || self.audio_loading
+            || self.search_loading
+            || self.shortcut_hint_mode.is_some()
+            || (self.current_track.is_some() && !self.paused)
+        {
+            Duration::from_millis(250)
+        } else {
+            Duration::from_millis(600)
         }
     }
 
@@ -7034,13 +7102,49 @@ impl YandexFast {
                             .overflow_y_scrollbar()
                             .children(lines.into_iter().map(|line| {
                                 let heading = line.starts_with("###");
-                                div()
-                                    .text_size(px(if heading { 14.0 } else { 12.5 }))
-                                    .line_height(px(if heading { 20.0 } else { 17.0 }))
-                                    .font_weight(if heading { FontWeight::SEMIBOLD } else { FontWeight::NORMAL })
-                                    .text_color(if heading { YELLOW } else { FG.opacity(0.82) })
-                                    .child(line.trim_start_matches("### ").replace("**", "").replace('`', ""))
-                                    .into_any_element()
+                                let clean = line.trim_start_matches("### ").replace("**", "").replace('`', "");
+                                if heading {
+                                    div()
+                                        .pt_1()
+                                        .text_size(px(14.5))
+                                        .line_height(px(21.0))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(YELLOW)
+                                        .child(clean)
+                                        .into_any_element()
+                                } else if let Some(bullet) = clean.strip_prefix("- ") {
+                                    div()
+                                        .h_flex()
+                                        .w_full()
+                                        .gap_2()
+                                        .items_start()
+                                        .child(
+                                            div()
+                                                .mt(px(6.))
+                                                .w(px(5.))
+                                                .h(px(5.))
+                                                .rounded_full()
+                                                .flex_shrink_0()
+                                                .bg(YELLOW.opacity(0.82)),
+                                        )
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .text_size(px(13.5))
+                                                .line_height(px(18.5))
+                                                .text_color(FG.opacity(0.84))
+                                                .child(bullet.to_string()),
+                                        )
+                                        .into_any_element()
+                                } else {
+                                    div()
+                                        .text_size(px(13.5))
+                                        .line_height(px(18.5))
+                                        .text_color(FG.opacity(0.82))
+                                        .child(clean)
+                                        .into_any_element()
+                                }
                             })),
                     )
                     .child(
@@ -7341,9 +7445,12 @@ impl YandexFast {
                                 .child(
                                     div()
                                         .h_flex()
+                                        .w_full()
+                                        .min_w_0()
                                         .gap_2()
                                         .child(
                                             div()
+                                                .min_w_0()
                                                 .truncate()
                                                 .font_medium()
                                                 .text_color(if current { YELLOW } else { FG })
@@ -7393,6 +7500,8 @@ impl YandexFast {
                                 .when(!compact_row, |this| {
                                     this.child(
                                         div()
+                                            .w_full()
+                                            .min_w_0()
                                             .truncate()
                                             .text_xs()
                                             .text_color(MUTED)
@@ -9304,7 +9413,7 @@ impl YandexFast {
                                 Button::new("import-playlist")
                                     .ghost()
                                     .icon(IconName::Plus)
-                                    .label("Импортировать metadata")
+                                    .label("Импортировать метаданные")
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.import_playlist(window, cx)
                                     })),
@@ -10218,6 +10327,7 @@ impl YandexFast {
         let content_width = (viewport_width - sidebar_width).max(360.0);
         let compact_width = content_width < 1120.0;
         let short_layout = viewport_height < 740.0;
+        let very_short_layout = viewport_height < 590.0;
         let lyric_window = current.as_ref().and_then(|track| {
             if self.lyrics_track_id.as_ref() == Some(&track.id) {
                 self.lyrics
@@ -10236,20 +10346,24 @@ impl YandexFast {
             (content_width * 0.235).clamp(218.0, 292.0)
         };
         let central_width = (content_width - rail_width - 64.0).max(280.0);
-        let wave_title_size = if short_layout {
+        let wave_title_size = if very_short_layout {
+            34.0
+        } else if short_layout {
             44.0
         } else if compact_width {
             60.0
         } else {
             82.0
         } - if karaoke_visible { 10.0 } else { 0.0 };
-        let cover_size: f32 = (if short_layout {
-            126.0_f32
+        let cover_size: f32 = (if very_short_layout {
+            118.0_f32
+        } else if short_layout {
+            150.0
         } else if compact_width {
-            170.0
+            190.0
         } else {
-            210.0
-        } - if karaoke_visible { 22.0 } else { 0.0 })
+            230.0
+        } - if karaoke_visible { 14.0 } else { 0.0 })
         .max(104.0_f32);
         let transport_width = (central_width - 20.0).clamp(340.0, 820.0);
         let capsule_width = (transport_width - 120.0).max(230.0);
@@ -10729,7 +10843,7 @@ impl YandexFast {
                                                                 .top_0()
                                                                 .bottom_0()
                                                                 .w(relative(track_progress as f32))
-                                                                .bg(FG.opacity(0.21)),
+                                                                .bg(YELLOW.opacity(0.30)),
                                                         )
                                                         .child(
                                                             div()
@@ -10829,9 +10943,11 @@ impl YandexFast {
                                 )
                                 .child(
                                     div()
-                                        .max_w(px(520.))
+                                        .max_w(px(540.))
                                         .text_center()
-                                        .text_color(FG.opacity(0.68))
+                                        .text_sm()
+                                        .line_height(px(22.))
+                                        .text_color(FG.opacity(0.74))
                                         .child(
                                             "Выбери настроение — бесконечное персональное радио подстроится под лайки, пропуски и завершённые прослушивания.",
                                         ),
@@ -11338,7 +11454,7 @@ impl YandexFast {
                                                 Button::new("export-playlist")
                                                     .ghost()
                                                     .icon(IconName::Share)
-                                                    .label("Экспорт metadata")
+                                                    .label("Экспорт метаданных")
                                                     .on_click(cx.listener({
                                                         let playlist = playlist.clone();
                                                         let tracks = tracks.clone();
@@ -11817,43 +11933,66 @@ impl YandexFast {
             .gap_4()
             .p_6()
             .child(section_title(self.tr("Очередь", "Queue")))
-            .child(muted(format!(
-                "{} · Ctrl/Cmd-click — выбрать, Shift-click — диапазон, ⋮⋮ — перетащить",
-                fmt_track_count(queue.len())
-            )))
-            .child(
-                div()
-                    .h(px(32.))
-                    .when(!self.queue_selected.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .h_flex()
-                                .gap_2()
-                                .items_center()
-                                .child(muted(format!("Выбрано: {}", self.queue_selected.len())))
-                                .child(
-                                    Button::new("queue-remove-selected")
-                                        .danger()
-                                        .ghost()
-                                        .icon(IconName::Trash)
-                                        .label("Убрать выбранные")
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.remove_selected_queue_tracks(cx)
-                                        })),
-                                )
-                                .child(
-                                    Button::new("queue-clear-selected")
-                                        .ghost()
-                                        .label("Снять выбор")
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.clear_queue_selection_deferred(cx)
-                                        })),
-                                ),
-                        )
-                    }),
-            )
+            .when(!queue.is_empty(), |this| {
+                this.child(muted(format!(
+                    "{} · Ctrl/Cmd-click — выбрать, Shift-click — диапазон, ⋮⋮ — перетащить",
+                    fmt_track_count(queue.len())
+                )))
+            })
+            .when(!queue.is_empty(), |this| {
+                this.child(
+                    div()
+                        .h(px(32.))
+                        .when(!self.queue_selected.is_empty(), |this| {
+                            this.child(
+                                div()
+                                    .h_flex()
+                                    .gap_2()
+                                    .items_center()
+                                    .child(muted(format!("Выбрано: {}", self.queue_selected.len())))
+                                    .child(
+                                        Button::new("queue-remove-selected")
+                                            .danger()
+                                            .ghost()
+                                            .icon(IconName::Trash)
+                                            .label("Убрать выбранные")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.remove_selected_queue_tracks(cx)
+                                            })),
+                                    )
+                                    .child(
+                                        Button::new("queue-clear-selected")
+                                            .ghost()
+                                            .label("Снять выбор")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.clear_queue_selection_deferred(cx)
+                                            })),
+                                    ),
+                            )
+                        }),
+                )
+            })
             .when(queue.is_empty(), |this| {
-                this.child(self.tr("Очередь пуста", "Queue is empty"))
+                this.child(
+                    div()
+                        .flex_1()
+                        .min_h(px(420.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            empty_state(
+                                self.tr("Очередь пуста", "Queue is empty"),
+                                self.tr(
+                                    "Запустите трек, станцию или Волну — следующие композиции появятся здесь. Через правый клик можно добавлять треки следующими или в конец очереди.",
+                                    "Start a track, station, or Wave — upcoming songs will appear here. Use right-click to queue tracks next or last.",
+                                ),
+                            )
+                            .items_center()
+                            .text_center()
+                            .max_w(px(640.)),
+                        ),
+                )
             })
             .when(!queue.is_empty(), |this| {
                 this.child(self.queue_track_list(&queue, self.queue_is_wave, cx))
@@ -12454,9 +12593,9 @@ impl YandexFast {
 
     fn render_player(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let viewport_width: f32 = window.viewport_size().width.into();
-        let compact_player = viewport_width < 1180.0;
-        let tiny_player = viewport_width < 1000.0;
-        let micro_player = viewport_width < 860.0;
+        let compact_player = viewport_width < 1280.0;
+        let tiny_player = viewport_width < 1080.0;
+        let micro_player = viewport_width < 900.0;
         let left_width = if micro_player {
             140.0
         } else if tiny_player {
@@ -12852,7 +12991,8 @@ impl YandexFast {
                                 this.child(
                                     div()
                                         .w_10()
-                                        .text_xs()
+                                        .text_sm()
+                                        .font_medium()
                                         .text_color(MUTED)
                                         .child(fmt_secs(self.position)),
                                 )
@@ -12904,7 +13044,8 @@ impl YandexFast {
                                 this.child(
                                     div()
                                         .w_10()
-                                        .text_xs()
+                                        .text_sm()
+                                        .font_medium()
                                         .text_color(MUTED)
                                         .child(fmt_secs(self.duration)),
                                 )
@@ -13695,6 +13836,25 @@ fn register_linux_url_scheme() {
         .status();
 }
 
+fn register_ui_fonts(cx: &mut App) {
+    // DejaVu Sans на Linux и fallback-системные шрифты на других платформах дают
+    // широкую, «размытую» типографику, заметно отличающуюся от macOS. Inter держим
+    // внутри приложения, чтобы кириллический интерфейс выглядел одинаково на всех ОС.
+    static INTER_FONTS: [&[u8]; 4] = [
+        include_bytes!("../assets/fonts/Inter-Regular.ttf"),
+        include_bytes!("../assets/fonts/Inter-Medium.ttf"),
+        include_bytes!("../assets/fonts/Inter-SemiBold.ttf"),
+        include_bytes!("../assets/fonts/Inter-Bold.ttf"),
+    ];
+    let fonts = INTER_FONTS
+        .iter()
+        .map(|bytes| Cow::Borrowed(*bytes))
+        .collect();
+    if let Err(error) = cx.text_system().add_fonts(fonts) {
+        eprintln!("failed to register bundled Inter fonts: {error}");
+    }
+}
+
 pub fn run() {
     #[cfg(target_os = "linux")]
     register_linux_url_scheme();
@@ -13725,6 +13885,7 @@ pub fn run() {
     });
     application.run(|cx| {
         gpui_kit::init(cx);
+        register_ui_fonts(cx);
         if software_rendering() {
             gpui_kit::base::Theme::global_mut(cx).cursor_blink =
                 gpui_kit::base::input::CursorBlink::steady();

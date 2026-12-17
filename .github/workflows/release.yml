@@ -40,7 +40,7 @@ jobs:
         run: |
           mkdir -p dist
           cp target/release/yandexfast dist/
-          cp README.md LICENSE dist/
+          cp README.md LICENSE assets/fonts/Inter-LICENSE.txt dist/
           tar -czf "${{ matrix.artifact }}.tar.gz" -C dist .
       - name: Package Windows binary
         if: runner.os == 'Windows'
@@ -48,7 +48,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target/release/yandexfast.exe dist/
-          Copy-Item README.md, LICENSE dist/
+          Copy-Item README.md, LICENSE, assets/fonts/Inter-LICENSE.txt dist/
           Compress-Archive -Path dist/* -DestinationPath "${{ matrix.artifact }}.zip" -Force
       - uses: actions/upload-artifact@v7
         with:

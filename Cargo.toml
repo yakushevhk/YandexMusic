@@ -1,6 +1,6 @@
 [package]
 name = "yandexfast"
-version = "0.6.5"
+version = "0.6.6"
 edition = "2021"
 license = "MIT"
 description = "Неофициальный нативный десктоп-клиент Яндекс Музыки на Rust + GPUI Kit для проверки возможностей Rust"
@@ -32,6 +32,7 @@ raw-window-handle = "0.6"
 
 [profile.release]
 strip = "symbols"
+lto = "thin"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 souvlaki = { version = "0.9.3", default-features = false, features = ["use_zbus"] }

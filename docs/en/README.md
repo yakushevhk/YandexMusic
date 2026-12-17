@@ -14,7 +14,8 @@ YandexFast is an unofficial, independent, open-source desktop client for Yandex 
 - Audiobooks and podcasts: chapters/episodes, wrapped long collection titles, collection progress, continue buttons, playback speed, ±15 second controls and local bookmarks.
 - Player controls: DSP EQ, configurable crossfade, prefetch modes, output-device selection, stream recovery, live quality/codec/bitrate indicator and progressive buffering display.
 - Desktop integration where supported: media keys/Now Playing metadata, tray progress, global hotkeys, persistent mini-player/window size, browser-like back/forward navigation, trackpad gestures, command palette and `yandexfast://` deep links on macOS/Linux.
-- GitHub Releases auto-update with SHA-256 verification and an optional automatic check toggle, in-app changelog after updating, diagnostics copy/GitHub issue draft, compact interface modes, adaptive narrow-window player controls, opaque context menus, player waveform/shortcut-hint toggles, visual-cache/local-activity management and an opt-in performance overlay.
+- Consistent cross-platform typography through bundled subsetted Inter 4.1 fonts with Cyrillic coverage and the SIL OFL license included in release artifacts, instead of relying on platform fallback fonts.
+- GitHub Releases auto-update with SHA-256 verification and an optional automatic check toggle, in-app changelog after updating, diagnostics copy/GitHub issue draft, compact interface modes, adaptive narrow-window player controls, opaque context menus, player waveform/shortcut-hint toggles, visual-cache/local-activity management and an opt-in performance overlay. Idle/player polling is adaptive, duplicate paused position events are suppressed, volume drags persist once on release, and resolved cover paths are memoized to reduce background work.
 
 ## Privacy and safety boundaries
 

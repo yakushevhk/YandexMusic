@@ -87,7 +87,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-cp README.md "$APP_DIR/Contents/Resources/README.md"
+cp README.md LICENSE "$APP_DIR/Contents/Resources/"
+cp assets/fonts/Inter-LICENSE.txt "$APP_DIR/Contents/Resources/Inter-LICENSE.txt"
 
 if command -v qlmanage >/dev/null 2>&1 && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
     ICON_BUILD="dist/iconbuild"

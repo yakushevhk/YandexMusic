@@ -622,11 +622,24 @@ pub fn output_devices() -> Vec<(String, bool)> {
                         .map(|description| description.name().to_string())
                         .ok()
                 })
-                .map(|name| {
-                    let is_default = default.as_deref() == Some(name.as_str());
-                    (name, is_default)
+                // ALSA exposes synthetic null sinks, duplicate PulseAudio aliases and
+                // low-level plugin wrappers. They either cannot produce sound or are
+                // indistinguishable technical duplicates in a user-facing picker.
+                .filter(|name| {
+                    let lower = name.to_lowercase();
+                    !(lower.contains("discard all samples")
+                        || lower == "pulseaudio sound server"
+                        || lower.starts_with("rate converter plugin")
+                        || lower.starts_with("plugin for channel")
+                        || lower == "open sound system")
                 })
-                .collect()
+                .fold(Vec::new(), |mut devices: Vec<(String, bool)>, name| {
+                    if !devices.iter().any(|(existing, _)| existing == &name) {
+                        let is_default = default.as_deref() == Some(name.as_str());
+                        devices.push((name, is_default));
+                    }
+                    devices
+                })
         })
         .unwrap_or_default()
 }
@@ -691,9 +704,11 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
     let eq_shared = Arc::new(EqShared::new());
     let mut output_device: Option<String> = None;
     let mut output_dirty = false;
+    let mut last_position_state: Option<(u64, bool, bool, u64)> = None;
+    let mut pending_commands = std::collections::VecDeque::new();
 
     loop {
-        while let Ok(cmd) = rx.try_recv() {
+        while let Some(cmd) = pending_commands.pop_front().or_else(|| rx.try_recv().ok()) {
             match cmd {
                 PlayerCommand::Load {
                     data,
@@ -828,17 +843,39 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
         } else {
             (true, true, 0.0)
         };
-        let _ = events.send(PlayerEvent::Position {
-            generation,
-            position,
-            paused,
-            empty,
-        });
+        // В паузе и в пустом плеере позиция не меняется, поэтому незачем
+        // отправлять одинаковые Position-события 8 раз в секунду. Во время
+        // воспроизведения quantize до 100 мс сохраняет плавность UI, но убирает
+        // лишние сообщения между двумя соседними sampling-точками rodio.
+        let position_ticks = (position * 10.0).round() as u64;
+        let position_state = (generation, empty, paused, position_ticks);
+        if last_position_state != Some(position_state) {
+            last_position_state = Some(position_state);
+            let _ = events.send(PlayerEvent::Position {
+                generation,
+                position,
+                paused,
+                empty,
+            });
+        }
         if !was_empty && empty {
             let _ = events.send(PlayerEvent::Ended { generation });
         }
         was_empty = empty;
-        thread::sleep(Duration::from_millis(120));
+        let playback_busy = player
+            .as_ref()
+            .is_some_and(|player| !player.empty() && !player.is_paused())
+            || active_fade < 1.0
+            || !fading_out.is_empty();
+        // recv_timeout вместо sleep позволяет команде Play/Pause разбудить поток
+        // сразу, хотя idle-опрос событий стал реже. Команду нельзя терять:
+        // recv_timeout уже достал её из канала, поэтому возвращаем в локальную
+        // очередь и обрабатываем первой на следующей итерации.
+        if let Ok(command) =
+            rx.recv_timeout(Duration::from_millis(if playback_busy { 120 } else { 360 }))
+        {
+            pending_commands.push_back(command);
+        }
     }
 }
 
