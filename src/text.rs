@@ -50,6 +50,13 @@ pub fn plain_lyric_lines(text: &str) -> Vec<LyricLine> {
 }
 
 pub fn humanize_error(error: String) -> String {
+    let lower = error.to_lowercase();
+    if lower.contains("429")
+        || lower.contains("too many requests")
+        || lower.contains("concurrency limit")
+    {
+        return "Яндекс временно ограничил частоту запросов. Подождите минуту и повторите.".into();
+    }
     if let Some(start) = error.find("{\"") {
         if let Ok(json) = serde_json::from_str::<Value>(&error[start..]) {
             if let Some(err) = json.get("error") {
@@ -95,6 +102,14 @@ mod tests {
         assert_eq!(
             humanize_error(raw),
             "Яндекс API: Invalid Sign — bad signature"
+        );
+    }
+
+    #[test]
+    fn humanizes_rate_limits_without_technical_noise() {
+        assert_eq!(
+            humanize_error("Поиск: HTTP 429: concurrency limit exceeded".into()),
+            "Яндекс временно ограничил частоту запросов. Подождите минуту и повторите."
         );
     }
 

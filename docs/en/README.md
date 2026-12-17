@@ -9,12 +9,12 @@ YandexFast is an unofficial, independent, open-source desktop client for Yandex 
 - Progressive HQ/Lossless streaming. Audio is decoded in memory only; track downloading and offline audio files are intentionally not implemented.
 - My Wave with Rotor feedback, mood/genre/activity stations, cover-derived baked backgrounds plus cheap animated aurora sprites on GPU, synchronized karaoke lines and a clean Focus mode.
 - Home discovery: continue-listening cards, forgotten liked tracks, new releases from loved artists, and a Discovery mix built from the server-side similar-tracks API.
-- Library: liked tracks, playlists, albums, artists, podcasts, listening history, daily statistics, top artists and top tracks. Podcasts/audiobooks have colorful continue/shelf/discovery hero cards plus a separate shelf of loved collections.
+- Library: liked tracks, playlists, albums, artists, podcasts, listening history, daily statistics, top artists and top tracks. Podcasts/audiobooks have colorful continue/shelf/discovery hero cards plus a separate shelf of loved collections with All/Podcasts/Audiobooks filters.
 - Playlist management, including creating, renaming, deleting, reordering tracks, queue drag-and-drop, multi-select/bulk actions, metadata-only JSON export/import, scrolling the complete sidebar list, pinning playlists and custom sidebar ordering. Right-click context menus on tracks/cards/playlists provide play, queue-next/queue-end, like, album/artist open, pin, copy-title, copy-link and browser actions. Holding Cmd/Ctrl shows small inline key badges on the interface instead of a separate cheat-sheet popup; stations also have a direct Ctrl/Cmd+6 shortcut.
-- Audiobooks and podcasts: chapters/episodes, collection progress, continue buttons, playback speed, ±15 second controls and local bookmarks.
+- Audiobooks and podcasts: chapters/episodes, wrapped long collection titles, collection progress, continue buttons, playback speed, ±15 second controls and local bookmarks.
 - Player controls: DSP EQ, configurable crossfade, prefetch modes, output-device selection, stream recovery, live quality/codec/bitrate indicator and progressive buffering display.
 - Desktop integration where supported: media keys/Now Playing metadata, tray progress, global hotkeys, persistent mini-player/window size, browser-like back/forward navigation, trackpad gestures, command palette and `yandexfast://` deep links on macOS/Linux.
-- GitHub Releases auto-update with SHA-256 verification and an optional automatic check toggle, in-app changelog after updating, diagnostics copy/GitHub issue draft, compact interface modes, player waveform/shortcut-hint toggles, visual-cache/local-activity management and an opt-in performance overlay.
+- GitHub Releases auto-update with SHA-256 verification and an optional automatic check toggle, in-app changelog after updating, diagnostics copy/GitHub issue draft, compact interface modes, adaptive narrow-window player controls, opaque context menus, player waveform/shortcut-hint toggles, visual-cache/local-activity management and an opt-in performance overlay.
 
 ## Privacy and safety boundaries
 
