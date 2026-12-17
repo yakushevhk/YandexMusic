@@ -11413,7 +11413,7 @@ impl YandexFast {
                                                 Button::new("shuffle-artist")
                                                     .ghost()
                                                     .icon(IconName::Shuffle)
-                                                    .label("Shuffle")
+                                                    .label(self.tr("Перемешать", "Shuffle"))
                                                     .on_click(cx.listener({
                                                         let tracks = tracks.clone();
                                                         move |this, _, _, cx| {
