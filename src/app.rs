@@ -3605,6 +3605,12 @@ impl YandexFast {
                                 .map(|a| crate::api::cover_url(&a.cover_uri, "400x400")),
                         );
                         urls.extend(cover_urls_for_tracks(&home.chart));
+                        urls.extend(
+                            this.history
+                                .iter()
+                                .take(16)
+                                .map(|entry| entry.track.cover_url("100x100")),
+                        );
                         this.prefetch_covers(urls, cx);
                         this.home = Some(home);
                     }
@@ -9292,11 +9298,15 @@ impl YandexFast {
                         self.card(
                             CardAction::Album(album.id.clone()),
                             album.title.clone(),
-                            format!(
-                                "{} · {}",
-                                album_content_label(&album.content_type),
-                                album.artists.join(", ")
-                            ),
+                            if album.artists.is_empty() {
+                                album_content_label(&album.content_type).to_string()
+                            } else {
+                                format!(
+                                    "{} · {}",
+                                    album_content_label(&album.content_type),
+                                    album.artists.join(", ")
+                                )
+                            },
                             crate::api::cover_url(&album.cover_uri, "400x400"),
                             cx,
                         )
@@ -9442,7 +9452,7 @@ impl YandexFast {
                     "podcast-shelf-card",
                     "Моя полка".into(),
                     format!(
-                        "{} в коллекции · открыть любимые альбомы и книги",
+                        "{} в коллекции · открыть первую книгу или подкаст",
                         library
                             .albums
                             .iter()
