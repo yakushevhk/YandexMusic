@@ -6267,6 +6267,10 @@ impl YandexFast {
         position: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
+        if self.command_palette_visible || self.onboarding_visible || self.changelog_visible {
+            cx.stop_propagation();
+            return;
+        }
         self.context_menu = Some(ContextMenuState {
             x: position.x.into(),
             y: position.y.into(),
@@ -6352,6 +6356,7 @@ impl YandexFast {
         cx: &mut Context<Self>,
         viewport_width: f32,
         viewport_height: f32,
+        reserve_player_space: bool,
     ) -> Option<Stateful<Div>> {
         let menu = self.context_menu.clone()?;
         let menu_width = 276.0;
@@ -6363,16 +6368,22 @@ impl YandexFast {
             ContextMenuTarget::Playlist(_) | ContextMenuTarget::Account => 4.0,
             ContextMenuTarget::Album(_) | ContextMenuTarget::Artist(_) => 3.0,
         };
-        let menu_height = row_count * 40.0 + 10.0;
+        // Реальная строка выше своего text-sm: вертикальные padding'и, gap и
+        // рамка панели в сумме дают почти 44 px на пункт. Заниженная оценка
+        // позволяла последним пунктам уезжать под нижний плеер у нижних строк.
+        let menu_height = row_count * 44.0 + 14.0;
         let x = menu
             .x
             .clamp(8.0, (viewport_width - menu_width - 8.0).max(8.0));
-        // У нижнего края учитываем и titlebar-смещение absolute overlay, и высоту
-        // bottom player: иначе последние строки menu у account/current-track визуально
-        // прячутся под плеером или обрезаются окном.
-        let y = menu
-            .y
-            .clamp(8.0, (viewport_height - menu_height - 140.0).max(8.0));
+        // У нижнего края учитываем высоту bottom player: иначе последние строки
+        // menu у нижних треков/current-track визуально залезают на плеер. В
+        // полноэкранной Волне плеер скрыт, поэтому там оставляем только безопасный
+        // внешний отступ.
+        let bottom_reserve = if reserve_player_space { 132.0 } else { 24.0 };
+        let y = menu.y.clamp(
+            8.0,
+            (viewport_height - menu_height - bottom_reserve).max(8.0),
+        );
         let mut rows: Vec<AnyElement> = Vec::new();
         macro_rules! menu_row {
             ($id:expr, $label:expr, $handler:expr) => {{
@@ -13344,7 +13355,12 @@ impl Render for YandexFast {
         } else {
             None
         };
-        let context_menu = self.render_context_menu(cx, root_viewport_width, root_viewport_height);
+        let context_menu = self.render_context_menu(
+            cx,
+            root_viewport_width,
+            root_viewport_height,
+            !wave_immersive,
+        );
         div()
             .v_flex()
             .id("yandexfast-root")
