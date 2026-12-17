@@ -52,6 +52,10 @@
 | --- | --- |
 | ![Поиск](docs/screenshots/linux-search.png) | ![Очередь](docs/screenshots/linux-queue.png) |
 
+| Shortcut-badges по удержанию Ctrl/Cmd | Контекстное меню трека |
+| --- | --- |
+| ![Shortcut-badges](docs/screenshots/linux-shortcut-hints.png) | ![Контекстное меню](docs/screenshots/linux-context-menu.png) |
+
 | Настройки |
 | --- |
 | ![Настройки](docs/screenshots/linux-settings.png) |
@@ -142,6 +146,8 @@ YandexFast — независимый проект с открытым исхо�
 | YandexFast `0.5.0`, Волна играет progressive stream, статичная baked-сцена | ~238 МиБ | ~22% одного ядра после прогрева |
 | YandexFast `0.6.1`, Волна играет, `Авто`→Эконом на software rendering | ~357 МиБ | ~26.3% одного ядра |
 | YandexFast `0.6.1`, Волна играет, живой `Баланс` на software rendering (pessimistic llvmpipe upper bound) | ~362 МиБ | ~208.7% одного ядра |
+| YandexFast `0.6.2` release, Волна играет, `Авто`→Эконом на software rendering, большое окно 2200×1856 | ~314 МиБ | ~40.7% одного ядра |
+| YandexFast `0.6.2` release, Волна играет, живой `Баланс` на software rendering, большое окно 2200×1856 | ~326 МиБ | ~336.6% одного ядра |
 | YandexFast `0.4.4`, Волна играет progressive stream, Auto→Эконом | ~324 МиБ | ~8.8% |
 | Старая сцена `0.4.x`, ручной режим «Полные» | ~348 МиБ | до ~392–500% software rendering |
 
