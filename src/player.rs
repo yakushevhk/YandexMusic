@@ -681,10 +681,11 @@ fn open_sink(events: &Sender<PlayerEvent>, device_name: Option<&str>) -> Option<
             Some(sink)
         }
         Err(err) => {
-            let _ = events.send(PlayerEvent::Error(format!(
-                "Аудио-устройство недоступно: {}",
-                err
-            )));
+            let _ = events.send(PlayerEvent::Error(
+                "Аудио-устройство недоступно. Выберите другое устройство в настройках звука."
+                    .into(),
+            ));
+            let _ = err;
             None
         }
     }
