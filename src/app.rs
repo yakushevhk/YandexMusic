@@ -9387,7 +9387,7 @@ impl YandexFast {
                 let total_liked = library.liked_track_ids.len();
                 let loaded_liked = library.liked_tracks.len();
                 content = content.child(div().px_1().child(muted(format!(
-                    "Показано {} из {} · список виртуализирован и догружается у нижнего края",
+                    "Показано {} из {} · остальные подгружаются при прокрутке",
                     fmt_track_count(loaded_liked),
                     fmt_track_count(total_liked)
                 ))));

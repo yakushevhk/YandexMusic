@@ -239,9 +239,66 @@ fn lyrics_sign(track_id: &str) -> (u64, String) {
     )
 }
 
+fn decode_html_entities(text: &str) -> String {
+    if !text.contains('&') {
+        return text.into();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('&') {
+        out.push_str(&rest[..start]);
+        let after_amp = &rest[start + 1..];
+        let Some(end) = after_amp.find(';') else {
+            out.push('&');
+            rest = after_amp;
+            continue;
+        };
+        if end > 32 {
+            out.push('&');
+            rest = after_amp;
+            continue;
+        }
+        let entity = &after_amp[..end];
+        let decoded = match entity.to_ascii_lowercase().as_str() {
+            "amp" => Some('&'),
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "quot" => Some('"'),
+            "apos" => Some('\''),
+            "nbsp" => Some('\u{a0}'),
+            "mdash" => Some('—'),
+            "ndash" => Some('–'),
+            "hellip" => Some('…'),
+            "laquo" => Some('«'),
+            "raquo" => Some('»'),
+            _ => {
+                let numeric = entity
+                    .strip_prefix("#x")
+                    .or_else(|| entity.strip_prefix("#X"))
+                    .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+                    .or_else(|| {
+                        entity
+                            .strip_prefix('#')
+                            .and_then(|decimal| decimal.parse::<u32>().ok())
+                    });
+                numeric.and_then(char::from_u32)
+            }
+        };
+        if let Some(decoded) = decoded {
+            out.push(decoded);
+            rest = &after_amp[end + 1..];
+        } else {
+            out.push('&');
+            rest = after_amp;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 fn val_string(v: &Value) -> String {
     match v {
-        Value::String(s) => s.clone(),
+        Value::String(s) => decode_html_entities(s),
         Value::Number(n) => n.to_string(),
         _ => String::new(),
     }
@@ -1737,6 +1794,15 @@ mod tests {
             }
         }));
         assert!(track.lyrics_available);
+    }
+
+    #[test]
+    fn html_entities_decode_in_playlist_descriptions() {
+        assert_eq!(
+            decode_html_entities("Только новинки, подбор&#8212;ка &amp; важное"),
+            "Только новинки, подбор—ка & важное"
+        );
+        assert_eq!(decode_html_entities("&#x2014; &mdash; &#8230;"), "— — …");
     }
 
     #[test]
