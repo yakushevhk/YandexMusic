@@ -5838,6 +5838,7 @@ impl YandexFast {
     fn queue_track_end(&mut self, track: Track, cx: &mut Context<Self>) {
         self.queue.push(track);
         self.show_notice("Трек добавлен в конец очереди".into());
+        self.prefetch_upcoming_audio(cx);
         cx.notify();
     }
 
@@ -6071,7 +6072,8 @@ impl YandexFast {
             .clamp(8.0, (viewport_height - menu_height - 140.0).max(8.0));
         let mut rows: Vec<AnyElement> = Vec::new();
         macro_rules! menu_row {
-            ($id:expr, $label:expr, $handler:expr) => {
+            ($id:expr, $label:expr, $handler:expr) => {{
+                let handler = $handler;
                 rows.push(
                     div()
                         .id($id)
@@ -6086,10 +6088,13 @@ impl YandexFast {
                         .text_color(FG.opacity(0.88))
                         .hover(|this| this.bg(FG.opacity(0.075)).text_color(FG))
                         .child($label)
-                        .on_click($handler)
+                        .on_click(move |event, window, cx| {
+                            cx.stop_propagation();
+                            handler(event, window, cx);
+                        })
                         .into_any_element(),
                 );
-            };
+            }};
         }
 
         match &menu.target {
