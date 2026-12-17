@@ -30,10 +30,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       # Release tags are separate cache refs and cannot reuse a cache saved by
       # another tag. This main-scoped build keeps the exact release cache keys
-      # warm so tagged universal macOS builds compile only the app crate.
+      # warm so tagged universal macOS builds compile only the app crate. The shared key intentionally matches release.yml exactly.
       - uses: Swatinem/rust-cache@v2
         with:
-          key: macos-${{ matrix.target }}
+          shared-key: macos-${{ matrix.target }}-warm
           add-rust-environment-hash-key: false
       - run: rustup target add ${{ matrix.target }}
       - run: cargo build --release --locked --bin yandexfast --target ${{ matrix.target }}

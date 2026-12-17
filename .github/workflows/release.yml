@@ -76,7 +76,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          key: macos-${{ matrix.target }}
+          shared-key: macos-${{ matrix.target }}-warm
           add-rust-environment-hash-key: false
       - run: rustup target add ${{ matrix.target }}
       - run: cargo build --release --locked --bin yandexfast --target ${{ matrix.target }}
