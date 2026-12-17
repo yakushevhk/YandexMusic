@@ -846,6 +846,15 @@ fn album_content_label(content_type: &str) -> &'static str {
     }
 }
 
+fn album_type_artist_subtitle(album: &crate::api::Album) -> String {
+    let kind = album_content_label(&album.content_type);
+    if album.artists.is_empty() {
+        kind.to_string()
+    } else {
+        format!("{} · {}", kind, album.artists.join(", "))
+    }
+}
+
 fn section_title(title: impl Into<SharedString>) -> Div {
     div()
         .text_xl()
@@ -9298,15 +9307,7 @@ impl YandexFast {
                         self.card(
                             CardAction::Album(album.id.clone()),
                             album.title.clone(),
-                            if album.artists.is_empty() {
-                                album_content_label(&album.content_type).to_string()
-                            } else {
-                                format!(
-                                    "{} · {}",
-                                    album_content_label(&album.content_type),
-                                    album.artists.join(", ")
-                                )
-                            },
+                            album_type_artist_subtitle(album),
                             crate::api::cover_url(&album.cover_uri, "400x400"),
                             cx,
                         )
@@ -9316,11 +9317,12 @@ impl YandexFast {
                 let cards: Vec<AnyElement> = library
                     .podcasts
                     .iter()
+                    .filter(|album| !shelf_albums.iter().any(|saved| saved.id == album.id))
                     .map(|album| {
                         self.card(
                             CardAction::Album(album.id.clone()),
                             album.title.clone(),
-                            format!("Подкаст · {}", album.artists.join(", ")),
+                            album_type_artist_subtitle(album),
                             crate::api::cover_url(&album.cover_uri, "400x400"),
                             cx,
                         )
