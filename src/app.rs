@@ -31,6 +31,15 @@ use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+#[derive(Clone)]
+struct WaveSeekDrag;
+
+impl Render for WaveSeekDrag {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Empty
+    }
+}
+
 const YELLOW: gpui_kit::Hsla = gpui_kit::Hsla {
     h: 0.145,
     s: 1.0,
@@ -1038,11 +1047,11 @@ fn wave_karaoke_block(
     max_width: f32,
 ) -> Div {
     let current_size = if short_layout {
-        21.0
+        16.0
     } else if compact_width {
-        24.0
+        19.0
     } else {
-        (max_width / 22.0).clamp(28.0, 34.0)
+        (max_width / 27.0).clamp(22.0, 27.0)
     };
     let WaveLyricWindow {
         before,
@@ -1050,7 +1059,7 @@ fn wave_karaoke_block(
         after,
         line_progress,
     } = window;
-    let side_size = if short_layout { 12.0 } else { 13.0 };
+    let side_size = if short_layout { 10.5 } else { 11.5 };
     let side_line = |text: String, opacity: f32| {
         div()
             .w_full()
@@ -1070,10 +1079,9 @@ fn wave_karaoke_block(
         .px_4()
         .py_2()
         .rounded_3xl()
-        .bg(BLACK.opacity(0.22))
+        .bg(BLACK.opacity(0.16))
         .border_1()
-        .border_color(FG.opacity(0.075))
-        .shadow_lg()
+        .border_color(FG.opacity(0.045))
         .children(
             before
                 .iter()
@@ -1133,6 +1141,40 @@ fn wave_karaoke_block(
                 .enumerate()
                 .map(|(index, line)| side_line(line.clone(), 0.58 - index as f32 * 0.13)),
         )
+}
+
+fn wave_circle_control(icon: IconName, diameter: f32, emphasized: bool) -> Div {
+    div()
+        .w(px(diameter))
+        .h(px(diameter))
+        .rounded_full()
+        .cursor_pointer()
+        .bg(if emphasized {
+            YELLOW.opacity(0.16)
+        } else {
+            BLACK.opacity(0.24)
+        })
+        .border_1()
+        .border_color(if emphasized {
+            YELLOW.opacity(0.34)
+        } else {
+            FG.opacity(0.08)
+        })
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(Icon::new(icon).small().text_color(if emphasized {
+            YELLOW
+        } else {
+            FG.opacity(0.78)
+        }))
+        .hover(|this| {
+            this.bg(if emphasized {
+                YELLOW.opacity(0.22)
+            } else {
+                FG.opacity(0.1)
+            })
+        })
 }
 
 fn inline_shortcut_badge(label: &str) -> Div {
@@ -1430,11 +1472,19 @@ fn wave_scene_colors(
         [
             shift_hue(accent, 0.56),
             shift_hue(accent, 0.72),
-            shift_hue(accent, 0.86),
-            shift_hue(accent, 0.04),
-            shift_hue(accent, -0.055),
             accent,
+            shift_hue(accent, 0.86),
+            shift_hue(accent, -0.055),
+            shift_hue(accent, 0.04),
         ]
+        .map(|mut color| {
+            // Средняя обложка часто даёт грязно-коричневый/серый тон. Для Волны он
+            // должен быть только отправной точкой: сцена остаётся переливающейся,
+            // а не превращается в тёмно-болотный фильтр над всем экраном.
+            color.s = color.s.max(0.78);
+            color.l = color.l.clamp(0.46, 0.58);
+            color
+        })
     } else {
         fallback
     }
@@ -1577,6 +1627,12 @@ fn analyze_cover_palette(path: &Path) -> Option<gpui_kit::Hsla> {
         return None;
     };
     let mut color = rgb_to_hsla(sum[0] / weight, sum[1] / weight, sum[2] / weight, 1.0);
+    // Почти monochrome обложка не должна превращать всю Волну в грязно-коричневую
+    // сцену только потому, что hue у серого формально близок к красному. Для неё
+    // лучше работает нейтральный переливающийся fallback.
+    if color.s < 0.16 {
+        return None;
+    }
     // Обложка задаёт характер, но фон всё равно должен оставаться сценой, а не
     // превращаться в кислотный постер. Поэтому насыщенность и яркость ограничены.
     color.s = color.s.clamp(0.48, 0.9);
@@ -1678,7 +1734,7 @@ fn wave_particles(
         .unwrap_or(yellow);
     let scene_colors = wave_scene_colors(
         accent,
-        [blue, purple, magenta, coral, amber, yellow],
+        [blue, purple, yellow, magenta, coral, amber],
         palette.is_some() || seed_accent.is_some(),
     );
 
@@ -1691,7 +1747,7 @@ fn wave_particles(
         .and_then(|stem| stem.to_str())
         .unwrap_or("wave-scene")
         .to_string();
-    let scene_opacity = (if active { 1.0 } else { 0.82 } * intensity).clamp(0.16, 1.0);
+    let scene_opacity = (if active { 0.76 } else { 0.62 } * intensity).clamp(0.14, 0.9);
     // При смене обложки/станции baked scene плавно проявляется за 600 мс.
     // Старая текстура не перерисовывается каждый кадр: анимация меняет только opacity
     // уже готового bitmap, поэтому плавность почти бесплатна для GPU/CPU.
@@ -1741,7 +1797,7 @@ fn wave_particles(
     children.push(scene.into_any_element());
 
     // Видимое движение делается не перерисовкой огромного фона, а композитингом
-    // трёх уже растрированных мягких SVG-слоёв. Они меняют только transform/alpha,
+    // двух уже растрированных мягких SVG-слоёв. Они меняют только transform/alpha,
     // поэтому на GPU дают живой переливающийся фон почти бесплатно, а на software
     // rendering Auto остаётся Eco и не включает эту непрерывную анимацию.
     let motion_enabled = matches!(quality, AnimationQuality::Full | AnimationQuality::Balanced);
@@ -1752,14 +1808,13 @@ fn wave_particles(
             4.0
         };
         let layer_alpha =
-            (if active { 0.24 + energy * 0.06 } else { 0.16 } * intensity).clamp(0.1, 0.32);
+            (if active { 0.15 + energy * 0.04 } else { 0.11 } * intensity).clamp(0.07, 0.22);
         let aurora_scale = 1.72;
         let accent_warm = shift_hue(accent, -0.075);
         let accent_cool = shift_hue(accent, 0.085);
         let layers = [
-            (accent, 0.03, 0.05, 0.2, 0.22, 17_800, 34.0, 26.0),
-            (accent_warm, 0.38, 0.24, 0.17, 0.24, 21_400, -38.0, 30.0),
-            (accent_cool, 0.64, 0.06, 0.15, 0.22, 15_600, 28.0, -34.0),
+            (accent_warm, 0.08, 0.1, 0.48, 0.4, 19_400, 34.0, 26.0),
+            (accent_cool, 0.46, 0.02, 0.44, 0.38, 15_600, 28.0, -34.0),
         ];
         for (index, (color, x, y, width_factor, height_factor, period, dx, dy)) in
             layers.into_iter().enumerate()
@@ -3012,7 +3067,7 @@ impl YandexFast {
             self.show_notice(format!("«{}» откреплён", playlist.title));
         } else {
             self.pinned_playlists.push(key);
-            self.show_notice(format!("«{}» закреплён в sidebar", playlist.title));
+            self.show_notice(format!("«{}» закреплён в боковой панели", playlist.title));
         }
         self.persist_settings();
         cx.notify();
@@ -6638,9 +6693,9 @@ impl YandexFast {
     fn toggle_wave_focus_mode(&mut self, cx: &mut Context<Self>) {
         self.wave_focus_mode = !self.wave_focus_mode;
         self.show_notice(if self.wave_focus_mode {
-            "Focus mode: sidebar скрыт".into()
+            "Фокус-режим: панель скрыта".into()
         } else {
-            "Focus mode выключен".into()
+            "Фокус-режим выключен".into()
         });
         cx.notify();
     }
@@ -9830,169 +9885,6 @@ impl YandexFast {
             })
     }
 
-    fn play_wave_selection(&mut self, tracks: Vec<Track>, index: usize, cx: &mut Context<Self>) {
-        if tracks.is_empty() {
-            return;
-        }
-        self.queue = tracks;
-        self.queue_index = Some(index.min(self.queue.len().saturating_sub(1)));
-        self.queue_is_wave = true;
-        self.play_current(cx);
-    }
-
-    fn wave_compact_upcoming(
-        &self,
-        track: Track,
-        tracks: Vec<Track>,
-        index: usize,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        div()
-            .id(format!("wave-compact-upcoming-{}-{}", track.id, index))
-            .h_flex()
-            .items_center()
-            .gap_2()
-            .px_2()
-            .py_2()
-            .rounded_xl()
-            .cursor_pointer()
-            .bg(FG.opacity(0.055))
-            .border_1()
-            .border_color(FG.opacity(0.06))
-            .child(cover(track.cover_url("100x100"), 34.0, false))
-            .child(
-                div()
-                    .v_flex()
-                    .w(px(92.))
-                    .min_w_0()
-                    .child(
-                        div()
-                            .truncate()
-                            .text_xs()
-                            .font_medium()
-                            .text_color(FG.opacity(0.88))
-                            .child(track.title.clone()),
-                    )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(px(10.))
-                            .text_color(FG.opacity(0.48))
-                            .child(track.artist_line()),
-                    ),
-            )
-            .hover(|this| this.bg(FG.opacity(0.09)).border_color(YELLOW.opacity(0.18)))
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener({
-                    let track = track.clone();
-                    let tracks = tracks.clone();
-                    move |this, event: &MouseDownEvent, _, cx| {
-                        this.open_context_menu(
-                            ContextMenuTarget::Track {
-                                track: track.clone(),
-                                tracks: TrackRowQueue::Snapshot(Arc::new(tracks.clone())),
-                                index,
-                                wave: true,
-                            },
-                            event.position,
-                            cx,
-                        );
-                    }
-                }),
-            )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.play_wave_selection(tracks.clone(), index, cx)
-            }))
-    }
-
-    fn wave_upcoming_row(
-        &self,
-        track: Track,
-        tracks: Vec<Track>,
-        index: usize,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        let duration = fmt_duration(track.duration_ms);
-        div()
-            .id(format!("wave-upcoming-{}-{}", track.id, index))
-            .h_flex()
-            .w_full()
-            .items_center()
-            .gap_2()
-            .px_2()
-            .py_1()
-            .rounded_xl()
-            .cursor_pointer()
-            .bg(FG.opacity(0.018))
-            .border_1()
-            .border_color(FG.opacity(0.025))
-            .child(
-                div()
-                    .w(px(20.))
-                    .flex_shrink_0()
-                    .text_xs()
-                    .font_semibold()
-                    .text_color(YELLOW.opacity(0.72))
-                    .child(format!("{:02}", index + 1)),
-            )
-            .child(cover(track.cover_url("100x100"), 40.0, false))
-            .child(
-                div()
-                    .v_flex()
-                    .min_w_0()
-                    .flex_1()
-                    .child(
-                        div()
-                            .truncate()
-                            .text_sm()
-                            .font_medium()
-                            .text_color(FG.opacity(0.92))
-                            .child(track.title.clone()),
-                    )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_xs()
-                            .text_color(FG.opacity(0.54))
-                            .child(track.artist_line()),
-                    ),
-            )
-            .child(
-                div()
-                    .flex_shrink_0()
-                    .text_xs()
-                    .text_color(FG.opacity(0.42))
-                    .child(duration),
-            )
-            .hover(|this| {
-                this.bg(FG.opacity(0.075))
-                    .border_color(YELLOW.opacity(0.18))
-            })
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener({
-                    let track = track.clone();
-                    let tracks = tracks.clone();
-                    move |this, event: &MouseDownEvent, _, cx| {
-                        this.open_context_menu(
-                            ContextMenuTarget::Track {
-                                track: track.clone(),
-                                tracks: TrackRowQueue::Snapshot(Arc::new(tracks.clone())),
-                                index,
-                                wave: true,
-                            },
-                            event.position,
-                            cx,
-                        );
-                    }
-                }),
-            )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.play_wave_selection(tracks.clone(), index, cx)
-            }))
-    }
-
     #[allow(clippy::too_many_arguments)]
     fn wave_mood_button(
         &self,
@@ -10006,13 +9898,6 @@ impl YandexFast {
     ) -> Stateful<Div> {
         let selected = self.wave_seed.as_deref() == Some(seed);
         let compact_rail = rail_width < 248.0;
-        let hint = match seed {
-            "mood:energetic" => "плотнее и быстрее",
-            "mood:calm" => "мягче и шире",
-            "mood:happy" => "светлее и теплее",
-            "genre:electronic" => "синтезаторы и клуб",
-            _ => "другой характер",
-        };
         div()
             .id(id)
             .h_flex()
@@ -10020,34 +9905,26 @@ impl YandexFast {
             .items_center()
             .gap_2()
             .px_2()
-            .py_1()
-            .rounded_xl()
+            .py_2()
+            .rounded_2xl()
             .cursor_pointer()
             .bg(if selected {
-                linear_gradient(
-                    120.,
-                    linear_color_stop(color_a.opacity(0.24), 0.),
-                    linear_color_stop(PANEL.opacity(0.66), 0.62),
-                )
+                FG.opacity(0.1)
             } else {
-                linear_gradient(
-                    120.,
-                    linear_color_stop(FG.opacity(0.065), 0.),
-                    linear_color_stop(BLACK.opacity(0.12), 1.),
-                )
+                BLACK.opacity(0.0)
             })
             .border_1()
             .border_color(if selected {
-                color_a.opacity(0.58)
+                color_a.opacity(0.42)
             } else {
-                FG.opacity(0.075)
+                FG.opacity(0.0)
             })
             .child(
                 div()
                     .relative()
-                    .w(px(if compact_rail { 28.0 } else { 34.0 }))
-                    .h(px(if compact_rail { 28.0 } else { 34.0 }))
-                    .rounded_lg()
+                    .w(px(if compact_rail { 36.0 } else { 44.0 }))
+                    .h(px(if compact_rail { 36.0 } else { 44.0 }))
+                    .rounded_xl()
                     .overflow_hidden()
                     .flex_shrink_0()
                     .bg(linear_gradient(
@@ -10094,31 +9971,14 @@ impl YandexFast {
                     ),
             )
             .child(
-                div()
-                    .v_flex()
-                    .min_w_0()
-                    .flex_1()
-                    .child(
-                        div()
-                            .truncate()
-                            .text_xs()
-                            .font_semibold()
-                            .text_color(if selected { FG } else { FG.opacity(0.82) })
-                            .child(label),
-                    )
-                    .when(!compact_rail, |this| {
-                        this.child(
-                            div()
-                                .truncate()
-                                .text_size(px(10.))
-                                .text_color(if selected {
-                                    FG.opacity(0.58)
-                                } else {
-                                    FG.opacity(0.42)
-                                })
-                                .child(hint),
-                        )
-                    }),
+                div().v_flex().min_w_0().flex_1().child(
+                    div()
+                        .truncate()
+                        .text_sm()
+                        .font_semibold()
+                        .text_color(if selected { FG } else { FG.opacity(0.82) })
+                        .child(label),
+                ),
             )
             .when(selected, |this| {
                 this.child(
@@ -10131,13 +9991,7 @@ impl YandexFast {
                         .shadow_lg(),
                 )
             })
-            .hover(|this| {
-                this.bg(linear_gradient(
-                    120.,
-                    linear_color_stop(color_a.opacity(0.17), 0.),
-                    linear_color_stop(FG.opacity(0.075), 1.),
-                ))
-            })
+            .hover(|this| this.bg(FG.opacity(0.065)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.load_wave_with_seed(Some(seed.to_string()), true, cx)
             }))
@@ -10339,17 +10193,12 @@ impl YandexFast {
     }
 
     fn render_wave(&mut self, cx: &mut Context<Self>, viewport: Size<Pixels>) -> Div {
-        let tracks = self.wave_tracks.clone();
         let wave_active = self.queue_is_wave && self.current_track.is_some();
         let current = if self.queue_is_wave {
             self.current_track.clone()
         } else {
             None
         };
-        let queued_ahead = self
-            .queue_index
-            .map(|index| self.queue.len().saturating_sub(index + 1))
-            .unwrap_or(0);
         let current_liked = current
             .as_ref()
             .map(|track| self.liked_ids.contains(&track.id))
@@ -10386,86 +10235,27 @@ impl YandexFast {
             // между двумя фиксированными размерами при изменении окна.
             (content_width * 0.235).clamp(218.0, 292.0)
         };
-        let base_title_size: f32 = if short_layout {
-            46.0
-        } else if compact_width {
-            56.0
-        } else {
-            72.0
-        } - if karaoke_visible {
-            if short_layout {
-                6.0
-            } else {
-                10.0
-            }
-        } else {
-            0.0
-        };
-        let artist_len = current
-            .as_ref()
-            .map(|track| track.artist_line().chars().count())
-            .unwrap_or(0) as f32;
         let central_width = (content_width - rail_width - 64.0).max(280.0);
-        let two_line_title_size = if artist_len > 1.0 {
-            ((central_width * 1.72) / (artist_len * 0.62)).clamp(30.0, 68.0)
-        } else {
-            base_title_size
-        };
-        let title_size = base_title_size.min(two_line_title_size);
-        let cover_size: f32 = (if short_layout {
-            128.0_f32
+        let wave_title_size = if short_layout {
+            44.0
         } else if compact_width {
-            168.0
+            60.0
         } else {
-            204.0
-        } - if karaoke_visible { 24.0 } else { 0.0 })
+            82.0
+        } - if karaoke_visible { 10.0 } else { 0.0 };
+        let cover_size: f32 = (if short_layout {
+            126.0_f32
+        } else if compact_width {
+            170.0
+        } else {
+            210.0
+        } - if karaoke_visible { 22.0 } else { 0.0 })
         .max(104.0_f32);
+        let transport_width = (central_width - 20.0).clamp(340.0, 820.0);
+        let capsule_width = (transport_width - 120.0).max(230.0);
+        let wave_heading = self.tr("Моя Волна", "My Vibe");
         let vertical_gap = if short_layout { 8.0 } else { 16.0 };
         let vertical_padding = if short_layout { 10.0 } else { 22.0 };
-        let mut upcoming_rows: Vec<AnyElement> = Vec::new();
-        if wave_active {
-            let queue = self.queue.clone();
-            let start = self.queue_index.map(|index| index + 1).unwrap_or(0);
-            for (offset, track) in queue.iter().skip(start).take(5).cloned().enumerate() {
-                upcoming_rows.push(
-                    self.wave_upcoming_row(track, queue.clone(), start + offset, cx)
-                        .into_any_element(),
-                );
-            }
-        } else {
-            for (index, track) in tracks.iter().take(5).cloned().enumerate() {
-                upcoming_rows.push(
-                    self.wave_upcoming_row(track, tracks.clone(), index, cx)
-                        .into_any_element(),
-                );
-            }
-        }
-
-        let mut compact_upcoming_rows: Vec<AnyElement> = Vec::new();
-        if rail_width == 0.0
-            && !self.wave_focus_mode
-            && viewport_height >= 660.0
-            && (!karaoke_visible || viewport_height >= 780.0)
-        {
-            if wave_active {
-                let queue = self.queue.clone();
-                let start = self.queue_index.map(|index| index + 1).unwrap_or(0);
-                for (offset, track) in queue.iter().skip(start).take(2).cloned().enumerate() {
-                    compact_upcoming_rows.push(
-                        self.wave_compact_upcoming(track, queue.clone(), start + offset, cx)
-                            .into_any_element(),
-                    );
-                }
-            } else {
-                for (index, track) in tracks.iter().take(2).cloned().enumerate() {
-                    compact_upcoming_rows.push(
-                        self.wave_compact_upcoming(track, tracks.clone(), index, cx)
-                            .into_any_element(),
-                    );
-                }
-            }
-        }
-
         let mood_rows: Vec<AnyElement> = if rail_width > 0.0 {
             [
                 (
@@ -10677,19 +10467,6 @@ impl YandexFast {
                                         .child("Настроение Волны"),
                                 )
                                 .children(mood_rows)
-                                .when(!upcoming_rows.is_empty(), |this| {
-                                    this.child(
-                                        div()
-                                            .px_2()
-                                            .pt_2()
-                                            .pb_2()
-                                            .text_xs()
-                                            .font_semibold()
-                                            .text_color(FG.opacity(0.72))
-                                            .child("Дальше в Волне"),
-                                    )
-                                })
-                                .children(upcoming_rows)
                                 .child(div().flex_1()),
                         )
                     })
@@ -10703,13 +10480,6 @@ impl YandexFast {
                             .justify_center()
                             .gap(px(vertical_gap))
                             .p(px(vertical_padding))
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .font_bold()
-                                    .text_color(YELLOW)
-                                    .child("MY VIBE"),
-                            )
                             .when(rail_width == 0.0, |this| {
                                 this.child(
                                     div()
@@ -10719,17 +10489,6 @@ impl YandexFast {
                                         .gap_1()
                                         .flex_wrap()
                                         .children(compact_mood_rows),
-                                )
-                            })
-                            .when(!compact_upcoming_rows.is_empty(), |this| {
-                                this.child(
-                                    div()
-                                        .h_flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .gap_2()
-                                        .flex_wrap()
-                                        .children(compact_upcoming_rows),
                                 )
                             })
                             .when_some(lyric_window.clone(), |this, window| {
@@ -10748,316 +10507,314 @@ impl YandexFast {
                             })
                             .when_some(current.clone(), |this, track| {
                                 let context_track = track.clone();
+                                let progress_label = if self.audio_loading {
+                                    format!("Загружаю {} — {}", track.artist_line(), track.title)
+                                } else {
+                                    format!("{} — {}", track.artist_line(), track.title)
+                                };
                                 this.child(
                                     div()
-                                        .id("wave-current-title")
-                                        .w_full()
-                                        .max_w(px(900.))
-                                        .on_mouse_down(
-                                            MouseButton::Right,
-                                            cx.listener({
-                                                let track = context_track.clone();
-                                                move |this, event: &MouseDownEvent, _, cx| {
-                                                    this.open_current_track_context_menu(
-                                                        track.clone(),
-                                                        event.position,
-                                                        cx,
-                                                    );
-                                                }
-                                            }),
-                                        )
-                                        .text_center()
-                                        .font_bold()
-                                        .text_size(px(title_size))
-                                        .line_height(px(title_size + 2.0))
-                                        .whitespace_normal()
-                                        .line_clamp(2)
-                                        .text_color(FG)
-                                        .child(track.artist_line().to_uppercase()),
-                                )
-                                .child(
-                                    div()
-                                        .id("wave-current-cover")
-                                        .p_4()
-                                        .rounded_full()
-                                        .bg(self.cover_palette.unwrap_or(YELLOW).opacity(0.13))
-                                        .shadow_lg()
-                                        .on_mouse_down(
-                                            MouseButton::Right,
-                                            cx.listener({
-                                                let track = context_track.clone();
-                                                move |this, event: &MouseDownEvent, _, cx| {
-                                                    this.open_current_track_context_menu(
-                                                        track.clone(),
-                                                        event.position,
-                                                        cx,
-                                                    );
-                                                }
-                                            }),
-                                        )
-                                        .child(cover(track.cover_url("400x400"), cover_size, false)),
-                                )
-                                .child(
-                                    div()
+                                        .id("wave-current-stage")
+                                        .v_flex()
                                         .relative()
                                         .w_full()
-                                        .max_w(px(620.))
-                                        .h(px(42.))
-                                        .flex_shrink_0()
-                                        .overflow_hidden()
-                                        .rounded_full()
-                                        .bg(BLACK.opacity(0.24))
-                                        .border_1()
-                                        .border_color(FG.opacity(0.09))
+                                        .max_w(px(920.))
+                                        .items_center()
+                                        .gap(px(if short_layout { 8.0 } else { 12.0 }))
                                         .child(
                                             div()
                                                 .absolute()
-                                                .left(px(44.))
-                                                .right(px(44.))
                                                 .top_0()
-                                                .bottom_0()
-                                                .child(
-                                                    div()
-                                                        .absolute()
-                                                        .left_0()
-                                                        .right_0()
-                                                        .top(px(19.))
-                                                        .h(px(4.))
-                                                        .rounded_full()
-                                                        .bg(FG.opacity(0.11)),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .absolute()
-                                                        .left_0()
-                                                        .top(px(19.))
-                                                        .h(px(4.))
-                                                        .rounded_full()
-                                                        .w(relative(buffer_progress))
-                                                        .bg(FG.opacity(0.2)),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .absolute()
-                                                        .left_0()
-                                                        .top(px(19.))
-                                                        .h(px(4.))
-                                                        .rounded_full()
-                                                        .w(relative(track_progress as f32))
-                                                        .bg(YELLOW.opacity(0.9)),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .absolute()
-                                                        .left(relative(track_progress as f32))
-                                                        .ml(-px(4.))
-                                                        .top(px(17.))
-                                                        .w(px(8.))
-                                                        .h(px(8.))
-                                                        .rounded_full()
-                                                        .bg(YELLOW)
-                                                        .shadow_lg(),
-                                                ),
-                                        )
-                                        .child(
-                                            div()
-                                                .absolute()
-                                                .left(px(44.))
-                                                .right(px(44.))
-                                                .top_0()
-                                                .bottom_0()
-                                                .opacity(0.0)
-                                                .child(
-                                                    Slider::new(&self.seek_slider)
-                                                        .tab_stop(false)
-                                                        .accessibility_label("Перемотка трека"),
-                                                ),
-                                        )
-                                        .child(
-                                            div()
+                                                .right_0()
                                                 .h_flex()
-                                                .relative()
-                                                .w_full()
-                                                .h_full()
-                                                .items_center()
                                                 .gap_2()
-                                                .px_3()
                                                 .child(
-                                                    Button::new("wave-inline-queue")
-                                                        .ghost()
-                                                        .xsmall()
-                                                        .icon(IconName::ListMusic)
-                                                        .accessibility_label("Открыть очередь")
+                                                    wave_circle_control(IconName::ListMusic, 34.0, false)
+                                                        .id("wave-utility-queue")
                                                         .on_click(cx.listener(|this, _, _, cx| {
                                                             this.open_main_page(Page::Queue, cx);
                                                         })),
                                                 )
                                                 .child(
-                                                    div()
-                                                        .flex_1()
-                                                        .min_w_0()
-                                                        .text_center()
-                                                        .truncate()
-                                                        .text_sm()
-                                                        .font_medium()
-                                                        .text_color(FG)
-                                                        .child(format!(
-                                                            "{} — {}",
-                                                            track.artist_line(),
-                                                            track.title
-                                                        )),
+                                                    wave_circle_control(IconName::AudioWaveform, 34.0, false)
+                                                        .id("wave-utility-refresh")
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            let seed = this.wave_seed.clone();
+                                                            this.load_wave_with_seed(seed, true, cx)
+                                                        })),
                                                 )
                                                 .child(
-                                                    Button::new("wave-inline-like")
-                                                        .ghost()
-                                                        .xsmall()
-                                                        .icon(Icon::new(IconName::Heart).text_color(
-                                                            if current_liked {
-                                                                YELLOW
-                                                            } else {
-                                                                FG.opacity(0.66)
+                                                    wave_circle_control(
+                                                        if self.wave_focus_mode { IconName::Minimize } else { IconName::Maximize },
+                                                        34.0,
+                                                        self.wave_focus_mode,
+                                                    )
+                                                    .id("wave-utility-focus")
+                                                    .on_click(cx.listener(|this, _, _, cx| {
+                                                        this.toggle_wave_focus_mode(cx)
+                                                    })),
+                                                ),
+                                        )
+                                        .child(
+                                            div()
+                                                .pt(px(if short_layout { 24.0 } else { 32.0 }))
+                                                .text_center()
+                                                .font_bold()
+                                                .text_size(px(wave_title_size))
+                                                .line_height(px(wave_title_size))
+                                                .text_color(FG)
+                                                .child(wave_heading),
+                                        )
+                                        .child(
+                                            div()
+                                                .id("wave-current-cover")
+                                                .relative()
+                                                .p(px(7.))
+                                                .rounded(px(28.))
+                                                .bg(BLACK.opacity(0.32))
+                                                .border_1()
+                                                .border_color(FG.opacity(0.1))
+                                                .shadow_lg()
+                                                .on_mouse_down(
+                                                    MouseButton::Right,
+                                                    cx.listener({
+                                                        let track = context_track.clone();
+                                                        move |this, event: &MouseDownEvent, _, cx| {
+                                                            this.open_current_track_context_menu(
+                                                                track.clone(),
+                                                                event.position,
+                                                                cx,
+                                                            );
+                                                        }
+                                                    }),
+                                                )
+                                                .child(cover(track.cover_url("400x400"), cover_size, false))
+                                                .child(
+                                                    div()
+                                                        .absolute()
+                                                        .bottom(px(-11.))
+                                                        .left(relative(0.5))
+                                                        .ml(-px(50.))
+                                                        .w(px(100.))
+                                                        .h(px(26.))
+                                                        .rounded_full()
+                                                        .bg(BLACK.opacity(0.72))
+                                                        .border_1()
+                                                        .border_color(FG.opacity(0.08))
+                                                        .flex()
+                                                        .items_center()
+                                                        .justify_center()
+                                                        .text_size(px(12.5))
+                                                        .font_semibold()
+                                                        .text_color(FG.opacity(0.88))
+                                                        .child(format!(
+                                                            "{} / {}",
+                                                            fmt_secs(self.position),
+                                                            fmt_secs(self.duration)
+                                                        )),
+                                                ),
+                                        )
+                                        .child(
+                                            div()
+                                                .h_flex()
+                                                .w(px(transport_width))
+                                                .items_center()
+                                                .justify_center()
+                                                .gap_2()
+                                                .child(
+                                                    wave_circle_control(IconName::ThumbsDown, 46.0, false)
+                                                        .id("wave-dislike-current")
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.dislike_current(cx)
+                                                        })),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .id("wave-progress-capsule")
+                                                        .relative()
+                                                        .w(px(capsule_width))
+                                                        .h(px(if short_layout { 50.0 } else { 64.0 }))
+                                                        .flex_shrink_0()
+                                                        .overflow_hidden()
+                                                        .rounded_full()
+                                                        .cursor_pointer()
+                                                        .bg(BLACK.opacity(0.34))
+                                                        .border_1()
+                                                        .border_color(FG.opacity(0.08))
+                                                        .shadow_lg()
+                                                        .on_mouse_down(
+                                                            MouseButton::Left,
+                                                            cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                                                                let bounds = this.seek_slider.read(cx).bounds();
+                                                                let width = f32::from(bounds.size.width);
+                                                                if width <= 1.0 || this.duration <= 0.0 {
+                                                                    return;
+                                                                }
+                                                                let x = f32::from(event.position.x);
+                                                                let left = f32::from(bounds.left());
+                                                                let fraction = ((x - left) / width).clamp(0.0, 1.0);
+                                                                let target = fraction as f64 * this.duration;
+                                                                this.seek_slider.update(cx, |state, cx| {
+                                                                    state.set_value(fraction * 1000.0, window, cx);
+                                                                });
+                                                                this.position = target;
+                                                                this.player.seek(target);
+                                                                this.seek_dragging = false;
+                                                                cx.notify();
+                                                            }),
+                                                        )
+                                                        .on_drag(WaveSeekDrag, |drag, _, _, cx| {
+                                                            cx.new(|_| drag.clone())
+                                                        })
+                                                        .on_drag_move(cx.listener(
+                                                            |this, event: &DragMoveEvent<WaveSeekDrag>, window, cx| {
+                                                                let bounds = this.seek_slider.read(cx).bounds();
+                                                                let width = f32::from(bounds.size.width);
+                                                                if width <= 1.0 || this.duration <= 0.0 {
+                                                                    return;
+                                                                }
+                                                                let x = f32::from(event.event.position.x);
+                                                                let left = f32::from(bounds.left());
+                                                                let fraction = ((x - left) / width).clamp(0.0, 1.0);
+                                                                this.seek_dragging = true;
+                                                                this.position = fraction as f64 * this.duration;
+                                                                this.seek_slider.update(cx, |state, cx| {
+                                                                    state.set_value(fraction * 1000.0, window, cx);
+                                                                });
+                                                                cx.notify();
                                                             },
                                                         ))
-                                                        .accessibility_label("Лайк текущего трека")
-                                    .disabled(self.current_track.is_none())
+                                                        .on_mouse_up(
+                                                            MouseButton::Left,
+                                                            cx.listener(|this, event: &MouseUpEvent, _, cx| {
+                                                                if !this.seek_dragging {
+                                                                    return;
+                                                                }
+                                                                let bounds = this.seek_slider.read(cx).bounds();
+                                                                let width = f32::from(bounds.size.width);
+                                                                if width > 1.0 && this.duration > 0.0 {
+                                                                    let x = f32::from(event.position.x);
+                                                                    let left = f32::from(bounds.left());
+                                                                    let fraction = ((x - left) / width).clamp(0.0, 1.0);
+                                                                    this.position = fraction as f64 * this.duration;
+                                                                    this.player.seek(this.position);
+                                                                }
+                                                                this.seek_dragging = false;
+                                                                cx.notify();
+                                                            }),
+                                                        )
+                                                        .on_mouse_up_out(
+                                                            MouseButton::Left,
+                                                            cx.listener(|this, _, _, cx| {
+                                                                if this.seek_dragging {
+                                                                    this.player.seek(this.position);
+                                                                    this.seek_dragging = false;
+                                                                    cx.notify();
+                                                                }
+                                                            }),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .absolute()
+                                                                .left_0()
+                                                                .top_0()
+                                                                .bottom_0()
+                                                                .w(relative(buffer_progress))
+                                                                .bg(FG.opacity(0.065)),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .absolute()
+                                                                .left_0()
+                                                                .top_0()
+                                                                .bottom_0()
+                                                                .w(relative(track_progress as f32))
+                                                                .bg(FG.opacity(0.21)),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .absolute()
+                                                                .inset_0()
+                                                                .flex()
+                                                                .items_center()
+                                                                .justify_center()
+                                                                .px_5()
+                                                                .child(
+                                                                    div()
+                                                                        .truncate()
+                                                                        .text_center()
+                                                                        .text_size(px(if compact_width { 16.5 } else { 19.0 }))
+                                                                        .font_semibold()
+                                                                        .text_color(FG.opacity(0.92))
+                                                                        .child(progress_label),
+                                                                ),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .absolute()
+                                                                .inset_0()
+                                                                .opacity(0.01)
+                                                                .child(
+                                                                    Slider::new(&self.seek_slider)
+                                                                        .tab_stop(false)
+                                                                        .accessibility_label("Перемотка трека"),
+                                                                ),
+                                                        ),
+                                                )
+                                                .child(
+                                                    wave_circle_control(IconName::Heart, 46.0, current_liked)
+                                                        .id("wave-like-current")
                                                         .on_click(cx.listener(|this, _, _, cx| {
                                                             this.toggle_like_current(cx)
                                                         })),
                                                 ),
-                                        ),
-                                )
-                                .child(
-                                    div()
-                                        .h_flex()
-                                        .items_center()
-                                        .gap_3()
-                                        .child(
-                                            div()
-                                                .id("wave-prev-main")
-                                                .w(px(52.))
-                                                .h(px(52.))
-                                                .rounded_full()
-                                                .cursor_pointer()
-                                                .bg(FG.opacity(0.1))
-                                                .border_1()
-                                                .border_color(FG.opacity(0.1))
-                                                .flex()
-                                                .items_center()
-                                                .justify_center()
-                                                .child(
-                                                    Icon::new(IconName::SkipBack)
-                                                        .size_6()
-                                                        .text_color(FG.opacity(0.82)),
-                                                )
-                                                .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.previous_track(cx)
-                                                })),
                                         )
                                         .child(
                                             div()
-                                                .id("wave-play-main")
-                                                .w(px(64.))
-                                                .h(px(64.))
-                                                .rounded_full()
-                                                .cursor_pointer()
-                                                .bg(YELLOW)
-                                                .flex()
+                                                .h_flex()
                                                 .items_center()
                                                 .justify_center()
+                                                .gap_4()
                                                 .child(
-                                                    Icon::new(if self.paused {
-                                                        IconName::Play
-                                                    } else {
-                                                        IconName::Pause
-                                                    })
-                                                    .size_8()
-                                                    .text_color(BLACK),
+                                                    wave_circle_control(IconName::SkipBack, 44.0, false)
+                                                        .id("wave-prev-main")
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.previous_track(cx)
+                                                        })),
                                                 )
-                                                .on_click(cx.listener(|this, _, _, _| {
-                                                    this.toggle_play()
-                                                })),
-                                        )
-                                        .child(
-                                            div()
-                                                .id("wave-next-main")
-                                                .w(px(52.))
-                                                .h(px(52.))
-                                                .rounded_full()
-                                                .cursor_pointer()
-                                                .bg(FG.opacity(0.1))
-                                                .border_1()
-                                                .border_color(FG.opacity(0.1))
-                                                .flex()
-                                                .items_center()
-                                                .justify_center()
                                                 .child(
-                                                    Icon::new(IconName::SkipForward)
-                                                        .size_6()
-                                                        .text_color(FG.opacity(0.82)),
+                                                    div()
+                                                        .id("wave-play-main")
+                                                        .w(px(if short_layout { 58.0 } else { 70.0 }))
+                                                        .h(px(if short_layout { 58.0 } else { 70.0 }))
+                                                        .rounded_full()
+                                                        .cursor_pointer()
+                                                        .bg(YELLOW)
+                                                        .shadow_lg()
+                                                        .flex()
+                                                        .items_center()
+                                                        .justify_center()
+                                                        .child(
+                                                            Icon::new(if self.paused {
+                                                                IconName::Play
+                                                            } else {
+                                                                IconName::Pause
+                                                            })
+                                                            .size_8()
+                                                            .text_color(BLACK),
+                                                        )
+                                                        .on_click(cx.listener(|this, _, _, _| {
+                                                            this.toggle_play()
+                                                        })),
                                                 )
-                                                .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.next_track(true, cx)
-                                                })),
+                                                .child(
+                                                    wave_circle_control(IconName::SkipForward, 44.0, false)
+                                                        .id("wave-next-main")
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.next_track(true, cx)
+                                                        })),
+                                                ),
                                         ),
-                                )
-                                .child(
-                                    div()
-                                        .h_flex()
-                                        .items_center()
-                                        .gap_2()
-                                        .child(
-                                            Button::new("wave-like-current")
-                                                .ghost()
-                                                .icon(IconName::Heart)
-                                                .label(if current_liked { "Нравится" } else { "Лайк" })
-                                                .selected(current_liked)
-                                                .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.toggle_like_current(cx)
-                                                })),
-                                        )
-                                        .child(
-                                            Button::new("wave-dislike-current")
-                                                .ghost()
-                                                .icon(IconName::ThumbsDown)
-                                                .label("Пропустить")
-                                                .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.dislike_current(cx)
-                                                })),
-                                        )
-                                        .child(
-                                            Button::new("wave-refresh")
-                                                .ghost()
-                                                .icon(IconName::AudioWaveform)
-                                                .label(if self.wave_loading { "Подбираю…" } else { "Обновить" })
-                                                .loading(self.wave_loading)
-                                                .on_click(cx.listener(|this, _, _, cx| {
-                                                    let seed = this.wave_seed.clone();
-                                                    this.load_wave_with_seed(seed, true, cx)
-                                                })),
-                                        )
-                                        .child(
-                                            Button::new("wave-focus-toggle")
-                                                .ghost()
-                                                .icon(if self.wave_focus_mode { IconName::Minimize } else { IconName::Maximize })
-                                                .label(if self.wave_focus_mode { "Панели" } else { "Фокус" })
-                                                .selected(self.wave_focus_mode)
-                                                .accessibility_label("Переключить focus mode Волны")
-                                                .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.toggle_wave_focus_mode(cx)
-                                                })),
-                                        ),
-                                )
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(FG.opacity(0.62))
-                                        .child(if self.wave_refill_loading {
-                                            "подбираю ещё треки…".to_string()
-                                        } else {
-                                            format!(
-                                                "впереди {queued_ahead} · лайки и пропуски учитываются"
-                                            )
-                                        }),
                                 )
                             })
                             .when(current.is_none(), |this| {
@@ -11065,10 +10822,10 @@ impl YandexFast {
                                     div()
                                         .text_center()
                                         .font_bold()
-                                        .text_size(px(if compact_width { 38.0 } else { 46.0 }))
-                                        .line_height(px(if compact_width { 40.0 } else { 48.0 }))
+                                        .text_size(px(if compact_width { 52.0 } else { 76.0 }))
+                                        .line_height(px(if compact_width { 54.0 } else { 78.0 }))
                                         .text_color(FG)
-                                        .child("Выбери настроение"),
+                                        .child(wave_heading),
                                 )
                                 .child(
                                     div()
@@ -11076,7 +10833,7 @@ impl YandexFast {
                                         .text_center()
                                         .text_color(FG.opacity(0.68))
                                         .child(
-                                            "Бесконечное персональное радио, которое подстраивается под лайки, пропуски и завершённые прослушивания.",
+                                            "Выбери настроение — бесконечное персональное радио подстроится под лайки, пропуски и завершённые прослушивания.",
                                         ),
                                 )
                                 .child(
