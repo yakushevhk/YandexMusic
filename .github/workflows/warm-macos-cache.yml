@@ -1,0 +1,39 @@
+name: Warm macOS release cache
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - .github/workflows/warm-macos-cache.yml
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    name: ${{ matrix.target }}
+    runs-on: macos-15-intel
+    concurrency:
+      group: warm-macos-cache-${{ matrix.target }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - aarch64-apple-darwin
+          - x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      # Release tags are separate cache refs and cannot reuse a cache saved by
+      # another tag. This main-scoped build keeps the exact release cache keys
+      # warm so tagged universal macOS builds compile only the app crate.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos-${{ matrix.target }}
+          add-rust-environment-hash-key: false
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked --bin yandexfast --target ${{ matrix.target }}

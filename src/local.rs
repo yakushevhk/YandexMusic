@@ -134,6 +134,12 @@ pub fn push_recent_search(searches: &mut Vec<String>, query: &str) {
     save_json("recent-searches.json", searches);
 }
 
+pub fn clear_activity() {
+    save_json("history.json", &Vec::<HistoryEntry>::new());
+    save_json("stats.json", &ListeningStats::default());
+    save_json("recent-searches.json", &Vec::<String>::new());
+}
+
 pub fn load_bookmarks() -> HashMap<String, Vec<f64>> {
     load_json("bookmarks.json")
 }
