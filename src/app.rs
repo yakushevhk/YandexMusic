@@ -5354,7 +5354,12 @@ impl YandexFast {
                     && this.similar_tracks_track_id.as_deref() == Some(track.id.as_str())
                 {
                     this.similar_tracks_loading = false;
-                    this.similar_tracks = result.unwrap_or_default();
+                    if let Ok(similar) = result {
+                        this.prefetch_covers(cover_urls_for_tracks(&similar), cx);
+                        this.similar_tracks = similar;
+                    } else {
+                        this.similar_tracks.clear();
+                    }
                 }
                 cx.notify();
             })
@@ -11806,7 +11811,7 @@ impl YandexFast {
             .h_flex()
             .relative()
             .overflow_hidden()
-            .w_full()
+            .size_full()
             .gap_8()
             .p_8()
             .bg(BLACK)
@@ -11945,6 +11950,9 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .w(px(430.))
+                    .h_full()
+                    .min_h_0()
+                    .overflow_y_scrollbar()
                     .flex_shrink_0()
                     .gap_4()
                     .p_6()
@@ -11962,22 +11970,13 @@ impl YandexFast {
                             .child(
                                 Button::new("now-playing-close")
                                     .ghost()
-                                    .label(self.tr("Свернуть", "Collapse"))
+                                    .label(self.tr("Закрыть", "Close"))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.page = this.return_page;
                                         cx.notify();
                                     })),
                             ),
                     )
-                    .when(self.lyrics_loading, |this| {
-                        this.child(muted("Загружаю синхронный текст…"))
-                    })
-                    .when(!self.lyrics_loading && lyric_rows.is_empty(), |this| {
-                        this.child(muted("Для этого трека текст не найден"))
-                    })
-                    .when(!lyric_rows.is_empty(), |this| {
-                        this.child(div().v_flex().gap_1().children(lyric_rows))
-                    })
                     .when(self.similar_tracks_loading, |this| {
                         this.child(div().pt_3().child(muted("Ищу похожие треки…")))
                     })
@@ -12040,6 +12039,15 @@ impl YandexFast {
                                     },
                                 )),
                         )
+                    })
+                    .when(self.lyrics_loading, |this| {
+                        this.child(muted("Загружаю синхронный текст…"))
+                    })
+                    .when(!self.lyrics_loading && lyric_rows.is_empty(), |this| {
+                        this.child(muted("Для этого трека текст не найден"))
+                    })
+                    .when(!lyric_rows.is_empty(), |this| {
+                        this.child(div().v_flex().gap_1().children(lyric_rows))
                     }),
             )
     }
