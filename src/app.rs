@@ -7360,6 +7360,7 @@ impl YandexFast {
         .filter(|position| *position >= 1.0 && *position + 1.0 < duration);
         let compact_row = self.compact_tracklist;
         let item = ListItem::new(format!("track-{}-{}", track.id, index))
+            .w_full()
             .px_3()
             .rounded_xl();
         let item = if compact_row {
@@ -12712,7 +12713,7 @@ impl YandexFast {
                                             )
                                             .when_some(
                                                 track_content_label(&track.content_type)
-                                                    .filter(|_| !tiny_player),
+                                                    .filter(|_| !compact_player),
                                                 |this, label| {
                                                     this.child(
                                                         div()
@@ -12728,7 +12729,7 @@ impl YandexFast {
                                             )
                                             .when(
                                                 !self.stream_quality_label.is_empty()
-                                                    && !tiny_player,
+                                                    && !compact_player,
                                                 |this| {
                                                     this.child(
                                                         div()
