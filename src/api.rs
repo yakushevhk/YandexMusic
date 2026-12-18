@@ -143,7 +143,6 @@ pub struct WaveBatch {
 pub struct StationInfo {
     pub seed: String,
     pub kind: String,
-    pub tag: String,
     pub name: String,
     pub description: String,
     pub image_url: String,
@@ -370,7 +369,11 @@ fn parse_track(v: &Value) -> Track {
         album_id: get_string(&album, "id"),
         album_title: get_string(&album, "title"),
         duration_ms: get_u64(v, "durationMs"),
-        cover_uri: get_string(v, "coverUri").or_if_empty(|| get_string(v, "ogImage")),
+        cover_uri: get_string(v, "coverUri")
+            .or_if_empty(|| get_string(v, "ogImage"))
+            .or_if_empty(|| {
+                get_string(&album, "coverUri").or_if_empty(|| get_string(&album, "ogImage"))
+            }),
         available: get_bool(v, "available"),
         lyrics_available: get_bool(v, "lyricsAvailable")
             || v.get("lyricsInfo").is_some_and(|info| {
@@ -1506,7 +1509,6 @@ impl YandexClient {
             stations.push(StationInfo {
                 seed: format!("{kind}:{tag}"),
                 kind,
-                tag,
                 name,
                 description: get_string(&row, "rupDescription")
                     .or_if_empty(|| get_string(&row, "rupTitle")),
@@ -1780,6 +1782,20 @@ mod tests {
             "trackCount": 12
         }));
         assert_eq!(album.content_type, "audiobook");
+    }
+
+    #[test]
+    fn track_cover_falls_back_to_first_album_cover() {
+        let track = parse_track(&serde_json::json!({
+            "id": "42",
+            "title": "Song",
+            "albums": [{
+                "id": "9",
+                "title": "Album",
+                "coverUri": "avatars.yandex.net/album/%%"
+            }]
+        }));
+        assert_eq!(track.cover_uri, "avatars.yandex.net/album/%%");
     }
 
     #[test]

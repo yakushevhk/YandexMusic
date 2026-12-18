@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 // ProgressiveAudio — это не offline-cache: сетевой поток складывается только в память
 // процесса и никогда не пишется на диск. Плеер начинает декодирование после первых
@@ -550,6 +550,7 @@ pub enum PlayerEvent {
     Ended {
         generation: u64,
     },
+    OutputFailed,
     Error(String),
 }
 
@@ -644,7 +645,35 @@ pub fn output_devices() -> Vec<(String, bool)> {
         .unwrap_or_default()
 }
 
-fn open_music_sink(device_name: Option<&str>) -> Result<MixerDeviceSink, rodio::DeviceSinkError> {
+fn stream_error_callback(
+    events: Sender<PlayerEvent>,
+    stream_failed: Arc<AtomicBool>,
+) -> impl FnMut(rodio::cpal::Error) + Clone {
+    let last_reported_ms = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    move |_err| {
+        stream_failed.store(true, Ordering::Relaxed);
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64;
+        let last = last_reported_ms.load(Ordering::Relaxed);
+        if now_ms.saturating_sub(last) < 15_000 {
+            return;
+        }
+        if last_reported_ms
+            .compare_exchange(last, now_ms, Ordering::Relaxed, Ordering::Relaxed)
+            .is_ok()
+        {
+            let _ = events.send(PlayerEvent::OutputFailed);
+        }
+    }
+}
+
+fn open_music_sink(
+    events: Sender<PlayerEvent>,
+    stream_failed: Arc<AtomicBool>,
+    device_name: Option<&str>,
+) -> Result<MixerDeviceSink, rodio::DeviceSinkError> {
     let selected = device_name.and_then(|name| {
         rodio::cpal::default_host()
             .output_devices()
@@ -666,6 +695,7 @@ fn open_music_sink(device_name: Option<&str>) -> Result<MixerDeviceSink, rodio::
         DeviceSinkBuilder::from_default_device()
     };
     builder
+        .map(|builder| builder.with_error_callback(stream_error_callback(events, stream_failed)))
         .and_then(|builder| {
             builder
                 .with_buffer_size(rodio::cpal::BufferSize::Fixed(4096))
@@ -674,17 +704,18 @@ fn open_music_sink(device_name: Option<&str>) -> Result<MixerDeviceSink, rodio::
         .or_else(|_| DeviceSinkBuilder::open_default_sink())
 }
 
-fn open_sink(events: &Sender<PlayerEvent>, device_name: Option<&str>) -> Option<MixerDeviceSink> {
-    match open_music_sink(device_name) {
+fn open_sink(
+    events: &Sender<PlayerEvent>,
+    device_name: Option<&str>,
+) -> Option<(MixerDeviceSink, Arc<AtomicBool>)> {
+    let stream_failed = Arc::new(AtomicBool::new(false));
+    match open_music_sink(events.clone(), stream_failed.clone(), device_name) {
         Ok(mut sink) => {
             sink.log_on_drop(false);
-            Some(sink)
+            Some((sink, stream_failed))
         }
         Err(err) => {
-            let _ = events.send(PlayerEvent::Error(
-                "Аудио-устройство недоступно. Выберите другое устройство в настройках звука."
-                    .into(),
-            ));
+            let _ = events.send(PlayerEvent::OutputFailed);
             let _ = err;
             None
         }
@@ -692,7 +723,7 @@ fn open_sink(events: &Sender<PlayerEvent>, device_name: Option<&str>) -> Option<
 }
 
 fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
-    let mut sink: Option<MixerDeviceSink> = None;
+    let mut sink: Option<(MixerDeviceSink, Arc<AtomicBool>)> = None;
     let mut player: Option<Player> = None;
     let mut fading_out: Vec<(Player, f32)> = Vec::new();
     let mut active_fade = 1.0_f32;
@@ -709,6 +740,17 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
     let mut pending_commands = std::collections::VecDeque::new();
 
     loop {
+        if sink
+            .as_ref()
+            .is_some_and(|(_, failed)| failed.load(Ordering::Relaxed))
+        {
+            player.take();
+            for (old_player, _) in fading_out.drain(..) {
+                old_player.stop();
+            }
+            sink = None;
+        }
+
         while let Some(cmd) = pending_commands.pop_front().or_else(|| rx.try_recv().ok()) {
             match cmd {
                 PlayerCommand::Load {
@@ -720,7 +762,7 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
                         sink = open_sink(&events, output_device.as_deref());
                         output_dirty = false;
                     }
-                    let Some(sink) = sink.as_ref() else {
+                    let Some((sink, _)) = sink.as_ref() else {
                         continue;
                     };
 

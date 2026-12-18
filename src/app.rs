@@ -652,6 +652,7 @@ pub struct YandexFast {
     duration: f64,
     paused: bool,
     player_empty: bool,
+    audio_output_failed: bool,
     audio_loading: bool,
     stream_quality_label: String,
     audio_envelope: Option<AudioEnvelope>,
@@ -835,7 +836,38 @@ fn compact_device_label(name: &str) -> String {
 
 fn fmt_secs(secs: f64) -> String {
     let secs = secs.max(0.0) as u64;
-    format!("{}:{:02}", secs / 60, secs % 60)
+    if secs >= 3600 {
+        format!("{}:{:02}:{:02}", secs / 3600, (secs / 60) % 60, secs % 60)
+    } else {
+        format!("{}:{:02}", secs / 60, secs % 60)
+    }
+}
+
+fn format_genres(genres: &[String]) -> String {
+    genres
+        .iter()
+        .map(|genre| match genre.as_str() {
+            "foreignrap" => "зарубежный рэп".to_string(),
+            "rusrap" => "русский рэп".to_string(),
+            "kazakhrap" => "казахский рэп".to_string(),
+            "ruspop" => "русский поп".to_string(),
+            "electronics" | "electronic" => "электроника".to_string(),
+            "rap" => "рэп".to_string(),
+            "pop" => "поп".to_string(),
+            "folk" => "фолк".to_string(),
+            "country" => "кантри".to_string(),
+            "eastern" => "восточная музыка".to_string(),
+            "foreignpop" => "зарубежный поп".to_string(),
+            "funk" => "фанк".to_string(),
+            "alternative" => "альтернатива".to_string(),
+            "local-indie" => "русский инди".to_string(),
+            "indie" => "инди".to_string(),
+            "rock" => "рок".to_string(),
+            "numetal" => "ню-метал".to_string(),
+            other => other.replace(['-', '_'], " "),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 // В русском нельзя подставлять одну форму существительного для всех чисел:
@@ -2628,9 +2660,10 @@ impl YandexFast {
         subscriptions.push(cx.subscribe_in(
             &command_input,
             window,
-            |this, _, event: &InputEvent, _, cx| {
+            |this, _, event: &InputEvent, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {
                     this.run_first_command_palette_item(cx);
+                    this.root_focus.focus(window, cx);
                 } else if matches!(event, InputEvent::Change) {
                     cx.notify();
                 }
@@ -2785,6 +2818,7 @@ impl YandexFast {
             duration: 0.0,
             paused: false,
             player_empty: true,
+            audio_output_failed: false,
             audio_loading: false,
             stream_quality_label: String::new(),
             audio_envelope: None,
@@ -3361,7 +3395,7 @@ impl YandexFast {
             .unwrap_or_default();
         for action in tray_actions {
             match action {
-                TrayAction::Toggle => self.toggle_play(),
+                TrayAction::Toggle => self.toggle_play(cx),
                 TrayAction::Next => self.next_track(true, cx),
                 TrayAction::Previous => self.previous_track(cx),
                 TrayAction::Show => {
@@ -3383,7 +3417,7 @@ impl YandexFast {
                     self.player.pause();
                     self.persist_playback_position(true);
                 }
-                souvlaki::MediaControlEvent::Toggle => self.toggle_play(),
+                souvlaki::MediaControlEvent::Toggle => self.toggle_play(cx),
                 souvlaki::MediaControlEvent::Next => self.next_track(true, cx),
                 souvlaki::MediaControlEvent::Previous => self.previous_track(cx),
                 souvlaki::MediaControlEvent::SeekBy(direction, amount) => {
@@ -3412,7 +3446,7 @@ impl YandexFast {
         if let Some(hotkeys) = self.global_hotkeys.as_ref() {
             for action in hotkeys.drain_actions() {
                 match action {
-                    GlobalHotkeyAction::Toggle => self.toggle_play(),
+                    GlobalHotkeyAction::Toggle => self.toggle_play(cx),
                     GlobalHotkeyAction::Next => self.next_track(true, cx),
                     GlobalHotkeyAction::Previous => self.previous_track(cx),
                 }
@@ -3519,7 +3553,11 @@ impl YandexFast {
                                 .unwrap_or(0)
                                 < 2
                         });
-                        if interrupted && can_recover {
+                        if self.audio_output_failed {
+                            // Мы сами остановили decoder после отказа output stream: это не
+                            // сетевой обрыв и не конец трека, поэтому не расходуем сеть на
+                            // автоматическое переподключение и не перескакиваем на следующий трек.
+                        } else if interrupted && can_recover {
                             // Progressive stream может завершиться раньше конца при обрыве сети:
                             // decoder дошёл до EOF и rodio честно сообщает empty. Перезапускаем
                             // поток с последней позиции, но не больше двух раз на трек, чтобы
@@ -3544,6 +3582,14 @@ impl YandexFast {
                             }
                         }
                     }
+                }
+                PlayerEvent::OutputFailed => {
+                    self.audio_output_failed = true;
+                    self.show_error(
+                        "Аудио-устройство нестабильно или отключено. Выберите другое устройство в настройках звука."
+                            .into(),
+                    );
+                    dirty = true;
                 }
                 PlayerEvent::Error(err) => {
                     self.show_error(err);
@@ -5535,6 +5581,7 @@ impl YandexFast {
         self.position_save_last = self.position;
         self.position_sync_last = self.position;
         self.audio_loading = true;
+        self.audio_output_failed = false;
         self.stream_quality_label.clear();
         self.audio_envelope = None;
         self.audio_buffer_probe = None;
@@ -5928,11 +5975,13 @@ impl YandexFast {
         self.play_current(cx);
     }
 
-    fn toggle_play(&mut self) {
+    fn toggle_play(&mut self, cx: &mut Context<Self>) {
         if self.current_track.is_none() {
             return;
         }
-        if self.paused {
+        if self.player_empty {
+            self.play_current(cx);
+        } else if self.paused {
             self.player.resume();
         } else {
             self.player.pause();
@@ -6000,6 +6049,11 @@ impl YandexFast {
     fn show_queue_focus_current(&mut self, cx: &mut Context<Self>) {
         self.open_main_page(Page::Queue, cx);
         self.focused_track_index = self.queue_index;
+    }
+
+    fn show_queue_focus_current_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_queue_focus_current(cx);
+        self.root_focus.focus(window, cx);
     }
 
     fn open_main_page(&mut self, page: Page, cx: &mut Context<Self>) {
@@ -6821,13 +6875,20 @@ impl YandexFast {
             ),
         ]
         .into_iter()
-        .filter(|(_, label)| query.trim().is_empty() || label.to_lowercase().contains(query.trim()))
+        .filter(|(command, label)| {
+            query.trim().is_empty()
+                || label.to_lowercase().contains(query.trim())
+                || command.contains(query.trim())
+        })
         .collect()
     }
 
     fn toggle_command_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.command_palette_visible = !self.command_palette_visible;
         if self.command_palette_visible {
+            self.command_input.update(cx, |input, cx| {
+                input.set_value("", window, cx);
+            });
             // Input появляется только в следующем кадре. Фокус после первого кадра
             // всё ещё может опередить paint, поэтому ждём второй frame boundary.
             cx.on_next_frame(window, |_this, window, cx| {
@@ -6940,14 +7001,14 @@ impl YandexFast {
                                             .primary()
                                             .accessibility_label("Пауза или воспроизведение")
                                             .disabled(self.current_track.is_none())
-                                            .icon(if self.paused {
+                                            .icon(if self.paused || self.player_empty {
                                                 IconName::Play
                                             } else {
                                                 IconName::Pause
                                             })
                                             .loading(self.audio_loading)
                                             .on_click(
-                                                cx.listener(|this, _, _, _| this.toggle_play()),
+                                                cx.listener(|this, _, _, cx| this.toggle_play(cx)),
                                             ),
                                     )
                                     .child(
@@ -7012,7 +7073,7 @@ impl YandexFast {
             "now" => self.open_now_playing(cx),
             "lyrics" => self.open_lyrics(cx),
             "wavefocus" => self.toggle_wave_focus_mode(cx),
-            "play" => self.toggle_play(),
+            "play" => self.toggle_play(cx),
             "next" => self.next_track(true, cx),
             "prev" => self.previous_track(cx),
             "like" => self.toggle_like_current(cx),
@@ -7077,6 +7138,12 @@ impl YandexFast {
 
     fn render_changelog_overlay(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
         let (version, lines) = latest_changelog();
+        let changelog_width = (self.viewport_width - 80.0).clamp(300.0, 620.0);
+        let changelog_height = self
+            .observed_window_size
+            .map(|(_, height)| height as f32 - 80.0)
+            .unwrap_or(640.0)
+            .clamp(360.0, 640.0);
         div()
             .id("changelog-backdrop")
             .absolute()
@@ -7089,8 +7156,8 @@ impl YandexFast {
             .child(
                 div()
                     .v_flex()
-                    .w(px(620.))
-                    .max_h(px(640.))
+                    .w(px(changelog_width))
+                    .max_h(px(changelog_height))
                     .gap_3()
                     .p_6()
                     .rounded_3xl()
@@ -7109,6 +7176,8 @@ impl YandexFast {
                     .child(
                         div()
                             .v_flex()
+                            .flex_1()
+                            .min_h_0()
                             .gap_2()
                             .overflow_y_scrollbar()
                             .children(lines.into_iter().map(|line| {
@@ -7172,12 +7241,14 @@ impl YandexFast {
 
     fn render_command_palette(&mut self, cx: &mut Context<Self>) -> Div {
         let items = self.command_palette_items(cx);
+        let has_items = !items.is_empty();
+        let palette_width = (self.viewport_width - 80.0).clamp(280.0, 600.0);
         div()
             .absolute()
             .top(px(86.))
             .left(relative(0.5))
-            .ml(-px(300.))
-            .w(px(600.))
+            .ml(-px(palette_width / 2.0))
+            .w(px(palette_width))
             .v_flex()
             .gap_2()
             .p_3()
@@ -7187,6 +7258,16 @@ impl YandexFast {
             .border_color(YELLOW.opacity(0.24))
             .shadow_lg()
             .child(Input::new(&self.command_input).rounded_xl())
+            .when(!has_items, |this| {
+                this.child(
+                    div()
+                        .px_3()
+                        .py_4()
+                        .text_center()
+                        .text_color(MUTED)
+                        .child(self.tr("Команда не найдена", "Command not found")),
+                )
+            })
             .children(items.into_iter().take(9).map(|(command, label)| {
                 div()
                     .id(format!("command-{command}"))
@@ -7197,9 +7278,10 @@ impl YandexFast {
                     .cursor_pointer()
                     .text_color(FG)
                     .child(label)
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         this.run_command_palette_item(command, cx);
+                        this.root_focus.focus(window, cx);
                     }))
             }))
     }
@@ -7252,8 +7334,9 @@ impl YandexFast {
                         this.child(inline_shortcut_badge(shortcut))
                     }),
             )
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .on_click(cx.listener(move |this, _, window, cx| {
                 this.open_main_page(page, cx);
+                this.root_focus.focus(window, cx);
             }))
     }
 
@@ -7346,6 +7429,7 @@ impl YandexFast {
             || (editable_row && self.detail_selected.contains(&index));
         let liked = self.liked_ids.contains(&track.id);
         let duration = track.duration_ms as f64 / 1000.0;
+        let unavailable = !track.available || track.duration_ms == 0;
         let progress_position = if track.remember_position && !track.stream_finished {
             if current {
                 Some(self.position)
@@ -7386,6 +7470,7 @@ impl YandexFast {
             BLACK.opacity(0.0)
         })
         .accessibility_label(format!("{} — {}", track.artist_line(), track.title))
+        .opacity(if unavailable { 0.56 } else { 1.0 })
         .on_mouse_down(
             MouseButton::Right,
             cx.listener({
@@ -7465,7 +7550,13 @@ impl YandexFast {
                                                 .min_w_0()
                                                 .truncate()
                                                 .font_medium()
-                                                .text_color(if current { YELLOW } else { FG })
+                                                .text_color(if current {
+                                                    YELLOW
+                                                } else if unavailable {
+                                                    DIM
+                                                } else {
+                                                    FG
+                                                })
                                                 .child(if compact_row {
                                                     format!(
                                                         "{} — {}",
@@ -7517,7 +7608,11 @@ impl YandexFast {
                                             .truncate()
                                             .text_xs()
                                             .text_color(MUTED)
-                                            .child(track.artist_line()),
+                                            .child(if unavailable {
+                                                format!("{} · недоступен", track.artist_line())
+                                            } else {
+                                                track.artist_line()
+                                            }),
                                     )
                                 })
                                 .when_some(progress_position, |this, position| {
@@ -7581,6 +7676,11 @@ impl YandexFast {
                                         (index, anchor)
                                     };
                                     selected.extend(start..=end);
+                                    cx.notify();
+                                    return;
+                                }
+                                if unavailable {
+                                    this.show_notice("Трек недоступен в Яндекс Музыке".into());
                                     cx.notify();
                                     return;
                                 }
@@ -7754,7 +7854,11 @@ impl YandexFast {
                         .text_right()
                         .text_xs()
                         .text_color(MUTED)
-                        .child(fmt_duration(track.duration_ms)),
+                        .child(if track.duration_ms == 0 {
+                            "—".into()
+                        } else {
+                            fmt_duration(track.duration_ms)
+                        }),
                 ),
         )
     }
@@ -9092,7 +9196,7 @@ impl YandexFast {
                     self.card(
                         CardAction::Artist(a.clone()),
                         a.name.clone(),
-                        a.genres.join(", "),
+                        format_genres(&a.genres),
                         crate::api::cover_url(&a.cover_uri, "400x400"),
                         cx,
                     )
@@ -9306,65 +9410,72 @@ impl YandexFast {
                     cx.notify();
                 }))
         };
-        content = content.child(
+        let library_tabs = div()
+            .h_flex()
+            .flex_wrap()
+            .gap_1()
+            .p_1()
+            .rounded_full()
+            .bg(PANEL.opacity(0.72))
+            .border_1()
+            .border_color(BORDER)
+            .child(tab_button(
+                "library-tracks",
+                LibraryTab::Tracks,
+                self.tr("Треки", "Tracks"),
+                cx,
+            ))
+            .child(tab_button(
+                "library-playlists",
+                LibraryTab::Playlists,
+                self.tr("Плейлисты", "Playlists"),
+                cx,
+            ))
+            .child(tab_button(
+                "library-albums",
+                LibraryTab::Albums,
+                self.tr("Альбомы", "Albums"),
+                cx,
+            ))
+            .child(tab_button(
+                "library-artists",
+                LibraryTab::Artists,
+                self.tr("Артисты", "Artists"),
+                cx,
+            ))
+            .child(tab_button(
+                "library-podcasts",
+                LibraryTab::Podcasts,
+                self.tr("Подкасты", "Podcasts"),
+                cx,
+            ))
+            .child(tab_button(
+                "library-history",
+                LibraryTab::History,
+                self.tr("История", "History"),
+                cx,
+            ))
+            .child(tab_button(
+                "library-stats",
+                LibraryTab::Stats,
+                self.tr("Статистика", "Statistics"),
+                cx,
+            ));
+        let library_header = if self.viewport_width < 1080.0 {
+            div()
+                .v_flex()
+                .gap_3()
+                .child(section_title(self.tr("Моя музыка", "My music")))
+                .child(library_tabs)
+        } else {
             div()
                 .h_flex()
                 .items_center()
                 .justify_between()
                 .child(section_title(self.tr("Моя музыка", "My music")))
-                .child(
-                    div()
-                        .h_flex()
-                        .gap_1()
-                        .p_1()
-                        .rounded_full()
-                        .bg(PANEL.opacity(0.72))
-                        .border_1()
-                        .border_color(BORDER)
-                        .child(tab_button(
-                            "library-tracks",
-                            LibraryTab::Tracks,
-                            self.tr("Треки", "Tracks"),
-                            cx,
-                        ))
-                        .child(tab_button(
-                            "library-playlists",
-                            LibraryTab::Playlists,
-                            self.tr("Плейлисты", "Playlists"),
-                            cx,
-                        ))
-                        .child(tab_button(
-                            "library-albums",
-                            LibraryTab::Albums,
-                            self.tr("Альбомы", "Albums"),
-                            cx,
-                        ))
-                        .child(tab_button(
-                            "library-artists",
-                            LibraryTab::Artists,
-                            self.tr("Артисты", "Artists"),
-                            cx,
-                        ))
-                        .child(tab_button(
-                            "library-podcasts",
-                            LibraryTab::Podcasts,
-                            self.tr("Подкасты", "Podcasts"),
-                            cx,
-                        ))
-                        .child(tab_button(
-                            "library-history",
-                            LibraryTab::History,
-                            self.tr("История", "History"),
-                            cx,
-                        ))
-                        .child(tab_button(
-                            "library-stats",
-                            LibraryTab::Stats,
-                            self.tr("Статистика", "Statistics"),
-                            cx,
-                        )),
-                ),
-        );
+                .child(library_tabs)
+        };
+        content = content.child(library_header);
 
         match self.library_tab {
             LibraryTab::Tracks => {
@@ -9492,7 +9603,7 @@ impl YandexFast {
                         self.card(
                             CardAction::Artist(a.clone()),
                             a.name.clone(),
-                            a.genres.join(", "),
+                            format_genres(&a.genres),
                             crate::api::cover_url(&a.cover_uri, "400x400"),
                             cx,
                         )
@@ -10213,6 +10324,11 @@ impl YandexFast {
                 "серверные станции активности из Rotor API",
             ),
         ] {
+            let available_width = (self.viewport_width - 356.0).max(320.0);
+            let station_columns = (available_width / 302.0).floor().max(1.0);
+            let station_width = ((available_width - (station_columns - 1.0) * 12.0)
+                / station_columns)
+                .clamp(286.0, 430.0);
             let stations: Vec<StationInfo> = self
                 .stations
                 .iter()
@@ -10223,37 +10339,41 @@ impl YandexFast {
             if stations.is_empty() {
                 continue;
             }
-            content =
-                content.child(
-                    div()
-                        .v_flex()
-                        .gap_3()
-                        .child(
-                            div()
-                                .h_flex()
-                                .items_end()
-                                .gap_3()
-                                .child(section_title(self.tr(
-                                    match title {
-                                        "По настроению" => "По настроению",
-                                        "По жанру" => "По жанру",
-                                        _ => "По активности",
-                                    },
-                                    match title {
-                                        "По настроению" => "By mood",
-                                        "По жанру" => "By genre",
-                                        _ => "By activity",
-                                    },
-                                )))
-                                .child(muted(subtitle)),
-                        )
-                        .child(div().h_flex().gap_3().flex_wrap().children(
-                            stations.into_iter().map(|station| {
+            content = content.child(
+                div()
+                    .v_flex()
+                    .gap_3()
+                    .child(
+                        div()
+                            .h_flex()
+                            .items_end()
+                            .gap_3()
+                            .child(section_title(self.tr(
+                                match title {
+                                    "По настроению" => "По настроению",
+                                    "По жанру" => "По жанру",
+                                    _ => "По активности",
+                                },
+                                match title {
+                                    "По настроению" => "By mood",
+                                    "По жанру" => "By genre",
+                                    _ => "By activity",
+                                },
+                            )))
+                            .child(muted(subtitle)),
+                    )
+                    .child(
+                        div()
+                            .h_flex()
+                            .w(px(available_width))
+                            .gap(px(12.))
+                            .flex_wrap()
+                            .children(stations.into_iter().map(|station| {
                                 let seed = station.seed.clone();
                                 div()
                                     .id(format!("station-{}", station.seed.replace(':', "-")))
                                     .h_flex()
-                                    .w(px(286.))
+                                    .w(px(station_width))
                                     .items_center()
                                     .gap_3()
                                     .p_3()
@@ -10283,16 +10403,14 @@ impl YandexFast {
                                                     if station.description.is_empty()
                                                         || station.description == "Моя волна"
                                                     {
-                                                        format!(
-                                                            "{} · {}",
-                                                            match station.kind.as_str() {
-                                                                "mood" => "настроение",
-                                                                "genre" => "жанр",
-                                                                "activity" => "активность",
-                                                                _ => "станция",
-                                                            },
-                                                            station.tag
-                                                        )
+                                                        match station.kind.as_str() {
+                                                            "mood" => "Волна по настроению".into(),
+                                                            "genre" => "Жанровая волна".into(),
+                                                            "activity" => {
+                                                                "Волна для активности".into()
+                                                            }
+                                                            _ => "Персональная станция".into(),
+                                                        }
                                                     } else {
                                                         station.description.clone()
                                                     },
@@ -10306,9 +10424,9 @@ impl YandexFast {
                                             this.page_transition_epoch.wrapping_add(1);
                                         this.load_wave_with_seed(Some(seed.clone()), true, cx);
                                     }))
-                            }),
-                        )),
-                );
+                            })),
+                    ),
+            );
         }
         content
     }
@@ -10647,6 +10765,19 @@ impl YandexFast {
                                         .max_w(px(920.))
                                         .items_center()
                                         .gap(px(if short_layout { 8.0 } else { 12.0 }))
+                                        .on_mouse_down(
+                                            MouseButton::Right,
+                                            cx.listener({
+                                                let track = context_track.clone();
+                                                move |this, event: &MouseDownEvent, _, cx| {
+                                                    this.open_current_track_context_menu(
+                                                        track.clone(),
+                                                        event.position,
+                                                        cx,
+                                                    );
+                                                }
+                                            }),
+                                        )
                                         .child(
                                             div()
                                                 .absolute()
@@ -10701,19 +10832,6 @@ impl YandexFast {
                                                 .border_1()
                                                 .border_color(FG.opacity(0.1))
                                                 .shadow_lg()
-                                                .on_mouse_down(
-                                                    MouseButton::Right,
-                                                    cx.listener({
-                                                        let track = context_track.clone();
-                                                        move |this, event: &MouseDownEvent, _, cx| {
-                                                            this.open_current_track_context_menu(
-                                                                track.clone(),
-                                                                event.position,
-                                                                cx,
-                                                            );
-                                                        }
-                                                    }),
-                                                )
                                                 .child(cover(track.cover_url("400x400"), cover_size, false))
                                                 .child(
                                                     div()
@@ -10921,7 +11039,7 @@ impl YandexFast {
                                                         .items_center()
                                                         .justify_center()
                                                         .child(
-                                                            Icon::new(if self.paused {
+                                                            Icon::new(if self.paused || self.player_empty {
                                                                 IconName::Play
                                                             } else {
                                                                 IconName::Pause
@@ -10929,8 +11047,8 @@ impl YandexFast {
                                                             .size_8()
                                                             .text_color(BLACK),
                                                         )
-                                                        .on_click(cx.listener(|this, _, _, _| {
-                                                            this.toggle_play()
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.toggle_play(cx)
                                                         })),
                                                 )
                                                 .child(
@@ -11248,7 +11366,7 @@ impl YandexFast {
                         self.card(
                             CardAction::Artist(artist.clone()),
                             artist.name.clone(),
-                            artist.genres.join(", "),
+                            format_genres(&artist.genres),
                             crate::api::cover_url(&artist.cover_uri, "400x400"),
                             cx,
                         )
@@ -11288,7 +11406,7 @@ impl YandexFast {
                                             .text_color(FG)
                                             .child(artist.name.clone()),
                                     )
-                                    .child(muted(artist.genres.join(", ")))
+                                    .child(muted(format_genres(&artist.genres)))
                                     .child(
                                         div()
                                             .h_flex()
@@ -12023,84 +12141,91 @@ impl YandexFast {
                 this.child(muted(format!("{} — {}", track.artist_line(), track.title)))
             })
             .when(self.lyrics_loading, |this| this.child("Загружаю текст…"))
-            .when_some(self.lyrics.clone(), |this, lyrics| {
-                let synced = lyrics.first().is_some_and(|line| line.time < 999_999.0);
-                let active = if synced {
-                    lyrics
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, line)| line.time <= self.position + 0.15)
-                        .map(|(index, _)| index)
-                        .next_back()
-                } else {
-                    None
-                };
-                let karaoke = synced
-                    .then(|| wave_lyric_window(&lyrics, self.position))
-                    .flatten();
-                this.when_some(karaoke, |this, window| {
-                    this.child(
+            .when_some(
+                self.lyrics.clone().filter(|lyrics| !lyrics.is_empty()),
+                |this, lyrics| {
+                    let synced = lyrics.first().is_some_and(|line| line.time < 999_999.0);
+                    let active = if synced {
+                        lyrics
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, line)| line.time <= self.position + 0.15)
+                            .map(|(index, _)| index)
+                            .next_back()
+                    } else {
+                        None
+                    };
+                    let karaoke = synced
+                        .then(|| wave_lyric_window(&lyrics, self.position))
+                        .flatten();
+                    this.when_some(karaoke, |this, window| {
+                        this.child(
+                            div()
+                                .v_flex()
+                                .items_center()
+                                .gap_2()
+                                .w_full()
+                                .py_4()
+                                .px_5()
+                                .rounded_3xl()
+                                .bg(BLACK.opacity(0.32))
+                                .border_1()
+                                .border_color(YELLOW.opacity(0.18))
+                                .children(window.before.last().cloned().map(|line| {
+                                    div().text_center().text_color(FG.opacity(0.36)).child(line)
+                                }))
+                                .child(
+                                    div()
+                                        .text_center()
+                                        .whitespace_normal()
+                                        .text_size(px(34.))
+                                        .line_height(px(40.))
+                                        .font_bold()
+                                        .text_color(YELLOW)
+                                        .child(window.current),
+                                )
+                                .children(window.after.first().cloned().map(|line| {
+                                    div().text_center().text_color(FG.opacity(0.58)).child(line)
+                                }))
+                                .child(muted(
+                                    "Концертный режим: активная строка следует за музыкой",
+                                )),
+                        )
+                    })
+                    .child(
                         div()
                             .v_flex()
-                            .items_center()
-                            .gap_2()
-                            .w_full()
-                            .py_4()
-                            .px_5()
-                            .rounded_3xl()
-                            .bg(BLACK.opacity(0.32))
-                            .border_1()
-                            .border_color(YELLOW.opacity(0.18))
-                            .children(window.before.last().cloned().map(|line| {
-                                div().text_center().text_color(FG.opacity(0.36)).child(line)
-                            }))
-                            .child(
+                            .gap_1()
+                            .children(lyrics.iter().enumerate().map(|(index, line)| {
+                                let is_active = active == Some(index);
                                 div()
-                                    .text_center()
-                                    .whitespace_normal()
-                                    .text_size(px(34.))
-                                    .line_height(px(40.))
-                                    .font_bold()
-                                    .text_color(YELLOW)
-                                    .child(window.current),
-                            )
-                            .children(window.after.first().cloned().map(|line| {
-                                div().text_center().text_color(FG.opacity(0.58)).child(line)
-                            }))
-                            .child(muted(
-                                "Концертный режим: активная строка следует за музыкой",
-                            )),
+                                    .text_base()
+                                    .line_height(px(24.))
+                                    .text_color(if is_active {
+                                        YELLOW
+                                    } else if synced && line.time > self.position {
+                                        DIM
+                                    } else {
+                                        FG
+                                    })
+                                    .font_weight(if is_active {
+                                        gpui_kit::FontWeight::SEMIBOLD
+                                    } else {
+                                        gpui_kit::FontWeight::NORMAL
+                                    })
+                                    .child(if line.text.is_empty() {
+                                        " ".to_string()
+                                    } else {
+                                        line.text.clone()
+                                    })
+                            })),
                     )
-                })
-                .child(div().v_flex().gap_1().children(
-                    lyrics.iter().enumerate().map(|(index, line)| {
-                        let is_active = active == Some(index);
-                        div()
-                            .text_base()
-                            .line_height(px(24.))
-                            .text_color(if is_active {
-                                YELLOW
-                            } else if synced && line.time > self.position {
-                                DIM
-                            } else {
-                                FG
-                            })
-                            .font_weight(if is_active {
-                                gpui_kit::FontWeight::SEMIBOLD
-                            } else {
-                                gpui_kit::FontWeight::NORMAL
-                            })
-                            .child(if line.text.is_empty() {
-                                " ".to_string()
-                            } else {
-                                line.text.clone()
-                            })
-                    }),
-                ))
-            })
-            .when(!self.lyrics_loading && self.lyrics.is_none(), |this| {
-                this.child(muted("Текст не найден или ещё не запрошен"))
-            })
+                },
+            )
+            .when(
+                !self.lyrics_loading && self.lyrics.as_ref().is_none_or(|lyrics| lyrics.is_empty()),
+                |this| this.child(muted("Текст не найден или ещё не запрошен")),
+            )
     }
 
     fn render_settings(&mut self, cx: &mut Context<Self>) -> Div {
@@ -12615,7 +12740,7 @@ impl YandexFast {
         } else if compact_player {
             190.0
         } else {
-            310.0
+            (viewport_width * 0.17).clamp(310.0, 400.0)
         };
         let right_width = if micro_player {
             72.0
@@ -12637,6 +12762,14 @@ impl YandexFast {
         };
         let player_gap = if tiny_player { 8.0 } else { 16.0 };
         let track = self.current_track.clone();
+        let player_quality_label = (!self.stream_quality_label.is_empty()).then(|| {
+            let label = self.stream_quality_label.to_lowercase();
+            if label.contains("lossless") || label.contains("flac") {
+                "Lossless"
+            } else {
+                "HQ"
+            }
+        });
         let liked = track
             .as_ref()
             .is_some_and(|t| self.liked_ids.contains(&t.id));
@@ -12701,15 +12834,24 @@ impl YandexFast {
                                     .flex_1()
                                     .child(
                                         div()
+                                            .truncate()
+                                            .font_medium()
+                                            .text_color(FG)
+                                            .child(track.title.clone()),
+                                    )
+                                    .child(
+                                        div()
                                             .h_flex()
                                             .min_w_0()
                                             .gap_1()
                                             .child(
                                                 div()
+                                                    .flex_1()
+                                                    .min_w_0()
                                                     .truncate()
-                                                    .font_medium()
-                                                    .text_color(FG)
-                                                    .child(track.title.clone()),
+                                                    .text_xs()
+                                                    .text_color(MUTED)
+                                                    .child(track.artist_line()),
                                             )
                                             .when_some(
                                                 track_content_label(&track.content_type)
@@ -12727,10 +12869,9 @@ impl YandexFast {
                                                     )
                                                 },
                                             )
-                                            .when(
-                                                !self.stream_quality_label.is_empty()
-                                                    && !compact_player,
-                                                |this| {
+                                            .when_some(
+                                                player_quality_label.filter(|_| !compact_player),
+                                                |this, label| {
                                                     this.child(
                                                         div()
                                                             .flex_shrink_0()
@@ -12739,19 +12880,10 @@ impl YandexFast {
                                                             .rounded(px(3.))
                                                             .bg(FG.opacity(0.08))
                                                             .text_color(MUTED)
-                                                            .child(
-                                                                self.stream_quality_label.clone(),
-                                                            ),
+                                                            .child(label),
                                                     )
                                                 },
                                             ),
-                                    )
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .text_xs()
-                                            .text_color(MUTED)
-                                            .child(track.artist_line()),
                                     )
                                     .when_some(
                                         mini_lyric.filter(|_| !compact_player),
@@ -12884,15 +13016,20 @@ impl YandexFast {
                                             .primary()
                                             .large()
                                             .accessibility_label("Пауза или воспроизведение")
-                                            .icon(if self.paused || self.current_track.is_none() {
-                                                IconName::Play
-                                            } else {
-                                                IconName::Pause
-                                            })
+                                            .icon(
+                                                if self.paused
+                                                    || self.player_empty
+                                                    || self.current_track.is_none()
+                                                {
+                                                    IconName::Play
+                                                } else {
+                                                    IconName::Pause
+                                                },
+                                            )
                                             .loading(self.audio_loading)
                                             .disabled(self.current_track.is_none())
                                             .on_click(
-                                                cx.listener(|this, _, _, _| this.toggle_play()),
+                                                cx.listener(|this, _, _, cx| this.toggle_play(cx)),
                                             ),
                                     )
                                     .when(self.playback_hints_visible(), |this| {
@@ -13110,8 +13247,8 @@ impl YandexFast {
                                     .ghost()
                                     .icon(IconName::ListMusic)
                                     .accessibility_label(self.tr("Очередь", "Queue"))
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.show_queue_focus_current(cx)
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.show_queue_focus_current_window(window, cx)
                                     })),
                             )
                             .when(self.playback_hints_visible(), |this| {
@@ -13284,7 +13421,7 @@ impl Render for YandexFast {
                 .bg(BLACK)
                 .text_color(FG)
                 .on_action(cx.listener(|this, _: &TogglePlayback, _, cx| {
-                    this.toggle_play();
+                    this.toggle_play(cx);
                     cx.notify();
                 }))
                 .on_action(
@@ -13311,6 +13448,7 @@ impl Render for YandexFast {
         let root_viewport = window.viewport_size();
         let root_viewport_width: f32 = root_viewport.width.into();
         let root_viewport_height: f32 = root_viewport.height.into();
+        let banner_width = (root_viewport_width - 330.0).clamp(300.0, 520.0);
         let observed_size = (
             root_viewport_width.round().max(1.0) as u32,
             root_viewport_height.round().max(1.0) as u32,
@@ -13335,6 +13473,16 @@ impl Render for YandexFast {
         let wave_animation_quality = self.effective_animation_quality();
         let wave_background_active = wave_immersive && !self.paused;
         let has_error = error_banner.is_some();
+        let error_estimated_lines = error_banner.as_ref().map_or(1, |error| {
+            ((error.chars().count() as f32 * 7.0) / (banner_width - 58.0).max(160.0))
+                .ceil()
+                .max(1.0) as usize
+        });
+        let notice_top = if has_error {
+            72.0 + 16.0 + error_estimated_lines as f32 * 20.0 + 8.0
+        } else {
+            72.0
+        };
         let page_transition_epoch = self.page_transition_epoch;
         let debug_lines = if self.debug_overlay {
             Some(format!(
@@ -13414,7 +13562,7 @@ impl Render for YandexFast {
             .bg(app_background())
             .text_color(FG)
             .on_action(cx.listener(|this, _: &TogglePlayback, _, cx| {
-                this.toggle_play();
+                this.toggle_play(cx);
                 cx.notify();
             }))
             .on_action(cx.listener(|this, _: &NextTrackAction, _, cx| this.next_track(true, cx)))
@@ -13481,8 +13629,8 @@ impl Render for YandexFast {
             .on_action(
                 cx.listener(|this, _: &ListActivateAction, _, cx| this.activate_keyboard_track(cx)),
             )
-            .on_action(cx.listener(|this, _: &ShowQueueAction, _, cx| {
-                this.show_queue_focus_current(cx);
+            .on_action(cx.listener(|this, _: &ShowQueueAction, window, cx| {
+                this.show_queue_focus_current_window(window, cx);
             }))
             .on_action(
                 cx.listener(|this, _: &BookmarkCurrentAction, _, cx| this.add_bookmark_here(cx)),
@@ -13500,7 +13648,10 @@ impl Render for YandexFast {
                 let speed = (this.playback_speed + 0.25).min(2.0);
                 this.set_playback_speed(speed, cx)
             }))
-            .on_action(cx.listener(|this, _: &CloseOverlayAction, _, cx| this.close_overlay(cx)))
+            .on_action(cx.listener(|this, _: &CloseOverlayAction, window, cx| {
+                this.close_overlay(cx);
+                this.root_focus.focus(window, cx);
+            }))
             .child(title_bar)
             .child(
                 div()
@@ -13601,8 +13752,8 @@ impl Render for YandexFast {
                                         .absolute()
                                         .top(px(72.))
                                         .left(relative(0.5))
-                                        .ml(-px(260.))
-                                        .w(px(520.))
+                                        .ml(-px(banner_width / 2.0))
+                                        .w(px(banner_width))
                                         .h_flex()
                                         .px_4()
                                         .py_2()
@@ -13620,6 +13771,9 @@ impl Render for YandexFast {
                                         )
                                         .child(
                                             div()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .whitespace_normal()
                                                 .text_sm()
                                                 .text_color(gpui_kit::red())
                                                 .child(error),
@@ -13630,10 +13784,10 @@ impl Render for YandexFast {
                                 this.child(
                                     div()
                                         .absolute()
-                                        .top(px(if has_error { 114. } else { 72. }))
+                                        .top(px(notice_top))
                                         .left(relative(0.5))
-                                        .ml(-px(260.))
-                                        .w(px(520.))
+                                        .ml(-px(banner_width / 2.0))
+                                        .w(px(banner_width))
                                         .h_flex()
                                         .px_4()
                                         .py_2()
@@ -13649,7 +13803,15 @@ impl Render for YandexFast {
                                                 .small()
                                                 .text_color(YELLOW),
                                         )
-                                        .child(div().text_sm().text_color(YELLOW).child(notice)),
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .whitespace_normal()
+                                                .text_sm()
+                                                .text_color(YELLOW)
+                                                .child(notice),
+                                        ),
                                 )
                             }),
                     ),
