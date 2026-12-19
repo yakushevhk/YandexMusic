@@ -7466,7 +7466,7 @@ impl YandexFast {
             .gap_2()
             .p_3()
             .rounded_2xl()
-            .bg(color_black().opacity(0.96))
+            .bg(color_black())
             .border_1()
             .border_color(color_yellow().opacity(0.24))
             .shadow_lg()
