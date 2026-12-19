@@ -224,6 +224,9 @@ enum ContextMenuTarget {
     Artist(Artist),
     Playlist(Playlist),
     Account,
+    PlayerOverflow {
+        micro: bool,
+    },
 }
 
 #[derive(Clone)]
@@ -727,6 +730,7 @@ pub struct YandexFast {
     update_rx: mpsc::Receiver<UpdateEvent>,
     update_status: UpdateEvent,
     viewport_width: f32,
+    viewport_height: f32,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -1228,7 +1232,11 @@ fn wave_circle_control(icon: IconName, diameter: f32, emphasized: bool) -> Div {
 
 fn inline_shortcut_badge(label: &str) -> Div {
     div()
-        .min_w(px(18.))
+        .min_w(px(if label.chars().count() > 2 {
+            48.0
+        } else {
+            18.0
+        }))
         .h(px(18.))
         .px(px(5.))
         .rounded_full()
@@ -2894,6 +2902,7 @@ impl YandexFast {
             update_rx,
             update_status: initial_update_status,
             viewport_width: 1440.0,
+            viewport_height: 900.0,
             _subscriptions: subscriptions,
         };
         app.player.volume(app.volume);
@@ -6421,11 +6430,20 @@ impl YandexFast {
             }
             ContextMenuTarget::Playlist(_) | ContextMenuTarget::Account => 4.0,
             ContextMenuTarget::Album(_) | ContextMenuTarget::Artist(_) => 3.0,
+            ContextMenuTarget::PlayerOverflow { micro } => {
+                if *micro {
+                    11.0
+                } else {
+                    5.0
+                }
+            }
         };
         // Реальная строка выше своего text-sm: вертикальные padding'и, gap и
         // рамка панели в сумме дают почти 44 px на пункт. Заниженная оценка
         // позволяла последним пунктам уезжать под нижний плеер у нижних строк.
-        let menu_height = row_count * 44.0 + 14.0;
+        let compact_menu_rows = viewport_height < 560.0;
+        let row_height = if compact_menu_rows { 36.0 } else { 44.0 };
+        let menu_height = row_count * row_height + 14.0;
         let x = menu
             .x
             .clamp(8.0, (viewport_width - menu_width - 8.0).max(8.0));
@@ -6442,25 +6460,29 @@ impl YandexFast {
         macro_rules! menu_row {
             ($id:expr, $label:expr, $handler:expr) => {{
                 let handler = $handler;
+                let row = div()
+                    .id($id)
+                    .h_flex()
+                    .w_full()
+                    .items_center()
+                    .px_3()
+                    .rounded_lg()
+                    .cursor_pointer()
+                    .text_sm()
+                    .text_color(FG.opacity(0.88))
+                    .hover(|this| this.bg(FG.opacity(0.075)).text_color(FG))
+                    .child($label)
+                    .on_click(move |event, window, cx| {
+                        cx.stop_propagation();
+                        handler(event, window, cx);
+                    });
                 rows.push(
-                    div()
-                        .id($id)
-                        .h_flex()
-                        .w_full()
-                        .items_center()
-                        .px_3()
-                        .py_2()
-                        .rounded_lg()
-                        .cursor_pointer()
-                        .text_sm()
-                        .text_color(FG.opacity(0.88))
-                        .hover(|this| this.bg(FG.opacity(0.075)).text_color(FG))
-                        .child($label)
-                        .on_click(move |event, window, cx| {
-                            cx.stop_propagation();
-                            handler(event, window, cx);
-                        })
-                        .into_any_element(),
+                    if compact_menu_rows {
+                        row.py_1()
+                    } else {
+                        row.py_2()
+                    }
+                    .into_any_element(),
                 );
             }};
         }
@@ -6698,6 +6720,114 @@ impl YandexFast {
                     })
                 );
             }
+            ContextMenuTarget::PlayerOverflow { micro } => {
+                if *micro {
+                    menu_row!(
+                        "context-player-shuffle",
+                        if self.shuffle {
+                            "Выключить перемешивание"
+                        } else {
+                            "Включить перемешивание"
+                        },
+                        cx.listener(move |this, _, _, cx| {
+                            this.toggle_shuffle(cx);
+                            this.close_context_menu_deferred(cx);
+                        })
+                    );
+                    menu_row!(
+                        "context-player-repeat",
+                        match self.repeat {
+                            RepeatMode::Off => "Включить повтор очереди",
+                            RepeatMode::All => "Повторять один трек",
+                            RepeatMode::One => "Выключить повтор",
+                        },
+                        cx.listener(move |this, _, _, cx| {
+                            this.cycle_repeat(cx);
+                            this.close_context_menu_deferred(cx);
+                        })
+                    );
+                    menu_row!(
+                        "context-player-back15",
+                        "Назад на 15 секунд",
+                        cx.listener(move |this, _, _, cx| {
+                            this.seek_by(-15.0);
+                            this.close_context_menu_deferred(cx);
+                        })
+                    );
+                    menu_row!(
+                        "context-player-forward15",
+                        "Вперёд на 15 секунд",
+                        cx.listener(move |this, _, _, cx| {
+                            this.seek_by(15.0);
+                            this.close_context_menu_deferred(cx);
+                        })
+                    );
+                    menu_row!(
+                        "context-player-mini",
+                        "Мини-плеер",
+                        cx.listener(move |this, _, window, cx| {
+                            this.toggle_mini_player(window, cx);
+                            this.close_context_menu_deferred(cx);
+                        })
+                    );
+                    menu_row!(
+                        "context-player-now-playing",
+                        "Сейчас играет",
+                        cx.listener(move |this, _, _, cx| {
+                            this.open_now_playing(cx);
+                            this.close_context_menu_deferred(cx);
+                        })
+                    );
+                }
+                menu_row!(
+                    "context-player-radio",
+                    "Радио по текущему треку",
+                    cx.listener(move |this, _, _, cx| {
+                        this.load_track_radio(cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                menu_row!(
+                    "context-player-lyrics",
+                    "Текст песни",
+                    cx.listener(move |this, _, _, cx| {
+                        this.open_lyrics(cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                let disliked = self
+                    .current_track
+                    .as_ref()
+                    .is_some_and(|track| self.disliked_ids.contains(&track.id));
+                menu_row!(
+                    "context-player-dislike",
+                    if disliked {
+                        "Убрать дизлайк"
+                    } else {
+                        "Не нравится"
+                    },
+                    cx.listener(move |this, _, _, cx| {
+                        this.dislike_current(cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                menu_row!(
+                    "context-player-volume-down",
+                    "Громкость ниже",
+                    cx.listener(move |this, _, window, cx| {
+                        this.volume_by(-0.08, window, cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                menu_row!(
+                    "context-player-volume-up",
+                    "Громкость выше",
+                    cx.listener(move |this, _, window, cx| {
+                        this.volume_by(0.08, window, cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+            }
             ContextMenuTarget::Account => {
                 menu_row!(
                     "context-account-settings",
@@ -6753,7 +6883,15 @@ impl YandexFast {
                         .border_color(FG.opacity(0.18))
                         .shadow_lg()
                         .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
-                        .children(rows),
+                        .child(
+                            div()
+                                .id("context-menu-rows")
+                                .v_flex()
+                                .gap_1()
+                                .max_h(px((viewport_height - 34.0).max(160.0)))
+                                .overflow_y_scrollbar()
+                                .children(rows),
+                        ),
                 ),
         )
     }
@@ -7306,38 +7444,44 @@ impl YandexFast {
             _ => None,
         }
         .filter(|_| self.navigation_hints_visible());
-        ListItem::new(id)
-            .px_3()
-            .py_2()
-            .rounded_xl()
-            .bg(if active {
-                FG.opacity(0.07)
-            } else {
-                BLACK.opacity(0.0)
-            })
-            .accessibility_label(label)
-            .child(
-                div()
-                    .h_flex()
-                    .w_full()
-                    .gap_3()
-                    .items_center()
-                    .text_color(FG)
-                    .child(
-                        Icon::new(icon)
-                            .small()
-                            .text_color(if active { FG } else { MUTED }),
-                    )
-                    .child(div().font_medium().child(label))
-                    .child(div().flex_1())
-                    .when_some(shortcut, |this, shortcut| {
-                        this.child(inline_shortcut_badge(shortcut))
-                    }),
-            )
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.open_main_page(page, cx);
-                this.root_focus.focus(window, cx);
-            }))
+        let collapsed = self.collapsed_sidebar();
+        let item = ListItem::new(id).py_2().rounded_xl();
+        let item = if collapsed { item.px_1() } else { item.px_3() };
+        item.bg(if active {
+            FG.opacity(0.07)
+        } else {
+            BLACK.opacity(0.0)
+        })
+        .accessibility_label(label)
+        .child(
+            div()
+                .relative()
+                .h_flex()
+                .w_full()
+                .gap_3()
+                .items_center()
+                .when(collapsed, |this| this.justify_center())
+                .text_color(FG)
+                .child(
+                    Icon::new(icon)
+                        .small()
+                        .text_color(if active { FG } else { MUTED }),
+                )
+                .when(!collapsed, |this| {
+                    this.child(div().font_medium().child(label))
+                        .child(div().flex_1())
+                })
+                .when_some(shortcut.filter(|_| !collapsed), |this, shortcut| {
+                    this.child(inline_shortcut_badge(shortcut))
+                })
+                .when_some(shortcut.filter(|_| collapsed), |this, shortcut| {
+                    this.child(overlay_shortcut_badge(shortcut))
+                }),
+        )
+        .on_click(cx.listener(move |this, _, window, cx| {
+            this.open_main_page(page, cx);
+            this.root_focus.focus(window, cx);
+        }))
     }
 
     fn card(
@@ -8127,6 +8271,20 @@ impl YandexFast {
             }))
     }
 
+    fn collapsed_sidebar(&self) -> bool {
+        self.viewport_width < 900.0
+    }
+
+    fn sidebar_width_for_viewport(&self, viewport_width: f32) -> f32 {
+        if viewport_width < 900.0 {
+            84.0
+        } else if self.compact_sidebar {
+            224.0
+        } else {
+            252.0
+        }
+    }
+
     fn sidebar_playlist_item(&self, playlist: Playlist, cx: &mut Context<Self>) -> ListItem {
         let context_playlist = playlist.clone();
         let compact = self.compact_sidebar;
@@ -8211,11 +8369,15 @@ impl YandexFast {
             })
             .unwrap_or_default();
 
-        div()
-            .v_flex()
-            .w(px(if self.compact_sidebar { 224.0 } else { 252.0 }))
-            .h_full()
-            .flex_shrink_0()
+        let collapsed = self.collapsed_sidebar();
+        let sidebar_width = self.sidebar_width_for_viewport(self.viewport_width);
+        let sidebar = div().v_flex().w(px(sidebar_width)).h_full().flex_shrink_0();
+        let sidebar = if collapsed {
+            sidebar.p_3().gap_4()
+        } else {
+            sidebar.p_5().gap_6()
+        };
+        sidebar
             .bg(
                 if self.page == Page::Wave && self.queue_is_wave && self.current_track.is_some() {
                     BLACK.opacity(0.32)
@@ -8223,34 +8385,35 @@ impl YandexFast {
                     BLACK
                 },
             )
-            .p_5()
-            .gap_6()
             .child(
                 div()
                     .h_flex()
                     .items_center()
+                    .when(collapsed, |this| this.justify_center())
                     .gap_2()
                     .child(Icon::new(IconName::Asterisk).size_8().text_color(YELLOW))
-                    .child(
-                        div()
-                            .v_flex()
-                            .child(
-                                div()
-                                    .font_bold()
-                                    .text_lg()
-                                    .line_height(px(20.))
-                                    .text_color(YELLOW)
-                                    .child("Yandex"),
-                            )
-                            .child(
-                                div()
-                                    .font_bold()
-                                    .text_lg()
-                                    .line_height(px(20.))
-                                    .text_color(YELLOW)
-                                    .child("Music"),
-                            ),
-                    ),
+                    .when(!collapsed, |this| {
+                        this.child(
+                            div()
+                                .v_flex()
+                                .child(
+                                    div()
+                                        .font_bold()
+                                        .text_lg()
+                                        .line_height(px(20.))
+                                        .text_color(YELLOW)
+                                        .child("Yandex"),
+                                )
+                                .child(
+                                    div()
+                                        .font_bold()
+                                        .text_lg()
+                                        .line_height(px(20.))
+                                        .text_color(YELLOW)
+                                        .child("Music"),
+                                ),
+                        )
+                    }),
             )
             .child({
                 let nav_rows: Vec<AnyElement> = normalized_sidebar_order(&self.sidebar_order)
@@ -8306,7 +8469,7 @@ impl YandexFast {
                     .collect();
                 div().v_flex().gap_1().children(nav_rows)
             })
-            .when(!playlist_rows.is_empty(), |this| {
+            .when(!collapsed && !playlist_rows.is_empty(), |this| {
                 this.child(
                     div()
                         .v_flex()
@@ -8344,6 +8507,7 @@ impl YandexFast {
                         .id("sidebar-account")
                         .h_flex()
                         .items_center()
+                        .when(collapsed, |this| this.justify_center())
                         .gap_3()
                         .p_2()
                         .rounded_xl()
@@ -8372,32 +8536,34 @@ impl YandexFast {
                                 .justify_center()
                                 .child(div().font_semibold().text_color(FG).child(initial)),
                         )
-                        .child(
-                            div()
-                                .v_flex()
-                                .min_w_0()
-                                .child(
-                                    div()
-                                        .truncate()
-                                        .text_sm()
-                                        .font_medium()
-                                        .text_color(FG)
-                                        .child(account.display_name),
-                                )
-                                .child(if account.plus {
-                                    div()
-                                        .px_2()
-                                        .py_1()
-                                        .rounded_full()
-                                        .bg(YELLOW)
-                                        .text_xs()
-                                        .font_bold()
-                                        .text_color(BLACK)
-                                        .child("Plus")
-                                } else {
-                                    div().text_xs().text_color(DIM).child("Без Plus")
-                                }),
-                        ),
+                        .when(!collapsed, |this| {
+                            this.child(
+                                div()
+                                    .v_flex()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .text_sm()
+                                            .font_medium()
+                                            .text_color(FG)
+                                            .child(account.display_name),
+                                    )
+                                    .child(if account.plus {
+                                        div()
+                                            .px_2()
+                                            .py_1()
+                                            .rounded_full()
+                                            .bg(YELLOW)
+                                            .text_xs()
+                                            .font_bold()
+                                            .text_color(BLACK)
+                                            .child("Plus")
+                                    } else {
+                                        div().text_xs().text_color(DIM).child("Без Plus")
+                                    }),
+                            )
+                        }),
                 )
             })
     }
@@ -8455,32 +8621,35 @@ impl YandexFast {
                 )
             })
             .child(div().flex_1())
-            .when_some(self.account.clone(), |this, account| {
-                this.child(
-                    div()
-                        .h_flex()
-                        .gap_2()
-                        .items_center()
-                        .rounded_full()
-                        .px_3()
-                        .py_2()
-                        .bg(PANEL.opacity(0.82))
-                        .border_1()
-                        .border_color(BORDER)
-                        .child(if account.plus {
-                            Icon::new(IconName::BadgeCheck).small().text_color(YELLOW)
-                        } else {
-                            Icon::new(IconName::UserRound).small().text_color(MUTED)
-                        })
-                        .child(
-                            div()
-                                .text_sm()
-                                .font_medium()
-                                .text_color(FG)
-                                .child(account.display_name),
-                        ),
-                )
-            })
+            .when_some(
+                self.account.clone().filter(|_| !self.collapsed_sidebar()),
+                |this, account| {
+                    this.child(
+                        div()
+                            .h_flex()
+                            .gap_2()
+                            .items_center()
+                            .rounded_full()
+                            .px_3()
+                            .py_2()
+                            .bg(PANEL.opacity(0.82))
+                            .border_1()
+                            .border_color(BORDER)
+                            .child(if account.plus {
+                                Icon::new(IconName::BadgeCheck).small().text_color(YELLOW)
+                            } else {
+                                Icon::new(IconName::UserRound).small().text_color(MUTED)
+                            })
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_medium()
+                                    .text_color(FG)
+                                    .child(account.display_name),
+                            ),
+                    )
+                },
+            )
     }
 
     fn render_home(&mut self, cx: &mut Context<Self>) -> Div {
@@ -10324,7 +10493,10 @@ impl YandexFast {
                 "серверные станции активности из Rotor API",
             ),
         ] {
-            let available_width = (self.viewport_width - 356.0).max(320.0);
+            let available_width = (self.viewport_width
+                - self.sidebar_width_for_viewport(self.viewport_width)
+                - 104.0)
+                .max(320.0);
             let station_columns = (available_width / 302.0).floor().max(1.0);
             let station_width = ((available_width - (station_columns - 1.0) * 12.0)
                 / station_columns)
@@ -10343,10 +10515,8 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .gap_3()
-                    .child(
-                        div()
-                            .h_flex()
-                            .items_end()
+                    .child({
+                        let heading = div()
                             .gap_3()
                             .child(section_title(self.tr(
                                 match title {
@@ -10360,8 +10530,13 @@ impl YandexFast {
                                     _ => "By activity",
                                 },
                             )))
-                            .child(muted(subtitle)),
-                    )
+                            .child(muted(subtitle));
+                        if self.viewport_width < 1100.0 {
+                            heading.v_flex().gap_1()
+                        } else {
+                            heading.h_flex().items_end()
+                        }
+                    })
                     .child(
                         div()
                             .h_flex()
@@ -10453,7 +10628,11 @@ impl YandexFast {
         let viewport_height: f32 = viewport.height.into();
         // `viewport` здесь — всё окно, а не только правая контентная область.
         // Без вычитания sidebar адаптивные размеры Волны системно завышались.
-        let sidebar_width = if self.wave_focus_mode { 0.0 } else { 252.0 };
+        let sidebar_width = if self.wave_focus_mode {
+            0.0
+        } else {
+            self.sidebar_width_for_viewport(viewport_width)
+        };
         let content_width = (viewport_width - sidebar_width).max(360.0);
         let compact_width = content_width < 1120.0;
         let short_layout = viewport_height < 740.0;
@@ -11810,13 +11989,24 @@ impl YandexFast {
 
         let accent = self.cover_palette.unwrap_or(YELLOW);
         let scene_colors = wave_scene_colors(accent, [accent; 6], true);
-        div()
-            .h_flex()
-            .relative()
+        let compact_now_playing = self.viewport_width < 1280.0;
+        let short_now_playing = self.viewport_height < 560.0;
+        let cover_size = if short_now_playing {
+            112.0
+        } else if compact_now_playing {
+            210.0
+        } else {
+            320.0
+        };
+        let root = if compact_now_playing {
+            div().v_flex().w_full()
+        } else {
+            div().h_flex().size_full()
+        };
+        root.relative()
             .overflow_hidden()
-            .size_full()
-            .gap_8()
-            .p_8()
+            .when(short_now_playing, |this| this.gap_4().p_4())
+            .when(!short_now_playing, |this| this.gap_8().p_8())
             .bg(BLACK)
             .child(
                 img(wave_scene_texture(&scene_colors, self.animation_style))
@@ -11834,25 +12024,73 @@ impl YandexFast {
             .child(
                 div()
                     .v_flex()
-                    .flex_1()
+                    .when(!compact_now_playing, |this| this.flex_1())
+                    .when(compact_now_playing, |this| this.w_full())
                     .min_w_0()
                     .items_center()
-                    .gap_3()
-                    .pt_6()
-                    .child(cover(track.cover_url("400x400"), 280.0, false).shadow_lg())
-                    .child(visualizer(
-                        "now-playing-visualizer",
-                        self.paused,
-                        self.effective_animation_quality(),
-                    ))
+                    .when(short_now_playing, |this| this.gap_1())
+                    .when(!short_now_playing, |this| this.gap_3().pt_6())
+                    .child(cover(track.cover_url("400x400"), cover_size, false).shadow_lg())
+                    .when(!short_now_playing, |this| {
+                        this.child(visualizer(
+                            "now-playing-visualizer",
+                            self.paused,
+                            self.effective_animation_quality(),
+                        ))
+                    })
                     .child(
                         div()
-                            .text_3xl()
+                            .when(short_now_playing, |this| this.text_xl())
+                            .when(!short_now_playing, |this| this.text_3xl())
                             .font_bold()
                             .text_color(FG)
                             .child(track.title.clone()),
                     )
-                    .child(div().text_xl().text_color(MUTED).child(track.artist_line()))
+                    .child(
+                        div()
+                            .when(short_now_playing, |this| this.text_sm())
+                            .when(!short_now_playing, |this| this.text_xl())
+                            .text_color(MUTED)
+                            .child(track.artist_line()),
+                    )
+                    .child(
+                        div()
+                            .h_flex()
+                            .items_center()
+                            .justify_center()
+                            .gap_3()
+                            .child(
+                                Button::new("now-playing-prev")
+                                    .ghost()
+                                    .icon(IconName::SkipBack)
+                                    .accessibility_label("Предыдущий трек")
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.previous_track(cx)),
+                                    ),
+                            )
+                            .child(
+                                Button::new("now-playing-play")
+                                    .primary()
+                                    .large()
+                                    .accessibility_label("Пауза или воспроизведение")
+                                    .icon(if self.paused || self.player_empty {
+                                        IconName::Play
+                                    } else {
+                                        IconName::Pause
+                                    })
+                                    .loading(self.audio_loading)
+                                    .on_click(cx.listener(|this, _, _, cx| this.toggle_play(cx))),
+                            )
+                            .child(
+                                Button::new("now-playing-next")
+                                    .ghost()
+                                    .icon(IconName::SkipForward)
+                                    .accessibility_label("Следующий трек")
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.next_track(true, cx)),
+                                    ),
+                            ),
+                    )
                     .when(track.remember_position, |this| {
                         let marks = self.bookmarks.get(&track.id).cloned().unwrap_or_default();
                         this.child(
@@ -11917,43 +12155,45 @@ impl YandexFast {
                                 }),
                         )
                     })
-                    .child(
-                        div()
-                            .h_flex()
-                            .gap_2()
-                            .items_center()
-                            .child(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .rounded_full()
-                                    .bg(YELLOW.opacity(0.13))
-                                    .text_xs()
-                                    .font_semibold()
-                                    .text_color(YELLOW)
-                                    .child(self.status.clone()),
-                            )
-                            .child(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .rounded_full()
-                                    .bg(PANEL2)
-                                    .text_xs()
-                                    .text_color(MUTED)
-                                    .child(format!(
-                                        "{} / {}",
-                                        fmt_secs(self.position),
-                                        fmt_secs(self.duration)
-                                    )),
-                            ),
-                    ),
+                    .when(!short_now_playing, |this| {
+                        this.child(
+                            div()
+                                .h_flex()
+                                .gap_2()
+                                .items_center()
+                                .child(
+                                    div()
+                                        .px_2()
+                                        .py_1()
+                                        .rounded_full()
+                                        .bg(YELLOW.opacity(0.13))
+                                        .text_xs()
+                                        .font_semibold()
+                                        .text_color(YELLOW)
+                                        .child(self.status.clone()),
+                                )
+                                .child(
+                                    div()
+                                        .px_2()
+                                        .py_1()
+                                        .rounded_full()
+                                        .bg(PANEL2)
+                                        .text_xs()
+                                        .text_color(MUTED)
+                                        .child(format!(
+                                            "{} / {}",
+                                            fmt_secs(self.position),
+                                            fmt_secs(self.duration)
+                                        )),
+                                ),
+                        )
+                    }),
             )
             .child(
                 div()
                     .v_flex()
-                    .w(px(430.))
-                    .h_full()
+                    .when(!compact_now_playing, |this| this.w(px(430.)).h_full())
+                    .when(compact_now_playing, |this| this.w_full().max_h(px(560.)))
                     .min_h_0()
                     .overflow_y_scrollbar()
                     .flex_shrink_0()
@@ -12730,10 +12970,15 @@ impl YandexFast {
 
     fn render_player(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let viewport_width: f32 = window.viewport_size().width.into();
-        let compact_player = viewport_width < 1280.0;
+        let viewport_height: f32 = window.viewport_size().height.into();
+        let compact_player = viewport_width < 1450.0;
         let tiny_player = viewport_width < 1080.0;
         let micro_player = viewport_width < 900.0;
-        let left_width = if micro_player {
+        let compact_seek_controls = viewport_width < 1040.0;
+        let nano_player = viewport_width < 640.0;
+        let left_width = if nano_player {
+            44.0
+        } else if micro_player {
             140.0
         } else if tiny_player {
             150.0
@@ -12743,11 +12988,11 @@ impl YandexFast {
             (viewport_width * 0.17).clamp(310.0, 400.0)
         };
         let right_width = if micro_player {
-            72.0
+            104.0
         } else if tiny_player {
-            150.0
+            112.0
         } else if compact_player {
-            142.0
+            172.0
         } else {
             320.0
         };
@@ -13146,7 +13391,7 @@ impl YandexFast {
                                         .child(fmt_secs(self.position)),
                                 )
                             })
-                            .when(!micro_player, |this| {
+                            .when(!compact_seek_controls, |this| {
                                 this.child(
                                     div()
                                         .relative()
@@ -13169,7 +13414,7 @@ impl YandexFast {
                                 )
                             })
                             .child(div().flex_1().child(Slider::new(&self.seek_slider)))
-                            .when(!micro_player, |this| {
+                            .when(!compact_seek_controls, |this| {
                                 this.child(
                                     div()
                                         .relative()
@@ -13208,7 +13453,7 @@ impl YandexFast {
                     .justify_end()
                     .items_center()
                     .gap_2()
-                    .when(!micro_player, |this| {
+                    .when(!tiny_player, |this| {
                         this.child(
                             div()
                                 .relative()
@@ -13236,6 +13481,24 @@ impl YandexFast {
                                     } else {
                                         this.open_now_playing(cx);
                                     }
+                                })),
+                        )
+                    })
+                    .when(compact_player, |this| {
+                        this.child(
+                            Button::new("player-overflow")
+                                .ghost()
+                                .icon(IconName::EllipsisVertical)
+                                .accessibility_label("Дополнительные кнопки плеера")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.open_context_menu(
+                                        ContextMenuTarget::PlayerOverflow { micro: tiny_player },
+                                        point(
+                                            px(viewport_width - 150.0),
+                                            px(viewport_height - 112.0),
+                                        ),
+                                        cx,
+                                    );
                                 })),
                         )
                     })
@@ -13366,6 +13629,7 @@ impl YandexFast {
 
     fn render_content(&mut self, cx: &mut Context<Self>, viewport: Size<Pixels>) -> Div {
         self.viewport_width = viewport.width.into();
+        self.viewport_height = viewport.height.into();
         match self.page {
             Page::Home => self.render_home(cx),
             Page::Search => self.render_search(cx),
@@ -13448,6 +13712,7 @@ impl Render for YandexFast {
         let root_viewport = window.viewport_size();
         let root_viewport_width: f32 = root_viewport.width.into();
         let root_viewport_height: f32 = root_viewport.height.into();
+        self.viewport_width = root_viewport_width;
         let banner_width = (root_viewport_width - 330.0).clamp(300.0, 520.0);
         let observed_size = (
             root_viewport_width.round().max(1.0) as u32,
@@ -13586,23 +13851,29 @@ impl Render for YandexFast {
             .on_action(cx.listener(|this, _: &MuteAction, window, cx| this.toggle_mute(window, cx)))
             .on_action(cx.listener(|this, _: &ToggleShuffleAction, _, cx| this.toggle_shuffle(cx)))
             .on_action(cx.listener(|this, _: &CycleRepeatAction, _, cx| this.cycle_repeat(cx)))
-            .on_action(
-                cx.listener(|this, _: &GoHomeAction, _, cx| this.open_main_page(Page::Home, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &GoWaveAction, _, cx| this.open_main_page(Page::Wave, cx)),
-            )
-            .on_action(cx.listener(|this, _: &GoLibraryAction, _, cx| {
-                this.open_main_page(Page::Library, cx)
+            .on_action(cx.listener(|this, _: &GoHomeAction, window, cx| {
+                this.open_main_page(Page::Home, cx);
+                this.root_focus.focus(window, cx);
             }))
-            .on_action(
-                cx.listener(|this, _: &GoChartAction, _, cx| this.open_main_page(Page::Chart, cx)),
-            )
-            .on_action(cx.listener(|this, _: &GoStationsAction, _, cx| {
-                this.open_main_page(Page::Stations, cx)
+            .on_action(cx.listener(|this, _: &GoWaveAction, window, cx| {
+                this.open_main_page(Page::Wave, cx);
+                this.root_focus.focus(window, cx);
             }))
-            .on_action(cx.listener(|this, _: &GoSettingsAction, _, cx| {
-                this.open_main_page(Page::Settings, cx)
+            .on_action(cx.listener(|this, _: &GoLibraryAction, window, cx| {
+                this.open_main_page(Page::Library, cx);
+                this.root_focus.focus(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &GoChartAction, window, cx| {
+                this.open_main_page(Page::Chart, cx);
+                this.root_focus.focus(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &GoStationsAction, window, cx| {
+                this.open_main_page(Page::Stations, cx);
+                this.root_focus.focus(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &GoSettingsAction, window, cx| {
+                this.open_main_page(Page::Settings, cx);
+                this.root_focus.focus(window, cx);
             }))
             .on_action(
                 cx.listener(|this, _: &LikeCurrentAction, _, cx| this.toggle_like_current(cx)),
