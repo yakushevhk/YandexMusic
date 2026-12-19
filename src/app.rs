@@ -2020,6 +2020,12 @@ fn wave_particles(
         .max(2.0) as usize;
     let animate_particles =
         active && matches!(quality, AnimationQuality::Full | AnimationQuality::Balanced);
+    let particle_neutral = gpui_kit::Hsla {
+        h: 0.0,
+        s: 0.0,
+        l: 0.97,
+        a: 1.0,
+    };
     let particles: Vec<AnyElement> = (0..particle_count)
         .map(|index| {
             let seed = index as f32;
@@ -2031,7 +2037,11 @@ fn wave_particles(
                 .fract()
                 .abs()
                 .clamp(0.03, 0.93);
-            let color = if index % 6 == 0 { accent } else { color_fg() };
+            let color = if index % 6 == 0 {
+                accent
+            } else {
+                particle_neutral
+            };
             let particle_mask_alpha = 0.5;
             let data = wave_dot_svg(color, particle_mask_alpha);
             let size_px = 2.8 + (index % 4) as f32;
