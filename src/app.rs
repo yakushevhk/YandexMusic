@@ -29,6 +29,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
@@ -41,54 +42,105 @@ impl Render for WaveSeekDrag {
     }
 }
 
-const YELLOW: gpui_kit::Hsla = gpui_kit::Hsla {
-    h: 0.145,
-    s: 1.0,
-    l: 0.52,
-    a: 1.0,
-};
-const BLACK: gpui_kit::Hsla = gpui_kit::Hsla {
+const ON_YELLOW: gpui_kit::Hsla = gpui_kit::Hsla {
     h: 0.0,
     s: 0.0,
     l: 0.015,
     a: 1.0,
 };
-const PANEL: gpui_kit::Hsla = gpui_kit::Hsla {
+const SCRIM_BLACK: gpui_kit::Hsla = gpui_kit::Hsla {
     h: 0.0,
     s: 0.0,
-    l: 0.065,
+    l: 0.015,
     a: 1.0,
 };
-const PANEL2: gpui_kit::Hsla = gpui_kit::Hsla {
-    h: 0.0,
-    s: 0.0,
-    l: 0.11,
-    a: 1.0,
-};
-const BORDER: gpui_kit::Hsla = gpui_kit::Hsla {
-    h: 0.0,
-    s: 0.0,
-    l: 1.0,
-    a: 0.09,
-};
-const FG: gpui_kit::Hsla = gpui_kit::Hsla {
-    h: 0.0,
-    s: 0.0,
-    l: 0.96,
-    a: 1.0,
-};
-const MUTED: gpui_kit::Hsla = gpui_kit::Hsla {
-    h: 0.0,
-    s: 0.0,
-    l: 0.65,
-    a: 1.0,
-};
-const DIM: gpui_kit::Hsla = gpui_kit::Hsla {
-    h: 0.0,
-    s: 0.0,
-    l: 0.52,
-    a: 1.0,
-};
+
+static LIGHT_THEME: AtomicBool = AtomicBool::new(false);
+
+fn light_theme() -> bool {
+    LIGHT_THEME.load(Ordering::Relaxed)
+}
+
+fn color_yellow() -> gpui_kit::Hsla {
+    gpui_kit::Hsla {
+        h: 0.145,
+        s: 1.0,
+        l: 0.52,
+        a: 1.0,
+    }
+}
+
+fn color_accent_text() -> gpui_kit::Hsla {
+    gpui_kit::Hsla {
+        h: 0.145,
+        s: 1.0,
+        l: if light_theme() { 0.29 } else { 0.52 },
+        a: 1.0,
+    }
+}
+
+fn color_black() -> gpui_kit::Hsla {
+    gpui_kit::Hsla {
+        h: 0.0,
+        s: 0.0,
+        l: if light_theme() { 0.955 } else { 0.015 },
+        a: 1.0,
+    }
+}
+
+fn color_panel() -> gpui_kit::Hsla {
+    gpui_kit::Hsla {
+        h: 0.0,
+        s: 0.0,
+        l: if light_theme() { 0.9 } else { 0.065 },
+        a: 1.0,
+    }
+}
+
+fn color_panel2() -> gpui_kit::Hsla {
+    gpui_kit::Hsla {
+        h: 0.0,
+        s: 0.0,
+        l: if light_theme() { 0.985 } else { 0.11 },
+        a: 1.0,
+    }
+}
+
+fn color_border() -> gpui_kit::Hsla {
+    gpui_kit::Hsla {
+        h: 0.0,
+        s: 0.0,
+        l: if light_theme() { 0.0 } else { 1.0 },
+        a: 0.09,
+    }
+}
+
+fn color_fg() -> gpui_kit::Hsla {
+    gpui_kit::Hsla {
+        h: 0.0,
+        s: 0.0,
+        l: if light_theme() { 0.08 } else { 0.96 },
+        a: 1.0,
+    }
+}
+
+fn color_muted() -> gpui_kit::Hsla {
+    gpui_kit::Hsla {
+        h: 0.0,
+        s: 0.0,
+        l: if light_theme() { 0.34 } else { 0.65 },
+        a: 1.0,
+    }
+}
+
+fn color_dim() -> gpui_kit::Hsla {
+    gpui_kit::Hsla {
+        h: 0.0,
+        s: 0.0,
+        l: if light_theme() { 0.5 } else { 0.52 },
+        a: 1.0,
+    }
+}
 
 static COVER_PREFETCH_IN_FLIGHT: LazyLock<Mutex<HashSet<String>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
@@ -370,6 +422,8 @@ struct AppSettings {
     #[serde(default)]
     english_ui: bool,
     #[serde(default)]
+    light_theme: bool,
+    #[serde(default)]
     debug_overlay: bool,
     #[serde(default)]
     output_device: Option<String>,
@@ -454,6 +508,7 @@ impl Default for AppSettings {
             last_changelog_version: String::new(),
             onboarding_seen: false,
             english_ui: false,
+            light_theme: false,
             debug_overlay: false,
             output_device: None,
             mini_player: false,
@@ -693,6 +748,7 @@ pub struct YandexFast {
     onboarding_seen: bool,
     onboarding_visible: bool,
     english_ui: bool,
+    light_theme: bool,
     debug_overlay: bool,
     debug_frame_count: u32,
     debug_fps: f32,
@@ -943,12 +999,12 @@ fn section_title(title: impl Into<SharedString>) -> Div {
     div()
         .text_xl()
         .font_semibold()
-        .text_color(FG)
+        .text_color(color_fg())
         .child(title.into())
 }
 
 fn muted(text: impl Into<SharedString>) -> Div {
-    div().text_sm().text_color(MUTED).child(text.into())
+    div().text_sm().text_color(color_muted()).child(text.into())
 }
 
 fn skeleton_bar(width: f32, height: f32, opacity: f32) -> Div {
@@ -956,7 +1012,7 @@ fn skeleton_bar(width: f32, height: f32, opacity: f32) -> Div {
         .w(px(width))
         .h(px(height))
         .rounded_full()
-        .bg(FG.opacity(opacity))
+        .bg(color_fg().opacity(opacity))
 }
 
 fn skeleton_track_rows(count: usize) -> Div {
@@ -973,14 +1029,14 @@ fn skeleton_track_rows(count: usize) -> Div {
                 .px_3()
                 .py_2()
                 .rounded_xl()
-                .bg(FG.opacity(0.025 + (index % 2) as f32 * 0.012))
+                .bg(color_fg().opacity(0.025 + (index % 2) as f32 * 0.012))
                 .child(
                     div()
                         .w(px(52.))
                         .h(px(52.))
                         .rounded_xl()
                         .flex_shrink_0()
-                        .bg(FG.opacity(0.07)),
+                        .bg(color_fg().opacity(0.07)),
                 )
                 .child(
                     div()
@@ -1011,7 +1067,7 @@ fn skeleton_cards(count: usize) -> Div {
                         .w(px(168.))
                         .h(px(168.))
                         .rounded_2xl()
-                        .bg(FG.opacity(0.052 + (index % 3) as f32 * 0.012)),
+                        .bg(color_fg().opacity(0.052 + (index % 3) as f32 * 0.012)),
                 )
                 .child(skeleton_bar(118.0, 11.0, 0.09))
                 .child(skeleton_bar(82.0, 9.0, 0.055))
@@ -1033,7 +1089,7 @@ fn skeleton_page(label: &str, rows: bool) -> Div {
                         .w(px(10.))
                         .h(px(10.))
                         .rounded_full()
-                        .bg(YELLOW.opacity(0.78)),
+                        .bg(color_yellow().opacity(0.78)),
                 )
                 .child(muted(label.to_string())),
         )
@@ -1114,7 +1170,7 @@ fn wave_karaoke_block(
             .truncate()
             .text_size(px(side_size))
             .line_height(px(side_size + 4.0))
-            .text_color(FG.opacity(opacity))
+            .text_color(color_fg().opacity(opacity))
             .child(text)
     };
     div()
@@ -1126,9 +1182,9 @@ fn wave_karaoke_block(
         .px_4()
         .py_3()
         .rounded_3xl()
-        .bg(BLACK.opacity(0.24))
+        .bg(color_black().opacity(0.24))
         .border_1()
-        .border_color(FG.opacity(0.07))
+        .border_color(color_fg().opacity(0.07))
         .children({
             before
                 .iter()
@@ -1161,11 +1217,11 @@ fn wave_karaoke_block(
                                 .line_height(px(current_size + 5.0))
                                 .font_bold()
                                 .text_color(if word_progress >= 0.92 {
-                                    YELLOW
+                                    color_accent_text()
                                 } else if word_progress > 0.0 {
-                                    YELLOW.opacity(0.58)
+                                    color_accent_text().opacity(0.58)
                                 } else {
-                                    FG.opacity(0.42)
+                                    color_fg().opacity(0.42)
                                 })
                                 .child(word)
                         }))
@@ -1176,13 +1232,13 @@ fn wave_karaoke_block(
                             .w(px(max_width * 0.42))
                             .h(px(2.))
                             .rounded_full()
-                            .bg(FG.opacity(0.12))
+                            .bg(color_fg().opacity(0.12))
                             .child(
                                 div()
                                     .h_full()
                                     .w(relative(line_progress.clamp(0.02, 1.0)))
                                     .rounded_full()
-                                    .bg(YELLOW.opacity(0.82)),
+                                    .bg(color_yellow().opacity(0.82)),
                             ),
                     )
                 }),
@@ -1203,29 +1259,29 @@ fn wave_circle_control(icon: IconName, diameter: f32, emphasized: bool) -> Div {
         .rounded_full()
         .cursor_pointer()
         .bg(if emphasized {
-            YELLOW.opacity(0.16)
+            color_yellow().opacity(0.16)
         } else {
-            BLACK.opacity(0.24)
+            color_black().opacity(0.24)
         })
         .border_1()
         .border_color(if emphasized {
-            YELLOW.opacity(0.34)
+            color_yellow().opacity(0.34)
         } else {
-            FG.opacity(0.08)
+            color_fg().opacity(0.08)
         })
         .flex()
         .items_center()
         .justify_center()
         .child(Icon::new(icon).small().text_color(if emphasized {
-            YELLOW
+            color_accent_text()
         } else {
-            FG.opacity(0.78)
+            color_fg().opacity(0.78)
         }))
         .hover(|this| {
             this.bg(if emphasized {
-                YELLOW.opacity(0.22)
+                color_yellow().opacity(0.22)
             } else {
-                FG.opacity(0.1)
+                color_fg().opacity(0.1)
             })
         })
 }
@@ -1240,15 +1296,15 @@ fn inline_shortcut_badge(label: &str) -> Div {
         .h(px(18.))
         .px(px(5.))
         .rounded_full()
-        .bg(BLACK.opacity(0.9))
+        .bg(color_black().opacity(0.9))
         .border_1()
-        .border_color(YELLOW.opacity(0.72))
+        .border_color(color_yellow().opacity(0.72))
         .shadow_sm()
         .text_size(px(10.))
         .line_height(px(16.))
         .font_bold()
         .text_center()
-        .text_color(YELLOW)
+        .text_color(color_accent_text())
         .child(label.to_string())
 }
 
@@ -1266,13 +1322,13 @@ fn empty_state(title: &str, body: &str) -> Div {
         .gap_2()
         .p_5()
         .rounded_2xl()
-        .bg(PANEL.opacity(0.62))
+        .bg(color_panel().opacity(0.62))
         .border_1()
-        .border_color(BORDER)
+        .border_color(color_border())
         .child(
             div()
                 .font_semibold()
-                .text_color(FG)
+                .text_color(color_fg())
                 .child(title.to_string()),
         )
         .child(muted(body.to_string()))
@@ -1281,16 +1337,16 @@ fn empty_state(title: &str, body: &str) -> Div {
 fn app_background() -> Background {
     linear_gradient(
         145.,
-        linear_color_stop(BLACK, 0.),
-        linear_color_stop(BLACK, 1.),
+        linear_color_stop(color_black(), 0.),
+        linear_color_stop(color_black(), 1.),
     )
 }
 
 fn panel_background() -> Background {
     linear_gradient(
         150.,
-        linear_color_stop(PANEL2.opacity(0.92), 0.),
-        linear_color_stop(PANEL.opacity(0.92), 1.),
+        linear_color_stop(color_panel2().opacity(0.92), 0.),
+        linear_color_stop(color_panel().opacity(0.92), 1.),
     )
 }
 
@@ -1303,7 +1359,7 @@ fn visualizer(id: &'static str, paused: bool, quality: AnimationQuality) -> AnyE
                     .w(px(3.))
                     .h(px(4.0 + index as f32 % 2.0))
                     .rounded_full()
-                    .bg(DIM)
+                    .bg(color_dim())
             })
             .collect();
         return frame.children(bars).into_any_element();
@@ -1332,7 +1388,7 @@ fn visualizer(id: &'static str, paused: bool, quality: AnimationQuality) -> AnyE
                             .w(px(3.))
                             .h(px(height))
                             .rounded_full()
-                            .bg(YELLOW.opacity(0.68 + primary * 0.32))
+                            .bg(color_yellow().opacity(0.68 + primary * 0.32))
                     })
                     .collect();
                 this.children(bars)
@@ -1367,9 +1423,9 @@ fn waveform_strip(envelope: Option<&AudioEnvelope>, progress: f32) -> Option<Div
                     .h(px(3.0 + level * 10.0))
                     .rounded_full()
                     .bg(if played {
-                        YELLOW.opacity(0.7)
+                        color_yellow().opacity(0.7)
                     } else {
-                        FG.opacity(0.16 + level * 0.12)
+                        color_fg().opacity(0.16 + level * 0.12)
                     })
             })),
     )
@@ -1975,7 +2031,7 @@ fn wave_particles(
                 .fract()
                 .abs()
                 .clamp(0.03, 0.93);
-            let color = if index % 6 == 0 { accent } else { FG };
+            let color = if index % 6 == 0 { accent } else { color_fg() };
             let particle_mask_alpha = 0.5;
             let data = wave_dot_svg(color, particle_mask_alpha);
             let size_px = 2.8 + (index % 4) as f32;
@@ -2110,12 +2166,12 @@ fn cover(url: String, size: f32, rounded: bool) -> Div {
         .flex_shrink_0()
         .rounded(px(radius))
         .overflow_hidden()
-        .bg(PANEL2)
+        .bg(color_panel2())
         .flex()
         .items_center()
         .justify_center()
         .when(url.is_empty(), |this| {
-            this.child(Icon::new(IconName::Music).text_color(DIM))
+            this.child(Icon::new(IconName::Music).text_color(color_dim()))
         })
         .when(!url.is_empty(), |this| {
             let image = if let Some(path) = cached_cover_variant(&url) {
@@ -2554,31 +2610,49 @@ fn analyze_audio_envelope(data: AudioData) -> Option<AudioEnvelope> {
 }
 
 impl YandexFast {
-    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        window.set_window_title("YandexFast");
-        Theme::change(ThemeMode::Dark, Some(window), cx);
+    fn apply_component_theme(window: &mut Window, cx: &mut Context<Self>, light: bool) {
+        Theme::change(
+            if light {
+                ThemeMode::Light
+            } else {
+                ThemeMode::Dark
+            },
+            Some(window),
+            cx,
+        );
         Theme::update(cx, |theme| {
             theme.font_family = "Inter".into();
-            theme.primary = YELLOW;
-            theme.primary_hover = YELLOW.opacity(0.86);
-            theme.primary_active = YELLOW.opacity(0.72);
-            theme.primary_foreground = BLACK;
-            theme.button_primary = YELLOW;
-            theme.button_primary_hover = YELLOW.opacity(0.86);
-            theme.button_primary_active = YELLOW.opacity(0.72);
-            theme.button_primary_foreground = BLACK;
-            theme.accent = YELLOW.opacity(0.18);
-            theme.accent_foreground = YELLOW;
-            theme.link = YELLOW;
-            theme.caret = YELLOW;
-            theme.ring = YELLOW.opacity(0.55);
-            theme.selection = YELLOW.opacity(0.28);
-            theme.progress_bar = YELLOW;
-            theme.list_hover = PANEL2.opacity(0.46);
+            theme.primary = color_yellow();
+            theme.primary_hover = color_yellow().opacity(0.86);
+            theme.primary_active = color_yellow().opacity(0.72);
+            theme.primary_foreground = ON_YELLOW;
+            theme.button_primary = color_yellow();
+            theme.button_primary_hover = color_yellow().opacity(0.86);
+            theme.button_primary_active = color_yellow().opacity(0.72);
+            theme.button_primary_foreground = ON_YELLOW;
+            theme.accent = color_yellow().opacity(0.18);
+            theme.accent_foreground = color_accent_text();
+            theme.link = color_accent_text();
+            theme.caret = color_accent_text();
+            theme.ring = color_yellow().opacity(0.55);
+            theme.selection = color_yellow().opacity(0.28);
+            theme.progress_bar = color_yellow();
+            theme.list_hover = if light {
+                color_fg().opacity(0.06)
+            } else {
+                color_panel2().opacity(0.46)
+            };
             theme.radius = px(12.);
             theme.radius_lg = px(20.);
             theme.window_radius = px(18.);
         });
+    }
+
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        window.set_window_title("YandexFast");
+        let settings = load_settings();
+        LIGHT_THEME.store(settings.light_theme, Ordering::Relaxed);
+        Self::apply_component_theme(window, cx, settings.light_theme);
         let root_focus = cx.focus_handle().tab_stop(true);
         root_focus.focus(window, cx);
         #[cfg(target_os = "windows")]
@@ -2597,7 +2671,6 @@ impl YandexFast {
         #[cfg(not(target_os = "windows"))]
         let native_hwnd = None;
 
-        let settings = load_settings();
         let token_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("OAuth-токен Яндекс Музыки")
@@ -2865,6 +2938,7 @@ impl YandexFast {
             onboarding_seen: settings.onboarding_seen,
             onboarding_visible: !settings.onboarding_seen,
             english_ui: settings.english_ui,
+            light_theme: settings.light_theme,
             debug_overlay: settings.debug_overlay,
             debug_frame_count: 0,
             debug_fps: 0.0,
@@ -3002,6 +3076,7 @@ impl YandexFast {
             last_changelog_version: self.last_changelog_version.clone(),
             onboarding_seen: self.onboarding_seen,
             english_ui: self.english_ui,
+            light_theme: self.light_theme,
             debug_overlay: self.debug_overlay,
             output_device: self.output_device.clone(),
             mini_player: self.mini_player,
@@ -6469,8 +6544,8 @@ impl YandexFast {
                     .rounded_lg()
                     .cursor_pointer()
                     .text_sm()
-                    .text_color(FG.opacity(0.88))
-                    .hover(|this| this.bg(FG.opacity(0.075)).text_color(FG))
+                    .text_color(color_fg().opacity(0.88))
+                    .hover(|this| this.bg(color_fg().opacity(0.075)).text_color(color_fg()))
                     .child($label)
                     .on_click(move |event, window, cx| {
                         cx.stop_propagation();
@@ -6878,9 +6953,9 @@ impl YandexFast {
                         .gap_1()
                         .p_2()
                         .rounded_xl()
-                        .bg(PANEL)
+                        .bg(color_panel())
                         .border_1()
-                        .border_color(FG.opacity(0.18))
+                        .border_color(color_fg().opacity(0.18))
                         .shadow_lg()
                         .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
                         .child(
@@ -7093,7 +7168,7 @@ impl YandexFast {
                                     .w_full()
                                     .truncate()
                                     .font_semibold()
-                                    .text_color(FG)
+                                    .text_color(color_fg())
                                     .child(track.title.clone()),
                             )
                             .child(
@@ -7101,7 +7176,7 @@ impl YandexFast {
                                     .w_full()
                                     .truncate()
                                     .text_sm()
-                                    .text_color(MUTED)
+                                    .text_color(color_muted())
                                     .child(track.artist_line()),
                             )
                             .child(
@@ -7109,13 +7184,13 @@ impl YandexFast {
                                     .h(px(4.))
                                     .w_full()
                                     .rounded_full()
-                                    .bg(FG.opacity(0.12))
+                                    .bg(color_fg().opacity(0.12))
                                     .child(
                                         div()
                                             .h_full()
                                             .w(relative(progress))
                                             .rounded_full()
-                                            .bg(YELLOW),
+                                            .bg(color_yellow()),
                                     ),
                             )
                             .child(
@@ -7179,7 +7254,7 @@ impl YandexFast {
                     div()
                         .flex_1()
                         .text_center()
-                        .text_color(MUTED)
+                        .text_color(color_muted())
                         .child(self.tr(
                             "Выберите трек для mini player",
                             "Choose a track for mini player",
@@ -7243,7 +7318,7 @@ impl YandexFast {
             .id("onboarding-backdrop")
             .absolute()
             .inset_0()
-            .bg(BLACK.opacity(0.64))
+            .bg(SCRIM_BLACK.opacity(0.64))
             .flex()
             .items_center()
             .justify_center()
@@ -7255,11 +7330,11 @@ impl YandexFast {
                     .gap_4()
                     .p_6()
                     .rounded_3xl()
-                    .bg(PANEL.opacity(0.98))
+                    .bg(color_panel().opacity(0.98))
                     .border_1()
-                    .border_color(YELLOW.opacity(0.28))
+                    .border_color(color_yellow().opacity(0.28))
                     .shadow_lg()
-                    .child(div().text_2xl().font_bold().text_color(FG).child(self.tr("Добро пожаловать в YandexFast", "Welcome to YandexFast")))
+                    .child(div().text_2xl().font_bold().text_color(color_fg()).child(self.tr("Добро пожаловать в YandexFast", "Welcome to YandexFast")))
                     .child(muted(self.tr("Быстрый старт: запустите Мою Волну, зажмите Cmd/Ctrl для подсказок, откройте Cmd/Ctrl+K для команд, а в книгах используйте ±15 секунд, скорость и закладки.", "Quick start: launch My Wave, hold Cmd/Ctrl for hints, open Cmd/Ctrl+K for commands, and use ±15 seconds, speed and bookmarks in books.")))
                     .child(muted(self.tr("Волна показывает karaoke-строки, фон подстраивается под обложку, а в библиотеке есть локальная история и статистика. Скачивания треков нет — только стриминг.", "Wave shows karaoke lines, the background adapts to the cover, and the library contains local history and statistics. There is no track downloading — streaming only.")))
                     .child(
@@ -7286,7 +7361,7 @@ impl YandexFast {
             .id("changelog-backdrop")
             .absolute()
             .inset_0()
-            .bg(BLACK.opacity(0.66))
+            .bg(SCRIM_BLACK.opacity(0.66))
             .flex()
             .items_center()
             .justify_center()
@@ -7299,15 +7374,15 @@ impl YandexFast {
                     .gap_3()
                     .p_6()
                     .rounded_3xl()
-                    .bg(PANEL.opacity(0.985))
+                    .bg(color_panel().opacity(0.985))
                     .border_1()
-                    .border_color(YELLOW.opacity(0.3))
+                    .border_color(color_yellow().opacity(0.3))
                     .shadow_lg()
                     .child(
                         div()
                             .text_2xl()
                             .font_bold()
-                            .text_color(FG)
+                            .text_color(color_fg())
                             .child(format!("Что нового в {version}")),
                     )
                     .child(muted("Короткие release notes встроены в приложение, поэтому после обновления не нужно открывать GitHub."))
@@ -7327,7 +7402,7 @@ impl YandexFast {
                                         .text_size(px(14.5))
                                         .line_height(px(21.0))
                                         .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(YELLOW)
+                                        .text_color(color_accent_text())
                                         .child(clean)
                                         .into_any_element()
                                 } else if let Some(bullet) = clean.strip_prefix("- ") {
@@ -7343,7 +7418,7 @@ impl YandexFast {
                                                 .h(px(5.))
                                                 .rounded_full()
                                                 .flex_shrink_0()
-                                                .bg(YELLOW.opacity(0.82)),
+                                                .bg(color_yellow().opacity(0.82)),
                                         )
                                         .child(
                                             div()
@@ -7351,7 +7426,7 @@ impl YandexFast {
                                                 .min_w_0()
                                                 .text_size(px(13.5))
                                                 .line_height(px(18.5))
-                                                .text_color(FG.opacity(0.84))
+                                                .text_color(color_fg().opacity(0.84))
                                                 .child(bullet.to_string()),
                                         )
                                         .into_any_element()
@@ -7359,7 +7434,7 @@ impl YandexFast {
                                     div()
                                         .text_size(px(13.5))
                                         .line_height(px(18.5))
-                                        .text_color(FG.opacity(0.82))
+                                        .text_color(color_fg().opacity(0.82))
                                         .child(clean)
                                         .into_any_element()
                                 }
@@ -7391,9 +7466,9 @@ impl YandexFast {
             .gap_2()
             .p_3()
             .rounded_2xl()
-            .bg(BLACK.opacity(0.96))
+            .bg(color_black().opacity(0.96))
             .border_1()
-            .border_color(YELLOW.opacity(0.24))
+            .border_color(color_yellow().opacity(0.24))
             .shadow_lg()
             .child(Input::new(&self.command_input).rounded_xl())
             .when(!has_items, |this| {
@@ -7402,7 +7477,7 @@ impl YandexFast {
                         .px_3()
                         .py_4()
                         .text_center()
-                        .text_color(MUTED)
+                        .text_color(color_muted())
                         .child(self.tr("Команда не найдена", "Command not found")),
                 )
             })
@@ -7412,9 +7487,9 @@ impl YandexFast {
                     .px_3()
                     .py_2()
                     .rounded_xl()
-                    .bg(FG.opacity(0.045))
+                    .bg(color_fg().opacity(0.045))
                     .cursor_pointer()
-                    .text_color(FG)
+                    .text_color(color_fg())
                     .child(label)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
@@ -7448,9 +7523,9 @@ impl YandexFast {
         let item = ListItem::new(id).py_2().rounded_xl();
         let item = if collapsed { item.px_1() } else { item.px_3() };
         item.bg(if active {
-            FG.opacity(0.07)
+            color_fg().opacity(0.07)
         } else {
-            BLACK.opacity(0.0)
+            color_black().opacity(0.0)
         })
         .accessibility_label(label)
         .child(
@@ -7461,12 +7536,12 @@ impl YandexFast {
                 .gap_3()
                 .items_center()
                 .when(collapsed, |this| this.justify_center())
-                .text_color(FG)
-                .child(
-                    Icon::new(icon)
-                        .small()
-                        .text_color(if active { FG } else { MUTED }),
-                )
+                .text_color(color_fg())
+                .child(Icon::new(icon).small().text_color(if active {
+                    color_fg()
+                } else {
+                    color_muted()
+                }))
                 .when(!collapsed, |this| {
                     this.child(div().font_medium().child(label))
                         .child(div().flex_1())
@@ -7504,7 +7579,7 @@ impl YandexFast {
             .rounded_2xl()
             .bg(panel_background())
             .border_1()
-            .border_color(BORDER)
+            .border_color(color_border())
             .shadow_lg()
             .accessibility_label(format!("{title}, {subtitle}"))
             .child(
@@ -7517,7 +7592,7 @@ impl YandexFast {
                             .w_full()
                             .truncate()
                             .font_semibold()
-                            .text_color(FG)
+                            .text_color(color_fg())
                             .child(title),
                     )
                     .child(
@@ -7525,7 +7600,7 @@ impl YandexFast {
                             .w_full()
                             .truncate()
                             .text_xs()
-                            .text_color(MUTED)
+                            .text_color(color_muted())
                             .child(subtitle),
                     ),
             )
@@ -7597,21 +7672,21 @@ impl YandexFast {
             item.py_2()
         };
         item.bg(if current {
-            YELLOW.opacity(0.13)
+            color_yellow().opacity(0.13)
         } else if multi_selected {
-            YELLOW.opacity(0.09)
+            color_yellow().opacity(0.09)
         } else if keyboard_selected {
-            PANEL2.opacity(0.72)
+            color_panel2().opacity(0.72)
         } else {
-            BLACK.opacity(0.0)
+            color_black().opacity(0.0)
         })
         .border_1()
         .border_color(if multi_selected {
-            YELLOW.opacity(0.36)
+            color_yellow().opacity(0.36)
         } else if keyboard_selected {
-            YELLOW.opacity(0.52)
+            color_yellow().opacity(0.52)
         } else {
-            BLACK.opacity(0.0)
+            color_black().opacity(0.0)
         })
         .accessibility_label(format!("{} — {}", track.artist_line(), track.title))
         .opacity(if unavailable { 0.56 } else { 1.0 })
@@ -7671,7 +7746,11 @@ impl YandexFast {
                             div()
                                 .w_6()
                                 .text_xs()
-                                .text_color(if current { YELLOW } else { DIM })
+                                .text_color(if current {
+                                    color_accent_text()
+                                } else {
+                                    color_dim()
+                                })
                                 .child(format!("{}", index + 1)),
                         )
                         .when(!compact_row, |this| {
@@ -7695,11 +7774,11 @@ impl YandexFast {
                                                 .truncate()
                                                 .font_medium()
                                                 .text_color(if current {
-                                                    YELLOW
+                                                    color_accent_text()
                                                 } else if unavailable {
-                                                    DIM
+                                                    color_dim()
                                                 } else {
-                                                    FG
+                                                    color_fg()
                                                 })
                                                 .child(if compact_row {
                                                     format!(
@@ -7717,8 +7796,8 @@ impl YandexFast {
                                                     .text_xs()
                                                     .px_1()
                                                     .rounded(px(3.))
-                                                    .bg(PANEL2)
-                                                    .text_color(MUTED)
+                                                    .bg(color_panel2())
+                                                    .text_color(color_muted())
                                                     .child("E"),
                                             )
                                         })
@@ -7730,8 +7809,8 @@ impl YandexFast {
                                                         .text_xs()
                                                         .px_1()
                                                         .rounded(px(3.))
-                                                        .bg(YELLOW.opacity(0.16))
-                                                        .text_color(YELLOW)
+                                                        .bg(color_yellow().opacity(0.16))
+                                                        .text_color(color_accent_text())
                                                         .child(label),
                                                 )
                                             },
@@ -7740,7 +7819,7 @@ impl YandexFast {
                                             this.child(
                                                 Icon::new(IconName::CircleCheck)
                                                     .small()
-                                                    .text_color(YELLOW),
+                                                    .text_color(color_accent_text()),
                                             )
                                         }),
                                 )
@@ -7751,7 +7830,7 @@ impl YandexFast {
                                             .min_w_0()
                                             .truncate()
                                             .text_xs()
-                                            .text_color(MUTED)
+                                            .text_color(color_muted())
                                             .child(if unavailable {
                                                 format!("{} · недоступен", track.artist_line())
                                             } else {
@@ -7769,13 +7848,13 @@ impl YandexFast {
                                                 .w_full()
                                                 .max_w(px(220.))
                                                 .rounded_full()
-                                                .bg(PANEL2)
+                                                .bg(color_panel2())
                                                 .child(
                                                     div()
                                                         .h_full()
                                                         .w(relative(fraction))
                                                         .rounded_full()
-                                                        .bg(YELLOW.opacity(0.86)),
+                                                        .bg(color_yellow().opacity(0.86)),
                                                 ),
                                         ),
                                     )
@@ -7847,7 +7926,11 @@ impl YandexFast {
                             .id(format!("track-artist-{}-{}", track.id, index))
                             .w_6()
                             .cursor_pointer()
-                            .child(Icon::new(IconName::UserRound).small().text_color(DIM))
+                            .child(
+                                Icon::new(IconName::UserRound)
+                                    .small()
+                                    .text_color(color_dim()),
+                            )
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.open_artist(
                                     Artist {
@@ -7868,9 +7951,9 @@ impl YandexFast {
                             .w(px(220.))
                             .truncate()
                             .text_sm()
-                            .text_color(DIM)
+                            .text_color(color_dim())
                             .cursor_pointer()
-                            .hover(|this| this.text_color(FG))
+                            .hover(|this| this.text_color(color_fg()))
                             .child(track.album_title.clone())
                             .on_click(cx.listener({
                                 let album_id = track.album_id.clone();
@@ -7887,7 +7970,7 @@ impl YandexFast {
                             .w_6()
                             .cursor_pointer()
                             .text_xs()
-                            .text_color(DIM)
+                            .text_color(color_dim())
                             .child("⋮⋮")
                             .on_mouse_down(
                                 MouseButton::Left,
@@ -7983,9 +8066,9 @@ impl YandexFast {
                         .w_6()
                         .cursor_pointer()
                         .child(Icon::new(IconName::Heart).small().text_color(if liked {
-                            YELLOW
+                            color_accent_text()
                         } else {
-                            DIM.opacity(0.48)
+                            color_dim().opacity(0.48)
                         }))
                         .on_click(cx.listener({
                             let track = track.clone();
@@ -7997,7 +8080,7 @@ impl YandexFast {
                         .w(px(56.))
                         .text_right()
                         .text_xs()
-                        .text_color(MUTED)
+                        .text_color(color_muted())
                         .child(if track.duration_ms == 0 {
                             "—".into()
                         } else {
@@ -8070,7 +8153,7 @@ impl YandexFast {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .child(div().text_sm().text_color(MUTED).child(
+                                .child(div().text_sm().text_color(color_muted()).child(
                                     if this.liked_tracks_loading {
                                         format!(
                                             "Загружаю ещё {}…",
@@ -8100,9 +8183,9 @@ impl YandexFast {
             .w_full()
             .p_2()
             .rounded_2xl()
-            .bg(PANEL.opacity(0.72))
+            .bg(color_panel().opacity(0.72))
             .border_1()
-            .border_color(BORDER)
+            .border_color(color_border())
             .child(list)
     }
 
@@ -8137,9 +8220,9 @@ impl YandexFast {
             .gap_1()
             .p_2()
             .rounded_2xl()
-            .bg(PANEL.opacity(0.72))
+            .bg(color_panel().opacity(0.72))
             .border_1()
-            .border_color(BORDER)
+            .border_color(color_border())
             .children(rows)
     }
 
@@ -8170,9 +8253,9 @@ impl YandexFast {
             .gap_1()
             .p_2()
             .rounded_2xl()
-            .bg(PANEL.opacity(0.72))
+            .bg(color_panel().opacity(0.72))
             .border_1()
-            .border_color(BORDER)
+            .border_color(color_border())
             .children(rows)
     }
 
@@ -8203,9 +8286,9 @@ impl YandexFast {
             .gap_1()
             .p_2()
             .rounded_2xl()
-            .bg(PANEL.opacity(0.72))
+            .bg(color_panel().opacity(0.72))
             .border_1()
-            .border_color(BORDER)
+            .border_color(color_border())
             .children(rows)
     }
 
@@ -8241,9 +8324,9 @@ impl YandexFast {
             .gap_1()
             .p_2()
             .rounded_2xl()
-            .bg(PANEL.opacity(0.72))
+            .bg(color_panel().opacity(0.72))
             .border_1()
-            .border_color(BORDER)
+            .border_color(color_border())
             .children(rows)
     }
 
@@ -8313,11 +8396,11 @@ impl YandexFast {
                                     .truncate()
                                     .text_sm()
                                     .font_medium()
-                                    .text_color(FG)
+                                    .text_color(color_fg())
                                     .child(playlist.title.clone()),
                             )
                             .when(!compact, |this| {
-                                this.child(div().text_xs().text_color(DIM).child({
+                                this.child(div().text_xs().text_color(color_dim()).child({
                                     let base = if playlist.owner.is_empty() {
                                         "Плейлист".to_string()
                                     } else {
@@ -8380,9 +8463,9 @@ impl YandexFast {
         sidebar
             .bg(
                 if self.page == Page::Wave && self.queue_is_wave && self.current_track.is_some() {
-                    BLACK.opacity(0.32)
+                    color_black().opacity(0.32)
                 } else {
-                    BLACK
+                    color_black()
                 },
             )
             .child(
@@ -8391,7 +8474,11 @@ impl YandexFast {
                     .items_center()
                     .when(collapsed, |this| this.justify_center())
                     .gap_2()
-                    .child(Icon::new(IconName::Asterisk).size_8().text_color(YELLOW))
+                    .child(
+                        Icon::new(IconName::Asterisk)
+                            .size_8()
+                            .text_color(color_accent_text()),
+                    )
                     .when(!collapsed, |this| {
                         this.child(
                             div()
@@ -8401,7 +8488,7 @@ impl YandexFast {
                                         .font_bold()
                                         .text_lg()
                                         .line_height(px(20.))
-                                        .text_color(YELLOW)
+                                        .text_color(color_accent_text())
                                         .child("Yandex"),
                                 )
                                 .child(
@@ -8409,7 +8496,7 @@ impl YandexFast {
                                         .font_bold()
                                         .text_lg()
                                         .line_height(px(20.))
-                                        .text_color(YELLOW)
+                                        .text_color(color_accent_text())
                                         .child("Music"),
                                 ),
                         )
@@ -8480,7 +8567,7 @@ impl YandexFast {
                                 .pb_1()
                                 .text_xs()
                                 .font_medium()
-                                .text_color(DIM)
+                                .text_color(color_dim())
                                 .child(self.tr("Плейлисты", "Playlists")),
                         )
                         .child(
@@ -8512,7 +8599,7 @@ impl YandexFast {
                         .p_2()
                         .rounded_xl()
                         .cursor_pointer()
-                        .hover(|this| this.bg(FG.opacity(0.055)))
+                        .hover(|this| this.bg(color_fg().opacity(0.055)))
                         .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
                             this.open_context_menu(
                                 ContextMenuTarget::Account,
@@ -8524,17 +8611,17 @@ impl YandexFast {
                             div()
                                 .size_10()
                                 .rounded_full()
-                                .bg(PANEL2)
+                                .bg(color_panel2())
                                 .border_1()
                                 .border_color(if account.plus {
-                                    YELLOW.opacity(0.72)
+                                    color_yellow().opacity(0.72)
                                 } else {
-                                    BORDER
+                                    color_border()
                                 })
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .child(div().font_semibold().text_color(FG).child(initial)),
+                                .child(div().font_semibold().text_color(color_fg()).child(initial)),
                         )
                         .when(!collapsed, |this| {
                             this.child(
@@ -8546,7 +8633,7 @@ impl YandexFast {
                                             .truncate()
                                             .text_sm()
                                             .font_medium()
-                                            .text_color(FG)
+                                            .text_color(color_fg())
                                             .child(account.display_name),
                                     )
                                     .child(if account.plus {
@@ -8554,13 +8641,13 @@ impl YandexFast {
                                             .px_2()
                                             .py_1()
                                             .rounded_full()
-                                            .bg(YELLOW)
+                                            .bg(color_yellow())
                                             .text_xs()
                                             .font_bold()
-                                            .text_color(BLACK)
+                                            .text_color(ON_YELLOW)
                                             .child("Plus")
                                     } else {
-                                        div().text_xs().text_color(DIM).child("Без Plus")
+                                        div().text_xs().text_color(color_dim()).child("Без Plus")
                                     }),
                             )
                         }),
@@ -8609,9 +8696,9 @@ impl YandexFast {
                         .w(px(590.))
                         .max_w_full()
                         .rounded_full()
-                        .bg(PANEL.opacity(0.82))
+                        .bg(color_panel().opacity(0.82))
                         .border_1()
-                        .border_color(BORDER)
+                        .border_color(color_border())
                         .shadow_sm()
                         .child(
                             Input::new(&self.search_input)
@@ -8632,19 +8719,23 @@ impl YandexFast {
                             .rounded_full()
                             .px_3()
                             .py_2()
-                            .bg(PANEL.opacity(0.82))
+                            .bg(color_panel().opacity(0.82))
                             .border_1()
-                            .border_color(BORDER)
+                            .border_color(color_border())
                             .child(if account.plus {
-                                Icon::new(IconName::BadgeCheck).small().text_color(YELLOW)
+                                Icon::new(IconName::BadgeCheck)
+                                    .small()
+                                    .text_color(color_accent_text())
                             } else {
-                                Icon::new(IconName::UserRound).small().text_color(MUTED)
+                                Icon::new(IconName::UserRound)
+                                    .small()
+                                    .text_color(color_muted())
                             })
                             .child(
                                 div()
                                     .text_sm()
                                     .font_medium()
-                                    .text_color(FG)
+                                    .text_color(color_fg())
                                     .child(account.display_name),
                             ),
                     )
@@ -8664,7 +8755,7 @@ impl YandexFast {
                     .text_size(px(42.))
                     .line_height(px(42.))
                     .font_bold()
-                    .text_color(FG)
+                    .text_color(color_fg())
                     .child(self.tr("Для вас и тренды", "For you and trends")),
             );
         content = content.child(
@@ -8677,12 +8768,12 @@ impl YandexFast {
                         .px_4()
                         .py_2()
                         .rounded_full()
-                        .bg(PANEL2)
+                        .bg(color_panel2())
                         .border_1()
-                        .border_color(YELLOW.opacity(0.72))
+                        .border_color(color_yellow().opacity(0.72))
                         .text_sm()
                         .font_semibold()
-                        .text_color(FG)
+                        .text_color(color_fg())
                         .child(self.tr("Для вас", "For you")),
                 )
                 .child(
@@ -8691,11 +8782,11 @@ impl YandexFast {
                         .px_4()
                         .py_2()
                         .rounded_full()
-                        .bg(PANEL2)
+                        .bg(color_panel2())
                         .cursor_pointer()
                         .text_sm()
                         .font_medium()
-                        .text_color(FG)
+                        .text_color(color_fg())
                         .child(self.tr("Тренды", "Trends"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.open_main_page(Page::Chart, cx);
@@ -8736,9 +8827,9 @@ impl YandexFast {
                                         .gap_3()
                                         .p_3()
                                         .rounded_2xl()
-                                        .bg(YELLOW.opacity(0.09))
+                                        .bg(color_yellow().opacity(0.09))
                                         .border_1()
-                                        .border_color(YELLOW.opacity(0.22))
+                                        .border_color(color_yellow().opacity(0.22))
                                         .cursor_pointer()
                                         .child(cover(entry.track.cover_url("120x120"), 54.0, false))
                                         .child(
@@ -8750,7 +8841,7 @@ impl YandexFast {
                                                     div()
                                                         .text_xs()
                                                         .font_semibold()
-                                                        .text_color(YELLOW)
+                                                        .text_color(color_accent_text())
                                                         .child(if entry.track.remember_position {
                                                             "Книга/подкаст"
                                                         } else {
@@ -8761,7 +8852,7 @@ impl YandexFast {
                                                     div()
                                                         .truncate()
                                                         .font_semibold()
-                                                        .text_color(FG)
+                                                        .text_color(color_fg())
                                                         .child(format!(
                                                             "{} — {}",
                                                             entry.track.artist_line(),
@@ -8773,7 +8864,11 @@ impl YandexFast {
                                                     fmt_secs(entry.position)
                                                 ))),
                                         )
-                                        .child(Icon::new(IconName::Play).small().text_color(YELLOW))
+                                        .child(
+                                            Icon::new(IconName::Play)
+                                                .small()
+                                                .text_color(color_accent_text()),
+                                        )
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.pending_resume_position = Some(entry.position);
                                             this.play_tracks(vec![entry.track.clone()], 0, cx);
@@ -8837,9 +8932,9 @@ impl YandexFast {
                         .gap_3()
                         .p_3()
                         .rounded_2xl()
-                        .bg(PANEL.opacity(0.88))
+                        .bg(color_panel().opacity(0.88))
                         .border_1()
-                        .border_color(BORDER)
+                        .border_color(color_border())
                         .cursor_pointer()
                         .child(cover(liked_cover, 64.0, false))
                         .child(
@@ -8850,17 +8945,21 @@ impl YandexFast {
                                 .child(
                                     div()
                                         .font_semibold()
-                                        .text_color(FG)
+                                        .text_color(color_fg())
                                         .child(self.tr("Мне нравится", "Liked")),
                                 )
                                 .child(
                                     div()
                                         .text_xs()
-                                        .text_color(MUTED)
+                                        .text_color(color_muted())
                                         .child(fmt_track_count(liked_count)),
                                 ),
                         )
-                        .child(Icon::new(IconName::ChevronRight).small().text_color(DIM))
+                        .child(
+                            Icon::new(IconName::ChevronRight)
+                                .small()
+                                .text_color(color_dim()),
+                        )
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.library_tab = LibraryTab::Tracks;
                             this.open_main_page(Page::Library, cx);
@@ -8886,10 +8985,10 @@ impl YandexFast {
                                 },
                                 0.,
                             ),
-                            linear_color_stop(PANEL.opacity(0.94), 1.),
+                            linear_color_stop(color_panel().opacity(0.94), 1.),
                         ))
                         .border_1()
-                        .border_color(BORDER)
+                        .border_color(color_border())
                         .cursor_pointer()
                         .child(cover(wave_cover, 64.0, false))
                         .child(
@@ -8900,17 +8999,21 @@ impl YandexFast {
                                 .child(
                                     div()
                                         .font_semibold()
-                                        .text_color(FG)
+                                        .text_color(color_fg())
                                         .child(self.tr("Моя Волна", "My Wave")),
                                 )
                                 .child(
                                     div()
                                         .text_xs()
-                                        .text_color(MUTED)
+                                        .text_color(color_muted())
                                         .child("персональное радио"),
                                 ),
                         )
-                        .child(Icon::new(IconName::ChevronRight).small().text_color(DIM))
+                        .child(
+                            Icon::new(IconName::ChevronRight)
+                                .small()
+                                .text_color(color_dim()),
+                        )
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.open_main_page(Page::Wave, cx);
                         })),
@@ -8924,9 +9027,9 @@ impl YandexFast {
                         .gap_3()
                         .p_3()
                         .rounded_2xl()
-                        .bg(PANEL.opacity(0.88))
+                        .bg(color_panel().opacity(0.88))
                         .border_1()
-                        .border_color(YELLOW.opacity(0.18))
+                        .border_color(color_yellow().opacity(0.18))
                         .cursor_pointer()
                         .child(cover(discovery_cover, 64.0, false))
                         .child(
@@ -8937,17 +9040,21 @@ impl YandexFast {
                                 .child(
                                     div()
                                         .font_semibold()
-                                        .text_color(FG)
+                                        .text_color(color_fg())
                                         .child(self.tr("Discovery mix", "Discovery mix")),
                                 )
                                 .child(
                                     div()
                                         .text_xs()
-                                        .text_color(MUTED)
+                                        .text_color(color_muted())
                                         .child("серверные похожие треки"),
                                 ),
                         )
-                        .child(Icon::new(IconName::Sparkles).small().text_color(YELLOW))
+                        .child(
+                            Icon::new(IconName::Sparkles)
+                                .small()
+                                .text_color(color_accent_text()),
+                        )
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.load_discovery_mix(cx);
                         })),
@@ -8997,9 +9104,9 @@ impl YandexFast {
                                 .gap_3()
                                 .p_3()
                                 .rounded_2xl()
-                                .bg(PANEL.opacity(0.82))
+                                .bg(color_panel().opacity(0.82))
                                 .border_1()
-                                .border_color(BORDER)
+                                .border_color(color_border())
                                 .cursor_pointer()
                                 .child(cover(track.cover_url("160x160"), 54.0, false))
                                 .child(
@@ -9011,18 +9118,22 @@ impl YandexFast {
                                             div()
                                                 .truncate()
                                                 .font_medium()
-                                                .text_color(FG)
+                                                .text_color(color_fg())
                                                 .child(track.title.clone()),
                                         )
                                         .child(
                                             div()
                                                 .truncate()
                                                 .text_xs()
-                                                .text_color(MUTED)
+                                                .text_color(color_muted())
                                                 .child(track.artist_line()),
                                         ),
                                 )
-                                .child(Icon::new(IconName::Play).small().text_color(YELLOW))
+                                .child(
+                                    Icon::new(IconName::Play)
+                                        .small()
+                                        .text_color(color_accent_text()),
+                                )
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.play_tracks(playable.clone(), 0, cx)
                                 }))
@@ -9050,11 +9161,11 @@ impl YandexFast {
                     .gap_6()
                     .bg(linear_gradient(
                         125.,
-                        linear_color_stop(YELLOW.opacity(0.22), 0.),
-                        linear_color_stop(PANEL.opacity(0.96), 0.58),
+                        linear_color_stop(color_yellow().opacity(0.22), 0.),
+                        linear_color_stop(color_panel().opacity(0.96), 0.58),
                     ))
                     .border_1()
-                    .border_color(YELLOW.opacity(0.18))
+                    .border_color(color_yellow().opacity(0.18))
                     .shadow_lg()
                     .child(
                         div()
@@ -9066,20 +9177,20 @@ impl YandexFast {
                                 div()
                                     .text_xs()
                                     .font_semibold()
-                                    .text_color(YELLOW)
+                                    .text_color(color_accent_text())
                                     .child("ПЕРСОНАЛЬНЫЙ МИКС"),
                             )
                             .child(
                                 div()
                                     .text_3xl()
                                     .font_bold()
-                                    .text_color(FG)
+                                    .text_color(color_fg())
                                     .child(featured.title.clone()),
                             )
                             .child(
                                 div()
                                     .text_sm()
-                                    .text_color(MUTED)
+                                    .text_color(color_muted())
                                     .child(featured.description.clone()),
                             )
                             .child(div().flex_1())
@@ -9256,11 +9367,11 @@ impl YandexFast {
                                 .px_3()
                                 .py_2()
                                 .rounded_full()
-                                .bg(PANEL)
+                                .bg(color_panel())
                                 .border_1()
-                                .border_color(BORDER)
+                                .border_color(color_border())
                                 .cursor_pointer()
-                                .text_color(FG)
+                                .text_color(color_fg())
                                 .child(query.clone())
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.search_input.update(cx, |input, cx| input.set_value(query.clone(), window, cx));
@@ -9585,9 +9696,9 @@ impl YandexFast {
             .gap_1()
             .p_1()
             .rounded_full()
-            .bg(PANEL.opacity(0.72))
+            .bg(color_panel().opacity(0.72))
             .border_1()
-            .border_color(BORDER)
+            .border_color(color_border())
             .child(tab_button(
                 "library-tracks",
                 LibraryTab::Tracks,
@@ -9867,9 +9978,9 @@ impl YandexFast {
                             linear_color_stop(color_b.opacity(0.72), 1.),
                         ))
                         .border_1()
-                        .border_color(FG.opacity(0.08))
+                        .border_color(color_fg().opacity(0.08))
                         .shadow_lg()
-                        .hover(|this| this.border_color(FG.opacity(0.24)))
+                        .hover(|this| this.border_color(color_fg().opacity(0.24)))
                         .child(
                             div()
                                 .absolute()
@@ -9878,7 +9989,7 @@ impl YandexFast {
                                 .w(px(76.))
                                 .h(px(76.))
                                 .rounded_full()
-                                .bg(FG.opacity(0.10)),
+                                .bg(color_fg().opacity(0.10)),
                         )
                         .child(
                             div()
@@ -9888,7 +9999,7 @@ impl YandexFast {
                                 .w(px(88.))
                                 .h(px(88.))
                                 .rounded_full()
-                                .bg(BLACK.opacity(0.12)),
+                                .bg(color_black().opacity(0.12)),
                         )
                         .child(
                             div()
@@ -9901,7 +10012,7 @@ impl YandexFast {
                                         .truncate()
                                         .text_lg()
                                         .font_bold()
-                                        .text_color(FG)
+                                        .text_color(color_fg())
                                         .child(title),
                                 )
                                 .child(
@@ -9910,7 +10021,7 @@ impl YandexFast {
                                         .line_height(px(15.))
                                         .whitespace_normal()
                                         .line_clamp(2)
-                                        .text_color(FG.opacity(0.78))
+                                        .text_color(color_fg().opacity(0.78))
                                         .child(detail),
                                 ),
                         )
@@ -9920,13 +10031,13 @@ impl YandexFast {
                                 .h(px(46.))
                                 .rounded_full()
                                 .flex_shrink_0()
-                                .bg(BLACK.opacity(0.2))
+                                .bg(color_black().opacity(0.2))
                                 .border_1()
-                                .border_color(FG.opacity(0.14))
+                                .border_color(color_fg().opacity(0.14))
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .child(Icon::new(icon).text_color(FG)),
+                                .child(Icon::new(icon).text_color(color_fg())),
                         )
                 };
                 let mut continue_card = feature_card(
@@ -10160,9 +10271,9 @@ impl YandexFast {
                     .child(muted("Яндекс не отдаёт персональную статистику прослушивания, поэтому здесь только данные, собранные этим клиентом на устройстве."))
                     .child(
                         div().h_flex().gap_3().flex_wrap()
-                            .child(div().v_flex().min_w(px(180.)).p_4().rounded_xl().bg(PANEL).child(div().text_2xl().font_bold().text_color(YELLOW).child(format!("{hours:.1} ч"))).child(muted("время прослушивания")))
-                            .child(div().v_flex().min_w(px(180.)).p_4().rounded_xl().bg(PANEL).child(div().text_2xl().font_bold().text_color(YELLOW).child(self.stats.completed_plays.to_string())).child(muted("дослушано треков")))
-                            .child(div().v_flex().min_w(px(180.)).p_4().rounded_xl().bg(PANEL).child(div().text_2xl().font_bold().text_color(YELLOW).child(self.stats.skips.to_string())).child(muted("пропусков")))
+                            .child(div().v_flex().min_w(px(180.)).p_4().rounded_xl().bg(color_panel()).child(div().text_2xl().font_bold().text_color(color_accent_text()).child(format!("{hours:.1} ч"))).child(muted("время прослушивания")))
+                            .child(div().v_flex().min_w(px(180.)).p_4().rounded_xl().bg(color_panel()).child(div().text_2xl().font_bold().text_color(color_accent_text()).child(self.stats.completed_plays.to_string())).child(muted("дослушано треков")))
+                            .child(div().v_flex().min_w(px(180.)).p_4().rounded_xl().bg(color_panel()).child(div().text_2xl().font_bold().text_color(color_accent_text()).child(self.stats.skips.to_string())).child(muted("пропусков")))
                     )
                     .child(section_title(self.tr("Динамика по дням", "Daily listening")))
                     .child({
@@ -10185,7 +10296,7 @@ impl YandexFast {
                             let diff = (current_week as f64 / previous_week as f64 - 1.0) * 100.0;
                             format!("{}% к прошлым 7 дням", if diff >= 0.0 { format!("+{diff:.0}") } else { format!("{diff:.0}") })
                         };
-                        div().v_flex().gap_2().p_4().rounded_xl().bg(PANEL)
+                        div().v_flex().gap_2().p_4().rounded_xl().bg(color_panel())
                             .child(
                                 div().h_flex().items_end().gap_2().h(px(112.))
                                     .children(day_rows.into_iter().map(|(day, seconds)| {
@@ -10194,9 +10305,9 @@ impl YandexFast {
                                                 div().w(px(18.))
                                                     .h(px((seconds as f32 / max_seconds as f32 * 72.0).max(if seconds > 0 { 5.0 } else { 2.0 })))
                                                     .rounded_md()
-                                                    .bg(if seconds > 0 { YELLOW.opacity(0.82) } else { PANEL2 }),
+                                                    .bg(if seconds > 0 { color_yellow().opacity(0.82) } else { color_panel2() }),
                                             )
-                                            .child(div().text_size(px(9.)).text_color(MUTED).child(day))
+                                            .child(div().text_size(px(9.)).text_color(color_muted()).child(day))
                                     })),
                             )
                             .child(muted(format!(
@@ -10208,17 +10319,17 @@ impl YandexFast {
                     .child(section_title(self.tr("Топ артистов", "Top artists")))
                     .when(artists.is_empty(), |this| this.child(muted("Пока недостаточно данных")))
                     .children(artists.into_iter().take(12).enumerate().map(|(index, (artist, seconds))| {
-                        div().h_flex().items_center().gap_3().px_3().py_2().rounded_xl().bg(if index % 2 == 0 { FG.opacity(0.035) } else { FG.opacity(0.018) })
-                            .child(div().w(px(28.)).text_color(YELLOW).font_semibold().child(format!("{}", index + 1)))
+                        div().h_flex().items_center().gap_3().px_3().py_2().rounded_xl().bg(if index % 2 == 0 { color_fg().opacity(0.035) } else { color_fg().opacity(0.018) })
+                            .child(div().w(px(28.)).text_color(color_accent_text()).font_semibold().child(format!("{}", index + 1)))
                             .child(div().v_flex().flex_1().gap_1()
-                                .child(div().text_color(FG).child(artist))
+                                .child(div().text_color(color_fg()).child(artist))
                                 .child(
-                                    div().h(px(4.)).w_full().rounded_full().bg(PANEL2)
+                                    div().h(px(4.)).w_full().rounded_full().bg(color_panel2())
                                         .child(
                                             div().h_full()
                                                 .w(relative((seconds as f32 / max_artist_seconds as f32).clamp(0.02, 1.0)))
                                                 .rounded_full()
-                                                .bg(YELLOW.opacity(0.82)),
+                                                .bg(color_yellow().opacity(0.82)),
                                         ),
                                 ))
                             .child(muted(fmt_listening_minutes(seconds)))
@@ -10243,9 +10354,9 @@ impl YandexFast {
                                     .find(|entry| entry.track.id == track_id)
                                     .map(|entry| format!("{} — {}", entry.track.artist_line(), entry.track.title))
                                     .unwrap_or(track_id);
-                                div().h_flex().items_center().gap_3().px_3().py_2().rounded_xl().bg(if index % 2 == 0 { FG.opacity(0.03) } else { FG.opacity(0.015) })
-                                    .child(div().w(px(24.)).text_color(YELLOW).font_semibold().child(format!("{}", index + 1)))
-                                    .child(div().flex_1().truncate().text_color(FG).child(label))
+                                div().h_flex().items_center().gap_3().px_3().py_2().rounded_xl().bg(if index % 2 == 0 { color_fg().opacity(0.03) } else { color_fg().opacity(0.015) })
+                                    .child(div().w(px(24.)).text_color(color_accent_text()).font_semibold().child(format!("{}", index + 1)))
+                                    .child(div().flex_1().truncate().text_color(color_fg()).child(label))
                                     .child(muted(fmt_listening_minutes(seconds)))
                                     .into_any_element()
                             })
@@ -10310,15 +10421,15 @@ impl YandexFast {
             .rounded_2xl()
             .cursor_pointer()
             .bg(if selected {
-                FG.opacity(0.1)
+                color_fg().opacity(0.1)
             } else {
-                BLACK.opacity(0.0)
+                color_black().opacity(0.0)
             })
             .border_1()
             .border_color(if selected {
                 color_a.opacity(0.42)
             } else {
-                FG.opacity(0.0)
+                color_fg().opacity(0.0)
             })
             .child(
                 div()
@@ -10335,9 +10446,9 @@ impl YandexFast {
                     ))
                     .border_1()
                     .border_color(if selected {
-                        FG.opacity(0.34)
+                        color_fg().opacity(0.34)
                     } else {
-                        FG.opacity(0.1)
+                        color_fg().opacity(0.1)
                     })
                     .shadow_lg()
                     .child(
@@ -10348,7 +10459,7 @@ impl YandexFast {
                             .w(px(15.))
                             .h(px(15.))
                             .rounded_full()
-                            .bg(FG.opacity(0.22)),
+                            .bg(color_fg().opacity(0.22)),
                     )
                     .child(
                         div()
@@ -10358,7 +10469,7 @@ impl YandexFast {
                             .w(px(12.))
                             .h(px(12.))
                             .rounded_full()
-                            .bg(BLACK.opacity(0.18)),
+                            .bg(SCRIM_BLACK.opacity(0.18)),
                     )
                     .child(
                         div()
@@ -10377,7 +10488,11 @@ impl YandexFast {
                         .truncate()
                         .text_sm()
                         .font_semibold()
-                        .text_color(if selected { FG } else { FG.opacity(0.82) })
+                        .text_color(if selected {
+                            color_fg()
+                        } else {
+                            color_fg().opacity(0.82)
+                        })
                         .child(label),
                 ),
             )
@@ -10388,11 +10503,11 @@ impl YandexFast {
                         .h(px(7.))
                         .rounded_full()
                         .flex_shrink_0()
-                        .bg(YELLOW)
+                        .bg(color_yellow())
                         .shadow_lg(),
                 )
             })
-            .hover(|this| this.bg(FG.opacity(0.065)))
+            .hover(|this| this.bg(color_fg().opacity(0.065)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.load_wave_with_seed(Some(seed.to_string()), true, cx)
             }))
@@ -10418,15 +10533,15 @@ impl YandexFast {
             .rounded_full()
             .cursor_pointer()
             .bg(if selected {
-                FG.opacity(0.12)
+                color_fg().opacity(0.12)
             } else {
-                BLACK.opacity(0.2)
+                color_black().opacity(0.2)
             })
             .border_1()
             .border_color(if selected {
-                YELLOW.opacity(0.72)
+                color_yellow().opacity(0.72)
             } else {
-                FG.opacity(0.1)
+                color_fg().opacity(0.1)
             })
             .child(
                 div()
@@ -10443,7 +10558,11 @@ impl YandexFast {
                 div()
                     .text_xs()
                     .font_medium()
-                    .text_color(if selected { FG } else { FG.opacity(0.72) })
+                    .text_color(if selected {
+                        color_fg()
+                    } else {
+                        color_fg().opacity(0.72)
+                    })
                     .child(label),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -10463,7 +10582,7 @@ impl YandexFast {
                     .text_size(px(42.))
                     .line_height(px(42.))
                     .font_bold()
-                    .text_color(FG)
+                    .text_color(color_fg())
                     .child(self.tr("Настроения и жанры", "Moods and genres")),
             )
             .child(muted("Это серверные Rotor-станции Яндекса, а не локальный алгоритм клиента. Выбор станции сразу запускает её волну."));
@@ -10553,9 +10672,9 @@ impl YandexFast {
                                     .gap_3()
                                     .p_3()
                                     .rounded_2xl()
-                                    .bg(PANEL.opacity(0.84))
+                                    .bg(color_panel().opacity(0.84))
                                     .border_1()
-                                    .border_color(BORDER)
+                                    .border_color(color_border())
                                     .cursor_pointer()
                                     .child(cover(station.image_url.clone(), 58.0, false))
                                     .child(
@@ -10570,29 +10689,39 @@ impl YandexFast {
                                                     .whitespace_normal()
                                                     .line_clamp(2)
                                                     .font_semibold()
-                                                    .text_color(FG)
+                                                    .text_color(color_fg())
                                                     .child(station.name.clone()),
                                             )
                                             .child(
-                                                div().truncate().text_xs().text_color(MUTED).child(
-                                                    if station.description.is_empty()
-                                                        || station.description == "Моя волна"
-                                                    {
-                                                        match station.kind.as_str() {
-                                                            "mood" => "Волна по настроению".into(),
-                                                            "genre" => "Жанровая волна".into(),
-                                                            "activity" => {
-                                                                "Волна для активности".into()
+                                                div()
+                                                    .truncate()
+                                                    .text_xs()
+                                                    .text_color(color_muted())
+                                                    .child(
+                                                        if station.description.is_empty()
+                                                            || station.description == "Моя волна"
+                                                        {
+                                                            match station.kind.as_str() {
+                                                                "mood" => {
+                                                                    "Волна по настроению".into()
+                                                                }
+                                                                "genre" => "Жанровая волна".into(),
+                                                                "activity" => {
+                                                                    "Волна для активности".into()
+                                                                }
+                                                                _ => "Персональная станция".into(),
                                                             }
-                                                            _ => "Персональная станция".into(),
-                                                        }
-                                                    } else {
-                                                        station.description.clone()
-                                                    },
-                                                ),
+                                                        } else {
+                                                            station.description.clone()
+                                                        },
+                                                    ),
                                             ),
                                     )
-                                    .child(Icon::new(IconName::Play).small().text_color(YELLOW))
+                                    .child(
+                                        Icon::new(IconName::Play)
+                                            .small()
+                                            .text_color(color_accent_text()),
+                                    )
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.page = Page::Wave;
                                         this.page_transition_epoch =
@@ -10851,7 +10980,7 @@ impl YandexFast {
             .w_full()
             .h_full()
             .overflow_hidden()
-            .bg(if wave_active { BLACK.opacity(0.1) } else { BLACK })
+            .bg(if wave_active { color_black().opacity(0.1) } else { color_black() })
             .when(!wave_active, |this| {
                 this.child(wave_particles(
                     false,
@@ -10886,7 +11015,7 @@ impl YandexFast {
                                         .pb_1()
                                         .text_xs()
                                         .font_semibold()
-                                        .text_color(FG.opacity(0.58))
+                                        .text_color(color_fg().opacity(0.58))
                                         .child("Настроение Волны"),
                                 )
                                 .children(mood_rows)
@@ -10998,7 +11127,7 @@ impl YandexFast {
                                                 .font_bold()
                                                 .text_size(px(wave_title_size))
                                                 .line_height(px(wave_title_size))
-                                                .text_color(FG)
+                                                .text_color(color_fg())
                                                 .child(wave_heading),
                                         )
                                         .child(
@@ -11007,9 +11136,9 @@ impl YandexFast {
                                                 .relative()
                                                 .p(px(7.))
                                                 .rounded(px(28.))
-                                                .bg(BLACK.opacity(0.32))
+                                                .bg(color_black().opacity(0.32))
                                                 .border_1()
-                                                .border_color(FG.opacity(0.1))
+                                                .border_color(color_fg().opacity(0.1))
                                                 .shadow_lg()
                                                 .child(cover(track.cover_url("400x400"), cover_size, false))
                                                 .child(
@@ -11021,15 +11150,15 @@ impl YandexFast {
                                                         .w(px(100.))
                                                         .h(px(26.))
                                                         .rounded_full()
-                                                        .bg(BLACK.opacity(0.72))
+                                                        .bg(color_black().opacity(0.72))
                                                         .border_1()
-                                                        .border_color(FG.opacity(0.08))
+                                                        .border_color(color_fg().opacity(0.08))
                                                         .flex()
                                                         .items_center()
                                                         .justify_center()
                                                         .text_size(px(12.5))
                                                         .font_semibold()
-                                                        .text_color(FG.opacity(0.88))
+                                                        .text_color(color_fg().opacity(0.88))
                                                         .child(format!(
                                                             "{} / {}",
                                                             fmt_secs(self.position),
@@ -11061,9 +11190,9 @@ impl YandexFast {
                                                         .overflow_hidden()
                                                         .rounded_full()
                                                         .cursor_pointer()
-                                                        .bg(BLACK.opacity(0.34))
+                                                        .bg(color_black().opacity(0.34))
                                                         .border_1()
-                                                        .border_color(FG.opacity(0.08))
+                                                        .border_color(color_fg().opacity(0.08))
                                                         .shadow_lg()
                                                         .on_mouse_down(
                                                             MouseButton::Left,
@@ -11143,7 +11272,7 @@ impl YandexFast {
                                                                 .top_0()
                                                                 .bottom_0()
                                                                 .w(relative(buffer_progress))
-                                                                .bg(FG.opacity(0.065)),
+                                                                .bg(color_fg().opacity(0.065)),
                                                         )
                                                         .child(
                                                             div()
@@ -11152,7 +11281,7 @@ impl YandexFast {
                                                                 .top_0()
                                                                 .bottom_0()
                                                                 .w(relative(track_progress as f32))
-                                                                .bg(YELLOW.opacity(0.30)),
+                                                                .bg(color_yellow().opacity(0.30)),
                                                         )
                                                         .child(
                                                             div()
@@ -11168,7 +11297,7 @@ impl YandexFast {
                                                                         .text_center()
                                                                         .text_size(px(if compact_width { 16.5 } else { 19.0 }))
                                                                         .font_semibold()
-                                                                        .text_color(FG.opacity(0.92))
+                                                                        .text_color(color_fg().opacity(0.92))
                                                                         .child(progress_label),
                                                                 ),
                                                         )
@@ -11212,7 +11341,7 @@ impl YandexFast {
                                                         .h(px(if short_layout { 58.0 } else { 70.0 }))
                                                         .rounded_full()
                                                         .cursor_pointer()
-                                                        .bg(YELLOW)
+                                                        .bg(color_yellow())
                                                         .shadow_lg()
                                                         .flex()
                                                         .items_center()
@@ -11224,7 +11353,7 @@ impl YandexFast {
                                                                 IconName::Pause
                                                             })
                                                             .size_8()
-                                                            .text_color(BLACK),
+                                                            .text_color(ON_YELLOW),
                                                         )
                                                         .on_click(cx.listener(|this, _, _, cx| {
                                                             this.toggle_play(cx)
@@ -11247,7 +11376,7 @@ impl YandexFast {
                                         .font_bold()
                                         .text_size(px(if compact_width { 52.0 } else { 76.0 }))
                                         .line_height(px(if compact_width { 54.0 } else { 78.0 }))
-                                        .text_color(FG)
+                                        .text_color(color_fg())
                                         .child(wave_heading),
                                 )
                                 .child(
@@ -11256,7 +11385,7 @@ impl YandexFast {
                                         .text_center()
                                         .text_sm()
                                         .line_height(px(22.))
-                                        .text_color(FG.opacity(0.74))
+                                        .text_color(color_fg().opacity(0.74))
                                         .child(
                                             "Выбери настроение — бесконечное персональное радио подстроится под лайки, пропуски и завершённые прослушивания.",
                                         ),
@@ -11312,9 +11441,9 @@ impl YandexFast {
                     .w(px(430.))
                     .max_w_full()
                     .rounded_full()
-                    .bg(PANEL.opacity(0.82))
+                    .bg(color_panel().opacity(0.82))
                     .border_1()
-                    .border_color(BORDER)
+                    .border_color(color_border())
                     .child(
                         Input::new(&self.detail_filter_input)
                             .prefix(Icon::new(IconName::Search).small())
@@ -11326,12 +11455,12 @@ impl YandexFast {
                     .px_4()
                     .py_2()
                     .rounded_full()
-                    .bg(PANEL2.opacity(0.42))
+                    .bg(color_panel2().opacity(0.42))
                     .border_1()
-                    .border_color(YELLOW.opacity(0.82))
+                    .border_color(color_yellow().opacity(0.82))
                     .text_sm()
                     .font_semibold()
-                    .text_color(FG)
+                    .text_color(color_fg())
                     .child(self.tr("Все", "All")),
             )
     }
@@ -11392,7 +11521,7 @@ impl YandexFast {
                                     .min_w_0()
                                     .flex_1()
                                     .gap_2()
-                                    .child(div().text_xs().text_color(MUTED).child(
+                                    .child(div().text_xs().text_color(color_muted()).child(
                                         album_content_label(&album.content_type).to_uppercase(),
                                     ))
                                     .child(
@@ -11402,7 +11531,7 @@ impl YandexFast {
                                             .whitespace_normal()
                                             .line_clamp(2)
                                             .font_bold()
-                                            .text_color(FG)
+                                            .text_color(color_fg())
                                             .child(album.title.clone()),
                                     )
                                     .child(muted(format!(
@@ -11424,13 +11553,13 @@ impl YandexFast {
                                                         .h(px(4.))
                                                         .w(px(280.))
                                                         .rounded_full()
-                                                        .bg(PANEL2)
+                                                        .bg(color_panel2())
                                                         .child(
                                                             div()
                                                                 .h_full()
                                                                 .w(relative(collection_progress.clamp(0.01, 1.0)))
                                                                 .rounded_full()
-                                                                .bg(YELLOW),
+                                                                .bg(color_yellow()),
                                                         ),
                                                 )
                                                 .child(muted(format!(
@@ -11479,7 +11608,7 @@ impl YandexFast {
                                                 Button::new("like-album")
                                                     .ghost()
                                                     .icon(Icon::new(IconName::Heart).text_color(
-                                                        if liked { YELLOW } else { MUTED },
+                                                        if liked { color_accent_text() } else { color_muted() },
                                                     ))
                                                     .label(if liked {
                                                         "В избранном"
@@ -11574,7 +11703,9 @@ impl YandexFast {
                                     .min_w_0()
                                     .flex_1()
                                     .gap_2()
-                                    .child(div().text_xs().text_color(MUTED).child("АРТИСТ"))
+                                    .child(
+                                        div().text_xs().text_color(color_muted()).child("АРТИСТ"),
+                                    )
                                     .child(
                                         div()
                                             .text_size(px(42.))
@@ -11582,7 +11713,7 @@ impl YandexFast {
                                             .whitespace_normal()
                                             .line_clamp(2)
                                             .font_bold()
-                                            .text_color(FG)
+                                            .text_color(color_fg())
                                             .child(artist.name.clone()),
                                     )
                                     .child(muted(format_genres(&artist.genres)))
@@ -11622,7 +11753,11 @@ impl YandexFast {
                                                 Button::new("like-artist")
                                                     .ghost()
                                                     .icon(Icon::new(IconName::Heart).text_color(
-                                                        if liked { YELLOW } else { MUTED },
+                                                        if liked {
+                                                            color_accent_text()
+                                                        } else {
+                                                            color_muted()
+                                                        },
                                                     ))
                                                     .label(if liked {
                                                         "В избранном"
@@ -11704,7 +11839,9 @@ impl YandexFast {
                                     .min_w_0()
                                     .flex_1()
                                     .gap_2()
-                                    .child(div().text_xs().text_color(MUTED).child("ПЛЕЙЛИСТ"))
+                                    .child(
+                                        div().text_xs().text_color(color_muted()).child("ПЛЕЙЛИСТ"),
+                                    )
                                     .child(
                                         div()
                                             .text_size(px(42.))
@@ -11712,7 +11849,7 @@ impl YandexFast {
                                             .whitespace_normal()
                                             .line_clamp(2)
                                             .font_bold()
-                                            .text_color(FG)
+                                            .text_color(color_fg())
                                             .child(playlist.title.clone()),
                                     )
                                     .child(muted(format!(
@@ -11814,7 +11951,11 @@ impl YandexFast {
                                                 Button::new("like-playlist")
                                                     .ghost()
                                                     .icon(Icon::new(IconName::Heart).text_color(
-                                                        if liked { YELLOW } else { MUTED },
+                                                        if liked {
+                                                            color_accent_text()
+                                                        } else {
+                                                            color_muted()
+                                                        },
                                                     ))
                                                     .label(if liked {
                                                         "В избранном"
@@ -11976,18 +12117,18 @@ impl YandexFast {
                         FontWeight::NORMAL
                     })
                     .text_color(if is_active {
-                        YELLOW
+                        color_accent_text()
                     } else if synced {
-                        DIM
+                        color_dim()
                     } else {
-                        MUTED
+                        color_muted()
                     })
                     .child(line.text.clone())
                     .into_any_element()
             })
             .collect();
 
-        let accent = self.cover_palette.unwrap_or(YELLOW);
+        let accent = self.cover_palette.unwrap_or(color_yellow());
         let scene_colors = wave_scene_colors(accent, [accent; 6], true);
         let compact_now_playing = self.viewport_width < 1280.0;
         let short_now_playing = self.viewport_height < 560.0;
@@ -12007,7 +12148,7 @@ impl YandexFast {
             .overflow_hidden()
             .when(short_now_playing, |this| this.gap_4().p_4())
             .when(!short_now_playing, |this| this.gap_8().p_8())
-            .bg(BLACK)
+            .bg(color_black())
             .child(
                 img(wave_scene_texture(&scene_colors, self.animation_style))
                     .absolute()
@@ -12019,7 +12160,7 @@ impl YandexFast {
             .child(div().absolute().inset_0().bg(linear_gradient(
                 135.,
                 linear_color_stop(accent.opacity(0.12), 0.),
-                linear_color_stop(BLACK.opacity(0.48), 0.72),
+                linear_color_stop(color_black().opacity(0.48), 0.72),
             )))
             .child(
                 div()
@@ -12043,14 +12184,14 @@ impl YandexFast {
                             .when(short_now_playing, |this| this.text_xl())
                             .when(!short_now_playing, |this| this.text_3xl())
                             .font_bold()
-                            .text_color(FG)
+                            .text_color(color_fg())
                             .child(track.title.clone()),
                     )
                     .child(
                         div()
                             .when(short_now_playing, |this| this.text_sm())
                             .when(!short_now_playing, |this| this.text_xl())
-                            .text_color(MUTED)
+                            .text_color(color_muted())
                             .child(track.artist_line()),
                     )
                     .child(
@@ -12142,10 +12283,10 @@ impl YandexFast {
                                                     .px_2()
                                                     .py_1()
                                                     .rounded_full()
-                                                    .bg(PANEL2)
+                                                    .bg(color_panel2())
                                                     .cursor_pointer()
                                                     .text_xs()
-                                                    .text_color(YELLOW)
+                                                    .text_color(color_accent_text())
                                                     .child(fmt_secs(position))
                                                     .on_click(cx.listener(move |this, _, _, _| {
                                                         this.player.seek(position)
@@ -12166,10 +12307,14 @@ impl YandexFast {
                                         .px_2()
                                         .py_1()
                                         .rounded_full()
-                                        .bg(YELLOW.opacity(0.13))
+                                        .bg(color_yellow().opacity(0.13))
                                         .text_xs()
                                         .font_semibold()
-                                        .text_color(YELLOW)
+                                        .text_color(if light_theme() {
+                                            color_fg().opacity(0.76)
+                                        } else {
+                                            color_accent_text()
+                                        })
                                         .child(self.status.clone()),
                                 )
                                 .child(
@@ -12177,9 +12322,9 @@ impl YandexFast {
                                         .px_2()
                                         .py_1()
                                         .rounded_full()
-                                        .bg(PANEL2)
+                                        .bg(color_panel2())
                                         .text_xs()
-                                        .text_color(MUTED)
+                                        .text_color(color_muted())
                                         .child(format!(
                                             "{} / {}",
                                             fmt_secs(self.position),
@@ -12200,9 +12345,9 @@ impl YandexFast {
                     .gap_4()
                     .p_6()
                     .rounded_3xl()
-                    .bg(PANEL.opacity(0.76))
+                    .bg(color_panel().opacity(0.76))
                     .border_1()
-                    .border_color(BORDER)
+                    .border_color(color_border())
                     .shadow_lg()
                     .child(
                         div()
@@ -12233,7 +12378,7 @@ impl YandexFast {
                                     div()
                                         .text_sm()
                                         .font_semibold()
-                                        .text_color(FG)
+                                        .text_color(color_fg())
                                         .child("Похожие треки"),
                                 )
                                 .children(self.similar_tracks.iter().take(5).enumerate().map(
@@ -12249,7 +12394,7 @@ impl YandexFast {
                                             .rounded_lg()
                                             .px_2()
                                             .py_1()
-                                            .hover(|this| this.bg(FG.opacity(0.06)))
+                                            .hover(|this| this.bg(color_fg().opacity(0.06)))
                                             .child(cover(similar.cover_url("100x100"), 34.0, false))
                                             .child(
                                                 div()
@@ -12260,21 +12405,21 @@ impl YandexFast {
                                                         div()
                                                             .truncate()
                                                             .text_sm()
-                                                            .text_color(FG)
+                                                            .text_color(color_fg())
                                                             .child(similar.title.clone()),
                                                     )
                                                     .child(
                                                         div()
                                                             .truncate()
                                                             .text_xs()
-                                                            .text_color(MUTED)
+                                                            .text_color(color_muted())
                                                             .child(similar.artist_line()),
                                                     ),
                                             )
                                             .child(
                                                 Icon::new(IconName::Play)
                                                     .small()
-                                                    .text_color(YELLOW),
+                                                    .text_color(color_accent_text()),
                                             )
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 this.play_tracks(vec![track.clone()], 0, cx)
@@ -12408,11 +12553,14 @@ impl YandexFast {
                                 .py_4()
                                 .px_5()
                                 .rounded_3xl()
-                                .bg(BLACK.opacity(0.32))
+                                .bg(color_black().opacity(0.32))
                                 .border_1()
-                                .border_color(YELLOW.opacity(0.18))
+                                .border_color(color_yellow().opacity(0.18))
                                 .children(window.before.last().cloned().map(|line| {
-                                    div().text_center().text_color(FG.opacity(0.36)).child(line)
+                                    div()
+                                        .text_center()
+                                        .text_color(color_fg().opacity(0.36))
+                                        .child(line)
                                 }))
                                 .child(
                                     div()
@@ -12421,11 +12569,14 @@ impl YandexFast {
                                         .text_size(px(34.))
                                         .line_height(px(40.))
                                         .font_bold()
-                                        .text_color(YELLOW)
+                                        .text_color(color_accent_text())
                                         .child(window.current),
                                 )
                                 .children(window.after.first().cloned().map(|line| {
-                                    div().text_center().text_color(FG.opacity(0.58)).child(line)
+                                    div()
+                                        .text_center()
+                                        .text_color(color_fg().opacity(0.58))
+                                        .child(line)
                                 }))
                                 .child(muted(
                                     "Концертный режим: активная строка следует за музыкой",
@@ -12442,11 +12593,11 @@ impl YandexFast {
                                     .text_base()
                                     .line_height(px(24.))
                                     .text_color(if is_active {
-                                        YELLOW
+                                        color_accent_text()
                                     } else if synced && line.time > self.position {
-                                        DIM
+                                        color_dim()
                                     } else {
-                                        FG
+                                        color_fg()
                                     })
                                     .font_weight(if is_active {
                                         gpui_kit::FontWeight::SEMIBOLD
@@ -12478,7 +12629,7 @@ impl YandexFast {
         div().v_flex().w_full().gap_5().p_6()
             .child(section_title(self.tr("Настройки", "Settings")))
             .child(
-                div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
+                div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child(self.tr("Язык интерфейса", "Interface language")))
                     .child(muted(self.tr("Основная навигация, команды и onboarding переведены; часть серверных сообщений остаётся на русском.", "Main navigation, commands and onboarding are translated; some server-facing messages remain in Russian.")))
                     .child(
@@ -12507,7 +12658,7 @@ impl YandexFast {
                     .gap_3()
                     .p_5()
                     .rounded_xl()
-                    .bg(PANEL)
+                    .bg(color_panel())
                     .child(div().font_semibold().child("Порядок боковой панели"))
                     .child(muted("Стрелки меняют порядок основных разделов; настройка сохраняется локально."))
                     .child(
@@ -12538,7 +12689,7 @@ impl YandexFast {
                                     .h_flex()
                                     .items_center()
                                     .gap_2()
-                                    .child(div().w(px(150.)).text_sm().text_color(FG).child(label))
+                                    .child(div().w(px(150.)).text_sm().text_color(color_fg()).child(label))
                                     .child(
                                         Button::new(format!("sidebar-up-{key}"))
                                             .ghost()
@@ -12566,11 +12717,21 @@ impl YandexFast {
                     ),
             )
             .child(
-                div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
+                div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child(self.tr("Интерфейс", "Interface")))
                     .child(muted(self.tr("Компактные режимы убирают лишние обложки и вторую строку, чтобы в окне помещалось больше музыки.", "Compact modes remove extra covers and secondary lines so more music fits on screen.")))
                     .child(
                         div().h_flex().gap_2().flex_wrap()
+                            .child({
+                                let button = Button::new("light-theme-toggle").label(self.tr("Светлая тема", "Light theme")).on_click(cx.listener(|this, _, window, cx| {
+                                    this.light_theme = !this.light_theme;
+                                    LIGHT_THEME.store(this.light_theme, Ordering::Relaxed);
+                                    Self::apply_component_theme(window, cx, this.light_theme);
+                                    this.persist_settings();
+                                    cx.notify();
+                                }));
+                                if self.light_theme { button.primary() } else { button.ghost() }
+                            })
                             .child({
                                 let button = Button::new("compact-sidebar-toggle").label(self.tr("Компактная панель", "Compact sidebar")).on_click(cx.listener(|this, _, _, cx| {
                                     this.compact_sidebar = !this.compact_sidebar;
@@ -12609,7 +12770,7 @@ impl YandexFast {
                     )
             )
             .child(
-                div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
+                div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child(self.tr("Качество потока", "Stream quality")))
                     .child(muted("HQ MP3 стартует быстрее; Lossless использует FLAC/FLAC-MP4, когда Яндекс его отдаёт."))
                     .child(
@@ -12625,7 +12786,7 @@ impl YandexFast {
                     )
             )
             .child(
-                div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
+                div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child(self.tr("Анимации", "Animations")))
                     .child(muted(format!("Авто выбирает живую сцену на GPU и экономичный статичный фон при программном рендеринге. Сейчас: {effective_animation}.")))
                     .child(
@@ -12666,7 +12827,7 @@ impl YandexFast {
                     )
             )
             .child(
-                div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
+                div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child(self.tr("Воспроизведение", "Playback")))
                     .child(muted(format!("Скорость: {:.2}x · {}", self.playback_speed, self.sleep_timer_label())))
                     .child(
@@ -12683,7 +12844,7 @@ impl YandexFast {
                         div()
                             .v_flex()
                             .gap_2()
-                            .child(div().text_sm().text_color(DIM).child(self.tr("Эквалайзер", "Equalizer")))
+                            .child(div().text_sm().text_color(color_dim()).child(self.tr("Эквалайзер", "Equalizer")))
                             .child(
                                 div().h_flex().gap_2().flex_wrap().children(
                                     [
@@ -12724,7 +12885,7 @@ impl YandexFast {
                             .gap_2()
                             .flex_wrap()
                             .items_center()
-                            .child(div().text_sm().text_color(DIM).child(self.tr("Длительность crossfade", "Crossfade duration")))
+                            .child(div().text_sm().text_color(color_dim()).child(self.tr("Длительность crossfade", "Crossfade duration")))
                             .children([(0.7, "crossfade-07", "0.7с"), (1.5, "crossfade-15", "1.5с"), (3.0, "crossfade-30", "3с"), (6.0, "crossfade-60", "6с")]
                                 .into_iter()
                                 .map(|(seconds, id, label)| {
@@ -12741,7 +12902,7 @@ impl YandexFast {
                             .gap_2()
                             .flex_wrap()
                             .items_center()
-                            .child(div().text_sm().text_color(DIM).child(self.tr("Prefetch следующего трека", "Next-track prefetch")))
+                            .child(div().text_sm().text_color(color_dim()).child(self.tr("Prefetch следующего трека", "Next-track prefetch")))
                             .children([
                                 (PrefetchMode::Off, "prefetch-off", self.tr("Выкл", "Off")),
                                 (PrefetchMode::Balanced, "prefetch-balanced", self.tr("Баланс", "Balanced")),
@@ -12762,7 +12923,7 @@ impl YandexFast {
                             .gap_2()
                             .flex_wrap()
                             .items_center()
-                            .child(div().text_sm().text_color(DIM).child(self.tr("Интенсивность фона Волны", "Wave background intensity")))
+                            .child(div().text_sm().text_color(color_dim()).child(self.tr("Интенсивность фона Волны", "Wave background intensity")))
                             .children([(0.6, "bg-intensity-60", "60%"), (1.0, "bg-intensity-100", "100%"), (1.3, "bg-intensity-130", "130%")]
                                 .into_iter()
                                 .map(|(intensity, id, label)| {
@@ -12777,7 +12938,7 @@ impl YandexFast {
                         div()
                             .v_flex()
                             .gap_2()
-                            .child(div().text_sm().text_color(DIM).child(self.tr("Аудиоустройство", "Audio output")))
+                            .child(div().text_sm().text_color(color_dim()).child(self.tr("Аудиоустройство", "Audio output")))
                             .child(
                                 div()
                                     .h_flex()
@@ -12820,7 +12981,7 @@ impl YandexFast {
                     )
             )
             .child(
-                div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
+                div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child(self.tr("Хранение и приватность", "Storage and privacy")))
                     .child(muted(format!(
                         "Обложки {:.1} МиБ · Волна {:.1} МиБ · аудио не сохраняется на диск",
@@ -12838,7 +12999,7 @@ impl YandexFast {
                     .child(muted(self.tr("Очистка не трогает токен, настройки, закладки и прогресс глав; аудиофайлы не удаляются, потому что клиент их не сохраняет.", "Clearing does not touch the token, settings, bookmarks or chapter progress; no audio files are removed because the client never saves them.")))
             )
             .child(
-                div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
+                div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child("Обновления"))
                     .child(muted(self.update_status_text()))
                     .child(
@@ -12863,7 +13024,7 @@ impl YandexFast {
                     .child(muted("При включённом автообновлении приложение само проверяет GitHub Releases, скачивает сборку для текущей платформы, проверяет SHA-256 и устанавливает обновление."))
             )
             .child(
-                div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
+                div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child("Что нового и диагностика"))
                     .child(muted(format!("Установленная линия релизов: {} · кеш хранится в {}", latest_changelog().0, cache_dir().display())))
                     .child(
@@ -12888,7 +13049,7 @@ impl YandexFast {
                     .child(muted("Отчёт содержит только версию, ОС, аудио-backend, размер кеша и состояние обновлений — токен и личные данные в него не попадают."))
             )
             .child(
-                div().v_flex().gap_3().p_5().rounded_xl().bg(PANEL)
+                div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child("Авторизация"))
                     .child(muted("Токен хранится локально в ~/.config/yandexfast/token с правами 600."))
                     .child(
@@ -12899,7 +13060,7 @@ impl YandexFast {
             )
             .child({
                 let nav_modifier = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
-                div().v_flex().gap_2().p_5().rounded_xl().bg(PANEL)
+                div().v_flex().gap_2().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child("Горячие клавиши"))
                     .child(muted("Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±15 секунд"))
                     .child(muted("Ctrl+↑/↓ — громкость · Ctrl+M — без звука · Ctrl+Shift+S/R — перемешать/повтор"))
@@ -12907,7 +13068,7 @@ impl YandexFast {
                     .child(muted("Ctrl+Q — очередь · Ctrl+B — закладка · Ctrl+Tab — фильтр поиска · Ctrl+[ / ] — скорость"))
             })
             .child(
-                div().v_flex().gap_2().p_5().rounded_xl().bg(PANEL)
+                div().v_flex().gap_2().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child("О приложении"))
                     .child(muted(format!("YandexFast {} · Неофициальный клиент · Rust + GPUI Kit · без Chromium", env!("CARGO_PKG_VERSION"))))
                     .child(muted("Публичная open-source сборка для энтузиастов. Не является продуктом Яндекса, не аффилирована с ним и не одобрена им."))
@@ -12937,13 +13098,13 @@ impl YandexFast {
                     .gap_5()
                     .p_6()
                     .rounded_xl()
-                    .bg(PANEL)
+                    .bg(color_panel())
                     .border_1()
-                    .border_color(BORDER)
+                    .border_color(color_border())
                     .child(
                         div().h_flex().items_center().gap_3()
-                            .child(div().size_10().rounded_full().bg(YELLOW).flex().items_center().justify_center().child(div().font_bold().text_xl().text_color(BLACK).child("Я")))
-                            .child(div().v_flex().child(div().text_xl().font_bold().child("YandexFast")).child(div().text_xs().text_color(MUTED).child("Яндекс Музыка без Chromium")))
+                            .child(div().size_10().rounded_full().bg(color_yellow()).flex().items_center().justify_center().child(div().font_bold().text_xl().text_color(ON_YELLOW).child("Я")))
+                            .child(div().v_flex().child(div().text_xl().font_bold().child("YandexFast")).child(div().text_xs().text_color(color_muted()).child("Яндекс Музыка без Chromium")))
                     )
                     .child(muted("Войдите через официальный OAuth Device Flow или вставьте готовый OAuth token."))
                     .child(muted("Независимая open-source сборка для энтузиастов; не аффилирована с Яндексом."))
@@ -12955,11 +13116,11 @@ impl YandexFast {
                     )
                     .when_some(self.device_code.clone(), |this, code| {
                         this.child(
-                            div().v_flex().gap_2().p_4().rounded_xl().bg(PANEL2)
-                                .child(div().text_xs().text_color(MUTED).child("Код подтверждения"))
-                                .child(div().text_2xl().font_bold().text_color(YELLOW).child(code.user_code))
-                                .child(div().text_sm().text_color(MUTED).child(code.verification_url))
-                                .child(div().text_xs().text_color(MUTED).child(format!("Код действует около {} мин. Если не успели — запросите новый.", code.expires_in.div_ceil(60))))
+                            div().v_flex().gap_2().p_4().rounded_xl().bg(color_panel2())
+                                .child(div().text_xs().text_color(color_muted()).child("Код подтверждения"))
+                                .child(div().text_2xl().font_bold().text_color(color_accent_text()).child(code.user_code))
+                                .child(div().text_sm().text_color(color_muted()).child(code.verification_url))
+                                .child(div().text_xs().text_color(color_muted()).child(format!("Код действует около {} мин. Если не успели — запросите новый.", code.expires_in.div_ceil(60))))
                         )
                     })
                     .when_some(self.error.clone(), |this, error| {
@@ -13048,9 +13209,9 @@ impl YandexFast {
             .gap(px(player_gap))
             .px(if tiny_player { px(12.) } else { px(20.) })
             .rounded_2xl()
-            .bg(PANEL2.opacity(0.97))
+            .bg(color_panel2().opacity(0.97))
             .border_1()
-            .border_color(BORDER)
+            .border_color(color_border())
             .shadow_lg()
             .child(
                 div()
@@ -13081,7 +13242,7 @@ impl YandexFast {
                                         div()
                                             .truncate()
                                             .font_medium()
-                                            .text_color(FG)
+                                            .text_color(color_fg())
                                             .child(track.title.clone()),
                                     )
                                     .child(
@@ -13095,7 +13256,7 @@ impl YandexFast {
                                                     .min_w_0()
                                                     .truncate()
                                                     .text_xs()
-                                                    .text_color(MUTED)
+                                                    .text_color(color_muted())
                                                     .child(track.artist_line()),
                                             )
                                             .when_some(
@@ -13108,8 +13269,8 @@ impl YandexFast {
                                                             .text_xs()
                                                             .px_1()
                                                             .rounded(px(3.))
-                                                            .bg(YELLOW.opacity(0.16))
-                                                            .text_color(YELLOW)
+                                                            .bg(color_yellow().opacity(0.16))
+                                                            .text_color(color_accent_text())
                                                             .child(label),
                                                     )
                                                 },
@@ -13123,8 +13284,8 @@ impl YandexFast {
                                                             .text_xs()
                                                             .px_1()
                                                             .rounded(px(3.))
-                                                            .bg(FG.opacity(0.08))
-                                                            .text_color(MUTED)
+                                                            .bg(color_fg().opacity(0.08))
+                                                            .text_color(color_muted())
                                                             .child(label),
                                                     )
                                                 },
@@ -13138,7 +13299,7 @@ impl YandexFast {
                                                     .truncate()
                                                     .text_xs()
                                                     .font_medium()
-                                                    .text_color(YELLOW.opacity(0.9))
+                                                    .text_color(color_accent_text().opacity(0.9))
                                                     .child(lyric),
                                             )
                                         },
@@ -13157,14 +13318,16 @@ impl YandexFast {
                                     div()
                                         .size(px(cover_size))
                                         .rounded_xl()
-                                        .bg(FG.opacity(0.045))
+                                        .bg(color_fg().opacity(0.045))
                                         .border_1()
-                                        .border_color(FG.opacity(0.06))
+                                        .border_color(color_fg().opacity(0.06))
                                         .flex()
                                         .items_center()
                                         .justify_center()
                                         .child(
-                                            Icon::new(IconName::Music).small().text_color(MUTED),
+                                            Icon::new(IconName::Music)
+                                                .small()
+                                                .text_color(color_muted()),
                                         ),
                                 )
                                 .child(
@@ -13178,17 +13341,21 @@ impl YandexFast {
                                                 .truncate()
                                                 .text_sm()
                                                 .font_medium()
-                                                .text_color(FG.opacity(0.68))
+                                                .text_color(color_fg().opacity(0.68))
                                                 .child(
                                                     self.tr("Ничего не играет", "Nothing playing"),
                                                 ),
                                         )
-                                        .child(div().truncate().text_xs().text_color(MUTED).child(
-                                            self.tr(
-                                                "Выбери трек, станцию или Волну",
-                                                "Pick a track, station, or Wave",
-                                            ),
-                                        )),
+                                        .child(
+                                            div()
+                                                .truncate()
+                                                .text_xs()
+                                                .text_color(color_muted())
+                                                .child(self.tr(
+                                                    "Выбери трек, станцию или Волну",
+                                                    "Pick a track, station, or Wave",
+                                                )),
+                                        ),
                                 ),
                         )
                     }),
@@ -13329,8 +13496,8 @@ impl YandexFast {
                                                     .w(px(12.))
                                                     .h(px(12.))
                                                     .rounded_full()
-                                                    .bg(YELLOW)
-                                                    .text_color(BLACK)
+                                                    .bg(color_yellow())
+                                                    .text_color(ON_YELLOW)
                                                     .text_size(px(8.))
                                                     .line_height(px(12.))
                                                     .text_center()
@@ -13347,9 +13514,9 @@ impl YandexFast {
                             .h(px(3.))
                             .rounded_full()
                             .bg(if buffer_visible {
-                                FG.opacity(0.065)
+                                color_fg().opacity(0.065)
                             } else {
-                                FG.opacity(0.0)
+                                color_fg().opacity(0.0)
                             })
                             .child(
                                 div()
@@ -13357,9 +13524,9 @@ impl YandexFast {
                                     .w(relative(buffer_progress))
                                     .rounded_full()
                                     .bg(if buffer_visible {
-                                        FG.opacity(0.3)
+                                        color_fg().opacity(0.3)
                                     } else {
-                                        FG.opacity(0.0)
+                                        color_fg().opacity(0.0)
                                     }),
                             ),
                     )
@@ -13387,7 +13554,7 @@ impl YandexFast {
                                         .w_10()
                                         .text_sm()
                                         .font_medium()
-                                        .text_color(MUTED)
+                                        .text_color(color_muted())
                                         .child(fmt_secs(self.position)),
                                 )
                             })
@@ -13440,7 +13607,7 @@ impl YandexFast {
                                         .w_10()
                                         .text_sm()
                                         .font_medium()
-                                        .text_color(MUTED)
+                                        .text_color(color_muted())
                                         .child(fmt_secs(self.duration)),
                                 )
                             }),
@@ -13548,9 +13715,9 @@ impl YandexFast {
                                 .ghost()
                                 .disabled(self.current_track.is_none())
                                 .icon(Icon::new(IconName::ThumbsDown).text_color(if disliked {
-                                    YELLOW
+                                    color_accent_text()
                                 } else {
-                                    MUTED
+                                    color_muted()
                                 }))
                                 .accessibility_label(if disliked {
                                     "Убрать дизлайк"
@@ -13568,9 +13735,9 @@ impl YandexFast {
                                     .ghost()
                                     .accessibility_label("Лайк текущего трека")
                                     .icon(Icon::new(IconName::Heart).text_color(if liked {
-                                        YELLOW
+                                        color_accent_text()
                                     } else {
-                                        MUTED
+                                        color_muted()
                                     }))
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.toggle_like_current(cx)),
@@ -13581,8 +13748,12 @@ impl YandexFast {
                             }),
                     )
                     .when(!compact_player, |this| {
-                        this.child(Icon::new(IconName::Volume2).small().text_color(MUTED))
-                            .child(div().w(px(96.)).child(Slider::new(&self.volume_slider)))
+                        this.child(
+                            Icon::new(IconName::Volume2)
+                                .small()
+                                .text_color(color_muted()),
+                        )
+                        .child(div().w(px(96.)).child(Slider::new(&self.volume_slider)))
                     }),
             )
     }
@@ -13650,16 +13821,16 @@ impl Render for YandexFast {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.debug_frame_count = self.debug_frame_count.saturating_add(1);
         let title_bar = TitleBar::new()
-            .bg(BLACK)
-            .border_color(BLACK)
+            .bg(color_black())
+            .border_color(color_black())
             .window_controls(true);
 
         if self.account.is_none() {
             return div()
                 .v_flex()
                 .size_full()
-                .bg(BLACK)
-                .text_color(FG)
+                .bg(color_black())
+                .text_color(color_fg())
                 .child(title_bar)
                 .child(div().flex_1().min_h_0().child(self.render_auth(cx)))
                 .into_any_element();
@@ -13682,8 +13853,8 @@ impl Render for YandexFast {
                 .track_focus(&self.root_focus)
                 .key_context("YandexFast")
                 .size_full()
-                .bg(BLACK)
-                .text_color(FG)
+                .bg(color_black())
+                .text_color(color_fg())
                 .on_action(cx.listener(|this, _: &TogglePlayback, _, cx| {
                     this.toggle_play(cx);
                     cx.notify();
@@ -13825,7 +13996,7 @@ impl Render for YandexFast {
                 this.handle_horizontal_swipe(event, window, cx)
             }))
             .bg(app_background())
-            .text_color(FG)
+            .text_color(color_fg())
             .on_action(cx.listener(|this, _: &TogglePlayback, _, cx| {
                 this.toggle_play(cx);
                 cx.notify();
@@ -13975,7 +14146,9 @@ impl Render for YandexFast {
                                         div()
                                             .size_full()
                                             .when(!wave_immersive, |this| {
-                                                this.rounded_3xl().bg(PANEL2).overflow_hidden()
+                                                this.rounded_3xl()
+                                                    .bg(color_panel2())
+                                                    .overflow_hidden()
                                             })
                                             .child({
                                                 let virtual_library_tracks = self.page
@@ -14029,7 +14202,7 @@ impl Render for YandexFast {
                                         .px_4()
                                         .py_2()
                                         .rounded_xl()
-                                        .bg(BLACK.opacity(0.94))
+                                        .bg(color_black().opacity(0.94))
                                         .border_1()
                                         .border_color(gpui_kit::red().opacity(0.35))
                                         .shadow_lg()
@@ -14063,16 +14236,16 @@ impl Render for YandexFast {
                                         .px_4()
                                         .py_2()
                                         .rounded_xl()
-                                        .bg(BLACK.opacity(0.94))
+                                        .bg(color_black().opacity(0.94))
                                         .border_1()
-                                        .border_color(YELLOW.opacity(0.32))
+                                        .border_color(color_yellow().opacity(0.32))
                                         .shadow_lg()
                                         .items_center()
                                         .gap_2()
                                         .child(
                                             Icon::new(IconName::CircleCheck)
                                                 .small()
-                                                .text_color(YELLOW),
+                                                .text_color(color_accent_text()),
                                         )
                                         .child(
                                             div()
@@ -14080,7 +14253,7 @@ impl Render for YandexFast {
                                                 .min_w_0()
                                                 .whitespace_normal()
                                                 .text_sm()
-                                                .text_color(YELLOW)
+                                                .text_color(color_accent_text())
                                                 .child(notice),
                                         ),
                                 )
@@ -14096,11 +14269,11 @@ impl Render for YandexFast {
                         .px_3()
                         .py_2()
                         .rounded_xl()
-                        .bg(BLACK.opacity(0.78))
+                        .bg(color_black().opacity(0.78))
                         .border_1()
-                        .border_color(YELLOW.opacity(0.28))
+                        .border_color(color_yellow().opacity(0.28))
                         .text_xs()
-                        .text_color(YELLOW)
+                        .text_color(color_accent_text())
                         .child(lines),
                 )
             })
