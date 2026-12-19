@@ -54,6 +54,12 @@ const SCRIM_BLACK: gpui_kit::Hsla = gpui_kit::Hsla {
     l: 0.015,
     a: 1.0,
 };
+const ON_VIVID: gpui_kit::Hsla = gpui_kit::Hsla {
+    h: 0.0,
+    s: 0.0,
+    l: 0.97,
+    a: 1.0,
+};
 
 static LIGHT_THEME: AtomicBool = AtomicBool::new(false);
 
@@ -74,7 +80,7 @@ fn color_accent_text() -> gpui_kit::Hsla {
     gpui_kit::Hsla {
         h: 0.145,
         s: 1.0,
-        l: if light_theme() { 0.29 } else { 0.52 },
+        l: if light_theme() { 0.25 } else { 0.52 },
         a: 1.0,
     }
 }
@@ -137,7 +143,7 @@ fn color_dim() -> gpui_kit::Hsla {
     gpui_kit::Hsla {
         h: 0.0,
         s: 0.0,
-        l: if light_theme() { 0.5 } else { 0.52 },
+        l: if light_theme() { 0.44 } else { 0.52 },
         a: 1.0,
     }
 }
@@ -8473,7 +8479,7 @@ impl YandexFast {
         sidebar
             .bg(
                 if self.page == Page::Wave && self.queue_is_wave && self.current_track.is_some() {
-                    color_black().opacity(0.32)
+                    color_black().opacity(if light_theme() { 0.78 } else { 0.32 })
                 } else {
                     color_black()
                 },
@@ -8995,7 +9001,19 @@ impl YandexFast {
                                 },
                                 0.,
                             ),
-                            linear_color_stop(color_panel().opacity(0.94), 1.),
+                            linear_color_stop(
+                                if light_theme() {
+                                    gpui_kit::Hsla {
+                                        h: 0.02,
+                                        s: 0.68,
+                                        l: 0.42,
+                                        a: 1.0,
+                                    }
+                                } else {
+                                    color_panel().opacity(0.94)
+                                },
+                                1.,
+                            ),
                         ))
                         .border_1()
                         .border_color(color_border())
@@ -9009,20 +9027,20 @@ impl YandexFast {
                                 .child(
                                     div()
                                         .font_semibold()
-                                        .text_color(color_fg())
+                                        .text_color(ON_VIVID)
                                         .child(self.tr("Моя Волна", "My Wave")),
                                 )
                                 .child(
                                     div()
                                         .text_xs()
-                                        .text_color(color_muted())
+                                        .text_color(ON_VIVID.opacity(0.78))
                                         .child("персональное радио"),
                                 ),
                         )
                         .child(
                             Icon::new(IconName::ChevronRight)
                                 .small()
-                                .text_color(color_dim()),
+                                .text_color(ON_VIVID.opacity(0.72)),
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.open_main_page(Page::Wave, cx);
@@ -9988,9 +10006,9 @@ impl YandexFast {
                             linear_color_stop(color_b.opacity(0.72), 1.),
                         ))
                         .border_1()
-                        .border_color(color_fg().opacity(0.08))
+                        .border_color(ON_VIVID.opacity(0.14))
                         .shadow_lg()
-                        .hover(|this| this.border_color(color_fg().opacity(0.24)))
+                        .hover(|this| this.border_color(ON_VIVID.opacity(0.34)))
                         .child(
                             div()
                                 .absolute()
@@ -9999,7 +10017,7 @@ impl YandexFast {
                                 .w(px(76.))
                                 .h(px(76.))
                                 .rounded_full()
-                                .bg(color_fg().opacity(0.10)),
+                                .bg(ON_VIVID.opacity(0.16)),
                         )
                         .child(
                             div()
@@ -10009,7 +10027,7 @@ impl YandexFast {
                                 .w(px(88.))
                                 .h(px(88.))
                                 .rounded_full()
-                                .bg(color_black().opacity(0.12)),
+                                .bg(ON_VIVID.opacity(0.11)),
                         )
                         .child(
                             div()
@@ -10022,7 +10040,7 @@ impl YandexFast {
                                         .truncate()
                                         .text_lg()
                                         .font_bold()
-                                        .text_color(color_fg())
+                                        .text_color(ON_VIVID)
                                         .child(title),
                                 )
                                 .child(
@@ -10031,7 +10049,7 @@ impl YandexFast {
                                         .line_height(px(15.))
                                         .whitespace_normal()
                                         .line_clamp(2)
-                                        .text_color(color_fg().opacity(0.78))
+                                        .text_color(ON_VIVID.opacity(0.82))
                                         .child(detail),
                                 ),
                         )
@@ -10041,13 +10059,13 @@ impl YandexFast {
                                 .h(px(46.))
                                 .rounded_full()
                                 .flex_shrink_0()
-                                .bg(color_black().opacity(0.2))
+                                .bg(ON_VIVID.opacity(0.18))
                                 .border_1()
-                                .border_color(color_fg().opacity(0.14))
+                                .border_color(ON_VIVID.opacity(0.24))
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .child(Icon::new(icon).text_color(color_fg())),
+                                .child(Icon::new(icon).text_color(ON_VIVID)),
                         )
                 };
                 let mut continue_card = feature_card(
