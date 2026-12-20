@@ -4873,7 +4873,10 @@ impl YandexFast {
     }
 
     fn perform_search(&mut self, cx: &mut Context<Self>) {
-        let query = self.query.trim().to_string();
+        let query = self.search_input.read(cx).value().trim().to_string();
+        self.query = query.clone();
+        self.search_generation = self.search_generation.wrapping_add(1);
+        let request_query_generation = self.search_generation;
         if query.is_empty() || self.token.is_empty() {
             return;
         }
@@ -4886,7 +4889,6 @@ impl YandexFast {
         self.page = Page::Search;
         self.search_loading = true;
         self.error = None;
-        let request_query_generation = self.search_generation;
         cx.notify();
         let token = self.token.clone();
         cx.spawn(async move |this, cx| {
@@ -6513,7 +6515,7 @@ impl YandexFast {
         reserve_player_space: bool,
     ) -> Option<Stateful<Div>> {
         let menu = self.context_menu.clone()?;
-        let menu_width = 276.0;
+        let menu_width = 300.0;
         let row_count = match &menu.target {
             ContextMenuTarget::Track { track, .. } => {
                 7.0 + f32::from(!track.album_id.is_empty())
@@ -10803,7 +10805,7 @@ impl YandexFast {
                 None
             }
         });
-        let karaoke_visible = lyric_window.is_some();
+        let karaoke_visible = lyric_window.is_some() && !very_short_layout;
         let rail_width = if compact_width || self.wave_focus_mode || content_width < 980.0 {
             0.0
         } else {
@@ -11071,7 +11073,7 @@ impl YandexFast {
                                         .children(compact_mood_rows),
                                 )
                             })
-                            .when_some(lyric_window.clone(), |this, window| {
+                            .when_some(lyric_window.clone().filter(|_| karaoke_visible), |this, window| {
                                 this.child(
                                     div()
                                         .id("wave-karaoke-open")
