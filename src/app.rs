@@ -1688,6 +1688,16 @@ fn wave_stock_organism_texture(index: usize, mood_seed: Option<&str>) -> PathBuf
     path
 }
 
+fn wave_organism_fps(quality: AnimationQuality, playing: bool) -> f32 {
+    match quality {
+        AnimationQuality::Full if playing => 60.0,
+        AnimationQuality::Full => 30.0,
+        AnimationQuality::Balanced if playing => 30.0,
+        AnimationQuality::Balanced => 20.0,
+        AnimationQuality::Eco | AnimationQuality::Auto => 0.0,
+    }
+}
+
 fn wave_organism_visual(
     size: f32,
     playing: bool,
@@ -1698,13 +1708,7 @@ fn wave_organism_visual(
         AnimationQuality::Full | AnimationQuality::Balanced | AnimationQuality::Auto => 3,
         AnimationQuality::Eco => 1,
     };
-    let fps: f32 = match quality {
-        AnimationQuality::Full if playing => 10.0,
-        AnimationQuality::Full => 4.0,
-        AnimationQuality::Balanced if playing => 5.0,
-        AnimationQuality::Balanced => 2.0,
-        AnimationQuality::Eco | AnimationQuality::Auto => 0.0,
-    };
+    let fps = wave_organism_fps(quality, playing);
     let duration_ms = if playing { 4_800 } else { 9_600 };
     let motion_amount = if playing { 1.0_f32 } else { 0.45 };
     let mut organism = div().relative().w(px(size)).h(px(size)).flex_shrink_0();
@@ -12692,7 +12696,7 @@ impl YandexFast {
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child(self.tr("Анимации", "Animations")))
-                    .child(muted(format!("Авто выбирает живую сцену на GPU и экономичный статичный фон при программном рендеринге. Сейчас: {effective_animation}.")))
+                    .child(muted(format!("Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Полные — до 60 fps, Эконом — без движения. Сейчас: {effective_animation}.")))
                     .child(
                         div().h_flex().gap_2().children(
                             [
@@ -14487,4 +14491,17 @@ pub fn run() {
         configure_macos_menus(cx);
         open_main_window(cx);
     });
+}
+#[cfg(test)]
+mod tests {
+    use super::{wave_organism_fps, AnimationQuality};
+
+    #[test]
+    fn wave_organism_quality_presets_keep_smooth_motion_explicit() {
+        assert_eq!(wave_organism_fps(AnimationQuality::Full, true), 60.0);
+        assert_eq!(wave_organism_fps(AnimationQuality::Full, false), 30.0);
+        assert_eq!(wave_organism_fps(AnimationQuality::Balanced, true), 30.0);
+        assert_eq!(wave_organism_fps(AnimationQuality::Balanced, false), 20.0);
+        assert_eq!(wave_organism_fps(AnimationQuality::Eco, true), 0.0);
+    }
 }
