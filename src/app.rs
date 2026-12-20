@@ -7679,7 +7679,10 @@ impl YandexFast {
             None
         }
         .filter(|position| *position >= 1.0 && *position + 1.0 < duration);
-        let compact_row = self.compact_tracklist;
+        let row_width = self.content_width_estimate();
+        let narrow_row = row_width < 620.0;
+        let very_narrow_row = row_width < 400.0;
+        let compact_row = self.compact_tracklist || very_narrow_row;
         let item = ListItem::new(format!("track-{}-{}", track.id, index))
             .w_full()
             .px_3()
@@ -7750,7 +7753,7 @@ impl YandexFast {
                 .h_flex()
                 .w_full()
                 .items_center()
-                .gap_3()
+                .gap(px(if narrow_row { 8.0 } else { 12.0 }))
                 .child(
                     div()
                         .id(format!("play-track-{}-{}", track.id, index))
@@ -7758,7 +7761,7 @@ impl YandexFast {
                         .flex_1()
                         .min_w_0()
                         .items_center()
-                        .gap_3()
+                        .gap(px(if narrow_row { 8.0 } else { 12.0 }))
                         .cursor_pointer()
                         .child(
                             div()
@@ -7937,31 +7940,38 @@ impl YandexFast {
                             }
                         })),
                 )
-                .when_some(track.artist_ids.first().cloned(), |this, artist_id| {
-                    let artist_name = track.artists.first().cloned().unwrap_or_default();
-                    this.child(
-                        div()
-                            .id(format!("track-artist-{}-{}", track.id, index))
-                            .w_6()
-                            .cursor_pointer()
-                            .child(
-                                Icon::new(IconName::UserRound)
-                                    .small()
-                                    .text_color(color_dim()),
-                            )
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.open_artist(
-                                    Artist {
-                                        id: artist_id.clone(),
-                                        name: artist_name.clone(),
-                                        ..Default::default()
-                                    },
-                                    Some(window),
-                                    cx,
+                .when_some(
+                    track
+                        .artist_ids
+                        .first()
+                        .cloned()
+                        .filter(|_| !very_narrow_row),
+                    |this, artist_id| {
+                        let artist_name = track.artists.first().cloned().unwrap_or_default();
+                        this.child(
+                            div()
+                                .id(format!("track-artist-{}-{}", track.id, index))
+                                .w_6()
+                                .cursor_pointer()
+                                .child(
+                                    Icon::new(IconName::UserRound)
+                                        .small()
+                                        .text_color(color_dim()),
                                 )
-                            })),
-                    )
-                })
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.open_artist(
+                                        Artist {
+                                            id: artist_id.clone(),
+                                            name: artist_name.clone(),
+                                            ..Default::default()
+                                        },
+                                        Some(window),
+                                        cx,
+                                    )
+                                })),
+                        )
+                    },
+                )
                 .when(show_album, |this| {
                     this.child(
                         div()
@@ -7998,28 +8008,30 @@ impl YandexFast {
                                 }),
                             ),
                     )
-                    .child(
-                        Button::new(format!("queue-move-up-{}-{}", track.id, index))
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::ChevronUp)
-                            .accessibility_label("Переместить в очереди выше")
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if index > 0 {
-                                    this.move_queue_track(index, index - 1, cx);
-                                }
-                            })),
-                    )
-                    .child(
-                        Button::new(format!("queue-move-down-{}-{}", track.id, index))
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::ChevronDown)
-                            .accessibility_label("Переместить в очереди ниже")
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.move_queue_track(index, index + 1, cx);
-                            })),
-                    )
+                    .when(!narrow_row, |this| {
+                        this.child(
+                            Button::new(format!("queue-move-up-{}-{}", track.id, index))
+                                .ghost()
+                                .xsmall()
+                                .icon(IconName::ChevronUp)
+                                .accessibility_label("Переместить в очереди выше")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if index > 0 {
+                                        this.move_queue_track(index, index - 1, cx);
+                                    }
+                                })),
+                        )
+                        .child(
+                            Button::new(format!("queue-move-down-{}-{}", track.id, index))
+                                .ghost()
+                                .xsmall()
+                                .icon(IconName::ChevronDown)
+                                .accessibility_label("Переместить в очереди ниже")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.move_queue_track(index, index + 1, cx);
+                                })),
+                        )
+                    })
                 })
                 .when_some(editable_playlist.clone(), |this, playlist| {
                     this.child(
@@ -8095,7 +8107,7 @@ impl YandexFast {
                 )
                 .child(
                     div()
-                        .w(px(56.))
+                        .w(px(if very_narrow_row { 42.0 } else { 56.0 }))
                         .text_right()
                         .text_xs()
                         .text_color(color_muted())
@@ -8384,6 +8396,11 @@ impl YandexFast {
         } else {
             252.0
         }
+    }
+
+    fn content_width_estimate(&self) -> f32 {
+        let sidebar_width = self.sidebar_width_for_viewport(self.viewport_width);
+        (self.viewport_width - sidebar_width - 96.0).max(220.0)
     }
 
     fn sidebar_playlist_item(&self, playlist: Playlist, cx: &mut Context<Self>) -> ListItem {
@@ -8762,16 +8779,45 @@ impl YandexFast {
     }
 
     fn render_home(&mut self, cx: &mut Context<Self>) -> Div {
+        let dense_height = self.viewport_height < 620.0;
+        let content_width = self.content_width_estimate();
+        let title_size = if content_width < 520.0 {
+            30.0
+        } else if content_width < 760.0 {
+            36.0
+        } else {
+            42.0
+        };
+        let continue_card_width = if content_width < 620.0 {
+            content_width
+        } else {
+            ((content_width - 20.0) / 2.0).min(360.0)
+        };
+        let quick_card_width = if content_width >= 900.0 {
+            ((content_width - 64.0) / 3.0).min(380.0)
+        } else if content_width >= 620.0 {
+            ((content_width - 28.0) / 2.0).min(380.0)
+        } else {
+            content_width
+        };
+        let hero_cover_size = if content_width < 520.0 {
+            96.0
+        } else if content_width < 760.0 {
+            128.0
+        } else {
+            174.0
+        };
+        let hero_title_size = if content_width < 520.0 { 24.0 } else { 30.0 };
         let mut content = div()
             .v_flex()
             .w_full()
             .max_w(px(1760.))
-            .gap_7()
-            .p_6()
+            .when(dense_height, |this| this.gap_4().p_4())
+            .when(!dense_height, |this| this.gap_7().p_6())
             .child(
                 div()
-                    .text_size(px(42.))
-                    .line_height(px(42.))
+                    .text_size(px(title_size))
+                    .line_height(px(title_size))
                     .font_bold()
                     .text_color(color_fg())
                     .child(self.tr("Для вас и тренды", "For you and trends")),
@@ -8840,7 +8886,7 @@ impl YandexFast {
                                     div()
                                         .id(format!("home-continue-{index}"))
                                         .h_flex()
-                                        .w(px(360.))
+                                        .w(px(continue_card_width))
                                         .items_center()
                                         .gap_3()
                                         .p_3()
@@ -8941,11 +8987,12 @@ impl YandexFast {
                 .h_flex()
                 .w_full()
                 .gap_4()
+                .flex_wrap()
                 .child(
                     div()
                         .id("home-liked-card")
                         .h_flex()
-                        .flex_1()
+                        .w(px(quick_card_width))
                         .items_center()
                         .gap_3()
                         .p_3()
@@ -8987,7 +9034,7 @@ impl YandexFast {
                     div()
                         .id("home-wave-card")
                         .h_flex()
-                        .flex_1()
+                        .w(px(quick_card_width))
                         .items_center()
                         .gap_3()
                         .p_3()
@@ -9052,7 +9099,7 @@ impl YandexFast {
                     div()
                         .id("home-discovery-card")
                         .h_flex()
-                        .flex_1()
+                        .w(px(quick_card_width))
                         .items_center()
                         .gap_3()
                         .p_3()
@@ -9185,10 +9232,10 @@ impl YandexFast {
                 div()
                     .h_flex()
                     .w_full()
-                    .min_h(px(218.))
+                    .min_h(px(if dense_height { 168.0 } else { 218.0 }))
                     .rounded_3xl()
-                    .p_6()
-                    .gap_6()
+                    .when(content_width < 620.0, |this| this.p_4().gap_4())
+                    .when(content_width >= 620.0, |this| this.p_6().gap_6())
                     .bg(linear_gradient(
                         125.,
                         linear_color_stop(color_yellow().opacity(0.22), 0.),
@@ -9212,7 +9259,8 @@ impl YandexFast {
                             )
                             .child(
                                 div()
-                                    .text_3xl()
+                                    .text_size(px(hero_title_size))
+                                    .line_height(px(hero_title_size + 2.0))
                                     .font_bold()
                                     .text_color(color_fg())
                                     .child(featured.title.clone()),
@@ -9227,6 +9275,7 @@ impl YandexFast {
                             .child(
                                 div()
                                     .h_flex()
+                                    .flex_wrap()
                                     .gap_2()
                                     .items_center()
                                     .child(
@@ -9252,7 +9301,7 @@ impl YandexFast {
                                     ),
                             ),
                     )
-                    .child(cover(featured.cover_url("400x400"), 174.0, false)),
+                    .child(cover(featured.cover_url("400x400"), hero_cover_size, false)),
             );
         }
 
@@ -9383,7 +9432,12 @@ impl YandexFast {
     }
 
     fn render_search(&mut self, cx: &mut Context<Self>) -> Div {
-        let mut content = div().v_flex().w_full().gap_7().p_6();
+        let dense_height = self.viewport_height < 620.0;
+        let mut content = div()
+            .v_flex()
+            .w_full()
+            .when(dense_height, |this| this.gap_4().p_4())
+            .when(!dense_height, |this| this.gap_7().p_6());
         if self.query.trim().is_empty() {
             let recent = self.recent_searches.clone();
             return content
@@ -9644,7 +9698,12 @@ impl YandexFast {
 
     fn render_library(&mut self, cx: &mut Context<Self>) -> Div {
         let virtual_tracks = self.library_tab == LibraryTab::Tracks;
-        let mut content = div().v_flex().w_full().gap_5().p_6();
+        let dense_height = self.viewport_height < 620.0;
+        let mut content = div()
+            .v_flex()
+            .w_full()
+            .when(dense_height, |this| this.gap_3().p_4())
+            .when(!dense_height, |this| this.gap_5().p_6());
         if virtual_tracks {
             content = content.h_full().min_h_0().overflow_hidden();
         }
@@ -9720,12 +9779,14 @@ impl YandexFast {
                     cx.notify();
                 }))
         };
+        let compact_library_tabs = self.viewport_width < 1080.0;
         let library_tabs = div()
             .h_flex()
             .flex_wrap()
             .gap_1()
             .p_1()
-            .rounded_full()
+            .when(compact_library_tabs, |this| this.rounded_2xl())
+            .when(!compact_library_tabs, |this| this.rounded_full())
             .bg(color_panel().opacity(0.72))
             .border_1()
             .border_color(color_border())
@@ -10408,14 +10469,16 @@ impl YandexFast {
             .as_ref()
             .map(|h| h.chart.clone())
             .unwrap_or_default();
+        let dense_height = self.viewport_height < 620.0;
         div()
             .v_flex()
             .w_full()
-            .gap_5()
-            .p_6()
+            .when(dense_height, |this| this.gap_3().p_4())
+            .when(!dense_height, |this| this.gap_5().p_6())
             .child(
                 div()
                     .h_flex()
+                    .flex_wrap()
                     .items_center()
                     .justify_between()
                     .child(section_title("Чарт Яндекс Музыки"))
@@ -10601,16 +10664,25 @@ impl YandexFast {
     }
 
     fn render_stations(&mut self, cx: &mut Context<Self>) -> Div {
+        let dense_height = self.viewport_height < 620.0;
+        let content_width = self.content_width_estimate();
+        let title_size = if content_width < 520.0 {
+            30.0
+        } else if content_width < 760.0 {
+            36.0
+        } else {
+            42.0
+        };
         let mut content = div()
             .v_flex()
             .w_full()
             .max_w(px(1760.))
-            .gap_6()
-            .p_6()
+            .when(dense_height, |this| this.gap_4().p_4())
+            .when(!dense_height, |this| this.gap_6().p_6())
             .child(
                 div()
-                    .text_size(px(42.))
-                    .line_height(px(42.))
+                    .text_size(px(title_size))
+                    .line_height(px(title_size))
                     .font_bold()
                     .text_color(color_fg())
                     .child(self.tr("Настроения и жанры", "Moods and genres")),
@@ -10833,8 +10905,11 @@ impl YandexFast {
             230.0
         } - if karaoke_visible { 14.0 } else { 0.0 })
         .max(104.0_f32);
-        let transport_width = (central_width - 20.0).clamp(340.0, 820.0);
-        let capsule_width = (transport_width - 120.0).max(230.0);
+        let transport_width = (central_width - 20.0)
+            .clamp(300.0, 820.0)
+            .min(central_width);
+        let max_capsule_width = (transport_width - 108.0).max(80.0);
+        let capsule_width = (transport_width - 120.0).max(120.0).min(max_capsule_width);
         let wave_heading = self.tr("Моя Волна", "My Vibe");
         let vertical_gap = if short_layout { 8.0 } else { 16.0 };
         let vertical_padding = if short_layout { 10.0 } else { 22.0 };
@@ -11505,6 +11580,25 @@ impl YandexFast {
         let Some(detail) = self.detail.clone() else {
             return div().v_flex().p_6().child("Нет данных");
         };
+        let detail_content_width = self.content_width_estimate();
+        let detail_cover_size = if detail_content_width < 420.0 {
+            96.0
+        } else if detail_content_width < 700.0 {
+            144.0
+        } else {
+            224.0
+        } - if self.viewport_height < 620.0 {
+            20.0
+        } else {
+            0.0
+        };
+        let detail_title_size = if detail_content_width < 420.0 {
+            28.0
+        } else if detail_content_width < 700.0 {
+            34.0
+        } else {
+            42.0
+        };
         match detail {
             DetailData::Album { album, tracks } => {
                 let visible_tracks = self.filtered_detail_tracks(&tracks, cx);
@@ -11542,7 +11636,7 @@ impl YandexFast {
                             .items_end()
                             .child(cover(
                                 crate::api::cover_url(&album.cover_uri, "400x400"),
-                                224.0,
+                                detail_cover_size,
                                 false,
                             ))
                             .child(
@@ -11556,8 +11650,8 @@ impl YandexFast {
                                     ))
                                     .child(
                                         div()
-                                            .text_size(px(42.))
-                                            .line_height(px(42.))
+                                            .text_size(px(detail_title_size))
+                                            .line_height(px(detail_title_size))
                                             .whitespace_normal()
                                             .line_clamp(2)
                                             .font_bold()
@@ -11603,6 +11697,7 @@ impl YandexFast {
                                     .child(
                                         div()
                                             .h_flex()
+                                            .flex_wrap()
                                             .gap_2()
                                             .items_center()
                                             .child(self.play_all_button(
@@ -11724,7 +11819,7 @@ impl YandexFast {
                             .items_end()
                             .child(cover(
                                 crate::api::cover_url(&artist.cover_uri, "400x400"),
-                                224.0,
+                                detail_cover_size,
                                 true,
                             ))
                             .child(
@@ -11738,8 +11833,8 @@ impl YandexFast {
                                     )
                                     .child(
                                         div()
-                                            .text_size(px(42.))
-                                            .line_height(px(42.))
+                                            .text_size(px(detail_title_size))
+                                            .line_height(px(detail_title_size))
                                             .whitespace_normal()
                                             .line_clamp(2)
                                             .font_bold()
@@ -11750,6 +11845,7 @@ impl YandexFast {
                                     .child(
                                         div()
                                             .h_flex()
+                                            .flex_wrap()
                                             .gap_2()
                                             .items_center()
                                             .child(self.play_all_button(
@@ -11862,7 +11958,11 @@ impl YandexFast {
                             .h_flex()
                             .gap_5()
                             .items_end()
-                            .child(cover(playlist.cover_url("400x400"), 224.0, false))
+                            .child(cover(
+                                playlist.cover_url("400x400"),
+                                detail_cover_size,
+                                false,
+                            ))
                             .child(
                                 div()
                                     .v_flex()
@@ -11874,8 +11974,8 @@ impl YandexFast {
                                     )
                                     .child(
                                         div()
-                                            .text_size(px(42.))
-                                            .line_height(px(42.))
+                                            .text_size(px(detail_title_size))
+                                            .line_height(px(detail_title_size))
                                             .whitespace_normal()
                                             .line_clamp(2)
                                             .font_bold()
@@ -12472,11 +12572,12 @@ impl YandexFast {
 
     fn render_queue(&mut self, cx: &mut Context<Self>) -> Div {
         let queue = self.queue.clone();
+        let dense_height = self.viewport_height < 620.0;
         div()
             .v_flex()
             .w_full()
-            .gap_4()
-            .p_6()
+            .when(dense_height, |this| this.gap_3().p_4())
+            .when(!dense_height, |this| this.gap_4().p_6())
             .child(section_title(self.tr("Очередь", "Queue")))
             .when(!queue.is_empty(), |this| {
                 this.child(muted(format!(
@@ -12521,7 +12622,7 @@ impl YandexFast {
                 this.child(
                     div()
                         .flex_1()
-                        .min_h(px(420.))
+                        .min_h(px(if dense_height { 220.0 } else { 420.0 }))
                         .flex()
                         .items_center()
                         .justify_center()
@@ -12656,7 +12757,12 @@ impl YandexFast {
             AnimationQuality::Eco => "экономные",
             AnimationQuality::Auto => "авто",
         };
-        div().v_flex().w_full().gap_5().p_6()
+        let dense_height = self.viewport_height < 620.0;
+        div()
+            .v_flex()
+            .w_full()
+            .when(dense_height, |this| this.gap_3().p_4())
+            .when(!dense_height, |this| this.gap_5().p_6())
             .child(section_title(self.tr("Настройки", "Settings")))
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())

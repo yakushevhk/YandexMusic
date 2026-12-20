@@ -145,6 +145,10 @@ Release workflow собирает Linux `x86_64`, macOS Universal (`arm64` + `x8
 - mood `Спокойствие` мгновенно переключил wave station/очередь и дал зелёную deterministic station palette; Focus mode скрыл sidebar/bottom player без compact rows; замер playing Wave на software rendering после прогрева дал ~21.5% одного ядра и ~375 МиБ RSS (RSS включает большой image/cache working set этой long-lived тестовой VM);
 - audio cache после всех playback/deep-link/import проверок снова равен `0` файлам.
 
+- интерактивная adaptive-регрессия 0.7.2 на exact Linux release build: Home в окне 1280×800 теперь реально размещает три quick-cards в один ряд без переноса Discovery mix; в окнах 600×500 и 480×500 Home, Chart, Queue, artist detail, inactive/active Wave и bottom player не имеют горизонтального overflow, названия треков остаются видимыми, compact Wave transport/progress/controls помещаются целиком, а artist detail action-кнопки не обрезаются. Проверены также низкое широкое окно 1400×500, light/dark themes и контекстное меню трека на 600×500; stderr-лог пустой, падений не было, audio cache `0` файлов.
+- производительность adaptive-pass 0.7.2 на software VM после стабилизации, окно 1280×800, светлая тема: Home idle после чистого запуска ≈ `276.5 МиБ` RSS / `0.4%` одного ядра, Волна играет с synced lyrics ≈ `331.3 МиБ` / `15.3%`, Волна на паузе ≈ `331.3 МиБ` / `1.1%`; измерения сделаны instantaneous sampling по `/proc/<pid>/stat`, а не cumulative `ps %CPU`.
+- документация 0.7.2 синхронизирована до публикации: README/architecture/benchmarks/English supplementary README описывают новую responsive-сетку и низкие окна, screenshots `linux-light-home.png`, `linux-adaptive-rail.png` и `linux-wave-compact.png` пересняты на финальной визуальной ревизии; `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` и `cargo build --release` зелёные.
+
 ## Сводка по платформам
 
 | Платформа | Компиляция и тесты | Живой запуск текущего UI | Подробности и ограничения |
