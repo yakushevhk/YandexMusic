@@ -1694,47 +1694,63 @@ fn wave_organism_visual(
     quality: AnimationQuality,
     mood_seed: Option<&str>,
 ) -> Div {
-    let frame_count = if !playing {
-        1
-    } else {
-        match quality {
-            AnimationQuality::Full => 3,
-            AnimationQuality::Balanced | AnimationQuality::Auto => 2,
-            AnimationQuality::Eco => 1,
-        }
+    let frame_count = match quality {
+        AnimationQuality::Full | AnimationQuality::Balanced | AnimationQuality::Auto => 3,
+        AnimationQuality::Eco => 1,
     };
     let fps: f32 = match quality {
-        AnimationQuality::Full => 8.0,
-        AnimationQuality::Balanced => 4.0,
+        AnimationQuality::Full if playing => 10.0,
+        AnimationQuality::Full => 4.0,
+        AnimationQuality::Balanced if playing => 5.0,
+        AnimationQuality::Balanced => 2.0,
         AnimationQuality::Eco | AnimationQuality::Auto => 0.0,
     };
+    let duration_ms = if playing { 4_800 } else { 9_600 };
+    let motion_amount = if playing { 1.0_f32 } else { 0.45 };
     let mut organism = div().relative().w(px(size)).h(px(size)).flex_shrink_0();
     for index in 0..frame_count {
         let texture = wave_stock_organism_texture(index, mood_seed);
-        let layer = img(texture)
+        let layer = div()
             .absolute()
-            .inset_0()
-            .size_full()
-            .object_fit(ObjectFit::Contain);
-        let layer = if frame_count > 1 && playing {
+            .child(img(texture).size_full().object_fit(ObjectFit::Contain));
+        let layer = if frame_count > 1 {
             let phase = index as f32 / frame_count as f32;
             let mean = 1.0 / frame_count as f32;
             let amplitude = mean * 0.48;
+            let direction = if index % 2 == 0 { 1.0_f32 } else { -1.0_f32 };
             layer.with_animation(
                 format!("wave-organism-{index}-{size:.0}"),
-                Animation::new(Duration::from_millis(6_400))
+                Animation::new(Duration::from_millis(duration_ms))
                     .repeat_synced()
                     .with_max_fps(fps.max(1.0)),
                 move |layer, delta| {
-                    let wave = (std::f32::consts::TAU * (delta + phase)).sin();
-                    layer.opacity(((mean + amplitude * wave) * 1.08).clamp(0.0, 1.0))
+                    let opacity_wave = (std::f32::consts::TAU * (delta + phase)).sin();
+                    let breath = (std::f32::consts::TAU * (delta * 2.0 + phase + 0.13)).sin();
+                    let drift_x = direction
+                        * size
+                        * 0.018
+                        * motion_amount
+                        * (std::f32::consts::TAU * (delta + phase) + 0.6).sin();
+                    let drift_y = -direction
+                        * size
+                        * 0.014
+                        * motion_amount
+                        * (std::f32::consts::TAU * (delta * 2.0 + phase) + 0.3).cos();
+                    let scale = 1.0 + motion_amount * (0.035 * breath + 0.015 * opacity_wave);
+                    let scaled_size = size * scale;
+                    layer
+                        .opacity(((mean + amplitude * opacity_wave) * 1.08).clamp(0.0, 1.0))
+                        .left(px((size - scaled_size) / 2.0 + drift_x))
+                        .top(px((size - scaled_size) / 2.0 + drift_y))
+                        .w(px(scaled_size))
+                        .h(px(scaled_size))
                 },
             )
         } else {
             layer.with_animation(
                 format!("wave-organism-static-{index}-{size:.0}"),
                 Animation::new(Duration::from_millis(1)),
-                |layer, _| layer.opacity(1.0),
+                |layer, _| layer.inset_0().opacity(1.0),
             )
         };
         organism = organism.child(layer);
