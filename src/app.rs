@@ -2012,7 +2012,7 @@ fn wave_particles(
     children.push(pulse.into_any_element());
 
     let particle_opacity =
-        (if active { 0.4 + energy * 0.16 } else { 0.24 } * intensity).clamp(0.08, 0.62);
+        (if active { 0.52 + energy * 0.18 } else { 0.28 } * intensity).clamp(0.1, 0.72);
     let (mut particle_count, particle_fps) = match quality {
         AnimationQuality::Full => (10, 8.0),
         AnimationQuality::Balanced => (6, 4.0),
@@ -2035,22 +2035,43 @@ fn wave_particles(
     let particles: Vec<AnyElement> = (0..particle_count)
         .map(|index| {
             let seed = index as f32;
-            let x = (((seed + 1.0) * 12.9898).sin() * 43_758.547)
+            // Большинство точек образует широкое созвездие вокруг центральной
+            // сцены, а не равномерный шум по всему окну. Оставшиеся частицы дают
+            // воздух по краям; количество и fps не меняются, поэтому структура
+            // становится осмысленнее без дополнительной цены рендеринга.
+            let orbital = index % 5 != 4;
+            let angle = 0.42 + index as f32 * 2.399_963;
+            let random_x = (((seed + 1.0) * 12.9898).sin() * 43_758.547)
                 .fract()
                 .abs()
                 .clamp(0.015, 0.96);
-            let y = (((seed + 1.0) * 78.233).sin() * 24_680.135)
+            let random_y = (((seed + 1.0) * 78.233).sin() * 24_680.135)
                 .fract()
                 .abs()
                 .clamp(0.03, 0.93);
-            let color = if index % 6 == 0 {
+            let (x, y, drift_x, drift_y) = if orbital {
+                let radius_x = 0.24 + (index % 3) as f32 * 0.055;
+                let radius_y = 0.16 + (index % 4) as f32 * 0.032;
+                let x = (0.5 + angle.cos() * radius_x).clamp(0.025, 0.975);
+                let y = (0.43 + angle.sin() * radius_y).clamp(0.04, 0.92);
+                let drift = 12.0 + (index % 4) as f32 * 3.0;
+                (x, y, -angle.sin() * drift, angle.cos() * drift * 0.72)
+            } else {
+                (
+                    random_x,
+                    random_y,
+                    14.0 + (index % 5) as f32 * 2.0,
+                    16.0 + (index % 7) as f32 * 1.8,
+                )
+            };
+            let color = if index % 3 == 0 {
                 accent
             } else {
                 particle_neutral
             };
             let particle_mask_alpha = 0.5;
             let data = wave_dot_svg(color, particle_mask_alpha);
-            let size_px = 2.8 + (index % 4) as f32;
+            let size_px = 4.2 + (index % 4) as f32 * 1.1;
             let particle = svg()
                 .absolute()
                 .left(relative(x))
@@ -2063,9 +2084,9 @@ fn wave_particles(
                 );
             let particle = if animate_particles {
                 particle.with_timed_transformation(wave_drift(
-                    8_800 + index as u64 * 370,
-                    8.0 + (index % 5) as f32 * 3.0,
-                    11.0 + (index % 7) as f32 * 2.5,
+                    5_600 + index as u64 * 240,
+                    drift_x,
+                    drift_y,
                     1.0,
                     1.0,
                     particle_fps,
@@ -10855,6 +10876,13 @@ impl YandexFast {
         };
         let buffer_progress = self.audio_buffer_fraction().clamp(0.0, 1.0);
         let animation_quality = self.effective_animation_quality();
+        let next_wave_track = if wave_active && !self.wave_focus_mode {
+            self.queue_index
+                .and_then(|index| self.queue.get(index + 1))
+                .cloned()
+        } else {
+            None
+        };
         let viewport_width: f32 = viewport.width.into();
         let viewport_height: f32 = viewport.height.into();
         // `viewport` здесь — всё окно, а не только правая контентная область.
@@ -10910,7 +10938,13 @@ impl YandexFast {
             .min(central_width);
         let max_capsule_width = (transport_width - 108.0).max(80.0);
         let capsule_width = (transport_width - 120.0).max(120.0).min(max_capsule_width);
-        let wave_heading = self.tr("Моя Волна", "My Vibe");
+        let wave_heading = match self.wave_seed.as_deref() {
+            Some("mood:energetic") => self.tr("Волна энергии", "Energy Vibe"),
+            Some("mood:calm") => self.tr("Волна спокойствия", "Calm Vibe"),
+            Some("mood:happy") => self.tr("Волна счастья", "Happy Vibe"),
+            Some("genre:electronic") => self.tr("Электронная волна", "Electronic Vibe"),
+            _ => self.tr("Моя Волна", "My Vibe"),
+        };
         let vertical_gap = if short_layout { 8.0 } else { 16.0 };
         let vertical_padding = if short_layout { 10.0 } else { 22.0 };
         let mood_rows: Vec<AnyElement> = if rail_width > 0.0 {
@@ -11391,6 +11425,17 @@ impl YandexFast {
                                                         .child(
                                                             div()
                                                                 .absolute()
+                                                                .left(relative((track_progress as f32).clamp(0.012, 0.988)))
+                                                                .top(px(9.))
+                                                                .bottom(px(9.))
+                                                                .w(px(2.5))
+                                                                .rounded_full()
+                                                                .bg(color_yellow().opacity(0.88))
+                                                                .shadow_lg(),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .absolute()
                                                                 .inset_0()
                                                                 .flex()
                                                                 .items_center()
@@ -11471,6 +11516,60 @@ impl YandexFast {
                                                             this.next_track(true, cx)
                                                         })),
                                                 ),
+                                        )
+                                        .when_some(
+                                            next_wave_track.clone().filter(|_| !short_layout),
+                                            |this, next| {
+                                                this.child(
+                                                    div()
+                                                        .id("wave-next-preview")
+                                                        .h_flex()
+                                                        .w(px((transport_width * 0.62).clamp(260.0, 480.0)))
+                                                        .items_center()
+                                                        .gap_2()
+                                                        .px_3()
+                                                        .py_2()
+                                                        .rounded_full()
+                                                        .cursor_pointer()
+                                                        .bg(color_black().opacity(0.22))
+                                                        .border_1()
+                                                        .border_color(color_fg().opacity(0.08))
+                                                        .child(cover(next.cover_url("100x100"), 26.0, false))
+                                                        .child(
+                                                            div()
+                                                                .v_flex()
+                                                                .min_w_0()
+                                                                .flex_1()
+                                                                .child(
+                                                                    div()
+                                                                        .text_size(px(10.5))
+                                                                        .font_semibold()
+                                                                        .text_color(color_yellow().opacity(0.82))
+                                                                        .child(self.tr("Дальше в Волне", "Next in Vibe")),
+                                                                )
+                                                                .child(
+                                                                    div()
+                                                                        .truncate()
+                                                                        .text_xs()
+                                                                        .text_color(color_fg().opacity(0.78))
+                                                                        .child(format!(
+                                                                            "{} — {}",
+                                                                            next.artist_line(),
+                                                                            next.title
+                                                                        )),
+                                                                ),
+                                                        )
+                                                        .child(
+                                                            Icon::new(IconName::ListMusic)
+                                                                .small()
+                                                                .text_color(color_fg().opacity(0.52)),
+                                                        )
+                                                        .hover(|this| this.bg(color_fg().opacity(0.08)))
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.open_main_page(Page::Queue, cx)
+                                                        })),
+                                                )
+                                            },
                                         ),
                                 )
                             })
