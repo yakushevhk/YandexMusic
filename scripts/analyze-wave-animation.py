@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Objective frame-update analysis for a cropped Wave organism recording.
+"""Objective frame-update analysis for a cropped Wave cloud recording.
 
 Usage: python3 scripts/analyze-wave-animation.py recording.mkv
 Requires ffmpeg/ffprobe and numpy. Prints one JSON object.
@@ -37,7 +37,7 @@ def probe(path: Path) -> tuple[int, int, float]:
     return int(stream["width"]), int(stream["height"]), num / den
 
 
-def analyze(path: Path) -> dict[str, float | int | list[int]]:
+def analyze(path: Path) -> dict[str, object]:
     width, height, capture_fps = probe(path)
     raw = subprocess.check_output(
         ["ffmpeg", "-v", "error", "-i", str(path), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
@@ -69,6 +69,19 @@ def analyze(path: Path) -> dict[str, float | int | list[int]]:
     changed_indices = np.flatnonzero(motion)
     gaps = np.diff(changed_indices).tolist() if len(changed_indices) > 1 else []
 
+    long_intervals = {}
+    for seconds in (0.5, 1.0, 2.0):
+        gap_frames = max(1, round(capture_fps * seconds))
+        if frame_count <= gap_frames:
+            continue
+        interval_diffs = np.abs(frames[gap_frames:] - frames[:-gap_frames])
+        long_intervals[f"{seconds:g}s"] = {
+            "mean_abs_diff": round(float(interval_diffs.mean()), 3),
+            "visible_pixels_percent": round(
+                float((interval_diffs > VISIBLE_CHANGE_THRESHOLD).mean() * 100), 2
+            ),
+        }
+
     return {
         "capture_fps": round(capture_fps, 2),
         "frames": frame_count,
@@ -78,6 +91,7 @@ def analyze(path: Path) -> dict[str, float | int | list[int]]:
         "median_abs_diff": round(float(np.median(mean_diff)), 3),
         "max_abs_diff": round(float(mean_diff.max()), 3),
         "mean_visible_pixels_percent": round(float(visible_fraction.mean()), 2),
+        "long_intervals": long_intervals,
         "max_visible_pixels_percent": round(float(visible_fraction.max()), 2),
         "max_static_frames": int(max(static_runs or [0]) + 1),
         "mean_static_frames": round(float(np.mean(static_runs or [0]) + 1), 2),

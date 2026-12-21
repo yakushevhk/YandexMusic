@@ -620,9 +620,13 @@ impl AudioEnvelope {
         if values.is_empty() || self.fps <= 0.0 {
             return 0.32;
         }
-        let center = (position.max(0.0) * self.fps as f64) as isize + offset;
-        let index = center.clamp(0, values.len().saturating_sub(1) as isize) as usize;
-        values[index]
+        let center = position.max(0.0) * self.fps as f64 + offset as f64;
+        let lower = center
+            .floor()
+            .clamp(0.0, values.len().saturating_sub(1) as f64) as usize;
+        let upper = (lower + 1).min(values.len().saturating_sub(1));
+        let mix = (center - lower as f64).clamp(0.0, 1.0) as f32;
+        values[lower] * (1.0 - mix) + values[upper] * mix
     }
 
     fn bands(&self, position: f64, offset: isize) -> (f32, f32, f32) {
@@ -1619,7 +1623,7 @@ fn wave_scene_texture(colors: &[gpui_kit::Hsla; 6], style: AnimationStyle) -> Pa
     path
 }
 
-fn wave_stock_organism_texture(index: usize, mood_seed: Option<&str>) -> PathBuf {
+fn wave_stock_cloud_texture(index: usize, mood_seed: Option<&str>) -> PathBuf {
     let mood = match mood_seed {
         Some("mood:calm") => "calm",
         Some("mood:happy") => "happy",
@@ -1628,52 +1632,52 @@ fn wave_stock_organism_texture(index: usize, mood_seed: Option<&str>) -> PathBuf
     };
     let (name, data): (&str, &[u8]) = match (mood, index % 3) {
         ("calm", 0) => (
-            "organism-calm-1.webp",
-            include_bytes!("../assets/wave/organism-calm-1.webp"),
+            "cloud-calm-1.webp",
+            include_bytes!("../assets/wave/cloud-calm-1.webp"),
         ),
         ("calm", 1) => (
-            "organism-calm-2.webp",
-            include_bytes!("../assets/wave/organism-calm-2.webp"),
+            "cloud-calm-2.webp",
+            include_bytes!("../assets/wave/cloud-calm-2.webp"),
         ),
         ("calm", _) => (
-            "organism-calm-3.webp",
-            include_bytes!("../assets/wave/organism-calm-3.webp"),
+            "cloud-calm-3.webp",
+            include_bytes!("../assets/wave/cloud-calm-3.webp"),
         ),
         ("happy", 0) => (
-            "organism-happy-1.webp",
-            include_bytes!("../assets/wave/organism-happy-1.webp"),
+            "cloud-happy-1.webp",
+            include_bytes!("../assets/wave/cloud-happy-1.webp"),
         ),
         ("happy", 1) => (
-            "organism-happy-2.webp",
-            include_bytes!("../assets/wave/organism-happy-2.webp"),
+            "cloud-happy-2.webp",
+            include_bytes!("../assets/wave/cloud-happy-2.webp"),
         ),
         ("happy", _) => (
-            "organism-happy-3.webp",
-            include_bytes!("../assets/wave/organism-happy-3.webp"),
+            "cloud-happy-3.webp",
+            include_bytes!("../assets/wave/cloud-happy-3.webp"),
         ),
         ("electro", 0) => (
-            "organism-electro-1.webp",
-            include_bytes!("../assets/wave/organism-electro-1.webp"),
+            "cloud-electro-1.webp",
+            include_bytes!("../assets/wave/cloud-electro-1.webp"),
         ),
         ("electro", 1) => (
-            "organism-electro-2.webp",
-            include_bytes!("../assets/wave/organism-electro-2.webp"),
+            "cloud-electro-2.webp",
+            include_bytes!("../assets/wave/cloud-electro-2.webp"),
         ),
         ("electro", _) => (
-            "organism-electro-3.webp",
-            include_bytes!("../assets/wave/organism-electro-3.webp"),
+            "cloud-electro-3.webp",
+            include_bytes!("../assets/wave/cloud-electro-3.webp"),
         ),
         (_, 0) => (
-            "organism-1.webp",
-            include_bytes!("../assets/wave/organism-1.webp"),
+            "cloud-energy-1.webp",
+            include_bytes!("../assets/wave/cloud-energy-1.webp"),
         ),
         (_, 1) => (
-            "organism-2.webp",
-            include_bytes!("../assets/wave/organism-2.webp"),
+            "cloud-energy-2.webp",
+            include_bytes!("../assets/wave/cloud-energy-2.webp"),
         ),
         (_, _) => (
-            "organism-3.webp",
-            include_bytes!("../assets/wave/organism-3.webp"),
+            "cloud-energy-3.webp",
+            include_bytes!("../assets/wave/cloud-energy-3.webp"),
         ),
     };
     let dir = cache_dir().join("wave");
@@ -1688,7 +1692,7 @@ fn wave_stock_organism_texture(index: usize, mood_seed: Option<&str>) -> PathBuf
     path
 }
 
-fn wave_organism_fps(quality: AnimationQuality, playing: bool) -> f32 {
+fn wave_cloud_fps(quality: AnimationQuality, playing: bool) -> f32 {
     match quality {
         AnimationQuality::Full if playing => 60.0,
         AnimationQuality::Full => 30.0,
@@ -1696,70 +1700,6 @@ fn wave_organism_fps(quality: AnimationQuality, playing: bool) -> f32 {
         AnimationQuality::Balanced => 20.0,
         AnimationQuality::Eco | AnimationQuality::Auto => 0.0,
     }
-}
-
-fn wave_organism_visual(
-    size: f32,
-    playing: bool,
-    quality: AnimationQuality,
-    mood_seed: Option<&str>,
-) -> Div {
-    let frame_count = match quality {
-        AnimationQuality::Full | AnimationQuality::Balanced | AnimationQuality::Auto => 3,
-        AnimationQuality::Eco => 1,
-    };
-    let fps = wave_organism_fps(quality, playing);
-    let duration_ms = if playing { 4_800 } else { 9_600 };
-    let motion_amount = if playing { 1.0_f32 } else { 0.45 };
-    let mut organism = div().relative().w(px(size)).h(px(size)).flex_shrink_0();
-    for index in 0..frame_count {
-        let texture = wave_stock_organism_texture(index, mood_seed);
-        let layer = div()
-            .absolute()
-            .child(img(texture).size_full().object_fit(ObjectFit::Contain));
-        let layer = if frame_count > 1 {
-            let phase = index as f32 / frame_count as f32;
-            let mean = 1.0 / frame_count as f32;
-            let amplitude = mean * 0.48;
-            let direction = if index % 2 == 0 { 1.0_f32 } else { -1.0_f32 };
-            layer.with_animation(
-                format!("wave-organism-{index}-{size:.0}"),
-                Animation::new(Duration::from_millis(duration_ms))
-                    .repeat_synced()
-                    .with_max_fps(fps.max(1.0)),
-                move |layer, delta| {
-                    let opacity_wave = (std::f32::consts::TAU * (delta + phase)).sin();
-                    let breath = (std::f32::consts::TAU * (delta * 2.0 + phase + 0.13)).sin();
-                    let drift_x = direction
-                        * size
-                        * 0.018
-                        * motion_amount
-                        * (std::f32::consts::TAU * (delta + phase) + 0.6).sin();
-                    let drift_y = -direction
-                        * size
-                        * 0.014
-                        * motion_amount
-                        * (std::f32::consts::TAU * (delta * 2.0 + phase) + 0.3).cos();
-                    let scale = 1.0 + motion_amount * (0.035 * breath + 0.015 * opacity_wave);
-                    let scaled_size = size * scale;
-                    layer
-                        .opacity(((mean + amplitude * opacity_wave) * 1.08).clamp(0.0, 1.0))
-                        .left(px((size - scaled_size) / 2.0 + drift_x))
-                        .top(px((size - scaled_size) / 2.0 + drift_y))
-                        .w(px(scaled_size))
-                        .h(px(scaled_size))
-                },
-            )
-        } else {
-            layer.with_animation(
-                format!("wave-organism-static-{index}-{size:.0}"),
-                Animation::new(Duration::from_millis(1)),
-                |layer, _| layer.inset_0().opacity(1.0),
-            )
-        };
-        organism = organism.child(layer);
-    }
-    organism
 }
 
 fn analyze_cover_palette(path: &Path) -> Option<gpui_kit::Hsla> {
@@ -1848,7 +1788,7 @@ fn wave_particles(
     intensity: f32,
     mood_seed: Option<&str>,
 ) -> AnyElement {
-    let _ = (quality, viewport_width, viewport_height, beat_ms, bands);
+    let _ = beat_ms;
     let intensity = intensity.clamp(0.35, 1.35);
     let yellow = gpui_kit::Hsla {
         h: 0.135,
@@ -1864,24 +1804,103 @@ fn wave_particles(
     });
     let accent = palette.or(seed_accent).unwrap_or(yellow);
     let scene_colors = wave_scene_colors(accent, [accent; 6], true);
-    let scene_opacity = (if active { 0.13 } else { 0.09 } * intensity).clamp(0.04, 0.16);
+    let scene_opacity = (if active { 0.085 } else { 0.055 } * intensity).clamp(0.025, 0.11);
+    let frame_count = match quality {
+        AnimationQuality::Full | AnimationQuality::Balanced | AnimationQuality::Auto => 2,
+        AnimationQuality::Eco => 1,
+    };
+    let fps = wave_cloud_fps(quality, active);
+    let duration_ms = if active { 5_600 } else { 9_200 };
+    let motion_amount = if active { 1.0_f32 } else { 0.58 };
+    let bass = bands.0.clamp(0.0, 1.0);
+    let mid = bands.1.clamp(0.0, 1.0);
+    let high = bands.2.clamp(0.0, 1.0);
+    let energy = if active {
+        (bass * 0.55 + mid * 0.3 + high * 0.15).clamp(0.0, 1.0)
+    } else {
+        0.24
+    };
+    let cloud_alpha =
+        ((if active { 0.5 + energy * 0.18 } else { 0.38 }) * intensity).clamp(0.28, 0.72);
+    let opacity_strength = if active { 0.14_f32 } else { 0.18 };
+    let width = viewport_width.max(1.0);
+    let height = viewport_height.max(1.0);
+    let mut clouds = div().absolute().inset_0().overflow_hidden();
+    for index in 0..frame_count {
+        let texture = wave_stock_cloud_texture((index + usize::from(!active)) % 3, mood_seed);
+        let layer = div()
+            .absolute()
+            .child(img(texture).size_full().object_fit(ObjectFit::Cover));
+        let layer = if frame_count > 1 {
+            let phase = index as f32 / frame_count as f32;
+            let direction = if index % 2 == 0 { 1.0_f32 } else { -1.0_f32 };
+            let base_weight = if index == 0 { 0.58_f32 } else { 0.42 };
+            layer
+                .with_animation(
+                    format!("wave-cloud-{index}"),
+                    Animation::new(Duration::from_millis(duration_ms + index as u64 * 1_700))
+                        .repeat_synced()
+                        .with_max_fps(fps.max(1.0)),
+                    move |layer, delta| {
+                        let opacity_wave = (std::f32::consts::TAU * (delta + phase)).sin();
+                        let breath = (std::f32::consts::TAU * (delta * 2.0 + phase + 0.13)).sin();
+                        let slow_breath =
+                            (std::f32::consts::TAU * (delta * 0.5 + phase + 0.31)).cos();
+                        let drift_x = direction
+                            * width
+                            * (0.014 + bass * 0.009)
+                            * motion_amount
+                            * (std::f32::consts::TAU * (delta + phase) + 0.6).sin();
+                        let drift_y = -direction
+                            * height
+                            * (0.011 + mid * 0.007)
+                            * motion_amount
+                            * (std::f32::consts::TAU * (delta * 1.5 + phase) + 0.3).cos();
+                        let scale_x = 1.13
+                            + motion_amount
+                                * (0.032 * breath + 0.052 * bass + 0.008 * high * opacity_wave);
+                        let scale_y = 1.11
+                            + motion_amount
+                                * (0.026 * slow_breath + 0.038 * bass + 0.006 * mid * breath);
+                        let scaled_width = width * scale_x;
+                        let scaled_height = height * scale_y;
+                        layer
+                            .opacity(
+                                ((base_weight + opacity_strength * opacity_wave) * cloud_alpha)
+                                    .clamp(0.0, 1.0),
+                            )
+                            .left(px((width - scaled_width) / 2.0 + drift_x))
+                            .top(px((height - scaled_height) / 2.0 + drift_y))
+                            .w(px(scaled_width))
+                            .h(px(scaled_height))
+                    },
+                )
+                .into_any_element()
+        } else {
+            layer
+                .inset_0()
+                .opacity((cloud_alpha * 0.9).clamp(0.0, 1.0))
+                .into_any_element()
+        };
+        clouds = clouds.child(layer);
+    }
 
-    div()
-        .absolute()
-        .inset_0()
-        .overflow_hidden()
-        .child(
+    let mut root = div().absolute().inset_0().overflow_hidden().bg(SCRIM_BLACK);
+    if frame_count == 1 {
+        root = root.child(
             img(wave_scene_texture(&scene_colors, style))
                 .absolute()
                 .inset_0()
                 .size_full()
                 .object_fit(ObjectFit::Cover)
                 .opacity(scene_opacity),
-        )
+        );
+    }
+    root.child(clouds)
         .child(div().absolute().inset_0().bg(linear_gradient(
             155.,
-            linear_color_stop(SCRIM_BLACK.opacity(0.08), 0.),
-            linear_color_stop(SCRIM_BLACK.opacity(0.52), 1.),
+            linear_color_stop(accent.opacity((0.08 + energy * 0.05).clamp(0.0, 0.14)), 0.),
+            linear_color_stop(SCRIM_BLACK.opacity(0.48), 1.),
         )))
         .into_any_element()
 }
@@ -2316,6 +2335,17 @@ fn normalize_envelope(values: Vec<f32>) -> Vec<f32> {
         .collect()
 }
 
+fn shape_envelope(values: Vec<f32>, attack: f32, release: f32) -> Vec<f32> {
+    let mut shaped = Vec::with_capacity(values.len());
+    let mut current = 0.0_f32;
+    for target in values {
+        let alpha = if target > current { attack } else { release };
+        current += (target - current) * alpha.clamp(0.0, 1.0);
+        shaped.push(current);
+    }
+    shaped
+}
+
 fn detect_beat_period_ms(values: &[f32], fps: f32) -> Option<u64> {
     let min_gap = (fps * 0.35).round().max(2.0) as usize;
     let max_gap = (fps * 1.5).round() as usize;
@@ -2417,9 +2447,9 @@ fn analyze_audio_envelope(data: AudioData) -> Option<AudioEnvelope> {
     let low = normalize_envelope(low);
     let beat_ms = detect_beat_period_ms(&low, fps);
     Some(AudioEnvelope {
-        low,
-        mid: normalize_envelope(mid),
-        high: normalize_envelope(high),
+        low: shape_envelope(low, 0.46, 0.16),
+        mid: shape_envelope(normalize_envelope(mid), 0.42, 0.18),
+        high: shape_envelope(normalize_envelope(high), 0.5, 0.22),
         fps,
         beat_ms,
     })
@@ -8298,7 +8328,7 @@ impl YandexFast {
         sidebar
             .bg(
                 if self.page == Page::Wave && self.queue_is_wave && self.current_track.is_some() {
-                    color_black().opacity(if light_theme() { 0.78 } else { 0.32 })
+                    color_black().opacity(if light_theme() { 0.52 } else { 0.32 })
                 } else {
                     color_black()
                 },
@@ -10522,7 +10552,6 @@ impl YandexFast {
     }
 
     fn render_wave(&mut self, cx: &mut Context<Self>, viewport: Size<Pixels>) -> Div {
-        let wave_active = self.queue_is_wave && self.current_track.is_some();
         let current = if self.queue_is_wave {
             self.current_track.clone()
         } else {
@@ -10548,22 +10577,6 @@ impl YandexFast {
             Some("genre:electronic") => self.tr("Электронная волна", "Electronic Vibe"),
             _ => self.tr("Моя Волна", "My Vibe"),
         };
-        let organism_size = if split_layout {
-            if very_short_layout {
-                (viewport_height * 0.48).clamp(170.0, 250.0)
-            } else if short_layout {
-                (viewport_height * 0.44).clamp(230.0, 310.0)
-            } else {
-                (viewport_height * 0.5).clamp(310.0, 440.0)
-            }
-        } else if very_short_layout {
-            126.0
-        } else if short_layout {
-            168.0
-        } else {
-            (viewport_height * 0.3).clamp(190.0, 280.0)
-        };
-        let playing = wave_active && !self.paused && !self.player_empty;
         let mood_chips: Vec<AnyElement> = [
             (
                 "wave-mood-energy",
@@ -10700,21 +10713,6 @@ impl YandexFast {
             .into_any_element();
 
         if current.is_none() {
-            let horizontal_inactive = split_layout && very_short_layout;
-            let inactive_size = if horizontal_inactive {
-                organism_size
-            } else if very_short_layout {
-                112.0
-            } else {
-                organism_size.max(220.0) * 0.84
-            };
-            let inactive_organism = wave_organism_visual(
-                inactive_size,
-                false,
-                animation_quality,
-                self.wave_seed.as_deref(),
-            )
-            .into_any_element();
             let inactive_copy = div()
                 .v_flex()
                 .items_center()
@@ -10790,43 +10788,15 @@ impl YandexFast {
                 .child(inactive_copy)
                 .child(inactive_actions)
                 .into_any_element();
-            let inactive_layout = if horizontal_inactive {
-                div()
-                    .h_flex()
-                    .size_full()
-                    .child(
-                        div()
-                            .h_full()
-                            .w(relative(0.42))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(inactive_organism),
-                    )
-                    .child(
-                        div()
-                            .v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .items_center()
-                            .justify_center()
-                            .p_4()
-                            .child(inactive_details),
-                    )
-                    .into_any_element()
-            } else {
-                div()
-                    .v_flex()
-                    .size_full()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(if short_layout { 12.0 } else { 20.0 }))
-                    .p_6()
-                    .child(inactive_organism)
-                    .child(inactive_details)
-                    .into_any_element()
-            };
+            let inactive_layout = div()
+                .v_flex()
+                .size_full()
+                .items_center()
+                .justify_center()
+                .gap(px(if short_layout { 12.0 } else { 20.0 }))
+                .p_6()
+                .child(inactive_details)
+                .into_any_element();
             return div()
                 .v_flex()
                 .relative()
@@ -10876,22 +10846,6 @@ impl YandexFast {
             None
         };
         let context_track = track.clone();
-        let organism = wave_organism_visual(
-            organism_size,
-            playing,
-            animation_quality,
-            self.wave_seed.as_deref(),
-        )
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener({
-                let track = context_track.clone();
-                move |this, event: &MouseDownEvent, _, cx| {
-                    this.open_current_track_context_menu(track.clone(), event.position, cx);
-                }
-            }),
-        )
-        .into_any_element();
 
         let content_width_limit = if split_layout {
             (content_width * 0.46).clamp(360.0, 590.0)
@@ -11236,7 +11190,15 @@ impl YandexFast {
             .w_full()
             .h_full()
             .overflow_hidden()
-            .bg(SCRIM_BLACK)
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener({
+                    let track = context_track.clone();
+                    move |this, event: &MouseDownEvent, _, cx| {
+                        this.open_current_track_context_menu(track.clone(), event.position, cx);
+                    }
+                }),
+            )
             .child(utility_controls);
 
         if split_layout {
@@ -11244,17 +11206,7 @@ impl YandexFast {
                 div()
                     .h_flex()
                     .size_full()
-                    .child(
-                        div()
-                            .relative()
-                            .h_full()
-                            .w(relative(0.45))
-                            .min_w(px(360.))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(organism),
-                    )
+                    .child(div().h_full().w(relative(0.34)).min_w(px(260.)))
                     .child(
                         div()
                             .v_flex()
@@ -11282,7 +11234,6 @@ impl YandexFast {
                         15.0
                     }))
                     .p(px(if short_layout { 10.0 } else { 18.0 }))
-                    .child(organism)
                     .child(content_column),
             )
         }
@@ -13728,9 +13679,18 @@ impl YandexFast {
 impl Render for YandexFast {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.debug_frame_count = self.debug_frame_count.saturating_add(1);
+        let wave_dark_scene = self.page == Page::Wave;
         let title_bar = TitleBar::new()
-            .bg(color_black())
-            .border_color(color_black())
+            .bg(if wave_dark_scene {
+                SCRIM_BLACK
+            } else {
+                color_black()
+            })
+            .border_color(if wave_dark_scene {
+                SCRIM_BLACK
+            } else {
+                color_black()
+            })
             .window_controls(true);
 
         if self.account.is_none() {
@@ -14494,14 +14454,14 @@ pub fn run() {
 }
 #[cfg(test)]
 mod tests {
-    use super::{wave_organism_fps, AnimationQuality};
+    use super::{wave_cloud_fps, AnimationQuality};
 
     #[test]
-    fn wave_organism_quality_presets_keep_smooth_motion_explicit() {
-        assert_eq!(wave_organism_fps(AnimationQuality::Full, true), 60.0);
-        assert_eq!(wave_organism_fps(AnimationQuality::Full, false), 30.0);
-        assert_eq!(wave_organism_fps(AnimationQuality::Balanced, true), 30.0);
-        assert_eq!(wave_organism_fps(AnimationQuality::Balanced, false), 20.0);
-        assert_eq!(wave_organism_fps(AnimationQuality::Eco, true), 0.0);
+    fn wave_cloud_quality_presets_keep_smooth_motion_explicit() {
+        assert_eq!(wave_cloud_fps(AnimationQuality::Full, true), 60.0);
+        assert_eq!(wave_cloud_fps(AnimationQuality::Full, false), 30.0);
+        assert_eq!(wave_cloud_fps(AnimationQuality::Balanced, true), 30.0);
+        assert_eq!(wave_cloud_fps(AnimationQuality::Balanced, false), 20.0);
+        assert_eq!(wave_cloud_fps(AnimationQuality::Eco, true), 0.0);
     }
 }
