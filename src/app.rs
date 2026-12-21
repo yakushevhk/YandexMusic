@@ -28,10 +28,11 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, LazyLock, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 #[derive(Clone)]
 struct WaveSeekDrag;
@@ -1623,10 +1624,16 @@ fn wave_scene_texture(colors: &[gpui_kit::Hsla; 6], style: AnimationStyle) -> Pa
 }
 
 fn analyze_cover_palette(path: &Path) -> Option<gpui_kit::Hsla> {
-    let image =
-        image::open(path)
-            .ok()?
-            .resize_to_fill(32, 32, image::imageops::FilterType::Triangle);
+    // Cover cache files intentionally use a neutral `.img` suffix, so decoding
+    // by extension always failed and the Wave silently fell back to yellow.
+    // Guess the actual JPEG/PNG/WebP content instead.
+    let image = image::ImageReader::open(path)
+        .ok()?
+        .with_guessed_format()
+        .ok()?
+        .decode()
+        .ok()?
+        .resize_to_fill(32, 32, image::imageops::FilterType::Triangle);
     let rgb = image.to_rgb8();
     let mut vivid = [0.0_f32; 3];
     let mut vivid_weight = 0.0_f32;
@@ -1786,7 +1793,9 @@ fn wave_aura_element(
 struct WaveAuraDynamics {
     bass: f32,
     mid: f32,
+    high: f32,
     energy: f32,
+    beat: f32,
     haze_scale: f32,
     base_scale: f32,
     wisps_scale: f32,
@@ -1796,40 +1805,87 @@ struct WaveAuraDynamics {
     pulse_alpha: f32,
 }
 
-fn wave_aura_dynamics(active: bool, bands: (f32, f32, f32), intensity: f32) -> WaveAuraDynamics {
+fn wave_band_emphasis(value: f32) -> f32 {
+    // Live RMS windows spend most of their time in the middle of the normalized
+    // range. Expand that range instead of letting every bar of music produce the
+    // same gently glowing vapor.
+    (value.clamp(0.0, 1.0) * 1.32 - 0.08)
+        .clamp(0.0, 1.0)
+        .powf(0.82)
+}
+
+fn wave_aura_animation_enabled(active: bool, quality: AnimationQuality) -> bool {
+    active && quality != AnimationQuality::Eco
+}
+
+fn wave_aura_dynamics(
+    active: bool,
+    bands: (f32, f32, f32),
+    intensity: f32,
+    pulse: f32,
+) -> WaveAuraDynamics {
     let bass = if active {
-        bands.0.clamp(0.0, 1.0)
+        wave_band_emphasis(bands.0)
     } else {
-        0.18 + bands.0.clamp(0.0, 1.0) * 0.22
+        0.0
     };
     let mid = if active {
-        bands.1.clamp(0.0, 1.0)
+        wave_band_emphasis(bands.1)
     } else {
-        0.16 + bands.1.clamp(0.0, 1.0) * 0.18
+        0.0
     };
     let high = if active {
-        bands.2.clamp(0.0, 1.0)
+        wave_band_emphasis(bands.2)
     } else {
-        0.14 + bands.2.clamp(0.0, 1.0) * 0.15
+        0.0
     };
+    let beat = if active { pulse.clamp(0.0, 1.0) } else { 0.0 };
     let energy = if active {
-        (bass * 0.55 + mid * 0.3 + high * 0.15).clamp(0.0, 1.0)
+        (bass * 0.58 + mid * 0.3 + high * 0.12 + beat * 0.32).clamp(0.0, 1.0)
     } else {
-        0.24
+        0.0
     };
-    let activity = if active { 1.0 } else { 0.68 };
+    let activity = if active { 1.0 } else { 0.42 };
 
     WaveAuraDynamics {
         bass,
         mid,
+        high,
         energy,
-        haze_scale: 1.0 + bass * 0.075 + high * 0.018,
-        base_scale: 1.0 + bass * 0.12 + mid * 0.038,
-        wisps_scale: 1.0 + bass * 0.085 + mid * 0.074 + high * 0.026,
-        haze_alpha: ((0.34 + energy * 0.34) * intensity * activity).clamp(0.14, 0.72),
-        base_alpha: ((0.4 + energy * 0.43) * intensity * activity).clamp(0.16, 0.86),
-        wisps_alpha: ((0.46 + mid * 0.22 + energy * 0.34) * intensity * activity).clamp(0.18, 0.98),
-        pulse_alpha: ((0.18 + energy * 0.5) * intensity * activity).clamp(0.08, 0.72),
+        beat,
+        haze_scale: 1.0 + bass * 0.12 + high * 0.025 + beat * 0.045,
+        base_scale: 1.0 + bass * 0.18 + mid * 0.06 + beat * 0.075,
+        wisps_scale: 1.0 + bass * 0.14 + mid * 0.13 + high * 0.04 + beat * 0.095,
+        haze_alpha: ((0.24 + energy * 0.56) * intensity * activity).clamp(0.06, 0.78),
+        base_alpha: ((0.3 + energy * 0.66) * intensity * activity).clamp(0.07, 0.94),
+        wisps_alpha: ((0.28 + mid * 0.28 + energy * 0.48) * intensity * activity).clamp(0.07, 1.0),
+        pulse_alpha: ((0.04 + bass.powf(1.15) * 0.62 + mid * 0.2 + energy * 0.14 + beat * 0.32)
+            * intensity
+            * activity)
+            .clamp(0.0, 0.94),
+    }
+}
+
+fn wave_metrics_log_path() -> Option<&'static Path> {
+    static PATH: LazyLock<Option<PathBuf>> =
+        LazyLock::new(|| std::env::var_os("YANDEXFAST_WAVE_METRICS_LOG").map(PathBuf::from));
+    PATH.as_deref()
+}
+
+fn log_wave_metrics(position: f64, bands: (f32, f32, f32), pulse: f32) {
+    let Some(path) = wave_metrics_log_path() else {
+        return;
+    };
+    let timestamp_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis())
+        .unwrap_or(0);
+    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(
+            file,
+            "{{\"ts\":{timestamp_ms},\"position\":{position:.3},\"low\":{:.4},\"mid\":{:.4},\"high\":{:.4},\"pulse\":{:.4}}}",
+            bands.0, bands.1, bands.2, pulse
+        );
     }
 }
 
@@ -1842,6 +1898,7 @@ fn wave_particles(
     style: AnimationStyle,
     palette: Option<gpui_kit::Hsla>,
     bands: (f32, f32, f32),
+    pulse: f32,
     intensity: f32,
     immersive_layout: bool,
     mood_seed: Option<&str>,
@@ -1853,6 +1910,38 @@ fn wave_particles(
     };
     let period = |milliseconds: u64| ((milliseconds as f32 / motion_rate).round() as u64).max(1);
     let intensity = intensity.clamp(0.35, 1.35);
+    let bands = if quality == AnimationQuality::Eco {
+        (0.0, 0.0, 0.0)
+    } else {
+        bands
+    };
+    let pulse = if quality == AnimationQuality::Eco {
+        0.0
+    } else {
+        pulse
+    };
+    let dynamics = wave_aura_dynamics(active, bands, intensity, pulse);
+    let bass = dynamics.bass;
+    let mid = dynamics.mid;
+    let high = dynamics.high;
+    let energy = dynamics.energy;
+    let beat = dynamics.beat;
+    let band_total = (bass + mid + high).max(0.001);
+    let bass_share = bass / band_total;
+    let mid_share = mid / band_total;
+    let high_share = high / band_total;
+    let spectral_tilt = if active {
+        ((high_share - bass_share) * 0.075 + (mid_share - 1.0 / 3.0) * 0.024) * energy
+            - beat * 0.045
+    } else {
+        0.0
+    };
+    let light_boost = if active {
+        energy * 0.05 + high * 0.018
+    } else {
+        0.0
+    };
+    let saturation_boost = if active { energy * 0.08 } else { 0.0 };
     let yellow = gpui_kit::Hsla {
         h: 0.135,
         s: 1.0,
@@ -1867,21 +1956,21 @@ fn wave_particles(
     });
     let accent = seed_accent.or(palette).unwrap_or(yellow);
     let primary = gpui_kit::Hsla {
-        h: accent.h,
-        s: (accent.s + 0.08).clamp(0.72, 1.0),
-        l: (accent.l + 0.05).clamp(0.52, 0.68),
+        h: (accent.h + spectral_tilt).rem_euclid(1.0),
+        s: (accent.s + 0.08 + saturation_boost).clamp(0.72, 1.0),
+        l: (accent.l + 0.05 + light_boost).clamp(0.5, 0.72),
         a: 1.0,
     };
     let secondary = gpui_kit::Hsla {
-        h: (accent.h + 0.075) % 1.0,
-        s: (accent.s * 0.92).clamp(0.55, 1.0),
-        l: (accent.l + 0.1).clamp(0.55, 0.72),
+        h: (accent.h + 0.075 + spectral_tilt * 1.45).rem_euclid(1.0),
+        s: (accent.s * 0.92 + saturation_boost * 0.7).clamp(0.55, 1.0),
+        l: (accent.l + 0.1 + light_boost * 0.8).clamp(0.52, 0.75),
         a: 1.0,
     };
     let deep = gpui_kit::Hsla {
-        h: (accent.h + 0.94) % 1.0,
-        s: (accent.s * 0.86).clamp(0.5, 1.0),
-        l: (accent.l * 0.86).clamp(0.38, 0.58),
+        h: (accent.h + 0.94 - spectral_tilt * 0.65).rem_euclid(1.0),
+        s: (accent.s * 0.86 + saturation_boost * 0.45).clamp(0.5, 1.0),
+        l: (accent.l * 0.86 + light_boost * 0.32).clamp(0.36, 0.6),
         a: 1.0,
     };
 
@@ -1911,35 +2000,27 @@ fn wave_particles(
         (width.min(height) * if immersive_layout { 0.92 } else { 0.86 }).clamp(360.0, 920.0);
     let display_scale = aura_size / raster_size;
 
-    let bands = if quality == AnimationQuality::Eco {
-        (0.35, 0.3, 0.25)
-    } else {
-        bands
-    };
-    let dynamics = wave_aura_dynamics(active, bands, intensity);
-    let bass = dynamics.bass;
-    let mid = dynamics.mid;
-    let energy = dynamics.energy;
-
     let sprite_fps = match quality {
         AnimationQuality::Full => 60.0,
         AnimationQuality::Balanced => 30.0,
         AnimationQuality::Auto => 18.0,
         AnimationQuality::Eco => 0.0,
-    } * if active { 1.0 } else { 0.72 };
-    let animated = quality != AnimationQuality::Eco && sprite_fps >= 4.0;
+    };
+    let animated = wave_aura_animation_enabled(active, quality) && sprite_fps >= 4.0;
     let timed = |transformation: TimedTransformation| animated.then_some(transformation);
     let vapor_pose = |scale: f32, alpha: f32| pose(scale * display_scale, alpha);
 
     let haze_pose = vapor_pose(dynamics.haze_scale * 1.03, dynamics.haze_alpha);
     let base_pose = vapor_pose(dynamics.base_scale, dynamics.base_alpha);
     let wisps_pose = vapor_pose(dynamics.wisps_scale, dynamics.wisps_alpha);
-    let pulse_pose = vapor_pose(dynamics.wisps_scale * 0.986, dynamics.pulse_alpha);
-    let pulse_peak = vapor_pose(
-        dynamics.wisps_scale * (1.012 + bass * 0.034 + mid * 0.014),
-        (dynamics.pulse_alpha * 1.42).clamp(0.0, 0.92),
+    let pulse_pose = vapor_pose(
+        dynamics.wisps_scale * (0.972 + bass * 0.018),
+        dynamics.pulse_alpha * 0.3,
     );
-    let ambient_period = if active { 1.0 } else { 1.42 };
+    let pulse_peak = vapor_pose(
+        dynamics.wisps_scale * (1.018 + bass * 0.11 + mid * 0.045),
+        (dynamics.pulse_alpha * 1.48 + energy * 0.08).clamp(0.0, 0.96),
+    );
 
     let mut root = div().absolute().inset_0().overflow_hidden().bg(SCRIM_BLACK);
     root = root.child(wave_aura_element(
@@ -1949,12 +2030,7 @@ fn wave_particles(
         center_y,
         raster_size,
         haze_pose,
-        timed(wave_aura_spin(
-            period((27_000.0 * ambient_period) as u64),
-            true,
-            haze_pose,
-            sprite_fps,
-        )),
+        timed(wave_aura_spin(period(27_000), true, haze_pose, sprite_fps)),
     ));
     root = root.child(wave_aura_element(
         WaveAuraLayer::Base,
@@ -1963,12 +2039,7 @@ fn wave_particles(
         center_y,
         raster_size,
         base_pose,
-        timed(wave_aura_spin(
-            period((15_500.0 * ambient_period) as u64),
-            false,
-            base_pose,
-            sprite_fps,
-        )),
+        timed(wave_aura_spin(period(15_500), false, base_pose, sprite_fps)),
     ));
     root = root.child(wave_aura_element(
         WaveAuraLayer::WispsA,
@@ -1977,12 +2048,7 @@ fn wave_particles(
         center_y,
         raster_size,
         wisps_pose,
-        timed(wave_aura_spin(
-            period((9_500.0 * ambient_period) as u64),
-            true,
-            wisps_pose,
-            sprite_fps,
-        )),
+        timed(wave_aura_spin(period(9_500), true, wisps_pose, sprite_fps)),
     ));
     root = root.child(wave_aura_element(
         WaveAuraLayer::WispsB,
@@ -1992,7 +2058,7 @@ fn wave_particles(
         raster_size,
         pulse_pose,
         timed(wave_aura_pulse(
-            period(if active { 3_100 } else { 6_200 }),
+            period(2_650),
             pulse_pose,
             pulse_peak,
             sprite_fps,
@@ -2961,21 +3027,28 @@ impl YandexFast {
             .map(|envelope| envelope.bands(self.position, 0))
             .unwrap_or((0.38, 0.34, 0.3));
         if self.paused || self.player_empty {
-            return (
-                fallback.0 * 0.46 + 0.08,
-                fallback.1 * 0.46 + 0.07,
-                fallback.2 * 0.46 + 0.06,
-            );
+            return (0.0, 0.0, 0.0);
         }
         let live = self.player.live_bands();
         if live.0 + live.1 + live.2 < 0.015 {
             return fallback;
         }
+        // Live PCM must dominate the visual reaction. The offline envelope stays
+        // only as a tiny stabilizer; the previous stronger blend made different
+        // moments of the track look almost identical.
         (
-            live.0 * 0.82 + fallback.0 * 0.18,
-            live.1 * 0.82 + fallback.1 * 0.18,
-            live.2 * 0.82 + fallback.2 * 0.18,
+            live.0 * 0.94 + fallback.0 * 0.06,
+            live.1 * 0.94 + fallback.1 * 0.06,
+            live.2 * 0.94 + fallback.2 * 0.06,
         )
+    }
+
+    fn wave_audio_pulse(&self) -> f32 {
+        if self.paused || self.player_empty {
+            0.0
+        } else {
+            self.player.live_pulse()
+        }
     }
 
     fn audio_buffer_fraction(&self) -> f32 {
@@ -3646,6 +3719,11 @@ impl YandexFast {
             && !self.paused
             && !self.player_empty;
         if wave_live_reactive {
+            log_wave_metrics(
+                self.position,
+                self.wave_audio_bands(),
+                self.wave_audio_pulse(),
+            );
             Duration::from_millis(120)
         } else if self.debug_overlay
             || self.audio_loading
@@ -10907,6 +10985,7 @@ impl YandexFast {
                     self.animation_style,
                     self.cover_palette,
                     (0.0, 0.0, 0.0),
+                    0.0,
                     self.background_intensity,
                     false,
                     self.wave_seed.as_deref(),
@@ -14070,6 +14149,7 @@ impl Render for YandexFast {
                             self.animation_style,
                             self.cover_palette,
                             self.wave_audio_bands(),
+                            self.wave_audio_pulse(),
                             self.background_intensity,
                             true,
                             self.wave_seed.as_deref(),
@@ -14545,7 +14625,10 @@ pub fn run() {
 }
 #[cfg(test)]
 mod tests {
-    use super::{seed_hue, wave_aura_dynamics, wave_aura_svg, WaveAuraLayer};
+    use super::{
+        analyze_cover_palette, seed_hue, wave_aura_animation_enabled, wave_aura_dynamics,
+        wave_aura_svg, AnimationQuality, WaveAuraLayer,
+    };
 
     #[test]
     fn wave_aura_layers_are_preblurred_embedded_raster_masks() {
@@ -14565,14 +14648,59 @@ mod tests {
 
     #[test]
     fn wave_aura_dynamics_visibly_follow_frequency_bands() {
-        let quiet = wave_aura_dynamics(true, (0.0, 0.0, 0.0), 1.0);
-        let loud = wave_aura_dynamics(true, (1.0, 1.0, 1.0), 1.0);
+        let quiet = wave_aura_dynamics(true, (0.0, 0.0, 0.0), 1.0, 0.0);
+        let loud = wave_aura_dynamics(true, (1.0, 1.0, 1.0), 1.0, 1.0);
         assert!(loud.haze_scale > quiet.haze_scale + 0.07);
         assert!(loud.base_scale > quiet.base_scale + 0.12);
         assert!(loud.wisps_scale > quiet.wisps_scale + 0.14);
         assert!(loud.base_alpha > quiet.base_alpha + 0.3);
         assert!(loud.wisps_alpha > quiet.wisps_alpha + 0.3);
         assert!(loud.pulse_alpha > quiet.pulse_alpha + 0.3);
+    }
+
+    #[test]
+    fn cover_palette_is_decoded_by_content_not_extension() {
+        let path = std::env::temp_dir().join(format!(
+            "yandexfast-palette-test-{}.img",
+            std::process::id()
+        ));
+        let png_path = path.with_extension("png");
+        let image = image::RgbImage::from_pixel(24, 24, image::Rgb([224, 32, 48]));
+        image.save(&png_path).unwrap();
+        std::fs::copy(&png_path, &path).unwrap();
+        let _ = std::fs::remove_file(&png_path);
+        let palette = analyze_cover_palette(&path).expect("palette");
+        let _ = std::fs::remove_file(&path);
+        assert!(palette.h < 0.04 || palette.h > 0.96, "hue: {}", palette.h);
+        assert!(palette.s >= 0.48);
+    }
+
+    #[test]
+    fn wave_aura_is_static_without_playback_or_in_eco() {
+        assert!(!wave_aura_animation_enabled(
+            false,
+            AnimationQuality::Balanced
+        ));
+        assert!(!wave_aura_animation_enabled(true, AnimationQuality::Eco));
+        assert!(wave_aura_animation_enabled(
+            true,
+            AnimationQuality::Balanced
+        ));
+
+        let paused = wave_aura_dynamics(false, (1.0, 1.0, 1.0), 1.0, 1.0);
+        assert_eq!(paused.energy, 0.0);
+        assert_eq!(paused.bass, 0.0);
+        assert_eq!(paused.base_scale, 1.0);
+        assert!(paused.base_alpha < 0.2);
+    }
+
+    #[test]
+    fn wave_aura_transient_pulse_adds_visible_attack() {
+        let sustained = wave_aura_dynamics(true, (0.45, 0.35, 0.2), 1.0, 0.0);
+        let attack = wave_aura_dynamics(true, (0.45, 0.35, 0.2), 1.0, 1.0);
+        assert!(attack.base_scale > sustained.base_scale + 0.07);
+        assert!(attack.wisps_scale > sustained.wisps_scale + 0.09);
+        assert!(attack.pulse_alpha > sustained.pulse_alpha + 0.25);
     }
 
     #[test]

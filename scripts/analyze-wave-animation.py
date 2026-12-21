@@ -69,6 +69,18 @@ def analyze(path: Path) -> dict[str, object]:
     changed_indices = np.flatnonzero(motion)
     gaps = np.diff(changed_indices).tolist() if len(changed_indices) > 1 else []
 
+    # Whole-crop color/brightness means are deliberately insensitive to pure
+    # rotation: turning a tinted texture changes where pixels are, but not how
+    # much light/color the crop contains. Their variation is therefore a useful
+    # playback-reactivity signal separate from ordinary motion.
+    signal_frames = frames.astype(np.float32) / 255.0
+    brightness_series = signal_frames.mean(axis=(1, 2, 3))
+    channel_sums = signal_frames.sum(axis=(1, 2))
+    channel_totals = channel_sums.sum(axis=1).clip(min=0.0001)
+    channel_fractions = channel_sums / channel_totals[:, None]
+    channel_ranges = channel_fractions.max(axis=0) - channel_fractions.min(axis=0)
+    brightness_range = float(brightness_series.max() - brightness_series.min())
+
     long_intervals = {}
     for seconds in (0.5, 1.0, 2.0):
         gap_frames = max(1, round(capture_fps * seconds))
@@ -88,6 +100,19 @@ def analyze(path: Path) -> dict[str, object]:
         "estimated_update_fps": round(float(motion.mean() * capture_fps), 2),
         "motion_percent": round(float(motion.mean() * 100), 1),
         "mean_abs_diff": round(float(mean_diff.mean()), 3),
+        "brightness_mean": round(float(brightness_series.mean()), 5),
+        "brightness_std": round(float(brightness_series.std()), 5),
+        "brightness_range": round(brightness_range, 5),
+        "brightness_cv_percent": round(
+            float(brightness_series.std() / max(float(brightness_series.mean()), 0.0001) * 100),
+            2,
+        ),
+        "color_channel_range_percent": {
+            "red": round(float(channel_ranges[0] * 100), 2),
+            "green": round(float(channel_ranges[1] * 100), 2),
+            "blue": round(float(channel_ranges[2] * 100), 2),
+        },
+        "color_balance_range_percent": round(float(channel_ranges.max() * 100), 2),
         "median_abs_diff": round(float(np.median(mean_diff)), 3),
         "max_abs_diff": round(float(mean_diff.max()), 3),
         "mean_visible_pixels_percent": round(float(visible_fraction.mean()), 2),

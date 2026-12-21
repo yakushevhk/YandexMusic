@@ -443,6 +443,7 @@ pub struct LiveAudioAnalysis {
     low: AtomicU32,
     mid: AtomicU32,
     high: AtomicU32,
+    pulse: AtomicU32,
 }
 
 impl LiveAudioAnalysis {
@@ -451,6 +452,7 @@ impl LiveAudioAnalysis {
             low: AtomicU32::new(0.0_f32.to_bits()),
             mid: AtomicU32::new(0.0_f32.to_bits()),
             high: AtomicU32::new(0.0_f32.to_bits()),
+            pulse: AtomicU32::new(0.0_f32.to_bits()),
         }
     }
 
@@ -462,7 +464,27 @@ impl LiveAudioAnalysis {
         )
     }
 
+    pub fn pulse(&self) -> f32 {
+        f32::from_bits(self.pulse.load(Ordering::Relaxed))
+    }
+
     fn publish(&self, low: f32, mid: f32, high: f32) {
+        let current_low = f32::from_bits(self.low.load(Ordering::Relaxed));
+        let current_mid = f32::from_bits(self.mid.load(Ordering::Relaxed));
+        let current_high = f32::from_bits(self.high.load(Ordering::Relaxed));
+        let onset = (low - current_low).max(0.0) * 0.62
+            + (mid - current_mid).max(0.0) * 0.26
+            + (high - current_high).max(0.0) * 0.12;
+        let pulse_target = (onset * 6.0).clamp(0.0, 1.0);
+        let current_pulse = f32::from_bits(self.pulse.load(Ordering::Relaxed));
+        let pulse_alpha = if pulse_target > current_pulse {
+            0.76
+        } else {
+            0.18
+        };
+        let pulse = (current_pulse + (pulse_target - current_pulse) * pulse_alpha).clamp(0.0, 1.0);
+        self.pulse.store(pulse.to_bits(), Ordering::Relaxed);
+
         let write = |slot: &AtomicU32, target: f32| {
             let current = f32::from_bits(slot.load(Ordering::Relaxed));
             let alpha = if target > current { 0.58 } else { 0.28 };
@@ -475,7 +497,7 @@ impl LiveAudioAnalysis {
     }
 
     fn decay(&self, factor: f32) {
-        for slot in [&self.low, &self.mid, &self.high] {
+        for slot in [&self.low, &self.mid, &self.high, &self.pulse] {
             let value = f32::from_bits(slot.load(Ordering::Relaxed)) * factor;
             slot.store(value.max(0.0).to_bits(), Ordering::Relaxed);
         }
@@ -512,8 +534,11 @@ impl AnalysisAccumulator {
         self.high_sq += high * high;
         if self.count >= self.target_count.max(32) {
             let count = self.count as f32;
+            // Exponential compression keeps loud music below the saturation point:
+            // quiet and loud bars still produce different visual energy instead of
+            // pinning all three bands at 1.0 for most pop tracks.
             let level =
-                |sum: f32, gain: f32| ((sum / count).sqrt() * gain).powf(0.68).clamp(0.0, 1.0);
+                |sum: f32, gain: f32| (1.0 - (-(sum / count).sqrt() * gain).exp()).clamp(0.0, 1.0);
             analysis.publish(
                 level(self.low_sq, 5.8),
                 level(self.mid_sq, 7.4),
@@ -685,6 +710,10 @@ impl PlayerHandle {
 
     pub fn live_bands(&self) -> (f32, f32, f32) {
         self.analysis.bands()
+    }
+
+    pub fn live_pulse(&self) -> f32 {
+        self.analysis.pulse()
     }
 
     pub fn load(&self, data: AudioData, generation: u64) {
@@ -1191,6 +1220,22 @@ mod tests {
         let high = analyze(6_000.0);
         assert!(low.0 > low.2, "low bands: {low:?}");
         assert!(high.2 > high.0, "high bands: {high:?}");
+    }
+
+    #[test]
+    fn live_analysis_pulse_follows_onsets_and_decays() {
+        let analysis = LiveAudioAnalysis::new();
+        analysis.publish(0.0, 0.0, 0.0);
+        assert_eq!(analysis.pulse(), 0.0);
+        analysis.publish(0.8, 0.1, 0.0);
+        let attack = analysis.pulse();
+        assert!(attack > 0.25, "attack pulse: {attack}");
+        for _ in 0..6 {
+            analysis.publish(0.8, 0.1, 0.0);
+        }
+        assert!(analysis.pulse() < attack);
+        analysis.decay(0.0);
+        assert_eq!(analysis.pulse(), 0.0);
     }
 
     #[test]
