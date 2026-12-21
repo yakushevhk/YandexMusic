@@ -13850,10 +13850,16 @@ impl YandexFast {
     }
 }
 
+fn wave_dark_chrome(page: Page, mini_player: bool) -> bool {
+    // The immersive Wave intentionally keeps a black title bar even in light
+    // theme, but the mini player is ordinary chrome and must follow the theme.
+    page == Page::Wave && !mini_player
+}
+
 impl Render for YandexFast {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.debug_frame_count = self.debug_frame_count.saturating_add(1);
-        let wave_dark_scene = self.page == Page::Wave;
+        let wave_dark_scene = wave_dark_chrome(self.page, self.mini_player);
         let title_bar = TitleBar::new()
             .bg(if wave_dark_scene {
                 SCRIM_BLACK
@@ -14627,7 +14633,7 @@ pub fn run() {
 mod tests {
     use super::{
         analyze_cover_palette, seed_hue, wave_aura_animation_enabled, wave_aura_dynamics,
-        wave_aura_svg, AnimationQuality, WaveAuraLayer,
+        wave_aura_svg, wave_dark_chrome, AnimationQuality, Page, WaveAuraLayer,
     };
 
     #[test]
@@ -14717,5 +14723,12 @@ mod tests {
                 assert!((hue - other).abs() > 0.05);
             }
         }
+    }
+
+    #[test]
+    fn mini_player_uses_themed_chrome_even_from_wave() {
+        assert!(wave_dark_chrome(Page::Wave, false));
+        assert!(!wave_dark_chrome(Page::Wave, true));
+        assert!(!wave_dark_chrome(Page::Home, false));
     }
 }

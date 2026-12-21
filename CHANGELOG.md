@@ -2,6 +2,15 @@
 
 Все значимые изменения в проекте фиксируются в этом файле. Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), а версионирование соответствует [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [0.7.11] - 2026-12-22
+
+### Исправлено
+- Light mini-player, открытый напрямую из активной immersive «Моей Волны», больше не сохраняет чёрную title-bar полосу от тёмной сцены: immersive chrome по-прежнему остаётся чёрным в самой Волне, а обычный mini-player корректно следует светлой/тёмной теме интерфейса.
+
+### Документация
+- Полностью обновлён основной набор README-скриншотов по живой регрессии: Home, Search, Stations, Chart, Queue, Settings, shortcut hints, context menu, light/dark themes, adaptive rail, mini-player, Now Playing, podcasts и audiobook detail.
+- Benchmarks дополнены актуальными размерами release artifacts `0.7.x` для Linux/macOS/Windows; verification фиксирует полный проклик и найденный/исправленный mini-player regression.
+
 ## [0.7.10] - 2026-12-22
 
 ### Исправлено

@@ -209,10 +209,10 @@ YandexFast — независимый проект с открытым исхо�
 | YandexFast `0.7.9` release, Волна играет, `Эконом`, окно 1280×800 | ~269 МиБ | ~12.2% одного ядра |
 | YandexFast `0.7.9` release, Волна играет, ручной живой `Баланс` на software rendering (pessimistic llvmpipe upper bound) | ~298 МиБ | ~518.4% одного ядра |
 | YandexFast `0.7.9` release, Волна на паузе, ручной живой `Баланс` на software rendering | ~298 МиБ | ~421.0% одного ядра |
-| YandexFast `0.7.10` local exact, Home после остановки, окно 1280×800 | ~354 МиБ | ~1.0% одного ядра |
-| YandexFast `0.7.10` local exact, Волна играет, `Эконом`, окно 1280×800 | ~335 МиБ | ~11.6% одного ядра |
-| YandexFast `0.7.10` local exact, Волна играет, ручной живой `Баланс` на software rendering (pessimistic llvmpipe upper bound) | ~261 МиБ | ~555.3% одного ядра |
-| YandexFast `0.7.10` local exact, Волна на паузе, ручной `Баланс` на software rendering | ~261 МиБ | ~1.0% одного ядра |
+| YandexFast `0.7.11` local exact, Home после остановки, окно 1280×800 | ~272 МиБ | ~0.4% одного ядра |
+| YandexFast `0.7.11` local exact, Волна играет, `Авто`→`Эконом`, окно 1280×800 | ~288 МиБ | ~9.0–12.6% одного ядра |
+| YandexFast `0.7.11` local exact, Волна играет, ручной живой `Баланс` на software rendering (pessimistic llvmpipe upper bound) | ~294 МиБ | ~189.3–222.3% одного ядра |
+| YandexFast `0.7.11` local exact, Волна на паузе, ручной `Баланс` на software rendering | ~294 МиБ | ~1.0% одного ядра |
 | YandexFast `0.4.4`, Волна играет progressive stream, Auto→Эконом | ~324 МиБ | ~8.8% |
 | Старая сцена `0.4.x`, ручной режим «Полные» | ~348 МиБ | до ~392–500% software rendering |
 
