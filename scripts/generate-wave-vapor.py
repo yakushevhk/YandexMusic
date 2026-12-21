@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Generate deterministic alpha-vapor textures and embedded-svg wrappers for My Wave.
+
+The app tints these monochrome alpha masks at runtime. Keeping the expensive
+Gaussian/organic work in these offline textures avoids first-frame SVG filter
+rasterization freezes in the desktop app.
+"""
+
+from pathlib import Path
+import base64
+
+import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "assets" / "wave"
+SIZE = 512
+
+
+def fourier_noise(theta: np.ndarray, rng: np.random.Generator, harmonics: int, power: float) -> np.ndarray:
+    out = np.zeros_like(theta)
+    for n in range(1, harmonics + 1):
+        amp = rng.uniform(0.4, 1.0) / (n**power)
+        out += amp * np.cos(n * theta + rng.uniform(0, 2 * np.pi))
+    out -= out.min()
+    out /= max(out.max(), 1e-6)
+    return out
+
+
+def vapor_alpha(seed: int, kind: str) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
+    x = (xx + 0.5 - SIZE / 2) / (SIZE / 2)
+    y = (yy + 0.5 - SIZE / 2) / (SIZE / 2)
+    r = np.sqrt(x * x + y * y)
+    theta = np.arctan2(y, x)
+
+    if kind == "base":
+        base_radius, base_width = 0.59, 0.15
+        turb_amp, blob_count, blob_amp = 0.34, 15, 0.62
+    elif kind == "wisps":
+        base_radius, base_width = 0.565, 0.095
+        turb_amp, blob_count, blob_amp = 0.46, 21, 0.78
+    else:  # haze
+        base_radius, base_width = 0.66, 0.22
+        turb_amp, blob_count, blob_amp = 0.28, 13, 0.54
+
+    large = fourier_noise(theta, rng, 12, 1.35)
+    detail = fourier_noise(theta, rng, 8, 1.1)
+    radius = base_radius + (large - 0.5) * (0.11 if kind != "haze" else 0.085)
+    width = base_width * (0.78 + 0.46 * detail)
+    ring = np.exp(-((r - radius) / np.maximum(width, 0.045)) ** 2)
+
+    turbulence = gaussian_filter(
+        rng.normal(0, 1, (SIZE, SIZE)).astype(np.float32),
+        sigma=8 if kind != "wisps" else 5,
+    )
+    turbulence = (turbulence - turbulence.min()) / max(turbulence.max() - turbulence.min(), 1e-6)
+    ring *= 0.16 + turb_amp * turbulence + 0.62 * (detail**1.8)
+
+    blobs = np.zeros_like(ring)
+    for _ in range(blob_count):
+        angle = rng.uniform(-np.pi, np.pi)
+        blob_radius = base_radius + rng.normal(0, 0.11 if kind != "haze" else 0.15)
+        cx = blob_radius * np.cos(angle)
+        cy = blob_radius * np.sin(angle)
+        radial_sigma = rng.uniform(0.075, 0.15 if kind != "wisps" else 0.12)
+        tangent_sigma = radial_sigma * rng.uniform(1.25, 2.2)
+        rotation = angle + np.pi / 2 + rng.normal(0, 0.32)
+        dx = x - cx
+        dy = y - cy
+        ca = np.cos(rotation)
+        sa = np.sin(rotation)
+        u = (dx * ca + dy * sa) / radial_sigma
+        v = (-dx * sa + dy * ca) / tangent_sigma
+        blobs += rng.uniform(0.32, blob_amp) * np.exp(-(u * u + v * v) * 1.65)
+
+    alpha = ring * (0.56 if kind != "wisps" else 0.5) + blobs * (0.68 if kind == "wisps" else 0.58)
+
+    # Deep soft central hole and a boundaryless outer falloff.
+    alpha *= np.clip((r - 0.25) / 0.25, 0, 1) ** 0.78
+    edge_distance = 1 - np.maximum(np.abs(x), np.abs(y))
+    alpha = gaussian_filter(alpha, sigma=2.0 if kind != "wisps" else 1.8)
+    alpha *= np.clip(edge_distance / 0.085, 0, 1) ** 0.85
+    alpha /= max(np.percentile(alpha, 99.35), 1e-6)
+    alpha = np.clip(alpha, 0, 1) ** (0.78 if kind == "wisps" else 0.9)
+    alpha[:2, :] = 0
+    alpha[-2:, :] = 0
+    alpha[:, :2] = 0
+    alpha[:, -2:] = 0
+    return (alpha * 235).astype(np.uint8)
+
+
+def write_texture(name: str, seed: int, kind: str) -> None:
+    alpha = vapor_alpha(seed, kind)
+    rgba = np.dstack([
+        np.full_like(alpha, 255),
+        np.full_like(alpha, 255),
+        np.full_like(alpha, 255),
+        alpha,
+    ])
+    webp_path = OUT / f"{name}.webp"
+    Image.fromarray(rgba, "RGBA").save(webp_path, "WEBP", lossless=True, quality=100, method=6)
+    encoded = base64.b64encode(webp_path.read_bytes()).decode("ascii")
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" '
+        'xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="{SIZE}" height="{SIZE}" viewBox="0 0 {SIZE} {SIZE}">'
+        f'<image x="0" y="0" width="{SIZE}" height="{SIZE}" '
+        f'xlink:href="data:image/webp;base64,{encoded}"/>'
+        "</svg>\n"
+    )
+    (OUT / f"{name}.svg").write_text(svg)
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, seed, kind in [
+        ("vapor-base", 110, "base"),
+        ("vapor-wisps-a", 220, "wisps"),
+        ("vapor-wisps-b", 330, "wisps"),
+        ("vapor-haze", 440, "haze"),
+    ]:
+        write_texture(name, seed, kind)
+
+
+if __name__ == "__main__":
+    main()

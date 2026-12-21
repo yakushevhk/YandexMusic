@@ -1704,201 +1704,18 @@ fn seed_hue(seed: &str) -> f32 {
 
 #[derive(Clone, Copy)]
 enum WaveAuraLayer {
+    Haze,
     Base,
     WispsA,
     WispsB,
-    Rim,
-    Core,
 }
-
-fn wave_aura_radius(base: f32, amplitude: f32, theta: f32, phase: f32) -> f32 {
-    base + amplitude
-        * (0.5 * (3.0 * theta + phase).sin()
-            + 0.32 * (5.0 * theta + phase * 1.43).sin()
-            + 0.18 * (9.0 * theta + phase * 2.07).sin())
-}
-
-fn wave_aura_point(cx: f32, cy: f32, radius: f32, theta: f32) -> (f32, f32) {
-    (cx + radius * theta.cos(), cy + radius * theta.sin())
-}
-
-fn wave_aura_polar_path(cx: f32, cy: f32, base: f32, amplitude: f32, phase: f32) -> String {
-    let steps = 200;
-    let points = (0..=steps)
-        .map(|index| {
-            let theta = std::f32::consts::TAU * index as f32 / steps as f32;
-            let (x, y) = wave_aura_point(
-                cx,
-                cy,
-                wave_aura_radius(base, amplitude, theta, phase),
-                theta,
-            );
-            format!("{x:.1} {y:.1}")
-        })
-        .collect::<Vec<_>>()
-        .join(" L ");
-    format!("M {points} Z")
-}
-
-fn wave_aura_ring_path(
-    cx: f32,
-    cy: f32,
-    base: f32,
-    width: f32,
-    amplitude: f32,
-    phase: f32,
-) -> String {
-    let steps = 180;
-    let mut outer = Vec::with_capacity(steps + 1);
-    let mut inner = Vec::with_capacity(steps + 1);
-    for index in 0..=steps {
-        let theta = std::f32::consts::TAU * index as f32 / steps as f32;
-        outer.push(wave_aura_point(
-            cx,
-            cy,
-            wave_aura_radius(base + width / 2.0, amplitude, theta, phase),
-            theta,
-        ));
-        inner.push(wave_aura_point(
-            cx,
-            cy,
-            wave_aura_radius(base - width / 2.0, amplitude * 0.72, theta, phase + 0.9),
-            theta,
-        ));
-    }
-    let encode = |points: Vec<(f32, f32)>| {
-        points
-            .into_iter()
-            .map(|(x, y)| format!("{x:.1} {y:.1}"))
-            .collect::<Vec<_>>()
-            .join(" L ")
-    };
-    format!("M {} Z M {} Z", encode(outer), encode(inner))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn wave_aura_arc_path(
-    cx: f32,
-    cy: f32,
-    base: f32,
-    width: f32,
-    start_degrees: f32,
-    end_degrees: f32,
-    bulge: f32,
-    phase: f32,
-) -> String {
-    let steps = 90;
-    let mut points = Vec::with_capacity((steps + 1) * 2);
-    for index in 0..=steps {
-        let fraction = index as f32 / steps as f32;
-        let theta = (start_degrees + (end_degrees - start_degrees) * fraction).to_radians();
-        let taper = (std::f32::consts::PI * fraction).sin().powf(0.72);
-        let local_width = width * (0.18 + 0.82 * taper);
-        let radius =
-            base + local_width / 2.0 + bulge * taper * (0.55 + 0.45 * (3.0 * theta + phase).sin());
-        points.push(wave_aura_point(cx, cy, radius, theta));
-    }
-    for index in (0..=steps).rev() {
-        let fraction = index as f32 / steps as f32;
-        let theta = (start_degrees + (end_degrees - start_degrees) * fraction).to_radians();
-        let taper = (std::f32::consts::PI * fraction).sin().powf(0.72);
-        let local_width = width * (0.18 + 0.82 * taper);
-        let radius = base - local_width / 2.0 + bulge * 0.36 * taper * (5.0 * theta + phase).sin();
-        points.push(wave_aura_point(cx, cy, radius, theta));
-    }
-    let encoded = points
-        .into_iter()
-        .map(|(x, y)| format!("{x:.1} {y:.1}"))
-        .collect::<Vec<_>>()
-        .join(" L ");
-    format!("M {encoded} Z")
-}
-
-fn wave_aura_defs() -> &'static str {
-    r##"<defs>
-    <filter id="soft6" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>
-    <filter id="soft14" x="-45%" y="-45%" width="190%" height="190%"><feGaussianBlur stdDeviation="14"/></filter>
-    <filter id="soft28" x="-55%" y="-55%" width="210%" height="210%"><feGaussianBlur stdDeviation="28"/></filter>
-    <radialGradient id="halo" cx="50%" cy="50%" r="52%">
-      <stop offset="0%" stop-color="#fff" stop-opacity="0"/>
-      <stop offset="35%" stop-color="#fff" stop-opacity="0"/>
-      <stop offset="48%" stop-color="#fff" stop-opacity=".12"/>
-      <stop offset="62%" stop-color="#fff" stop-opacity=".30"/>
-      <stop offset="80%" stop-color="#fff" stop-opacity=".13"/>
-      <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="core" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#fff" stop-opacity="1"/>
-      <stop offset="72%" stop-color="#fff" stop-opacity=".99"/>
-      <stop offset="91%" stop-color="#fff" stop-opacity=".88"/>
-      <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="wisp" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
-      <stop offset=".28" stop-color="#fff" stop-opacity=".56"/>
-      <stop offset=".62" stop-color="#fff" stop-opacity=".9"/>
-      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </linearGradient>
-    </defs>"##
-}
-
-fn wave_aura_svg_source(layer: WaveAuraLayer) -> String {
-    let defs = wave_aura_defs();
-    match layer {
-        WaveAuraLayer::Base => {
-            let broad = wave_aura_ring_path(500.0, 500.0, 365.0, 110.0, 28.0, 0.4);
-            let inner = wave_aura_ring_path(500.0, 500.0, 365.0, 62.0, 24.0, 1.7);
-            format!(
-                r##"<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">{defs}<path d="{broad}" fill="url(#halo)" fill-rule="evenodd" opacity=".78" filter="url(#soft28)"/><path d="{inner}" fill="url(#halo)" fill-rule="evenodd" opacity=".34" filter="url(#soft14)"/></svg>"##
-            )
-        }
-        WaveAuraLayer::WispsA => {
-            let first = wave_aura_arc_path(500.0, 500.0, 382.0, 74.0, 12.5, 150.5, 58.0, 1.45);
-            let second = wave_aura_arc_path(500.0, 500.0, 382.0, 62.0, 172.5, 314.5, 46.0, 1.45);
-            format!(
-                r##"<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">{defs}<path d="{first}" fill="url(#wisp)" opacity=".72" filter="url(#soft14)"/><path d="{second}" fill="url(#wisp)" opacity=".52" filter="url(#soft14)"/></svg>"##
-            )
-        }
-        WaveAuraLayer::WispsB => {
-            let first = wave_aura_arc_path(500.0, 500.0, 382.0, 78.0, 234.5, 400.5, 66.0, 1.45);
-            let second = wave_aura_arc_path(500.0, 500.0, 382.0, 48.0, 304.5, 446.5, 36.0, 1.45);
-            format!(
-                r##"<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">{defs}<path d="{first}" fill="url(#wisp)" opacity=".56" filter="url(#soft14)"/><path d="{second}" fill="url(#wisp)" opacity=".32" filter="url(#soft14)"/></svg>"##
-            )
-        }
-        WaveAuraLayer::Rim => {
-            let rim = wave_aura_polar_path(500.0, 500.0, 354.0, 24.0, 2.3);
-            format!(
-                r##"<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">{defs}<path d="{rim}" fill="none" stroke="#fff" stroke-width="20" opacity=".1" filter="url(#soft14)"/><path d="{rim}" fill="none" stroke="#fff" stroke-width="9" opacity=".24" filter="url(#soft6)"/><path d="{rim}" fill="none" stroke="#fff" stroke-width="4" opacity=".48"/><path d="{rim}" fill="none" stroke="#fff" stroke-width="1.7" opacity=".74"/></svg>"##
-            )
-        }
-        WaveAuraLayer::Core => {
-            let core = wave_aura_polar_path(500.0, 500.0, 329.0, 19.0, 3.3);
-            format!(
-                r##"<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">{defs}<path d="{core}" fill="url(#core)" opacity=".985"/></svg>"##
-            )
-        }
-    }
-}
-
-static WAVE_AURA_BASE_SVG: LazyLock<Vec<u8>> =
-    LazyLock::new(|| wave_aura_svg_source(WaveAuraLayer::Base).into_bytes());
-static WAVE_AURA_WISPS_A_SVG: LazyLock<Vec<u8>> =
-    LazyLock::new(|| wave_aura_svg_source(WaveAuraLayer::WispsA).into_bytes());
-static WAVE_AURA_WISPS_B_SVG: LazyLock<Vec<u8>> =
-    LazyLock::new(|| wave_aura_svg_source(WaveAuraLayer::WispsB).into_bytes());
-static WAVE_AURA_RIM_SVG: LazyLock<Vec<u8>> =
-    LazyLock::new(|| wave_aura_svg_source(WaveAuraLayer::Rim).into_bytes());
-static WAVE_AURA_CORE_SVG: LazyLock<Vec<u8>> =
-    LazyLock::new(|| wave_aura_svg_source(WaveAuraLayer::Core).into_bytes());
 
 fn wave_aura_svg(layer: WaveAuraLayer) -> &'static [u8] {
     match layer {
-        WaveAuraLayer::Base => WAVE_AURA_BASE_SVG.as_slice(),
-        WaveAuraLayer::WispsA => WAVE_AURA_WISPS_A_SVG.as_slice(),
-        WaveAuraLayer::WispsB => WAVE_AURA_WISPS_B_SVG.as_slice(),
-        WaveAuraLayer::Rim => WAVE_AURA_RIM_SVG.as_slice(),
-        WaveAuraLayer::Core => WAVE_AURA_CORE_SVG.as_slice(),
+        WaveAuraLayer::Haze => include_bytes!("../assets/wave/vapor-haze.svg"),
+        WaveAuraLayer::Base => include_bytes!("../assets/wave/vapor-base.svg"),
+        WaveAuraLayer::WispsA => include_bytes!("../assets/wave/vapor-wisps-a.svg"),
+        WaveAuraLayer::WispsB => include_bytes!("../assets/wave/vapor-wisps-b.svg"),
     }
 }
 
@@ -1942,17 +1759,15 @@ fn pose(scale: f32, alpha: f32) -> Transformation {
 fn wave_aura_element(
     layer: WaveAuraLayer,
     color: gpui_kit::Hsla,
-    left: f32,
-    top: f32,
-    size_px: f32,
+    center_x: f32,
+    center_y: f32,
+    raster_size: f32,
     pose: Transformation,
     timed: Option<TimedTransformation>,
 ) -> AnyElement {
-    let render_size = size_px * 0.82;
-    let render_inset = (size_px - render_size) / 2.0;
     let element = svg()
         .data(wave_aura_svg(layer))
-        .size(px(render_size))
+        .size(px(raster_size))
         .text_color(color);
     let element = if let Some(timed) = timed {
         element.with_timed_transformation(timed)
@@ -1961,9 +1776,9 @@ fn wave_aura_element(
     };
     div()
         .absolute()
-        .left(px(left + render_inset))
-        .top(px(top + render_inset))
-        .size(px(render_size))
+        .left(px(center_x - raster_size / 2.0))
+        .top(px(center_y - raster_size / 2.0))
+        .size(px(raster_size))
         .child(element)
         .into_any_element()
 }
@@ -1972,14 +1787,13 @@ struct WaveAuraDynamics {
     bass: f32,
     mid: f32,
     energy: f32,
+    haze_scale: f32,
     base_scale: f32,
     wisps_scale: f32,
-    rim_scale: f32,
-    core_scale: f32,
+    haze_alpha: f32,
     base_alpha: f32,
     wisps_alpha: f32,
-    rim_alpha: f32,
-    core_alpha: f32,
+    pulse_alpha: f32,
 }
 
 fn wave_aura_dynamics(active: bool, bands: (f32, f32, f32), intensity: f32) -> WaveAuraDynamics {
@@ -2001,7 +1815,7 @@ fn wave_aura_dynamics(active: bool, bands: (f32, f32, f32), intensity: f32) -> W
     let energy = if active {
         (bass * 0.55 + mid * 0.3 + high * 0.15).clamp(0.0, 1.0)
     } else {
-        0.22
+        0.24
     };
     let activity = if active { 1.0 } else { 0.68 };
 
@@ -2009,14 +1823,13 @@ fn wave_aura_dynamics(active: bool, bands: (f32, f32, f32), intensity: f32) -> W
         bass,
         mid,
         energy,
-        base_scale: 1.0 + bass * 0.07 + high * 0.014,
-        wisps_scale: 1.0 + bass * 0.105 + mid * 0.034,
-        rim_scale: 1.0 + bass * 0.042 + mid * 0.058 + high * 0.022,
-        core_scale: 1.0 + bass * 0.034,
-        base_alpha: ((0.48 + energy * 0.4) * intensity * activity).clamp(0.18, 0.9),
-        wisps_alpha: ((0.5 + energy * 0.46) * intensity * activity).clamp(0.16, 0.96),
-        rim_alpha: ((0.54 + mid * 0.3 + high * 0.2) * intensity * activity).clamp(0.24, 1.0),
-        core_alpha: (0.82 + bass * 0.17).clamp(0.74, 0.985),
+        haze_scale: 1.0 + bass * 0.075 + high * 0.018,
+        base_scale: 1.0 + bass * 0.12 + mid * 0.038,
+        wisps_scale: 1.0 + bass * 0.085 + mid * 0.074 + high * 0.026,
+        haze_alpha: ((0.34 + energy * 0.34) * intensity * activity).clamp(0.14, 0.72),
+        base_alpha: ((0.4 + energy * 0.43) * intensity * activity).clamp(0.16, 0.86),
+        wisps_alpha: ((0.46 + mid * 0.22 + energy * 0.34) * intensity * activity).clamp(0.18, 0.98),
+        pulse_alpha: ((0.18 + energy * 0.5) * intensity * activity).clamp(0.08, 0.72),
     }
 }
 
@@ -2089,10 +1902,14 @@ fn wave_particles(
         width / 2.0
     };
     let center_y = height * if immersive_layout { 0.52 } else { 0.5 };
+    // Diffuse vapor intentionally does not need retina-sharp vector edges. A small
+    // raster tile is upscaled as a scene sprite: the Gaussian texture stays soft,
+    // while first paint avoids the expensive large-runtime-SVG-filter rasterization
+    // that caused a visible freeze when opening Wave on macOS.
+    let raster_size = 288.0_f32;
     let aura_size =
-        (width.min(height) * if immersive_layout { 1.08 } else { 0.98 }).clamp(380.0, 1080.0);
-    let left = center_x - aura_size / 2.0;
-    let top = center_y - aura_size / 2.0;
+        (width.min(height) * if immersive_layout { 0.92 } else { 0.86 }).clamp(360.0, 920.0);
+    let display_scale = aura_size / raster_size;
 
     let bands = if quality == AnimationQuality::Eco {
         (0.35, 0.3, 0.25)
@@ -2103,14 +1920,6 @@ fn wave_particles(
     let bass = dynamics.bass;
     let mid = dynamics.mid;
     let energy = dynamics.energy;
-    let base_scale = dynamics.base_scale;
-    let wisps_scale = dynamics.wisps_scale;
-    let rim_scale = dynamics.rim_scale;
-    let core_scale = dynamics.core_scale;
-    let base_alpha = dynamics.base_alpha;
-    let wisps_alpha = dynamics.wisps_alpha;
-    let rim_alpha = dynamics.rim_alpha;
-    let core_alpha = dynamics.core_alpha;
 
     let sprite_fps = match quality {
         AnimationQuality::Full => 60.0,
@@ -2120,117 +1929,83 @@ fn wave_particles(
     } * if active { 1.0 } else { 0.72 };
     let animated = quality != AnimationQuality::Eco && sprite_fps >= 4.0;
     let timed = |transformation: TimedTransformation| animated.then_some(transformation);
+    let vapor_pose = |scale: f32, alpha: f32| pose(scale * display_scale, alpha);
 
-    let raster_scale_boost = 1.0 / 0.82;
-    let aura_pose = |scale: f32, alpha: f32| pose(scale * raster_scale_boost, alpha);
-
-    let base_pose = aura_pose(base_scale, base_alpha * 0.72);
-    let wisps_a_pose = aura_pose(wisps_scale, wisps_alpha);
-    let wisps_b_pose = aura_pose(wisps_scale * 1.012, wisps_alpha * 0.78);
-    let rim_pose = aura_pose(rim_scale, rim_alpha);
-    let rim_inner_pose = aura_pose(rim_scale * 0.996, rim_alpha * 0.52);
-    let pulse_pose = aura_pose(wisps_scale * 0.992, wisps_alpha * 0.38);
-    let core_pose = aura_pose(core_scale, core_alpha);
+    let haze_pose = vapor_pose(dynamics.haze_scale * 1.03, dynamics.haze_alpha);
+    let base_pose = vapor_pose(dynamics.base_scale, dynamics.base_alpha);
+    let wisps_pose = vapor_pose(dynamics.wisps_scale, dynamics.wisps_alpha);
+    let pulse_pose = vapor_pose(dynamics.wisps_scale * 0.986, dynamics.pulse_alpha);
+    let pulse_peak = vapor_pose(
+        dynamics.wisps_scale * (1.012 + bass * 0.034 + mid * 0.014),
+        (dynamics.pulse_alpha * 1.42).clamp(0.0, 0.92),
+    );
+    let ambient_period = if active { 1.0 } else { 1.42 };
 
     let mut root = div().absolute().inset_0().overflow_hidden().bg(SCRIM_BLACK);
     root = root.child(wave_aura_element(
-        WaveAuraLayer::Base,
+        WaveAuraLayer::Haze,
         deep,
-        left,
-        top,
-        aura_size,
+        center_x,
+        center_y,
+        raster_size,
+        haze_pose,
+        timed(wave_aura_spin(
+            period((27_000.0 * ambient_period) as u64),
+            true,
+            haze_pose,
+            sprite_fps,
+        )),
+    ));
+    root = root.child(wave_aura_element(
+        WaveAuraLayer::Base,
+        primary,
+        center_x,
+        center_y,
+        raster_size,
         base_pose,
-        timed(wave_aura_spin(period(56_000), true, base_pose, sprite_fps)),
+        timed(wave_aura_spin(
+            period((15_500.0 * ambient_period) as u64),
+            false,
+            base_pose,
+            sprite_fps,
+        )),
     ));
     root = root.child(wave_aura_element(
         WaveAuraLayer::WispsA,
-        primary,
-        left,
-        top,
-        aura_size,
-        wisps_a_pose,
+        secondary,
+        center_x,
+        center_y,
+        raster_size,
+        wisps_pose,
         timed(wave_aura_spin(
-            period(24_000),
+            period((9_500.0 * ambient_period) as u64),
             true,
-            wisps_a_pose,
+            wisps_pose,
             sprite_fps,
         )),
     ));
     root = root.child(wave_aura_element(
         WaveAuraLayer::WispsB,
-        secondary,
-        left,
-        top,
-        aura_size,
-        wisps_b_pose,
-        timed(wave_aura_spin(
-            period(31_000),
-            false,
-            wisps_b_pose,
+        primary,
+        center_x,
+        center_y,
+        raster_size,
+        pulse_pose,
+        timed(wave_aura_pulse(
+            period(if active { 3_100 } else { 6_200 }),
+            pulse_pose,
+            pulse_peak,
             sprite_fps,
         )),
-    ));
-    if quality == AnimationQuality::Full {
-        root = root.child(wave_aura_element(
-            WaveAuraLayer::WispsA,
-            secondary,
-            left,
-            top,
-            aura_size,
-            pulse_pose,
-            timed(wave_aura_pulse(
-                if active { 2_900 } else { 5_800 },
-                pulse_pose,
-                aura_pose(
-                    wisps_scale * (0.992 + bass * 0.036 + mid * 0.012),
-                    wisps_alpha * 0.29,
-                ),
-                sprite_fps,
-            )),
-        ));
-    }
-    root = root.child(wave_aura_element(
-        WaveAuraLayer::Rim,
-        primary,
-        left,
-        top,
-        aura_size,
-        rim_pose,
-        timed(wave_aura_spin(period(15_000), false, rim_pose, sprite_fps)),
-    ));
-    if quality == AnimationQuality::Full {
-        root = root.child(wave_aura_element(
-            WaveAuraLayer::Rim,
-            secondary,
-            left,
-            top,
-            aura_size,
-            rim_inner_pose,
-            timed(wave_aura_spin(
-                period(21_000),
-                true,
-                rim_inner_pose,
-                sprite_fps,
-            )),
-        ));
-    }
-    root = root.child(wave_aura_element(
-        WaveAuraLayer::Core,
-        SCRIM_BLACK,
-        left,
-        top,
-        aura_size,
-        core_pose,
-        timed(wave_aura_spin(period(38_000), true, core_pose, sprite_fps)),
     ));
 
     root.child(div().absolute().inset_0().bg(linear_gradient(
         155.,
         linear_color_stop(
-            primary.opacity((0.035 + energy * 0.035).clamp(0.0, 0.08)),
+            primary.opacity((0.028 + energy * 0.032).clamp(0.0, 0.065)),
             0.,
         ),
-        linear_color_stop(SCRIM_BLACK.opacity(0.54), 1.),
+        linear_color_stop(SCRIM_BLACK.opacity(0.56), 1.),
     )))
     .into_any_element()
 }
@@ -14770,36 +14545,34 @@ pub fn run() {
 }
 #[cfg(test)]
 mod tests {
-    use super::{seed_hue, wave_aura_dynamics, wave_aura_svg_source, WaveAuraLayer};
+    use super::{seed_hue, wave_aura_dynamics, wave_aura_svg, WaveAuraLayer};
 
     #[test]
-    fn wave_aura_layers_are_soft_closed_vector_shapes() {
+    fn wave_aura_layers_are_preblurred_embedded_raster_masks() {
         for layer in [
+            WaveAuraLayer::Haze,
             WaveAuraLayer::Base,
             WaveAuraLayer::WispsA,
             WaveAuraLayer::WispsB,
-            WaveAuraLayer::Rim,
-            WaveAuraLayer::Core,
         ] {
-            let svg = wave_aura_svg_source(layer);
+            let svg = std::str::from_utf8(wave_aura_svg(layer)).unwrap();
             assert!(svg.contains("<svg"));
-            assert!(svg.contains("d=\"M "));
-            assert!(svg.contains(" Z"));
+            assert!(svg.contains("data:image/webp;base64,"));
+            assert!(!svg.contains("feGaussianBlur"));
+            assert!(!svg.contains("<path"));
         }
-        assert!(wave_aura_svg_source(WaveAuraLayer::Base).contains("feGaussianBlur"));
-        assert!(wave_aura_svg_source(WaveAuraLayer::Core).contains("radialGradient"));
     }
 
     #[test]
     fn wave_aura_dynamics_visibly_follow_frequency_bands() {
         let quiet = wave_aura_dynamics(true, (0.0, 0.0, 0.0), 1.0);
         let loud = wave_aura_dynamics(true, (1.0, 1.0, 1.0), 1.0);
-        assert!(loud.base_scale > quiet.base_scale + 0.07);
-        assert!(loud.wisps_scale > quiet.wisps_scale + 0.12);
-        assert!(loud.rim_scale > quiet.rim_scale + 0.1);
+        assert!(loud.haze_scale > quiet.haze_scale + 0.07);
+        assert!(loud.base_scale > quiet.base_scale + 0.12);
+        assert!(loud.wisps_scale > quiet.wisps_scale + 0.14);
+        assert!(loud.base_alpha > quiet.base_alpha + 0.3);
         assert!(loud.wisps_alpha > quiet.wisps_alpha + 0.3);
-        assert!(loud.rim_alpha > quiet.rim_alpha + 0.3);
-        assert!(loud.core_alpha > quiet.core_alpha + 0.1);
+        assert!(loud.pulse_alpha > quiet.pulse_alpha + 0.3);
     }
 
     #[test]
