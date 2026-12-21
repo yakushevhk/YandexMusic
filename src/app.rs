@@ -612,7 +612,6 @@ struct AudioEnvelope {
     mid: Vec<f32>,
     high: Vec<f32>,
     fps: f32,
-    beat_ms: Option<u64>,
 }
 
 impl AudioEnvelope {
@@ -1623,85 +1622,6 @@ fn wave_scene_texture(colors: &[gpui_kit::Hsla; 6], style: AnimationStyle) -> Pa
     path
 }
 
-fn wave_stock_cloud_texture(index: usize, mood_seed: Option<&str>) -> PathBuf {
-    let mood = match mood_seed {
-        Some("mood:calm") => "calm",
-        Some("mood:happy") => "happy",
-        Some("genre:electronic") => "electro",
-        _ => "energy",
-    };
-    let (name, data): (&str, &[u8]) = match (mood, index % 3) {
-        ("calm", 0) => (
-            "cloud-calm-1.webp",
-            include_bytes!("../assets/wave/cloud-calm-1.webp"),
-        ),
-        ("calm", 1) => (
-            "cloud-calm-2.webp",
-            include_bytes!("../assets/wave/cloud-calm-2.webp"),
-        ),
-        ("calm", _) => (
-            "cloud-calm-3.webp",
-            include_bytes!("../assets/wave/cloud-calm-3.webp"),
-        ),
-        ("happy", 0) => (
-            "cloud-happy-1.webp",
-            include_bytes!("../assets/wave/cloud-happy-1.webp"),
-        ),
-        ("happy", 1) => (
-            "cloud-happy-2.webp",
-            include_bytes!("../assets/wave/cloud-happy-2.webp"),
-        ),
-        ("happy", _) => (
-            "cloud-happy-3.webp",
-            include_bytes!("../assets/wave/cloud-happy-3.webp"),
-        ),
-        ("electro", 0) => (
-            "cloud-electro-1.webp",
-            include_bytes!("../assets/wave/cloud-electro-1.webp"),
-        ),
-        ("electro", 1) => (
-            "cloud-electro-2.webp",
-            include_bytes!("../assets/wave/cloud-electro-2.webp"),
-        ),
-        ("electro", _) => (
-            "cloud-electro-3.webp",
-            include_bytes!("../assets/wave/cloud-electro-3.webp"),
-        ),
-        (_, 0) => (
-            "cloud-energy-1.webp",
-            include_bytes!("../assets/wave/cloud-energy-1.webp"),
-        ),
-        (_, 1) => (
-            "cloud-energy-2.webp",
-            include_bytes!("../assets/wave/cloud-energy-2.webp"),
-        ),
-        (_, _) => (
-            "cloud-energy-3.webp",
-            include_bytes!("../assets/wave/cloud-energy-3.webp"),
-        ),
-    };
-    let dir = cache_dir().join("wave");
-    let path = dir.join(name);
-    let valid = fs::metadata(&path)
-        .map(|metadata| metadata.len() == data.len() as u64)
-        .unwrap_or(false);
-    if !valid {
-        let _ = fs::create_dir_all(&dir);
-        let _ = fs::write(&path, data);
-    }
-    path
-}
-
-fn wave_cloud_fps(quality: AnimationQuality, playing: bool) -> f32 {
-    match quality {
-        AnimationQuality::Full if playing => 60.0,
-        AnimationQuality::Full => 30.0,
-        AnimationQuality::Balanced if playing => 30.0,
-        AnimationQuality::Balanced => 20.0,
-        AnimationQuality::Eco | AnimationQuality::Auto => 0.0,
-    }
-}
-
 fn analyze_cover_palette(path: &Path) -> Option<gpui_kit::Hsla> {
     let image =
         image::open(path)
@@ -1769,10 +1689,335 @@ fn download_and_analyze_palette(url: String) -> Option<gpui_kit::Hsla> {
 }
 
 fn seed_hue(seed: &str) -> f32 {
+    match seed {
+        "mood:energetic" => return 0.105,
+        "mood:calm" => return 0.66,
+        "mood:happy" => return 0.92,
+        "genre:electronic" => return 0.73,
+        _ => {}
+    }
     let hash = seed.bytes().fold(0_u32, |acc, byte| {
         acc.wrapping_mul(31).wrapping_add(byte as u32)
     });
     (hash % 360) as f32 / 360.0
+}
+
+#[derive(Clone, Copy)]
+enum WaveAuraLayer {
+    Base,
+    WispsA,
+    WispsB,
+    Rim,
+    Core,
+}
+
+fn wave_aura_radius(base: f32, amplitude: f32, theta: f32, phase: f32) -> f32 {
+    base + amplitude
+        * (0.5 * (3.0 * theta + phase).sin()
+            + 0.32 * (5.0 * theta + phase * 1.43).sin()
+            + 0.18 * (9.0 * theta + phase * 2.07).sin())
+}
+
+fn wave_aura_point(cx: f32, cy: f32, radius: f32, theta: f32) -> (f32, f32) {
+    (cx + radius * theta.cos(), cy + radius * theta.sin())
+}
+
+fn wave_aura_polar_path(cx: f32, cy: f32, base: f32, amplitude: f32, phase: f32) -> String {
+    let steps = 200;
+    let points = (0..=steps)
+        .map(|index| {
+            let theta = std::f32::consts::TAU * index as f32 / steps as f32;
+            let (x, y) = wave_aura_point(
+                cx,
+                cy,
+                wave_aura_radius(base, amplitude, theta, phase),
+                theta,
+            );
+            format!("{x:.1} {y:.1}")
+        })
+        .collect::<Vec<_>>()
+        .join(" L ");
+    format!("M {points} Z")
+}
+
+fn wave_aura_ring_path(
+    cx: f32,
+    cy: f32,
+    base: f32,
+    width: f32,
+    amplitude: f32,
+    phase: f32,
+) -> String {
+    let steps = 180;
+    let mut outer = Vec::with_capacity(steps + 1);
+    let mut inner = Vec::with_capacity(steps + 1);
+    for index in 0..=steps {
+        let theta = std::f32::consts::TAU * index as f32 / steps as f32;
+        outer.push(wave_aura_point(
+            cx,
+            cy,
+            wave_aura_radius(base + width / 2.0, amplitude, theta, phase),
+            theta,
+        ));
+        inner.push(wave_aura_point(
+            cx,
+            cy,
+            wave_aura_radius(base - width / 2.0, amplitude * 0.72, theta, phase + 0.9),
+            theta,
+        ));
+    }
+    let encode = |points: Vec<(f32, f32)>| {
+        points
+            .into_iter()
+            .map(|(x, y)| format!("{x:.1} {y:.1}"))
+            .collect::<Vec<_>>()
+            .join(" L ")
+    };
+    format!("M {} Z M {} Z", encode(outer), encode(inner))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn wave_aura_arc_path(
+    cx: f32,
+    cy: f32,
+    base: f32,
+    width: f32,
+    start_degrees: f32,
+    end_degrees: f32,
+    bulge: f32,
+    phase: f32,
+) -> String {
+    let steps = 90;
+    let mut points = Vec::with_capacity((steps + 1) * 2);
+    for index in 0..=steps {
+        let fraction = index as f32 / steps as f32;
+        let theta = (start_degrees + (end_degrees - start_degrees) * fraction).to_radians();
+        let taper = (std::f32::consts::PI * fraction).sin().powf(0.72);
+        let local_width = width * (0.18 + 0.82 * taper);
+        let radius =
+            base + local_width / 2.0 + bulge * taper * (0.55 + 0.45 * (3.0 * theta + phase).sin());
+        points.push(wave_aura_point(cx, cy, radius, theta));
+    }
+    for index in (0..=steps).rev() {
+        let fraction = index as f32 / steps as f32;
+        let theta = (start_degrees + (end_degrees - start_degrees) * fraction).to_radians();
+        let taper = (std::f32::consts::PI * fraction).sin().powf(0.72);
+        let local_width = width * (0.18 + 0.82 * taper);
+        let radius = base - local_width / 2.0 + bulge * 0.36 * taper * (5.0 * theta + phase).sin();
+        points.push(wave_aura_point(cx, cy, radius, theta));
+    }
+    let encoded = points
+        .into_iter()
+        .map(|(x, y)| format!("{x:.1} {y:.1}"))
+        .collect::<Vec<_>>()
+        .join(" L ");
+    format!("M {encoded} Z")
+}
+
+fn wave_aura_defs() -> &'static str {
+    r##"<defs>
+    <filter id="soft6" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="soft14" x="-45%" y="-45%" width="190%" height="190%"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="soft28" x="-55%" y="-55%" width="210%" height="210%"><feGaussianBlur stdDeviation="28"/></filter>
+    <radialGradient id="halo" cx="50%" cy="50%" r="52%">
+      <stop offset="0%" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="35%" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="48%" stop-color="#fff" stop-opacity=".12"/>
+      <stop offset="62%" stop-color="#fff" stop-opacity=".30"/>
+      <stop offset="80%" stop-color="#fff" stop-opacity=".13"/>
+      <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="core" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff" stop-opacity="1"/>
+      <stop offset="72%" stop-color="#fff" stop-opacity=".99"/>
+      <stop offset="91%" stop-color="#fff" stop-opacity=".88"/>
+      <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wisp" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".28" stop-color="#fff" stop-opacity=".56"/>
+      <stop offset=".62" stop-color="#fff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    </defs>"##
+}
+
+fn wave_aura_svg_source(layer: WaveAuraLayer) -> String {
+    let defs = wave_aura_defs();
+    match layer {
+        WaveAuraLayer::Base => {
+            let broad = wave_aura_ring_path(500.0, 500.0, 365.0, 110.0, 28.0, 0.4);
+            let inner = wave_aura_ring_path(500.0, 500.0, 365.0, 62.0, 24.0, 1.7);
+            format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">{defs}<path d="{broad}" fill="url(#halo)" fill-rule="evenodd" opacity=".78" filter="url(#soft28)"/><path d="{inner}" fill="url(#halo)" fill-rule="evenodd" opacity=".34" filter="url(#soft14)"/></svg>"##
+            )
+        }
+        WaveAuraLayer::WispsA => {
+            let first = wave_aura_arc_path(500.0, 500.0, 382.0, 74.0, 12.5, 150.5, 58.0, 1.45);
+            let second = wave_aura_arc_path(500.0, 500.0, 382.0, 62.0, 172.5, 314.5, 46.0, 1.45);
+            format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">{defs}<path d="{first}" fill="url(#wisp)" opacity=".72" filter="url(#soft14)"/><path d="{second}" fill="url(#wisp)" opacity=".52" filter="url(#soft14)"/></svg>"##
+            )
+        }
+        WaveAuraLayer::WispsB => {
+            let first = wave_aura_arc_path(500.0, 500.0, 382.0, 78.0, 234.5, 400.5, 66.0, 1.45);
+            let second = wave_aura_arc_path(500.0, 500.0, 382.0, 48.0, 304.5, 446.5, 36.0, 1.45);
+            format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">{defs}<path d="{first}" fill="url(#wisp)" opacity=".56" filter="url(#soft14)"/><path d="{second}" fill="url(#wisp)" opacity=".32" filter="url(#soft14)"/></svg>"##
+            )
+        }
+        WaveAuraLayer::Rim => {
+            let rim = wave_aura_polar_path(500.0, 500.0, 354.0, 24.0, 2.3);
+            format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">{defs}<path d="{rim}" fill="none" stroke="#fff" stroke-width="20" opacity=".1" filter="url(#soft14)"/><path d="{rim}" fill="none" stroke="#fff" stroke-width="9" opacity=".24" filter="url(#soft6)"/><path d="{rim}" fill="none" stroke="#fff" stroke-width="4" opacity=".48"/><path d="{rim}" fill="none" stroke="#fff" stroke-width="1.7" opacity=".74"/></svg>"##
+            )
+        }
+        WaveAuraLayer::Core => {
+            let core = wave_aura_polar_path(500.0, 500.0, 329.0, 19.0, 3.3);
+            format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">{defs}<path d="{core}" fill="url(#core)" opacity=".985"/></svg>"##
+            )
+        }
+    }
+}
+
+static WAVE_AURA_BASE_SVG: LazyLock<Vec<u8>> =
+    LazyLock::new(|| wave_aura_svg_source(WaveAuraLayer::Base).into_bytes());
+static WAVE_AURA_WISPS_A_SVG: LazyLock<Vec<u8>> =
+    LazyLock::new(|| wave_aura_svg_source(WaveAuraLayer::WispsA).into_bytes());
+static WAVE_AURA_WISPS_B_SVG: LazyLock<Vec<u8>> =
+    LazyLock::new(|| wave_aura_svg_source(WaveAuraLayer::WispsB).into_bytes());
+static WAVE_AURA_RIM_SVG: LazyLock<Vec<u8>> =
+    LazyLock::new(|| wave_aura_svg_source(WaveAuraLayer::Rim).into_bytes());
+static WAVE_AURA_CORE_SVG: LazyLock<Vec<u8>> =
+    LazyLock::new(|| wave_aura_svg_source(WaveAuraLayer::Core).into_bytes());
+
+fn wave_aura_svg(layer: WaveAuraLayer) -> &'static [u8] {
+    match layer {
+        WaveAuraLayer::Base => WAVE_AURA_BASE_SVG.as_slice(),
+        WaveAuraLayer::WispsA => WAVE_AURA_WISPS_A_SVG.as_slice(),
+        WaveAuraLayer::WispsB => WAVE_AURA_WISPS_B_SVG.as_slice(),
+        WaveAuraLayer::Rim => WAVE_AURA_RIM_SVG.as_slice(),
+        WaveAuraLayer::Core => WAVE_AURA_CORE_SVG.as_slice(),
+    }
+}
+
+fn wave_aura_spin(
+    period_ms: u64,
+    clockwise: bool,
+    pose: Transformation,
+    fps: f32,
+) -> TimedTransformation {
+    let rotation = if clockwise {
+        std::f32::consts::TAU
+    } else {
+        -std::f32::consts::TAU
+    };
+    TimedTransformation::new(Duration::from_millis(period_ms))
+        .from(pose)
+        .to(pose.with_rotation(radians(rotation)))
+        .with_rotation_easing(Easing::Linear)
+        .with_max_fps(fps)
+}
+
+fn wave_aura_pulse(
+    period_ms: u64,
+    from: Transformation,
+    to: Transformation,
+    fps: f32,
+) -> TimedTransformation {
+    TimedTransformation::new(Duration::from_millis(period_ms))
+        .from(from)
+        .to(to)
+        .with_scale_easing(Easing::EaseInOut)
+        .with_alpha_easing(Easing::EaseInOut)
+        .alternate()
+        .with_max_fps(fps)
+}
+
+fn pose(scale: f32, alpha: f32) -> Transformation {
+    Transformation::scale(size(scale, scale)).with_alpha(alpha.clamp(0.0, 1.0))
+}
+
+fn wave_aura_element(
+    layer: WaveAuraLayer,
+    color: gpui_kit::Hsla,
+    left: f32,
+    top: f32,
+    size_px: f32,
+    pose: Transformation,
+    timed: Option<TimedTransformation>,
+) -> AnyElement {
+    let render_size = size_px * 0.82;
+    let render_inset = (size_px - render_size) / 2.0;
+    let element = svg()
+        .data(wave_aura_svg(layer))
+        .size(px(render_size))
+        .text_color(color);
+    let element = if let Some(timed) = timed {
+        element.with_timed_transformation(timed)
+    } else {
+        element.with_transformation(pose)
+    };
+    div()
+        .absolute()
+        .left(px(left + render_inset))
+        .top(px(top + render_inset))
+        .size(px(render_size))
+        .child(element)
+        .into_any_element()
+}
+
+struct WaveAuraDynamics {
+    bass: f32,
+    mid: f32,
+    energy: f32,
+    base_scale: f32,
+    wisps_scale: f32,
+    rim_scale: f32,
+    core_scale: f32,
+    base_alpha: f32,
+    wisps_alpha: f32,
+    rim_alpha: f32,
+    core_alpha: f32,
+}
+
+fn wave_aura_dynamics(active: bool, bands: (f32, f32, f32), intensity: f32) -> WaveAuraDynamics {
+    let bass = if active {
+        bands.0.clamp(0.0, 1.0)
+    } else {
+        0.18 + bands.0.clamp(0.0, 1.0) * 0.22
+    };
+    let mid = if active {
+        bands.1.clamp(0.0, 1.0)
+    } else {
+        0.16 + bands.1.clamp(0.0, 1.0) * 0.18
+    };
+    let high = if active {
+        bands.2.clamp(0.0, 1.0)
+    } else {
+        0.14 + bands.2.clamp(0.0, 1.0) * 0.15
+    };
+    let energy = if active {
+        (bass * 0.55 + mid * 0.3 + high * 0.15).clamp(0.0, 1.0)
+    } else {
+        0.22
+    };
+    let activity = if active { 1.0 } else { 0.68 };
+
+    WaveAuraDynamics {
+        bass,
+        mid,
+        energy,
+        base_scale: 1.0 + bass * 0.07 + high * 0.014,
+        wisps_scale: 1.0 + bass * 0.105 + mid * 0.034,
+        rim_scale: 1.0 + bass * 0.042 + mid * 0.058 + high * 0.022,
+        core_scale: 1.0 + bass * 0.034,
+        base_alpha: ((0.48 + energy * 0.4) * intensity * activity).clamp(0.18, 0.9),
+        wisps_alpha: ((0.5 + energy * 0.46) * intensity * activity).clamp(0.16, 0.96),
+        rim_alpha: ((0.54 + mid * 0.3 + high * 0.2) * intensity * activity).clamp(0.24, 1.0),
+        core_alpha: (0.82 + bass * 0.17).clamp(0.74, 0.985),
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1783,12 +2028,17 @@ fn wave_particles(
     viewport_height: f32,
     style: AnimationStyle,
     palette: Option<gpui_kit::Hsla>,
-    beat_ms: Option<u64>,
     bands: (f32, f32, f32),
     intensity: f32,
+    immersive_layout: bool,
     mood_seed: Option<&str>,
 ) -> AnyElement {
-    let _ = beat_ms;
+    let motion_rate = match style {
+        AnimationStyle::Nebula => 1.0,
+        AnimationStyle::Aurora => 0.86,
+        AnimationStyle::Comet => 1.18,
+    };
+    let period = |milliseconds: u64| ((milliseconds as f32 / motion_rate).round() as u64).max(1);
     let intensity = intensity.clamp(0.35, 1.35);
     let yellow = gpui_kit::Hsla {
         h: 0.135,
@@ -1802,107 +2052,187 @@ fn wave_particles(
         l: 0.57,
         a: 1.0,
     });
-    let accent = palette.or(seed_accent).unwrap_or(yellow);
-    let scene_colors = wave_scene_colors(accent, [accent; 6], true);
-    let scene_opacity = (if active { 0.085 } else { 0.055 } * intensity).clamp(0.025, 0.11);
-    let frame_count = match quality {
-        AnimationQuality::Full | AnimationQuality::Balanced | AnimationQuality::Auto => 2,
-        AnimationQuality::Eco => 1,
+    let accent = seed_accent.or(palette).unwrap_or(yellow);
+    let primary = gpui_kit::Hsla {
+        h: accent.h,
+        s: (accent.s + 0.08).clamp(0.72, 1.0),
+        l: (accent.l + 0.05).clamp(0.52, 0.68),
+        a: 1.0,
     };
-    let fps = wave_cloud_fps(quality, active);
-    let duration_ms = if active { 5_600 } else { 9_200 };
-    let motion_amount = if active { 1.0_f32 } else { 0.58 };
-    let bass = bands.0.clamp(0.0, 1.0);
-    let mid = bands.1.clamp(0.0, 1.0);
-    let high = bands.2.clamp(0.0, 1.0);
-    let energy = if active {
-        (bass * 0.55 + mid * 0.3 + high * 0.15).clamp(0.0, 1.0)
-    } else {
-        0.24
+    let secondary = gpui_kit::Hsla {
+        h: (accent.h + 0.075) % 1.0,
+        s: (accent.s * 0.92).clamp(0.55, 1.0),
+        l: (accent.l + 0.1).clamp(0.55, 0.72),
+        a: 1.0,
     };
-    let cloud_alpha =
-        ((if active { 0.5 + energy * 0.18 } else { 0.38 }) * intensity).clamp(0.28, 0.72);
-    let opacity_strength = if active { 0.14_f32 } else { 0.18 };
+    let deep = gpui_kit::Hsla {
+        h: (accent.h + 0.94) % 1.0,
+        s: (accent.s * 0.86).clamp(0.5, 1.0),
+        l: (accent.l * 0.86).clamp(0.38, 0.58),
+        a: 1.0,
+    };
+
     let width = viewport_width.max(1.0);
     let height = viewport_height.max(1.0);
-    let mut clouds = div().absolute().inset_0().overflow_hidden();
-    for index in 0..frame_count {
-        let texture = wave_stock_cloud_texture((index + usize::from(!active)) % 3, mood_seed);
-        let layer = div()
-            .absolute()
-            .child(img(texture).size_full().object_fit(ObjectFit::Cover));
-        let layer = if frame_count > 1 {
-            let phase = index as f32 / frame_count as f32;
-            let direction = if index % 2 == 0 { 1.0_f32 } else { -1.0_f32 };
-            let base_weight = if index == 0 { 0.58_f32 } else { 0.42 };
-            layer
-                .with_animation(
-                    format!("wave-cloud-{index}"),
-                    Animation::new(Duration::from_millis(duration_ms + index as u64 * 1_700))
-                        .repeat_synced()
-                        .with_max_fps(fps.max(1.0)),
-                    move |layer, delta| {
-                        let opacity_wave = (std::f32::consts::TAU * (delta + phase)).sin();
-                        let breath = (std::f32::consts::TAU * (delta * 2.0 + phase + 0.13)).sin();
-                        let slow_breath =
-                            (std::f32::consts::TAU * (delta * 0.5 + phase + 0.31)).cos();
-                        let drift_x = direction
-                            * width
-                            * (0.014 + bass * 0.009)
-                            * motion_amount
-                            * (std::f32::consts::TAU * (delta + phase) + 0.6).sin();
-                        let drift_y = -direction
-                            * height
-                            * (0.011 + mid * 0.007)
-                            * motion_amount
-                            * (std::f32::consts::TAU * (delta * 1.5 + phase) + 0.3).cos();
-                        let scale_x = 1.13
-                            + motion_amount
-                                * (0.032 * breath + 0.052 * bass + 0.008 * high * opacity_wave);
-                        let scale_y = 1.11
-                            + motion_amount
-                                * (0.026 * slow_breath + 0.038 * bass + 0.006 * mid * breath);
-                        let scaled_width = width * scale_x;
-                        let scaled_height = height * scale_y;
-                        layer
-                            .opacity(
-                                ((base_weight + opacity_strength * opacity_wave) * cloud_alpha)
-                                    .clamp(0.0, 1.0),
-                            )
-                            .left(px((width - scaled_width) / 2.0 + drift_x))
-                            .top(px((height - scaled_height) / 2.0 + drift_y))
-                            .w(px(scaled_width))
-                            .h(px(scaled_height))
-                    },
-                )
-                .into_any_element()
+    let estimated_sidebar = if immersive_layout {
+        if width < 900.0 {
+            84.0
         } else {
-            layer
-                .inset_0()
-                .opacity((cloud_alpha * 0.9).clamp(0.0, 1.0))
-                .into_any_element()
-        };
-        clouds = clouds.child(layer);
-    }
+            252.0
+        }
+    } else {
+        0.0
+    };
+    let center_x = if immersive_layout {
+        (width + estimated_sidebar) / 2.0
+    } else {
+        width / 2.0
+    };
+    let center_y = height * if immersive_layout { 0.52 } else { 0.5 };
+    let aura_size =
+        (width.min(height) * if immersive_layout { 1.08 } else { 0.98 }).clamp(380.0, 1080.0);
+    let left = center_x - aura_size / 2.0;
+    let top = center_y - aura_size / 2.0;
+
+    let bands = if quality == AnimationQuality::Eco {
+        (0.35, 0.3, 0.25)
+    } else {
+        bands
+    };
+    let dynamics = wave_aura_dynamics(active, bands, intensity);
+    let bass = dynamics.bass;
+    let mid = dynamics.mid;
+    let energy = dynamics.energy;
+    let base_scale = dynamics.base_scale;
+    let wisps_scale = dynamics.wisps_scale;
+    let rim_scale = dynamics.rim_scale;
+    let core_scale = dynamics.core_scale;
+    let base_alpha = dynamics.base_alpha;
+    let wisps_alpha = dynamics.wisps_alpha;
+    let rim_alpha = dynamics.rim_alpha;
+    let core_alpha = dynamics.core_alpha;
+
+    let sprite_fps = match quality {
+        AnimationQuality::Full => 60.0,
+        AnimationQuality::Balanced => 30.0,
+        AnimationQuality::Auto => 18.0,
+        AnimationQuality::Eco => 0.0,
+    } * if active { 1.0 } else { 0.72 };
+    let animated = quality != AnimationQuality::Eco && sprite_fps >= 4.0;
+    let timed = |transformation: TimedTransformation| animated.then_some(transformation);
+
+    let raster_scale_boost = 1.0 / 0.82;
+    let aura_pose = |scale: f32, alpha: f32| pose(scale * raster_scale_boost, alpha);
+
+    let base_pose = aura_pose(base_scale, base_alpha * 0.72);
+    let wisps_a_pose = aura_pose(wisps_scale, wisps_alpha);
+    let wisps_b_pose = aura_pose(wisps_scale * 1.012, wisps_alpha * 0.78);
+    let rim_pose = aura_pose(rim_scale, rim_alpha);
+    let rim_inner_pose = aura_pose(rim_scale * 0.996, rim_alpha * 0.52);
+    let pulse_pose = aura_pose(wisps_scale * 0.992, wisps_alpha * 0.38);
+    let core_pose = aura_pose(core_scale, core_alpha);
 
     let mut root = div().absolute().inset_0().overflow_hidden().bg(SCRIM_BLACK);
-    if frame_count == 1 {
-        root = root.child(
-            img(wave_scene_texture(&scene_colors, style))
-                .absolute()
-                .inset_0()
-                .size_full()
-                .object_fit(ObjectFit::Cover)
-                .opacity(scene_opacity),
-        );
+    root = root.child(wave_aura_element(
+        WaveAuraLayer::Base,
+        deep,
+        left,
+        top,
+        aura_size,
+        base_pose,
+        timed(wave_aura_spin(period(56_000), true, base_pose, sprite_fps)),
+    ));
+    root = root.child(wave_aura_element(
+        WaveAuraLayer::WispsA,
+        primary,
+        left,
+        top,
+        aura_size,
+        wisps_a_pose,
+        timed(wave_aura_spin(
+            period(24_000),
+            true,
+            wisps_a_pose,
+            sprite_fps,
+        )),
+    ));
+    root = root.child(wave_aura_element(
+        WaveAuraLayer::WispsB,
+        secondary,
+        left,
+        top,
+        aura_size,
+        wisps_b_pose,
+        timed(wave_aura_spin(
+            period(31_000),
+            false,
+            wisps_b_pose,
+            sprite_fps,
+        )),
+    ));
+    if quality == AnimationQuality::Full {
+        root = root.child(wave_aura_element(
+            WaveAuraLayer::WispsA,
+            secondary,
+            left,
+            top,
+            aura_size,
+            pulse_pose,
+            timed(wave_aura_pulse(
+                if active { 2_900 } else { 5_800 },
+                pulse_pose,
+                aura_pose(
+                    wisps_scale * (0.992 + bass * 0.036 + mid * 0.012),
+                    wisps_alpha * 0.29,
+                ),
+                sprite_fps,
+            )),
+        ));
     }
-    root.child(clouds)
-        .child(div().absolute().inset_0().bg(linear_gradient(
-            155.,
-            linear_color_stop(accent.opacity((0.08 + energy * 0.05).clamp(0.0, 0.14)), 0.),
-            linear_color_stop(SCRIM_BLACK.opacity(0.48), 1.),
-        )))
-        .into_any_element()
+    root = root.child(wave_aura_element(
+        WaveAuraLayer::Rim,
+        primary,
+        left,
+        top,
+        aura_size,
+        rim_pose,
+        timed(wave_aura_spin(period(15_000), false, rim_pose, sprite_fps)),
+    ));
+    if quality == AnimationQuality::Full {
+        root = root.child(wave_aura_element(
+            WaveAuraLayer::Rim,
+            secondary,
+            left,
+            top,
+            aura_size,
+            rim_inner_pose,
+            timed(wave_aura_spin(
+                period(21_000),
+                true,
+                rim_inner_pose,
+                sprite_fps,
+            )),
+        ));
+    }
+    root = root.child(wave_aura_element(
+        WaveAuraLayer::Core,
+        SCRIM_BLACK,
+        left,
+        top,
+        aura_size,
+        core_pose,
+        timed(wave_aura_spin(period(38_000), true, core_pose, sprite_fps)),
+    ));
+
+    root.child(div().absolute().inset_0().bg(linear_gradient(
+        155.,
+        linear_color_stop(
+            primary.opacity((0.035 + energy * 0.035).clamp(0.0, 0.08)),
+            0.,
+        ),
+        linear_color_stop(SCRIM_BLACK.opacity(0.54), 1.),
+    )))
+    .into_any_element()
 }
 
 fn alternate_cover_url(url: &str, size: &str) -> Option<String> {
@@ -2346,46 +2676,6 @@ fn shape_envelope(values: Vec<f32>, attack: f32, release: f32) -> Vec<f32> {
     shaped
 }
 
-fn detect_beat_period_ms(values: &[f32], fps: f32) -> Option<u64> {
-    let min_gap = (fps * 0.35).round().max(2.0) as usize;
-    let max_gap = (fps * 1.5).round() as usize;
-    if values.len() < max_gap * 4 {
-        return None;
-    }
-
-    let mut peaks: Vec<usize> = Vec::new();
-    for index in 1..values.len().saturating_sub(1) {
-        let value = values[index];
-        if value < 0.38 || value < values[index - 1] || value < values[index + 1] {
-            continue;
-        }
-        if let Some(last) = peaks.last_mut() {
-            let distance = index.saturating_sub(*last);
-            if distance < min_gap {
-                if value > values[*last] {
-                    *last = index;
-                }
-                continue;
-            }
-        }
-        peaks.push(index);
-    }
-
-    let mut histogram: HashMap<usize, usize> = HashMap::new();
-    for pair in peaks.windows(2) {
-        let distance = pair[1].saturating_sub(pair[0]);
-        if (min_gap..=max_gap).contains(&distance) {
-            *histogram.entry(distance).or_default() += 1;
-        }
-    }
-    histogram
-        .into_iter()
-        .filter(|(_, count)| *count >= 2)
-        .max_by_key(|(distance, count)| (*count, -(*distance as isize)))
-        .map(|(distance, _)| ((distance as f32 * 1000.0) / fps).round() as u64)
-        .filter(|period| (350..=1500).contains(period))
-}
-
 fn analyze_audio_envelope(data: AudioData) -> Option<AudioEnvelope> {
     let byte_len = data.byte_len();
     let builder = rodio::Decoder::builder()
@@ -2410,7 +2700,7 @@ fn analyze_audio_envelope(data: AudioData) -> Option<AudioEnvelope> {
     let mut count = 0_usize;
     let mut previous = 0.0_f32;
     let mut processed_samples = 0_usize;
-    // Для beat/envelope достаточно первых 45 секунд. Без этого анализ
+    // Для envelope достаточно первых 45 секунд. Без этого анализ
     // progressive-потока декодировал весь трек в фоне и держал лишнюю CPU-нагрузку
     // почти всё время прослушивания, хотя визуально поздние значения почти не важны.
     let max_samples = sample_rate.saturating_mul(channels).saturating_mul(45);
@@ -2445,13 +2735,11 @@ fn analyze_audio_envelope(data: AudioData) -> Option<AudioEnvelope> {
         return None;
     }
     let low = normalize_envelope(low);
-    let beat_ms = detect_beat_period_ms(&low, fps);
     Some(AudioEnvelope {
         low: shape_envelope(low, 0.46, 0.16),
         mid: shape_envelope(normalize_envelope(mid), 0.42, 0.18),
         high: shape_envelope(normalize_envelope(high), 0.5, 0.22),
         fps,
-        beat_ms,
     })
 }
 
@@ -2870,8 +3158,8 @@ impl YandexFast {
             AnimationQuality::Auto if software_rendering() => AnimationQuality::Eco,
             // Auto intentionally не включает continuous Full даже на GPU: на реальном
             // Mac самым дорогим оказался не один repaint, а постоянный compositing
-            // анимированного фона. Balanced сохраняет яркую сцену и музыкальный пульс
-            // через position-updates почти без дополнительной цены.
+            // анимированного фона. Balanced оставляет плавное вращение scene-sprites
+            // и живой музыкальный пульс без максимального fps.
             AnimationQuality::Auto => AnimationQuality::Balanced,
             quality => quality,
         }
@@ -2892,10 +3180,27 @@ impl YandexFast {
     }
 
     fn wave_audio_bands(&self) -> (f32, f32, f32) {
-        self.audio_envelope
+        let fallback = self
+            .audio_envelope
             .as_ref()
             .map(|envelope| envelope.bands(self.position, 0))
-            .unwrap_or((0.38, 0.34, 0.3))
+            .unwrap_or((0.38, 0.34, 0.3));
+        if self.paused || self.player_empty {
+            return (
+                fallback.0 * 0.46 + 0.08,
+                fallback.1 * 0.46 + 0.07,
+                fallback.2 * 0.46 + 0.06,
+            );
+        }
+        let live = self.player.live_bands();
+        if live.0 + live.1 + live.2 < 0.015 {
+            return fallback;
+        }
+        (
+            live.0 * 0.82 + fallback.0 * 0.18,
+            live.1 * 0.82 + fallback.1 * 0.18,
+            live.2 * 0.82 + fallback.2 * 0.18,
+        )
     }
 
     fn audio_buffer_fraction(&self) -> f32 {
@@ -3466,7 +3771,13 @@ impl YandexFast {
                                 );
                             }
                         }
-                        dirty |= second_changed || state_changed;
+                        let wave_live_reactive = self.page == Page::Wave
+                            && self.queue_is_wave
+                            && self.current_track.is_some()
+                            && self.effective_animation_quality() != AnimationQuality::Eco
+                            && !paused
+                            && !empty;
+                        dirty |= second_changed || state_changed || wave_live_reactive;
                     }
                 }
                 PlayerEvent::Ended { generation } => {
@@ -3549,10 +3860,19 @@ impl YandexFast {
         if dirty {
             cx.notify();
         }
-        // Idle-приложение не должно просыпаться 4 раза в секунду только ради
-        // polling'а каналов. В активном воспроизведении сохраняем прежние
-        // 250 мс, а в паузе/без трека опрашиваем в 2.4 раза реже.
-        if self.debug_overlay
+        // Idle-приложение не должно часто просыпаться только ради polling'а каналов.
+        // Активная Волна — единственный режим с коротким 120ms tick: именно он подаёт
+        // свежие live low/mid/high значения в ауру, а непрерывное вращение при этом
+        // продолжается дешёвыми scene-sprite transformations без полного rebuild.
+        let wave_live_reactive = self.page == Page::Wave
+            && self.queue_is_wave
+            && self.current_track.is_some()
+            && self.effective_animation_quality() != AnimationQuality::Eco
+            && !self.paused
+            && !self.player_empty;
+        if wave_live_reactive {
+            Duration::from_millis(120)
+        } else if self.debug_overlay
             || self.audio_loading
             || self.search_loading
             || self.shortcut_hint_mode.is_some()
@@ -10807,13 +11127,13 @@ impl YandexFast {
                 .child(wave_particles(
                     false,
                     animation_quality,
-                    viewport_width,
+                    content_width,
                     viewport_height,
                     self.animation_style,
                     self.cover_palette,
-                    None,
                     (0.0, 0.0, 0.0),
                     self.background_intensity,
+                    false,
                     self.wave_seed.as_deref(),
                 ))
                 .child(utility_controls)
@@ -13770,10 +14090,6 @@ impl Render for YandexFast {
             self.window_size_changed_at = None;
             self.persist_settings();
         }
-        let wave_beat_ms = self
-            .audio_envelope
-            .as_ref()
-            .and_then(|envelope| envelope.beat_ms);
         let wave_animation_quality = self.effective_animation_quality();
         let wave_background_active = wave_immersive && !self.paused;
         let has_error = error_banner.is_some();
@@ -13978,9 +14294,9 @@ impl Render for YandexFast {
                             root_viewport_height,
                             self.animation_style,
                             self.cover_palette,
-                            wave_beat_ms,
                             self.wave_audio_bands(),
                             self.background_intensity,
+                            true,
                             self.wave_seed.as_deref(),
                         ))
                     })
@@ -14454,14 +14770,51 @@ pub fn run() {
 }
 #[cfg(test)]
 mod tests {
-    use super::{wave_cloud_fps, AnimationQuality};
+    use super::{seed_hue, wave_aura_dynamics, wave_aura_svg_source, WaveAuraLayer};
 
     #[test]
-    fn wave_cloud_quality_presets_keep_smooth_motion_explicit() {
-        assert_eq!(wave_cloud_fps(AnimationQuality::Full, true), 60.0);
-        assert_eq!(wave_cloud_fps(AnimationQuality::Full, false), 30.0);
-        assert_eq!(wave_cloud_fps(AnimationQuality::Balanced, true), 30.0);
-        assert_eq!(wave_cloud_fps(AnimationQuality::Balanced, false), 20.0);
-        assert_eq!(wave_cloud_fps(AnimationQuality::Eco, true), 0.0);
+    fn wave_aura_layers_are_soft_closed_vector_shapes() {
+        for layer in [
+            WaveAuraLayer::Base,
+            WaveAuraLayer::WispsA,
+            WaveAuraLayer::WispsB,
+            WaveAuraLayer::Rim,
+            WaveAuraLayer::Core,
+        ] {
+            let svg = wave_aura_svg_source(layer);
+            assert!(svg.contains("<svg"));
+            assert!(svg.contains("d=\"M "));
+            assert!(svg.contains(" Z"));
+        }
+        assert!(wave_aura_svg_source(WaveAuraLayer::Base).contains("feGaussianBlur"));
+        assert!(wave_aura_svg_source(WaveAuraLayer::Core).contains("radialGradient"));
+    }
+
+    #[test]
+    fn wave_aura_dynamics_visibly_follow_frequency_bands() {
+        let quiet = wave_aura_dynamics(true, (0.0, 0.0, 0.0), 1.0);
+        let loud = wave_aura_dynamics(true, (1.0, 1.0, 1.0), 1.0);
+        assert!(loud.base_scale > quiet.base_scale + 0.07);
+        assert!(loud.wisps_scale > quiet.wisps_scale + 0.12);
+        assert!(loud.rim_scale > quiet.rim_scale + 0.1);
+        assert!(loud.wisps_alpha > quiet.wisps_alpha + 0.3);
+        assert!(loud.rim_alpha > quiet.rim_alpha + 0.3);
+        assert!(loud.core_alpha > quiet.core_alpha + 0.1);
+    }
+
+    #[test]
+    fn wave_mood_hues_are_explicit_and_distinct() {
+        let hues = [
+            seed_hue("mood:energetic"),
+            seed_hue("mood:calm"),
+            seed_hue("mood:happy"),
+            seed_hue("genre:electronic"),
+        ];
+        for (index, hue) in hues.iter().enumerate() {
+            assert!((0.0..1.0).contains(hue));
+            for other in &hues[index + 1..] {
+                assert!((hue - other).abs() > 0.05);
+            }
+        }
     }
 }

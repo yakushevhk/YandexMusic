@@ -437,9 +437,108 @@ struct EqChannelState {
     previous_input: f32,
 }
 
+/// Живой анализ PCM перед output mixer. Данные используются только для визуализации
+/// и никуда не сохраняются: накапливаются RMS-суммы текущего 100ms окна.
+pub struct LiveAudioAnalysis {
+    low: AtomicU32,
+    mid: AtomicU32,
+    high: AtomicU32,
+}
+
+impl LiveAudioAnalysis {
+    pub fn new() -> Self {
+        Self {
+            low: AtomicU32::new(0.0_f32.to_bits()),
+            mid: AtomicU32::new(0.0_f32.to_bits()),
+            high: AtomicU32::new(0.0_f32.to_bits()),
+        }
+    }
+
+    pub fn bands(&self) -> (f32, f32, f32) {
+        (
+            f32::from_bits(self.low.load(Ordering::Relaxed)),
+            f32::from_bits(self.mid.load(Ordering::Relaxed)),
+            f32::from_bits(self.high.load(Ordering::Relaxed)),
+        )
+    }
+
+    fn publish(&self, low: f32, mid: f32, high: f32) {
+        let write = |slot: &AtomicU32, target: f32| {
+            let current = f32::from_bits(slot.load(Ordering::Relaxed));
+            let alpha = if target > current { 0.58 } else { 0.28 };
+            let value = (current + (target - current) * alpha).clamp(0.0, 1.0);
+            slot.store(value.to_bits(), Ordering::Relaxed);
+        };
+        write(&self.low, low);
+        write(&self.mid, mid);
+        write(&self.high, high);
+    }
+
+    fn decay(&self, factor: f32) {
+        for slot in [&self.low, &self.mid, &self.high] {
+            let value = f32::from_bits(slot.load(Ordering::Relaxed)) * factor;
+            slot.store(value.max(0.0).to_bits(), Ordering::Relaxed);
+        }
+    }
+}
+
+impl Default for LiveAudioAnalysis {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[derive(Default)]
+struct AnalysisAccumulator {
+    count: usize,
+    target_count: usize,
+    low_sq: f32,
+    mid_sq: f32,
+    high_sq: f32,
+}
+
+impl AnalysisAccumulator {
+    fn new(sample_rate: f32, channels: usize) -> Self {
+        Self {
+            target_count: ((sample_rate.max(1.0) * channels.max(1) as f32) / 10.0) as usize,
+            ..Self::default()
+        }
+    }
+
+    fn push(&mut self, low: f32, mid: f32, high: f32, analysis: &LiveAudioAnalysis) {
+        self.count += 1;
+        self.low_sq += low * low;
+        self.mid_sq += mid * mid;
+        self.high_sq += high * high;
+        if self.count >= self.target_count.max(32) {
+            let count = self.count as f32;
+            let level =
+                |sum: f32, gain: f32| ((sum / count).sqrt() * gain).powf(0.68).clamp(0.0, 1.0);
+            analysis.publish(
+                level(self.low_sq, 5.8),
+                level(self.mid_sq, 7.4),
+                level(self.high_sq, 11.0),
+            );
+            *self = Self {
+                target_count: self.target_count,
+                ..Self::default()
+            };
+        }
+    }
+
+    fn reset(&mut self) {
+        let target_count = self.target_count;
+        *self = Self {
+            target_count,
+            ..Self::default()
+        };
+    }
+}
+
 struct EqSource<S> {
     input: S,
     shared: Arc<EqShared>,
+    analysis: Option<(Arc<LiveAudioAnalysis>, AnalysisAccumulator)>,
     states: Vec<EqChannelState>,
     channel: usize,
     low_alpha: f32,
@@ -460,11 +559,19 @@ where
         Self {
             input,
             shared,
+            analysis: None,
             states: vec![EqChannelState::default(); channels.max(1)],
             channel: 0,
             low_alpha,
             high_alpha,
         }
+    }
+
+    fn with_analysis(mut self, analysis: Arc<LiveAudioAnalysis>) -> Self {
+        let sample_rate = self.input.sample_rate().get() as f32;
+        let channels = self.input.channels().get() as usize;
+        self.analysis = Some((analysis, AnalysisAccumulator::new(sample_rate, channels)));
+        self
     }
 }
 
@@ -485,6 +592,9 @@ where
         state.previous_input = input;
         state.high_out = high;
         let mid = input - state.low - high;
+        if let Some((analysis, accumulator)) = self.analysis.as_mut() {
+            accumulator.push(state.low, mid, high, analysis);
+        }
         let (bass_gain, mid_gain, treble_gain) = self.shared.gains();
         let output = (state.low * bass_gain + mid * mid_gain + high * treble_gain).clamp(-1.0, 1.0);
         self.channel = (self.channel + 1) % self.states.len();
@@ -517,6 +627,9 @@ where
         if result.is_ok() {
             for state in &mut self.states {
                 *state = EqChannelState::default();
+            }
+            if let Some((_, accumulator)) = self.analysis.as_mut() {
+                accumulator.reset();
             }
             self.channel = 0;
         }
@@ -557,14 +670,21 @@ pub enum PlayerEvent {
 pub struct PlayerHandle {
     tx: Sender<PlayerCommand>,
     rx: Receiver<PlayerEvent>,
+    analysis: Arc<LiveAudioAnalysis>,
 }
 
 impl PlayerHandle {
     pub fn new() -> Self {
         let (tx, cmd_rx) = channel::<PlayerCommand>();
         let (evt_tx, rx) = channel::<PlayerEvent>();
-        thread::spawn(move || player_thread(cmd_rx, evt_tx));
-        Self { tx, rx }
+        let analysis = Arc::new(LiveAudioAnalysis::new());
+        let thread_analysis = Arc::clone(&analysis);
+        thread::spawn(move || player_thread(cmd_rx, evt_tx, thread_analysis));
+        Self { tx, rx, analysis }
+    }
+
+    pub fn live_bands(&self) -> (f32, f32, f32) {
+        self.analysis.bands()
     }
 
     pub fn load(&self, data: AudioData, generation: u64) {
@@ -722,7 +842,11 @@ fn open_sink(
     }
 }
 
-fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
+fn player_thread(
+    rx: Receiver<PlayerCommand>,
+    events: Sender<PlayerEvent>,
+    analysis: Arc<LiveAudioAnalysis>,
+) {
     let mut sink: Option<(MixerDeviceSink, Arc<AtomicBool>)> = None;
     let mut player: Option<Player> = None;
     let mut fading_out: Vec<(Player, f32)> = Vec::new();
@@ -787,7 +911,10 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
                     };
                     match builder.build() {
                         Ok(source) => {
-                            next_player.append(EqSource::new(source, Arc::clone(&eq_shared)));
+                            next_player.append(
+                                EqSource::new(source, Arc::clone(&eq_shared))
+                                    .with_analysis(Arc::clone(&analysis)),
+                            );
                             next_player.play();
                             was_empty = false;
                             player = Some(next_player);
@@ -886,6 +1013,9 @@ fn player_thread(rx: Receiver<PlayerCommand>, events: Sender<PlayerEvent>) {
         } else {
             (true, true, 0.0)
         };
+        if paused || empty {
+            analysis.decay(if empty { 0.72 } else { 0.9 });
+        }
         // В паузе и в пустом плеере позиция не меняется, поэтому незачем
         // отправлять одинаковые Position-события 8 раз в секунду. Во время
         // воспроизведения quantize до 100 мс сохраняет плавность UI, но убирает
@@ -1031,6 +1161,36 @@ mod tests {
             .iter()
             .zip(&pcm)
             .any(|(processed, original)| { (processed - original).abs() > 0.0001 }));
+    }
+
+    #[test]
+    fn live_analysis_separates_low_and_high_frequency_energy() {
+        use std::num::{NonZeroU16, NonZeroU32};
+
+        let rate = 44_100_usize;
+        let analyze = |frequency: f32| {
+            let samples = (0..rate / 4)
+                .map(|index| {
+                    (index as f32 / rate as f32 * frequency * std::f32::consts::TAU).sin() * 0.42
+                })
+                .collect::<Vec<_>>();
+            let source = rodio::buffer::SamplesBuffer::new(
+                NonZeroU16::new(1).unwrap(),
+                NonZeroU32::new(rate as u32).unwrap(),
+                samples,
+            );
+            let shared = Arc::new(EqShared::new());
+            let analysis = Arc::new(LiveAudioAnalysis::new());
+            let _: Vec<f32> = EqSource::new(source, shared)
+                .with_analysis(Arc::clone(&analysis))
+                .collect();
+            analysis.bands()
+        };
+
+        let low = analyze(90.0);
+        let high = analyze(6_000.0);
+        assert!(low.0 > low.2, "low bands: {low:?}");
+        assert!(high.2 > high.0, "high bands: {high:?}");
     }
 
     #[test]
