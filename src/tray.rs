@@ -17,6 +17,8 @@ pub enum TrayAction {
     Toggle,
     Next,
     Previous,
+    Like,
+    Dislike,
     Show,
     Quit,
 }
@@ -24,11 +26,21 @@ pub enum TrayAction {
 impl TrayIntegration {
     pub fn new(english_ui: bool) -> Option<Self> {
         let menu = Menu::new();
-        let (toggle_label, previous_label, next_label, show_label, quit_label) = if english_ui {
+        let (
+            toggle_label,
+            previous_label,
+            next_label,
+            like_label,
+            dislike_label,
+            show_label,
+            quit_label,
+        ) = if english_ui {
             (
                 "Play / Pause",
                 "Previous track",
                 "Next track",
+                "Like",
+                "Dislike",
                 "Show YandexFast",
                 "Quit",
             )
@@ -37,6 +49,8 @@ impl TrayIntegration {
                 "Пауза / играть",
                 "Предыдущий трек",
                 "Следующий трек",
+                "Нравится",
+                "Не нравится",
                 "Показать YandexFast",
                 "Выйти",
             )
@@ -45,10 +59,21 @@ impl TrayIntegration {
         let toggle = MenuItem::with_id("toggle", toggle_label, true, None);
         let previous = MenuItem::with_id("previous", previous_label, true, None);
         let next = MenuItem::with_id("next", next_label, true, None);
+        let like = MenuItem::with_id("like", like_label, true, None);
+        let dislike = MenuItem::with_id("dislike", dislike_label, true, None);
         let show = MenuItem::with_id("show", show_label, true, None);
         let quit = MenuItem::with_id("quit", quit_label, true, None);
-        menu.append_items(&[&track_item, &toggle, &previous, &next, &show, &quit])
-            .ok()?;
+        menu.append_items(&[
+            &track_item,
+            &toggle,
+            &previous,
+            &next,
+            &like,
+            &dislike,
+            &show,
+            &quit,
+        ])
+        .ok()?;
 
         let icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
@@ -92,6 +117,8 @@ impl TrayIntegration {
                 "toggle" => Some(TrayAction::Toggle),
                 "next" => Some(TrayAction::Next),
                 "previous" => Some(TrayAction::Previous),
+                "like" => Some(TrayAction::Like),
+                "dislike" => Some(TrayAction::Dislike),
                 "show" => Some(TrayAction::Show),
                 "quit" => Some(TrayAction::Quit),
                 _ => None,

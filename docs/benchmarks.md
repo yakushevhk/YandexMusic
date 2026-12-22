@@ -7,7 +7,7 @@
 - Дата контрольных замеров: 21–22 декабря 2026; исторические строки измерены 17–20 декабря 2026.
 - ОС: Linux `x86_64`, X11, VM без `/dev/dri`; рендеринг идёт через программный `llvmpipe`.
 - CPU/RAM: 8 логических ядер, 32 ГиБ RAM.
-- Версия YandexFast: `0.8.0`, release build для контрольных smoke-замеров UI; исторические строки `0.4.x`–`0.7.12` оставлены для сравнения.
+- Версия YandexFast: `0.9.0`, release build для контрольных smoke-замеров UI; исторические строки `0.4.x`–`0.7.12` оставлены для сравнения.
 - Версия официального клиента: `5.131.0` (`ru.yandex.desktop.music`).
 - CPU указан в процентах одного логического ядра: `100%` означает один полностью занятый поток/ядро, а не всю систему. Для строк `0.4.4` используется instantaneous sampling по `/proc/<pid>/stat`; простой `ps %cpu` показывает cumulative average за всю жизнь процесса и после скролла/загрузки обманчиво завышен.
 - RSS — суммарный resident memory всего дерева процессов; интервал замера — 5–8 секунд после стабилизации экрана.
@@ -34,9 +34,9 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 
 | Клиент | Артефакт | Скачиваемый размер | Установленный / распакованный размер |
 | --- | --- | ---: | ---: |
-| YandexFast `0.8.0` | Linux tar.gz | ~24.1 МиБ | ~63.8 МиБ binary |
-| YandexFast `0.8.0` | macOS universal dmg | ~31.7 МиБ | universal binary внутри zip ~74.2 МиБ; `.app` дополнительно содержит README/LICENSE/иконку |
-| YandexFast `0.8.0` | Windows zip | ~16.4 МиБ | ~44.9 МиБ exe |
+| YandexFast `0.9.0` | Linux tar.gz | будет проверен после публикации | local release binary ~64.0 МиБ |
+| YandexFast `0.9.0` | macOS universal dmg | будет проверен после публикации | universal binary будет проверен после публикации; `.app` дополнительно содержит README/LICENSE/иконку |
+| YandexFast `0.9.0` | Windows zip | будет проверен после публикации | exe будет проверен после публикации |
 | Официальный клиент `5.131.0` | Linux amd64 deb | ~91.0 МиБ | ~339 МиБ |
 | Официальный клиент `5.131.0` | macOS universal dmg | ~189.2 МиБ | ~311 МиБ `.app` |
 
@@ -45,6 +45,10 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 | Сценарий | Процессы | RSS | CPU |
 | --- | ---: | ---: | ---: |
 | Официальный клиент `5.131.0`, окно входа, без аккаунта | 9 | ~880.8 МиБ | ~1.2–1.5% |
+| YandexFast `0.9.0` exact final local release, авторизованная Home idle после стабилизации большого аккаунта, окно 1320×860 | 1 | ~291.3 МиБ | ~0.7% одного ядра |
+| YandexFast `0.9.0` exact final local release, «Моя Волна» открыта и progressive stream играет, `Авто`→`Эконом`, окно 1320×860 | 1 | ~297.4 МиБ | ~13.6% одного ядра |
+| YandexFast `0.9.0` local release, «Моя Волна» играет progressive stream, ручной живой `Баланс` на software rendering, окно 1320×860 | 1 | ~298.8 МиБ | ~547.1% одного ядра |
+| YandexFast `0.9.0` local release, «Моя Волна» на паузе после стабилизации, окно 1320×860 | 1 | ~298.8 МиБ | ~1.5% одного ядра |
 | YandexFast `0.3.0`, экран входа, без аккаунта | 1 | ~155 МиБ | ~1–2% |
 | YandexFast `0.4.0`, авторизованная Главная после остановки воспроизведения, окно 1920×1015 | 1 | ~344 МиБ | ~0.75% |
 | YandexFast `0.4.0`, «Моя Волна» играет, `Авто` → `Эконом` на software rendering, окно 1920×1015 | 1 | ~344 МиБ | ~7.5% |
@@ -123,6 +127,8 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 | YandexFast `0.8.0` local exact, «Моя Волна» играет progressive stream, `Авто` → `Эконом` на software rendering, окно 1280×800 | 1 | ~292.7 МиБ | ~11.3% одного ядра |
 | YandexFast `0.8.0` local exact, «Моя Волна» играет progressive stream с karaoke, ручной живой `Баланс` на software rendering, окно 1280×800 | 1 | ~297.4 МиБ | ~448.3% одного ядра |
 | YandexFast `0.8.0` local exact, «Моя Волна» на паузе после стабилизации, ручной `Баланс` на software rendering, окно 1280×800 | 1 | ~297.4 МиБ | ~1.0% одного ядра |
+
+Строки `0.9.0` получены на exact final local release binary `57d63f44e9717fcdd31e077a90fb008e2b41024d1115ead6e6bb715db5c529c0` в живом authenticated config. Холодный запуск exact final binary до mapped window в Xvfb занял `136 мс` (предыдущий повторный прогон того же кода до финальной embedded-changelog пересборки — `214 мс`); active objective capture перед финальным notification/smart-cover polish дал `29.69` фактических обновления/с при capture 56 fps и `44.13%` заметно изменившихся пикселей за 2 секунды, а settled paused capture остался почти pixel-static (`0.02%` mean visible pixels, brightness std `0.0`) и CPU `1.3–1.7%`. В active `Эконом` основная цена (~14–18% одного ядра) идёт не от движения ауры, а от full-window software compositing при обычных playback updates; manual `Баланс` намеренно непрерывный и остаётся pessimistic GPU-oriented upper bound на llvmpipe.
 
 Строки `0.8.0` получены на exact final local release binary `b1a810218ead3dcd1e4dd6616f595ac8be14d84f319a379afc3c8b79c60b14bb` в fresh isolated authenticated config/cache. Холодный запуск до mapped window занял `168–250 мс` в четырёх повторных прогонах; первые `3.8–8.2%` CPU на Home относятся к parallel metadata/cover loading большого аккаунта, а после полной стабилизации thread profile оставил около `0.5–0.7%` одного ядра. Objective lossless x11 capture живой Волны в ручном `Баланс` дал `20.22` фактических обновления/с при цели `30` на llvmpipe, `44.41%` заметно изменившихся пикселей aura-crop за 2 секунды и brightness range `0.121`; paused capture той же области дал ровно `0` изменений во всех 60 кадрах. Manual Balanced CPU по-прежнему является pessimistic software compositing upper bound, а не ожидаемой ценой на GPU/macOS.
 

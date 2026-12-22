@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 // ProgressiveAudio — это не offline-cache: сетевой поток складывается только в память
 // процесса и никогда не пишется на диск. Плеер начинает декодирование после первых
@@ -693,6 +693,8 @@ pub enum PlayerCommand {
     Speed(f32),
     Eq([f32; 3]),
     Crossfade { enabled: bool, seconds: f32 },
+    SleepFade { seconds: f32 },
+    CancelSleepFade,
     OutputDevice(Option<String>),
     Shutdown,
 }
@@ -762,6 +764,12 @@ impl PlayerHandle {
     }
     pub fn crossfade(&self, enabled: bool, seconds: f32) {
         let _ = self.tx.send(PlayerCommand::Crossfade { enabled, seconds });
+    }
+    pub fn sleep_fade(&self, seconds: f32) {
+        let _ = self.tx.send(PlayerCommand::SleepFade { seconds });
+    }
+    pub fn cancel_sleep_fade(&self) {
+        let _ = self.tx.send(PlayerCommand::CancelSleepFade);
     }
     pub fn output_device(&self, device: Option<String>) {
         let _ = self.tx.send(PlayerCommand::OutputDevice(device));
@@ -994,6 +1002,15 @@ fn prepare_decoder_player(
         .map_err(|err| format!("Не удалось декодировать аудио: {err}"))
 }
 
+fn sleep_fade_scale(state: Option<(Instant, Duration)>) -> f32 {
+    state
+        .map(|(started, duration)| {
+            let elapsed = started.elapsed().as_secs_f32();
+            (1.0 - elapsed / duration.as_secs_f32().max(0.1)).clamp(0.0, 1.0)
+        })
+        .unwrap_or(1.0)
+}
+
 fn player_thread(
     rx: Receiver<PlayerCommand>,
     events: Sender<PlayerEvent>,
@@ -1016,6 +1033,7 @@ fn player_thread(
     let mut current_audio: Option<(AudioData, u64)> = None;
     let mut output_recovery_attempts = 0_u8;
     let mut last_position_state: Option<(u64, bool, bool, u64)> = None;
+    let mut sleep_fade: Option<(Instant, Duration)> = None;
     let mut pending_commands = std::collections::VecDeque::new();
 
     loop {
@@ -1062,7 +1080,7 @@ fn player_thread(
                             DecoderPlaybackConfig {
                                 volume,
                                 speed,
-                                fade: active_fade,
+                                fade: active_fade * sleep_fade_scale(sleep_fade),
                                 seekable: recovery_seekable,
                             },
                         ) {
@@ -1124,7 +1142,7 @@ fn player_thread(
                     let has_overlap = crossfade_enabled && previous_player.is_some();
                     if let Some(previous) = previous_player {
                         if crossfade_enabled {
-                            previous.set_volume(volume * 0.62);
+                            previous.set_volume(volume * 0.62 * sleep_fade_scale(sleep_fade));
                             fading_out.push((previous, 0.62));
                         }
                     }
@@ -1138,7 +1156,7 @@ fn player_thread(
                         DecoderPlaybackConfig {
                             volume,
                             speed,
-                            fade: active_fade,
+                            fade: active_fade * sleep_fade_scale(sleep_fade),
                             seekable: false,
                         },
                     ) {
@@ -1221,7 +1239,7 @@ fn player_thread(
                                 DecoderPlaybackConfig {
                                     volume,
                                     speed,
-                                    fade: active_fade,
+                                    fade: active_fade * sleep_fade_scale(sleep_fade),
                                     seekable: true,
                                 },
                             ) {
@@ -1266,7 +1284,7 @@ fn player_thread(
                 PlayerCommand::Volume(v) => {
                     volume = v.clamp(0.0, 1.0);
                     if let Some(player) = player.as_ref() {
-                        player.set_volume(volume * active_fade);
+                        player.set_volume(volume * active_fade * sleep_fade_scale(sleep_fade));
                     }
                 }
                 PlayerCommand::Speed(value) => {
@@ -1281,6 +1299,19 @@ fn player_thread(
                 PlayerCommand::Crossfade { enabled, seconds } => {
                     crossfade_enabled = enabled;
                     crossfade_seconds = seconds.clamp(0.4, 6.0);
+                }
+                PlayerCommand::SleepFade { seconds } => {
+                    let seconds = seconds.clamp(1.0, 90.0);
+                    sleep_fade = Some((Instant::now(), Duration::from_secs_f32(seconds)));
+                    if let Some(player) = player.as_ref() {
+                        player.set_volume(volume * active_fade * sleep_fade_scale(sleep_fade));
+                    }
+                }
+                PlayerCommand::CancelSleepFade => {
+                    sleep_fade = None;
+                    if let Some(player) = player.as_ref() {
+                        player.set_volume(volume * active_fade * sleep_fade_scale(sleep_fade));
+                    }
                 }
                 PlayerCommand::OutputDevice(device) => {
                     if output_device != device {
@@ -1297,7 +1328,12 @@ fn player_thread(
         if active_fade < 1.0 {
             active_fade = (active_fade + fade_step).min(1.0);
             if let Some(player) = player.as_ref() {
-                player.set_volume(volume * active_fade);
+                player.set_volume(volume * active_fade * sleep_fade_scale(sleep_fade));
+            }
+        }
+        if sleep_fade.is_some() {
+            if let Some(player) = player.as_ref() {
+                player.set_volume(volume * active_fade * sleep_fade_scale(sleep_fade));
             }
         }
         let mut still_fading = Vec::with_capacity(fading_out.len());
@@ -1306,7 +1342,7 @@ fn player_thread(
             if fade <= 0.0 || old_player.empty() {
                 old_player.stop();
             } else {
-                old_player.set_volume(volume * fade);
+                old_player.set_volume(volume * fade * sleep_fade_scale(sleep_fade));
                 still_fading.push((old_player, fade));
             }
         }
@@ -1347,6 +1383,7 @@ fn player_thread(
             .as_ref()
             .is_some_and(|player| !player.empty() && !player.is_paused())
             || active_fade < 1.0
+            || sleep_fade.is_some()
             || !fading_out.is_empty();
         // recv_timeout вместо sleep позволяет команде Play/Pause разбудить поток
         // сразу, хотя idle-опрос событий стал реже. Команду нельзя терять:

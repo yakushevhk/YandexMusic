@@ -19,9 +19,11 @@ impl MediaIntegration {
         // интеграцию заранее отключаем, а обычный плеер продолжает работать.
         #[cfg(target_os = "linux")]
         {
-            let bus_available = std::env::var("XDG_RUNTIME_DIR")
-                .map(|dir| std::path::Path::new(&dir).join("bus").exists())
-                .unwrap_or(false);
+            let bus_available = std::env::var("DBUS_SESSION_BUS_ADDRESS")
+                .is_ok_and(|address| !address.trim().is_empty())
+                || std::env::var("XDG_RUNTIME_DIR")
+                    .map(|dir| std::path::Path::new(&dir).join("bus").exists())
+                    .unwrap_or(false);
             if !bus_available {
                 return None;
             }
@@ -94,6 +96,24 @@ impl MediaIntegration {
             }
         };
         let _ = self.controls.set_playback(playback);
+    }
+
+    pub fn set_volume(&mut self, volume: f64) {
+        #[cfg(target_os = "linux")]
+        {
+            let _ = self.controls.set_volume(volume.clamp(0.0, 1.0));
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = volume;
+    }
+
+    pub fn set_shuffle(&mut self, shuffle: bool) {
+        #[cfg(target_os = "macos")]
+        {
+            let _ = self.controls.set_shuffle(Some(shuffle));
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = shuffle;
     }
 
     pub fn stopped(&mut self) {

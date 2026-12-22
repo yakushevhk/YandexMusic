@@ -1,6 +1,6 @@
 [package]
 name = "yandexfast"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
 license = "MIT"
 description = "Неофициальный нативный десктоп-клиент Яндекс Музыки на Rust + GPUI Kit для проверки возможностей Rust"
@@ -28,6 +28,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png"]
 self_update = { version = "1.4.0", default-features = false, features = ["github", "ureq", "rustls", "archive-tar", "compression-tar-gz", "archive-zip", "compression-zip-deflate", "checksums"] }
 global-hotkey = "0.11.0"
 tray-icon = { version = "0.28.0", default-features = false, features = ["ksni"] }
+notify-rust = "4.19"
 raw-window-handle = "0.6"
 
 [profile.release]

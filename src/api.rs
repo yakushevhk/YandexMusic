@@ -112,6 +112,20 @@ pub struct Account {
     pub display_name: String,
     pub plus: bool,
     pub region: String,
+    #[serde(default)]
+    pub full_name: String,
+    #[serde(default)]
+    pub registered_at: String,
+    #[serde(default)]
+    pub subscription_product: String,
+    #[serde(default)]
+    pub subscription_expires: String,
+    #[serde(default)]
+    pub subscription_price: String,
+    #[serde(default)]
+    pub subscription_vendor: String,
+    #[serde(default)]
+    pub permissions: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -646,12 +660,56 @@ impl YandexClient {
                 .and_then(|p| p.get("values"))
                 .and_then(|x| x.as_array())
                 .is_some_and(|vals| vals.iter().any(|x| x.as_str() == Some("play-full-tracks")));
+        let permissions: Vec<String> = r
+            .get("permissions")
+            .and_then(|p| p.get("values"))
+            .and_then(|x| x.as_array())
+            .map(|vals| {
+                vals.iter()
+                    .filter_map(|x| x.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let subscription = r
+            .get("subscription")
+            .and_then(|subscription| subscription.get("autoRenewable"))
+            .and_then(|auto| {
+                if auto.is_array() {
+                    auto.as_array().and_then(|items| items.first()).cloned()
+                } else if auto.is_object() {
+                    Some(auto.clone())
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(Value::Null);
+        let product = subscription.get("product").cloned().unwrap_or(Value::Null);
+        let price = product.get("price").cloned().unwrap_or(Value::Null);
+        let price_label = match (
+            price.get("amount").and_then(|x| {
+                x.as_f64()
+                    .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+            }),
+            price.get("currency").and_then(|x| x.as_str()),
+        ) {
+            (Some(amount), Some(currency)) if amount > 0.0 => {
+                format!("{amount:.0} {currency}")
+            }
+            _ => String::new(),
+        };
         Ok(Account {
             uid,
             login: get_string(&a, "login"),
             display_name: get_string(&a, "displayName").or_if_empty(|| get_string(&a, "login")),
             plus,
             region: get_string(&a, "regionCode"),
+            full_name: get_string(&a, "fullName"),
+            registered_at: get_string(&a, "registeredAt"),
+            subscription_product: get_string(&product, "type"),
+            subscription_expires: get_string(&subscription, "expires"),
+            subscription_price: price_label,
+            subscription_vendor: get_string(&subscription, "vendor"),
+            permissions,
         })
     }
 
