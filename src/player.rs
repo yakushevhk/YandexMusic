@@ -714,10 +714,15 @@ pub enum PlayerEvent {
     Error(String),
 }
 
+struct SharedPlaybackState {
+    empty: AtomicBool,
+}
+
 pub struct PlayerHandle {
     tx: Sender<PlayerCommand>,
     rx: Receiver<PlayerEvent>,
     analysis: Arc<LiveAudioAnalysis>,
+    playback_state: Arc<SharedPlaybackState>,
 }
 
 impl PlayerHandle {
@@ -726,12 +731,27 @@ impl PlayerHandle {
         let (evt_tx, rx) = channel::<PlayerEvent>();
         let analysis = Arc::new(LiveAudioAnalysis::new());
         let thread_analysis = Arc::clone(&analysis);
-        thread::spawn(move || player_thread(cmd_rx, evt_tx, thread_analysis));
-        Self { tx, rx, analysis }
+        let playback_state = Arc::new(SharedPlaybackState {
+            empty: AtomicBool::new(true),
+        });
+        let thread_playback_state = Arc::clone(&playback_state);
+        thread::spawn(move || {
+            player_thread(cmd_rx, evt_tx, thread_analysis, thread_playback_state)
+        });
+        Self {
+            tx,
+            rx,
+            analysis,
+            playback_state,
+        }
     }
 
     pub fn live_bands(&self) -> (f32, f32, f32) {
         self.analysis.bands()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.playback_state.empty.load(Ordering::Relaxed)
     }
 
     pub fn live_pulse(&self) -> f32 {
@@ -1015,6 +1035,7 @@ fn player_thread(
     rx: Receiver<PlayerCommand>,
     events: Sender<PlayerEvent>,
     analysis: Arc<LiveAudioAnalysis>,
+    playback_state: Arc<SharedPlaybackState>,
 ) {
     let mut sink: Option<(MixerDeviceSink, Arc<AtomicBool>)> = None;
     let mut player: Option<Player> = None;
@@ -1162,6 +1183,7 @@ fn player_thread(
                     ) {
                         Ok(next_player) => {
                             next_player.play();
+                            playback_state.empty.store(false, Ordering::Relaxed);
                             was_empty = false;
                             player_seekable = decoder_seekable;
                             player = Some(next_player);
@@ -1190,6 +1212,7 @@ fn player_thread(
                     if let Some(player) = player.take() {
                         player.stop();
                     }
+                    playback_state.empty.store(true, Ordering::Relaxed);
                     player_seekable = false;
                     for (player, _) in fading_out.drain(..) {
                         player.stop();
@@ -1357,6 +1380,7 @@ fn player_thread(
         } else {
             (true, true, 0.0)
         };
+        playback_state.empty.store(empty, Ordering::Relaxed);
         if paused || empty {
             analysis.decay(if empty { 0.72 } else { 0.9 });
         }

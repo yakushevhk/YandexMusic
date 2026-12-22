@@ -983,6 +983,7 @@ pub struct YandexFast {
     duration: f64,
     paused: bool,
     player_empty: bool,
+    playback_intent_paused: bool,
     audio_output_failed: bool,
     audio_loading: bool,
     stream_quality_label: String,
@@ -1054,6 +1055,7 @@ pub struct YandexFast {
     media_track_id: Option<String>,
     last_notified_track_id: Option<String>,
     pending_track_notification: Option<(Track, Instant)>,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     notification_action_tx: mpsc::Sender<(String, String)>,
     notification_action_rx: mpsc::Receiver<(String, String)>,
     window_activation_requested: bool,
@@ -3419,6 +3421,7 @@ impl YandexFast {
             duration: 0.0,
             paused: false,
             player_empty: true,
+            playback_intent_paused: true,
             audio_output_failed: false,
             audio_loading: false,
             stream_quality_label: String::new(),
@@ -4329,9 +4332,15 @@ impl YandexFast {
             .unwrap_or_default();
         for event in media_events {
             match event {
-                souvlaki::MediaControlEvent::Play => self.player.resume(),
+                souvlaki::MediaControlEvent::Play => {
+                    self.playback_intent_paused = false;
+                    self.player.resume();
+                    self.publish_media_playback_state();
+                }
                 souvlaki::MediaControlEvent::Pause | souvlaki::MediaControlEvent::Stop => {
+                    self.playback_intent_paused = true;
                     self.player.pause();
+                    self.publish_media_playback_state();
                     self.persist_playback_position(true);
                 }
                 souvlaki::MediaControlEvent::Toggle => self.toggle_play(cx),
@@ -4414,6 +4423,7 @@ impl YandexFast {
             self.sleep_timer = None;
             self.sleep_fade_active = false;
             self.player.cancel_sleep_fade();
+            self.playback_intent_paused = true;
             self.player.pause();
             self.persist_playback_position(true);
             self.show_notice("Таймер сна остановил воспроизведение".into());
@@ -4577,6 +4587,7 @@ impl YandexFast {
         if stop_after_track {
             self.sleep_fade_active = false;
             self.player.cancel_sleep_fade();
+            self.playback_intent_paused = true;
             self.player.pause();
             dirty = true;
         }
@@ -7018,6 +7029,7 @@ impl YandexFast {
         self.last_buffer_percent = 0;
         self.media_track_id = None;
         self.paused = false;
+        self.playback_intent_paused = false;
         self.status = format!("Загружаю {} — {}", track.artist_line(), track.title);
         let audio_key = format!("{}:{}", track.id, self.lossless);
         let cached_audio = self.audio_prefetch_cache.remove(&audio_key);
@@ -7533,12 +7545,17 @@ impl YandexFast {
         if self.current_track.is_none() {
             return;
         }
-        if self.player_empty {
+        if self.player.is_empty() {
+            self.playback_intent_paused = false;
             self.play_current(cx);
-        } else if self.paused {
+        } else if self.playback_intent_paused {
+            self.playback_intent_paused = false;
             self.player.resume();
+            self.publish_media_playback_state();
         } else {
+            self.playback_intent_paused = true;
             self.player.pause();
+            self.publish_media_playback_state();
             // Пауза — естественная точка синхронизации книги: если приложение закроют
             // сразу после неё, официальный клиент всё равно увидит актуальную позицию.
             self.persist_playback_position(true);
@@ -7579,6 +7596,12 @@ impl YandexFast {
         if let Some(media) = self.media.as_mut() {
             media.set_volume(f64::from(self.volume));
             media.set_shuffle(self.shuffle);
+        }
+    }
+
+    fn publish_media_playback_state(&mut self) {
+        if let Some(media) = self.media.as_mut() {
+            media.update_playback(self.playback_intent_paused, self.position);
         }
     }
 
