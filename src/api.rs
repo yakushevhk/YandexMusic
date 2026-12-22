@@ -48,6 +48,14 @@ fn network_response_len(len: usize) {
     NETWORK_RESPONSE_BYTES.fetch_add(len as u64, Ordering::Relaxed);
 }
 
+fn is_network_failure(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| {
+        cause
+            .downcast_ref::<reqwest::Error>()
+            .is_some_and(|err| err.is_connect() || err.is_timeout() || err.is_request())
+    })
+}
+
 fn response_json(
     response: std::result::Result<reqwest::blocking::Response, reqwest::Error>,
 ) -> Result<Value> {
@@ -1542,17 +1550,23 @@ impl YandexClient {
             ("hq", vec!["mp3", "aac-mp4", "aac"])
         };
         let (ts, sign) = file_info_sign(track_id, quality, &codecs, "raw");
-        let json = self.get(
-            "/get-file-info",
-            &[
-                ("ts", ts.to_string()),
-                ("trackId", track_id.into()),
-                ("quality", quality.into()),
-                ("codecs", codecs.join(",")),
-                ("transports", "raw".into()),
-                ("sign", sign),
-            ],
-        )?;
+        let query = [
+            ("ts", ts.to_string()),
+            ("trackId", track_id.into()),
+            ("quality", quality.into()),
+            ("codecs", codecs.join(",")),
+            ("transports", "raw".into()),
+            ("sign", sign),
+        ];
+        // CDN/API edge occasionally resets an otherwise valid TLS request. Stream
+        // lookup is idempotent and runs off the UI thread, so one short retry is
+        // cheaper than dropping a user-initiated track after a transient reset.
+        let mut json = self.get("/get-file-info", &query);
+        if json.as_ref().err().is_some_and(is_network_failure) {
+            std::thread::sleep(std::time::Duration::from_millis(350));
+            json = self.get("/get-file-info", &query);
+        }
+        let json = json?;
         let d = json
             .get("result")
             .and_then(|r| r.get("downloadInfo"))

@@ -150,6 +150,14 @@ pub fn humanize_error(error: String) -> String {
     {
         return "Яндекс временно ограничил частоту запросов. Подождите минуту и повторите.".into();
     }
+    if lower.contains("network request failed")
+        || lower.contains("connection reset")
+        || lower.contains("error sending request")
+        || lower.contains("connection error")
+        || lower.contains("timed out")
+    {
+        return "Временная ошибка сети при обращении к Яндексу. Повторите действие через несколько секунд.".into();
+    }
     if let Some(start) = error.find("{\"") {
         if let Ok(json) = serde_json::from_str::<Value>(&error[start..]) {
             if let Some(err) = json.get("error") {
@@ -203,6 +211,16 @@ mod tests {
         assert_eq!(
             humanize_error("Поиск: HTTP 429: concurrency limit exceeded".into()),
             "Яндекс временно ограничил частоту запросов. Подождите минуту и повторите."
+        );
+    }
+
+    #[test]
+    fn humanizes_network_failures_without_urls_or_signatures() {
+        assert_eq!(
+            humanize_error(
+                "Поток: network request failed: error sending request for url (https://api.music.yandex.net/get-file-info?sign=secret): connection reset by peer".into()
+            ),
+            "Временная ошибка сети при обращении к Яндексу. Повторите действие через несколько секунд."
         );
     }
 

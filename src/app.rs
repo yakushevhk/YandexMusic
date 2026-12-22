@@ -931,6 +931,7 @@ pub struct YandexFast {
     home_loading: bool,
     library_loading: bool,
     library_generation: u64,
+    library_retry_count: u8,
     create_playlist_public: bool,
     liked_tracks_loading: bool,
     liked_tracks_autoplay_pending: bool,
@@ -3369,6 +3370,7 @@ impl YandexFast {
             home_loading: false,
             library_loading: false,
             library_generation: 0,
+            library_retry_count: 0,
             create_playlist_public: false,
             liked_tracks_loading: false,
             liked_tracks_autoplay_pending: false,
@@ -4942,6 +4944,7 @@ impl YandexFast {
                 }
                 match result {
                     Ok((library, disliked_ids)) => {
+                        this.library_retry_count = 0;
                         this.disliked_ids = disliked_ids.into_iter().collect();
                         // Sidebar playlist covers are always visible and the first liked rows are
                         // the next most likely viewport content. Large album/artist variants go last:
@@ -4977,7 +4980,31 @@ impl YandexFast {
                         this.library = Some(Arc::new(library));
                         this.load_loved_releases(cx);
                     }
-                    Err(err) => this.show_error(format!("Моя музыка: {err:#}")),
+                    Err(err) => {
+                        this.library_retry_count = this.library_retry_count.saturating_add(1);
+                        if this.library_retry_count <= 2 && this.library.is_none() {
+                            this.show_notice(
+                                "Моя музыка временно не ответила — повторяю загрузку".into(),
+                            );
+                            cx.spawn(async move |this, cx| {
+                                cx.background_executor()
+                                    .timer(Duration::from_millis(2500))
+                                    .await;
+                                this.update(cx, |this, cx| {
+                                    if this.library_generation == generation
+                                        && this.library.is_none()
+                                        && !this.library_loading
+                                    {
+                                        this.load_library(cx);
+                                    }
+                                })
+                                .ok();
+                            })
+                            .detach();
+                        } else {
+                            this.show_error(format!("Моя музыка: {err:#}"));
+                        }
+                    }
                 }
                 cx.notify();
             })
