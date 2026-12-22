@@ -953,6 +953,11 @@ pub struct YandexFast {
     wave_session_id: Option<String>,
     wave_seed: Option<String>,
     wave_batch_by_track: HashMap<String, String>,
+    wave_visual_low: f32,
+    wave_visual_mid: f32,
+    wave_visual_high: f32,
+    wave_visual_pulse: f32,
+    wave_visual_updated_at: Instant,
     stations: Vec<StationInfo>,
     stations_loading: bool,
     wave_radio_started: bool,
@@ -2289,7 +2294,23 @@ fn wave_metrics_log_path() -> Option<&'static Path> {
     PATH.as_deref()
 }
 
-fn log_wave_metrics(position: f64, bands: (f32, f32, f32), pulse: f32) {
+fn rate_limited(current: f32, target: f32, rise_rate: f32, fall_rate: f32, dt: f32) -> f32 {
+    let rate = if target > current {
+        rise_rate
+    } else {
+        fall_rate
+    };
+    let max_delta = rate * dt.max(0.0);
+    current + (target - current).clamp(-max_delta, max_delta)
+}
+
+fn log_wave_metrics(
+    position: f64,
+    bands: (f32, f32, f32),
+    pulse: f32,
+    visual_bands: (f32, f32, f32),
+    visual_pulse: f32,
+) {
     let Some(path) = wave_metrics_log_path() else {
         return;
     };
@@ -2300,8 +2321,15 @@ fn log_wave_metrics(position: f64, bands: (f32, f32, f32), pulse: f32) {
     if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
         let _ = writeln!(
             file,
-            "{{\"ts\":{timestamp_ms},\"position\":{position:.3},\"low\":{:.4},\"mid\":{:.4},\"high\":{:.4},\"pulse\":{:.4}}}",
-            bands.0, bands.1, bands.2, pulse
+            "{{\"ts\":{timestamp_ms},\"position\":{position:.3},\"low\":{:.4},\"mid\":{:.4},\"high\":{:.4},\"pulse\":{:.4},\"vlow\":{:.4},\"vmid\":{:.4},\"vhigh\":{:.4},\"vpulse\":{:.4}}}",
+            bands.0,
+            bands.1,
+            bands.2,
+            pulse,
+            visual_bands.0,
+            visual_bands.1,
+            visual_bands.2,
+            visual_pulse
         );
     }
 }
@@ -2495,12 +2523,7 @@ fn wave_particles(
         center_y,
         raster_size,
         haze_pose,
-        timed(wave_aura_spin(
-            period((27_000.0 / (1.0 + energy * 0.32 + bass * 0.12)) as u64),
-            true,
-            haze_pose,
-            sprite_fps,
-        )),
+        timed(wave_aura_spin(period(27_000), true, haze_pose, sprite_fps)),
     ));
     root = root.child(wave_aura_element(
         WaveAuraLayer::Base,
@@ -2509,12 +2532,7 @@ fn wave_particles(
         center_y,
         raster_size,
         base_pose,
-        timed(wave_aura_spin(
-            period((15_500.0 / (1.0 + energy * 0.46 + mid * 0.16)) as u64),
-            false,
-            base_pose,
-            sprite_fps,
-        )),
+        timed(wave_aura_spin(period(15_500), false, base_pose, sprite_fps)),
     ));
     root = root.child(wave_aura_element(
         WaveAuraLayer::WispsA,
@@ -2523,12 +2541,7 @@ fn wave_particles(
         center_y,
         raster_size,
         wisps_pose,
-        timed(wave_aura_spin(
-            period((9_500.0 / (1.0 + energy * 0.58 + high * 0.22)) as u64),
-            true,
-            wisps_pose,
-            sprite_fps,
-        )),
+        timed(wave_aura_spin(period(9_500), true, wisps_pose, sprite_fps)),
     ));
     root = root.child(wave_aura_element(
         WaveAuraLayer::WispsB,
@@ -3392,6 +3405,11 @@ impl YandexFast {
             wave_session_id: None,
             wave_seed: None,
             wave_batch_by_track: HashMap::new(),
+            wave_visual_low: 0.0,
+            wave_visual_mid: 0.0,
+            wave_visual_high: 0.0,
+            wave_visual_pulse: 0.0,
+            wave_visual_updated_at: Instant::now(),
             stations: Vec::new(),
             stations_loading: false,
             wave_radio_started: false,
@@ -3615,6 +3633,34 @@ impl YandexFast {
         } else {
             self.player.live_pulse()
         }
+    }
+
+    fn update_wave_visual_envelope(&mut self) {
+        let now = Instant::now();
+        let dt = now
+            .saturating_duration_since(self.wave_visual_updated_at)
+            .as_secs_f32()
+            .clamp(0.02, 0.25);
+        self.wave_visual_updated_at = now;
+        let (low, mid, high) = self.wave_audio_bands();
+        let pulse = self.wave_audio_pulse();
+        // Музыкальный анализ обновляется окнами около 100 мс. Подавать эти
+        // скачки напрямую в alpha/scale больших спрайтов нельзя: даже при
+        // continuous rotation это выглядит как резкий строб. Ограничиваем
+        // скорость визуального envelope, сохраняя быстрый отклик на атаку
+        // и более мягкий спад после неё.
+        self.wave_visual_low = rate_limited(self.wave_visual_low, low, 0.35, 0.18, dt);
+        self.wave_visual_mid = rate_limited(self.wave_visual_mid, mid, 0.35, 0.18, dt);
+        self.wave_visual_high = rate_limited(self.wave_visual_high, high, 0.35, 0.18, dt);
+        self.wave_visual_pulse = rate_limited(self.wave_visual_pulse, pulse, 0.55, 0.3, dt);
+    }
+
+    fn wave_visual_bands(&self) -> (f32, f32, f32) {
+        (
+            self.wave_visual_low,
+            self.wave_visual_mid,
+            self.wave_visual_high,
+        )
     }
 
     fn audio_buffer_fraction(&self) -> f32 {
@@ -4610,11 +4656,21 @@ impl YandexFast {
             && self.effective_animation_quality() != AnimationQuality::Eco
             && !self.paused
             && !self.player_empty;
+        let wave_visual_live = self.queue_is_wave
+            && self.current_track.is_some()
+            && self.effective_animation_quality() != AnimationQuality::Eco
+            && !self.paused
+            && !self.player_empty;
+        if wave_visual_live {
+            self.update_wave_visual_envelope();
+        }
         if wave_live_reactive {
             log_wave_metrics(
                 self.position,
                 self.wave_audio_bands(),
                 self.wave_audio_pulse(),
+                self.wave_visual_bands(),
+                self.wave_visual_pulse,
             );
             if self.effective_animation_quality() == AnimationQuality::Minimal {
                 Duration::from_millis(360)
@@ -17093,8 +17149,8 @@ impl Render for YandexFast {
                             root_viewport_height,
                             self.animation_style,
                             self.cover_palette,
-                            self.wave_audio_bands(),
-                            self.wave_audio_pulse(),
+                            self.wave_visual_bands(),
+                            self.wave_visual_pulse,
                             self.background_intensity,
                             true,
                             self.wave_seed.as_deref(),
@@ -17576,10 +17632,18 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        analyze_cover_palette, parse_csv_line, playlist_csv, seed_hue, track_from_csv_cells,
-        wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg, wave_dark_chrome,
-        AnimationQuality, Page, WaveAuraLayer,
+        analyze_cover_palette, parse_csv_line, playlist_csv, rate_limited, seed_hue,
+        track_from_csv_cells, wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg,
+        wave_dark_chrome, AnimationQuality, Page, WaveAuraLayer,
     };
+
+    #[test]
+    fn wave_visual_envelope_is_rate_limited_in_both_directions() {
+        assert_eq!(rate_limited(0.0, 1.0, 0.35, 0.18, 0.1), 0.035);
+        assert_eq!(rate_limited(1.0, 0.0, 0.35, 0.18, 0.1), 0.982);
+        assert_eq!(rate_limited(0.99, 1.0, 0.35, 0.18, 1.0), 1.0);
+        assert_eq!(rate_limited(0.5, 0.5, 0.35, 0.18, 0.1), 0.5);
+    }
 
     #[test]
     fn wave_aura_layers_are_preblurred_embedded_raster_masks() {
