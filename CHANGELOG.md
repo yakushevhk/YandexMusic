@@ -2,6 +2,31 @@
 
 Все значимые изменения в проекте фиксируются в этом файле. Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), а версионирование соответствует [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [0.8.0] - 2026-12-22
+
+### Добавлено
+- Memory-only smart prefetch заранее подготавливает следующий трек в `Сбалансированном` или два следующих трека в `Быстром` режиме без скачивания аудио на диск и делает переключение почти мгновенным; устаревшие prefetch-буферы автоматически вытесняются, а длинные главы/миксы не резервируют десятки мегабайт памяти заранее.
+- Mini-player получил расширенный режим: увеличенная обложка, точный seek slider, dislike/shuffle/repeat/lyrics и более плавная компоновка поверх старого компактного режима.
+- «Сейчас играет» переработан в cinematic layout: крупная обложка с accent halo/ring, динамический фон по цветам трека и полный набор transport/queue/lyrics действий.
+- Караоке-тексты получили ручную синхронизацию ±0.5 секунды, режим крупного текста и opt-in точную подсветку слов через открытый каталог LRCLIB с fallback на построчный LRC Яндекса; offset применяется также к compact wave lyrics и запоминается отдельно для каждого трека.
+- Vapor/Neon/Cinema режимы «Моей Волны» различают скорость, плотность, мягкость и реактивность ауры; low/mid/high/beat теперь влияют не только на brightness, но и на размер, позицию, прозрачность, форму и скорость слоёв.
+- Плейлисты можно создавать, переименовывать, удалять, делать public/private, редактировать описание и загружать PNG/JPEG обложку прямо из detail view. В editable playlists добавлен локально отзывчивый drag reorder треков с optimistic UI, server commit и rollback при ошибке.
+- Queue/playlist rows поддерживают drag handle, Ctrl/Cmd multi-select, Shift range и bulk actions; треки можно добавлять в один из первых пользовательских плейлистов через context menu.
+- Context menu расширено share/copy link/open in Yandex/pin/radio по треку или исполнителю; pin теперь поддерживает playlists, albums и artists в библиотеке.
+- Library получила фильтр, сортировку `Сначала новые`/`По названию`/`Сначала старые` и закреплённые элементы сверху для playlists/albums/artists/podcasts.
+- Search получил live autocomplete через `/search/suggest` с chips, мгновенным keyboard jump и сохранением поведения существующей истории/категорий.
+- Command palette умеет запускать Волну без мыши; shortcut hints второго уровня и keyboard-first list actions: focused rows показывают `Enter`/`Ctrl+Enter` badges, `Ctrl+Enter` ставит трек следующим, `Shift+Enter` — в конец очереди, `Ctrl+Shift+L` переключает like.
+- Настройки получили переключатель уведомлений о смене трека и расширенный diagnostics panel: FPS, CPU/memory, renderer, network counters, audio output, stream label, progressive buffer и prefetch counts; отчёт копируется одним действием.
+- Linux/macOS/Windows track-change notifications отправляются только при реальном переходе на новый трек, а не при первом запуске или обновлении metadata.
+
+### Изменено
+- Cold start стал ленивее и параллельнее: sidebar playlists подгружаются отдельно от Home, полная Library откладывается после первого кадра, а liked playlist keys идут независимым запросом.
+- Empty states и skeleton cards/track rows получили мягкие Яндекс-акценты, shimmer и более спокойную типографику.
+- На очень низких окнах inline karaoke «Моей Волны» сокращается до одной активной строки без контекстных строк и прогресс-полоски, поэтому текст остаётся доступен без обрезания transport controls.
+
+### Исправлено
+- Обложки плейлистов меньше 100×100 пикселей отклоняются локально понятной ошибкой: такие файлы Yandex API может обрывать без HTTP response вместо валидного кода ошибки.
+
 ## [0.7.12] - 2026-12-22
 
 ### Исправлено

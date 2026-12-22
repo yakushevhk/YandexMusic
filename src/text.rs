@@ -3,9 +3,16 @@
 use serde_json::Value;
 
 #[derive(Clone, Debug)]
+pub struct LyricWord {
+    pub time: f64,
+    pub text: String,
+}
+
+#[derive(Clone, Debug)]
 pub struct LyricLine {
     pub time: f64,
     pub text: String,
+    pub words: Vec<LyricWord>,
 }
 
 pub fn parse_lrc(text: &str) -> Vec<LyricLine> {
@@ -28,6 +35,7 @@ pub fn parse_lrc(text: &str) -> Vec<LyricLine> {
             lines.push(LyricLine {
                 time,
                 text: rest.trim().to_string(),
+                words: Vec::new(),
             });
         }
     }
@@ -45,8 +53,93 @@ pub fn plain_lyric_lines(text: &str) -> Vec<LyricLine> {
         .map(|(index, line)| LyricLine {
             time: (index + 1) as f64 * 1_000_000.0,
             text: line.to_string(),
+            words: Vec::new(),
         })
         .collect()
+}
+
+fn yaml_scalar(raw: &str) -> String {
+    let value = raw.trim_start();
+    if value.len() >= 2 && value.starts_with('\'') && value.ends_with('\'') {
+        return value[1..value.len() - 1].replace("''", "'");
+    }
+    if value.len() >= 2 && value.starts_with('"') && value.ends_with('"') {
+        if let Ok(decoded) = serde_json::from_str::<String>(value) {
+            return decoded;
+        }
+    }
+    value.trim_end().to_string()
+}
+
+fn yaml_u64(raw: &str) -> Option<f64> {
+    raw.trim()
+        .parse::<u64>()
+        .ok()
+        .map(|value| value as f64 / 1000.0)
+}
+
+/// Разбирает открытый Lyricsfile YAML от LRCLIB. Формат простой и стабильный:
+/// строки верхнего уровня начинаются с `- text:`, а вложенные слова — с `  - text:`.
+/// Нам нужны только текст и start_ms, поэтому не тянем полноценный YAML-парсер.
+pub fn parse_lrclib_lyricsfile(text: &str) -> Vec<LyricLine> {
+    let mut lines: Vec<LyricLine> = Vec::new();
+    let mut in_lines = false;
+    let mut in_words = false;
+    for raw in text.lines() {
+        if raw == "lines:" {
+            in_lines = true;
+            continue;
+        }
+        if !in_lines {
+            continue;
+        }
+        if let Some(value) = raw.strip_prefix("- text:") {
+            lines.push(LyricLine {
+                time: 999_999.0,
+                text: yaml_scalar(value),
+                words: Vec::new(),
+            });
+            in_words = false;
+            continue;
+        }
+        if raw == "  words:" {
+            in_words = true;
+            continue;
+        }
+        if let Some(value) = raw.strip_prefix("  - text:") {
+            if let Some(line) = lines.last_mut() {
+                line.words.push(LyricWord {
+                    time: line.time,
+                    text: yaml_scalar(value),
+                });
+            }
+            continue;
+        }
+        if let Some(value) = raw.strip_prefix("    start_ms:") {
+            if in_words {
+                if let Some(word) = lines.last_mut().and_then(|line| line.words.last_mut()) {
+                    if let Some(time) = yaml_u64(value) {
+                        word.time = time;
+                    }
+                }
+                continue;
+            }
+        }
+        if let Some(value) = raw.strip_prefix("  start_ms:") {
+            if let Some(line) = lines.last_mut() {
+                if let Some(time) = yaml_u64(value) {
+                    line.time = time;
+                }
+            }
+            in_words = false;
+        }
+    }
+    lines.sort_by(|a, b| {
+        a.time
+            .partial_cmp(&b.time)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    lines
 }
 
 pub fn humanize_error(error: String) -> String {
@@ -121,5 +214,27 @@ two",
         );
         assert!(lines[0].time >= 999_999.0);
         assert_eq!(lines[1].text, "two");
+    }
+
+    #[test]
+    fn parses_lrclib_word_timing_yaml() {
+        let lines = parse_lrclib_lyricsfile(
+            "version: '1.0'
+lines:
+- text: Среди связок
+  start_ms: 23060
+  end_ms: 24284
+  words:
+  - text: 'Среди '
+    start_ms: 23060
+  - text: связок
+    start_ms: 23881
+",
+        );
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].time, 23.06);
+        assert_eq!(lines[0].words.len(), 2);
+        assert_eq!(lines[0].words[0].text, "Среди ");
+        assert_eq!(lines[0].words[1].time, 23.881);
     }
 }

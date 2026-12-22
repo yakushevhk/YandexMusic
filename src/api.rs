@@ -12,10 +12,67 @@ use sha2::Sha256;
 use std::{
     fs,
     path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 const API_BASE: &str = "https://api.music.yandex.net";
+static NETWORK_REQUESTS: AtomicU64 = AtomicU64::new(0);
+static NETWORK_ERRORS: AtomicU64 = AtomicU64::new(0);
+static NETWORK_RESPONSE_BYTES: AtomicU64 = AtomicU64::new(0);
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NetworkStats {
+    pub requests: u64,
+    pub errors: u64,
+    pub response_bytes: u64,
+}
+
+pub fn network_stats() -> NetworkStats {
+    NetworkStats {
+        requests: NETWORK_REQUESTS.load(Ordering::Relaxed),
+        errors: NETWORK_ERRORS.load(Ordering::Relaxed),
+        response_bytes: NETWORK_RESPONSE_BYTES.load(Ordering::Relaxed),
+    }
+}
+
+fn network_request() {
+    NETWORK_REQUESTS.fetch_add(1, Ordering::Relaxed);
+}
+
+fn network_error() {
+    NETWORK_ERRORS.fetch_add(1, Ordering::Relaxed);
+}
+
+fn network_response_len(len: usize) {
+    NETWORK_RESPONSE_BYTES.fetch_add(len as u64, Ordering::Relaxed);
+}
+
+fn response_json(
+    response: std::result::Result<reqwest::blocking::Response, reqwest::Error>,
+) -> Result<Value> {
+    let resp = match response {
+        Ok(resp) => resp,
+        Err(err) => {
+            network_error();
+            return Err(err).context("network request failed");
+        }
+    };
+    let status = resp.status();
+    let text = match resp.text() {
+        Ok(text) => text,
+        Err(err) => {
+            network_error();
+            return Err(err).context("reading response");
+        }
+    };
+    network_response_len(text.len());
+    if !status.is_success() {
+        network_error();
+        return Err(http_error(status, &text));
+    }
+    Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
+}
 const DESKTOP_SIGN_KEY: &str = "kzqU4XhfCaY6B6JTHODeq5";
 const DESKTOP_CLIENT: &str = "YandexMusicDesktopAppWindows/5.95.0";
 pub const OAUTH_CLIENT_ID: &str = "23cabbbdc6cd418abb4b39c32c41195d";
@@ -124,6 +181,8 @@ pub struct Playlist {
     pub description: String,
     pub generated_type: String,
     pub revision: u64,
+    #[serde(default)]
+    pub visibility: String,
 }
 
 impl Playlist {
@@ -475,6 +534,7 @@ fn parse_playlist(v: &Value) -> Playlist {
         generated_type: get_string(data, "generatedPlaylistType")
             .or_if_empty(|| get_string(data, "type")),
         revision: get_u64(data, "revision"),
+        visibility: get_string(data, "visibility").or_if_empty(|| "private".into()),
     }
 }
 
@@ -519,74 +579,54 @@ impl YandexClient {
 
     fn get(&self, path: &str, query: &[(&str, String)]) -> Result<Value> {
         let url = format!("{}{}", API_BASE, path);
+        network_request();
         let resp = self
             .http
             .get(url)
             .header("Authorization", format!("OAuth {}", self.token))
             .header("Yandex-Music-Client", DESKTOP_CLIENT)
             .query(query)
-            .send()
-            .context("network request failed")?;
-        let status = resp.status();
-        let text = resp.text().context("reading response")?;
-        if !status.is_success() {
-            return Err(http_error(status, &text));
-        }
-        Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
+            .send();
+        response_json(resp)
     }
 
     fn post_form(&self, path: &str, form: &[(&str, String)]) -> Result<Value> {
         let url = format!("{}{}", API_BASE, path);
+        network_request();
         let resp = self
             .http
             .post(url)
             .header("Authorization", format!("OAuth {}", self.token))
             .header("Yandex-Music-Client", DESKTOP_CLIENT)
             .form(form)
-            .send()
-            .context("network request failed")?;
-        let status = resp.status();
-        let text = resp.text().context("reading response")?;
-        if !status.is_success() {
-            return Err(http_error(status, &text));
-        }
-        Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
+            .send();
+        response_json(resp)
     }
 
     fn post_empty(&self, path: &str, query: &[(&str, String)]) -> Result<Value> {
         let url = format!("{}{}", API_BASE, path);
+        network_request();
         let resp = self
             .http
             .post(url)
             .header("Authorization", format!("OAuth {}", self.token))
             .header("Yandex-Music-Client", DESKTOP_CLIENT)
             .query(query)
-            .send()
-            .context("network request failed")?;
-        let status = resp.status();
-        let text = resp.text().context("reading response")?;
-        if !status.is_success() {
-            return Err(http_error(status, &text));
-        }
-        Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
+            .send();
+        response_json(resp)
     }
 
     fn post_json(&self, path: &str, body: Value) -> Result<Value> {
         let url = format!("{}{}", API_BASE, path);
+        network_request();
         let resp = self
             .http
             .post(url)
             .header("Authorization", format!("OAuth {}", self.token))
             .header("Yandex-Music-Client", DESKTOP_CLIENT)
             .json(&body)
-            .send()
-            .context("network request failed")?;
-        let status = resp.status();
-        let text = resp.text().context("reading response")?;
-        if !status.is_success() {
-            return Err(http_error(status, &text));
-        }
-        Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
+            .send();
+        response_json(resp)
     }
 
     pub fn account(&self) -> Result<Account> {
@@ -678,6 +718,23 @@ impl YandexClient {
                 .filter(|x| !x.id.is_empty())
                 .collect(),
         })
+    }
+
+    pub fn search_suggestions(&self, text: &str) -> Result<Vec<String>> {
+        let json = self.get("/search/suggest", &[("part", text.into())])?;
+        Ok(json
+            .get("result")
+            .and_then(|result| result.get("suggestions"))
+            .and_then(|items| items.as_array())
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|item| item.as_str().map(str::to_string))
+                    .filter(|item| !item.trim().is_empty())
+                    .take(8)
+                    .collect()
+            })
+            .unwrap_or_default())
     }
 
     pub fn tracks(&self, ids: &[String]) -> Result<Vec<Track>> {
@@ -981,6 +1038,19 @@ impl YandexClient {
             .collect())
     }
 
+    pub fn user_playlists(&self, uid: u64) -> Result<Vec<Playlist>> {
+        let json = self.get(&format!("/users/{}/playlists/list", uid), &[])?;
+        Ok(json
+            .get("result")
+            .and_then(|x| x.as_array())
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .map(parse_playlist)
+            .filter(|p| p.kind != 0)
+            .collect())
+    }
+
     pub fn library(&self, uid: u64) -> Result<LibraryData> {
         let likes_json = self.get(
             &format!("/users/{}/likes/tracks", uid),
@@ -1217,10 +1287,15 @@ impl YandexClient {
         }
     }
 
-    pub fn create_playlist(&self, uid: u64, title: &str) -> Result<Playlist> {
+    pub fn create_playlist(&self, uid: u64, title: &str, visibility: &str) -> Result<Playlist> {
+        let visibility = if visibility == "public" {
+            "public"
+        } else {
+            "private"
+        };
         let json = self.post_empty(
             &format!("/users/{}/playlists/create", uid),
-            &[("title", title.into()), ("visibility", "private".into())],
+            [("title", title.into()), ("visibility", visibility.into())].as_slice(),
         )?;
         let playlist = parse_playlist(json.get("result").unwrap_or(&Value::Null));
         if playlist.kind == 0 {
@@ -1246,6 +1321,85 @@ impl YandexClient {
         } else {
             Ok(playlist)
         }
+    }
+
+    pub fn playlist_set_description(
+        &self,
+        uid: u64,
+        kind: u64,
+        description: &str,
+    ) -> Result<Playlist> {
+        let json = self.post_form(
+            &format!("/users/{}/playlists/{}/description", uid, kind),
+            &[("value", description.into())],
+        )?;
+        let playlist = parse_playlist(json.get("result").unwrap_or(&Value::Null));
+        if playlist.kind == 0 {
+            Err(anyhow!("Яндекс не подтвердил изменение описания плейлиста"))
+        } else {
+            Ok(playlist)
+        }
+    }
+
+    pub fn playlist_set_visibility(
+        &self,
+        uid: u64,
+        kind: u64,
+        visibility: &str,
+    ) -> Result<Playlist> {
+        let visibility = if visibility == "public" {
+            "public"
+        } else {
+            "private"
+        };
+        let json = self.post_form(
+            &format!("/users/{}/playlists/{}/visibility", uid, kind),
+            &[("value", visibility.into())],
+        )?;
+        let playlist = parse_playlist(json.get("result").unwrap_or(&Value::Null));
+        if playlist.kind == 0 {
+            Err(anyhow!(
+                "Яндекс не подтвердил изменение видимости плейлиста"
+            ))
+        } else {
+            Ok(playlist)
+        }
+    }
+
+    pub fn playlist_upload_cover(&self, uid: u64, kind: u64, path: &std::path::Path) -> Result<()> {
+        let bytes = fs::read(path).context("reading cover image")?;
+        let format = image::guess_format(&bytes).context("обложка должна быть PNG или JPEG")?;
+        let dimensions = image::load_from_memory(&bytes)
+            .context("не удалось прочитать размеры обложки")?
+            .to_rgb8()
+            .dimensions();
+        if dimensions.0 < 100 || dimensions.1 < 100 {
+            return Err(anyhow!(
+                "обложка слишком маленькая: нужно минимум 100×100 пикселей"
+            ));
+        }
+        let mime = match format {
+            image::ImageFormat::Png => "image/png",
+            image::ImageFormat::Jpeg => "image/jpeg",
+            _ => return Err(anyhow!("обложка должна быть PNG или JPEG")),
+        };
+        let part = reqwest::blocking::multipart::Part::bytes(bytes)
+            .file_name("cover")
+            .mime_str(mime)
+            .context("invalid cover mime")?;
+        let form = reqwest::blocking::multipart::Form::new().part("image", part);
+        network_request();
+        let response = self
+            .http
+            .post(format!(
+                "{API_BASE}/users/{uid}/playlists/{kind}/cover/upload"
+            ))
+            .header("Authorization", format!("OAuth {}", self.token))
+            .header("Yandex-Music-Client", DESKTOP_CLIENT)
+            .multipart(form)
+            .send();
+        response_json(response)?;
+        Ok(())
     }
 
     pub fn playlist_move_track(
@@ -1395,6 +1549,54 @@ impl YandexClient {
         Ok(bytes)
     }
 
+    /// Получает открытый Lyricsfile с точными таймкодами слов из LRCLIB.
+    /// Вызывается только при явно включённой пользовательской настройке: запрос
+    /// содержит название трека, исполнителя, альбом и длительность.
+    pub fn lrclib_lyricsfile(&self, track: &Track) -> Result<Option<String>> {
+        network_request();
+        let duration = (track.duration_ms as f64 / 1000.0).round() as u64;
+        let artist = track
+            .artists
+            .first()
+            .cloned()
+            .unwrap_or_else(|| track.artist_line());
+        let response = self
+            .http
+            .get("https://lrclib.net/api/get")
+            .header(
+                reqwest::header::USER_AGENT,
+                format!(
+                    "YandexFast/{} (+https://github.com/yakushevhk/YandexMusic)",
+                    env!("CARGO_PKG_VERSION")
+                ),
+            )
+            .timeout(std::time::Duration::from_secs(8))
+            .query(&[
+                ("track_name", track.title.as_str()),
+                ("artist_name", artist.as_str()),
+                ("album_name", track.album_title.as_str()),
+                ("duration", duration.to_string().as_str()),
+            ])
+            .send()
+            .context("LRCLIB lyrics request failed")?;
+        let status = response.status();
+        let text = response.text().context("reading LRCLIB lyrics")?;
+        network_response_len(text.len());
+        if status == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        if !status.is_success() {
+            network_error();
+            return Err(anyhow!("LRCLIB lyrics HTTP {}", status.as_u16()));
+        }
+        let json: Value = serde_json::from_str(&text).context("parsing LRCLIB lyrics")?;
+        Ok(json
+            .get("lyricsfile")
+            .and_then(Value::as_str)
+            .filter(|text| !text.is_empty())
+            .map(str::to_string))
+    }
+
     pub fn lyrics(&self, track_id: &str) -> Result<String> {
         let (ts, sign) = lyrics_sign(track_id);
         let json = self.get(
@@ -1516,9 +1718,11 @@ impl YandexClient {
                         .map(|icon| get_string(icon, "imageUrl"))
                         .unwrap_or_default()
                 })
-                // Station icons are rendered at 58 logical px; 120x120 keeps
-                // them sharp on 2x displays without decoding 300px images.
-                .replace("%%", "120x120");
+                // Station icons are rendered at 58 logical px. Rotor assets do
+                // not support every arbitrary size (notably 120x120 can be a
+                // hard 404), while 200x200 is one of their stable resize buckets
+                // and stays smaller than the old 300x300 decode path.
+                .replace("%%", "200x200");
             stations.push(StationInfo {
                 seed: format!("{kind}:{tag}"),
                 kind,
