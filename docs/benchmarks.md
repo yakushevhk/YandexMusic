@@ -34,9 +34,9 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 
 | Клиент | Артефакт | Скачиваемый размер | Установленный / распакованный размер |
 | --- | --- | ---: | ---: |
-| YandexFast `0.9.0` | Linux tar.gz | будет проверен после публикации | local release binary ~64.0 МиБ |
-| YandexFast `0.9.0` | macOS universal dmg | будет проверен после публикации | universal binary будет проверен после публикации; `.app` дополнительно содержит README/LICENSE/иконку |
-| YandexFast `0.9.0` | Windows zip | будет проверен после публикации | exe будет проверен после публикации |
+| YandexFast `0.9.0` | Linux tar.gz | ~24.2 МиБ | extracted release binary ~64.1 МиБ |
+| YandexFast `0.9.0` | macOS universal dmg | ~31.8 МиБ | universal binary ~74.5 МиБ; `.app` дополнительно содержит README/LICENSE/иконку |
+| YandexFast `0.9.0` | Windows zip | ~16.5 МиБ | exe ~45.2 МиБ |
 | Официальный клиент `5.131.0` | Linux amd64 deb | ~91.0 МиБ | ~339 МиБ |
 | Официальный клиент `5.131.0` | macOS universal dmg | ~189.2 МиБ | ~311 МиБ `.app` |
 
