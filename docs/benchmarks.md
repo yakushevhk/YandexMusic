@@ -34,9 +34,9 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 
 | Клиент | Артефакт | Скачиваемый размер | Установленный / распакованный размер |
 | --- | --- | ---: | ---: |
-| YandexFast `0.9.0` | Linux tar.gz | ~24.2 МиБ | extracted release binary ~64.1 МиБ |
-| YandexFast `0.9.0` | macOS universal dmg | ~31.8 МиБ | universal binary ~74.5 МиБ; `.app` дополнительно содержит README/LICENSE/иконку |
-| YandexFast `0.9.0` | Windows zip | ~16.5 МиБ | exe ~45.2 МиБ |
+| YandexFast `0.9.1` | Linux tar.gz | ~24.2 МиБ | extracted release binary ~64.1 МиБ |
+| YandexFast `0.9.1` | macOS universal dmg | ~31.8 МиБ | universal binary ~74.5 МиБ; `.app` дополнительно содержит README/LICENSE/иконку |
+| YandexFast `0.9.1` | Windows zip | ~16.5 МиБ | exe ~45.2 МиБ |
 | Официальный клиент `5.131.0` | Linux amd64 deb | ~91.0 МиБ | ~339 МиБ |
 | Официальный клиент `5.131.0` | macOS universal dmg | ~189.2 МиБ | ~311 МиБ `.app` |
 
@@ -45,8 +45,10 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 | Сценарий | Процессы | RSS | CPU |
 | --- | ---: | ---: | ---: |
 | Официальный клиент `5.131.0`, окно входа, без аккаунта | 9 | ~880.8 МиБ | ~1.2–1.5% |
-| YandexFast `0.9.1` local exact, «Моя Волна» играет progressive stream, ручной живой `Баланс` на software rendering после исправления плавности, окно 1320×860 | 1 | ~321.6 МиБ | ~472.5% одного ядра |
-| YandexFast `0.9.1` local exact, «Моя Волна» на паузе после стабилизации, ручной `Баланс` на software rendering, окно 1320×860 | 1 | ~321.6 МиБ | ~2.0% одного ядра |
+| YandexFast `0.9.1` exact final local release, «Моя Волна» играет progressive stream, `Авто`→`Эконом` на software rendering после исправления плавности, окно 1320×860 | 1 | ~295.6 МиБ | ~14.18% одного ядра |
+| YandexFast `0.9.1` exact final local release, «Моя Волна» на паузе после стабилизации, `Авто`→`Эконом` на software rendering, окно 1320×860 | 1 | ~295.6 МиБ | ~1.16% одного ядра |
+| YandexFast `0.9.1` feature-identical pre-version local release, «Моя Волна» играет progressive stream, ручной живой `Баланс` на software rendering после исправления плавности, окно 1320×860 | 1 | ~321.6 МиБ | ~472.5% одного ядра |
+| YandexFast `0.9.1` feature-identical pre-version local release, «Моя Волна» на паузе после стабилизации, ручной `Баланс` на software rendering, окно 1320×860 | 1 | ~321.6 МиБ | ~2.0% одного ядра |
 | YandexFast `0.9.0` final-feature local release до последнего resilience-only rebuild, авторизованная Home idle после стабилизации большого аккаунта, окно 1320×860 | 1 | ~291.3 МиБ | ~0.7% одного ядра |
 | YandexFast `0.9.0` exact final local release, «Моя Волна» открыта и progressive stream играет, `Авто`→`Эконом`, окно 1320×860 | 1 | ~303.5 МиБ | ~11.7% одного ядра |
 | YandexFast `0.9.0` final-feature local release до последнего resilience-only rebuild, «Моя Волна» играет progressive stream, ручной живой `Баланс` на software rendering, окно 1320×860 | 1 | ~298.8 МиБ | ~547.1% одного ядра |
@@ -130,7 +132,7 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 | YandexFast `0.8.0` local exact, «Моя Волна» играет progressive stream с karaoke, ручной живой `Баланс` на software rendering, окно 1280×800 | 1 | ~297.4 МиБ | ~448.3% одного ядра |
 | YandexFast `0.8.0` local exact, «Моя Волна» на паузе после стабилизации, ручной `Баланс` на software rendering, окно 1280×800 | 1 | ~297.4 МиБ | ~1.0% одного ядра |
 
-Строка `0.9.1` получена на exact local release binary после исправления плавности Волны в живом authenticated config. CPU/RSS измерены instantaneous через `top`/`/proc` на software llvmpipe: active manual Balanced `472.5%` / `329304 KiB` (~321.6 МиБ), paused `2.0%` / тот же RSS. Независимый lossless side-crop показал резкое снижение frame-to-frame strobe: максимальные diff чистых боковых регионов `4.07/3.24`, p95 `2.95/2.01`, maximum brightness step `0.0108/0.0082`; при этом brightness range `0.101/0.063` и mean 1s drift `0.028/0.021` сохраняют видимую музыкальную реактивность. Auto/Eco на llvmpipe остаются намеренно статичными, Minimal — sparse/reduced, поэтому их capture не сравним с Balanced напрямую.
+Строки `0.9.1` получены в живом authenticated config после исправления плавности Волны. Exact final local release binary `5a5f964655052d312a1e824c03e882a78a48b2d78079c9e8eac594c0616f8678` дал active `Авто`→`Эконом` `295.6 МиБ` / `14.18%` одного ядра и paused `295.6 МиБ` / `1.16%` по instantaneous `/proc/<pid>/stat`; stdout/stderr были `0` байт, audio cache `0`. Ручной Balanced `472.5%` / `329304 KiB` (~321.6 МиБ), paused `2.0%` измерен на feature-identical pre-version binary до version/changelog rebuild и остаётся pessimistic llvmpipe upper bound. Независимый lossless side-crop показал резкое снижение frame-to-frame strobe: максимальные diff чистых боковых регионов `4.07/3.24`, p95 `2.95/2.01`, maximum brightness step `0.0108/0.0082`; при этом brightness range `0.101/0.063` и mean 1s drift `0.028/0.021` сохраняют видимую музыкальную реактивность. Auto/Eco на llvmpipe остаются намеренно статичными, Minimal — sparse/reduced, поэтому их capture не сравним с Balanced напрямую.
 
 Строки `0.9.0` получены в живом authenticated config: холодный запуск, active/paused `Эконом` замеры сняты на exact final local release binary `49b8385c891ec4392a9571027ba93af300fd2b093ea45b7d26be1db1bcf17380`, а Home idle/manual Balanced — на финальной feature-сборке до последнего resilience-only rebuild, не менявшего render/audio hot path. Холодный запуск exact final binary до mapped window в Xvfb занял `137 мс` (предыдущие прогоны близких `0.9.0` builds до последних network-resilience/embedded-changelog пересборок — `136–214 мс`); active objective capture перед финальным notification/smart-cover polish дал `29.69` фактических обновления/с при capture 56 fps и `44.13%` заметно изменившихся пикселей за 2 секунды, а settled paused capture остался почти pixel-static (`0.02%` mean visible pixels, brightness std `0.0`) и CPU `1.3–1.7%`. В active `Эконом` основная цена (~12–15% одного ядра) идёт не от движения ауры, а от full-window software compositing при обычных playback updates; manual `Баланс` намеренно непрерывный и остаётся pessimistic GPU-oriented upper bound на llvmpipe.
 
