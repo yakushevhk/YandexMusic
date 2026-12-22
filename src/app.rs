@@ -4063,13 +4063,17 @@ impl YandexFast {
         }
         let title = track.title.clone();
         let artist = track.artist_line();
+        #[cfg(target_os = "linux")]
         let track_id = track.id.clone();
+        #[cfg(target_os = "linux")]
         let action_tx = self.notification_action_tx.clone();
+        #[cfg(target_os = "linux")]
         let like_label = if self.english_ui {
             "Like"
         } else {
             "Нравится"
         };
+        #[cfg(target_os = "linux")]
         let dislike_label = if self.english_ui {
             "Dislike"
         } else {
