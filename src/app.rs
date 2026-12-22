@@ -142,6 +142,18 @@ fn color_muted() -> gpui_kit::Hsla {
     }
 }
 
+fn playback_quality_badge(stream_quality_label: &str) -> Option<(&'static str, bool)> {
+    if stream_quality_label.is_empty() {
+        return None;
+    }
+    let label = stream_quality_label.to_lowercase();
+    if label.contains("lossless") || label.contains("flac") {
+        Some(("FLAC", true))
+    } else {
+        Some(("HQ", false))
+    }
+}
+
 fn color_dim() -> gpui_kit::Hsla {
     gpui_kit::Hsla {
         h: 0.0,
@@ -397,7 +409,7 @@ fn account_subscription_summary(account: &Account) -> String {
         product => product.replace('_', " "),
     };
     parts.push(product);
-    if !account.subscription_expires.is_empty() {
+    if !account.subscription_expires.is_empty() && !account.subscription_is_fallback {
         let date = account
             .subscription_expires
             .chars()
@@ -405,7 +417,7 @@ fn account_subscription_summary(account: &Account) -> String {
             .collect::<String>();
         parts.push(format!("до {date}"));
     }
-    if !account.subscription_price.is_empty() {
+    if !account.subscription_price.is_empty() && !account.subscription_is_fallback {
         parts.push(account.subscription_price.clone());
     }
     parts.join(" · ")
@@ -622,6 +634,289 @@ enum LibrarySort {
     ReverseAdded,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum InterfaceLanguage {
+    #[default]
+    Russian,
+    English,
+    Kazakh,
+    Uzbek,
+}
+
+impl InterfaceLanguage {
+    fn resolve(saved: &str, legacy_english: bool) -> Self {
+        match saved {
+            "en" => Self::English,
+            "kk" => Self::Kazakh,
+            "uz" => Self::Uzbek,
+            "ru" => Self::Russian,
+            _ if legacy_english => Self::English,
+            _ => Self::Russian,
+        }
+    }
+
+    fn code(self) -> &'static str {
+        match self {
+            Self::Russian => "ru",
+            Self::English => "en",
+            Self::Kazakh => "kk",
+            Self::Uzbek => "uz",
+        }
+    }
+}
+
+fn kazakh_text(russian: &str) -> Option<&'static str> {
+    Some(match russian {
+        "Перейти: Для вас" => "Өту: Сіз үшін",
+        "Перейти: Моя Волна" => "Өту: Менің толқыным",
+        "Перейти: Моя коллекция" => "Өту: Менің коллекциям",
+        "Перейти: Чарт" => "Өту: Чарт",
+        "Перейти: Настройки" => "Өту: Баптаулар",
+        "Перейти: Поиск" => "Өту: Іздеу",
+        "Показать очередь" => "Кезекті көрсету",
+        "Открыть историю прослушивания" => "Тыңдау тарихын ашу",
+        "Открыть статистику прослушивания" => {
+            "Тыңдау статистикасын ашу"
+        }
+        "Мини-плеер" => "Мини-плеер",
+        "Сейчас играет" => "Қазір ойнауда",
+        "Текст песни" => "Ән мәтіні",
+        "Фокус-режим Волны" => "Толқын фокус режимі",
+        "Запустить Волну" => "Толқынды іске қосу",
+        "Пауза / воспроизведение" => "Үзіліс / ойнату",
+        "Следующий трек" => "Келесі трек",
+        "Предыдущий трек" => "Алдыңғы трек",
+        "Лайк текущего трека" => "Ағымдағы трекке лайк",
+        "Радио по треку" => "Трек радиосы",
+        "Перемешать" => "Араластыру",
+        "Повтор" => "Қайталау",
+        "Добро пожаловать в YandexFast" => "YandexFast-ке қош келдіңіз",
+        "Понятно, начать" => "Түсінікті, бастау",
+        "Понятно" => "Түсінікті",
+        "Команда не найдена" => "Команда табылмады",
+        "Поиск" => "Іздеу",
+        "Моя Волна" => "Менің толқыным",
+        "Станции" => "Станциялар",
+        "Для вас" => "Сіз үшін",
+        "Моя коллекция" => "Менің коллекциям",
+        "Чарт" => "Чарт",
+        "Настройки" => "Баптаулар",
+        "Плейлисты" => "Плейлисттер",
+        "Тренды" => "Трендтер",
+        "Продолжить прослушивание" => "Тыңдауды жалғастыру",
+        "Мне нравится" => "Ұнағаны",
+        "Слушать Волну" => "Толқынды тыңдау",
+        "Открыть плейлист" => "Плейлистті ашу",
+        "Умные коллекции" => "Ақылды коллекциялар",
+        "Новые релизы" => "Жаңа релиздер",
+        "Популярные плейлисты" => "Танымал плейлисттер",
+        "Недавние запросы" => "Соңғы сұраулар",
+        "Ничего не найдено" => "Ештеңе табылмады",
+        "Все" => "Барлығы",
+        "Треки" => "Тректер",
+        "Альбомы" => "Альбомдар",
+        "Артисты" => "Орындаушылар",
+        "Книги/подкасты" => "Кітаптар/подкасттер",
+        "Подкасты" => "Подкасттер",
+        "История" => "Тарих",
+        "Статистика" => "Статистика",
+        "Моя музыка" => "Менің музыкам",
+        "Слушать" => "Тыңдау",
+        "Сегодня" => "Бүгін",
+        "Вчера" => "Кеше",
+        "На этой неделе" => "Осы аптада",
+        "Раньше" => "Бұрын",
+        "История прослушивания" => "Тыңдау тарихы",
+        "Локальная статистика" => "Жергілікті статистика",
+        "Динамика по дням" => "Күндер бойынша динамика",
+        "Топ артистов" => "Топ орындаушылар",
+        "Топ треков" => "Топ тректер",
+        "Настроения и жанры" => "Көңіл-күй мен жанрлар",
+        "Сейчас ничего не играет" => "Қазір ештеңе ойнамайды",
+        "Текст" => "Мәтін",
+        "Закрыть" => "Жабу",
+        "Очередь" => "Кезек",
+        "Очередь пуста" => "Кезек бос",
+        "Язык интерфейса" => "Интерфейс тілі",
+        "Интерфейс" => "Интерфейс",
+        "Светлая тема" => "Жарық тема",
+        "Компактная панель" => "Ықшам панель",
+        "Компактные треки" => "Ықшам тректер",
+        "Подсказки клавиш" => "Жылдам пернелер",
+        "Волна в плеере" => "Плеердегі толқын",
+        "Качество потока" => "Ағын сапасы",
+        "Анимации" => "Анимациялар",
+        "Авто" => "Авто",
+        "Полные" => "Толық",
+        "Баланс" => "Теңгерім",
+        "Минимум" => "Минимум",
+        "Эконом" => "Үнемді",
+        "Воспроизведение" => "Ойнату",
+        "Эквалайзер" => "Эквалайзер",
+        "Ровный" => "Тегіс",
+        "Бас" => "Бас",
+        "Вокал" => "Вокал",
+        "Верх" => "Жоғары жиілік",
+        "Плавный переход" => "Жұмсақ өту",
+        "Длительность crossfade" => "Crossfade ұзақтығы",
+        "Prefetch аудио" => "Аудио prefetch",
+        "Выкл" => "Өшірулі",
+        "Быстрый" => "Жылдам",
+        "Аудиоустройство" => "Аудио құрылғы",
+        "Системное" => "Жүйелік",
+        "Без таймера" => "Таймерсіз",
+        "После трека" => "Тректен кейін",
+        "Хранение и приватность" => "Сақтау және құпиялылық",
+        "Ничего не играет" => "Ештеңе ойнамайды",
+        "Выбери трек, станцию или Волну" => {
+            "Трек, станция немесе Толқын таңдаңыз"
+        }
+        "Серверные Rotor-станции Яндекса с живыми обложками. Выбор карточки сразу запускает её волну." => "Жанды мукабалары бар Яндекс Rotor серверлік станциялары. Карточка таңдалса, толқын бірден іске қосылады.",
+        "По настроению" => "Көңіл-күй бойынша",
+        "По жанру" => "Жанр бойынша",
+        "По активности" => "Белсенділік бойынша",
+        "Настроение" => "Көңіл-күй",
+        "Жанр" => "Жанр",
+        "Активность" => "Белсенділік",
+        "Станция" => "Станция",
+        "Основная навигация, команды и onboarding переведены; часть серверных сообщений остаётся на русском." => "Негізгі навигация, командалар мен onboarding аударылған; серверлік хабарлардың бір бөлігі орысша қалады.",
+        "Порядок боковой панели" => "Бүйір панелінің реті",
+        "Стрелки меняют порядок основных разделов; настройка сохраняется локально." => "Стрелкалар негізгі бөлімдер ретін өзгертеді; баптау локальді сақталады.",
+        "Компактные режимы убирают лишние обложки и вторую строку, чтобы в окне помещалось больше музыки." => "Ықшам режимдер артық мукабалар мен екінші жолды жасырып, терезеге көбірек музыка сыйдырады.",
+        "HQ / быстро" => "HQ / жылдам",
+        "Интенсивность фона Волны" => "Толқын фонының қарқындылығы",
+        "Уведомления смены трека" => "Трек ауысу хабарландырулары",
+        "Точная подсветка слов" => "Сөздерді дәл ұшыру",
+        _ => return None,
+    })
+}
+
+fn uzbek_text(russian: &str) -> Option<&'static str> {
+    Some(match russian {
+        "Перейти: Для вас" => "O‘tish: Siz uchun",
+        "Перейти: Моя Волна" => "O‘tish: Mening to‘lqinim",
+        "Перейти: Моя коллекция" => "O‘tish: Kolleksiyam",
+        "Перейти: Чарт" => "O‘tish: Chart",
+        "Перейти: Настройки" => "O‘tish: Sozlamalar",
+        "Перейти: Поиск" => "O‘tish: Qidiruv",
+        "Показать очередь" => "Navbatni ko‘rsatish",
+        "Открыть историю прослушивания" => "Tinglash tarixini ochish",
+        "Открыть статистику прослушивания" => {
+            "Tinglash statistikasini ochish"
+        }
+        "Мини-плеер" => "Mini-pleyer",
+        "Сейчас играет" => "Hozir ijroda",
+        "Текст песни" => "Qoshiq matni",
+        "Фокус-режим Волны" => "To‘lqin fokus rejimi",
+        "Запустить Волну" => "To‘lqinni ishga tushirish",
+        "Пауза / воспроизведение" => "Pauza / ijro",
+        "Следующий трек" => "Keyingi trek",
+        "Предыдущий трек" => "Oldingi trek",
+        "Лайк текущего трека" => "Joriy trekni yoqtirish",
+        "Радио по треку" => "Trek radiosini ochish",
+        "Перемешать" => "Aralashtirish",
+        "Повтор" => "Takrorlash",
+        "Добро пожаловать в YandexFast" => "YandexFast-ga xush kelibsiz",
+        "Понятно, начать" => "Tushunarli, boshlash",
+        "Понятно" => "Tushunarli",
+        "Команда не найдена" => "Buyruq topilmadi",
+        "Поиск" => "Qidiruv",
+        "Моя Волна" => "Mening to‘lqinim",
+        "Станции" => "Stansiyalar",
+        "Для вас" => "Siz uchun",
+        "Моя коллекция" => "Mening kolleksiyam",
+        "Чарт" => "Chart",
+        "Настройки" => "Sozlamalar",
+        "Плейлисты" => "Pleylistlar",
+        "Тренды" => "Trendlar",
+        "Продолжить прослушивание" => "Tinglashni davom ettirish",
+        "Мне нравится" => "Yoqqanlar",
+        "Слушать Волну" => "To‘lqinni tinglash",
+        "Открыть плейлист" => "Pleylistni ochish",
+        "Умные коллекции" => "Aqlli kolleksiyalar",
+        "Новые релизы" => "Yangi relizlar",
+        "Популярные плейлисты" => "Ommabop pleylistlar",
+        "Недавние запросы" => "So‘nggi so‘rovlar",
+        "Ничего не найдено" => "Hech narsa topilmadi",
+        "Все" => "Barchasi",
+        "Треки" => "Treklar",
+        "Альбомы" => "Albomlar",
+        "Артисты" => "Ijrochilar",
+        "Книги/подкасты" => "Kitoblar/podkastlar",
+        "Подкасты" => "Podkastlar",
+        "История" => "Tarix",
+        "Статистика" => "Statistika",
+        "Моя музыка" => "Mening musiqam",
+        "Слушать" => "Tinglash",
+        "Сегодня" => "Bugun",
+        "Вчера" => "Kecha",
+        "На этой неделе" => "Shu haftada",
+        "Раньше" => "Avval",
+        "История прослушивания" => "Tinglash tarixi",
+        "Локальная статистика" => "Mahalliy statistika",
+        "Динамика по дням" => "Kunlar kesimida",
+        "Топ артистов" => "Top ijrochilar",
+        "Топ треков" => "Top treklar",
+        "Настроения и жанры" => "Kayfiyat va janrlar",
+        "Сейчас ничего не играет" => "Hozir hech narsa ijro etilmayapti",
+        "Текст" => "Matn",
+        "Закрыть" => "Yopish",
+        "Очередь" => "Navbat",
+        "Очередь пуста" => "Navbat bo‘sh",
+        "Язык интерфейса" => "Interfeys tili",
+        "Интерфейс" => "Interfeys",
+        "Светлая тема" => "Yorug‘ tema",
+        "Компактная панель" => "Ixcham panel",
+        "Компактные треки" => "Ixcham treklar",
+        "Подсказки клавиш" => "Klavish ko‘rsatmalari",
+        "Волна в плеере" => "Pleyer to‘lqini",
+        "Качество потока" => "Oqim sifati",
+        "Анимации" => "Animatsiyalar",
+        "Авто" => "Avto",
+        "Полные" => "To‘liq",
+        "Баланс" => "Balans",
+        "Минимум" => "Minimal",
+        "Эконом" => "Tejamkor",
+        "Воспроизведение" => "Ijro",
+        "Эквалайзер" => "Ekvalayzer",
+        "Ровный" => "Tekis",
+        "Бас" => "Bas",
+        "Вокал" => "Vokal",
+        "Верх" => "Yuqori chastota",
+        "Плавный переход" => "Yumshoq o‘tish",
+        "Длительность crossfade" => "Crossfade davomiyligi",
+        "Prefetch аудио" => "Audio prefetch",
+        "Выкл" => "O‘chiq",
+        "Быстрый" => "Tezkor",
+        "Аудиоустройство" => "Audio qurilma",
+        "Системное" => "Tizimli",
+        "Без таймера" => "Taymersiz",
+        "После трека" => "Trekdan keyin",
+        "Хранение и приватность" => "Saqlash va maxfiylik",
+        "Ничего не играет" => "Hech narsa ijro etilmayapti",
+        "Выбери трек, станцию или Волну" => {
+            "Trek, stansiya yoki To‘lqin tanlang"
+        }
+        "Серверные Rotor-станции Яндекса с живыми обложками. Выбор карточки сразу запускает её волну." => "Jonli muqovali Yandex Rotor server stansiyalari. Karta tanlansa, to‘lqin darhol ishga tushadi.",
+        "По настроению" => "Kayfiyat bo‘yicha",
+        "По жанру" => "Janr bo‘yicha",
+        "По активности" => "Faoliyat bo‘yicha",
+        "Настроение" => "Kayfiyat",
+        "Жанр" => "Janr",
+        "Активность" => "Faoliyat",
+        "Станция" => "Stansiya",
+        "Основная навигация, команды и onboarding переведены; часть серверных сообщений остаётся на русском." => "Asosiy navigatsiya, buyruqlar va onboarding tarjima qilingan; server xabarlarining bir qismi rus tilida qoladi.",
+        "Порядок боковой панели" => "Yon panel tartibi",
+        "Стрелки меняют порядок основных разделов; настройка сохраняется локально." => "Strelkalar asosiy bo‘limlar tartibini o‘zgartiradi; sozlama lokal saqlanadi.",
+        "Компактные режимы убирают лишние обложки и вторую строку, чтобы в окне помещалось больше музыки." => "Ixcham rejimlar ortiqcha muqovalar va ikkinchi qatorni yashirib, oynaga ko‘proq musiqa sig‘diradi.",
+        "HQ / быстро" => "HQ / tez",
+        "Интенсивность фона Волны" => "To‘lqin fonining intensivligi",
+        "Уведомления смены трека" => "Trek almashinuvi bildirishnomalari",
+        "Точная подсветка слов" => "So‘zlarni aniq belgilash",
+        _ => return None,
+    })
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 struct AppSettings {
     lossless: bool,
@@ -656,6 +951,8 @@ struct AppSettings {
     last_changelog_version: String,
     #[serde(default)]
     onboarding_seen: bool,
+    #[serde(default)]
+    interface_language: String,
     #[serde(default)]
     english_ui: bool,
     #[serde(default)]
@@ -757,6 +1054,7 @@ impl Default for AppSettings {
             library_sort: LibrarySort::Added,
             last_changelog_version: String::new(),
             onboarding_seen: false,
+            interface_language: String::new(),
             english_ui: false,
             light_theme: false,
             debug_overlay: false,
@@ -1031,7 +1329,7 @@ pub struct YandexFast {
     changelog_visible: bool,
     onboarding_seen: bool,
     onboarding_visible: bool,
-    english_ui: bool,
+    interface_language: InterfaceLanguage,
     light_theme: bool,
     debug_overlay: bool,
     debug_frame_count: u32,
@@ -3122,6 +3420,8 @@ impl YandexFast {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         window.set_window_title("YandexFast");
         let settings = load_settings();
+        let interface_language =
+            InterfaceLanguage::resolve(&settings.interface_language, settings.english_ui);
         LIGHT_THEME.store(settings.light_theme, Ordering::Relaxed);
         Self::apply_component_theme(window, cx, settings.light_theme);
         let root_focus = cx.focus_handle().tab_stop(true);
@@ -3484,7 +3784,7 @@ impl YandexFast {
                 && settings.last_changelog_version != latest_changelog().0,
             onboarding_seen: settings.onboarding_seen,
             onboarding_visible: !settings.onboarding_seen,
-            english_ui: settings.english_ui,
+            interface_language,
             light_theme: settings.light_theme,
             debug_overlay: settings.debug_overlay,
             debug_frame_count: 0,
@@ -3509,7 +3809,7 @@ impl YandexFast {
             liked_playlist_keys: HashSet::new(),
             player: PlayerHandle::new(),
             media: MediaIntegration::new(native_hwnd),
-            tray: TrayIntegration::new(settings.english_ui),
+            tray: TrayIntegration::new(interface_language == InterfaceLanguage::English),
             global_hotkeys: GlobalHotkeys::new(),
             media_track_id: None,
             last_notified_track_id: None,
@@ -3689,7 +3989,8 @@ impl YandexFast {
             library_sort: self.library_sort,
             last_changelog_version: self.last_changelog_version.clone(),
             onboarding_seen: self.onboarding_seen,
-            english_ui: self.english_ui,
+            interface_language: self.interface_language.code().into(),
+            english_ui: self.interface_language == InterfaceLanguage::English,
             light_theme: self.light_theme,
             debug_overlay: self.debug_overlay,
             output_device: self.output_device.clone(),
@@ -4119,16 +4420,18 @@ impl YandexFast {
         #[cfg(target_os = "linux")]
         let action_tx = self.notification_action_tx.clone();
         #[cfg(target_os = "linux")]
-        let like_label = if self.english_ui {
-            "Like"
-        } else {
-            "Нравится"
+        let like_label = match self.interface_language {
+            InterfaceLanguage::English => "Like",
+            InterfaceLanguage::Kazakh => "Ұнады",
+            InterfaceLanguage::Uzbek => "Yoqtirish",
+            InterfaceLanguage::Russian => "Нравится",
         };
         #[cfg(target_os = "linux")]
-        let dislike_label = if self.english_ui {
-            "Dislike"
-        } else {
-            "Не нравится"
+        let dislike_label = match self.interface_language {
+            InterfaceLanguage::English => "Dislike",
+            InterfaceLanguage::Kazakh => "Ұнамады",
+            InterfaceLanguage::Uzbek => "Yoqtirmaslik",
+            InterfaceLanguage::Russian => "Не нравится",
         };
         let cover_icon = cached_cover_variant(&track.cover_url("100x100"));
         std::thread::spawn(move || {
@@ -7624,6 +7927,53 @@ impl YandexFast {
         self.play_current(cx);
     }
 
+    fn text_input_focused(&self, window: &Window, cx: &App) -> bool {
+        [
+            &self.token_input,
+            &self.search_input,
+            &self.command_input,
+            &self.playlist_input,
+            &self.playlist_rename_input,
+            &self.playlist_meta_input,
+            &self.playlist_cover_input,
+            &self.import_input,
+            &self.detail_filter_input,
+            &self.library_filter_input,
+        ]
+        .iter()
+        .any(|input| input.read(cx).focus_handle(cx).contains_focused(window, cx))
+    }
+
+    fn handle_root_key_down(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if event.is_held {
+            return;
+        }
+        let keystroke = &event.keystroke;
+        let modifiers = keystroke.modifiers;
+        let plain_space = keystroke.key == "space" && !modifiers.modified();
+        let mini_shortcut = keystroke.key.eq_ignore_ascii_case("m")
+            && modifiers.control
+            && modifiers.shift
+            && !modifiers.alt
+            && !modifiers.platform
+            && !modifiers.function;
+        if plain_space && !self.text_input_focused(window, cx) {
+            self.toggle_play(cx);
+            window.prevent_default();
+            cx.stop_propagation();
+            cx.notify();
+        } else if mini_shortcut {
+            self.toggle_mini_player(window, cx);
+            window.prevent_default();
+            cx.stop_propagation();
+        }
+    }
+
     fn toggle_play(&mut self, cx: &mut Context<Self>) {
         if self.current_track.is_none() {
             return;
@@ -8756,10 +9106,11 @@ impl YandexFast {
     }
 
     fn tr<'a>(&self, russian: &'a str, english: &'a str) -> &'a str {
-        if self.english_ui {
-            english
-        } else {
-            russian
+        match self.interface_language {
+            InterfaceLanguage::Russian => russian,
+            InterfaceLanguage::English => english,
+            InterfaceLanguage::Kazakh => kazakh_text(russian).unwrap_or(russian),
+            InterfaceLanguage::Uzbek => uzbek_text(russian).unwrap_or(russian),
         }
     }
 
@@ -8976,6 +9327,15 @@ impl YandexFast {
                     .unwrap_or_else(|| size(px(1180.), px(780.))),
             );
         }
+        // После resize/unmount прежнего input keyboard focus иногда остаётся
+        // на уже удалённом элементе; root focus делает shortcuts доступными
+        // сразу и в маленьком окне, и после возврата в основной интерфейс.
+        window.activate_window();
+        self.root_focus.focus(window, cx);
+        cx.on_next_frame(window, |this, window, cx| {
+            window.activate_window();
+            this.root_focus.focus(window, cx);
+        });
         cx.notify();
     }
 
@@ -10923,13 +11283,6 @@ impl YandexFast {
             .when(!show_playlists, |this| this.child(div().flex_1().min_h_0()))
             .when_some(self.account.clone(), |this, account| {
                 let subscription_summary = account_subscription_summary(&account);
-                let initial = account
-                    .display_name
-                    .chars()
-                    .next()
-                    .unwrap_or('Я')
-                    .to_uppercase()
-                    .collect::<String>();
                 this.child(
                     div()
                         .id("sidebar-account")
@@ -10949,22 +11302,15 @@ impl YandexFast {
                                 cx,
                             );
                         }))
-                        .child(
-                            div()
-                                .size_10()
-                                .rounded_full()
-                                .bg(color_panel2())
-                                .border_1()
-                                .border_color(if account.plus {
-                                    color_yellow().opacity(0.72)
-                                } else {
-                                    color_border()
-                                })
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .child(div().font_semibold().text_color(color_fg()).child(initial)),
-                        )
+                        .child(if account.plus {
+                            Icon::new(IconName::BadgeCheck)
+                                .size_5()
+                                .text_color(color_accent_text())
+                        } else {
+                            Icon::new(IconName::UserRound)
+                                .size_5()
+                                .text_color(color_muted())
+                        })
                         .when(!collapsed, |this| {
                             this.child(
                                 div()
@@ -13159,7 +13505,10 @@ impl YandexFast {
                     .text_color(color_fg())
                     .child(self.tr("Настроения и жанры", "Moods and genres")),
             )
-            .child(muted("Это серверные Rotor-станции Яндекса, а не локальный алгоритм клиента. Выбор станции сразу запускает её волну."));
+            .child(muted(self.tr(
+                "Серверные Rotor-станции Яндекса с живыми обложками. Выбор карточки сразу запускает её волну.",
+                "Server-side Yandex Rotor stations with live artwork. Choosing a card starts its wave immediately.",
+            )));
         if self.stations_loading {
             return content.child(skeleton_page("Загружаю серверные станции…", false));
         }
@@ -13238,63 +13587,175 @@ impl YandexFast {
                             .flex_wrap()
                             .children(stations.into_iter().map(|station| {
                                 let seed = station.seed.clone();
+                                let accent = gpui_kit::Hsla {
+                                    h: seed_hue(&station.seed),
+                                    s: 0.76,
+                                    l: 0.55,
+                                    a: 1.0,
+                                };
+                                let deep = gpui_kit::Hsla {
+                                    h: accent.h,
+                                    s: 0.68,
+                                    l: if light_theme() { 0.24 } else { 0.12 },
+                                    a: 1.0,
+                                };
+                                let kind_label = self.tr(
+                                    match station.kind.as_str() {
+                                        "mood" => "Настроение",
+                                        "genre" => "Жанр",
+                                        "activity" => "Активность",
+                                        _ => "Станция",
+                                    },
+                                    match station.kind.as_str() {
+                                        "mood" => "Mood",
+                                        "genre" => "Genre",
+                                        "activity" => "Activity",
+                                        _ => "Station",
+                                    },
+                                );
+                                let fallback_description = match station.kind.as_str() {
+                                    "mood" => "Волна по настроению",
+                                    "genre" => "Жанровая волна",
+                                    "activity" => "Волна для активности",
+                                    _ => "Персональная станция",
+                                };
+                                let description = if station.description.is_empty()
+                                    || station.description == "Моя волна"
+                                {
+                                    fallback_description.to_string()
+                                } else {
+                                    station.description.clone()
+                                };
                                 div()
                                     .id(format!("station-{}", station.seed.replace(':', "-")))
-                                    .h_flex()
+                                    .relative()
                                     .w(px(station_width))
-                                    .items_center()
-                                    .gap_3()
-                                    .p_3()
+                                    .h(px(154.))
                                     .rounded_2xl()
-                                    .bg(color_panel().opacity(0.84))
+                                    .overflow_hidden()
+                                    .bg(linear_gradient(
+                                        125.,
+                                        linear_color_stop(deep.opacity(0.96), 0.),
+                                        linear_color_stop(SCRIM_BLACK.opacity(0.94), 1.),
+                                    ))
                                     .border_1()
-                                    .border_color(color_border())
+                                    .border_color(accent.opacity(0.24))
                                     .cursor_pointer()
-                                    .child(cover(station.image_url.clone(), 58.0, false))
+                                    .hover(|this| this.border_color(accent.opacity(0.58)))
+                                    .when(!station.image_url.is_empty(), |this| {
+                                        let image = if let Some(path) =
+                                            cached_cover_variant(&station.image_url)
+                                        {
+                                            img(path)
+                                        } else {
+                                            img(station.image_url.clone())
+                                        };
+                                        this.child(
+                                            image
+                                                .absolute()
+                                                .inset_0()
+                                                .size_full()
+                                                .object_fit(ObjectFit::Cover)
+                                                .opacity(0.54),
+                                        )
+                                    })
+                                    .child(div().absolute().inset_0().bg(linear_gradient(
+                                        108.,
+                                        linear_color_stop(SCRIM_BLACK.opacity(0.08), 0.),
+                                        linear_color_stop(SCRIM_BLACK.opacity(0.78), 0.72),
+                                    )))
+                                    .child(
+                                        div()
+                                            .absolute()
+                                            .left_0()
+                                            .top_0()
+                                            .bottom_0()
+                                            .w(px(4.))
+                                            .bg(accent.opacity(0.88)),
+                                    )
                                     .child(
                                         div()
                                             .v_flex()
-                                            .flex_1()
-                                            .min_w_0()
+                                            .size_full()
+                                            .justify_between()
+                                            .p_4()
                                             .child(
                                                 div()
-                                                    .text_sm()
-                                                    .line_height(px(18.))
-                                                    .whitespace_normal()
-                                                    .line_clamp(2)
-                                                    .font_semibold()
-                                                    .text_color(color_fg())
-                                                    .child(station.name.clone()),
+                                                    .h_flex()
+                                                    .items_center()
+                                                    .justify_between()
+                                                    .child(
+                                                        div()
+                                                            .px_2()
+                                                            .py_1()
+                                                            .rounded_full()
+                                                            .bg(ON_VIVID.opacity(0.14))
+                                                            .text_size(px(10.))
+                                                            .font_bold()
+                                                            .text_color(ON_VIVID.opacity(0.9))
+                                                            .child(kind_label),
+                                                    )
+                                                    .child(
+                                                        Icon::new(match station.kind.as_str() {
+                                                            "mood" => IconName::Sparkles,
+                                                            "genre" => IconName::Music,
+                                                            "activity" => IconName::Activity,
+                                                            _ => IconName::Radio,
+                                                        })
+                                                        .small()
+                                                        .text_color(ON_VIVID.opacity(0.72)),
+                                                    ),
                                             )
                                             .child(
                                                 div()
-                                                    .truncate()
-                                                    .text_xs()
-                                                    .text_color(color_muted())
+                                                    .h_flex()
+                                                    .items_end()
+                                                    .justify_between()
+                                                    .gap_3()
                                                     .child(
-                                                        if station.description.is_empty()
-                                                            || station.description == "Моя волна"
-                                                        {
-                                                            match station.kind.as_str() {
-                                                                "mood" => {
-                                                                    "Волна по настроению".into()
-                                                                }
-                                                                "genre" => "Жанровая волна".into(),
-                                                                "activity" => {
-                                                                    "Волна для активности".into()
-                                                                }
-                                                                _ => "Персональная станция".into(),
-                                                            }
-                                                        } else {
-                                                            station.description.clone()
-                                                        },
+                                                        div()
+                                                            .v_flex()
+                                                            .flex_1()
+                                                            .min_w_0()
+                                                            .gap_1()
+                                                            .child(
+                                                                div()
+                                                                    .text_lg()
+                                                                    .line_height(px(22.))
+                                                                    .whitespace_normal()
+                                                                    .line_clamp(2)
+                                                                    .font_bold()
+                                                                    .text_color(ON_VIVID)
+                                                                    .child(station.name.clone()),
+                                                            )
+                                                            .child(
+                                                                div()
+                                                                    .truncate()
+                                                                    .text_xs()
+                                                                    .text_color(
+                                                                        ON_VIVID.opacity(0.72),
+                                                                    )
+                                                                    .child(description),
+                                                            ),
+                                                    )
+                                                    .child(
+                                                        div()
+                                                            .flex_shrink_0()
+                                                            .size_10()
+                                                            .rounded_full()
+                                                            .bg(ON_VIVID.opacity(0.16))
+                                                            .border_1()
+                                                            .border_color(ON_VIVID.opacity(0.18))
+                                                            .flex()
+                                                            .items_center()
+                                                            .justify_center()
+                                                            .child(
+                                                                Icon::new(IconName::Play)
+                                                                    .small()
+                                                                    .text_color(ON_VIVID),
+                                                            ),
                                                     ),
                                             ),
-                                    )
-                                    .child(
-                                        Icon::new(IconName::Play)
-                                            .small()
-                                            .text_color(color_accent_text()),
                                     )
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.page = Page::Wave;
@@ -13624,6 +14085,7 @@ impl YandexFast {
         } else {
             76.0
         };
+        let wave_quality_label = playback_quality_badge(&self.stream_quality_label);
         let metadata_text = div()
             .v_flex()
             .min_w_0()
@@ -13652,12 +14114,51 @@ impl YandexFast {
             )
             .child(
                 div()
+                    .h_flex()
                     .w_full()
-                    .when(!split_layout, |this| this.text_center())
-                    .truncate()
-                    .text_size(px(if compact_width { 14.5 } else { 16.5 }))
-                    .text_color(ON_VIVID.opacity(0.62))
-                    .child(track.artist_line()),
+                    .min_w_0()
+                    .items_center()
+                    .gap_2()
+                    .when(!split_layout, |this| this.justify_center())
+                    .child(
+                        div()
+                            .min_w_0()
+                            .max_w(px((content_width_limit - 62.0).max(160.0)))
+                            .when(!split_layout, |this| this.text_center())
+                            .truncate()
+                            .text_size(px(if compact_width { 14.5 } else { 16.5 }))
+                            .text_color(ON_VIVID.opacity(0.62))
+                            .child(track.artist_line()),
+                    )
+                    .when_some(wave_quality_label, |this, (label, lossless)| {
+                        this.child(
+                            div()
+                                .flex_shrink_0()
+                                .px_1()
+                                .h(px(15.))
+                                .rounded(px(4.))
+                                .bg(if lossless {
+                                    color_yellow()
+                                } else {
+                                    ON_VIVID.opacity(0.11)
+                                })
+                                .border_1()
+                                .border_color(if lossless {
+                                    color_yellow()
+                                } else {
+                                    ON_VIVID.opacity(0.16)
+                                })
+                                .text_size(px(8.))
+                                .line_height(px(13.))
+                                .font_bold()
+                                .text_color(if lossless {
+                                    ON_YELLOW
+                                } else {
+                                    ON_VIVID.opacity(0.7)
+                                })
+                                .child(label),
+                        )
+                    }),
             );
         let metadata = div()
             .h_flex()
@@ -15535,23 +16036,26 @@ impl YandexFast {
                     .child(div().font_semibold().child(self.tr("Язык интерфейса", "Interface language")))
                     .child(muted(self.tr("Основная навигация, команды и onboarding переведены; часть серверных сообщений остаётся на русском.", "Main navigation, commands and onboarding are translated; some server-facing messages remain in Russian.")))
                     .child(
-                        div().h_flex().gap_2()
-                            .child({
-                                let button = Button::new("lang-ru").label("Русский").on_click(cx.listener(|this, _, _, cx| {
-                                    this.english_ui = false;
-                                    this.persist_settings();
-                                    cx.notify();
-                                }));
-                                if !self.english_ui { button.primary() } else { button.ghost() }
-                            })
-                            .child({
-                                let button = Button::new("lang-en").label("English").on_click(cx.listener(|this, _, _, cx| {
-                                    this.english_ui = true;
-                                    this.persist_settings();
-                                    cx.notify();
-                                }));
-                                if self.english_ui { button.primary() } else { button.ghost() }
+                        div().h_flex().gap_2().children(
+                            [
+                                (InterfaceLanguage::Russian, "lang-ru", "Русский"),
+                                (InterfaceLanguage::English, "lang-en", "English"),
+                                (InterfaceLanguage::Kazakh, "lang-kk", "Қазақша"),
+                                (InterfaceLanguage::Uzbek, "lang-uz", "O‘zbekcha"),
+                            ]
+                            .into_iter()
+                            .map(|(language, id, label)| {
+                                let active = self.interface_language == language;
+                                let button = Button::new(id).label(label).on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        this.interface_language = language;
+                                        this.persist_settings();
+                                        cx.notify();
+                                    },
+                                ));
+                                if active { button.primary() } else { button.ghost() }
                             }),
+                        ),
                     )
             )
             .child(
@@ -15561,21 +16065,21 @@ impl YandexFast {
                     .p_5()
                     .rounded_xl()
                     .bg(color_panel())
-                    .child(div().font_semibold().child("Порядок боковой панели"))
-                    .child(muted("Стрелки меняют порядок основных разделов; настройка сохраняется локально."))
+                    .child(div().font_semibold().child(self.tr("Порядок боковой панели", "Sidebar order")))
+                    .child(muted(self.tr("Стрелки меняют порядок основных разделов; настройка сохраняется локально.", "Arrows reorder the main sections; this setting is stored locally.")))
                     .child(
                         div()
                             .v_flex()
                             .gap_1()
                             .children(normalized_sidebar_order(&self.sidebar_order).into_iter().enumerate().map(|(index, key)| {
                                 let label: String = match key.as_str() {
-                                    "search" => "Поиск".into(),
-                                    "wave" => "Моя Волна".into(),
-                                    "stations" => "Станции".into(),
-                                    "home" => "Для вас".into(),
-                                    "library" => "Моя коллекция".into(),
-                                    "chart" => "Чарт".into(),
-                                    "settings" => "Настройки".into(),
+                                    "search" => self.tr("Поиск", "Search").into(),
+                                    "wave" => self.tr("Моя Волна", "My Wave").into(),
+                                    "stations" => self.tr("Станции", "Stations").into(),
+                                    "home" => self.tr("Для вас", "For You").into(),
+                                    "library" => self.tr("Моя коллекция", "Collection").into(),
+                                    "chart" => self.tr("Чарт", "Chart").into(),
+                                    "settings" => self.tr("Настройки", "Settings").into(),
                                     _ => key.clone(),
                                 };
                                 let key: &'static str = match key.as_str() {
@@ -16072,7 +16576,7 @@ impl YandexFast {
                 let nav_modifier = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
                 div().v_flex().gap_2().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child("Горячие клавиши"))
-                    .child(muted("Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±15 секунд"))
+                    .child(muted("Space/Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±15 секунд"))
                     .child(muted("Ctrl+↑/↓ — громкость · Ctrl+M — без звука · Ctrl+Shift+S/R — перемешать/повтор"))
                     .child(muted(format!("{nav_modifier}+1…6 — разделы · {nav_modifier}+F — поиск · {nav_modifier}+K — команды · {nav_modifier}+L — лайк · {nav_modifier}+T — радио")))
                     .child(muted("Ctrl+Q — очередь · Ctrl+B — закладка · Ctrl+Tab — фильтр поиска · Ctrl+[ / ] — скорость · Enter/Ctrl+Enter/Shift+Enter — трек из списка"))
@@ -16178,14 +16682,7 @@ impl YandexFast {
         };
         let player_gap = if tiny_player { 8.0 } else { 16.0 };
         let track = self.current_track.clone();
-        let player_quality_label = (!self.stream_quality_label.is_empty()).then(|| {
-            let label = self.stream_quality_label.to_lowercase();
-            if label.contains("lossless") || label.contains("flac") {
-                "Lossless"
-            } else {
-                "HQ"
-            }
-        });
+        let player_quality_label = playback_quality_badge(&self.stream_quality_label);
         let liked = track
             .as_ref()
             .is_some_and(|t| self.liked_ids.contains(&t.id));
@@ -16242,79 +16739,100 @@ impl YandexFast {
                         }),
                     )
                     .when_some(track.clone(), |this, track| {
-                        this.child(cover(track.cover_url("120x120"), cover_size, false))
-                            .child(
-                                div()
-                                    .v_flex()
-                                    .min_w_0()
-                                    .flex_1()
-                                    .child(
+                        this.child(
+                            div()
+                                .relative()
+                                .flex_shrink_0()
+                                .child(cover(track.cover_url("120x120"), cover_size, false))
+                                .when_some(player_quality_label, |this, (label, lossless)| {
+                                    this.child(
                                         div()
-                                            .truncate()
-                                            .font_medium()
-                                            .text_color(color_fg())
-                                            .child(track.title.clone()),
+                                            .absolute()
+                                            .right(px(-2.))
+                                            .bottom(px(-2.))
+                                            .px_1()
+                                            .h(px(14.))
+                                            .rounded(px(4.))
+                                            .bg(if lossless {
+                                                color_yellow()
+                                            } else {
+                                                color_panel().opacity(0.92)
+                                            })
+                                            .border_1()
+                                            .border_color(if lossless {
+                                                color_yellow()
+                                            } else {
+                                                color_border()
+                                            })
+                                            .text_size(px(8.))
+                                            .line_height(px(12.))
+                                            .font_bold()
+                                            .text_color(if lossless {
+                                                ON_YELLOW
+                                            } else {
+                                                color_muted()
+                                            })
+                                            .child(label),
                                     )
-                                    .child(
-                                        div()
-                                            .h_flex()
-                                            .min_w_0()
-                                            .gap_1()
-                                            .child(
-                                                div()
-                                                    .flex_1()
-                                                    .min_w_0()
-                                                    .truncate()
-                                                    .text_xs()
-                                                    .text_color(color_muted())
-                                                    .child(track.artist_line()),
-                                            )
-                                            .when_some(
-                                                track_content_label(&track.content_type)
-                                                    .filter(|_| !compact_player),
-                                                |this, label| {
-                                                    this.child(
-                                                        div()
-                                                            .flex_shrink_0()
-                                                            .text_xs()
-                                                            .px_1()
-                                                            .rounded(px(3.))
-                                                            .bg(color_yellow().opacity(0.16))
-                                                            .text_color(color_accent_text())
-                                                            .child(label),
-                                                    )
-                                                },
-                                            )
-                                            .when_some(
-                                                player_quality_label.filter(|_| !compact_player),
-                                                |this, label| {
-                                                    this.child(
-                                                        div()
-                                                            .flex_shrink_0()
-                                                            .text_xs()
-                                                            .px_1()
-                                                            .rounded(px(3.))
-                                                            .bg(color_fg().opacity(0.08))
-                                                            .text_color(color_muted())
-                                                            .child(label),
-                                                    )
-                                                },
-                                            ),
-                                    )
-                                    .when_some(
-                                        mini_lyric.filter(|_| !compact_player),
-                                        |this, lyric| {
-                                            this.child(
-                                                div()
-                                                    .truncate()
-                                                    .text_xs()
-                                                    .font_medium()
-                                                    .text_color(color_accent_text().opacity(0.9))
-                                                    .child(lyric),
-                                            )
-                                        },
-                                    ),
-                            )
+                                }),
+                        )
+                        .child(
+                            div()
+                                .v_flex()
+                                .min_w_0()
+                                .flex_1()
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .font_medium()
+                                        .text_color(color_fg())
+                                        .child(track.title.clone()),
+                                )
+                                .child(
+                                    div()
+                                        .h_flex()
+                                        .min_w_0()
+                                        .gap_1()
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .truncate()
+                                                .text_xs()
+                                                .text_color(color_muted())
+                                                .child(track.artist_line()),
+                                        )
+                                        .when_some(
+                                            track_content_label(&track.content_type)
+                                                .filter(|_| !compact_player),
+                                            |this, label| {
+                                                this.child(
+                                                    div()
+                                                        .flex_shrink_0()
+                                                        .text_xs()
+                                                        .px_1()
+                                                        .rounded(px(3.))
+                                                        .bg(color_yellow().opacity(0.16))
+                                                        .text_color(color_accent_text())
+                                                        .child(label),
+                                                )
+                                            },
+                                        ),
+                                )
+                                .when_some(
+                                    mini_lyric.filter(|_| !compact_player),
+                                    |this, lyric| {
+                                        this.child(
+                                            div()
+                                                .truncate()
+                                                .text_xs()
+                                                .font_medium()
+                                                .text_color(color_accent_text().opacity(0.9))
+                                                .child(lyric),
+                                        )
+                                    },
+                                ),
+                        )
                     })
                     .when(track.is_none(), |this| {
                         this.child(
@@ -16880,6 +17398,9 @@ impl Render for YandexFast {
                 .size_full()
                 .bg(color_black())
                 .text_color(color_fg())
+                .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                    this.handle_root_key_down(event, window, cx);
+                }))
                 .on_action(cx.listener(|this, _: &TogglePlayback, _, cx| {
                     this.toggle_play(cx);
                     cx.notify();
@@ -17019,6 +17540,9 @@ impl Render for YandexFast {
             }))
             .bg(app_background())
             .text_color(color_fg())
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                this.handle_root_key_down(event, window, cx);
+            }))
             .on_action(cx.listener(|this, _: &TogglePlayback, _, cx| {
                 this.toggle_play(cx);
                 cx.notify();
@@ -17596,7 +18120,6 @@ pub fn run() {
             KeyBinding::new("ctrl-up", VolumeUpAction, Some("YandexFast")),
             KeyBinding::new("ctrl-down", VolumeDownAction, Some("YandexFast")),
             KeyBinding::new("ctrl-m", MuteAction, Some("YandexFast")),
-            KeyBinding::new("ctrl-shift-m", MiniPlayerAction, Some("YandexFast")),
             KeyBinding::new("ctrl-shift-s", ToggleShuffleAction, Some("YandexFast")),
             KeyBinding::new("ctrl-shift-r", CycleRepeatAction, Some("YandexFast")),
             KeyBinding::new("ctrl-1", GoHomeAction, Some("YandexFast")),
@@ -17632,10 +18155,80 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        analyze_cover_palette, parse_csv_line, playlist_csv, rate_limited, seed_hue,
-        track_from_csv_cells, wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg,
-        wave_dark_chrome, AnimationQuality, Page, WaveAuraLayer,
+        account_subscription_summary, analyze_cover_palette, kazakh_text, parse_csv_line,
+        playback_quality_badge, playlist_csv, rate_limited, seed_hue, track_from_csv_cells,
+        uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg,
+        wave_dark_chrome, AnimationQuality, InterfaceLanguage, Page, WaveAuraLayer,
     };
+
+    #[test]
+    fn interface_language_resolves_new_and_legacy_settings() {
+        assert_eq!(
+            InterfaceLanguage::resolve("", false),
+            InterfaceLanguage::Russian
+        );
+        assert_eq!(
+            InterfaceLanguage::resolve("", true),
+            InterfaceLanguage::English
+        );
+        assert_eq!(
+            InterfaceLanguage::resolve("kk", false),
+            InterfaceLanguage::Kazakh
+        );
+        assert_eq!(
+            InterfaceLanguage::resolve("uz", true),
+            InterfaceLanguage::Uzbek
+        );
+    }
+
+    #[test]
+    fn kazakh_and_uzbek_cover_core_navigation() {
+        for russian in [
+            "Поиск",
+            "Моя Волна",
+            "Станции",
+            "Для вас",
+            "Моя коллекция",
+            "Настройки",
+            "Плейлисты",
+        ] {
+            assert!(kazakh_text(russian).is_some(), "kazakh missing {russian}");
+            assert!(uzbek_text(russian).is_some(), "uzbek missing {russian}");
+        }
+        assert_eq!(kazakh_text("Настройки"), Some("Баптаулар"));
+        assert_eq!(uzbek_text("Настройки"), Some("Sozlamalar"));
+    }
+
+    #[test]
+    fn playback_quality_badge_distinguishes_lossless_and_hq() {
+        assert_eq!(playback_quality_badge(""), None);
+        assert_eq!(
+            playback_quality_badge("lossless · flac · 900 kbps"),
+            Some(("FLAC", true))
+        );
+        assert_eq!(
+            playback_quality_badge("hq · mp3 · 320 kbps"),
+            Some(("HQ", false))
+        );
+    }
+
+    #[test]
+    fn fallback_plus_subscription_hides_synthetic_expiry() {
+        let account = crate::api::Account {
+            plus: true,
+            subscription_product: "subscription".into(),
+            subscription_expires: "2026-12-29T00:00:00+00:00".into(),
+            subscription_is_fallback: true,
+            ..Default::default()
+        };
+        assert_eq!(account_subscription_summary(&account), "Plus");
+
+        let real = crate::api::Account {
+            subscription_is_fallback: false,
+            ..account
+        };
+        assert!(account_subscription_summary(&real).contains("до 2026-12-29"));
+    }
 
     #[test]
     fn wave_visual_envelope_is_rate_limited_in_both_directions() {

@@ -133,6 +133,8 @@ pub struct Account {
     #[serde(default)]
     pub subscription_vendor: String,
     #[serde(default)]
+    pub subscription_is_fallback: bool,
+    #[serde(default)]
     pub permissions: Vec<String>,
 }
 
@@ -693,6 +695,9 @@ impl YandexClient {
             .unwrap_or(Value::Null);
         let product = subscription.get("product").cloned().unwrap_or(Value::Null);
         let price = product.get("price").cloned().unwrap_or(Value::Null);
+        let subscription_is_fallback = get_string(&product, "productId") == "falllback_id"
+            || (get_u64(&subscription, "orderId") == 0
+                && get_string(&price, "currency") == "no-information");
         let price_label = match (
             price.get("amount").and_then(|x| {
                 x.as_f64()
@@ -717,6 +722,7 @@ impl YandexClient {
             subscription_expires: get_string(&subscription, "expires"),
             subscription_price: price_label,
             subscription_vendor: get_string(&subscription, "vendor"),
+            subscription_is_fallback,
             permissions,
         })
     }

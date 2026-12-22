@@ -7,7 +7,7 @@
 - Дата контрольных замеров: 21–22 декабря 2026; исторические строки измерены 17–20 декабря 2026.
 - ОС: Linux `x86_64`, X11, VM без `/dev/dri`; рендеринг идёт через программный `llvmpipe`.
 - CPU/RAM: 8 логических ядер, 32 ГиБ RAM.
-- Версия YandexFast: `0.9.1`, release build для контрольных smoke-замеров UI; исторические строки `0.4.x`–`0.9.0` оставлены для сравнения.
+- Версия YandexFast: `0.9.2`, release build для контрольных smoke-замеров UI; исторические строки `0.4.x`–`0.9.1` оставлены для сравнения.
 - Версия официального клиента: `5.131.0` (`ru.yandex.desktop.music`).
 - CPU указан в процентах одного логического ядра: `100%` означает один полностью занятый поток/ядро, а не всю систему. Для строк `0.4.4` используется instantaneous sampling по `/proc/<pid>/stat`; простой `ps %cpu` показывает cumulative average за всю жизнь процесса и после скролла/загрузки обманчиво завышен.
 - RSS — суммарный resident memory всего дерева процессов; интервал замера — 5–8 секунд после стабилизации экрана.
@@ -45,6 +45,8 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 | Сценарий | Процессы | RSS | CPU |
 | --- | ---: | ---: | ---: |
 | Официальный клиент `5.131.0`, окно входа, без аккаунта | 9 | ~880.8 МиБ | ~1.2–1.5% |
+| YandexFast `0.9.2` exact final local release, «Моя Волна» играет FLAC progressive stream, `Авто`→`Эконом` на software rendering, окно 1320×860 | 1 | ~398.8 МиБ | ~18.36% одного ядра |
+| YandexFast `0.9.2` exact final local release, «Моя Волна» на паузе после визуально подтверждённой паузы, `Авто`→`Эконом` на software rendering, окно 1320×860 | 1 | ~398.8 МиБ | ~2.39% одного ядра |
 | YandexFast `0.9.1` exact final local release, «Моя Волна» играет progressive stream, `Авто`→`Эконом` на software rendering после исправления плавности, окно 1320×860 | 1 | ~295.6 МиБ | ~14.18% одного ядра |
 | YandexFast `0.9.1` exact final local release, «Моя Волна» на паузе после стабилизации, `Авто`→`Эконом` на software rendering, окно 1320×860 | 1 | ~295.6 МиБ | ~1.16% одного ядра |
 | YandexFast `0.9.1` feature-identical pre-version local release, «Моя Волна» играет progressive stream, ручной живой `Баланс` на software rendering после исправления плавности, окно 1320×860 | 1 | ~321.6 МиБ | ~472.5% одного ядра |
@@ -131,6 +133,8 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 | YandexFast `0.8.0` local exact, «Моя Волна» играет progressive stream, `Авто` → `Эконом` на software rendering, окно 1280×800 | 1 | ~292.7 МиБ | ~11.3% одного ядра |
 | YandexFast `0.8.0` local exact, «Моя Волна» играет progressive stream с karaoke, ручной живой `Баланс` на software rendering, окно 1280×800 | 1 | ~297.4 МиБ | ~448.3% одного ядра |
 | YandexFast `0.8.0` local exact, «Моя Волна» на паузе после стабилизации, ручной `Баланс` на software rendering, окно 1280×800 | 1 | ~297.4 МиБ | ~1.0% одного ядра |
+
+Строки `0.9.2` получены на exact final local release binary `9e80e4fe5840ff1fb0b0db697cfbc57b1d14e49b6a9c4bcb58c43ed02f11a79a`, size `67,252,384` bytes, в живом authenticated config. Холодный запуск до mapped window в Xvfb занял `153 мс`; active FLAC Wave `Авто`→`Эконом` дал `398.8 МиБ` RSS / `18.36%` одного ядра, а paused Wave после визуально подтверждённой паузы — `398.8 МиБ` / `2.39%` по instantaneous `/proc/<pid>/stat`; stdout/stderr были `0` байт, audio cache `0`. Замер сделан на конкретном FLAC-треке с уже загруженными artwork/cache structures, поэтому его нельзя напрямую сравнивать по RSS с другим треком/сессией без контроля содержимого памяти.
 
 Строки `0.9.1` получены в живом authenticated config после исправления плавности Волны. Exact final local release binary `5a5f964655052d312a1e824c03e882a78a48b2d78079c9e8eac594c0616f8678` дал active `Авто`→`Эконом` `295.6 МиБ` / `14.18%` одного ядра и paused `295.6 МиБ` / `1.16%` по instantaneous `/proc/<pid>/stat`; stdout/stderr были `0` байт, audio cache `0`. Ручной Balanced `472.5%` / `329304 KiB` (~321.6 МиБ), paused `2.0%` измерен на feature-identical pre-version binary до version/changelog rebuild и остаётся pessimistic llvmpipe upper bound. Независимый lossless side-crop показал резкое снижение frame-to-frame strobe: максимальные diff чистых боковых регионов `4.07/3.24`, p95 `2.95/2.01`, maximum brightness step `0.0108/0.0082`; при этом brightness range `0.101/0.063` и mean 1s drift `0.028/0.021` сохраняют видимую музыкальную реактивность. Auto/Eco на llvmpipe остаются намеренно статичными, Minimal — sparse/reduced, поэтому их capture не сравним с Balanced напрямую.
 
