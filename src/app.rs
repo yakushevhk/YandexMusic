@@ -682,6 +682,8 @@ pub struct YandexFast {
     search_loading: bool,
     detail_loading: bool,
     wave_loading: bool,
+    wave_prefetch_start_pending: bool,
+    wave_autoplay_after_load: bool,
     home: Option<HomeData>,
     loved_releases: Vec<Album>,
     loved_releases_loading: bool,
@@ -767,6 +769,9 @@ pub struct YandexFast {
     debug_measured_at: Instant,
     output_device: Option<String>,
     output_devices: Vec<(String, bool)>,
+    cover_cache_mb: f64,
+    wave_cache_mb: f64,
+    cache_sizes_loading: bool,
     compact_sidebar: bool,
     compact_tracklist: bool,
     shortcut_hints: bool,
@@ -2519,14 +2524,17 @@ fn shape_envelope(values: Vec<f32>, attack: f32, release: f32) -> Vec<f32> {
 
 fn analyze_audio_envelope(data: AudioData) -> Option<AudioEnvelope> {
     let byte_len = data.byte_len();
-    let builder = rodio::Decoder::builder()
-        .with_data(data)
-        .with_seekable(true);
+    let builder = rodio::Decoder::builder().with_data(data);
     let builder = if let Some(byte_len) = byte_len {
         builder.with_byte_len(byte_len)
     } else {
         builder
     };
+    // Envelope analysis only reads the first seconds sequentially. Keep the
+    // probe non-seekable: otherwise MP3 duration discovery seeks to the end of
+    // a progressive network stream and needlessly triggers two Range restarts.
+    // `with_byte_len` intentionally re-enables seeking, so this must come last.
+    let builder = builder.with_seekable(false);
     let mut decoder = builder.build().ok()?;
     let channels = usize::from(decoder.channels().get());
     let sample_rate = decoder.sample_rate().get() as usize;
@@ -2836,6 +2844,8 @@ impl YandexFast {
             search_loading: false,
             detail_loading: false,
             wave_loading: false,
+            wave_prefetch_start_pending: false,
+            wave_autoplay_after_load: false,
             home: None,
             loved_releases: Vec::new(),
             loved_releases_loading: false,
@@ -2922,6 +2932,9 @@ impl YandexFast {
             debug_measured_at: Instant::now(),
             output_device: settings.output_device.clone(),
             output_devices: Vec::new(),
+            cover_cache_mb: 0.0,
+            wave_cache_mb: 0.0,
+            cache_sizes_loading: false,
             compact_sidebar: settings.compact_sidebar,
             compact_tracklist: settings.compact_tracklist,
             shortcut_hints: settings.shortcut_hints,
@@ -2961,6 +2974,7 @@ impl YandexFast {
             .crossfade(app.crossfade_enabled, app.crossfade_seconds);
         app.player.output_device(app.output_device.clone());
         app.start_clock(cx);
+        app.refresh_visual_cache_sizes(cx);
         if let Some(token) = load_token() {
             // token нужен синхронно уже до завершения account(): в первую секунду
             // deep link из argv/on_open_urls может запросить трек по API.
@@ -3297,6 +3311,45 @@ impl YandexFast {
         )
     }
 
+    fn refresh_output_devices(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let devices = cx
+                .background_spawn(async move { crate::player::output_devices() })
+                .await;
+            this.update(cx, |this, cx| {
+                this.output_devices = devices;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn refresh_visual_cache_sizes(&mut self, cx: &mut Context<Self>) {
+        if self.cache_sizes_loading {
+            return;
+        }
+        self.cache_sizes_loading = true;
+        cx.spawn(async move |this, cx| {
+            let sizes = cx
+                .background_spawn(async move {
+                    (
+                        directory_size_mb(&cache_dir().join("covers")),
+                        directory_size_mb(&cache_dir().join("wave")),
+                    )
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.cover_cache_mb = sizes.0;
+                this.wave_cache_mb = sizes.1;
+                this.cache_sizes_loading = false;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     fn clear_visual_cache(&mut self, cx: &mut Context<Self>) {
         for name in ["covers", "wave"] {
             let dir = cache_dir().join(name);
@@ -3357,9 +3410,22 @@ impl YandexFast {
                 _ => Vec::new(),
             });
         }
+        self.cover_cache_mb = 0.0;
+        self.wave_cache_mb = 0.0;
         self.prefetch_covers(urls, cx);
         self.show_notice("Visual cache очищен; обложки загрузятся заново".into());
         cx.notify();
+        cx.spawn(async move |this, cx| {
+            for delay in [18_u64, 24_u64] {
+                cx.background_spawn(async move {
+                    std::thread::sleep(Duration::from_secs(delay));
+                })
+                .await;
+                this.update(cx, |this, cx| this.refresh_visual_cache_sizes(cx))
+                    .ok();
+            }
+        })
+        .detach();
     }
 
     fn clear_local_activity(&mut self, cx: &mut Context<Self>) {
@@ -3773,6 +3839,16 @@ impl YandexFast {
                         this.load_home(cx);
                         this.load_library(cx);
                         this.load_liked_playlist_keys(cx);
+                        // Первая Wave batch — маленький JSON и нужна почти каждому
+                        // сеансу. Запрашиваем её сразу после входа без autoplay,
+                        // чтобы открытие/запуск Волны не начинался с холодного
+                        // rotor round-trip через десятки секунд просмотра других разделов.
+                        // Аудио первого трека на старте prefetch-им только в Eager:
+                        // это осознанно агрессивный режим, а Balanced не должен
+                        // заранее качать мегабайты без явного открытия Волны.
+                        this.wave_prefetch_start_pending =
+                            this.prefetch_mode == PrefetchMode::Eager;
+                        this.load_wave(false, cx);
                     }
                     Err(err) => {
                         this.show_error(format!("Не удалось войти: {err:#}"));
@@ -4964,11 +5040,6 @@ impl YandexFast {
     }
 
     fn go_back(&mut self, cx: &mut Context<Self>) {
-        eprintln!(
-            "NAVDBG back history={} forward={}",
-            self.nav_history.len(),
-            self.nav_forward.len()
-        );
         self.invalidate_detail_requests();
         self.detail_loading = false;
         if let Some(entry) = self.nav_history.pop() {
@@ -4980,20 +5051,9 @@ impl YandexFast {
             self.detail = entry.detail;
             cx.notify();
         }
-        eprintln!(
-            "NAVDBG after-back history={} forward={} page={:?}",
-            self.nav_history.len(),
-            self.nav_forward.len(),
-            self.page
-        );
     }
 
     fn go_forward(&mut self, cx: &mut Context<Self>) {
-        eprintln!(
-            "NAVDBG forward history={} forward={}",
-            self.nav_history.len(),
-            self.nav_forward.len()
-        );
         self.invalidate_detail_requests();
         self.detail_loading = false;
         if let Some(entry) = self.nav_forward.pop() {
@@ -5160,6 +5220,20 @@ impl YandexFast {
         self.load_wave_with_seed(None, autoplay, cx);
     }
 
+    fn start_wave(&mut self, cx: &mut Context<Self>) {
+        if self.wave_loading {
+            self.wave_autoplay_after_load = true;
+            cx.notify();
+            return;
+        }
+        if self.wave_tracks.is_empty() {
+            self.load_wave(true, cx);
+        } else {
+            let tracks = self.wave_tracks.clone();
+            self.play_tracks_with_mode(tracks, 0, true, cx);
+        }
+    }
+
     fn load_track_radio(&mut self, cx: &mut Context<Self>) {
         let Some(track) = self.current_track.clone() else {
             return;
@@ -5189,6 +5263,8 @@ impl YandexFast {
                 .await;
             this.update(cx, |this, cx| {
                 this.wave_loading = false;
+                let should_autoplay = autoplay || this.wave_autoplay_after_load;
+                this.wave_autoplay_after_load = false;
                 match result {
                     Ok(batch) => {
                         this.prefetch_covers(cover_urls_for_tracks(&batch.tracks), cx);
@@ -5204,7 +5280,11 @@ impl YandexFast {
                             .collect();
                         this.wave_radio_started = false;
                         this.wave_tracks = batch.tracks;
-                        if autoplay && !this.wave_tracks.is_empty() {
+                        if !should_autoplay && this.wave_prefetch_start_pending {
+                            this.prefetch_wave_start(cx);
+                        }
+                        this.wave_prefetch_start_pending = false;
+                        if should_autoplay && !this.wave_tracks.is_empty() {
                             let tracks = this.wave_tracks.clone();
                             this.play_tracks_with_mode(tracks, 0, true, cx);
                         }
@@ -5842,6 +5922,83 @@ impl YandexFast {
         .detach();
     }
 
+    fn prefetch_wave_start(&mut self, cx: &mut Context<Self>) {
+        if self.token.is_empty() || self.prefetch_mode == PrefetchMode::Off || self.queue_is_wave {
+            return;
+        }
+        let Some(track) = self
+            .wave_tracks
+            .iter()
+            .find(|track| track.available && track.duration_ms > 0)
+            .cloned()
+        else {
+            return;
+        };
+        if track.duration_ms > 15 * 60 * 1000 {
+            return;
+        }
+        let key = format!("{}:{}", track.id, self.lossless);
+        if self.audio_prefetch_cache.contains_key(&key)
+            || !self.audio_prefetch_keys.insert(key.clone())
+        {
+            return;
+        }
+        let token = self.token.clone();
+        let lossless = self.lossless;
+        let prefetch_mode = self.prefetch_mode;
+        let generation = self.generation;
+        let expected_track_id = track.id.clone();
+        cx.spawn(async move |this, cx| {
+            let prefetch_delay = match prefetch_mode {
+                PrefetchMode::Off => return,
+                PrefetchMode::Balanced => 500,
+                PrefetchMode::Eager => 150,
+            };
+            cx.background_executor()
+                .timer(Duration::from_millis(prefetch_delay))
+                .await;
+            let still_needed = this
+                .update(cx, |this, _| {
+                    let valid = this.generation == generation
+                        && this
+                            .wave_tracks
+                            .iter()
+                            .find(|track| track.available && track.duration_ms > 0)
+                            .is_some_and(|track| track.id == expected_track_id);
+                    if !valid {
+                        this.audio_prefetch_keys.remove(&key);
+                    }
+                    valid
+                })
+                .unwrap_or(false);
+            if !still_needed {
+                return;
+            }
+            let prepared = cx
+                .background_spawn(async move { prepare_audio(token, track, lossless, true) })
+                .await;
+            this.update(cx, |this, _| {
+                this.audio_prefetch_keys.remove(&key);
+                let still_valid = this.generation == generation
+                    && this
+                        .wave_tracks
+                        .iter()
+                        .find(|track| track.available && track.duration_ms > 0)
+                        .is_some_and(|track| track.id == expected_track_id);
+                if !still_valid {
+                    return;
+                }
+                if let Ok(prepared) = prepared {
+                    if this.audio_prefetch_cache.len() < 2 {
+                        this.audio_prefetch_cache.insert(key, prepared);
+                    }
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     fn prefetch_upcoming_audio(&mut self, cx: &mut Context<Self>) {
         if self.token.is_empty()
             || self.queue.len() < 2
@@ -6168,19 +6325,38 @@ impl YandexFast {
         self.invalidate_detail_requests();
         self.detail_loading = false;
         if page == Page::Settings && self.page != Page::Settings {
-            // cpal enumeration может быть заметно дорогой, поэтому она выполняется
-            // только при входе в настройки, а не на каждый position-tick render.
-            self.output_devices = crate::player::output_devices();
+            // cpal enumeration и recursive cache scan могут быть заметно дорогими,
+            // поэтому они запускаются только при входе в настройки и уходят в
+            // background, а не повторяются на каждый position-tick render.
+            self.refresh_output_devices(cx);
+            self.refresh_visual_cache_sizes(cx);
         }
         let should_load_stations = page == Page::Stations && self.stations.is_empty();
         let should_load_loved_releases =
             page == Page::Home && self.loved_releases.is_empty() && !self.loved_releases_loading;
+        let opened_wave = page == Page::Wave && self.page != Page::Wave;
         self.page = page;
         if should_load_stations {
             self.load_stations(cx);
         }
         if should_load_loved_releases {
             self.load_loved_releases(cx);
+        }
+        if opened_wave {
+            // Пользователь почти всегда открывает Волну ради запуска. Если batch
+            // уже пришла со стартовой фоновой загрузки, audio prefetch первого
+            // трека начинается сразу; если batch ещё в полёте, completion сама
+            // продолжит этот pending intent. В отличие от batch JSON, аудио не
+            // prefetch-им просто при входе в приложение в Balanced mode.
+            self.wave_prefetch_start_pending = true;
+            if self.wave_tracks.is_empty() {
+                if !self.wave_loading {
+                    self.load_wave(false, cx);
+                }
+            } else {
+                self.prefetch_wave_start(cx);
+                self.wave_prefetch_start_pending = false;
+            }
         }
         self.page_transition_epoch = self.page_transition_epoch.wrapping_add(1);
         self.nav_history.clear();
@@ -7541,7 +7717,13 @@ impl YandexFast {
         }
         .filter(|_| self.navigation_hints_visible());
         let collapsed = self.collapsed_sidebar();
-        let item = ListItem::new(id).py_2().rounded_xl();
+        let dense_sidebar = self.viewport_height < 620.0;
+        let item = ListItem::new(id).rounded_xl();
+        let item = if dense_sidebar {
+            item.py_1()
+        } else {
+            item.py_2()
+        };
         let item = if collapsed { item.px_1() } else { item.px_3() };
         item.bg(if active {
             color_fg().opacity(0.07)
@@ -8408,6 +8590,9 @@ impl YandexFast {
 
     fn sidebar_playlist_item(&self, playlist: Playlist, cx: &mut Context<Self>) -> ListItem {
         let context_playlist = playlist.clone();
+        let pinned = self
+            .pinned_playlists
+            .contains(&Self::playlist_key(&playlist));
         let compact = self.compact_sidebar;
         let item = ListItem::new(format!(
             "sidebar-playlist-{}-{}",
@@ -8415,7 +8600,7 @@ impl YandexFast {
         ))
         .px_2()
         .rounded_xl();
-        let item = if compact { item.py_1() } else { item.py_2() };
+        let item = item.py_1();
         item.accessibility_label(format!("Плейлист {}", playlist.title))
             .child(
                 div()
@@ -8427,34 +8612,21 @@ impl YandexFast {
                     })
                     .child(
                         div()
-                            .v_flex()
+                            .flex_1()
                             .min_w_0()
-                            .child(
-                                div()
-                                    .truncate()
-                                    .text_sm()
-                                    .font_medium()
-                                    .text_color(color_fg())
-                                    .child(playlist.title.clone()),
-                            )
-                            .when(!compact, |this| {
-                                this.child(div().text_xs().text_color(color_dim()).child({
-                                    let base = if playlist.owner.is_empty() {
-                                        "Плейлист".to_string()
-                                    } else {
-                                        playlist.owner.clone()
-                                    };
-                                    if self
-                                        .pinned_playlists
-                                        .contains(&Self::playlist_key(&playlist))
-                                    {
-                                        format!("закреплён · {base}")
-                                    } else {
-                                        base
-                                    }
-                                }))
-                            }),
-                    ),
+                            .truncate()
+                            .text_sm()
+                            .font_medium()
+                            .text_color(color_fg())
+                            .child(playlist.title.clone()),
+                    )
+                    .when(pinned, |this| {
+                        this.child(
+                            Icon::new(IconName::Bookmark)
+                                .small()
+                                .text_color(color_accent_text()),
+                        )
+                    }),
             )
             .on_mouse_down(
                 MouseButton::Right,
@@ -8492,9 +8664,14 @@ impl YandexFast {
 
         let collapsed = self.collapsed_sidebar();
         let sidebar_width = self.sidebar_width_for_viewport(self.viewport_width);
+        let show_playlists =
+            !collapsed && !playlist_rows.is_empty() && self.viewport_height >= 640.0;
         let sidebar = div().v_flex().w(px(sidebar_width)).h_full().flex_shrink_0();
+        let dense_sidebar = self.viewport_height < 620.0;
         let sidebar = if collapsed {
             sidebar.p_3().gap_4()
+        } else if dense_sidebar {
+            sidebar.p_3().gap_3()
         } else {
             sidebar.p_5().gap_6()
         };
@@ -8594,10 +8771,12 @@ impl YandexFast {
                     .collect();
                 div().v_flex().gap_1().children(nav_rows)
             })
-            .when(!collapsed && !playlist_rows.is_empty(), |this| {
+            .when(show_playlists, |this| {
                 this.child(
                     div()
                         .v_flex()
+                        .flex_1()
+                        .min_h_0()
                         .gap_1()
                         .child(
                             div()
@@ -8611,14 +8790,15 @@ impl YandexFast {
                         .child(
                             div()
                                 .v_flex()
+                                .flex_1()
+                                .min_h_0()
                                 .gap_1()
-                                .max_h(px(330.))
                                 .overflow_y_scrollbar()
                                 .children(playlist_rows),
                         ),
                 )
             })
-            .child(div().flex_1())
+            .when(!show_playlists, |this| this.child(div().flex_1().min_h_0()))
             .when_some(self.account.clone(), |this, account| {
                 let initial = account
                     .display_name
@@ -8631,6 +8811,7 @@ impl YandexFast {
                     div()
                         .id("sidebar-account")
                         .h_flex()
+                        .flex_shrink_0()
                         .items_center()
                         .when(collapsed, |this| this.justify_center())
                         .gap_3()
@@ -8665,6 +8846,7 @@ impl YandexFast {
                             this.child(
                                 div()
                                     .v_flex()
+                                    .flex_1()
                                     .min_w_0()
                                     .child(
                                         div()
@@ -8676,6 +8858,7 @@ impl YandexFast {
                                     )
                                     .child(if account.plus {
                                         div()
+                                            .self_start()
                                             .px_2()
                                             .py_1()
                                             .rounded_full()
@@ -8687,6 +8870,11 @@ impl YandexFast {
                                     } else {
                                         div().text_xs().text_color(color_dim()).child("Без Plus")
                                     }),
+                            )
+                            .child(
+                                Icon::new(IconName::ChevronUp)
+                                    .small()
+                                    .text_color(color_muted()),
                             )
                         }),
                 )
@@ -8747,10 +8935,13 @@ impl YandexFast {
             })
             .child(div().flex_1())
             .when_some(
-                self.account.clone().filter(|_| !self.collapsed_sidebar()),
+                self.account
+                    .clone()
+                    .filter(|_| !self.collapsed_sidebar() && self.viewport_width >= 1100.0),
                 |this, account| {
                     this.child(
                         div()
+                            .id("topbar-account")
                             .h_flex()
                             .gap_2()
                             .items_center()
@@ -8760,6 +8951,15 @@ impl YandexFast {
                             .bg(color_panel().opacity(0.82))
                             .border_1()
                             .border_color(color_border())
+                            .cursor_pointer()
+                            .hover(|this| this.bg(color_fg().opacity(0.075)))
+                            .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
+                                this.open_context_menu(
+                                    ContextMenuTarget::Account,
+                                    event.position(),
+                                    cx,
+                                );
+                            }))
                             .child(if account.plus {
                                 Icon::new(IconName::BadgeCheck)
                                     .small()
@@ -8771,10 +8971,17 @@ impl YandexFast {
                             })
                             .child(
                                 div()
+                                    .max_w(px(180.))
+                                    .truncate()
                                     .text_sm()
                                     .font_medium()
                                     .text_color(color_fg())
                                     .child(account.display_name),
+                            )
+                            .child(
+                                Icon::new(IconName::ChevronDown)
+                                    .small()
+                                    .text_color(color_muted()),
                             ),
                     )
                 },
@@ -10946,8 +11153,7 @@ impl YandexFast {
                         } else {
                             "Запустить Волну"
                         })
-                        .loading(self.wave_loading)
-                        .on_click(cx.listener(|this, _, _, cx| this.load_wave(true, cx))),
+                        .on_click(cx.listener(|this, _, _, cx| this.start_wave(cx))),
                 )
                 .when(!(very_short_layout && !split_layout), |this| {
                     this.child(mood_selector)
@@ -12392,6 +12598,15 @@ impl YandexFast {
                                     })),
                             ),
                     )
+                    .when(self.lyrics_loading, |this| {
+                        this.child(muted("Загружаю синхронный текст…"))
+                    })
+                    .when(!self.lyrics_loading && lyric_rows.is_empty(), |this| {
+                        this.child(muted("Для этого трека текст не найден"))
+                    })
+                    .when(!lyric_rows.is_empty(), |this| {
+                        this.child(div().v_flex().gap_1().children(lyric_rows))
+                    })
                     .when(self.similar_tracks_loading, |this| {
                         this.child(div().pt_3().child(muted("Ищу похожие треки…")))
                     })
@@ -12454,15 +12669,6 @@ impl YandexFast {
                                     },
                                 )),
                         )
-                    })
-                    .when(self.lyrics_loading, |this| {
-                        this.child(muted("Загружаю синхронный текст…"))
-                    })
-                    .when(!self.lyrics_loading && lyric_rows.is_empty(), |this| {
-                        this.child(muted("Для этого трека текст не найден"))
-                    })
-                    .when(!lyric_rows.is_empty(), |this| {
-                        this.child(div().v_flex().gap_1().children(lyric_rows))
                     }),
             )
     }
@@ -12654,6 +12860,14 @@ impl YandexFast {
             AnimationQuality::Eco => "экономные",
             AnimationQuality::Auto => "авто",
         };
+        let cache_sizes_label = if self.cache_sizes_loading {
+            "Обложки … · Волна … · аудио не сохраняется на диск".to_string()
+        } else {
+            format!(
+                "Обложки {:.1} МиБ · Волна {:.1} МиБ · аудио не сохраняется на диск",
+                self.cover_cache_mb, self.wave_cache_mb
+            )
+        };
         let dense_height = self.viewport_height < 620.0;
         div()
             .v_flex()
@@ -12821,7 +13035,7 @@ impl YandexFast {
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child(self.tr("Анимации", "Animations")))
-                    .child(muted(format!("Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Полные — до 60 fps, Эконом — без движения. Сейчас: {effective_animation}.")))
+                    .child(muted(format!("Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Полные — до 60 fps, Эконом — без движения. На паузе Волна всегда статична. Сейчас: {effective_animation}.")))
                     .child(
                         div().h_flex().gap_2().children(
                             [
@@ -12839,7 +13053,7 @@ impl YandexFast {
                             }),
                         )
                     )
-                    .child(muted("Характер Волны: Nebula — туманность, Aurora — широкие цветные потоки, Comet — компактные облака и больше частиц."))
+                    .child(muted("Характер фонов влияет на скорость vapor-ауры и форму запечённого фона Now Playing: Nebula — базовый, Aurora — медленнее и шире, Comet — быстрее и компактнее."))
                     .child(
                         div().h_flex().gap_2().children(
                             [
@@ -12935,7 +13149,7 @@ impl YandexFast {
                             .gap_2()
                             .flex_wrap()
                             .items_center()
-                            .child(div().text_sm().text_color(color_dim()).child(self.tr("Prefetch следующего трека", "Next-track prefetch")))
+                            .child(div().text_sm().text_color(color_dim()).child(self.tr("Prefetch аудио", "Audio prefetch")))
                             .children([
                                 (PrefetchMode::Off, "prefetch-off", self.tr("Выкл", "Off")),
                                 (PrefetchMode::Balanced, "prefetch-balanced", self.tr("Баланс", "Balanced")),
@@ -13016,11 +13230,7 @@ impl YandexFast {
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child(self.tr("Хранение и приватность", "Storage and privacy")))
-                    .child(muted(format!(
-                        "Обложки {:.1} МиБ · Волна {:.1} МиБ · аудио не сохраняется на диск",
-                        directory_size_mb(&cache_dir().join("covers")),
-                        directory_size_mb(&cache_dir().join("wave"))
-                    )))
+                    .child(muted(cache_sizes_label))
                     .child(
                         div().h_flex().gap_2().flex_wrap()
                             .child(Button::new("open-cache-folder").ghost().label("Открыть папку кеша").on_click(cx.listener(|_, _, _, _| {
@@ -13974,8 +14184,8 @@ impl Render for YandexFast {
                 self.debug_memory_mb
                     .map(|value| format!("{value:.0} MiB"))
                     .unwrap_or_else(|| "n/a".into()),
-                directory_size_mb(&cache_dir().join("covers")),
-                directory_size_mb(&cache_dir().join("wave")),
+                self.cover_cache_mb,
+                self.wave_cache_mb,
                 root_viewport_width.round() as u32,
                 root_viewport_height.round() as u32,
                 self.animation_quality,

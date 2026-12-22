@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 // ProgressiveAudio — это не offline-cache: сетевой поток складывается только в память
 // процесса и никогда не пишется на диск. Плеер начинает декодирование после первых
@@ -43,6 +43,7 @@ pub struct ProgressiveReader {
     position: u64,
     byte_len: Option<u64>,
     primary: bool,
+    can_restart: bool,
 }
 
 impl ProgressiveReader {
@@ -193,6 +194,7 @@ impl ProgressiveReader {
             position: 0,
             byte_len,
             primary: true,
+            can_restart: true,
         }
     }
 
@@ -202,6 +204,17 @@ impl ProgressiveReader {
             position: 0,
             byte_len: self.byte_len,
             primary: false,
+            can_restart: false,
+        }
+    }
+
+    fn secondary_with_restart(&self) -> Self {
+        Self {
+            state: Arc::clone(&self.state),
+            position: 0,
+            byte_len: self.byte_len,
+            primary: false,
+            can_restart: true,
         }
     }
 
@@ -214,7 +227,7 @@ impl ProgressiveReader {
             if len == 0 {
                 1.0
             } else {
-                (inner.bytes.len() as f32 / len as f32).clamp(0.0, 1.0)
+                ((inner.base + inner.bytes.len() as u64) as f32 / len as f32).clamp(0.0, 1.0)
             }
         })
     }
@@ -263,7 +276,7 @@ impl Read for ProgressiveReader {
             let far_after_buffer = self.position > end.saturating_add(256 * 1024);
             let restart_requested = before_buffer || far_after_buffer;
             if restart_requested {
-                if !self.primary {
+                if !self.can_restart {
                     return Ok(0);
                 }
                 self.request_restart(self.position);
@@ -351,6 +364,13 @@ impl AudioData {
         match self {
             Self::Memory(cursor) => Some(Self::Memory(cursor.clone())),
             Self::Progressive(reader) => Some(Self::Progressive(reader.secondary())),
+        }
+    }
+
+    pub fn try_clone_with_restart(&self) -> Option<Self> {
+        match self {
+            Self::Memory(cursor) => Some(Self::Memory(cursor.clone())),
+            Self::Progressive(reader) => Some(Self::Progressive(reader.secondary_with_restart())),
         }
     }
 
@@ -794,32 +814,45 @@ pub fn output_devices() -> Vec<(String, bool)> {
         .unwrap_or_default()
 }
 
-fn stream_error_callback(
-    events: Sender<PlayerEvent>,
-    stream_failed: Arc<AtomicBool>,
-) -> impl FnMut(rodio::cpal::Error) + Clone {
-    let last_reported_ms = Arc::new(std::sync::atomic::AtomicU64::new(0));
-    move |_err| {
-        stream_failed.store(true, Ordering::Relaxed);
-        let now_ms = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis() as u64;
-        let last = last_reported_ms.load(Ordering::Relaxed);
-        if now_ms.saturating_sub(last) < 15_000 {
-            return;
-        }
-        if last_reported_ms
-            .compare_exchange(last, now_ms, Ordering::Relaxed, Ordering::Relaxed)
-            .is_ok()
-        {
-            let _ = events.send(PlayerEvent::OutputFailed);
+fn stream_error_is_fatal(err: &rodio::cpal::Error) -> bool {
+    use rodio::cpal::ErrorKind;
+    match err.kind() {
+        ErrorKind::DeviceBusy
+        | ErrorKind::DeviceChanged
+        | ErrorKind::RealtimeDenied
+        | ErrorKind::Xrun => false,
+        ErrorKind::DeviceNotAvailable
+        | ErrorKind::HostUnavailable
+        | ErrorKind::InvalidInput
+        | ErrorKind::PermissionDenied
+        | ErrorKind::ResourceExhausted
+        | ErrorKind::StreamInvalidated
+        | ErrorKind::UnsupportedConfig
+        | ErrorKind::UnsupportedOperation
+        | ErrorKind::BackendError
+        | ErrorKind::Other => true,
+        // cpal marks ErrorKind non_exhaustive; an unknown future kind is safer
+        // to treat as fatal than to keep writing into a broken stream.
+        _ => true,
+    }
+}
+
+fn stream_error_callback(stream_failed: Arc<AtomicBool>) -> impl FnMut(rodio::cpal::Error) + Clone {
+    move |err| {
+        // PulseAudio/ALSA commonly report a transient startup underrun or a
+        // denied realtime-priority promotion on the first stream. Neither one
+        // invalidates playback, so rebuilding the sink and scaring the user is
+        // worse than simply continuing with slightly higher latency. Fatal
+        // errors only mark the stream here: player_thread first tries a silent
+        // bounded rebuild from the in-memory/progressive source, and surfaces
+        // OutputFailed only if that recovery also fails.
+        if stream_error_is_fatal(&err) {
+            stream_failed.store(true, Ordering::Relaxed);
         }
     }
 }
 
 fn open_music_sink(
-    events: Sender<PlayerEvent>,
     stream_failed: Arc<AtomicBool>,
     device_name: Option<&str>,
 ) -> Result<MixerDeviceSink, rodio::DeviceSinkError> {
@@ -843,14 +876,47 @@ fn open_music_sink(
     } else {
         DeviceSinkBuilder::from_default_device()
     };
-    builder
-        .map(|builder| builder.with_error_callback(stream_error_callback(events, stream_failed)))
+    let primary = builder
+        .map(|builder| builder.with_error_callback(stream_error_callback(stream_failed.clone())))
         .and_then(|builder| {
             builder
                 .with_buffer_size(rodio::cpal::BufferSize::Fixed(4096))
                 .open_sink_or_fallback()
-        })
-        .or_else(|_| DeviceSinkBuilder::open_default_sink())
+        });
+    match primary {
+        Ok(sink) => Ok(sink),
+        Err(original_err) => {
+            // `open_default_sink` would find another physical device, but drops
+            // our fatal-error callback. Repeat that fallback manually so output
+            // recovery also works when the first device disappears completely.
+            let callback = stream_error_callback(stream_failed);
+            let fallback = rodio::cpal::default_host()
+                .output_devices()
+                .ok()
+                .into_iter()
+                .flatten()
+                .filter(|device| {
+                    device
+                        .description()
+                        .map(|description| {
+                            description.driver().is_some_and(|driver| driver != "null")
+                        })
+                        .unwrap_or(false)
+                })
+                .find_map(|device| {
+                    DeviceSinkBuilder::from_device(device)
+                        .ok()
+                        .map(|builder| builder.with_error_callback(callback.clone()))
+                        .and_then(|builder| {
+                            builder
+                                .with_buffer_size(rodio::cpal::BufferSize::Fixed(4096))
+                                .open_sink_or_fallback()
+                                .ok()
+                        })
+                });
+            fallback.ok_or(original_err)
+        }
+    }
 }
 
 fn open_sink(
@@ -858,17 +924,74 @@ fn open_sink(
     device_name: Option<&str>,
 ) -> Option<(MixerDeviceSink, Arc<AtomicBool>)> {
     let stream_failed = Arc::new(AtomicBool::new(false));
-    match open_music_sink(events.clone(), stream_failed.clone(), device_name) {
-        Ok(mut sink) => {
-            sink.log_on_drop(false);
-            Some((sink, stream_failed))
-        }
-        Err(err) => {
-            let _ = events.send(PlayerEvent::OutputFailed);
-            let _ = err;
-            None
+    // PulseAudio/PipeWire occasionally reports the very first stream as busy or
+    // unavailable while its device connection is still being established. A
+    // short bounded retry is cheaper than forcing the user to press play twice;
+    // permanent failures still surface after less than half a second.
+    for attempt in 0..3 {
+        match open_music_sink(stream_failed.clone(), device_name) {
+            Ok(mut sink) => {
+                sink.log_on_drop(false);
+                return Some((sink, stream_failed));
+            }
+            Err(err) => {
+                if attempt < 2 {
+                    std::thread::sleep(Duration::from_millis(90 + attempt as u64 * 90));
+                    continue;
+                }
+                let _ = events.send(PlayerEvent::OutputFailed);
+                let _ = err;
+                return None;
+            }
         }
     }
+    None
+}
+
+#[derive(Clone, Copy)]
+struct DecoderPlaybackConfig {
+    volume: f32,
+    speed: f32,
+    fade: f32,
+    seekable: bool,
+}
+
+fn prepare_decoder_player(
+    sink: &MixerDeviceSink,
+    data: AudioData,
+    eq_shared: &Arc<EqShared>,
+    analysis: &Arc<LiveAudioAnalysis>,
+    config: DecoderPlaybackConfig,
+) -> Result<Player, String> {
+    let next_player = Player::connect_new(sink.mixer());
+    next_player.set_volume(config.volume * config.fade);
+    next_player.set_speed(config.speed);
+    let byte_len = data.byte_len();
+    let memory_backed = matches!(data, AudioData::Memory(_));
+    let builder = Decoder::builder().with_data(data);
+    let builder = if let Some(byte_len) = byte_len {
+        builder.with_byte_len(byte_len)
+    } else {
+        builder
+    };
+    // `with_byte_len` deliberately marks the source seekable so MP3 duration
+    // probing can inspect the stream tail. That costs two extra HTTP Range
+    // restarts before the first audible frame, so normal playback starts with a
+    // sequential non-seekable decoder; a later user seek rebuilds it lazily in
+    // seekable mode. Ordering matters because byte_len re-enables seeking.
+    // Memory-backed chapters/resume/audio prefetch can probe cheaply and often
+    // need an immediate resume seek, so only network progressive playback uses
+    // the fast non-seekable first decoder.
+    let builder = builder.with_seekable(config.seekable || memory_backed);
+    builder
+        .build()
+        .map(|source| {
+            next_player.append(
+                EqSource::new(source, Arc::clone(eq_shared)).with_analysis(Arc::clone(analysis)),
+            );
+            next_player
+        })
+        .map_err(|err| format!("Не удалось декодировать аудио: {err}"))
 }
 
 fn player_thread(
@@ -884,11 +1007,14 @@ fn player_thread(
     let mut crossfade_seconds = 0.7_f32;
     let mut generation = 0_u64;
     let mut was_empty = true;
+    let mut player_seekable = false;
     let mut volume = 0.82_f32;
     let mut speed = 1.0_f32;
     let eq_shared = Arc::new(EqShared::new());
     let mut output_device: Option<String> = None;
     let mut output_dirty = false;
+    let mut current_audio: Option<(AudioData, u64)> = None;
+    let mut output_recovery_attempts = 0_u8;
     let mut last_position_state: Option<(u64, bool, bool, u64)> = None;
     let mut pending_commands = std::collections::VecDeque::new();
 
@@ -897,11 +1023,72 @@ fn player_thread(
             .as_ref()
             .is_some_and(|(_, failed)| failed.load(Ordering::Relaxed))
         {
+            let failed_position = player
+                .as_ref()
+                .map(|player| player.get_pos().as_secs_f64())
+                .unwrap_or(0.0);
+            let failed_paused = player
+                .as_ref()
+                .map(|player| player.is_paused())
+                .unwrap_or(true);
+            let failed_empty = player.as_ref().map(|player| player.empty()).unwrap_or(true);
             player.take();
             for (old_player, _) in fading_out.drain(..) {
                 old_player.stop();
             }
             sink = None;
+
+            if !failed_empty {
+                let recovery = current_audio.as_ref().and_then(|(data, audio_generation)| {
+                    if *audio_generation == generation {
+                        data.try_clone_with_restart()
+                    } else {
+                        None
+                    }
+                });
+                if output_recovery_attempts >= 2 {
+                    let _ = events.send(PlayerEvent::OutputFailed);
+                } else if let Some(data) = recovery {
+                    output_recovery_attempts += 1;
+                    sink = open_sink(&events, output_device.as_deref());
+                    if let Some((recovered_sink, _)) = sink.as_ref() {
+                        let recovery_seekable =
+                            failed_position > 0.15 || matches!(data, AudioData::Memory(_));
+                        match prepare_decoder_player(
+                            recovered_sink,
+                            data,
+                            &eq_shared,
+                            &analysis,
+                            DecoderPlaybackConfig {
+                                volume,
+                                speed,
+                                fade: active_fade,
+                                seekable: recovery_seekable,
+                            },
+                        ) {
+                            Ok(recovered_player) => {
+                                if failed_position > 0.15 {
+                                    let _ = recovered_player
+                                        .try_seek(Duration::from_secs_f64(failed_position));
+                                }
+                                if failed_paused {
+                                    recovered_player.pause();
+                                } else {
+                                    recovered_player.play();
+                                }
+                                was_empty = false;
+                                player_seekable = recovery_seekable;
+                                player = Some(recovered_player);
+                            }
+                            Err(err) => {
+                                let _ = events.send(PlayerEvent::Error(err));
+                            }
+                        }
+                    }
+                } else {
+                    let _ = events.send(PlayerEvent::OutputFailed);
+                }
+            }
         }
 
         while let Some(cmd) = pending_commands.pop_front().or_else(|| rx.try_recv().ok()) {
@@ -911,6 +1098,7 @@ fn player_thread(
                     generation: gen,
                 } => {
                     generation = gen;
+                    output_recovery_attempts = 0;
                     if sink.is_none() || output_dirty {
                         sink = open_sink(&events, output_device.as_deref());
                         output_dirty = false;
@@ -919,7 +1107,19 @@ fn player_thread(
                         continue;
                     };
 
-                    let next_player = Player::connect_new(sink.mixer());
+                    let decode_data = match data.try_clone_with_restart() {
+                        Some(clone) => {
+                            // Keep the primary progressive reader outside the decoder. It
+                            // keeps the network worker alive, while decoder and any output
+                            // recovery use independent secondary cursors over the same RAM.
+                            current_audio = Some((data, gen));
+                            clone
+                        }
+                        None => {
+                            current_audio = None;
+                            data
+                        }
+                    };
                     let previous_player = player.take();
                     let has_overlap = crossfade_enabled && previous_player.is_some();
                     if let Some(previous) = previous_player {
@@ -929,31 +1129,30 @@ fn player_thread(
                         }
                     }
                     active_fade = if has_overlap { 0.18 } else { 1.0 };
-                    next_player.set_volume(volume * active_fade);
-                    next_player.set_speed(speed);
-                    let byte_len = data.byte_len();
-                    let builder = Decoder::builder().with_data(data).with_seekable(true);
-                    let builder = if let Some(byte_len) = byte_len {
-                        builder.with_byte_len(byte_len)
-                    } else {
-                        builder
-                    };
-                    match builder.build() {
-                        Ok(source) => {
-                            next_player.append(
-                                EqSource::new(source, Arc::clone(&eq_shared))
-                                    .with_analysis(Arc::clone(&analysis)),
-                            );
+                    let decoder_seekable = matches!(decode_data, AudioData::Memory(_));
+                    match prepare_decoder_player(
+                        sink,
+                        decode_data,
+                        &eq_shared,
+                        &analysis,
+                        DecoderPlaybackConfig {
+                            volume,
+                            speed,
+                            fade: active_fade,
+                            seekable: false,
+                        },
+                    ) {
+                        Ok(next_player) => {
                             next_player.play();
                             was_empty = false;
+                            player_seekable = decoder_seekable;
                             player = Some(next_player);
                         }
                         Err(err) => {
                             player = None;
-                            let _ = events.send(PlayerEvent::Error(format!(
-                                "Не удалось декодировать аудио: {}",
-                                err
-                            )));
+                            player_seekable = false;
+                            current_audio = None;
+                            let _ = events.send(PlayerEvent::Error(err));
                         }
                     }
                 }
@@ -968,20 +1167,99 @@ fn player_thread(
                     }
                 }
                 PlayerCommand::Stop => {
+                    current_audio = None;
+                    output_recovery_attempts = 0;
                     if let Some(player) = player.take() {
                         player.stop();
                     }
+                    player_seekable = false;
                     for (player, _) in fading_out.drain(..) {
                         player.stop();
                     }
                 }
                 PlayerCommand::Seek(pos) => {
-                    if let Some(player) = player.as_ref() {
-                        if let Err(err) = player.try_seek(Duration::from_secs_f64(pos.max(0.0))) {
-                            let _ = events.send(PlayerEvent::Error(format!(
-                                "Seek не поддержан потоком: {}",
-                                err
-                            )));
+                    let seek_position = Duration::from_secs_f64(pos.max(0.0));
+                    // Symphonia can physically seek a ReadSeekSource even when it was
+                    // reported as forward-only during probing; such a seek is unreliable
+                    // for MP3 and can end the stream. Track how the active decoder was
+                    // built instead of trusting try_seek to reject non-seekable mode.
+                    let direct_error = if player_seekable {
+                        player.as_ref().and_then(|player| {
+                            player
+                                .try_seek(seek_position)
+                                .err()
+                                .map(|err| err.to_string())
+                        })
+                    } else {
+                        player.as_ref().map(|_| "sequential decoder".to_string())
+                    };
+                    if let Some(original_error) = direct_error {
+                        // The first decoder is intentionally non-seekable for fast startup.
+                        // Rebuild it lazily only when the user actually seeks: the seekable
+                        // probe costs extra Range requests, but now it is off the critical
+                        // play path and the old player keeps sounding during the rebuild.
+                        let recovery =
+                            current_audio.as_ref().and_then(|(data, audio_generation)| {
+                                if *audio_generation == generation {
+                                    data.try_clone_with_restart()
+                                } else {
+                                    None
+                                }
+                            });
+                        let was_paused = player
+                            .as_ref()
+                            .map(|player| player.is_paused())
+                            .unwrap_or(true);
+                        let recovery_available = recovery.is_some();
+                        let mut rebuilt = false;
+                        if let (Some(data), Some((seek_sink, _))) = (recovery, sink.as_ref()) {
+                            match prepare_decoder_player(
+                                seek_sink,
+                                data,
+                                &eq_shared,
+                                &analysis,
+                                DecoderPlaybackConfig {
+                                    volume,
+                                    speed,
+                                    fade: active_fade,
+                                    seekable: true,
+                                },
+                            ) {
+                                Ok(seek_player) => match seek_player.try_seek(seek_position) {
+                                    Ok(()) => {
+                                        if was_paused {
+                                            seek_player.pause();
+                                        } else {
+                                            seek_player.play();
+                                        }
+                                        if let Some(old_player) = player.take() {
+                                            old_player.stop();
+                                        }
+                                        was_empty = false;
+                                        player_seekable = true;
+                                        player = Some(seek_player);
+                                        rebuilt = true;
+                                    }
+                                    Err(err) => {
+                                        let _ = events.send(PlayerEvent::Error(format!(
+                                            "Seek не поддержан потоком: {err}"
+                                        )));
+                                    }
+                                },
+                                Err(err) => {
+                                    let _ = events.send(PlayerEvent::Error(err));
+                                }
+                            }
+                        }
+                        if !rebuilt && player.is_some() {
+                            // Если decoder уже сообщил конкретную ошибку, а rebuild даже не
+                            // мог начаться (нет живого source/output), показываем исходную
+                            // понятную причину вместо молчаливого отказа.
+                            if !recovery_available || sink.is_none() {
+                                let _ = events.send(PlayerEvent::Error(format!(
+                                    "Seek не поддержан потоком: {original_error}"
+                                )));
+                            }
                         }
                     }
                 }
@@ -1008,6 +1286,7 @@ fn player_thread(
                     if output_device != device {
                         output_device = device;
                         output_dirty = true;
+                        output_recovery_attempts = 0;
                     }
                 }
                 PlayerCommand::Shutdown => return,
@@ -1091,6 +1370,24 @@ impl Drop for PlayerHandle {
 mod tests {
     use super::*;
     use std::sync::mpsc::{channel, Receiver};
+
+    #[test]
+    fn transient_stream_errors_do_not_invalidate_output() {
+        use rodio::cpal::{Error, ErrorKind};
+        assert!(!stream_error_is_fatal(&Error::new(ErrorKind::Xrun)));
+        assert!(!stream_error_is_fatal(&Error::new(
+            ErrorKind::RealtimeDenied
+        )));
+        assert!(!stream_error_is_fatal(&Error::new(
+            ErrorKind::DeviceChanged
+        )));
+        assert!(stream_error_is_fatal(&Error::new(
+            ErrorKind::DeviceNotAvailable
+        )));
+        assert!(stream_error_is_fatal(&Error::new(
+            ErrorKind::StreamInvalidated
+        )));
+    }
 
     struct ChunkedReader {
         rx: Receiver<Vec<u8>>,

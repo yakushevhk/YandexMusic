@@ -493,16 +493,27 @@ impl StringOrEmpty for String {
     }
 }
 
+fn shared_http_client() -> reqwest::blocking::Client {
+    static SHARED_HTTP: std::sync::OnceLock<reqwest::blocking::Client> = std::sync::OnceLock::new();
+    SHARED_HTTP
+        .get_or_init(|| {
+            reqwest::blocking::Client::builder()
+                .user_agent(DESKTOP_CLIENT)
+                .timeout(std::time::Duration::from_secs(30))
+                .build()
+                .unwrap_or_else(|_| reqwest::blocking::Client::new())
+        })
+        .clone()
+}
+
 impl YandexClient {
     pub fn new(token: impl Into<String>) -> Self {
-        let http = reqwest::blocking::Client::builder()
-            .user_agent(DESKTOP_CLIENT)
-            .timeout(std::time::Duration::from_secs(30))
-            .build()
-            .unwrap_or_else(|_| reqwest::blocking::Client::new());
         Self {
             token: token.into(),
-            http,
+            // reqwest Client is an Arc around a connection pool. Sharing it keeps
+            // API/CDN TLS connections warm across screens, stream-info lookups and
+            // progressive audio starts instead of paying a fresh handshake per track.
+            http: shared_http_client(),
         }
     }
 
@@ -1505,7 +1516,9 @@ impl YandexClient {
                         .map(|icon| get_string(icon, "imageUrl"))
                         .unwrap_or_default()
                 })
-                .replace("%%", "300x300");
+                // Station icons are rendered at 58 logical px; 120x120 keeps
+                // them sharp on 2x displays without decoding 300px images.
+                .replace("%%", "120x120");
             stations.push(StationInfo {
                 seed: format!("{kind}:{tag}"),
                 kind,
