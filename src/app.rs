@@ -705,7 +705,7 @@ impl InterfaceLanguage {
 fn kazakh_text(russian: &str) -> Option<&'static str> {
     Some(match russian {
         "Перейти: Для вас" => "Өту: Сіз үшін",
-        "Перейти: Моя Волна" => "Өту: Менің толқыным",
+        "Перейти: Моя волна" => "Өту: Менің толқыным",
         "Перейти: Моя коллекция" => "Өту: Менің коллекциям",
         "Перейти: Чарт" => "Өту: Чарт",
         "Перейти: Настройки" => "Өту: Баптаулар",
@@ -719,7 +719,7 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Сейчас играет" => "Қазір ойнауда",
         "Текст песни" => "Ән мәтіні",
         "Фокус-режим Волны" => "Толқын фокус режимі",
-        "Запустить Волну" => "Толқынды іске қосу",
+        "Запустить волну" => "Толқынды іске қосу",
         "Пауза / воспроизведение" => "Үзіліс / ойнату",
         "Следующий трек" => "Келесі трек",
         "Предыдущий трек" => "Алдыңғы трек",
@@ -732,14 +732,20 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Понятно" => "Түсінікті",
         "Команда не найдена" => "Команда табылмады",
         "Поиск" => "Іздеу",
-        "Моя Волна" => "Менің толқыным",
+        "Моя волна" => "Менің толқыным",
         "Станции" => "Станциялар",
         "Для вас" => "Сіз үшін",
         "Для вас и Тренды" => "Сіз үшін және трендтер",
+        "Действие" => "Әрекет",
+        "Трек" => "Трек",
+        "Альбом" => "Альбом",
+        "Артист" => "Әртіс",
+        "Коллекция" => "Топтама",
         "Моя коллекция" => "Менің коллекциям",
         "У вашей музыки есть цвет" => "Сіздің музыкаңыздың түсі бар",
         "Подгружаю остальные треки…" => "Қосымша тректер жүктелуде…",
         "Чарт" => "Чарт",
+        "Настроить" => "Баптау",
         "Настройки" => "Баптаулар",
         "Плейлист" => "Плейлист",
         "Плейлисты" => "Плейлисттер",
@@ -836,7 +842,7 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Выключить таймер сна" => "Ұйқы таймерін өшіру",
         "Выберите трек для mini player" => "Mini player үшін трек таңдаңыз",
         "Развернуть окно" => "Терезені қалпына келтіру",
-        "Быстрый старт: запустите Мою Волну, зажмите Cmd/Ctrl для подсказок, откройте Cmd/Ctrl+K для команд, а в книгах используйте ±15 секунд, скорость и закладки." => "Жылдам бастау: Менің толқынымды іске қосыңыз, кеңестер үшін Cmd/Ctrl басып тұрыңыз, командалар үшін Cmd/Ctrl+K ашыңыз, ал кітаптарда ±15 секунд, жылдамдық пен бетбелгілерді пайдаланыңыз.",
+        "Быстрый старт: запустите Мою волну, зажмите Cmd/Ctrl для подсказок, откройте Cmd/Ctrl+K для команд, а в книгах используйте ±15 секунд, скорость и закладки." => "Жылдам бастау: Менің толқынымды іске қосыңыз, кеңестер үшін Cmd/Ctrl басып тұрыңыз, командалар үшін Cmd/Ctrl+K ашыңыз, ал кітаптарда ±15 секунд, жылдамдық пен бетбелгілерді пайдаланыңыз.",
         "Волна показывает karaoke-строки, фон подстраивается под обложку, а в библиотеке есть локальная история и статистика. Скачивания треков нет — только стриминг." => "Толқын karaoke жолдарын көрсетеді, фон мұқабаға бейімделеді, ал кітапханада жергілікті тарих пен статистика бар. Тректерді жүктеу жоқ — тек стриминг.",
         "Часто слушаемое" => "Жиі тыңдалатын",
         "Ваши самые повторяемые треки" => "Ең жиі қайталанатын тректеріңіз",
@@ -1051,7 +1057,7 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
 fn uzbek_text(russian: &str) -> Option<&'static str> {
     Some(match russian {
         "Перейти: Для вас" => "O‘tish: Siz uchun",
-        "Перейти: Моя Волна" => "O‘tish: Mening to‘lqinim",
+        "Перейти: Моя волна" => "O‘tish: Mening to‘lqinim",
         "Перейти: Моя коллекция" => "O‘tish: Kolleksiyam",
         "Перейти: Чарт" => "O‘tish: Chart",
         "Перейти: Настройки" => "O‘tish: Sozlamalar",
@@ -1065,7 +1071,7 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Сейчас играет" => "Hozir ijroda",
         "Текст песни" => "Qoshiq matni",
         "Фокус-режим Волны" => "To‘lqin fokus rejimi",
-        "Запустить Волну" => "To‘lqinni ishga tushirish",
+        "Запустить волну" => "To‘lqinni ishga tushirish",
         "Пауза / воспроизведение" => "Pauza / ijro",
         "Следующий трек" => "Keyingi trek",
         "Предыдущий трек" => "Oldingi trek",
@@ -1078,14 +1084,20 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Понятно" => "Tushunarli",
         "Команда не найдена" => "Buyruq topilmadi",
         "Поиск" => "Qidiruv",
-        "Моя Волна" => "Mening to‘lqinim",
+        "Моя волна" => "Mening to‘lqinim",
         "Станции" => "Stansiyalar",
         "Для вас" => "Siz uchun",
         "Для вас и Тренды" => "Siz uchun va trendlar",
+        "Действие" => "Amal",
+        "Трек" => "Trek",
+        "Альбом" => "Albom",
+        "Артист" => "Artist",
+        "Коллекция" => "Terma",
         "Моя коллекция" => "Mening kolleksiyam",
         "У вашей музыки есть цвет" => "Musiqangizning rangi bor",
         "Подгружаю остальные треки…" => "Qo‘shimcha treklar yuklanmoqda…",
         "Чарт" => "Chart",
+        "Настроить" => "Sozlash",
         "Настройки" => "Sozlamalar",
         "Плейлист" => "Pleylist",
         "Плейлисты" => "Pleylistlar",
@@ -1182,7 +1194,7 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Выключить таймер сна" => "Uyku taymerini o‘chirish",
         "Выберите трек для mini player" => "Mini-pleyer uchun trek tanlang",
         "Развернуть окно" => "Oynani tiklash",
-        "Быстрый старт: запустите Мою Волну, зажмите Cmd/Ctrl для подсказок, откройте Cmd/Ctrl+K для команд, а в книгах используйте ±15 секунд, скорость и закладки." => "Tezkor boshlash: Mening to‘lqinimni ishga tushiring, ko‘rsatmalar uchun Cmd/Ctrl ni bosib turing, buyruqlar uchun Cmd/Ctrl+K ni oching, kitoblarda esa ±15 soniya, tezlik va xatcho‘plardan foydalaning.",
+        "Быстрый старт: запустите Мою волну, зажмите Cmd/Ctrl для подсказок, откройте Cmd/Ctrl+K для команд, а в книгах используйте ±15 секунд, скорость и закладки." => "Tezkor boshlash: Mening to‘lqinimni ishga tushiring, ko‘rsatmalar uchun Cmd/Ctrl ni bosib turing, buyruqlar uchun Cmd/Ctrl+K ni oching, kitoblarda esa ±15 soniya, tezlik va xatcho‘plardan foydalaning.",
         "Волна показывает karaoke-строки, фон подстраивается под обложку, а в библиотеке есть локальная история и статистика. Скачивания треков нет — только стриминг." => "To‘lqin karaoke qatorlarini ko‘rsatadi, fon muqovaga moslashadi, kutubxonada esa mahalliy tarix va statistika bor. Treklarni yuklab olish yo‘q — faqat striming.",
         "Часто слушаемое" => "Tez-tez tinglanadigan",
         "Ваши самые повторяемые треки" => "Eng ko‘p qayta tinglangan treklaringiz",
@@ -2537,13 +2549,9 @@ fn empty_state(title: &str, body: &str) -> Div {
         .gap_3()
         .p_5()
         .rounded_2xl()
-        .bg(linear_gradient(
-            135.,
-            linear_color_stop(color_yellow().opacity(0.055), 0.),
-            linear_color_stop(color_panel().opacity(0.66), 0.42),
-        ))
+        .bg(color_fg().opacity(0.035))
         .border_1()
-        .border_color(color_yellow().opacity(0.13))
+        .border_color(color_fg().opacity(0.04))
         .child(
             div()
                 .h_flex()
@@ -2553,7 +2561,7 @@ fn empty_state(title: &str, body: &str) -> Div {
                     div()
                         .size(px(9.))
                         .rounded_full()
-                        .bg(color_yellow().opacity(0.78)),
+                        .bg(color_fg().opacity(0.35)),
                 )
                 .child(
                     div()
@@ -2953,6 +2961,7 @@ fn seed_hue(seed: &str) -> f32 {
 #[derive(Clone, Copy)]
 enum WaveAuraLayer {
     Haze,
+    Core,
     Base,
     WispsA,
     WispsB,
@@ -2961,6 +2970,7 @@ enum WaveAuraLayer {
 fn wave_aura_svg(layer: WaveAuraLayer) -> &'static [u8] {
     match layer {
         WaveAuraLayer::Haze => include_bytes!("../assets/wave/vapor-haze.svg"),
+        WaveAuraLayer::Core => include_bytes!("../assets/wave/vapor-core.svg"),
         WaveAuraLayer::Base => include_bytes!("../assets/wave/vapor-base.svg"),
         WaveAuraLayer::WispsA => include_bytes!("../assets/wave/vapor-wisps-a.svg"),
         WaveAuraLayer::WispsB => include_bytes!("../assets/wave/vapor-wisps-b.svg"),
@@ -3086,7 +3096,7 @@ fn wave_aura_dynamics(
     } else {
         0.0
     };
-    let activity = if active { 1.0 } else { 0.42 };
+    let activity = if active { 1.0 } else { 0.56 };
 
     WaveAuraDynamics {
         bass,
@@ -3247,7 +3257,7 @@ fn wave_particles(
     };
     let saturation_boost = if active { energy * 0.08 } else { 0.0 };
     let yellow = gpui_kit::Hsla {
-        h: 0.135,
+        h: 0.035,
         s: 1.0,
         l: 0.56,
         a: 1.0,
@@ -3260,19 +3270,19 @@ fn wave_particles(
     });
     let accent = seed_accent.or(palette).unwrap_or(yellow);
     let primary = gpui_kit::Hsla {
-        h: (accent.h + spectral_tilt).rem_euclid(1.0),
+        h: (accent.h - 0.06 + spectral_tilt).rem_euclid(1.0),
         s: (accent.s + 0.08 + saturation_boost).clamp(0.72, 1.0),
         l: (accent.l + 0.05 + light_boost).clamp(0.5, 0.72),
         a: 1.0,
     };
     let secondary = gpui_kit::Hsla {
-        h: (accent.h + 0.075 + spectral_tilt * 1.45).rem_euclid(1.0),
+        h: (accent.h + 0.82 + spectral_tilt * 1.45).rem_euclid(1.0),
         s: (accent.s * 0.92 + saturation_boost * 0.7).clamp(0.55, 1.0),
         l: (accent.l + 0.1 + light_boost * 0.8).clamp(0.52, 0.75),
         a: 1.0,
     };
     let deep = gpui_kit::Hsla {
-        h: (accent.h + 0.94 - spectral_tilt * 0.65).rem_euclid(1.0),
+        h: (accent.h - 0.015 - spectral_tilt * 0.65).rem_euclid(1.0),
         s: (accent.s * 0.86 + saturation_boost * 0.45).clamp(0.5, 1.0),
         l: (accent.l * 0.86 + light_boost * 0.32).clamp(0.36, 0.6),
         a: 1.0,
@@ -3324,24 +3334,28 @@ fn wave_particles(
     let vapor_pose = |scale: f32, alpha: f32| pose(scale * display_scale, alpha);
 
     let haze_pose = vapor_pose(dynamics.haze_scale * 1.03, dynamics.haze_alpha);
+    let core_pose = vapor_pose(
+        dynamics.base_scale * 0.96,
+        (dynamics.base_alpha * 1.28 + 0.08).clamp(0.12, 0.72),
+    );
     let base_pose = vapor_pose(dynamics.base_scale, dynamics.base_alpha);
     let wisps_pose = vapor_pose(dynamics.wisps_scale, dynamics.wisps_alpha);
     let pulse_pose = vapor_pose(
         dynamics.wisps_scale * (0.972 + bass * 0.018),
-        dynamics.pulse_alpha * 0.3,
+        dynamics.pulse_alpha * 0.48,
     );
     let pulse_peak = vapor_pose(
         dynamics.wisps_scale * (1.018 + bass * 0.11 + mid * 0.045),
         (dynamics.pulse_alpha * 1.48 + energy * 0.08).clamp(0.0, 0.96),
     );
 
-    let haze_x = center_x - width * 0.08;
-    let base_x = center_x + width * 0.06;
-    let wisps_x = center_x + width * 0.13;
+    let haze_x = center_x + width * 0.12;
+    let base_x = center_x + width * 0.04;
+    let wisps_x = center_x - width * 0.1;
     let pulse_x = center_x + width * 0.02;
-    let haze_y = center_y + height * 0.03;
-    let base_y = center_y - height * 0.04;
-    let wisps_y = center_y + height * 0.03;
+    let haze_y = center_y - height * 0.08;
+    let base_y = center_y - height * 0.02;
+    let wisps_y = center_y + height * 0.08;
     let pulse_y = center_y;
 
     let mut root = div().absolute().inset_0().overflow_hidden().bg(SCRIM_BLACK);
@@ -3353,6 +3367,15 @@ fn wave_particles(
         raster_size,
         haze_pose,
         timed(wave_aura_spin(period(27_000), true, haze_pose, sprite_fps)),
+    ));
+    root = root.child(wave_aura_element(
+        WaveAuraLayer::Core,
+        secondary,
+        center_x + width * 0.01,
+        center_y,
+        raster_size,
+        core_pose,
+        timed(wave_aura_spin(period(38_000), true, core_pose, sprite_fps)),
     ));
     root = root.child(wave_aura_element(
         WaveAuraLayer::Base,
@@ -3394,7 +3417,7 @@ fn wave_particles(
             0.,
         ),
         linear_color_stop(
-            SCRIM_BLACK.opacity(if immersive_layout { 0.56 } else { 0.3 }),
+            SCRIM_BLACK.opacity(if immersive_layout { 0.44 } else { 0.3 }),
             1.,
         ),
     )))
@@ -5617,8 +5640,18 @@ impl YandexFast {
         cx.spawn(async move |this, cx| {
             let outcome = cx
                 .background_spawn(async move {
-                    let client = YandexClient::new(token.clone());
-                    client.account().map(|account| (token, account))
+                    let mut last_error = None;
+                    for attempt in 0..3 {
+                        if attempt > 0 {
+                            std::thread::sleep(Duration::from_millis(700 + attempt * 700));
+                        }
+                        let client = YandexClient::new(token.clone());
+                        match client.account() {
+                            Ok(account) => return Ok((token, account)),
+                            Err(err) => last_error = Some(err),
+                        }
+                    }
+                    Err(last_error.unwrap_or_else(|| anyhow::anyhow!("account request failed")))
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -7554,7 +7587,7 @@ impl YandexFast {
                         }
                     }
                     Err(err) => {
-                        this.show_error(format!("{}: {err:#}", this.tr("Моя Волна", "My Wave")))
+                        this.show_error(format!("{}: {err:#}", this.tr("Моя волна", "My Vibe")))
                     }
                 }
                 cx.notify();
@@ -8522,7 +8555,7 @@ impl YandexFast {
                         }
                     }
                     Err(err) => {
-                        this.show_error(format!("{}: {err:#}", this.tr("Моя Волна", "My Wave")))
+                        this.show_error(format!("{}: {err:#}", this.tr("Моя волна", "My Vibe")))
                     }
                 }
                 cx.notify();
@@ -9865,7 +9898,7 @@ impl YandexFast {
         let query = self.command_input.read(cx).value().trim().to_lowercase();
         let mut items = vec![
             CommandPaletteItem::action("home", self.tr("Перейти: Для вас", "Go: Home")),
-            CommandPaletteItem::action("wave", self.tr("Перейти: Моя Волна", "Go: My Wave")),
+            CommandPaletteItem::action("wave", self.tr("Перейти: Моя волна", "Go: My Vibe")),
             CommandPaletteItem::action(
                 "library",
                 self.tr("Перейти: Моя коллекция", "Go: My Collection"),
@@ -9910,7 +9943,7 @@ impl YandexFast {
                 "wavefocus",
                 self.tr("Фокус-режим Волны", "Wave focus mode"),
             ),
-            CommandPaletteItem::action("startwave", self.tr("Запустить Волну", "Start My Wave")),
+            CommandPaletteItem::action("startwave", self.tr("Запустить волну", "Start My Vibe")),
             CommandPaletteItem::action("discovery", self.tr("Discovery mix", "Discovery mix")),
             CommandPaletteItem::action("play", self.tr("Пауза / воспроизведение", "Pause / play")),
             CommandPaletteItem::action("next", self.tr("Следующий трек", "Next track")),
@@ -10481,10 +10514,10 @@ impl YandexFast {
                     .rounded_3xl()
                     .bg(color_panel().opacity(0.98))
                     .border_1()
-                    .border_color(color_yellow().opacity(0.28))
+                    .border_color(color_fg().opacity(0.08))
                     .shadow_lg()
                     .child(div().text_2xl().font_bold().text_color(color_fg()).child(self.tr("Добро пожаловать в YandexFast", "Welcome to YandexFast")))
-                    .child(muted(self.tr("Быстрый старт: запустите Мою Волну, зажмите Cmd/Ctrl для подсказок, откройте Cmd/Ctrl+K для команд, а в книгах используйте ±15 секунд, скорость и закладки.", "Quick start: launch My Wave, hold Cmd/Ctrl for hints, open Cmd/Ctrl+K for commands, and use ±15 seconds, speed and bookmarks in books.")))
+                    .child(muted(self.tr("Быстрый старт: запустите Мою волну, зажмите Cmd/Ctrl для подсказок, откройте Cmd/Ctrl+K для команд, а в книгах используйте ±15 секунд, скорость и закладки.", "Quick start: launch My Vibe, hold Cmd/Ctrl for hints, open Cmd/Ctrl+K for commands, and use ±15 seconds, speed and bookmarks in books.")))
                     .child(muted(self.tr("Волна показывает karaoke-строки, фон подстраивается под обложку, а в библиотеке есть локальная история и статистика. Скачивания треков нет — только стриминг.", "Wave shows karaoke lines, the background adapts to the cover, and the library contains local history and statistics. There is no track downloading — streaming only.")))
                     .child(
                         Button::new("onboarding-start")
@@ -10525,7 +10558,7 @@ impl YandexFast {
                     .rounded_3xl()
                     .bg(color_panel().opacity(0.985))
                     .border_1()
-                    .border_color(color_yellow().opacity(0.3))
+                    .border_color(color_fg().opacity(0.08))
                     .shadow_lg()
                     .child(
                         div()
@@ -10617,7 +10650,7 @@ impl YandexFast {
             .rounded_2xl()
             .bg(color_black())
             .border_1()
-            .border_color(color_yellow().opacity(0.24))
+            .border_color(color_fg().opacity(0.08))
             .shadow_lg()
             .child(Input::new(&self.command_input).rounded_xl())
             .when(!has_items, |this| {
@@ -10642,7 +10675,7 @@ impl YandexFast {
                     .py_2()
                     .rounded_xl()
                     .bg(if selected {
-                        color_yellow().opacity(0.18)
+                        color_fg().opacity(0.11)
                     } else {
                         color_fg().opacity(0.045)
                     })
@@ -10660,10 +10693,18 @@ impl YandexFast {
                             .px_2()
                             .py_1()
                             .rounded_full()
-                            .bg(color_yellow().opacity(if selected { 0.32 } else { 0.12 }))
+                            .bg(color_fg().opacity(if selected { 0.12 } else { 0.07 }))
                             .text_xs()
-                            .text_color(color_accent_text())
-                            .child(item.category),
+                            .text_color(color_muted())
+                            .child(match item.category {
+                                "Действие" => self.tr("Действие", "Action"),
+                                "Трек" => self.tr("Трек", "Track"),
+                                "Плейлист" => self.tr("Плейлист", "Playlist"),
+                                "Альбом" => self.tr("Альбом", "Album"),
+                                "Артист" => self.tr("Артист", "Artist"),
+                                "История" => self.tr("История", "History"),
+                                category => category,
+                            }),
                     )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
@@ -11031,7 +11072,7 @@ impl YandexFast {
         let item = ListItem::new(format!("track-{row_salt}-{}-{}", track.id, index))
             .w_full()
             .px_2()
-            .rounded_lg();
+            .rounded_md();
         let item = if compact_row {
             item.py_1()
         } else {
@@ -11176,8 +11217,8 @@ impl YandexFast {
                                                         .text_xs()
                                                         .px_1()
                                                         .rounded(px(3.))
-                                                        .bg(color_yellow().opacity(0.16))
-                                                        .text_color(color_accent_text())
+                                                        .bg(color_fg().opacity(0.08))
+                                                        .text_color(color_muted())
                                                         .child(label),
                                                 )
                                             },
@@ -11186,7 +11227,7 @@ impl YandexFast {
                                             this.child(
                                                 Icon::new(IconName::CircleCheck)
                                                     .small()
-                                                    .text_color(color_accent_text()),
+                                                    .text_color(color_fg()),
                                             )
                                         }),
                                 )
@@ -11444,7 +11485,7 @@ impl YandexFast {
                         .w_6()
                         .cursor_pointer()
                         .child(Icon::new(IconName::Heart).small().text_color(if liked {
-                            color_accent_text()
+                            color_fg()
                         } else {
                             color_dim().opacity(0.48)
                         }))
@@ -11701,10 +11742,12 @@ impl YandexFast {
         tracks: Vec<Track>,
         cx: &mut Context<Self>,
     ) -> Button {
+        let disabled = tracks.is_empty();
         Button::new(id)
             .primary()
             .icon(IconName::Play)
             .label(self.tr("Слушать", "Play"))
+            .disabled(disabled)
             .on_click(cx.listener(move |this, _, _, cx| {
                 let playable: Vec<Track> = tracks
                     .iter()
@@ -11832,6 +11875,49 @@ impl YandexFast {
             !collapsed && !playlist_rows.is_empty() && self.viewport_height >= 640.0;
         let sidebar = div().v_flex().w(px(sidebar_width)).h_full().flex_shrink_0();
         let dense_sidebar = self.viewport_height < 620.0;
+        let liked_cover_url = self
+            .library
+            .as_ref()
+            .and_then(|library| library.liked_tracks.first())
+            .map(|track| track.cover_url("100x100"))
+            .unwrap_or_default();
+        let liked_pin = div()
+            .id("sidebar-liked-pin")
+            .h_flex()
+            .items_center()
+            .when(collapsed, |this| this.justify_center())
+            .gap_3()
+            .p_1()
+            .rounded_lg()
+            .cursor_pointer()
+            .hover(|this| this.bg(color_fg().opacity(0.055)))
+            .child(cover(liked_cover_url, 32.0, false))
+            .when(!collapsed, |this| {
+                this.child(
+                    div()
+                        .v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .truncate()
+                                .text_sm()
+                                .font_medium()
+                                .text_color(color_fg())
+                                .child(self.tr("Мне нравится", "Liked")),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(color_muted())
+                                .child(self.tr("Плейлист", "Playlist")),
+                        ),
+                )
+            })
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.library_tab = LibraryTab::Tracks;
+                this.open_main_page(Page::Library, cx);
+            }));
         let sidebar = if collapsed {
             sidebar.p_3().gap_4()
         } else if dense_sidebar {
@@ -11894,7 +11980,7 @@ impl YandexFast {
                             ),
                             "wave" => (
                                 "nav-wave",
-                                self.tr("Моя Волна", "My Wave"),
+                                self.tr("Моя волна", "My Vibe"),
                                 IconName::AudioWaveform,
                                 Page::Wave,
                             ),
@@ -11912,7 +11998,7 @@ impl YandexFast {
                             ),
                             "library" => (
                                 "nav-library",
-                                self.tr("Моя коллекция", "Collection"),
+                                self.tr("Коллекция", "Collection"),
                                 IconName::Library,
                                 Page::Library,
                             ),
@@ -11935,6 +12021,7 @@ impl YandexFast {
                     .collect();
                 div().v_flex().gap_1().children(nav_rows)
             })
+            .child(liked_pin)
             .when(show_playlists, |this| {
                 this.child(
                     div()
@@ -12036,107 +12123,142 @@ impl YandexFast {
             })
     }
 
-    fn render_topbar(&mut self, cx: &mut Context<Self>) -> Div {
+    fn navigation_controls(&self, cx: &mut Context<Self>) -> Div {
         div()
             .h_flex()
-            .h(px(60.))
-            .w_full()
-            .flex_shrink_0()
-            .items_center()
-            .gap_4()
-            .px_5()
-            .rounded_t_2xl()
-            .bg(color_panel2())
-            .when(
-                !self.nav_history.is_empty() || !self.nav_forward.is_empty(),
-                |this| {
-                    this.child(
-                        div()
-                            .h_flex()
-                            .gap_1()
-                            .child(
-                                Button::new("navigation-back")
-                                    .ghost()
-                                    .icon(IconName::ChevronLeft)
-                                    .accessibility_label(self.tr("Назад", "Back"))
-                                    .disabled(self.nav_history.is_empty())
-                                    .on_click(cx.listener(|this, _, _, cx| this.go_back(cx))),
-                            )
-                            .child(
-                                Button::new("navigation-forward")
-                                    .ghost()
-                                    .icon(IconName::ChevronRight)
-                                    .accessibility_label(self.tr("Вперёд", "Forward"))
-                                    .disabled(self.nav_forward.is_empty())
-                                    .on_click(cx.listener(|this, _, _, cx| this.go_forward(cx))),
-                            ),
-                    )
-                },
+            .gap_1()
+            .child(
+                Button::new("navigation-back")
+                    .ghost()
+                    .icon(IconName::ChevronLeft)
+                    .accessibility_label(self.tr("Назад", "Back"))
+                    .disabled(self.nav_history.is_empty())
+                    .on_click(cx.listener(|this, _, _, cx| this.go_back(cx))),
             )
-            .when(self.page == Page::Search, |this| {
-                this.child(
-                    div()
-                        .w(px(590.))
-                        .max_w_full()
-                        .rounded_full()
-                        .bg(color_fg().opacity(0.08))
-                        .child(
-                            Input::new(&self.search_input)
-                                .prefix(Icon::new(IconName::Search).small())
-                                .cleanable(true),
-                        ),
-                )
+            .child(
+                Button::new("navigation-forward")
+                    .ghost()
+                    .icon(IconName::ChevronRight)
+                    .accessibility_label(self.tr("Вперёд", "Forward"))
+                    .disabled(self.nav_forward.is_empty())
+                    .on_click(cx.listener(|this, _, _, cx| this.go_forward(cx))),
+            )
+    }
+
+    fn render_home_quick_cards(&self, cx: &mut Context<Self>) -> Div {
+        let liked_count = self
+            .library
+            .as_ref()
+            .map(|library| library.liked_track_ids.len())
+            .unwrap_or(0);
+        let liked_cover = self
+            .library
+            .as_ref()
+            .and_then(|library| library.liked_tracks.first())
+            .map(|track| track.cover_url("400x400"))
+            .filter(|url| !url.is_empty())
+            .or_else(|| {
+                self.home.as_ref().and_then(|home| {
+                    home.personal_playlists
+                        .first()
+                        .map(|playlist| playlist.cover_url("400x400"))
+                })
             })
-            .child(div().flex_1())
-            .when_some(
-                self.account
-                    .clone()
-                    .filter(|_| !self.collapsed_sidebar() && self.viewport_width >= 1100.0),
-                |this, account| {
-                    this.child(
+            .unwrap_or_default();
+        let discovery_cover = self
+            .history
+            .first()
+            .map(|entry| entry.track.cover_url("400x400"))
+            .filter(|url| !url.is_empty())
+            .unwrap_or_else(|| liked_cover.clone());
+        div()
+            .h_flex()
+            .w_full()
+            .gap_4()
+            .flex_wrap()
+            .child(
+                div()
+                    .id("home-liked-card")
+                    .h_flex()
+                    .flex_1()
+                    .min_w(px(280.))
+                    .items_center()
+                    .gap_3()
+                    .p_3()
+                    .rounded_xl()
+                    .bg(color_fg().opacity(0.07))
+                    .cursor_pointer()
+                    .hover(|this| this.bg(color_fg().opacity(0.1)))
+                    .child(cover(liked_cover, 72.0, false))
+                    .child(
                         div()
-                            .id("topbar-account")
-                            .h_flex()
-                            .gap_2()
-                            .items_center()
-                            .rounded_full()
-                            .px_3()
-                            .py_2()
-                            .bg(color_fg().opacity(0.08))
-                            .cursor_pointer()
-                            .hover(|this| this.bg(color_fg().opacity(0.11)))
-                            .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
-                                this.open_context_menu(
-                                    ContextMenuTarget::Account,
-                                    event.position(),
-                                    cx,
-                                );
-                            }))
-                            .child(if account.plus {
-                                Icon::new(IconName::BadgeCheck)
-                                    .small()
-                                    .text_color(color_accent_text())
-                            } else {
-                                Icon::new(IconName::UserRound)
-                                    .small()
-                                    .text_color(color_muted())
-                            })
+                            .v_flex()
+                            .flex_1()
+                            .min_w_0()
                             .child(
                                 div()
-                                    .max_w(px(180.))
-                                    .truncate()
-                                    .text_sm()
-                                    .font_medium()
+                                    .font_semibold()
                                     .text_color(color_fg())
-                                    .child(account.display_name),
+                                    .child(self.tr("Мне нравится", "Liked")),
                             )
                             .child(
-                                Icon::new(IconName::ChevronDown)
-                                    .small()
-                                    .text_color(color_muted()),
+                                div()
+                                    .text_xs()
+                                    .text_color(color_muted())
+                                    .child(fmt_track_count(liked_count)),
                             ),
                     )
-                },
+                    .child(
+                        Icon::new(IconName::ChevronRight)
+                            .small()
+                            .text_color(color_dim()),
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.library_tab = LibraryTab::Tracks;
+                        this.open_main_page(Page::Library, cx);
+                    })),
+            )
+            .child(
+                div()
+                    .id("home-history-card")
+                    .h_flex()
+                    .flex_1()
+                    .min_w(px(280.))
+                    .items_center()
+                    .gap_3()
+                    .p_3()
+                    .rounded_xl()
+                    .bg(color_fg().opacity(0.07))
+                    .cursor_pointer()
+                    .hover(|this| this.bg(color_fg().opacity(0.1)))
+                    .child(cover(discovery_cover, 72.0, false))
+                    .child(
+                        div()
+                            .v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .font_semibold()
+                                    .text_color(color_fg())
+                                    .child(self.tr("История", "History")),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(color_muted())
+                                    .child(self.tr("недавнее прослушивание", "recent listening")),
+                            ),
+                    )
+                    .child(
+                        Icon::new(IconName::ChevronRight)
+                            .small()
+                            .text_color(color_dim()),
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.library_tab = LibraryTab::History;
+                        this.open_main_page(Page::Library, cx);
+                    })),
             )
     }
 
@@ -12149,12 +12271,19 @@ impl YandexFast {
             ((content_width - 20.0) / 2.0).min(360.0)
         };
         let home_padding = if dense_height { 16.0 } else { 24.0 };
-        let hero_height = (self.viewport_height * 0.56).max(500.0);
+        let hero_height =
+            (self.viewport_height - if dense_height { 176.0 } else { 184.0 }).max(420.0);
         let hero_width =
             (self.viewport_width - self.sidebar_width_for_viewport(self.viewport_width) - 24.0)
                 .max(260.0);
+        let quick_cards_height = if hero_width - home_padding * 2.0 < 592.0 {
+            208.0
+        } else {
+            96.0
+        };
+        let quick_tabs_bottom = quick_cards_height + 40.0;
         let hero_palette = Some(self.cover_palette.unwrap_or(gpui_kit::Hsla {
-            h: 0.0,
+            h: 0.035,
             s: 0.95,
             l: 0.55,
             a: 1.0,
@@ -12253,7 +12382,7 @@ impl YandexFast {
                                                     .line_height(px(36.))
                                                     .font_bold()
                                                     .text_color(ON_VIVID)
-                                                    .child(self.tr("Моя Волна", "My Wave")),
+                                                    .child(self.tr("Моя волна", "My Vibe")),
                                             )
                                             .on_click(
                                                 cx.listener(|this, _, _, cx| this.start_wave(cx)),
@@ -12268,8 +12397,9 @@ impl YandexFast {
                                             .px_4()
                                             .py_2()
                                             .rounded_full()
-                                            .bg(color_brand().opacity(0.34))
+                                            .bg(color_fg().opacity(0.13))
                                             .cursor_pointer()
+                                            .hover(|this| this.bg(color_fg().opacity(0.2)))
                                             .child(
                                                 Icon::new(IconName::Settings)
                                                     .small()
@@ -12280,7 +12410,7 @@ impl YandexFast {
                                                     .text_sm()
                                                     .font_medium()
                                                     .text_color(ON_VIVID)
-                                                    .child(self.tr("Настройки", "Settings")),
+                                                    .child(self.tr("Настроить", "Tune")),
                                             )
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.open_main_page(Page::Wave, cx)
@@ -12292,7 +12422,7 @@ impl YandexFast {
                         div()
                             .absolute()
                             .left(px(home_padding))
-                            .bottom(px(24.))
+                            .bottom(px(quick_tabs_bottom))
                             .h_flex()
                             .items_center()
                             .gap_4()
@@ -12308,6 +12438,7 @@ impl YandexFast {
                                     .rounded_full()
                                     .bg(color_fg().opacity(0.13))
                                     .cursor_pointer()
+                                    .hover(|this| this.bg(color_fg().opacity(0.18)))
                                     .child(cover(for_you_cover, 32.0, true))
                                     .child(
                                         div()
@@ -12341,8 +12472,9 @@ impl YandexFast {
                                     .pl_1()
                                     .pr_4()
                                     .rounded_full()
+                                    .bg(color_fg().opacity(0.09))
                                     .cursor_pointer()
-                                    .hover(|this| this.bg(color_fg().opacity(0.1)))
+                                    .hover(|this| this.bg(color_fg().opacity(0.14)))
                                     .child(cover(trend_cover, 32.0, true))
                                     .child(
                                         div()
@@ -12369,6 +12501,14 @@ impl YandexFast {
                                         this.open_main_page(Page::Chart, cx);
                                     })),
                             ),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(home_padding))
+                            .right(px(home_padding))
+                            .bottom(px(24.))
+                            .child(self.render_home_quick_cards(cx)),
                     ),
             );
 
@@ -12454,121 +12594,6 @@ impl YandexFast {
                     ),
             );
         }
-
-        let liked_count = self
-            .library
-            .as_ref()
-            .map(|library| library.liked_track_ids.len())
-            .unwrap_or(0);
-        let liked_cover = self
-            .library
-            .as_ref()
-            .and_then(|library| library.liked_tracks.first())
-            .map(|track| track.cover_url("400x400"))
-            .filter(|url| !url.is_empty())
-            .or_else(|| {
-                self.home.as_ref().and_then(|home| {
-                    home.personal_playlists
-                        .first()
-                        .map(|playlist| playlist.cover_url("400x400"))
-                })
-            })
-            .unwrap_or_default();
-        let discovery_cover = self
-            .history
-            .first()
-            .map(|entry| entry.track.cover_url("400x400"))
-            .filter(|url| !url.is_empty())
-            .unwrap_or_else(|| liked_cover.clone());
-        content =
-            content.child(
-                div()
-                    .h_flex()
-                    .w_full()
-                    .gap_4()
-                    .flex_wrap()
-                    .child(
-                        div()
-                            .id("home-liked-card")
-                            .h_flex()
-                            .flex_1()
-                            .min_w(px(280.))
-                            .items_center()
-                            .gap_3()
-                            .p_3()
-                            .rounded_xl()
-                            .bg(color_fg().opacity(0.07))
-                            .cursor_pointer()
-                            .hover(|this| this.bg(color_fg().opacity(0.1)))
-                            .child(cover(liked_cover, 72.0, false))
-                            .child(
-                                div()
-                                    .v_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .font_semibold()
-                                            .text_color(color_fg())
-                                            .child(self.tr("Мне нравится", "Liked")),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(color_muted())
-                                            .child(fmt_track_count(liked_count)),
-                                    ),
-                            )
-                            .child(
-                                Icon::new(IconName::ChevronRight)
-                                    .small()
-                                    .text_color(color_dim()),
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.library_tab = LibraryTab::Tracks;
-                                this.open_main_page(Page::Library, cx);
-                            })),
-                    )
-                    .child(
-                        div()
-                            .id("home-history-card")
-                            .h_flex()
-                            .flex_1()
-                            .min_w(px(280.))
-                            .items_center()
-                            .gap_3()
-                            .p_3()
-                            .rounded_xl()
-                            .bg(color_fg().opacity(0.07))
-                            .cursor_pointer()
-                            .hover(|this| this.bg(color_fg().opacity(0.1)))
-                            .child(cover(discovery_cover, 72.0, false))
-                            .child(
-                                div()
-                                    .v_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .font_semibold()
-                                            .text_color(color_fg())
-                                            .child(self.tr("История", "History")),
-                                    )
-                                    .child(div().text_xs().text_color(color_muted()).child(
-                                        self.tr("недавнее прослушивание", "recent listening"),
-                                    )),
-                            )
-                            .child(
-                                Icon::new(IconName::ChevronRight)
-                                    .small()
-                                    .text_color(color_dim()),
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.library_tab = LibraryTab::History;
-                                this.open_main_page(Page::Library, cx);
-                            })),
-                    ),
-            );
 
         let now_unix = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -12833,12 +12858,22 @@ impl YandexFast {
             .v_flex()
             .w_full()
             .when(dense_height, |this| this.gap_4().p_4())
-            .when(!dense_height, |this| this.gap_7().p_6());
+            .when(!dense_height, |this| this.gap_7().p_6())
+            .child(
+                div()
+                    .w_full()
+                    .rounded_full()
+                    .bg(color_fg().opacity(0.08))
+                    .child(
+                        Input::new(&self.search_input)
+                            .prefix(Icon::new(IconName::Search).small())
+                            .cleanable(true),
+                    ),
+            );
         if self.query.trim().is_empty() {
             let recent = self.recent_searches.clone();
             return content
-                .child(section_title(self.tr("Поиск", "Search")))
-                .child(muted("Введите запрос сверху или вставьте ссылку music.yandex.ru — поиск начнётся автоматически"))
+                .child(muted("Введите запрос или вставьте ссылку music.yandex.ru — поиск начнётся автоматически"))
                 .when(!recent.is_empty(), |this| {
                     this.child(section_title(self.tr("Недавние запросы", "Recent searches"))).child(
                         div().h_flex().gap_2().flex_wrap().children(recent.into_iter().map(|query| {
@@ -13185,7 +13220,25 @@ impl YandexFast {
             } else {
                 self.tr("Библиотека пока пуста", "The library is empty for now")
             };
-            return content.child(message);
+            return content
+                .child(
+                    div()
+                        .v_flex()
+                        .gap_1()
+                        .child(section_title(self.tr("Коллекция", "Collection")))
+                        .child(
+                            div().text_sm().text_color(color_muted()).child(
+                                self.tr("У вашей музыки есть цвет", "Your music has a color"),
+                            ),
+                        ),
+                )
+                .child(empty_state(
+                    message,
+                    self.tr(
+                        "Пока нет данных. Проверьте подключение.",
+                        "No data yet. Check your connection.",
+                    ),
+                ));
         };
 
         let tab_button = |id: &'static str,
@@ -13310,7 +13363,7 @@ impl YandexFast {
                         div()
                             .v_flex()
                             .gap_1()
-                            .child(section_title(self.tr("Моя коллекция", "Collection")))
+                            .child(section_title(self.tr("Коллекция", "Collection")))
                             .child(div().text_sm().text_color(color_muted()).child(
                                 self.tr("У вашей музыки есть цвет", "Your music has a color"),
                             )),
@@ -13325,7 +13378,7 @@ impl YandexFast {
                         div()
                             .v_flex()
                             .gap_1()
-                            .child(section_title(self.tr("Моя коллекция", "Collection")))
+                            .child(section_title(self.tr("Коллекция", "Collection")))
                             .child(div().text_sm().text_color(color_muted()).child(
                                 self.tr("У вашей музыки есть цвет", "Your music has a color"),
                             )),
@@ -14238,7 +14291,13 @@ impl YandexFast {
                         "No available tracks in the chart yet",
                     )
                 };
-                this.child(message)
+                this.child(empty_state(
+                    message,
+                    self.tr(
+                        "Пока нет данных. Проверьте подключение.",
+                        "No data yet. Check your connection.",
+                    ),
+                ))
             })
             .when(!chart.is_empty(), |this| {
                 this.child(self.track_list(&chart, cx))
@@ -14265,15 +14324,15 @@ impl YandexFast {
             .rounded_full()
             .cursor_pointer()
             .bg(if selected {
-                ON_VIVID.opacity(0.12)
+                color_fg().opacity(0.16)
             } else {
-                ON_VIVID.opacity(0.055)
+                color_fg().opacity(0.07)
             })
             .border_1()
             .border_color(if selected {
-                color_yellow().opacity(0.72)
+                color_fg().opacity(0.14)
             } else {
-                ON_VIVID.opacity(0.1)
+                color_fg().opacity(0.05)
             })
             .child(
                 div()
@@ -14290,11 +14349,7 @@ impl YandexFast {
                 div()
                     .text_xs()
                     .font_medium()
-                    .text_color(if selected {
-                        ON_VIVID
-                    } else {
-                        ON_VIVID.opacity(0.72)
-                    })
+                    .text_color(if selected { color_fg() } else { color_muted() })
                     .child(label),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -14621,7 +14676,7 @@ impl YandexFast {
             Some("mood:calm") => self.tr("Волна спокойствия", "Calm Vibe"),
             Some("mood:happy") => self.tr("Волна счастья", "Happy Vibe"),
             Some("genre:electronic") => self.tr("Электронная волна", "Electronic Vibe"),
-            _ => self.tr("Моя Волна", "My Vibe"),
+            _ => self.tr("Моя волна", "My Vibe"),
         };
         let mood_chips: Vec<AnyElement> = [
             (
@@ -14818,7 +14873,7 @@ impl YandexFast {
                         .label(if self.wave_loading {
                             self.tr("Подбираю…", "Selecting…")
                         } else {
-                            self.tr("Запустить Волну", "Start My Wave")
+                            self.tr("Запустить волну", "Start My Vibe")
                         })
                         .on_click(cx.listener(|this, _, _, cx| this.start_wave(cx))),
                 )
@@ -15377,6 +15432,15 @@ impl YandexFast {
     }
 
     fn render_detail(&mut self, cx: &mut Context<Self>) -> Div {
+        let body = self.render_detail_body(cx);
+        let mut content = div().v_flex().w_full();
+        if !self.nav_history.is_empty() || !self.nav_forward.is_empty() {
+            content = content.child(div().px_6().pt_4().child(self.navigation_controls(cx)));
+        }
+        content.child(body)
+    }
+
+    fn render_detail_body(&mut self, cx: &mut Context<Self>) -> Div {
         if self.detail_loading {
             return div().v_flex().p_6().child(skeleton_page(
                 self.tr("Загружаю содержимое…", "Loading content…"),
@@ -16459,14 +16523,10 @@ impl YandexFast {
                                         .px_2()
                                         .py_1()
                                         .rounded_full()
-                                        .bg(color_yellow().opacity(0.13))
+                                        .bg(color_fg().opacity(0.08))
                                         .text_xs()
                                         .font_semibold()
-                                        .text_color(if light_theme() {
-                                            color_fg().opacity(0.76)
-                                        } else {
-                                            color_accent_text()
-                                        })
+                                        .text_color(color_muted())
                                         .child(self.status.clone()),
                                 )
                                 .child(
@@ -16778,7 +16838,7 @@ impl YandexFast {
                                 .rounded_3xl()
                                 .bg(color_black().opacity(0.32))
                                 .border_1()
-                                .border_color(color_yellow().opacity(0.18))
+                                .border_color(color_fg().opacity(0.06))
                                 .children(window.before.last().cloned().map(|line| {
                                     div()
                                         .text_center()
@@ -16936,10 +16996,10 @@ impl YandexFast {
                             .children(normalized_sidebar_order(&self.sidebar_order).into_iter().enumerate().map(|(index, key)| {
                                 let label: String = match key.as_str() {
                                     "search" => self.tr("Поиск", "Search").into(),
-                                    "wave" => self.tr("Моя Волна", "My Wave").into(),
+                                    "wave" => self.tr("Моя волна", "My Vibe").into(),
                                     "stations" => self.tr("Станции", "Stations").into(),
                                     "home" => self.tr("Для вас и Тренды", "For you and Trends").into(),
-                                    "library" => self.tr("Моя коллекция", "Collection").into(),
+                                    "library" => self.tr("Коллекция", "Collection").into(),
                                     "chart" => self.tr("Чарт", "Chart").into(),
                                     "settings" => self.tr("Настройки", "Settings").into(),
                                     _ => key.clone(),
@@ -17701,8 +17761,8 @@ impl YandexFast {
                                                         .text_xs()
                                                         .px_1()
                                                         .rounded(px(3.))
-                                                        .bg(color_yellow().opacity(0.16))
-                                                        .text_color(color_accent_text())
+                                                        .bg(color_fg().opacity(0.08))
+                                                        .text_color(color_muted())
                                                         .child(label),
                                                 )
                                             },
@@ -17716,7 +17776,7 @@ impl YandexFast {
                                                 .truncate()
                                                 .text_xs()
                                                 .font_medium()
-                                                .text_color(color_accent_text().opacity(0.9))
+                                                .text_color(color_muted())
                                                 .child(lyric),
                                         )
                                     },
@@ -17736,7 +17796,7 @@ impl YandexFast {
                                             self.tr("Лайк текущего трека", "Like current track"),
                                         )
                                         .icon(Icon::new(IconName::Heart).text_color(if liked {
-                                            color_accent_text()
+                                            color_fg()
                                         } else {
                                             color_muted()
                                         }))
@@ -17755,11 +17815,7 @@ impl YandexFast {
                                                 "Не нравится"
                                             })
                                             .icon(Icon::new(IconName::ThumbsDown).text_color(
-                                                if disliked {
-                                                    color_accent_text()
-                                                } else {
-                                                    color_muted()
-                                                },
+                                                if disliked { color_fg() } else { color_muted() },
                                             ))
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.dislike_current(cx)
@@ -17877,30 +17933,31 @@ impl YandexFast {
                                 div()
                                     .relative()
                                     .child(
-                                        Button::new("play")
-                                            .primary()
-                                            .large()
-                                            .accessibility_label(
-                                                self.tr(
+                                        div().rounded_full().bg(ON_VIVID).child(
+                                            Button::new("play")
+                                                .ghost()
+                                                .with_size(px(44.))
+                                                .text_color(SCRIM_BLACK)
+                                                .accessibility_label(self.tr(
                                                     "Пауза или воспроизведение",
                                                     "Pause or play",
-                                                ),
-                                            )
-                                            .icon(
-                                                if self.paused
-                                                    || self.player_empty
-                                                    || self.current_track.is_none()
-                                                {
-                                                    IconName::Play
-                                                } else {
-                                                    IconName::Pause
-                                                },
-                                            )
-                                            .loading(self.audio_loading)
-                                            .disabled(self.current_track.is_none())
-                                            .on_click(
-                                                cx.listener(|this, _, _, cx| this.toggle_play(cx)),
-                                            ),
+                                                ))
+                                                .icon(
+                                                    if self.paused
+                                                        || self.player_empty
+                                                        || self.current_track.is_none()
+                                                    {
+                                                        IconName::Play
+                                                    } else {
+                                                        IconName::Pause
+                                                    },
+                                                )
+                                                .loading(self.audio_loading)
+                                                .disabled(self.current_track.is_none())
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.toggle_play(cx)
+                                                })),
+                                        ),
                                     )
                                     .when(self.playback_hints_visible(), |this| {
                                         this.child(overlay_shortcut_badge("Space"))
@@ -18433,17 +18490,6 @@ impl Render for YandexFast {
                             .flex_1()
                             .min_w_0()
                             .h_full()
-                            .when(
-                                matches!(
-                                    self.page,
-                                    Page::Search
-                                        | Page::AlbumDetail
-                                        | Page::ArtistDetail
-                                        | Page::PlaylistDetail
-                                ) || !self.nav_history.is_empty()
-                                    || !self.nav_forward.is_empty(),
-                                |this| this.child(self.render_topbar(cx)),
-                            )
                             .child(
                                 div()
                                     .flex_1()
@@ -18546,7 +18592,7 @@ impl Render for YandexFast {
                                         .rounded_xl()
                                         .bg(color_black().opacity(0.94))
                                         .border_1()
-                                        .border_color(color_yellow().opacity(0.32))
+                                        .border_color(color_fg().opacity(0.08))
                                         .shadow_lg()
                                         .items_center()
                                         .gap_2()
@@ -18561,7 +18607,7 @@ impl Render for YandexFast {
                                                 .min_w_0()
                                                 .whitespace_normal()
                                                 .text_sm()
-                                                .text_color(color_accent_text())
+                                                .text_color(color_fg())
                                                 .child(notice),
                                         ),
                                 )
@@ -18579,7 +18625,7 @@ impl Render for YandexFast {
                         .rounded_xl()
                         .bg(color_black().opacity(0.78))
                         .border_1()
-                        .border_color(color_yellow().opacity(0.28))
+                        .border_color(color_fg().opacity(0.08))
                         .text_xs()
                         .text_color(color_accent_text())
                         .child(lines),
@@ -18929,7 +18975,7 @@ mod tests {
     fn kazakh_and_uzbek_cover_core_navigation() {
         for russian in [
             "Поиск",
-            "Моя Волна",
+            "Моя волна",
             "Станции",
             "Для вас",
             "Моя коллекция",
