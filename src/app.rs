@@ -743,7 +743,7 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Артист" => "Әртіс",
         "Коллекция" => "Топтама",
         "Обзор" => "Шолу",
-        "Мои плейлисты" => "Менің плейлисттерім",
+        "Мои плейлисты" => "Плейлистерім",
         "Показать все" => "Барлығын көрсету",
         "Моя коллекция" => "Менің коллекциям",
         "У вашей музыки есть цвет" => "Музыкаңыздың түсі бар",
@@ -755,7 +755,7 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Плейлисты" => "Плейлисттер",
         "Тренды" => "Трендтер",
         "Продолжить прослушивание" => "Тыңдауды жалғастыру",
-        "Мне нравится" => "Ұнағаны",
+        "Мне нравится" => "Маған ұнайды",
         "Слушать Волну" => "Толқынды тыңдау",
         "Открыть плейлист" => "Плейлистті ашу",
         "Умные коллекции" => "Ақылды коллекциялар",
@@ -1123,7 +1123,7 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Артист" => "Artist",
         "Коллекция" => "Terma",
         "Обзор" => "Umumiy",
-        "Мои плейлисты" => "Mening pleylistlarim",
+        "Мои плейлисты" => "Pleylistlarim",
         "Показать все" => "Barchasini ko‘rsatish",
         "Моя коллекция" => "Mening kolleksiyam",
         "У вашей музыки есть цвет" => "Musiqangizda rang bor",
@@ -1135,7 +1135,7 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Плейлисты" => "Pleylistlar",
         "Тренды" => "Trendlar",
         "Продолжить прослушивание" => "Tinglashni davom ettirish",
-        "Мне нравится" => "Yoqqanlar",
+        "Мне нравится" => "Yoqadi",
         "Слушать Волну" => "To‘lqinni tinglash",
         "Открыть плейлист" => "Pleylistni ochish",
         "Умные коллекции" => "Aqlli kolleksiyalar",
@@ -11980,7 +11980,7 @@ impl YandexFast {
                                 .text_sm()
                                 .font_medium()
                                 .text_color(color_fg())
-                                .child(self.tr("Мне нравится", "Liked")),
+                                .child(self.tr("Мне нравится", "My Favorites")),
                         )
                         .child(
                             div()
@@ -12275,7 +12275,7 @@ impl YandexFast {
                                 div()
                                     .font_semibold()
                                     .text_color(color_fg())
-                                    .child(self.tr("Мне нравится", "Liked")),
+                                    .child(self.tr("Мне нравится", "My Favorites")),
                             )
                             .child(
                                 div()
@@ -13556,7 +13556,7 @@ impl YandexFast {
                                         .text_xl()
                                         .font_semibold()
                                         .text_color(color_fg())
-                                        .child(self.tr("Мне нравится", "Liked")),
+                                        .child(self.tr("Мне нравится", "My Favorites")),
                                 )
                                 .child(muted(fmt_track_count(total_liked))),
                         )
@@ -13650,7 +13650,7 @@ impl YandexFast {
                             .gap_3()
                             .pt_4()
                             .child(section_title(
-                                self.tr("Любимые исполнители", "Favorite artists"),
+                                self.tr("Любимые исполнители", "Favorite Artists"),
                             ))
                             .child(
                                 div()
@@ -13684,7 +13684,7 @@ impl YandexFast {
                             .v_flex()
                             .gap_3()
                             .pt_4()
-                            .child(section_title(self.tr("Мои плейлисты", "My playlists")))
+                            .child(section_title(self.tr("Мои плейлисты", "My Playlists")))
                             .child(
                                 div()
                                     .h_flex()
@@ -13718,7 +13718,7 @@ impl YandexFast {
                             .v_flex()
                             .gap_3()
                             .pt_4()
-                            .child(section_title(self.tr("Любимые альбомы", "Favorite albums")))
+                            .child(section_title(self.tr("Любимые альбомы", "Favorite Albums")))
                             .child(
                                 div()
                                     .h_flex()
@@ -13762,7 +13762,7 @@ impl YandexFast {
                             .gap_3()
                             .pt_4()
                             .child(section_title(
-                                self.tr("Подкасты и книги", "Podcasts and books"),
+                                self.tr("Подкасты и книги", "Podcasts and Books"),
                             ))
                             .child(
                                 div()
@@ -13811,7 +13811,7 @@ impl YandexFast {
                                         .text_xl()
                                         .font_semibold()
                                         .text_color(color_fg())
-                                        .child(self.tr("Мне нравится", "Liked")),
+                                        .child(self.tr("Мне нравится", "My Favorites")),
                                 )
                                 .child(muted(fmt_track_count(total_liked))),
                         )
