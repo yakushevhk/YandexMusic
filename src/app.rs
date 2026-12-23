@@ -14529,12 +14529,9 @@ impl YandexFast {
         self.wave_settings_failed = false;
         cx.notify();
         let token = self.token.clone();
-        let seed = self.wave_seed.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
-                .background_spawn(
-                    async move { YandexClient::new(token).wave_settings(seed.as_deref()) },
-                )
+                .background_spawn(async move { YandexClient::new(token).wave_settings(None) })
                 .await;
             this.update(cx, |this, cx| {
                 this.wave_settings_loading = false;
