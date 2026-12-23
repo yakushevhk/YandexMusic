@@ -232,6 +232,35 @@ pub struct StationInfo {
 }
 
 #[derive(Clone, Debug, Default)]
+pub struct WaveContextItem {
+    pub title: String,
+    pub seed: String,
+    pub image_url: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct WaveRestrictionValue {
+    pub value: String,
+    pub title: String,
+    pub seed: String,
+    pub image_url: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct WaveRestrictionGroup {
+    pub title: String,
+    pub values: Vec<WaveRestrictionValue>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct WaveSettingsData {
+    pub context_items: Vec<WaveContextItem>,
+    pub diversity: Option<WaveRestrictionGroup>,
+    pub mood_energy: Option<WaveRestrictionGroup>,
+    pub language: Option<WaveRestrictionGroup>,
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct HomeData {
     pub personal_playlists: Vec<Playlist>,
     pub new_albums: Vec<Album>,
@@ -1767,6 +1796,83 @@ impl YandexClient {
             batch_id: get_string(&result, "batchId"),
             tracks,
         }
+    }
+
+    pub fn wave_settings(&self, seed: Option<&str>) -> Result<WaveSettingsData> {
+        let mut query = Vec::new();
+        if let Some(seed) = seed.filter(|seed| !seed.is_empty()) {
+            query.push(("seeds", seed.to_string()));
+        }
+        let json = self.get("/rotor/wave/settings", &query)?;
+        let result = json.get("result").cloned().unwrap_or(Value::Null);
+        let parse_group = |name: &str| -> Option<WaveRestrictionGroup> {
+            let group = result.get("settingRestrictions")?.get(name)?;
+            let values = group
+                .get("possibleValues")
+                .and_then(|items| items.as_array())
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter(|item| {
+                            !item
+                                .get("unspecified")
+                                .and_then(|value| value.as_bool())
+                                .unwrap_or(false)
+                        })
+                        .map(|item| WaveRestrictionValue {
+                            value: get_string(item, "value"),
+                            title: get_string(item, "name"),
+                            seed: get_string(item, "serializedSeed"),
+                            image_url: get_string(item, "imageUrl"),
+                        })
+                        .filter(|item| !item.seed.is_empty() && !item.title.is_empty())
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            if values.is_empty() {
+                None
+            } else {
+                Some(WaveRestrictionGroup {
+                    title: get_string(group, "name"),
+                    values,
+                })
+            }
+        };
+        let context_items = result
+            .get("blocks")
+            .and_then(|blocks| blocks.as_array())
+            .into_iter()
+            .flatten()
+            .filter(|block| block.get("type").and_then(|kind| kind.as_str()) == Some("contexts"))
+            .flat_map(|block| {
+                block
+                    .get("items")
+                    .and_then(|items| items.as_array())
+                    .cloned()
+                    .unwrap_or_default()
+            })
+            .map(|item| {
+                let id = item.get("id").cloned().unwrap_or(Value::Null);
+                let kind = get_string(&id, "type");
+                let tag = get_string(&id, "tag");
+                WaveContextItem {
+                    title: get_string(&item, "name"),
+                    seed: if kind.is_empty() || tag.is_empty() {
+                        String::new()
+                    } else {
+                        format!("{kind}:{tag}")
+                    },
+                    image_url: get_string(&item, "specialContextImage"),
+                }
+            })
+            .filter(|item| !item.seed.is_empty() && !item.title.is_empty())
+            .collect();
+        Ok(WaveSettingsData {
+            context_items,
+            diversity: parse_group("diversity"),
+            mood_energy: parse_group("moodEnergy"),
+            language: parse_group("language"),
+        })
     }
 
     pub fn rotor_stations(&self) -> Result<Vec<StationInfo>> {

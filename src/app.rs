@@ -266,6 +266,7 @@ enum Page {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum LibraryTab {
+    Overview,
     Tracks,
     Playlists,
     Albums,
@@ -741,6 +742,9 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Альбом" => "Альбом",
         "Артист" => "Әртіс",
         "Коллекция" => "Топтама",
+        "Обзор" => "Шолу",
+        "Мои плейлисты" => "Менің плейлисттерім",
+        "Показать все" => "Барлығын көрсету",
         "Моя коллекция" => "Менің коллекциям",
         "У вашей музыки есть цвет" => "Сіздің музыкаңыздың түсі бар",
         "Подгружаю остальные треки…" => "Қосымша тректер жүктелуде…",
@@ -1042,6 +1046,28 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Загружаю содержимое…" => "Мазмұн жүктелуде…",
         "Главы и выпуски" => "Тараулар мен шығарылымдар",
         "Книги и подкасты" => "Кітаптар мен подкасттар",
+        "Настроить Мою волну" => "Менің толқынымды баптау",
+        "Сбросить волну" => "Толқынды қалпына келтіру",
+        "По характеру" => "Сипаты бойынша",
+        "Под настроение" => "Көңіл-күйге сай",
+        "По языку" => "Тілі бойынша",
+        "Любимое" => "Сүйікті",
+        "Незнакомое" => "Бейтаныс",
+        "Популярное" => "Танымал",
+        "Бодрое" => "Сергек",
+        "Весёлое" => "Көңілді",
+        "Спокойное" => "Тыныш",
+        "Грустное" => "Мұңлы",
+        "Просыпаться" => "Ояну",
+        "В дороге" => "Жолда",
+        "Работа" => "Жұмыс",
+        "Тренировка" => "Жаттығу",
+        "Засыпать" => "Уйықтау",
+        "Войдите в аккаунт, чтобы открыть приложение" => "Қосымшаны ашу үшін аккаунтқа кіріңіз",
+        "Яндекс Музыка доступна по мультиподписке Плюс" => "Яндекс Музыка Плюс мультижазылымы бойынша қолжетімді",
+        "Лайкнутые треки и плейлисты появятся здесь." => "Ұнатылған тректер мен плейлисттер осында пайда болады.",
+        "Подключить token" => "Token қосу",
+        "Войти" => "Кіру",
         "Я" => "Мен",
         "−15 сек" => "−15 сек",
         "+ закладка" => "+ бетбелгі",
@@ -1093,6 +1119,9 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Альбом" => "Albom",
         "Артист" => "Artist",
         "Коллекция" => "Terma",
+        "Обзор" => "Umumiy",
+        "Мои плейлисты" => "Mening pleylistlarim",
+        "Показать все" => "Barchasini ko‘rsatish",
         "Моя коллекция" => "Mening kolleksiyam",
         "У вашей музыки есть цвет" => "Musiqangizning rangi bor",
         "Подгружаю остальные треки…" => "Qo‘shimcha treklar yuklanmoqda…",
@@ -1394,6 +1423,28 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Загружаю содержимое…" => "Kontent yuklanmoqda…",
         "Главы и выпуски" => "Boblar va chiqarilishlar",
         "Книги и подкасты" => "Kitoblar va podkastlar",
+        "Настроить Мою волну" => "Mening toʻlqinimni sozlash",
+        "Сбросить волну" => "To‘lqinni tiklash",
+        "По характеру" => "Xarakteri bo‘yicha",
+        "Под настроение" => "Kayfiyatga ko‘ra",
+        "По языку" => "Til bo‘yicha",
+        "Любимое" => "Sevimli",
+        "Незнакомое" => "Notanish",
+        "Популярное" => "Ommabop",
+        "Бодрое" => "Baquvvat",
+        "Весёлое" => "Quvnoq",
+        "Спокойное" => "Tinch",
+        "Грустное" => "G‘amgin",
+        "Просыпаться" => "Uyg‘onish",
+        "В дороге" => "Yo‘lda",
+        "Работа" => "Ish",
+        "Тренировка" => "Mashg‘ulot",
+        "Засыпать" => "Uxlash",
+        "Войдите в аккаунт, чтобы открыть приложение" => "Ilovani ochish uchun hisobingizga kiring",
+        "Яндекс Музыка доступна по мультиподписке Плюс" => "Yandex Music Plus multi-obunasi orqali mavjud",
+        "Лайкнутые треки и плейлисты появятся здесь." => "Yoqtirilgan treklar va pleylistlar shu yerda paydo bo‘ladi.",
+        "Подключить token" => "Token ulash",
+        "Войти" => "Kirish",
         "Я" => "Men",
         "−15 сек" => "−15 soniya",
         "+ закладка" => "+ xatcho‘p",
@@ -1750,6 +1801,10 @@ pub struct YandexFast {
     wave_tracks: Vec<Track>,
     wave_session_id: Option<String>,
     wave_seed: Option<String>,
+    wave_settings_open: bool,
+    wave_settings: Option<WaveSettingsData>,
+    wave_settings_loading: bool,
+    wave_settings_failed: bool,
     wave_batch_by_track: HashMap<String, String>,
     wave_visual_low: f32,
     wave_visual_mid: f32,
@@ -3554,6 +3609,21 @@ fn cover_cache_path(url: &str) -> PathBuf {
         .join(format!("{}.img", cover_digest(url)))
 }
 
+fn auth_stage_background_path() -> PathBuf {
+    const STAGE_WEBP: &[u8] = include_bytes!("../assets/auth/stage.webp");
+    let path = cache_dir().join("auth-stage.webp");
+    let current_len = fs::metadata(&path)
+        .map(|metadata| metadata.len())
+        .unwrap_or(0);
+    if current_len != STAGE_WEBP.len() as u64 {
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = fs::write(&path, STAGE_WEBP);
+    }
+    path
+}
+
 fn prune_cache_directory(path: &Path, max_bytes: u64) {
     let Ok(entries) = fs::read_dir(path) else {
         return;
@@ -4294,7 +4364,7 @@ impl YandexFast {
             return_page: Page::Home,
             nav_history: Vec::new(),
             nav_forward: Vec::new(),
-            library_tab: LibraryTab::Tracks,
+            library_tab: LibraryTab::Overview,
             podcast_filter: PodcastShelfFilter::All,
             query: String::new(),
             search_generation: 0,
@@ -4328,6 +4398,10 @@ impl YandexFast {
             wave_tracks: Vec::new(),
             wave_session_id: None,
             wave_seed: None,
+            wave_settings_open: false,
+            wave_settings: None,
+            wave_settings_loading: false,
+            wave_settings_failed: false,
             wave_batch_by_track: HashMap::new(),
             wave_visual_low: 0.0,
             wave_visual_mid: 0.0,
@@ -9824,10 +9898,6 @@ impl YandexFast {
         localized_interface_text(self.interface_language, russian, english)
     }
 
-    fn tr_static(&self, russian: &'static str, english: &'static str) -> &'static str {
-        localized_interface_text(self.interface_language, russian, english)
-    }
-
     fn set_interface_language(
         &mut self,
         language: InterfaceLanguage,
@@ -13313,6 +13383,12 @@ impl YandexFast {
             .when(compact_library_tabs, |this| this.rounded_2xl())
             .when(!compact_library_tabs, |this| this.rounded_full())
             .child(tab_button(
+                "library-overview",
+                LibraryTab::Overview,
+                self.tr("Обзор", "Overview"),
+                cx,
+            ))
+            .child(tab_button(
                 "library-tracks",
                 LibraryTab::Tracks,
                 self.tr("Треки", "Tracks"),
@@ -13438,6 +13514,147 @@ impl YandexFast {
         }
 
         match self.library_tab {
+            LibraryTab::Overview => {
+                let total_liked = library.liked_track_ids.len();
+                let liked_hero_cover = library
+                    .liked_tracks
+                    .first()
+                    .map(|track| track.cover_url("400x400"))
+                    .filter(|url| !url.is_empty())
+                    .or_else(|| {
+                        library
+                            .playlists
+                            .first()
+                            .map(|playlist| playlist.cover_url("400x400"))
+                    })
+                    .unwrap_or_default();
+                content = content.child(
+                    div()
+                        .id("collection-overview-liked-hero")
+                        .h_flex()
+                        .w_full()
+                        .items_center()
+                        .gap_4()
+                        .p_2()
+                        .rounded_xl()
+                        .cursor_pointer()
+                        .hover(|this| this.bg(color_fg().opacity(0.06)))
+                        .child(cover(liked_hero_cover, 72.0, false))
+                        .child(
+                            div()
+                                .v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .child(
+                                    div()
+                                        .text_xl()
+                                        .font_semibold()
+                                        .text_color(color_fg())
+                                        .child(self.tr("Мне нравится", "Liked")),
+                                )
+                                .child(muted(fmt_track_count(total_liked))),
+                        )
+                        .child(
+                            Icon::new(IconName::ChevronRight)
+                                .size_5()
+                                .text_color(color_dim()),
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.library_tab = LibraryTab::Tracks;
+                            cx.notify();
+                        })),
+                );
+
+                let column_count = if viewport_supports_two_track_columns(self.viewport_width) {
+                    2
+                } else {
+                    1
+                };
+                let preview_count = if column_count == 2 { 10 } else { 6 };
+                let preview_tracks: Vec<Track> = library
+                    .liked_tracks
+                    .iter()
+                    .take(preview_count)
+                    .cloned()
+                    .collect();
+                if preview_tracks.is_empty() {
+                    content = content.child(empty_state(
+                        self.tr("Библиотека пока пуста", "The library is empty for now"),
+                        self.tr(
+                            "Лайкнутые треки и плейлисты появятся здесь.",
+                            "Liked tracks and playlists will appear here.",
+                        ),
+                    ));
+                } else {
+                    let mut rows = div().v_flex().w_full().gap_1();
+                    for (chunk_index, chunk) in preview_tracks.chunks(column_count).enumerate() {
+                        let mut row = div().h_flex().w_full().gap_4().px_1().py_1();
+                        for (column, track) in chunk.iter().enumerate() {
+                            let index = chunk_index * column_count + column;
+                            row = row.child(div().flex_1().min_w_0().child(self.track_row(
+                                track.clone(),
+                                index,
+                                TrackRowQueue::LikedLibrary,
+                                false,
+                                None,
+                                false,
+                                false,
+                                false,
+                                "collection-overview",
+                                cx,
+                            )));
+                        }
+                        if chunk.len() < column_count {
+                            row = row.child(div().flex_1().min_w_0());
+                        }
+                        rows = rows.child(row);
+                    }
+                    content = content.child(rows).child(
+                        Button::new("collection-show-all-tracks")
+                            .ghost()
+                            .small()
+                            .rounded_full()
+                            .label(self.tr("Показать все", "Show all"))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.library_tab = LibraryTab::Tracks;
+                                cx.notify();
+                            })),
+                    );
+                }
+
+                let playlist_cards: Vec<AnyElement> = library
+                    .playlists
+                    .iter()
+                    .take(8)
+                    .map(|playlist| {
+                        self.card(
+                            CardAction::Playlist(playlist.clone()),
+                            playlist.title.clone(),
+                            fmt_track_count(playlist.track_count as usize),
+                            playlist.cover_url("400x400"),
+                            cx,
+                        )
+                        .into_any_element()
+                    })
+                    .collect();
+                if !playlist_cards.is_empty() {
+                    content = content.child(
+                        div()
+                            .v_flex()
+                            .gap_3()
+                            .pt_4()
+                            .child(section_title(self.tr("Мои плейлисты", "My playlists")))
+                            .child(
+                                div()
+                                    .h_flex()
+                                    .w_full()
+                                    .gap_4()
+                                    .overflow_x_scrollbar()
+                                    .children(playlist_cards),
+                            ),
+                    );
+                }
+            }
             LibraryTab::Tracks => {
                 let total_liked = library.liked_track_ids.len();
                 let liked_hero_cover = library
@@ -14304,57 +14521,481 @@ impl YandexFast {
             })
     }
 
-    fn wave_mood_chip(
+    fn load_wave_settings(&mut self, cx: &mut Context<Self>) {
+        if self.token.is_empty() || self.wave_settings_loading {
+            return;
+        }
+        self.wave_settings_loading = true;
+        self.wave_settings_failed = false;
+        cx.notify();
+        let token = self.token.clone();
+        let seed = self.wave_seed.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(
+                    async move { YandexClient::new(token).wave_settings(seed.as_deref()) },
+                )
+                .await;
+            this.update(cx, |this, cx| {
+                this.wave_settings_loading = false;
+                match result {
+                    Ok(settings) => {
+                        let image_urls = settings
+                            .context_items
+                            .iter()
+                            .map(|item| item.image_url.clone())
+                            .chain(
+                                settings
+                                    .diversity
+                                    .iter()
+                                    .flat_map(|group| group.values.iter())
+                                    .chain(
+                                        settings
+                                            .mood_energy
+                                            .iter()
+                                            .flat_map(|group| group.values.iter()),
+                                    )
+                                    .chain(
+                                        settings
+                                            .language
+                                            .iter()
+                                            .flat_map(|group| group.values.iter()),
+                                    )
+                                    .map(|value| value.image_url.clone()),
+                            )
+                            .filter(|url| !url.is_empty())
+                            .collect();
+                        this.wave_settings = Some(settings);
+                        this.wave_settings_failed = false;
+                        this.prefetch_covers(image_urls, cx);
+                    }
+                    Err(_) => {
+                        this.wave_settings_failed = true;
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn localized_wave_value(&self, seed: &str, title: &str) -> String {
+        let (russian, english) = match seed {
+            "settingDiversity:favorite" => ("Любимое", "Favorites"),
+            "settingDiversity:discover" => ("Незнакомое", "Unfamiliar"),
+            "settingDiversity:popular" => ("Популярное", "Popular"),
+            "settingMoodEnergy:active" => ("Бодрое", "Energetic"),
+            "settingMoodEnergy:fun" => ("Весёлое", "Joyful"),
+            "settingMoodEnergy:calm" => ("Спокойное", "Calm"),
+            "settingMoodEnergy:sad" => ("Грустное", "Sad"),
+            "activity:wake-up" => ("Просыпаться", "Waking up"),
+            "activity:road-trip" => ("В дороге", "On the road"),
+            "activity:work-background" => ("Работа", "Working"),
+            "activity:workout" => ("Тренировка", "Working out"),
+            "activity:fall-asleep" => ("Засыпать", "Falling asleep"),
+            _ => (title, title),
+        };
+        self.tr(russian, english).to_string()
+    }
+
+    fn wave_setting_pill(
         &self,
-        id: &'static str,
-        label: &'static str,
-        seed: &'static str,
-        color_a: gpui_kit::Hsla,
-        color_b: gpui_kit::Hsla,
+        seed: String,
+        title: String,
+        image_url: String,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let selected = self.wave_seed.as_deref() == Some(seed);
+        let selected = self.wave_seed.as_deref() == Some(seed.as_str());
+        let label = self.localized_wave_value(&seed, &title);
         div()
-            .id(id)
+            .id(format!("wave-setting-pill-{seed}"))
             .h_flex()
             .items_center()
-            .gap_1()
-            .px_3()
+            .gap_2()
+            .px_4()
             .py_2()
             .rounded_full()
             .cursor_pointer()
             .bg(if selected {
                 color_fg().opacity(0.16)
             } else {
-                color_fg().opacity(0.07)
+                color_fg().opacity(0.08)
             })
-            .border_1()
+            .border_2()
             .border_color(if selected {
-                color_fg().opacity(0.14)
+                color_yellow()
             } else {
-                color_fg().opacity(0.05)
+                color_fg().opacity(0.0)
+            })
+            .when(!image_url.is_empty(), |this| {
+                this.child(cover(image_url, 24.0, true))
             })
             .child(
                 div()
-                    .w(px(14.))
-                    .h(px(14.))
+                    .text_sm()
+                    .font_medium()
+                    .text_color(if selected { color_fg() } else { color_muted() })
+                    .child(label),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.wave_settings_open = false;
+                this.load_wave_with_seed(Some(seed.clone()), true, cx)
+            }))
+    }
+
+    fn wave_setting_diversity_card(
+        &self,
+        value: WaveRestrictionValue,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let selected = self.wave_seed.as_deref() == Some(value.seed.as_str());
+        let label = self.localized_wave_value(&value.seed, &value.title);
+        div()
+            .id(format!("wave-diversity-{}", value.value))
+            .v_flex()
+            .flex_1()
+            .min_w_0()
+            .h(px(102.))
+            .items_center()
+            .justify_center()
+            .gap_2()
+            .rounded_xl()
+            .cursor_pointer()
+            .bg(if selected {
+                color_fg().opacity(0.15)
+            } else {
+                color_fg().opacity(0.07)
+            })
+            .border_2()
+            .border_color(if selected {
+                color_yellow()
+            } else {
+                color_fg().opacity(0.0)
+            })
+            .child(if value.image_url.is_empty() {
+                div()
+                    .size_10()
                     .rounded_full()
                     .bg(linear_gradient(
                         135.,
-                        linear_color_stop(color_a, 0.),
-                        linear_color_stop(color_b, 1.),
-                    )),
+                        linear_color_stop(color_yellow(), 0.),
+                        linear_color_stop(color_fg().opacity(0.45), 1.),
+                    ))
+                    .into_any_element()
+            } else {
+                cover(value.image_url.clone(), 40.0, true).into_any_element()
+            })
+            .child(
+                div()
+                    .text_sm()
+                    .font_medium()
+                    .text_color(color_fg())
+                    .child(label),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.wave_settings_open = false;
+                this.load_wave_with_seed(Some(value.seed.clone()), true, cx)
+            }))
+    }
+
+    fn wave_setting_mood_circle(
+        &self,
+        value: WaveRestrictionValue,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let selected = self.wave_seed.as_deref() == Some(value.seed.as_str());
+        let label = self.localized_wave_value(&value.seed, &value.title);
+        let hue = match value.value.as_str() {
+            "active" => 0.05,
+            "fun" => 0.13,
+            "calm" => 0.56,
+            "sad" => 0.68,
+            _ => 0.78,
+        };
+        div()
+            .id(format!("wave-mood-energy-{}", value.value))
+            .v_flex()
+            .w(px(72.))
+            .items_center()
+            .gap_1()
+            .cursor_pointer()
+            .child(
+                div()
+                    .size_16()
+                    .rounded_full()
+                    .p(px(3.))
+                    .bg(if selected {
+                        color_yellow()
+                    } else {
+                        color_fg().opacity(0.0)
+                    })
+                    .child(if value.image_url.is_empty() {
+                        div()
+                            .size_full()
+                            .rounded_full()
+                            .bg(linear_gradient(
+                                135.,
+                                linear_color_stop(
+                                    gpui_kit::Hsla {
+                                        h: hue,
+                                        s: 0.9,
+                                        l: 0.58,
+                                        a: 1.0,
+                                    },
+                                    0.,
+                                ),
+                                linear_color_stop(
+                                    gpui_kit::Hsla {
+                                        h: hue + 0.08,
+                                        s: 0.85,
+                                        l: 0.46,
+                                        a: 1.0,
+                                    },
+                                    1.,
+                                ),
+                            ))
+                            .into_any_element()
+                    } else {
+                        cover(value.image_url.clone(), 58.0, true).into_any_element()
+                    }),
             )
             .child(
                 div()
+                    .w_full()
+                    .text_center()
                     .text_xs()
                     .font_medium()
                     .text_color(if selected { color_fg() } else { color_muted() })
                     .child(label),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
-                this.load_wave_with_seed(Some(seed.to_string()), true, cx)
+                this.wave_settings_open = false;
+                this.load_wave_with_seed(Some(value.seed.clone()), true, cx)
             }))
+    }
+
+    fn wave_settings_group(&self, title: String, controls: Vec<AnyElement>, grid: bool) -> Div {
+        div()
+            .v_flex()
+            .w_full()
+            .gap_3()
+            .child(
+                div()
+                    .text_base()
+                    .font_medium()
+                    .text_color(color_fg())
+                    .child(title),
+            )
+            .child(
+                div()
+                    .h_flex()
+                    .w_full()
+                    .gap_2()
+                    .when(!grid, |this| this.flex_wrap())
+                    .when(grid, |this| this.justify_between())
+                    .children(controls),
+            )
+    }
+
+    fn fallback_wave_settings() -> WaveSettingsData {
+        let restriction =
+            |value: &str, title: &str, prefix: &str, image: &str| WaveRestrictionValue {
+                value: value.into(),
+                title: title.into(),
+                seed: format!("{prefix}:{value}"),
+                image_url: image.into(),
+            };
+        WaveSettingsData {
+            context_items: [
+                ("activity:wake-up", "Просыпаться", "https://avatars.mds.yandex.net/get-music-misc/28592/rotor-activity-wake-up-agent-cover-RSUMc/200x200"),
+                ("activity:road-trip", "В дороге", "https://avatars.mds.yandex.net/get-music-misc/70683/rotor-activity-road-trip-agent-cover-S1vPp/200x200"),
+                ("activity:work-background", "Работа", "https://avatars.mds.yandex.net/get-music-misc/2413828/rotor-activity-work-background-agent-cover-5t6qb/200x200"),
+                ("activity:workout", "Тренировка", "https://avatars.mds.yandex.net/get-music-misc/2413828/rotor-activity-workout-agent-cover-Wcrjo/200x200"),
+                ("activity:fall-asleep", "Засыпать", "https://avatars.mds.yandex.net/get-music-misc/28592/rotor-activity-fall-asleep-agent-cover-XaOnj/200x200"),
+            ]
+            .into_iter()
+            .map(|(seed, title, image_url)| WaveContextItem {
+                seed: seed.into(),
+                title: title.into(),
+                image_url: image_url.into(),
+            })
+            .collect(),
+            diversity: Some(WaveRestrictionGroup {
+                title: "По характеру".into(),
+                values: vec![
+                    restriction("favorite", "Любимое", "settingDiversity", "https://avatars.mds.yandex.net/get-music-misc/49997/img.69d4d4c039235242ca959c24/orig"),
+                    restriction("discover", "Незнакомое", "settingDiversity", "https://avatars.mds.yandex.net/get-music-misc/34161/img.69d4d4be39235242ca959c22/orig"),
+                    restriction("popular", "Популярное", "settingDiversity", "https://avatars.mds.yandex.net/get-music-misc/49997/img.69d4d4bf39235242ca959c23/orig"),
+                ],
+            }),
+            mood_energy: Some(WaveRestrictionGroup {
+                title: "Под настроение".into(),
+                values: vec![
+                    restriction("active", "Бодрое", "settingMoodEnergy", "https://avatars.mds.yandex.net/get-music-misc/49997/img.6144b25fc0719634c7e6a46e/orig"),
+                    restriction("fun", "Весёлое", "settingMoodEnergy", "https://avatars.mds.yandex.net/get-music-misc/49997/img.6144b263c0719634c7e6a471/orig"),
+                    restriction("calm", "Спокойное", "settingMoodEnergy", "https://avatars.mds.yandex.net/get-music-misc/70850/img.6144b261c0719634c7e6a470/orig"),
+                    restriction("sad", "Грустное", "settingMoodEnergy", "https://avatars.mds.yandex.net/get-music-misc/2406661/img.6144b260c0719634c7e6a46f/orig"),
+                ],
+            }),
+            language: None,
+        }
+    }
+
+    fn render_wave_settings_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let settings = self
+            .wave_settings
+            .clone()
+            .filter(|settings| {
+                settings.diversity.is_some()
+                    || settings.mood_energy.is_some()
+                    || settings.language.is_some()
+                    || !settings.context_items.is_empty()
+            })
+            .unwrap_or_else(Self::fallback_wave_settings);
+        let mut sections = div().v_flex().w_full().gap_5();
+        if !settings.context_items.is_empty() {
+            let controls = settings
+                .context_items
+                .iter()
+                .map(|item| {
+                    self.wave_setting_pill(
+                        item.seed.clone(),
+                        item.title.clone(),
+                        item.image_url.clone(),
+                        cx,
+                    )
+                    .into_any_element()
+                })
+                .collect();
+            sections = sections.child(self.wave_settings_group(
+                self.tr("По активности", "By activity").to_string(),
+                controls,
+                false,
+            ));
+        }
+        if let Some(diversity) = settings.diversity {
+            let controls = diversity
+                .values
+                .iter()
+                .map(|value| {
+                    self.wave_setting_diversity_card(value.clone(), cx)
+                        .into_any_element()
+                })
+                .collect();
+            let title = if diversity.title == "По характеру" {
+                self.tr("По характеру", "By character").to_string()
+            } else {
+                diversity.title
+            };
+            sections = sections.child(self.wave_settings_group(title, controls, false));
+        }
+        if let Some(mood_energy) = settings.mood_energy {
+            let controls = mood_energy
+                .values
+                .iter()
+                .map(|value| {
+                    self.wave_setting_mood_circle(value.clone(), cx)
+                        .into_any_element()
+                })
+                .collect();
+            let title = if mood_energy.title == "Под настроение" {
+                self.tr("Под настроение", "By mood").to_string()
+            } else {
+                mood_energy.title
+            };
+            sections = sections.child(self.wave_settings_group(title, controls, true));
+        }
+        if let Some(language) = settings.language {
+            let controls = language
+                .values
+                .iter()
+                .map(|value| {
+                    self.wave_setting_pill(
+                        value.seed.clone(),
+                        value.title.clone(),
+                        String::new(),
+                        cx,
+                    )
+                    .into_any_element()
+                })
+                .collect();
+            let title = if language.title == "По языку" {
+                self.tr("По языку", "By language").to_string()
+            } else {
+                language.title
+            };
+            sections = sections.child(self.wave_settings_group(title, controls, false));
+        }
+
+        let mobile_panel = self.viewport_width < 768.0;
+        let panel = div().id("wave-settings-panel").absolute().v_flex();
+        let panel = if mobile_panel {
+            panel.inset_0().size_full().rounded(px(0.))
+        } else {
+            panel
+                .right(px(24.))
+                .bottom(px(16.))
+                .w(px(430.))
+                .h(px(670.))
+                .max_h_full()
+                .rounded_2xl()
+        };
+        panel
+            .bg(color_panel().opacity(0.9))
+            .border_1()
+            .border_color(color_border())
+            .shadow_lg()
+            .child(
+                div()
+                    .h_flex()
+                    .w_full()
+                    .items_center()
+                    .justify_between()
+                    .px_4()
+                    .pt_4()
+                    .pb_1()
+                    .child(
+                        div()
+                            .text_lg()
+                            .font_bold()
+                            .text_color(color_fg())
+                            .child(self.tr("Настроить Мою волну", "Customize My Vibe")),
+                    )
+                    .child(
+                        div()
+                            .h_flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                wave_circle_control(IconName::RotateCcw, 30.0, false)
+                                    .id("wave-settings-reset")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.wave_settings_open = false;
+                                        this.load_wave_with_seed(None, true, cx)
+                                    })),
+                            )
+                            .child(
+                                wave_circle_control(IconName::X, 30.0, false)
+                                    .id("wave-settings-close")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.wave_settings_open = false;
+                                        cx.notify();
+                                    })),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .v_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .p_4()
+                    .overflow_y_scrollbar()
+                    .child(sections),
+            )
+            .into_any_element()
     }
 
     fn render_stations(&mut self, cx: &mut Context<Self>) -> Div {
@@ -14678,104 +15319,38 @@ impl YandexFast {
             Some("genre:electronic") => self.tr("Электронная волна", "Electronic Vibe"),
             _ => self.tr("Моя волна", "My Vibe"),
         };
-        let mood_chips: Vec<AnyElement> = [
-            (
-                "wave-mood-energy",
-                self.tr_static("Энергия", "Energy"),
-                "mood:energetic",
-                gpui_kit::Hsla {
-                    h: 0.13,
-                    s: 1.0,
-                    l: 0.56,
-                    a: 1.0,
-                },
-                gpui_kit::Hsla {
-                    h: 0.055,
-                    s: 1.0,
-                    l: 0.52,
-                    a: 1.0,
-                },
-            ),
-            (
-                "wave-mood-calm",
-                self.tr_static("Спокойно", "Calm"),
-                "mood:calm",
-                gpui_kit::Hsla {
-                    h: 0.62,
-                    s: 0.78,
-                    l: 0.58,
-                    a: 1.0,
-                },
-                gpui_kit::Hsla {
-                    h: 0.76,
-                    s: 0.76,
-                    l: 0.56,
-                    a: 1.0,
-                },
-            ),
-            (
-                "wave-mood-happy",
-                self.tr_static("Счастье", "Happy"),
-                "mood:happy",
-                gpui_kit::Hsla {
-                    h: 0.9,
-                    s: 0.9,
-                    l: 0.62,
-                    a: 1.0,
-                },
-                gpui_kit::Hsla {
-                    h: 0.13,
-                    s: 1.0,
-                    l: 0.58,
-                    a: 1.0,
-                },
-            ),
-            (
-                "wave-mood-electronic",
-                self.tr_static("Электро", "Electronic"),
-                "genre:electronic",
-                gpui_kit::Hsla {
-                    h: 0.74,
-                    s: 0.88,
-                    l: 0.6,
-                    a: 1.0,
-                },
-                gpui_kit::Hsla {
-                    h: 0.56,
-                    s: 0.9,
-                    l: 0.58,
-                    a: 1.0,
-                },
-            ),
-        ]
-        .into_iter()
-        .map(|(id, label, seed, color_a, color_b)| {
-            self.wave_mood_chip(id, label, seed, color_a, color_b, cx)
-                .into_any_element()
-        })
-        .collect();
         let mood_selector = div()
-            .v_flex()
-            .when(split_layout, |this| this.items_start())
-            .when(!split_layout, |this| this.items_center())
+            .id("wave-open-settings")
+            .h_flex()
+            .items_center()
             .gap_2()
+            .px_4()
+            .py_2()
+            .rounded_full()
+            .cursor_pointer()
+            .bg(ON_VIVID.opacity(0.08))
+            .border_1()
+            .border_color(ON_VIVID.opacity(0.08))
             .child(
-                div()
-                    .text_size(px(10.5))
-                    .font_semibold()
-                    .text_color(ON_VIVID.opacity(0.44))
-                    .child(self.tr("Настроить волну", "Tune the Vibe")),
+                Icon::new(IconName::Settings)
+                    .small()
+                    .text_color(ON_VIVID.opacity(0.72)),
             )
             .child(
                 div()
-                    .h_flex()
-                    .items_center()
-                    .when(split_layout, |this| this.justify_start())
-                    .when(!split_layout, |this| this.justify_center())
-                    .gap_1()
-                    .flex_wrap()
-                    .children(mood_chips),
+                    .text_sm()
+                    .font_medium()
+                    .text_color(ON_VIVID.opacity(0.78))
+                    .child(self.tr("Настроить Мою волну", "Customize My Vibe")),
             )
+            .hover(|this| this.bg(ON_VIVID.opacity(0.12)))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.wave_settings_open = true;
+                if this.wave_settings.is_none() {
+                    this.load_wave_settings(cx);
+                }
+                cx.notify();
+            }))
             .into_any_element();
         let utility_controls = div()
             .absolute()
@@ -14783,6 +15358,17 @@ impl YandexFast {
             .right(px(if compact_width { 14.0 } else { 22.0 }))
             .h_flex()
             .gap_2()
+            .child(
+                wave_circle_control(IconName::Settings, 34.0, false)
+                    .id("wave-utility-settings")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.wave_settings_open = !this.wave_settings_open;
+                        if this.wave_settings_open && this.wave_settings.is_none() {
+                            this.load_wave_settings(cx);
+                        }
+                        cx.notify();
+                    })),
+            )
             .child(
                 wave_circle_control(IconName::ListMusic, 34.0, false)
                     .id("wave-utility-queue")
@@ -14919,7 +15505,10 @@ impl YandexFast {
                     self.wave_seed.as_deref(),
                 ))
                 .child(utility_controls)
-                .child(inactive_layout);
+                .child(inactive_layout)
+                .when(self.wave_settings_open, |this| {
+                    this.child(self.render_wave_settings_panel(cx))
+                });
         }
 
         let Some(track) = current else {
@@ -15341,7 +15930,10 @@ impl YandexFast {
                     }
                 }),
             )
-            .child(utility_controls);
+            .child(utility_controls)
+            .when(self.wave_settings_open, |this| {
+                this.child(self.render_wave_settings_panel(cx))
+            });
 
         if split_layout {
             root.child(
@@ -17524,30 +18116,221 @@ impl YandexFast {
     }
 
     fn render_auth(&mut self, cx: &mut Context<Self>) -> Div {
-        div().v_flex()
+        let stage_path = auth_stage_background_path();
+        let language_button = |language: InterfaceLanguage,
+                               id: &'static str,
+                               label: &'static str,
+                               cx: &mut Context<Self>| {
+            let active = self.interface_language == language;
+            let button = Button::new(id)
+                .label(label)
+                .xsmall()
+                .rounded_full()
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.set_interface_language(language, window, cx);
+                }));
+            if active {
+                button.primary()
+            } else {
+                button.ghost()
+            }
+        };
+
+        div()
+            .v_flex()
             .size_full()
-            .items_center()
-            .justify_center()
-            .bg(app_background())
+            .relative()
+            .overflow_hidden()
+            .bg(color_black())
             .child(
-                div().v_flex()
-                    .w(px(460.))
-                    .gap_5()
-                    .p_6()
-                    .rounded_xl()
-                    .bg(color_panel())
-                    .border_1()
-                    .border_color(color_border())
+                img(stage_path)
+                    .absolute()
+                    .inset_0()
+                    .size_full()
+                    .object_fit(ObjectFit::Cover),
+            )
+            .child(div().absolute().inset_0().bg(linear_gradient(
+                180.,
+                linear_color_stop(color_black().opacity(0.28), 0.),
+                linear_color_stop(color_black().opacity(0.08), 0.42),
+            )))
+            .child(
+                div()
+                    .absolute()
+                    .top(px(20.))
+                    .left_0()
+                    .right_0()
+                    .flex()
+                    .justify_center()
                     .child(
-                        div().h_flex().items_center().gap_3()
-                            .child(div().size_10().rounded_full().bg(color_yellow()).flex().items_center().justify_center().child(div().font_bold().text_xl().text_color(ON_YELLOW).child(self.tr("Я", "Me"))))
-                            .child(div().v_flex().child(div().text_xl().font_bold().child("YandexFast")).child(div().text_xs().text_color(color_muted()).child(self.tr("Яндекс Музыка без Chromium", "Yandex Music without Chromium"))))
-                    )
-                    .child(muted(self.tr("Войдите через официальный OAuth Device Flow или вставьте готовый OAuth token.", "Sign in with the official OAuth Device Flow or paste an existing OAuth token.")))
-                    .child(muted(self.tr("Независимая open-source сборка для энтузиастов; не аффилирована с Яндексом.", "Independent open-source build for enthusiasts; not affiliated with Yandex.")))
+                        div()
+                            .h_flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .text_size(px(48.))
+                                    .font_bold()
+                                    .text_color(color_yellow())
+                                    .child("Yandex"),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(48.))
+                                    .text_color(color_yellow())
+                                    .child("✦"),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(48.))
+                                    .font_bold()
+                                    .text_color(color_yellow())
+                                    .child("Music"),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .v_flex()
+                    .size_full()
+                    .items_center()
+                    .justify_center()
                     .child(
-                        div().h_flex().gap_2().flex_wrap().children(
-                            [
+                        div()
+                            .v_flex()
+                            .w(px(560.))
+                            .items_center()
+                            .gap_4()
+                            .child({
+                                let (heading_first, heading_second) = match self.interface_language {
+                                    InterfaceLanguage::Russian => {
+                                        ("Войдите в аккаунт", "чтобы открыть приложение")
+                                    }
+                                    InterfaceLanguage::English => {
+                                        ("Log in to your account", "to open the app")
+                                    }
+                                    InterfaceLanguage::Kazakh => {
+                                        ("Қосымшаны ашу үшін", "аккаунтқа кіріңіз")
+                                    }
+                                    InterfaceLanguage::Uzbek => {
+                                        ("Ilovani ochish uchun", "hisobingizga kiring")
+                                    }
+                                };
+                                div()
+                                    .v_flex()
+                                    .w_full()
+                                    .items_center()
+                                    .text_center()
+                                    .whitespace_normal()
+                                    .text_size(px(48.))
+                                    .line_height(px(48.))
+                                    .font_bold()
+                                    .text_color(color_fg().opacity(0.96))
+                                    .child(heading_first)
+                                    .child(heading_second)
+                            })
+                            .child(
+                                div()
+                                    .w_full()
+                                    .text_center()
+                                    .text_base()
+                                    .text_color(color_fg().opacity(0.62))
+                                    .child(self.tr(
+                                        "Яндекс Музыка доступна по мультиподписке Плюс",
+                                        "Only users with a Plus multi-subscription have access to Yandex Music",
+                                    )),
+                            )
+                            .child(
+                                Button::new("device-login")
+                                    .primary()
+                                    .large()
+                                    .w(px(120.))
+                                    .rounded_full()
+                                    .label(self.tr("Войти", "Log in"))
+                                    .loading(self.connecting)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.start_device_login(cx)
+                                    })),
+                            )
+                            .when_some(self.device_code.clone(), |this, code| {
+                                this.child(
+                                    div()
+                                        .v_flex()
+                                        .items_center()
+                                        .gap_1()
+                                        .mt_2()
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(color_fg().opacity(0.58))
+                                                .child(self.tr(
+                                                    "Код подтверждения",
+                                                    "Confirmation code",
+                                                )),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_3xl()
+                                                .font_bold()
+                                                .text_color(color_yellow())
+                                                .child(code.user_code),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_sm()
+                                                .text_color(color_fg().opacity(0.62))
+                                                .child(code.verification_url),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(color_fg().opacity(0.5))
+                                                .child(match self.interface_language {
+                                                    InterfaceLanguage::Russian => format!(
+                                                        "Код действует около {} мин.",
+                                                        code.expires_in.div_ceil(60)
+                                                    ),
+                                                    InterfaceLanguage::English => format!(
+                                                        "The code is valid for about {} minutes.",
+                                                        code.expires_in.div_ceil(60)
+                                                    ),
+                                                    InterfaceLanguage::Kazakh => format!(
+                                                        "Код шамамен {} минут жарамды.",
+                                                        code.expires_in.div_ceil(60)
+                                                    ),
+                                                    InterfaceLanguage::Uzbek => format!(
+                                                        "Kod taxminan {} daqiqa amal qiladi.",
+                                                        code.expires_in.div_ceil(60)
+                                                    ),
+                                                }),
+                                        ),
+                                )
+                            })
+                            .when_some(self.error.clone(), |this, error| {
+                                this.child(
+                                    div()
+                                        .text_sm()
+                                        .text_center()
+                                        .text_color(gpui_kit::red())
+                                        .child(error),
+                                )
+                            }),
+                    ),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom(px(18.))
+                    .v_flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .h_flex()
+                            .gap_1()
+                            .children([
                                 (InterfaceLanguage::Russian, "auth-lang-ru", "Русский"),
                                 (InterfaceLanguage::English, "auth-lang-en", "English"),
                                 (InterfaceLanguage::Kazakh, "auth-lang-kk", "Қазақша"),
@@ -17555,39 +18338,28 @@ impl YandexFast {
                             ]
                             .into_iter()
                             .map(|(language, id, label)| {
-                                let active = self.interface_language == language;
-                                let button = Button::new(id).label(label).on_click(cx.listener(
-                                    move |this, _, window, cx| {
-                                        this.set_interface_language(language, window, cx);
-                                    },
-                                ));
-                                if active { button.primary() } else { button.ghost() }
-                            }),
-                        ),
+                                language_button(language, id, label, cx)
+                            })),
                     )
-                    .child(Input::new(&self.token_input).content_type(InputContentType::Password).mask_toggle().cleanable(true))
                     .child(
-                        div().h_flex().gap_2()
-                            .child(Button::new("connect").primary().label(self.tr("Подключить", "Connect")).loading(self.connecting).on_click(cx.listener(|this, _, _, cx| this.connect_input(cx))))
-                            .child(Button::new("device-login").label(self.tr("Войти через ya.ru/device", "Sign in via ya.ru/device")).on_click(cx.listener(|this, _, _, cx| this.start_device_login(cx))))
+                        div()
+                            .w(px(320.))
+                            .child(
+                                Input::new(&self.token_input)
+                                    .content_type(InputContentType::Password)
+                                    .mask_toggle()
+                                    .cleanable(true),
+                            ),
                     )
-                    .when_some(self.device_code.clone(), |this, code| {
-                        this.child(
-                            div().v_flex().gap_2().p_4().rounded_xl().bg(color_panel2())
-                                .child(div().text_xs().text_color(color_muted()).child(self.tr("Код подтверждения", "Confirmation code")))
-                                .child(div().text_2xl().font_bold().text_color(color_accent_text()).child(code.user_code))
-                                .child(div().text_sm().text_color(color_muted()).child(code.verification_url))
-                                .child(div().text_xs().text_color(color_muted()).child(match self.interface_language {
-                                    InterfaceLanguage::Russian => format!("Код действует около {} мин. Если не успели — запросите новый.", code.expires_in.div_ceil(60)),
-                                    InterfaceLanguage::English => format!("The code is valid for about {} minutes. If it expires, request a new one.", code.expires_in.div_ceil(60)),
-                                    InterfaceLanguage::Kazakh => format!("Код шамамен {} минут жарамды. Улгермесеңіз — жаңасын сұраңыз.", code.expires_in.div_ceil(60)),
-                                    InterfaceLanguage::Uzbek => format!("Kod taxminan {} daqiqa amal qiladi. Ulgurmasangiz — yangisini so‘rang.", code.expires_in.div_ceil(60)),
-                                }))
-                        )
-                    })
-                    .when_some(self.error.clone(), |this, error| {
-                        this.child(div().text_sm().text_color(gpui_kit::red()).child(error))
-                    })
+                    .child(
+                        Button::new("connect")
+                            .ghost()
+                            .xsmall()
+                            .rounded_full()
+                            .label(self.tr("Подключить token", "Connect token"))
+                            .loading(self.connecting)
+                            .on_click(cx.listener(|this, _, _, cx| this.connect_input(cx))),
+                    ),
             )
     }
 
@@ -17659,9 +18431,12 @@ impl YandexFast {
         });
         div()
             .h_flex()
+            .group("desktop-player")
             .h(px(80.))
             .w_full()
             .flex_shrink_0()
+            .relative()
+            .overflow_hidden()
             .items_center()
             .gap(px(player_gap))
             .px_2()
@@ -17669,6 +18444,19 @@ impl YandexFast {
             .bg(player_background)
             .border_1()
             .border_color(color_border())
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .bottom_0()
+                    .w(relative((seek_value / 1000.0).clamp(0.0, 1.0)))
+                    .bg(color_yellow().opacity(if self.current_track.is_some() {
+                        0.055
+                    } else {
+                        0.0
+                    })),
+            )
             .child(
                 div()
                     .id("player-current-track")
@@ -17984,6 +18772,8 @@ impl YandexFast {
                     )
                     .child(
                         div()
+                            .invisible()
+                            .group_hover("desktop-player", |style| style.visible())
                             .w_full()
                             .max_w(px(680.))
                             .h(px(3.))
@@ -18014,10 +18804,19 @@ impl YandexFast {
                             },
                             (seek_value / 1000.0).clamp(0.0, 1.0),
                         ),
-                        |this, waveform| this.child(waveform),
+                        |this, waveform| {
+                            this.child(
+                                div()
+                                    .invisible()
+                                    .group_hover("desktop-player", |style| style.visible())
+                                    .child(waveform),
+                            )
+                        },
                     )
                     .child(
                         div()
+                            .invisible()
+                            .group_hover("desktop-player", |style| style.visible())
                             .h_flex()
                             .w_full()
                             .max_w(px(680.))
@@ -18091,6 +18890,7 @@ impl YandexFast {
             Page::Home => "home".into(),
             Page::Search => format!("search-{}", self.query),
             Page::Library => match self.library_tab {
+                LibraryTab::Overview => "library-overview".into(),
                 LibraryTab::Tracks => "library-tracks".into(),
                 LibraryTab::Playlists => "library-playlists".into(),
                 LibraryTab::Albums => "library-albums".into(),
