@@ -1052,6 +1052,9 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Под настроение" => "Көңіл-күйге сай",
         "По языку" => "Тілі бойынша",
         "Любимое" => "Сүйікті",
+        "Любимые исполнители" => "Сүйікті орындаушылар",
+        "Любимые альбомы" => "Сүйікті альбомдар",
+        "Подкасты и книги" => "Подкасттар мен кітаптар",
         "Незнакомое" => "Бейтаныс",
         "Популярное" => "Танымал",
         "Бодрое" => "Сергек",
@@ -1429,6 +1432,9 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Под настроение" => "Kayfiyatga ko‘ra",
         "По языку" => "Til bo‘yicha",
         "Любимое" => "Sevimli",
+        "Любимые исполнители" => "Sevimli ijrochilar",
+        "Любимые альбомы" => "Sevimli albomlar",
+        "Подкасты и книги" => "Podkastlar va kitoblar",
         "Незнакомое" => "Notanish",
         "Популярное" => "Ommabop",
         "Бодрое" => "Baquvvat",
@@ -13622,6 +13628,41 @@ impl YandexFast {
                     );
                 }
 
+                let artist_cards: Vec<AnyElement> = library
+                    .artists
+                    .iter()
+                    .take(5)
+                    .map(|artist| {
+                        self.card(
+                            CardAction::Artist(artist.clone()),
+                            artist.name.clone(),
+                            format_genres(&artist.genres),
+                            crate::api::cover_url(&artist.cover_uri, "400x400"),
+                            cx,
+                        )
+                        .into_any_element()
+                    })
+                    .collect();
+                if !artist_cards.is_empty() {
+                    content = content.child(
+                        div()
+                            .v_flex()
+                            .gap_3()
+                            .pt_4()
+                            .child(section_title(
+                                self.tr("Любимые исполнители", "Favorite artists"),
+                            ))
+                            .child(
+                                div()
+                                    .h_flex()
+                                    .w_full()
+                                    .gap_4()
+                                    .overflow_x_scrollbar()
+                                    .children(artist_cards),
+                            ),
+                    );
+                }
+
                 let playlist_cards: Vec<AnyElement> = library
                     .playlists
                     .iter()
@@ -13651,6 +13692,85 @@ impl YandexFast {
                                     .gap_4()
                                     .overflow_x_scrollbar()
                                     .children(playlist_cards),
+                            ),
+                    );
+                }
+
+                let album_cards: Vec<AnyElement> = library
+                    .albums
+                    .iter()
+                    .filter(|album| !matches!(album.content_type.as_str(), "podcast" | "audiobook"))
+                    .take(8)
+                    .map(|album| {
+                        self.card(
+                            CardAction::Album(album.id.clone()),
+                            album.title.clone(),
+                            album_type_artist_subtitle(album),
+                            crate::api::cover_url(&album.cover_uri, "400x400"),
+                            cx,
+                        )
+                        .into_any_element()
+                    })
+                    .collect();
+                if !album_cards.is_empty() {
+                    content = content.child(
+                        div()
+                            .v_flex()
+                            .gap_3()
+                            .pt_4()
+                            .child(section_title(self.tr("Любимые альбомы", "Favorite albums")))
+                            .child(
+                                div()
+                                    .h_flex()
+                                    .w_full()
+                                    .gap_4()
+                                    .overflow_x_scrollbar()
+                                    .children(album_cards),
+                            ),
+                    );
+                }
+
+                let mut podcast_albums: Vec<crate::api::Album> = library
+                    .albums
+                    .iter()
+                    .filter(|album| matches!(album.content_type.as_str(), "podcast" | "audiobook"))
+                    .cloned()
+                    .collect();
+                for album in &library.podcasts {
+                    if !podcast_albums.iter().any(|saved| saved.id == album.id) {
+                        podcast_albums.push(album.clone());
+                    }
+                }
+                let podcast_cards: Vec<AnyElement> = podcast_albums
+                    .iter()
+                    .take(8)
+                    .map(|album| {
+                        self.card(
+                            CardAction::Album(album.id.clone()),
+                            album.title.clone(),
+                            album_type_artist_subtitle(album),
+                            crate::api::cover_url(&album.cover_uri, "400x400"),
+                            cx,
+                        )
+                        .into_any_element()
+                    })
+                    .collect();
+                if !podcast_cards.is_empty() {
+                    content = content.child(
+                        div()
+                            .v_flex()
+                            .gap_3()
+                            .pt_4()
+                            .child(section_title(
+                                self.tr("Подкасты и книги", "Podcasts and books"),
+                            ))
+                            .child(
+                                div()
+                                    .h_flex()
+                                    .w_full()
+                                    .gap_4()
+                                    .overflow_x_scrollbar()
+                                    .children(podcast_cards),
                             ),
                     );
                 }
