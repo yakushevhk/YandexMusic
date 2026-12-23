@@ -14833,7 +14833,8 @@ impl YandexFast {
         div()
             .id(format!("wave-mood-energy-{}", value.value))
             .v_flex()
-            .w(px(72.))
+            .flex_1()
+            .min_w_0()
             .items_center()
             .gap_1()
             .cursor_pointer()
@@ -14841,15 +14842,18 @@ impl YandexFast {
                 div()
                     .size_16()
                     .rounded_full()
-                    .p(px(3.))
-                    .bg(if selected {
+                    .border_2()
+                    .border_color(if selected {
                         color_yellow()
                     } else {
                         color_fg().opacity(0.0)
                     })
+                    .flex()
+                    .items_center()
+                    .justify_center()
                     .child(if value.image_url.is_empty() {
                         div()
-                            .size_full()
+                            .size(px(52.))
                             .rounded_full()
                             .bg(linear_gradient(
                                 135.,
@@ -14874,7 +14878,7 @@ impl YandexFast {
                             ))
                             .into_any_element()
                     } else {
-                        cover(value.image_url.clone(), 58.0, true).into_any_element()
+                        cover(value.image_url.clone(), 52.0, true).into_any_element()
                     }),
             )
             .child(
