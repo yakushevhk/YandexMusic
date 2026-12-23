@@ -9,7 +9,7 @@ main = src.split("#[cfg(test)]", 1)[0]
 
 pairs = []
 for match in re.finditer(
-    r'\.tr\(\s*"((?:\\.|[^"\\])*)"\s*,\s*"((?:\\.|[^"\\])*)"',
+    r'\.tr(?:_static)?\(\s*"((?:\\.|[^"\\])*)"\s*,\s*"((?:\\.|[^"\\])*)"',
     main,
     re.S,
 ):

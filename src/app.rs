@@ -378,6 +378,16 @@ fn playlist_csv(tracks: &[Track]) -> String {
     out
 }
 
+fn localized_account_subscription_summary(
+    account: &Account,
+    language: InterfaceLanguage,
+) -> String {
+    if !account.plus {
+        return localized_interface_text(language, "Без Plus", "No Plus").into();
+    }
+    account_subscription_summary(account)
+}
+
 fn playlist_text(tracks: &[Track]) -> String {
     tracks
         .iter()
@@ -956,6 +966,51 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Моя полка" => "Менің сөрем",
         "Пока недостаточно данных" => "Әзірге деректер жеткіліксіз",
         "Книга/подкаст" => "Кітап/подкаст",
+        "Станции пока не загружены" => "Станциялар әзірге жүктелмеді",
+        "Проверьте сеть или откройте раздел ещё раз — список приходит из Rotor API." => "Желіні тексеріңіз немесе бөлімді қайта ашыңыз — тізім Rotor API-ден келеді.",
+        "Подбираю…" => "Таңдап жатырмын…",
+        "Бесконечное радио подстраивается под лайки, пропуски и завершённые прослушивания." => "Шексіз радио лайктарға, өткізіп жіберулерге және аяқталған тыңдауларға бейімделеді.",
+        "Яндекс не вернул треки для этой волны" => "Яндекс бұл толқын үшін тректерді қайтармады",
+        "Энергия" => "Энергия",
+        "Спокойно" => "Тыныштық",
+        "Счастье" => "Бақыт",
+        "Электро" => "Электро",
+        "Чарт Яндекс Музыки" => "Яндекс Музыка чарты",
+        "Чарт ещё загружается" => "Чарт әлі жүктелуде",
+        "Не удалось загрузить чарт" => "Чартты жүктеу мүмкін болмады",
+        "В чарте пока нет доступных треков" => "Чартта әзірге қолжетімді тректер жоқ",
+        "Главная" => "Басты бет",
+        "Пока нет данных. Проверьте подключение." => "Әзірге деректер жоқ. Байланысты тексеріңіз.",
+        "Загружаю персональные рекомендации…" => "Жеке ұсыныстар жүктелуде…",
+        "Загружаю серверные станции…" => "Серверлік станциялар жүктелуде…",
+        "В этом списке нет доступных треков" => "Бұл тізімде қолжетімді тректер жоқ",
+        "Загружаю библиотеку…" => "Музыка кітапханасы жүктелуде…",
+        "Библиотека пока пуста" => "Кітапхана әзірге бос",
+        "Не удалось загрузить библиотеку" => "Кітапхананы жүктеу мүмкін болмады",
+        "Моя музыка временно не ответила — повторяю загрузку" => "Менің музыкам уақытша жауап бермеді — жүктеу қайталанып жатыр",
+        "персональное радио" => "жеке радио",
+        "серверные похожие треки" => "серверлік ұқсас тректер",
+        "ПЕРСОНАЛЬНЫЙ МИКС" => "ЖЕКЕ МИКС",
+        "Нет данных" => "Деректер жоқ",
+        "АРТИСТ" => "ОРЫНДАУШЫ",
+        "ПЛЕЙЛИСТ" => "ПЛЕЙЛИСТ",
+        "Похожие треки" => "Ұқсас тректер",
+        "Загружаю текст…" => "Мәтін жүктелуде…",
+        "Создать плейлист" => "Плейлист жасау",
+        "Импортировать JSON/CSV/TXT" => "JSON/CSV/TXT импорттау",
+        "Аудиокниги" => "Аудиокітаптар",
+        "Ищу по трекам, альбомам, книгам и плейлистам…" => "Тректер, альбомдар, кітаптар және плейлисттер бойынша ізделуде…",
+        "Загружаю содержимое…" => "Мазмұн жүктелуде…",
+        "Главы и выпуски" => "Тараулар мен шығарылымдар",
+        "Книги и подкасты" => "Кітаптар мен подкасттар",
+        "Я" => "Мен",
+        "−15 сек" => "−15 сек",
+        "+ закладка" => "+ бетбелгі",
+        "+15 сек" => "+15 сек",
+        "−0.5 с" => "−0,5 с",
+        "+0.5 с" => "+0,5 с",
+        "Без Plus" => "Plus жоқ",
+        "Возможности аккаунта" => "Аккаунт мүмкіндіктері",
         _ => return None,
     })
 }
@@ -1251,6 +1306,51 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Моя полка" => "Mening javonim",
         "Пока недостаточно данных" => "Hozircha ma’lumot yetarli emas",
         "Книга/подкаст" => "Kitob/podkast",
+        "Станции пока не загружены" => "Stansiyalar hozircha yuklanmadi",
+        "Проверьте сеть или откройте раздел ещё раз — список приходит из Rotor API." => "Tarmoqni tekshiring yoki bo‘limni qayta oching — ro‘yxat Rotor API’dan keladi.",
+        "Подбираю…" => "Tanlanmoqda…",
+        "Бесконечное радио подстраивается под лайки, пропуски и завершённые прослушивания." => "Cheksiz radio yoqtirishlar, o‘tkazib yuborishlar va tugatilgan tinglashlarga moslashadi.",
+        "Яндекс не вернул треки для этой волны" => "Yandex bu to‘lqin uchun trek qaytarmadi",
+        "Энергия" => "Energiya",
+        "Спокойно" => "Xotirjam",
+        "Счастье" => "Baxt",
+        "Электро" => "Elektron",
+        "Чарт Яндекс Музыки" => "Yandex Music charti",
+        "Чарт ещё загружается" => "Chart hali yuklanmoqda",
+        "Не удалось загрузить чарт" => "Chartni yuklab bo‘lmadi",
+        "В чарте пока нет доступных треков" => "Chartda hozircha mavjud treklar yo‘q",
+        "Главная" => "Bosh sahifa",
+        "Пока нет данных. Проверьте подключение." => "Hozircha ma’lumot yo‘q. Ulanishni tekshiring.",
+        "Загружаю персональные рекомендации…" => "Shaxsiy tavsiyalar yuklanmoqda…",
+        "Загружаю серверные станции…" => "Server stansiyalari yuklanmoqda…",
+        "В этом списке нет доступных треков" => "Bu ro‘yxatda mavjud treklar yo‘q",
+        "Загружаю библиотеку…" => "Musiqa kutubxonasi yuklanmoqda…",
+        "Библиотека пока пуста" => "Kutubxona hozircha bo‘sh",
+        "Не удалось загрузить библиотеку" => "Kutubxonani yuklab bo‘lmadi",
+        "Моя музыка временно не ответила — повторяю загрузку" => "Mening musiqam vaqtincha javob bermadi — yuklash takrorlanmoqda",
+        "персональное радио" => "shaxsiy radio",
+        "серверные похожие треки" => "serverdagi o‘xshash treklar",
+        "ПЕРСОНАЛЬНЫЙ МИКС" => "SHAXSIY MIKS",
+        "Нет данных" => "Ma’lumot yo‘q",
+        "АРТИСТ" => "IJROCHI",
+        "ПЛЕЙЛИСТ" => "PLEYLIST",
+        "Похожие треки" => "O‘xshash treklar",
+        "Загружаю текст…" => "Matn yuklanmoqda…",
+        "Создать плейлист" => "Pleylist yaratish",
+        "Импортировать JSON/CSV/TXT" => "JSON/CSV/TXT import qilish",
+        "Аудиокниги" => "Audiokitoblar",
+        "Ищу по трекам, альбомам, книгам и плейлистам…" => "Treklar, albomlar, kitoblar va pleylistlar bo‘yicha qidirilmoqda…",
+        "Загружаю содержимое…" => "Kontent yuklanmoqda…",
+        "Главы и выпуски" => "Boblar va chiqarilishlar",
+        "Книги и подкасты" => "Kitoblar va podkastlar",
+        "Я" => "Men",
+        "−15 сек" => "−15 soniya",
+        "+ закладка" => "+ xatcho‘p",
+        "+15 сек" => "+15 soniya",
+        "−0.5 с" => "−0,5 s",
+        "+0.5 с" => "+0,5 s",
+        "Без Plus" => "Plus yo‘q",
+        "Возможности аккаунта" => "Akkaunt imkoniyatlari",
         _ => return None,
     })
 }
@@ -1565,7 +1665,9 @@ pub struct YandexFast {
     detail_generation: u64,
     connecting: bool,
     home_loading: bool,
+    home_failed: bool,
     library_loading: bool,
+    library_failed: bool,
     library_generation: u64,
     library_retry_count: u8,
     create_playlist_public: bool,
@@ -4078,7 +4180,9 @@ impl YandexFast {
             detail_generation: 0,
             connecting: false,
             home_loading: false,
+            home_failed: false,
             library_loading: false,
+            library_failed: false,
             library_generation: 0,
             library_retry_count: 0,
             create_playlist_public: false,
@@ -5591,6 +5695,7 @@ impl YandexFast {
             return;
         }
         self.home_loading = true;
+        self.home_failed = false;
         let token = self.token.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
@@ -5625,7 +5730,10 @@ impl YandexFast {
                         this.prefetch_covers(urls, cx);
                         this.home = Some(home);
                     }
-                    Err(err) => this.show_error(format!("Главная: {err:#}")),
+                    Err(err) => {
+                        this.home_failed = true;
+                        this.show_error(format!("{}: {err:#}", this.tr("Главная", "Home")));
+                    }
                 }
                 cx.notify();
             })
@@ -5708,6 +5816,7 @@ impl YandexFast {
             return;
         };
         self.library_loading = true;
+        self.library_failed = false;
         self.library_generation = self.library_generation.wrapping_add(1);
         self.liked_tracks_loading = false;
         let generation = self.library_generation;
@@ -5769,7 +5878,11 @@ impl YandexFast {
                         this.library_retry_count = this.library_retry_count.saturating_add(1);
                         if this.library_retry_count <= 2 && this.library.is_none() {
                             this.show_notice(
-                                "Моя музыка временно не ответила — повторяю загрузку".into(),
+                                this.tr(
+                                    "Моя музыка временно не ответила — повторяю загрузку",
+                                    "My music temporarily did not respond — retrying",
+                                )
+                                .into(),
                             );
                             cx.spawn(async move |this, cx| {
                                 cx.background_executor()
@@ -5787,7 +5900,11 @@ impl YandexFast {
                             })
                             .detach();
                         } else {
-                            this.show_error(format!("Моя музыка: {err:#}"));
+                            this.library_failed = true;
+                            this.show_error(format!(
+                                "{}: {err:#}",
+                                this.tr("Моя музыка", "My music")
+                            ));
                         }
                     }
                 }
@@ -5930,7 +6047,7 @@ impl YandexFast {
                         this.liked_tracks_autoplay_pending = false;
                         this.liked_tracks_retry_after =
                             Some(Instant::now() + Duration::from_secs(5));
-                        this.show_error(format!("Моя музыка: {err:#}"));
+                        this.show_error(format!("{}: {err:#}", this.tr("Моя музыка", "My music")));
                     }
                 }
                 if this.liked_tracks_autoplay_pending {
@@ -7049,7 +7166,7 @@ impl YandexFast {
                         this.prefetch_covers(urls, cx);
                         this.search_results = Some(results);
                     }
-                    Err(err) => this.show_error(format!("Поиск: {err:#}")),
+                    Err(err) => this.show_error(format!("{}: {err:#}", this.tr("Поиск", "Search"))),
                 }
                 cx.notify();
             })
@@ -7322,12 +7439,23 @@ impl YandexFast {
                             this.prefetch_wave_start(cx);
                         }
                         this.wave_prefetch_start_pending = false;
+                        if should_autoplay && this.wave_tracks.is_empty() {
+                            this.show_error(
+                                this.tr(
+                                    "Яндекс не вернул треки для этой волны",
+                                    "Yandex returned no tracks for this wave",
+                                )
+                                .into(),
+                            );
+                        }
                         if should_autoplay && !this.wave_tracks.is_empty() {
                             let tracks = this.wave_tracks.clone();
                             this.play_tracks_with_mode(tracks, 0, true, cx);
                         }
                     }
-                    Err(err) => this.show_error(format!("Моя Волна: {err:#}")),
+                    Err(err) => {
+                        this.show_error(format!("{}: {err:#}", this.tr("Моя Волна", "My Wave")))
+                    }
                 }
                 cx.notify();
             })
@@ -7485,7 +7613,9 @@ impl YandexFast {
                         this.stations = stations;
                         this.prefetch_covers(covers, cx);
                     }
-                    Err(err) => this.show_error(format!("Станции: {err:#}")),
+                    Err(err) => {
+                        this.show_error(format!("{}: {err:#}", this.tr("Станции", "Stations")))
+                    }
                 }
                 cx.notify();
             })
@@ -8291,7 +8421,9 @@ impl YandexFast {
                             this.queue.extend(fresh);
                         }
                     }
-                    Err(err) => this.show_error(format!("Моя Волна: {err:#}")),
+                    Err(err) => {
+                        this.show_error(format!("{}: {err:#}", this.tr("Моя Волна", "My Wave")))
+                    }
                 }
                 cx.notify();
             })
@@ -8526,12 +8658,19 @@ impl YandexFast {
             self.refresh_visual_cache_sizes(cx);
         }
         let should_load_stations = page == Page::Stations && self.stations.is_empty();
+        let should_retry_home = matches!(page, Page::Home | Page::Chart)
+            && self.home.is_none()
+            && self.home_failed
+            && !self.home_loading;
         let should_load_loved_releases =
             page == Page::Home && self.loved_releases.is_empty() && !self.loved_releases_loading;
         let opened_wave = page == Page::Wave && self.page != Page::Wave;
         self.page = page;
         if should_load_stations {
             self.load_stations(cx);
+        }
+        if should_retry_home {
+            self.load_home(cx);
         }
         if should_load_loved_releases {
             self.load_loved_releases(cx);
@@ -9550,6 +9689,10 @@ impl YandexFast {
     }
 
     fn tr<'a>(&self, russian: &'a str, english: &'a str) -> &'a str {
+        localized_interface_text(self.interface_language, russian, english)
+    }
+
+    fn tr_static(&self, russian: &'static str, english: &'static str) -> &'static str {
         localized_interface_text(self.interface_language, russian, english)
     }
 
@@ -11553,7 +11696,7 @@ impl YandexFast {
         Button::new(id)
             .primary()
             .icon(IconName::Play)
-            .label("Слушать")
+            .label(self.tr("Слушать", "Play"))
             .on_click(cx.listener(move |this, _, _, cx| {
                 let playable: Vec<Track> = tracks
                     .iter()
@@ -11561,7 +11704,13 @@ impl YandexFast {
                     .cloned()
                     .collect();
                 if playable.is_empty() {
-                    this.show_error("В этом списке нет доступных треков".into());
+                    this.show_error(
+                        this.tr(
+                            "В этом списке нет доступных треков",
+                            "No available tracks in this list",
+                        )
+                        .into(),
+                    );
                 } else {
                     this.play_tracks(playable, 0, cx);
                 }
@@ -11799,7 +11948,8 @@ impl YandexFast {
             })
             .when(!show_playlists, |this| this.child(div().flex_1().min_h_0()))
             .when_some(self.account.clone(), |this, account| {
-                let subscription_summary = account_subscription_summary(&account);
+                let subscription_summary =
+                    localized_account_subscription_summary(&account, self.interface_language);
                 this.child(
                     div()
                         .id("sidebar-account")
@@ -12282,7 +12432,7 @@ impl YandexFast {
                                     div()
                                         .text_xs()
                                         .text_color(ON_VIVID.opacity(0.78))
-                                        .child("персональное радио"),
+                                        .child(self.tr("персональное радио", "personal radio")),
                                 ),
                         )
                         .child(
@@ -12319,12 +12469,9 @@ impl YandexFast {
                                         .text_color(color_fg())
                                         .child(self.tr("Discovery mix", "Discovery mix")),
                                 )
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(color_muted())
-                                        .child("серверные похожие треки"),
-                                ),
+                                .child(div().text_xs().text_color(color_muted()).child(
+                                    self.tr("серверные похожие треки", "server similar tracks"),
+                                )),
                         )
                         .child(
                             Icon::new(IconName::Sparkles)
@@ -12419,10 +12566,19 @@ impl YandexFast {
         }
 
         if self.home_loading {
-            return content.child(skeleton_page("Загружаю персональные рекомендации…", false));
+            return content.child(skeleton_page(
+                self.tr(
+                    "Загружаю персональные рекомендации…",
+                    "Loading personal recommendations…",
+                ),
+                false,
+            ));
         }
         let Some(home) = self.home.clone() else {
-            return content.child("Пока нет данных. Проверьте подключение.");
+            return content.child(self.tr(
+                "Пока нет данных. Проверьте подключение.",
+                "No data yet. Check the connection.",
+            ));
         };
 
         if let Some(featured) = home.personal_playlists.first().cloned() {
@@ -12454,7 +12610,7 @@ impl YandexFast {
                                     .text_xs()
                                     .font_semibold()
                                     .text_color(color_accent_text())
-                                    .child("ПЕРСОНАЛЬНЫЙ МИКС"),
+                                    .child(self.tr("ПЕРСОНАЛЬНЫЙ МИКС", "PERSONAL MIX")),
                             )
                             .child(
                                 div()
@@ -12724,7 +12880,10 @@ impl YandexFast {
         }
         if self.search_loading {
             return content.child(skeleton_page(
-                "Ищу по трекам, альбомам, книгам и плейлистам…",
+                self.tr(
+                    "Ищу по трекам, альбомам, книгам и плейлистам…",
+                    "Searching tracks, albums, books and playlists…",
+                ),
                 true,
             ));
         }
@@ -12858,7 +13017,9 @@ impl YandexFast {
                             .h_flex()
                             .items_center()
                             .justify_between()
-                            .child(section_title("Главы и выпуски"))
+                            .child(section_title(
+                                self.tr("Главы и выпуски", "Chapters and episodes"),
+                            ))
                             .child(self.play_all_button(
                                 "play-search-episodes",
                                 results.podcast_episodes.clone(),
@@ -12922,7 +13083,9 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .gap_3()
-                    .child(section_title("Книги и подкасты"))
+                    .child(section_title(
+                        self.tr("Книги и подкасты", "Books and podcasts"),
+                    ))
                     .child(div().h_flex().gap_4().flex_wrap().children(cards)),
             );
         }
@@ -12966,12 +13129,20 @@ impl YandexFast {
         }
         if self.library_loading {
             return content.child(skeleton_page(
-                "Загружаю библиотеку…",
+                self.tr("Загружаю библиотеку…", "Loading library…"),
                 self.library_tab == LibraryTab::Tracks,
             ));
         }
         let Some(library) = self.library.clone() else {
-            return content.child("Библиотека пока пуста");
+            let message = if self.library_failed {
+                self.tr(
+                    "Не удалось загрузить библиотеку",
+                    "Could not load the library",
+                )
+            } else {
+                self.tr("Библиотека пока пуста", "The library is empty for now")
+            };
+            return content.child(message);
         };
 
         let tab_button = |id: &'static str,
@@ -13212,7 +13383,7 @@ impl YandexFast {
                                 Button::new("create-playlist")
                                     .primary()
                                     .icon(IconName::Plus)
-                                    .label("Создать плейлист")
+                                    .label(self.tr("Создать плейлист", "Create playlist"))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.create_playlist(window, cx)
                                     })),
@@ -13229,7 +13400,12 @@ impl YandexFast {
                                 Button::new("import-playlist")
                                     .ghost()
                                     .icon(IconName::Plus)
-                                    .label("Импортировать JSON/CSV/TXT")
+                                    .label(
+                                        self.tr(
+                                            "Импортировать JSON/CSV/TXT",
+                                            "Import JSON/CSV/TXT",
+                                        ),
+                                    )
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.import_playlist(window, cx)
                                     })),
@@ -13610,12 +13786,12 @@ impl YandexFast {
                         .gap_2()
                         .flex_wrap()
                         .child({
-                            let button = Button::new("podcast-filter-all").label("Все").on_click(
-                                cx.listener(|this, _, _, cx| {
+                            let button = Button::new("podcast-filter-all")
+                                .label(self.tr("Все", "All"))
+                                .on_click(cx.listener(|this, _, _, cx| {
                                     this.podcast_filter = PodcastShelfFilter::All;
                                     cx.notify();
-                                }),
-                            );
+                                }));
                             if self.podcast_filter == PodcastShelfFilter::All {
                                 button.primary()
                             } else {
@@ -13624,7 +13800,7 @@ impl YandexFast {
                         })
                         .child({
                             let button = Button::new("podcast-filter-podcasts")
-                                .label("Подкасты")
+                                .label(self.tr("Подкасты", "Podcasts"))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.podcast_filter = PodcastShelfFilter::Podcasts;
                                     cx.notify();
@@ -13637,7 +13813,7 @@ impl YandexFast {
                         })
                         .child({
                             let button = Button::new("podcast-filter-audiobooks")
-                                .label("Аудиокниги")
+                                .label(self.tr("Аудиокниги", "Audiobooks"))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.podcast_filter = PodcastShelfFilter::Audiobooks;
                                     cx.notify();
@@ -13932,10 +14108,24 @@ impl YandexFast {
                     .flex_wrap()
                     .items_center()
                     .justify_between()
-                    .child(section_title("Чарт Яндекс Музыки"))
+                    .child(section_title(
+                        self.tr("Чарт Яндекс Музыки", "Yandex Music chart"),
+                    ))
                     .child(self.play_all_button("play-chart", chart.clone(), cx)),
             )
-            .when(chart.is_empty(), |this| this.child("Чарт ещё загружается"))
+            .when(chart.is_empty(), |this| {
+                let message = if self.home_loading || (self.home.is_none() && !self.home_failed) {
+                    self.tr("Чарт ещё загружается", "The chart is still loading")
+                } else if self.home_failed {
+                    self.tr("Не удалось загрузить чарт", "Could not load the chart")
+                } else {
+                    self.tr(
+                        "В чарте пока нет доступных треков",
+                        "No available tracks in the chart yet",
+                    )
+                };
+                this.child(message)
+            })
             .when(!chart.is_empty(), |this| {
                 this.child(self.track_list(&chart, cx))
             })
@@ -14027,12 +14217,18 @@ impl YandexFast {
                 "Server-side Yandex Rotor stations with live artwork. Choosing a card starts its wave immediately.",
             )));
         if self.stations_loading {
-            return content.child(skeleton_page("Загружаю серверные станции…", false));
+            return content.child(skeleton_page(
+                self.tr("Загружаю серверные станции…", "Loading server stations…"),
+                false,
+            ));
         }
         if self.stations.is_empty() {
             return content.child(empty_state(
-                "Станции пока не загружены",
-                "Проверьте сеть или откройте раздел ещё раз — список приходит из Rotor API.",
+                self.tr("Станции пока не загружены", "Stations are not loaded yet"),
+                self.tr(
+                    "Проверьте сеть или откройте раздел ещё раз — список приходит из Rotor API.",
+                    "Check the network or open the section again — the list comes from the Rotor API.",
+                ),
             ));
         }
         for (kind, title, subtitle) in [
@@ -14316,7 +14512,7 @@ impl YandexFast {
         let mood_chips: Vec<AnyElement> = [
             (
                 "wave-mood-energy",
-                "Энергия",
+                self.tr_static("Энергия", "Energy"),
                 "mood:energetic",
                 gpui_kit::Hsla {
                     h: 0.13,
@@ -14333,7 +14529,7 @@ impl YandexFast {
             ),
             (
                 "wave-mood-calm",
-                "Спокойно",
+                self.tr_static("Спокойно", "Calm"),
                 "mood:calm",
                 gpui_kit::Hsla {
                     h: 0.62,
@@ -14350,7 +14546,7 @@ impl YandexFast {
             ),
             (
                 "wave-mood-happy",
-                "Счастье",
+                self.tr_static("Счастье", "Happy"),
                 "mood:happy",
                 gpui_kit::Hsla {
                     h: 0.9,
@@ -14367,7 +14563,7 @@ impl YandexFast {
             ),
             (
                 "wave-mood-electronic",
-                "Электро",
+                self.tr_static("Электро", "Electronic"),
                 "genre:electronic",
                 gpui_kit::Hsla {
                     h: 0.74,
@@ -14489,9 +14685,10 @@ impl YandexFast {
                             .text_sm()
                             .line_height(px(21.))
                             .text_color(ON_VIVID.opacity(0.62))
-                            .child(
+                            .child(self.tr(
                                 "Бесконечное радио подстраивается под лайки, пропуски и завершённые прослушивания.",
-                            ),
+                                "Endless radio adapts to likes, skips and completed listens.",
+                            )),
                     )
                 })
                 .into_any_element();
@@ -14505,9 +14702,9 @@ impl YandexFast {
                         .large()
                         .icon(IconName::Play)
                         .label(if self.wave_loading {
-                            "Подбираю…"
+                            self.tr("Подбираю…", "Selecting…")
                         } else {
-                            "Запустить Волну"
+                            self.tr("Запустить Волну", "Start My Wave")
                         })
                         .on_click(cx.listener(|this, _, _, cx| this.start_wave(cx))),
                 )
@@ -15071,13 +15268,13 @@ impl YandexFast {
 
     fn render_detail(&mut self, cx: &mut Context<Self>) -> Div {
         if self.detail_loading {
-            return div()
-                .v_flex()
-                .p_6()
-                .child(skeleton_page("Загружаю содержимое…", true));
+            return div().v_flex().p_6().child(skeleton_page(
+                self.tr("Загружаю содержимое…", "Loading content…"),
+                true,
+            ));
         }
         let Some(detail) = self.detail.clone() else {
-            return div().v_flex().p_6().child("Нет данных");
+            return div().v_flex().p_6().child(self.tr("Нет данных", "No data"));
         };
         let detail_content_width = self.content_width_estimate();
         let detail_cover_size = if detail_content_width < 420.0 {
@@ -15328,7 +15525,10 @@ impl YandexFast {
                                     .flex_1()
                                     .gap_2()
                                     .child(
-                                        div().text_xs().text_color(color_muted()).child("АРТИСТ"),
+                                        div()
+                                            .text_xs()
+                                            .text_color(color_muted())
+                                            .child(self.tr("АРТИСТ", "ARTIST")),
                                     )
                                     .child(
                                         div()
@@ -15475,7 +15675,10 @@ impl YandexFast {
                                     .flex_1()
                                     .gap_2()
                                     .child(
-                                        div().text_xs().text_color(color_muted()).child("ПЛЕЙЛИСТ"),
+                                        div()
+                                            .text_xs()
+                                            .text_color(color_muted())
+                                            .child(self.tr("ПЛЕЙЛИСТ", "PLAYLIST")),
                                     )
                                     .child(
                                         div()
@@ -16078,7 +16281,7 @@ impl YandexFast {
                                         .child(
                                             Button::new("seek-back-15-book")
                                                 .ghost()
-                                                .label("−15 сек")
+                                                .label(self.tr("−15 сек", "−15 sec"))
                                                 .on_click(
                                                     cx.listener(|this, _, _, _| {
                                                         this.seek_by(-15.0)
@@ -16088,7 +16291,7 @@ impl YandexFast {
                                         .child(
                                             Button::new("bookmark-add")
                                                 .primary()
-                                                .label("+ закладка")
+                                                .label(self.tr("+ закладка", "+ bookmark"))
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.add_bookmark_here(cx)
                                                 })),
@@ -16096,7 +16299,7 @@ impl YandexFast {
                                         .child(
                                             Button::new("seek-forward-15-book")
                                                 .ghost()
-                                                .label("+15 сек")
+                                                .label(self.tr("+15 сек", "+15 sec"))
                                                 .on_click(
                                                     cx.listener(|this, _, _, _| this.seek_by(15.0)),
                                                 ),
@@ -16220,7 +16423,7 @@ impl YandexFast {
                                         .text_sm()
                                         .font_semibold()
                                         .text_color(color_fg())
-                                        .child("Похожие треки"),
+                                        .child(self.tr("Похожие треки", "Similar tracks")),
                                 )
                                 .children(self.similar_tracks.iter().take(5).enumerate().map(
                                     |(index, similar)| {
@@ -16372,7 +16575,7 @@ impl YandexFast {
                         Button::new("lyrics-offset-minus")
                             .ghost()
                             .xsmall()
-                            .label("−0.5 с")
+                            .label(self.tr("−0.5 с", "−0.5 s"))
                             .on_click(
                                 cx.listener(|this, _, _, cx| this.adjust_lyrics_offset(-0.5, cx)),
                             ),
@@ -16381,7 +16584,7 @@ impl YandexFast {
                         Button::new("lyrics-offset-plus")
                             .ghost()
                             .xsmall()
-                            .label("+0.5 с")
+                            .label(self.tr("+0.5 с", "+0.5 s"))
                             .on_click(
                                 cx.listener(|this, _, _, cx| this.adjust_lyrics_offset(0.5, cx)),
                             ),
@@ -16426,7 +16629,9 @@ impl YandexFast {
             .when_some(track, |this, track| {
                 this.child(muted(format!("{} — {}", track.artist_line(), track.title)))
             })
-            .when(self.lyrics_loading, |this| this.child("Загружаю текст…"))
+            .when(self.lyrics_loading, |this| {
+                this.child(self.tr("Загружаю текст…", "Loading lyrics…"))
+            })
             .when_some(
                 self.lyrics.clone().filter(|lyrics| !lyrics.is_empty()),
                 |this, lyrics| {
@@ -17097,13 +17302,14 @@ impl YandexFast {
                         this.child(muted(format!(
                             "{} · {}{}{}",
                             account.display_name,
-                            account_subscription_summary(&account),
+                            localized_account_subscription_summary(&account, self.interface_language),
                             registered,
                             vendor,
                         )))
                         .when(!account.permissions.is_empty(), |this| {
                             this.child(muted(format!(
-                                "Возможности аккаунта: {}",
+                                "{}: {}",
+                                self.tr("Возможности аккаунта", "Account capabilities"),
                                 account.permissions.join(", ")
                             )))
                         })
@@ -17160,7 +17366,7 @@ impl YandexFast {
                     .border_color(color_border())
                     .child(
                         div().h_flex().items_center().gap_3()
-                            .child(div().size_10().rounded_full().bg(color_yellow()).flex().items_center().justify_center().child(div().font_bold().text_xl().text_color(ON_YELLOW).child("Я")))
+                            .child(div().size_10().rounded_full().bg(color_yellow()).flex().items_center().justify_center().child(div().font_bold().text_xl().text_color(ON_YELLOW).child(self.tr("Я", "Me"))))
                             .child(div().v_flex().child(div().text_xl().font_bold().child("YandexFast")).child(div().text_xs().text_color(color_muted()).child(self.tr("Яндекс Музыка без Chromium", "Yandex Music without Chromium"))))
                     )
                     .child(muted(self.tr("Войдите через официальный OAuth Device Flow или вставьте готовый OAuth token.", "Sign in with the official OAuth Device Flow or paste an existing OAuth token.")))
