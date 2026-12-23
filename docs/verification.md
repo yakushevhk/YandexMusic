@@ -11,6 +11,7 @@ GitHub Actions (`ci.yml`) прогоняет на `ubuntu-latest`, `macos-latest
 - `cargo test --locked`
 - `cargo build --release --locked`
 - `bash -n scripts/*.sh` на Linux/macOS
+- `python3 scripts/check_i18n.py` на Linux: каждая строка, проведённая через UI translator, должна иметь казахский и узбекский перевод
 
 Release workflow собирает Linux `x86_64`, macOS Universal (`arm64` + `x86_64`) и Windows `x86_64`, затем публикует архивы и `SHA256SUMS.txt`.
 
@@ -243,6 +244,13 @@ Release workflow собирает Linux `x86_64`, macOS Universal (`arm64` + `x8
 - Linux updater smoke проверен end-to-end от опубликованного `0.7.12`: binary с точным SHA-256 `2ded210e479657b023098af3a8ede17f5231a66b21e79951d6436dbca66a0fcc` запущен с принудительной текущей версией `0.7.12` и install-path override, автоматически скачал/проверил/установил `0.8.0`; итоговый файл byte-for-byte совпал с распакованным публичным Linux binary `0.8.0` (`7fcd49f0493539a545fcd5d5b8d4f426e9c7799ff37f4104cc14048d9220457e`).
 - скачанный публичный Linux binary `0.8.0` отдельно запущен в Xvfb: окно `YandexFast` реально mapped, stdout/stderr `0` байт, isolated audio cache `0` файлов.
 - ограничения остаются честными: physical audible output, tray/media-key integration и интерактивный UI на реальных macOS/Windows с этой Linux VM не проверялись; macOS/Windows проверены Release/artifact structure после публикации. Настоящий ALSA failure не воспроизводился детерминированно. Shuffle order остаётся случайным, поэтому prefetch prediction проверяется как memory-only behavior, а не как гарантия конкретного следующего трека.
+
+## Аудит локализации 2026-12-23
+
+- статический аудит подтвердил, что казахский и узбекский языки уже были добавлены архитектурно, но покрытие было неполным: tray понимал только Russian/English и не обновлялся при живом переключении, а контекстные меню, экран входа, placeholders полей, accessibility labels и нижняя часть настроек частично оставались на русском. Эти пробелы исправлены; выбор языка теперь доступен уже до авторизации.
+- автоматические проверки после исправлений зелёные: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --locked` (`37/37`), `bash -n scripts/*.sh`, `python3 scripts/check_i18n.py` (`278` строк, проведённых через translator; казахских и узбекских entries по `285`).
+- live unauthenticated UI-smoke на Linux VM: приложение запущено, экран входа протыкан мышью, переключение Russian→Kazakh→Uzbek→English→Russian меняет текст сразу, placeholders соответствуют языку, Uzbek остаётся выбранным после полного restart приложения, Device Flow реально генерирует код и открывает `ya.ru/device`, текст срока действия кода локализован, invalid token показывает локализованную ошибку входа. Аудио-кэш после прогона: `0` файлов.
+- ограничение именно этой проверки: без действующего Яндекс OAuth token authenticated playback/library/stations/search не повторялись; прежняя полная authenticated regression `0.9.2` описана ниже, но она не покрывала добавленные после неё строки интерфейса.
 
 ## Проверка 0.9.2
 

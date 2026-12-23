@@ -10,6 +10,14 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, 
 pub struct TrayIntegration {
     icon: TrayIcon,
     track_item: MenuItem,
+    toggle_item: MenuItem,
+    previous_item: MenuItem,
+    next_item: MenuItem,
+    like_item: MenuItem,
+    dislike_item: MenuItem,
+    show_item: MenuItem,
+    quit_item: MenuItem,
+    language: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,8 +31,59 @@ pub enum TrayAction {
     Quit,
 }
 
+fn tray_labels(
+    language: &str,
+) -> (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+) {
+    match language {
+        "en" => (
+            "Play / Pause",
+            "Previous track",
+            "Next track",
+            "Like",
+            "Dislike",
+            "Show YandexFast",
+            "Quit",
+        ),
+        "kk" => (
+            "Үзіліс / ойнату",
+            "Алдыңғы трек",
+            "Келесі трек",
+            "Ұнады",
+            "Ұнамады",
+            "YandexFast көрсету",
+            "Шығу",
+        ),
+        "uz" => (
+            "Pauza / ijro",
+            "Oldingi trek",
+            "Keyingi trek",
+            "Yoqtirish",
+            "Yoqtirmaslik",
+            "YandexFast ko‘rsatish",
+            "Chiqish",
+        ),
+        _ => (
+            "Пауза / играть",
+            "Предыдущий трек",
+            "Следующий трек",
+            "Нравится",
+            "Не нравится",
+            "Показать YandexFast",
+            "Выйти",
+        ),
+    }
+}
+
 impl TrayIntegration {
-    pub fn new(english_ui: bool) -> Option<Self> {
+    pub fn new(language: &str) -> Option<Self> {
         let menu = Menu::new();
         let (
             toggle_label,
@@ -34,27 +93,7 @@ impl TrayIntegration {
             dislike_label,
             show_label,
             quit_label,
-        ) = if english_ui {
-            (
-                "Play / Pause",
-                "Previous track",
-                "Next track",
-                "Like",
-                "Dislike",
-                "Show YandexFast",
-                "Quit",
-            )
-        } else {
-            (
-                "Пауза / играть",
-                "Предыдущий трек",
-                "Следующий трек",
-                "Нравится",
-                "Не нравится",
-                "Показать YandexFast",
-                "Выйти",
-            )
-        };
+        ) = tray_labels(language);
         let track_item = MenuItem::with_id("track", "YandexFast", false, None);
         let toggle = MenuItem::with_id("toggle", toggle_label, true, None);
         let previous = MenuItem::with_id("previous", previous_label, true, None);
@@ -82,7 +121,41 @@ impl TrayIntegration {
             .with_icon(tray_icon_image())
             .build()
             .ok()?;
-        Some(Self { icon, track_item })
+        Some(Self {
+            icon,
+            track_item,
+            toggle_item: toggle,
+            previous_item: previous,
+            next_item: next,
+            like_item: like,
+            dislike_item: dislike,
+            show_item: show,
+            quit_item: quit,
+            language: language.to_string(),
+        })
+    }
+
+    pub fn set_language(&mut self, language: &str) {
+        if self.language == language {
+            return;
+        }
+        self.language = language.to_string();
+        let (
+            toggle_label,
+            previous_label,
+            next_label,
+            like_label,
+            dislike_label,
+            show_label,
+            quit_label,
+        ) = tray_labels(language);
+        self.toggle_item.set_text(toggle_label);
+        self.previous_item.set_text(previous_label);
+        self.next_item.set_text(next_label);
+        self.like_item.set_text(like_label);
+        self.dislike_item.set_text(dislike_label);
+        self.show_item.set_text(show_label);
+        self.quit_item.set_text(quit_label);
     }
 
     pub fn update_track(
@@ -93,7 +166,16 @@ impl TrayIntegration {
         position: f64,
         duration: f64,
     ) {
-        let state = if paused { "Paused" } else { "Playing" };
+        let state = match (self.language.as_str(), paused) {
+            ("en", true) => "Paused",
+            ("en", false) => "Playing",
+            ("kk", true) => "Үзіліс",
+            ("kk", false) => "Ойналуда",
+            ("uz", true) => "Pauza",
+            ("uz", false) => "Ijroda",
+            (_, true) => "Пауза",
+            (_, false) => "Играет",
+        };
         let progress = if duration > 1.0 {
             format!(" · {:.0}%", (position / duration).clamp(0.0, 1.0) * 100.0)
         } else {

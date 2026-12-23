@@ -779,14 +779,183 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Жанр" => "Жанр",
         "Активность" => "Белсенділік",
         "Станция" => "Станция",
-        "Основная навигация, команды и onboarding переведены; часть серверных сообщений остаётся на русском." => "Негізгі навигация, командалар мен onboarding аударылған; серверлік хабарлардың бір бөлігі орысша қалады.",
+        "Навигация, команды, onboarding, основные настройки, контекстные меню, tray и подсказки переведены; часть detail-страниц, серверные данные и технические сообщения остаются на русском." => "Навигация, командалар, onboarding, негізгі баптаулар, контекст мәзірлері, tray және анықтамалар аударылған; detail-беттердің бір бөлігі, сервер деректері және техникалық хабарлар орысша қалады.",
         "Порядок боковой панели" => "Бүйір панелінің реті",
         "Стрелки меняют порядок основных разделов; настройка сохраняется локально." => "Стрелкалар негізгі бөлімдер ретін өзгертеді; баптау локальді сақталады.",
         "Компактные режимы убирают лишние обложки и вторую строку, чтобы в окне помещалось больше музыки." => "Ықшам режимдер артық мукабалар мен екінші жолды жасырып, терезеге көбірек музыка сыйдырады.",
         "HQ / быстро" => "HQ / жылдам",
         "Интенсивность фона Волны" => "Толқын фонының қарқындылығы",
         "Уведомления смены трека" => "Трек ауысу хабарландырулары",
-        "Точная подсветка слов" => "Сөздерді дәл ұшыру",
+        "Точная подсветка слов" => "Сөздерді дәл белгілеу",
+        "Настройки: анимации и визуал" => "Баптаулар: анимациялар мен визуал",
+        "Настройки: звук и устройство" => "Баптаулар: дыбыс пен құрылғы",
+        "Настройки: кэш и приватность" => "Баптаулар: кэш пен құпиялылық",
+        "Таймер сна 30 минут" => "Ұйқы таймері 30 минут",
+        "Выключить таймер сна" => "Ұйқы таймерін өшіру",
+        "Выберите трек для mini player" => "Mini player үшін трек таңдаңыз",
+        "Развернуть окно" => "Терезені қалпына келтіру",
+        "Быстрый старт: запустите Мою Волну, зажмите Cmd/Ctrl для подсказок, откройте Cmd/Ctrl+K для команд, а в книгах используйте ±15 секунд, скорость и закладки." => "Жылдам бастау: Менің толқынымды іске қосыңыз, кеңестер үшін Cmd/Ctrl басып тұрыңыз, командалар үшін Cmd/Ctrl+K ашыңыз, ал кітаптарда ±15 секунд, жылдамдық пен бетбелгілерді пайдаланыңыз.",
+        "Волна показывает karaoke-строки, фон подстраивается под обложку, а в библиотеке есть локальная история и статистика. Скачивания треков нет — только стриминг." => "Толқын karaoke жолдарын көрсетеді, фон мұқабаға бейімделеді, ал кітапханада жергілікті тарих пен статистика бар. Тректерді жүктеу жоқ — тек стриминг.",
+        "Часто слушаемое" => "Жиі тыңдалатын",
+        "Ваши самые повторяемые треки" => "Ең жиі қайталанатын тректеріңіз",
+        "Забытые любимые" => "Ұмытылған сүйіктілер",
+        "Лайкнутые треки, которые давно не звучали" => "Жақында ойналмаған ұнаған тректер",
+        "Вернуться к старому" => "Ескілерге оралу",
+        "Треки из истории недели назад и раньше" => "Апта бұрын және одан ертерек тыңдалған тректер",
+        "Короткий фокус" => "Қысқа фокус",
+        "Компактные треки для рабочего ритма" => "Жұмыс ырғағына арналған қысқа тректер",
+        "Для вас и тренды" => "Сіз үшін және трендтер",
+        "Discovery mix" => "Discovery mix",
+        "Давно не слушали" => "Ұзақ тыңдалмағандар",
+        "Собираем для вас" => "Сіз үшін жиналуда",
+        "Новое у любимых артистов" => "Сүйікті орындаушылардан жаңалықтар",
+        "Чарт прямо сейчас" => "Дәл қазіргі чарт",
+        "Волна энергии" => "Энергия толқыны",
+        "Волна спокойствия" => "Тыныштық толқыны",
+        "Волна счастья" => "Бақыт толқыны",
+        "Электронная волна" => "Электронды толқын",
+        "Настроить волну" => "Толқынды баптау",
+        "ПЕРСОНАЛЬНАЯ СТАНЦИЯ" => "ЖЕКЕ СТАНЦИЯ",
+        "Запустите трек, станцию или Волну — следующие композиции появятся здесь. Через правый клик можно добавлять треки следующими или в конец очереди." => "Тректі, станцияны немесе Толқынды іске қосыңыз — келесі композициялар осында пайда болады. Тінтуірдің оң батырмасы арқылы тректерді келесі немесе кезек соңына қоюға болады.",
+        "короткое overlap-смешивание при смене треков" => "тректер ауысканда қысқа overlap-араласу",
+        "native notification при переходе на новый трек" => "жаңа трек басталғанда жүйелік notification",
+        "opt-in LRCLIB: отправляет название, исполнителя, альбом и длительность трека" => "opt-in LRCLIB: трек атауын, орындаушыны, альбом мен ұзақтығын жібереді",
+        "15 мин" => "15 мин",
+        "30 мин" => "30 мин",
+        "60 мин" => "60 мин",
+        "Очистка не трогает токен, настройки, закладки и прогресс глав; аудиофайлы не удаляются, потому что клиент их не сохраняет." => "Тазалау токенге, баптауларға, бетбелгілер мен тарау прогрессіне тимейді; аудиофайлдар жойылмайды, өйткені клиент оларды сақтамайды.",
+        "Играть следующим" => "Келесі болып ойнату",
+        "Добавить в конец очереди" => "Кезек соңына қосу",
+        "Убрать лайк" => "Лайкты алып тастау",
+        "Лайк" => "Лайк",
+        "Открыть альбом" => "Альбомды ашу",
+        "Исполнитель" => "Орындаушы",
+        "Открыть исполнителя" => "Орындаушыны ашу",
+        "Копировать название и исполнителя" => "Атау мен орындаушыны көшіру",
+        "Поделиться — копировать ссылку" => "Бөлісу — сілтемені көшіру",
+        "Открыть в браузере" => "Браузерде ашу",
+        "Открепить" => "Бекітуді алу",
+        "Закрепить" => "Бекіту",
+        "Радио по исполнителю" => "Орындаушы радиосы",
+        "Включить перемешивание" => "Араластыруды қосу",
+        "Выключить перемешивание" => "Араластыруды өшіру",
+        "Включить повтор очереди" => "Кезекті қайталауды қосу",
+        "Повторять один трек" => "Бір тректі қайталау",
+        "Выключить повтор" => "Қайталауды өшіру",
+        "Назад на 15 секунд" => "15 секунд артқа",
+        "Вперёд на 15 секунд" => "15 секунд алға",
+        "Радио по текущему треку" => "Ағымдағы трек радиосы",
+        "Убрать дизлайк" => "Дизлайкты алу",
+        "Не нравится" => "Ұнамайды",
+        "Громкость ниже" => "Дыбыс деңгейін төмендету",
+        "Громкость выше" => "Дыбыс деңгейін жоғарылату",
+        "Настройки аккаунта" => "Аккаунт баптаулары",
+        "Скопировать диагностику" => "Диагностиканы көшіру",
+        "Открыть аккаунт в браузере" => "Аккаунтты браузерде ашу",
+        "Выйти" => "Шығу",
+        "В плейлист" => "Плейлистке",
+        "Яндекс Музыка без Chromium" => "Chromium-сіз Яндекс Музыка",
+        "Войдите через официальный OAuth Device Flow или вставьте готовый OAuth token." => "Ресми OAuth Device Flow арқылы кіріңіз немесе дайын OAuth token қойыңыз.",
+        "Независимая open-source сборка для энтузиастов; не аффилирована с Яндексом." => "Энтузиастерге арналған тәуелсіз open-source сборка; Яндекспен байланысты емес.",
+        "Подключить" => "Қосылу",
+        "Войти через ya.ru/device" => "ya.ru/device арқылы кіру",
+        "Код подтверждения" => "Растау коды",
+        "OAuth-токен Яндекс Музыки" => "Яндекс Музыка OAuth-токені",
+        "Треки, книги, подкасты, альбомы, артисты" => "Тректер, кітаптар, подкасттер, альбомдар, орындаушылар",
+        "Действие, трек, плейлист, настройка… · Ctrl+N/P" => "Әрекет, трек, плейлист, баптау… · Ctrl+N/P",
+        "Название плейлиста" => "Плейлист атауы",
+        "Новое название" => "Жаңа атау",
+        "Описание плейлиста" => "Плейлист сипаттамасы",
+        "Путь к PNG/JPEG обложке" => "PNG/JPEG мұқаба жолы",
+        "Путь к JSON/CSV/TXT плейлиста" => "JSON/CSV/TXT плейлист жолы",
+        "Поиск в списке треков" => "Тректер тізімінен іздеу",
+        "Фильтр коллекции" => "Коллекция фильтрі",
+        "Открыть папку кеша" => "Кэш қалтасын ашу",
+        "Очистить обложки" => "Мұқабаларды тазалау",
+        "Очистить историю" => "Тарихты тазалау",
+        "Обновления" => "Жаңартулар",
+        "Проверить" => "Тексеру",
+        "Автообновление" => "Автожаңарту",
+        "Перезапустить" => "Қайта іске қосу",
+        "При включённом автообновлении приложение само проверяет GitHub Releases, скачивает сборку для текущей платформы, проверяет SHA-256 и устанавливает обновление." => "Автожаңарту қосылғанда қолданба GitHub Releases-ті тексеріп, ағымдағы платформаға арналған сборканы жүктеп, SHA-256 тексеріп, жаңартуды орнатады.",
+        "Что нового и диагностика" => "Жаңалықтар және диагностика",
+        "Что нового" => "Жаңалықтар",
+        "Сообщить о проблеме" => "Мәселе туралы хабарлау",
+        "Отладочная панель: вкл" => "Отладка панелі: қосулы",
+        "Отладочная панель" => "Отладка панелі",
+        "Отчёт содержит только версию, ОС, аудио-backend, размер кеша и состояние обновлений — токен и личные данные в него не попадают." => "Есепте тек нұсқа, ОЖ, аудио-backend, кэш көлемі және жаңарту күйі болады — токен мен жеке деректер кірмейді.",
+        "Авторизация" => "Авторизация",
+        "Токен хранится локально в ~/.config/yandexfast/token с правами 600." => "Токен ~/.config/yandexfast/token ішінде 600 құқықтарымен жергілікті сақталады.",
+        "Войти через устройство" => "Құрылғы арқылы кіру",
+        "Горячие клавиши" => "Жылдам пернелер",
+        "О приложении" => "Қолданба туралы",
+        "Открыть GitHub Issues" => "GitHub Issues ашу",
+        "Скорость" => "Жылдамдық",
+        "HQ MP3 стартует быстрее; Lossless использует FLAC/FLAC-MP4, когда Яндекс его отдаёт." => "HQ MP3 жылдам іске қосылады; Яндекс берген кезде Lossless FLAC/FLAC-MP4 қолданады.",
+        "При выборе текущий трек перезапускается с той же позиции. Если устройство пропадает во время воспроизведения, плеер сначала сам пробует fallback на другое доступное устройство." => "Таңдалғанда ағымдағы трек сол позициядан қайта іске қосылады. Құрылғы ойнату кезінде жоғалса, плеер алдымен басқа қолжетімді құрылғыға fallback жасайды.",
+        "За последние 15 секунд громкость плавно уходит в ноль; режим «После трека» специально отключает crossfade-переход на следующий трек." => "Соңғы 15 секундта дыбыс деңгейі біртіндеп нөлге түседі; «Тректен кейін» режимі келесі трекке crossfade-өтуді арнайы өшіреді.",
+        "Вставьте OAuth-токен или используйте вход через устройство" => "OAuth-токенді қойыңыз немесе құрылғы арқылы кіріңіз",
+        "Пауза или воспроизведение" => "Үзіліс немесе ойнату",
+        "Переместить в очереди выше" => "Кезекте жоғары жылжыту",
+        "Переместить в очереди ниже" => "Кезекте төмен жылжыту",
+        "Переместить выше" => "Жоғары жылжыту",
+        "Переместить ниже" => "Төмен жылжыту",
+        "Убрать из плейлиста" => "Плейлисттен алып тастау",
+        "Назад" => "Артқа",
+        "Вперёд" => "Алға",
+        "Перемотка трека" => "Тректі айналдыру",
+        "Раздел выше" => "Бөлім жоғары",
+        "Раздел ниже" => "Бөлім төмен",
+        "Развернуть сейчас играет" => "Қазір ойнауда экранын ашу",
+        "Дополнительные кнопки плеера" => "Плеердің қосымша батырмалары",
+        "Готов" => "Дайын",
+        "Проверяю токен…" => "Токен тексерілуде…",
+        "Код устройства уже активен. Введите его или дождитесь истечения." => "Құрылғы коды әлдеқашан белсенді. Оны енгізіңіз немесе мерзімі біткенін күтіңіз.",
+        "Запрашиваю код устройства…" => "Құрылғы коды сұралуда…",
+        "Device Flow не стартовал" => "Device Flow іске қосылмады",
+        "Введите код" => "Кодты енгізіңіз",
+        "Вход через устройство не завершился" => "Құрылғы арқылы кіру аяқталмады",
+        "Запросите новый код." => "Жаңа код сұраңыз.",
+        "Нужен вход" => "Кіру қажет",
+        "Код устройства истёк. Нажмите «Войти через ya.ru/device» ещё раз." => "Құрылғы кодының мерзімі бітті. «ya.ru/device арқылы кіру» батырмасын қайта басыңыз.",
+        "Не удалось войти" => "Кіру мүмкін болмады",
+        "Жду загрузку коллекции…" => "Коллекция жүктелуін күтуде…",
+        "Собираю discovery mix из серверных похожих треков" => "Серверлік ұқсас тректерден discovery mix құрастырылуда",
+        "Загружаю" => "Жүктелуде",
+        "Убираю дизлайк" => "Дизлайк алынуда",
+        "Не нравится — переключаю" => "Ұнамады — ауыстырылуда",
+        "Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Минимум — приглушённое движение до 6 fps для работы, Полные — до 60 fps, Эконом — без движения. На паузе Волна всегда статична. Сейчас:" => "Auto GPU-да жұмсақ сценаны, ал бағдарламалық рендерингте статикалық фонды қолданады. Баланс — 30 fps дейін, Минимум — жұмыс үшін 6 fps дейін бәсең қозғалыс, Полные — 60 fps дейін, Эконом — қозғалыссыз. Үзілісте Толқын әрқашан статикалық. Қазір:",
+        "Режимы визуала меняют и vapor-ауру, и фон: Vapor — базовый мягкий пар, Neon — шире и спокойнее, Cinema — компактнее и контрастнее, Mist — широкий медленный туман, Halo — собранное яркое кольцо. Реакция зависит от баса, середины, верхов и onset-пульса." => "Визуал режимдері vapor-аураны да, фонды да өзгертеді: Vapor — негізгі жұмсақ бу, Neon — кеңірек және тынышырақ, Cinema — ықшам әрі контрастты, Mist — кең баяу тұман, Halo — жинақы жарқыл сақина. Реакция басқа, орташа жиілікке, жоғары жиілікке және onset-пульсқа байланысты.",
+        "Space/Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±15 секунд" => "Space/Ctrl+Space — үзіліс/ойнату · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±15 секунд",
+        "Ctrl+↑/↓ — громкость · Ctrl+M — без звука · Ctrl+Shift+S/R — перемешать/повтор" => "Ctrl+↑/↓ — дыбыс деңгейі · Ctrl+M — дыбыссыз · Ctrl+Shift+S/R — араластыру/қайталау",
+        "{nav_modifier}+1…6 — разделы · {nav_modifier}+F — поиск · {nav_modifier}+K — команды · {nav_modifier}+L — лайк · {nav_modifier}+T — радио" => "{nav_modifier}+1…6 — бөлімдер · {nav_modifier}+F — іздеу · {nav_modifier}+K — командалар · {nav_modifier}+L — лайк · {nav_modifier}+T — радио",
+        "Ctrl+Q — очередь · Ctrl+B — закладка · Ctrl+Tab — фильтр поиска · Ctrl+[ / ] — скорость · Enter/Ctrl+Enter/Shift+Enter — трек из списка" => "Ctrl+Q — кезек · Ctrl+B — бетбелгі · Ctrl+Tab — іздеу фильтрі · Ctrl+[ / ] — жылдамдық · Enter/Ctrl+Enter/Shift+Enter — тізімдегі трек",
+        "Неофициальный клиент · Rust + GPUI Kit · без Chromium" => "Ресми емес клиент · Rust + GPUI Kit · Chromium-сіз",
+        "Публичная open-source сборка для энтузиастов. Не является продуктом Яндекса, не аффилирована с ним и не одобрена им." => "Энтузиастерге арналған ашық open-source сборка. Яндекс өнімі емес, онымен байланысты емес және ол мақұлдамаған.",
+        "Сервис, товарные знаки и контент принадлежат их правообладателям. Приложение распространяется as-is по MIT." => "Сервис, сауда белгілері мен контент правообладательлеріне тиесілі. Қолданба MIT бойынша as-is таратылады.",
+        "Вопросы и ошибки: владелец проекта через GitHub Issues." => "Сұрақтар мен қателер: GitHub Issues арқылы жоба иесіне.",
+        "В избранном" => "Таңдаулыларда",
+        "В избранное" => "Таңдаулыларға",
+        "Здесь пока нет треков" => "Мұнда әзірге тректер жоқ",
+        "Ничего не найдено в этом списке" => "Бұл тізімде ештеңе табылмады",
+        "Измените или очистите фильтр над списком." => "Тізім үстіндегі фильтрді өзгертіңіз немесе тазалаңыз.",
+        "Популярные треки" => "Танымал тректер",
+        "Похожие артисты" => "Ұқсас орындаушылар",
+        "Переименовать" => "Атын өзгерту",
+        "Удалить" => "Жою",
+        "Описание" => "Сипаттама",
+        "Публичный" => "Жария",
+        "Приватный" => "Жеке",
+        "Обложка" => "Мұқаба",
+        "Убрать выбранные" => "Таңдалғандарды алып тастау",
+        "Снять выбор" => "Таңдауды алу",
+        "Закреплён" => "Бекітілген",
+        "Добавить играющий" => "Ойналған тректі қосу",
+        "Экспорт JSON/CSV/TXT" => "JSON/CSV/TXT экспорт",
+        "Продолжить" => "Жалғастыру",
+        "Моя полка" => "Менің сөрем",
+        "Пока недостаточно данных" => "Әзірге деректер жеткіліксіз",
+        "Книга/подкаст" => "Кітап/подкаст",
         _ => return None,
     })
 }
@@ -905,7 +1074,7 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Жанр" => "Janr",
         "Активность" => "Faoliyat",
         "Станция" => "Stansiya",
-        "Основная навигация, команды и onboarding переведены; часть серверных сообщений остаётся на русском." => "Asosiy navigatsiya, buyruqlar va onboarding tarjima qilingan; server xabarlarining bir qismi rus tilida qoladi.",
+        "Навигация, команды, onboarding, основные настройки, контекстные меню, tray и подсказки переведены; часть detail-страниц, серверные данные и технические сообщения остаются на русском." => "Navigatsiya, buyruqlar, onboarding, asosiy sozlamalar, kontekst menyulari, tray va ko‘rsatmalar tarjima qilingan; detail-sahifalarning bir qismi, server ma’lumotlari va texnik xabarlar rus tilida qoladi.",
         "Порядок боковой панели" => "Yon panel tartibi",
         "Стрелки меняют порядок основных разделов; настройка сохраняется локально." => "Strelkalar asosiy bo‘limlar tartibini o‘zgartiradi; sozlama lokal saqlanadi.",
         "Компактные режимы убирают лишние обложки и вторую строку, чтобы в окне помещалось больше музыки." => "Ixcham rejimlar ortiqcha muqovalar va ikkinchi qatorni yashirib, oynaga ko‘proq musiqa sig‘diradi.",
@@ -913,6 +1082,175 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Интенсивность фона Волны" => "To‘lqin fonining intensivligi",
         "Уведомления смены трека" => "Trek almashinuvi bildirishnomalari",
         "Точная подсветка слов" => "So‘zlarni aniq belgilash",
+        "Настройки: анимации и визуал" => "Sozlamalar: animatsiyalar va vizual",
+        "Настройки: звук и устройство" => "Sozlamalar: ovoz va qurilma",
+        "Настройки: кэш и приватность" => "Sozlamalar: kesh va maxfiylik",
+        "Таймер сна 30 минут" => "Uyku taymeri 30 daqiqa",
+        "Выключить таймер сна" => "Uyku taymerini o‘chirish",
+        "Выберите трек для mini player" => "Mini-pleyer uchun trek tanlang",
+        "Развернуть окно" => "Oynani tiklash",
+        "Быстрый старт: запустите Мою Волну, зажмите Cmd/Ctrl для подсказок, откройте Cmd/Ctrl+K для команд, а в книгах используйте ±15 секунд, скорость и закладки." => "Tezkor boshlash: Mening to‘lqinimni ishga tushiring, ko‘rsatmalar uchun Cmd/Ctrl ni bosib turing, buyruqlar uchun Cmd/Ctrl+K ni oching, kitoblarda esa ±15 soniya, tezlik va xatcho‘plardan foydalaning.",
+        "Волна показывает karaoke-строки, фон подстраивается под обложку, а в библиотеке есть локальная история и статистика. Скачивания треков нет — только стриминг." => "To‘lqin karaoke qatorlarini ko‘rsatadi, fon muqovaga moslashadi, kutubxonada esa mahalliy tarix va statistika bor. Treklarni yuklab olish yo‘q — faqat striming.",
+        "Часто слушаемое" => "Tez-tez tinglanadigan",
+        "Ваши самые повторяемые треки" => "Eng ko‘p qayta tinglangan treklaringiz",
+        "Забытые любимые" => "Unutilgan sevimlilar",
+        "Лайкнутые треки, которые давно не звучали" => "Yaqinda ijro etilmagan yoqqan treklar",
+        "Вернуться к старому" => "Eskilarga qaytish",
+        "Треки из истории недели назад и раньше" => "Bir hafta oldin va undan avval tinglangan treklar",
+        "Короткий фокус" => "Qisqa fokus",
+        "Компактные треки для рабочего ритма" => "Ish ritmi uchun ixcham treklar",
+        "Для вас и тренды" => "Siz uchun va trendlar",
+        "Discovery mix" => "Discovery mix",
+        "Давно не слушали" => "Yaqinda tinglanmagan",
+        "Собираем для вас" => "Siz uchun yig‘ilmoqda",
+        "Новое у любимых артистов" => "Sevimli ijrochilardan yangiliklar",
+        "Чарт прямо сейчас" => "Hozirgi chart",
+        "Волна энергии" => "Energiya to‘lqini",
+        "Волна спокойствия" => "Tinchlik to‘lqini",
+        "Волна счастья" => "Baxt to‘lqini",
+        "Электронная волна" => "Elektron to‘lqin",
+        "Настроить волну" => "To‘lqinni sozlash",
+        "ПЕРСОНАЛЬНАЯ СТАНЦИЯ" => "SHAXSIY STANSIYA",
+        "Запустите трек, станцию или Волну — следующие композиции появятся здесь. Через правый клик можно добавлять треки следующими или в конец очереди." => "Trek, stansiya yoki To‘lqinni ishga tushiring — keyingi qo‘shiqlar shu yerda paydo bo‘ladi. O‘ng tugma orqali treklarni keyingi yoki navbat oxiriga qo‘shish mumkin.",
+        "короткое overlap-смешивание при смене треков" => "treklar almashinuvida qisqa overlap aralashuvi",
+        "native notification при переходе на новый трек" => "yangi trek boshlanganda tizim bildirishnomasi",
+        "opt-in LRCLIB: отправляет название, исполнителя, альбом и длительность трека" => "opt-in LRCLIB: trek nomi, ijrochi, albom va davomiyligini yuboradi",
+        "15 мин" => "15 daqiqa",
+        "30 мин" => "30 daqiqa",
+        "60 мин" => "60 daqiqa",
+        "Очистка не трогает токен, настройки, закладки и прогресс глав; аудиофайлы не удаляются, потому что клиент их не сохраняет." => "Tozalash token, sozlamalar, xatcho‘plar va boblar progressiga tegmaydi; audio fayllar o‘chirilmaydi, chunki mijoz ularni saqlamaydi.",
+        "Играть следующим" => "Keyingi navbatda ijro",
+        "Добавить в конец очереди" => "Navbat oxiriga qo‘shish",
+        "Убрать лайк" => "Laykni olib tashlash",
+        "Лайк" => "Layk",
+        "Открыть альбом" => "Albomni ochish",
+        "Исполнитель" => "Ijrochi",
+        "Открыть исполнителя" => "Ijrochini ochish",
+        "Копировать название и исполнителя" => "Nom va ijrochini nusxalash",
+        "Поделиться — копировать ссылку" => "Ulashish — havolani nusxalash",
+        "Открыть в браузере" => "Brauzerda ochish",
+        "Открепить" => "Qadashdan chiqarish",
+        "Закрепить" => "Qadash",
+        "Радио по исполнителю" => "Ijrochi radioni",
+        "Включить перемешивание" => "Aralashtirishni yoqish",
+        "Выключить перемешивание" => "Aralashtirishni o‘chirish",
+        "Включить повтор очереди" => "Navbatni takrorlashni yoqish",
+        "Повторять один трек" => "Bitta trekni takrorlash",
+        "Выключить повтор" => "Takrorlashni o‘chirish",
+        "Назад на 15 секунд" => "15 soniya orqaga",
+        "Вперёд на 15 секунд" => "15 soniya oldinga",
+        "Радио по текущему треку" => "Joriy trek radioni",
+        "Убрать дизлайк" => "Dislaykni olib tashlash",
+        "Не нравится" => "Yoqmaydi",
+        "Громкость ниже" => "Ovozni kamaytirish",
+        "Громкость выше" => "Ovozni oshirish",
+        "Настройки аккаунта" => "Hisob sozlamalari",
+        "Скопировать диагностику" => "Diagnostikani nusxalash",
+        "Открыть аккаунт в браузере" => "Hisobni brauzerda ochish",
+        "Выйти" => "Chiqish",
+        "В плейлист" => "Pleylistga",
+        "Яндекс Музыка без Chromium" => "Chromiumsiz Yandex Music",
+        "Войдите через официальный OAuth Device Flow или вставьте готовый OAuth token." => "Rasmiy OAuth Device Flow orqali kiring yoki tayyor OAuth tokenni kiriting.",
+        "Независимая open-source сборка для энтузиастов; не аффилирована с Яндексом." => "Havaskorlar uchun mustaqil open-source yig‘ma; Yandex bilan bog‘lanmagan.",
+        "Подключить" => "Ulanish",
+        "Войти через ya.ru/device" => "ya.ru/device orqali kirish",
+        "Код подтверждения" => "Tasdiqlash kodi",
+        "OAuth-токен Яндекс Музыки" => "Yandex Music OAuth tokeni",
+        "Треки, книги, подкасты, альбомы, артисты" => "Treklar, kitoblar, podkastlar, albomlar, ijrochilar",
+        "Действие, трек, плейлист, настройка… · Ctrl+N/P" => "Amal, trek, pleylist, sozlama… · Ctrl+N/P",
+        "Название плейлиста" => "Pleylist nomi",
+        "Новое название" => "Yangi nom",
+        "Описание плейлиста" => "Pleylist tavsifi",
+        "Путь к PNG/JPEG обложке" => "PNG/JPEG muqova yo‘li",
+        "Путь к JSON/CSV/TXT плейлиста" => "JSON/CSV/TXT pleylist yo‘li",
+        "Поиск в списке треков" => "Treklar ro‘yxatida qidirish",
+        "Фильтр коллекции" => "Kolleksiya filtri",
+        "Открыть папку кеша" => "Kesh papkasini ochish",
+        "Очистить обложки" => "Muqovalarni tozalash",
+        "Очистить историю" => "Tarixni tozalash",
+        "Обновления" => "Yangilanishlar",
+        "Проверить" => "Tekshirish",
+        "Автообновление" => "Avtoyangilash",
+        "Перезапустить" => "Qayta ishga tushirish",
+        "При включённом автообновлении приложение само проверяет GitHub Releases, скачивает сборку для текущей платформы, проверяет SHA-256 и устанавливает обновление." => "Avtoyangilash yoqilganda ilova GitHub Releases-ni tekshirib, joriy platforma uchun yig‘mani yuklab oladi, SHA-256-ni tekshiradi va yangilanishni o‘rnatadi.",
+        "Что нового и диагностика" => "Yangiliklar va diagnostika",
+        "Что нового" => "Yangiliklar",
+        "Сообщить о проблеме" => "Muammo haqida xabar berish",
+        "Отладочная панель: вкл" => "Nosozlik paneli: yoqilgan",
+        "Отладочная панель" => "Nosozlik paneli",
+        "Отчёт содержит только версию, ОС, аудио-backend, размер кеша и состояние обновлений — токен и личные данные в него не попадают." => "Hisobotda faqat versiya, OS, audio-backend, kesh hajmi va yangilanish holati bo‘ladi — token va shaxsiy ma’lumotlar kirmaydi.",
+        "Авторизация" => "Avtorizatsiya",
+        "Токен хранится локально в ~/.config/yandexfast/token с правами 600." => "Token ~/.config/yandexfast/token ichida 600 huquqlari bilan mahalliy saqlanadi.",
+        "Войти через устройство" => "Qurilma orqali kirish",
+        "Горячие клавиши" => "Tezkor tugmalar",
+        "О приложении" => "Ilova haqida",
+        "Открыть GitHub Issues" => "GitHub Issues-ni ochish",
+        "Скорость" => "Tezlik",
+        "HQ MP3 стартует быстрее; Lossless использует FLAC/FLAC-MP4, когда Яндекс его отдаёт." => "HQ MP3 tezroq ishga tushadi; Yandex berganda Lossless FLAC/FLAC-MP4 ishlatadi.",
+        "При выборе текущий трек перезапускается с той же позиции. Если устройство пропадает во время воспроизведения, плеер сначала сам пробует fallback на другое доступное устройство." => "Tanlanganda joriy trek xuddi shu pozitsiyadan qayta ishga tushadi. Qurilma ijro paytida yo‘qolsa, pleyer avval boshqa mavjud qurilmaga fallback qiladi.",
+        "За последние 15 секунд громкость плавно уходит в ноль; режим «После трека» специально отключает crossfade-переход на следующий трек." => "Oxirgi 15 soniyada ovoz asta-sekin nolga tushadi; «Trekdan keyin» rejimi keyingi trekka crossfade o‘tishni ataylab o‘chiradi.",
+        "Вставьте OAuth-токен или используйте вход через устройство" => "OAuth tokenni kiriting yoki qurilma orqali kiring",
+        "Пауза или воспроизведение" => "Pauza yoki ijro",
+        "Переместить в очереди выше" => "Navbatda yuqoriga surish",
+        "Переместить в очереди ниже" => "Navbatda pastga surish",
+        "Переместить выше" => "Yuqoriga surish",
+        "Переместить ниже" => "Pastga surish",
+        "Убрать из плейлиста" => "Pleylistdan olib tashlash",
+        "Назад" => "Orqaga",
+        "Вперёд" => "Oldinga",
+        "Перемотка трека" => "Trekni aylantirish",
+        "Раздел выше" => "Bo‘lim yuqoriga",
+        "Раздел ниже" => "Bo‘lim pastga",
+        "Развернуть сейчас играет" => "Hozir ijroda ekranini ochish",
+        "Дополнительные кнопки плеера" => "Pleyerning qo‘shimcha tugmalari",
+        "Готов" => "Tayyor",
+        "Проверяю токен…" => "Token tekshirilmoqda…",
+        "Код устройства уже активен. Введите его или дождитесь истечения." => "Qurilma kodi allaqachon faol. Uni kiriting yoki muddati tugashini kuting.",
+        "Запрашиваю код устройства…" => "Qurilma kodi so‘ralmoqda…",
+        "Device Flow не стартовал" => "Device Flow ishga tushmadi",
+        "Введите код" => "Kodni kiriting",
+        "Вход через устройство не завершился" => "Qurilma orqali kirish yakunlanmadi",
+        "Запросите новый код." => "Yangi kod so‘rang.",
+        "Нужен вход" => "Kirish kerak",
+        "Код устройства истёк. Нажмите «Войти через ya.ru/device» ещё раз." => "Qurilma kodi muddati tugadi. «ya.ru/device orqali kirish» tugmasini yana bosing.",
+        "Не удалось войти" => "Kirib bo‘lmadi",
+        "Жду загрузку коллекции…" => "Kolleksiya yuklanishini kutmoqda…",
+        "Собираю discovery mix из серверных похожих треков" => "Serverdagi o‘xshash treklardan discovery mix yig‘ilmoqda",
+        "Загружаю" => "Yuklanmoqda",
+        "Убираю дизлайк" => "Dislayk olinmoqda",
+        "Не нравится — переключаю" => "Yoqmaydi — almashtirilmoqda",
+        "Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Минимум — приглушённое движение до 6 fps для работы, Полные — до 60 fps, Эконом — без движения. На паузе Волна всегда статична. Сейчас:" => "Auto GPU-da silliq sahnadan, dasturiy renderingda esa statik fondan foydalanadi. Balans — 30 fps gacha, Minimal — ish uchun 6 fps gacha susaytirilgan harakat, To‘liq — 60 fps gacha, Ekonom — harakatsiz. Pauzada To‘lqin har doim statik. Hozir:",
+        "Режимы визуала меняют и vapor-ауру, и фон: Vapor — базовый мягкий пар, Neon — шире и спокойнее, Cinema — компактнее и контрастнее, Mist — широкий медленный туман, Halo — собранное яркое кольцо. Реакция зависит от баса, середины, верхов и onset-пульса." => "Vizual rejimlar vapor-aura va fonni o‘zgartiradi: Vapor — asosiy yumshoq bug‘, Neon — kengroq va tinchroq, Cinema — ixchamroq va kontrastroq, Mist — keng sekin tuman, Halo — ixcham yorug‘ halqa. Reaksiya bas, o‘rta va yuqori chastotalar hamda onset-pulsga bog‘liq.",
+        "Space/Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±15 секунд" => "Space/Ctrl+Space — pauza/ijro · Ctrl+←/→ — trek · Ctrl+Shift+←/→ — ±15 soniya",
+        "Ctrl+↑/↓ — громкость · Ctrl+M — без звука · Ctrl+Shift+S/R — перемешать/повтор" => "Ctrl+↑/↓ — ovoz · Ctrl+M — ovozsiz · Ctrl+Shift+S/R — aralashtirish/takrorlash",
+        "{nav_modifier}+1…6 — разделы · {nav_modifier}+F — поиск · {nav_modifier}+K — команды · {nav_modifier}+L — лайк · {nav_modifier}+T — радио" => "{nav_modifier}+1…6 — bo‘limlar · {nav_modifier}+F — qidiruv · {nav_modifier}+K — buyruqlar · {nav_modifier}+L — layk · {nav_modifier}+T — radio",
+        "Ctrl+Q — очередь · Ctrl+B — закладка · Ctrl+Tab — фильтр поиска · Ctrl+[ / ] — скорость · Enter/Ctrl+Enter/Shift+Enter — трек из списка" => "Ctrl+Q — navbat · Ctrl+B — xatcho‘p · Ctrl+Tab — qidiruv filtri · Ctrl+[ / ] — tezlik · Enter/Ctrl+Enter/Shift+Enter — ro‘yxatdagi trek",
+        "Неофициальный клиент · Rust + GPUI Kit · без Chromium" => "Norasmiy mijoz · Rust + GPUI Kit · Chromiumsiz",
+        "Публичная open-source сборка для энтузиастов. Не является продуктом Яндекса, не аффилирована с ним и не одобрена им." => "Havaskorlar uchun ommaviy open-source yig‘ma. Yandex mahsuloti emas, unga bog‘lanmagan va u tomonidan maqullanmagan.",
+        "Сервис, товарные знаки и контент принадлежат их правообладателям. Приложение распространяется as-is по MIT." => "Xizmat, savdo belgilari va kontent huquq egalariga tegishli. Ilova MIT bo‘yicha as-is tarqatiladi.",
+        "Вопросы и ошибки: владелец проекта через GitHub Issues." => "Savollar va xatolar: GitHub Issues orqali loyiha egasiga.",
+        "В избранном" => "Tanlanganlarda",
+        "В избранное" => "Tanlanganlarga",
+        "Здесь пока нет треков" => "Bu yerda hozircha treklar yo‘q",
+        "Ничего не найдено в этом списке" => "Bu ro‘yxatda hech narsa topilmadi",
+        "Измените или очистите фильтр над списком." => "Ro‘yxat ustidagi filtrni o‘zgartiring yoki tozalang.",
+        "Популярные треки" => "Ommabop treklar",
+        "Похожие артисты" => "O‘xshash ijrochilar",
+        "Переименовать" => "Nomini o‘zgartirish",
+        "Удалить" => "O‘chirish",
+        "Описание" => "Tavsif",
+        "Публичный" => "Ommaviy",
+        "Приватный" => "Shaxsiy",
+        "Обложка" => "Muqova",
+        "Убрать выбранные" => "Tanlanganlarni olib tashlash",
+        "Снять выбор" => "Tanlovni bekor qilish",
+        "Закреплён" => "Qadab qo‘yilgan",
+        "Добавить играющий" => "Ijroda bo‘lgan trekni qo‘shish",
+        "Экспорт JSON/CSV/TXT" => "JSON/CSV/TXT eksport",
+        "Продолжить" => "Davom ettirish",
+        "Моя полка" => "Mening javonim",
+        "Пока недостаточно данных" => "Hozircha ma’lumot yetarli emas",
+        "Книга/подкаст" => "Kitob/podkast",
         _ => return None,
     })
 }
@@ -3378,6 +3716,19 @@ fn analyze_audio_envelope(data: AudioData) -> Option<AudioEnvelope> {
     })
 }
 
+fn localized_interface_text<'a>(
+    language: InterfaceLanguage,
+    russian: &'a str,
+    english: &'a str,
+) -> &'a str {
+    match language {
+        InterfaceLanguage::Russian => russian,
+        InterfaceLanguage::English => english,
+        InterfaceLanguage::Kazakh => kazakh_text(russian).unwrap_or(russian),
+        InterfaceLanguage::Uzbek => uzbek_text(russian).unwrap_or(russian),
+    }
+}
+
 impl YandexFast {
     fn apply_component_theme(window: &mut Window, cx: &mut Context<Self>, light: bool) {
         Theme::change(
@@ -3445,30 +3796,76 @@ impl YandexFast {
         let (notification_action_tx, notification_action_rx) = mpsc::channel();
         let token_input = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("OAuth-токен Яндекс Музыки")
+                .placeholder(localized_interface_text(
+                    interface_language,
+                    "OAuth-токен Яндекс Музыки",
+                    "Yandex Music OAuth token",
+                ))
                 .masked(true)
         });
         let search_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("Треки, книги, подкасты, альбомы, артисты")
+            InputState::new(window, cx).placeholder(localized_interface_text(
+                interface_language,
+                "Треки, книги, подкасты, альбомы, артисты",
+                "Tracks, books, podcasts, albums, artists",
+            ))
         });
         let command_input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("Действие, трек, плейлист, настройка… · Ctrl+N/P")
+            InputState::new(window, cx).placeholder(localized_interface_text(
+                interface_language,
+                "Действие, трек, плейлист, настройка… · Ctrl+N/P",
+                "Action, track, playlist, setting… · Ctrl+N/P",
+            ))
         });
-        let playlist_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Название плейлиста"));
-        let playlist_rename_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Новое название"));
-        let playlist_meta_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Описание плейлиста"));
-        let playlist_cover_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Путь к PNG/JPEG обложке"));
-        let import_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Путь к JSON/CSV/TXT плейлиста"));
-        let detail_filter_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Поиск в списке треков"));
-        let library_filter_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Фильтр коллекции"));
+        let playlist_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(localized_interface_text(
+                interface_language,
+                "Название плейлиста",
+                "Playlist name",
+            ))
+        });
+        let playlist_rename_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(localized_interface_text(
+                interface_language,
+                "Новое название",
+                "New name",
+            ))
+        });
+        let playlist_meta_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(localized_interface_text(
+                interface_language,
+                "Описание плейлиста",
+                "Playlist description",
+            ))
+        });
+        let playlist_cover_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(localized_interface_text(
+                interface_language,
+                "Путь к PNG/JPEG обложке",
+                "Path to PNG/JPEG cover",
+            ))
+        });
+        let import_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(localized_interface_text(
+                interface_language,
+                "Путь к JSON/CSV/TXT плейлиста",
+                "Path to JSON/CSV/TXT playlist",
+            ))
+        });
+        let detail_filter_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(localized_interface_text(
+                interface_language,
+                "Поиск в списке треков",
+                "Search track list",
+            ))
+        });
+        let library_filter_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(localized_interface_text(
+                interface_language,
+                "Фильтр коллекции",
+                "Collection filter",
+            ))
+        });
         let volume_slider = cx.new(|_| {
             SliderState::new()
                 .min(0.)
@@ -3809,7 +4206,7 @@ impl YandexFast {
             liked_playlist_keys: HashSet::new(),
             player: PlayerHandle::new(),
             media: MediaIntegration::new(native_hwnd),
-            tray: TrayIntegration::new(interface_language == InterfaceLanguage::English),
+            tray: TrayIntegration::new(interface_language.code()),
             global_hotkeys: GlobalHotkeys::new(),
             media_track_id: None,
             last_notified_track_id: None,
@@ -3817,7 +4214,7 @@ impl YandexFast {
             notification_action_tx,
             notification_action_rx,
             window_activation_requested: false,
-            status: "Готов".into(),
+            status: localized_interface_text(interface_language, "Готов", "Ready").into(),
             error: None,
             error_at: None,
             notice: None,
@@ -4995,7 +5392,13 @@ impl YandexFast {
     fn connect_input(&mut self, cx: &mut Context<Self>) {
         let token = self.token_input.read(cx).value().trim().to_string();
         if token.is_empty() {
-            self.show_error("Вставьте OAuth-токен или используйте вход через устройство".into());
+            self.show_error(
+                self.tr(
+                    "Вставьте OAuth-токен или используйте вход через устройство",
+                    "Paste an OAuth token or use device sign-in",
+                )
+                .into(),
+            );
             cx.notify();
             return;
         }
@@ -5005,7 +5408,7 @@ impl YandexFast {
     fn connect_token(&mut self, token: String, persist: bool, cx: &mut Context<Self>) {
         self.connecting = true;
         self.error = None;
-        self.status = "Проверяю токен…".into();
+        self.status = self.tr("Проверяю токен…", "Checking token…").into();
         cx.notify();
         cx.spawn(async move |this, cx| {
             let outcome = cx
@@ -5050,8 +5453,11 @@ impl YandexFast {
                         this.load_wave(false, cx);
                     }
                     Err(err) => {
-                        this.show_error(format!("Не удалось войти: {err:#}"));
-                        this.status = "Нужен вход".into();
+                        this.show_error(format!(
+                            "{}: {err:#}",
+                            this.tr("Не удалось войти", "Sign-in failed")
+                        ));
+                        this.status = this.tr("Нужен вход", "Sign-in required").into();
                     }
                 }
                 cx.notify();
@@ -5064,13 +5470,19 @@ impl YandexFast {
     fn start_device_login(&mut self, cx: &mut Context<Self>) {
         if self.device_code.is_some() {
             self.show_notice(
-                "Код устройства уже активен. Введите его или дождитесь истечения.".into(),
+                self.tr(
+                    "Код устройства уже активен. Введите его или дождитесь истечения.",
+                    "A device code is already active. Enter it or wait for it to expire.",
+                )
+                .into(),
             );
             cx.notify();
             return;
         }
         self.error = None;
-        self.status = "Запрашиваю код устройства…".into();
+        self.status = self
+            .tr("Запрашиваю код устройства…", "Requesting device code…")
+            .into();
         cx.notify();
         cx.spawn(async move |this, cx| {
             let code_result = cx
@@ -5079,7 +5491,8 @@ impl YandexFast {
             let Ok(code) = code_result else {
                 this.update(cx, |this, cx| {
                     this.show_error(format!(
-                        "Device Flow не стартовал: {}",
+                        "{}: {}",
+                        this.tr("Device Flow не стартовал", "Device Flow did not start"),
                         code_result.err().unwrap()
                     ));
                     cx.notify();
@@ -5097,7 +5510,11 @@ impl YandexFast {
             };
             this.update(cx, |this, cx| {
                 this.device_code = Some(ui);
-                this.status = format!("Введите код {}", code.user_code);
+                this.status = format!(
+                    "{} {}",
+                    this.tr("Введите код", "Enter code"),
+                    code.user_code
+                );
                 cx.notify();
             })
             .ok();
@@ -5132,7 +5549,12 @@ impl YandexFast {
                                 this.device_code = None;
                             }
                             this.show_error(format!(
-                                "Вход через устройство не завершился: {err:#}. Запросите новый код."
+                                "{}: {err:#}. {}",
+                                this.tr(
+                                    "Вход через устройство не завершился",
+                                    "Device sign-in did not complete"
+                                ),
+                                this.tr("Запросите новый код.", "Request a new code.")
                             ));
                             cx.notify();
                         })
@@ -5149,9 +5571,13 @@ impl YandexFast {
                 {
                     this.device_code = None;
                 }
-                this.status = "Нужен вход".into();
+                this.status = this.tr("Нужен вход", "Sign-in required").into();
                 this.show_error(
-                    "Код устройства истёк. Нажмите «Войти через ya.ru/device» ещё раз.".into(),
+                    this.tr(
+                        "Код устройства истёк. Нажмите «Войти через ya.ru/device» ещё раз.",
+                        "The device code expired. Click “Sign in via ya.ru/device” again.",
+                    )
+                    .into(),
                 );
                 cx.notify();
             })
@@ -5423,7 +5849,9 @@ impl YandexFast {
             // оставшуюся коллекцию и запустим воспроизведение.
             if autoplay_after {
                 self.liked_tracks_autoplay_pending = true;
-                self.status = "Жду загрузку коллекции…".into();
+                self.status = self
+                    .tr("Жду загрузку коллекции…", "Waiting for collection loading…")
+                    .into();
                 cx.notify();
             }
             return;
@@ -6985,7 +7413,12 @@ impl YandexFast {
             self.show_error("Пока нет истории или лайков для discovery mix".into());
             return;
         }
-        self.status = "Собираю discovery mix из серверных похожих треков".into();
+        self.status = self
+            .tr(
+                "Собираю discovery mix из серверных похожих треков",
+                "Building discovery mix from server similar tracks",
+            )
+            .into();
         cx.notify();
         let token = self.token.clone();
         cx.spawn(async move |this, cx| {
@@ -7416,7 +7849,12 @@ impl YandexFast {
         self.media_track_id = None;
         self.paused = false;
         self.playback_intent_paused = false;
-        self.status = format!("Загружаю {} — {}", track.artist_line(), track.title);
+        self.status = format!(
+            "{} {} — {}",
+            self.tr("Загружаю", "Loading"),
+            track.artist_line(),
+            track.title
+        );
         let audio_key = format!("{}:{}", track.id, self.lossless);
         let cached_audio = self.audio_prefetch_cache.remove(&audio_key);
         // Держим только ближайшие один-два потока и только в памяти. При переходе
@@ -8146,11 +8584,13 @@ impl YandexFast {
         let track_id = track.id.clone();
         if undoing {
             self.disliked_ids.remove(&track_id);
-            self.status = "Убираю дизлайк".into();
+            self.status = self.tr("Убираю дизлайк", "Removing dislike").into();
         } else {
             self.disliked_ids.insert(track_id.clone());
             self.send_wave_feedback("dislike", Some(track), Some(self.position), None);
-            self.status = "Не нравится — переключаю".into();
+            self.status = self
+                .tr("Не нравится — переключаю", "Disliked — skipping")
+                .into();
         }
         cx.notify();
         let token = self.token.clone();
@@ -8447,7 +8887,7 @@ impl YandexFast {
         self.audio_loading = false;
         self.error = None;
         self.error_at = None;
-        self.status = "Готов".into();
+        self.status = self.tr("Готов", "Ready").into();
         self.context_menu = None;
         cx.notify();
     }
@@ -8558,7 +8998,7 @@ impl YandexFast {
                 let play_tracks = tracks.clone();
                 menu_row!(
                     "context-track-play",
-                    "Слушать",
+                    self.tr("Слушать", "Play"),
                     cx.listener(move |this, _, _, cx| {
                         let queue = match &play_tracks {
                             TrackRowQueue::Snapshot(tracks) => tracks.as_ref().clone(),
@@ -8575,7 +9015,7 @@ impl YandexFast {
                 let next_track = track.clone();
                 menu_row!(
                     "context-track-play-next",
-                    "Играть следующим",
+                    self.tr("Играть следующим", "Play next"),
                     cx.listener(move |this, _, _, cx| {
                         this.queue_track_next(next_track.clone(), cx);
                         this.close_context_menu_deferred(cx);
@@ -8584,7 +9024,7 @@ impl YandexFast {
                 let end_track = track.clone();
                 menu_row!(
                     "context-track-queue-end",
-                    "Добавить в конец очереди",
+                    self.tr("Добавить в конец очереди", "Add to end of queue"),
                     cx.listener(move |this, _, _, cx| {
                         this.queue_track_end(end_track.clone(), cx);
                         this.close_context_menu_deferred(cx);
@@ -8595,9 +9035,9 @@ impl YandexFast {
                 menu_row!(
                     "context-track-like",
                     if liked {
-                        "Убрать лайк"
+                        self.tr("Убрать лайк", "Unlike")
                     } else {
-                        "Лайк"
+                        self.tr("Лайк", "Like")
                     },
                     cx.listener(move |this, _, _, cx| {
                         this.toggle_track_like(like_track.clone(), cx);
@@ -8607,7 +9047,7 @@ impl YandexFast {
                 let radio_track = track.clone();
                 menu_row!(
                     "context-track-radio",
-                    "Радио по треку",
+                    self.tr("Радио по треку", "Track radio"),
                     cx.listener(move |this, _, _, cx| {
                         this.load_track_radio_for(radio_track.clone(), cx);
                         this.close_context_menu_deferred(cx);
@@ -8633,7 +9073,11 @@ impl YandexFast {
                             "context-track-add-playlist-{}-{}",
                             playlist.uid, playlist.kind
                         );
-                        let label = format!("В плейлист: {}", playlist.title);
+                        let label = format!(
+                            "{}: {}",
+                            self.tr("В плейлист", "To playlist"),
+                            playlist.title
+                        );
                         menu_row!(
                             playlist_id,
                             label,
@@ -8648,7 +9092,7 @@ impl YandexFast {
                     let album_id = track.album_id.clone();
                     menu_row!(
                         "context-track-album",
-                        "Открыть альбом",
+                        self.tr("Открыть альбом", "Open album"),
                         cx.listener(move |this, _, window, cx| {
                             this.open_album(album_id.clone(), Some(window), cx);
                             this.close_context_menu_deferred(cx);
@@ -8660,10 +9104,10 @@ impl YandexFast {
                         .artists
                         .first()
                         .cloned()
-                        .unwrap_or_else(|| "Исполнитель".into());
+                        .unwrap_or_else(|| self.tr("Исполнитель", "Artist").into());
                     menu_row!(
                         "context-track-artist",
-                        "Открыть исполнителя",
+                        self.tr("Открыть исполнителя", "Open artist"),
                         cx.listener(move |this, _, window, cx| {
                             this.open_artist(
                                 Artist {
@@ -8682,7 +9126,7 @@ impl YandexFast {
                 let copy_text_track = track.clone();
                 menu_row!(
                     "context-track-copy-text",
-                    "Копировать название и исполнителя",
+                    self.tr("Копировать название и исполнителя", "Copy title and artist"),
                     cx.listener(move |this, _, _, cx| {
                         cx.write_to_clipboard(ClipboardItem::new_string(format!(
                             "{} — {}",
@@ -8697,14 +9141,14 @@ impl YandexFast {
                 let copy_url = url.clone();
                 menu_row!(
                     "context-track-copy",
-                    "Поделиться — копировать ссылку",
+                    self.tr("Поделиться — копировать ссылку", "Share — copy link"),
                     cx.listener(move |this, _, _, cx| {
                         this.copy_share_link(copy_url.clone(), cx)
                     })
                 );
                 menu_row!(
                     "context-track-browser",
-                    "Открыть в браузере",
+                    self.tr("Открыть в браузере", "Open in browser"),
                     cx.listener(move |this, _, _, cx| {
                         let _ = open::that(&url);
                         this.close_context_menu_deferred(cx);
@@ -8716,7 +9160,7 @@ impl YandexFast {
                 let open_playlist = playlist.clone();
                 menu_row!(
                     "context-playlist-open",
-                    "Открыть плейлист",
+                    self.tr("Открыть плейлист", "Open playlist"),
                     cx.listener(move |this, _, window, cx| {
                         this.open_playlist(open_playlist.clone(), Some(window), cx);
                         this.close_context_menu_deferred(cx);
@@ -8729,9 +9173,9 @@ impl YandexFast {
                 menu_row!(
                     "context-playlist-pin",
                     if pinned {
-                        "Открепить"
+                        self.tr("Открепить", "Unpin")
                     } else {
-                        "Закрепить"
+                        self.tr("Закрепить", "Pin")
                     },
                     cx.listener(move |this, _, _, cx| {
                         this.toggle_playlist_pin(pin_playlist.clone(), cx);
@@ -8745,14 +9189,14 @@ impl YandexFast {
                 let copy_url = url.clone();
                 menu_row!(
                     "context-playlist-copy",
-                    "Поделиться — копировать ссылку",
+                    self.tr("Поделиться — копировать ссылку", "Share — copy link"),
                     cx.listener(move |this, _, _, cx| {
                         this.copy_share_link(copy_url.clone(), cx)
                     })
                 );
                 menu_row!(
                     "context-playlist-browser",
-                    "Открыть в браузере",
+                    self.tr("Открыть в браузере", "Open in browser"),
                     cx.listener(move |this, _, _, cx| {
                         let _ = open::that(&url);
                         this.close_context_menu_deferred(cx);
@@ -8764,7 +9208,7 @@ impl YandexFast {
                 let open_id = album_id.clone();
                 menu_row!(
                     "context-album-open",
-                    "Открыть альбом",
+                    self.tr("Открыть альбом", "Open album"),
                     cx.listener(move |this, _, window, cx| {
                         this.open_album(open_id.clone(), Some(window), cx);
                         this.close_context_menu_deferred(cx);
@@ -8775,9 +9219,9 @@ impl YandexFast {
                 menu_row!(
                     "context-album-pin",
                     if album_pinned {
-                        "Открепить"
+                        self.tr("Открепить", "Unpin")
                     } else {
-                        "Закрепить"
+                        self.tr("Закрепить", "Pin")
                     },
                     cx.listener(move |this, _, _, cx| {
                         this.toggle_album_pin(pin_album_id.clone(), cx);
@@ -8788,14 +9232,14 @@ impl YandexFast {
                 let copy_url = url.clone();
                 menu_row!(
                     "context-album-copy",
-                    "Поделиться — копировать ссылку",
+                    self.tr("Поделиться — копировать ссылку", "Share — copy link"),
                     cx.listener(move |this, _, _, cx| {
                         this.copy_share_link(copy_url.clone(), cx)
                     })
                 );
                 menu_row!(
                     "context-album-browser",
-                    "Открыть в браузере",
+                    self.tr("Открыть в браузере", "Open in browser"),
                     cx.listener(move |this, _, _, cx| {
                         let _ = open::that(&url);
                         this.close_context_menu_deferred(cx);
@@ -8807,7 +9251,7 @@ impl YandexFast {
                 let open_artist = artist.clone();
                 menu_row!(
                     "context-artist-open",
-                    "Открыть исполнителя",
+                    self.tr("Открыть исполнителя", "Open artist"),
                     cx.listener(move |this, _, window, cx| {
                         this.open_artist(open_artist.clone(), Some(window), cx);
                         this.close_context_menu_deferred(cx);
@@ -8818,9 +9262,9 @@ impl YandexFast {
                 menu_row!(
                     "context-artist-pin",
                     if artist_pinned {
-                        "Открепить"
+                        self.tr("Открепить", "Unpin")
                     } else {
-                        "Закрепить"
+                        self.tr("Закрепить", "Pin")
                     },
                     cx.listener(move |this, _, _, cx| {
                         this.toggle_artist_pin(pin_artist.clone(), cx);
@@ -8830,7 +9274,7 @@ impl YandexFast {
                 let artist_radio_id = artist.id.clone();
                 menu_row!(
                     "context-artist-radio",
-                    "Радио по исполнителю",
+                    self.tr("Радио по исполнителю", "Artist radio"),
                     cx.listener(move |this, _, _, cx| {
                         this.load_artist_radio_for(artist_radio_id.clone(), cx);
                         this.close_context_menu_deferred(cx);
@@ -8840,14 +9284,14 @@ impl YandexFast {
                 let copy_url = url.clone();
                 menu_row!(
                     "context-artist-copy",
-                    "Поделиться — копировать ссылку",
+                    self.tr("Поделиться — копировать ссылку", "Share — copy link"),
                     cx.listener(move |this, _, _, cx| {
                         this.copy_share_link(copy_url.clone(), cx)
                     })
                 );
                 menu_row!(
                     "context-artist-browser",
-                    "Открыть в браузере",
+                    self.tr("Открыть в браузере", "Open in browser"),
                     cx.listener(move |this, _, _, cx| {
                         let _ = open::that(&url);
                         this.close_context_menu_deferred(cx);
@@ -8859,9 +9303,9 @@ impl YandexFast {
                     menu_row!(
                         "context-player-shuffle",
                         if self.shuffle {
-                            "Выключить перемешивание"
+                            self.tr("Выключить перемешивание", "Disable shuffle")
                         } else {
-                            "Включить перемешивание"
+                            self.tr("Включить перемешивание", "Enable shuffle")
                         },
                         cx.listener(move |this, _, _, cx| {
                             this.toggle_shuffle(cx);
@@ -8871,9 +9315,9 @@ impl YandexFast {
                     menu_row!(
                         "context-player-repeat",
                         match self.repeat {
-                            RepeatMode::Off => "Включить повтор очереди",
-                            RepeatMode::All => "Повторять один трек",
-                            RepeatMode::One => "Выключить повтор",
+                            RepeatMode::Off => self.tr("Включить повтор очереди", "Repeat queue"),
+                            RepeatMode::All => self.tr("Повторять один трек", "Repeat one track"),
+                            RepeatMode::One => self.tr("Выключить повтор", "Disable repeat"),
                         },
                         cx.listener(move |this, _, _, cx| {
                             this.cycle_repeat(cx);
@@ -8882,7 +9326,7 @@ impl YandexFast {
                     );
                     menu_row!(
                         "context-player-back15",
-                        "Назад на 15 секунд",
+                        self.tr("Назад на 15 секунд", "Back 15 seconds"),
                         cx.listener(move |this, _, _, cx| {
                             this.seek_by(-15.0);
                             this.close_context_menu_deferred(cx);
@@ -8890,7 +9334,7 @@ impl YandexFast {
                     );
                     menu_row!(
                         "context-player-forward15",
-                        "Вперёд на 15 секунд",
+                        self.tr("Вперёд на 15 секунд", "Forward 15 seconds"),
                         cx.listener(move |this, _, _, cx| {
                             this.seek_by(15.0);
                             this.close_context_menu_deferred(cx);
@@ -8898,7 +9342,7 @@ impl YandexFast {
                     );
                     menu_row!(
                         "context-player-mini",
-                        "Мини-плеер",
+                        self.tr("Мини-плеер", "Mini player"),
                         cx.listener(move |this, _, window, cx| {
                             this.toggle_mini_player(window, cx);
                             this.close_context_menu_deferred(cx);
@@ -8906,7 +9350,7 @@ impl YandexFast {
                     );
                     menu_row!(
                         "context-player-now-playing",
-                        "Сейчас играет",
+                        self.tr("Сейчас играет", "Now playing"),
                         cx.listener(move |this, _, _, cx| {
                             this.open_now_playing(cx);
                             this.close_context_menu_deferred(cx);
@@ -8915,7 +9359,7 @@ impl YandexFast {
                 }
                 menu_row!(
                     "context-player-radio",
-                    "Радио по текущему треку",
+                    self.tr("Радио по текущему треку", "Radio from current track"),
                     cx.listener(move |this, _, _, cx| {
                         this.load_track_radio(cx);
                         this.close_context_menu_deferred(cx);
@@ -8923,7 +9367,7 @@ impl YandexFast {
                 );
                 menu_row!(
                     "context-player-lyrics",
-                    "Текст песни",
+                    self.tr("Текст песни", "Lyrics"),
                     cx.listener(move |this, _, _, cx| {
                         this.open_lyrics(cx);
                         this.close_context_menu_deferred(cx);
@@ -8936,9 +9380,9 @@ impl YandexFast {
                 menu_row!(
                     "context-player-dislike",
                     if disliked {
-                        "Убрать дизлайк"
+                        self.tr("Убрать дизлайк", "Remove dislike")
                     } else {
-                        "Не нравится"
+                        self.tr("Не нравится", "Dislike")
                     },
                     cx.listener(move |this, _, _, cx| {
                         this.dislike_current(cx);
@@ -8947,7 +9391,7 @@ impl YandexFast {
                 );
                 menu_row!(
                     "context-player-volume-down",
-                    "Громкость ниже",
+                    self.tr("Громкость ниже", "Volume down"),
                     cx.listener(move |this, _, window, cx| {
                         this.volume_by(-0.08, window, cx);
                         this.close_context_menu_deferred(cx);
@@ -8955,7 +9399,7 @@ impl YandexFast {
                 );
                 menu_row!(
                     "context-player-volume-up",
-                    "Громкость выше",
+                    self.tr("Громкость выше", "Volume up"),
                     cx.listener(move |this, _, window, cx| {
                         this.volume_by(0.08, window, cx);
                         this.close_context_menu_deferred(cx);
@@ -8965,7 +9409,7 @@ impl YandexFast {
             ContextMenuTarget::Account => {
                 menu_row!(
                     "context-account-settings",
-                    "Настройки аккаунта",
+                    self.tr("Настройки аккаунта", "Account settings"),
                     cx.listener(move |this, _, _, cx| {
                         this.open_main_page(Page::Settings, cx);
                         this.close_context_menu_deferred(cx);
@@ -8973,7 +9417,7 @@ impl YandexFast {
                 );
                 menu_row!(
                     "context-account-diagnostics",
-                    "Скопировать диагностику",
+                    self.tr("Скопировать диагностику", "Copy diagnostics"),
                     cx.listener(move |this, _, _, cx| {
                         this.copy_diagnostics_report(cx);
                         this.close_context_menu_deferred(cx);
@@ -8981,7 +9425,7 @@ impl YandexFast {
                 );
                 menu_row!(
                     "context-account-browser",
-                    "Открыть аккаунт в браузере",
+                    self.tr("Открыть аккаунт в браузере", "Open account in browser"),
                     cx.listener(move |this, _, _, cx| {
                         let _ = open::that("https://passport.yandex.ru/profile");
                         this.close_context_menu_deferred(cx);
@@ -8989,7 +9433,7 @@ impl YandexFast {
                 );
                 menu_row!(
                     "context-account-logout",
-                    "Выйти",
+                    self.tr("Выйти", "Log out"),
                     cx.listener(move |this, _, _, cx| this.logout(cx))
                 );
             }
@@ -9106,12 +9550,73 @@ impl YandexFast {
     }
 
     fn tr<'a>(&self, russian: &'a str, english: &'a str) -> &'a str {
-        match self.interface_language {
-            InterfaceLanguage::Russian => russian,
-            InterfaceLanguage::English => english,
-            InterfaceLanguage::Kazakh => kazakh_text(russian).unwrap_or(russian),
-            InterfaceLanguage::Uzbek => uzbek_text(russian).unwrap_or(russian),
+        localized_interface_text(self.interface_language, russian, english)
+    }
+
+    fn set_interface_language(
+        &mut self,
+        language: InterfaceLanguage,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.interface_language = language;
+        if let Some(tray) = self.tray.as_mut() {
+            tray.set_language(language.code());
         }
+
+        let token_placeholder = self.tr("OAuth-токен Яндекс Музыки", "Yandex Music OAuth token");
+        let search_placeholder = self.tr(
+            "Треки, книги, подкасты, альбомы, артисты",
+            "Tracks, books, podcasts, albums, artists",
+        );
+        let command_placeholder = self.tr(
+            "Действие, трек, плейлист, настройка… · Ctrl+N/P",
+            "Action, track, playlist, setting… · Ctrl+N/P",
+        );
+        let playlist_placeholder = self.tr("Название плейлиста", "Playlist name");
+        let rename_placeholder = self.tr("Новое название", "New name");
+        let description_placeholder = self.tr("Описание плейлиста", "Playlist description");
+        let cover_placeholder = self.tr("Путь к PNG/JPEG обложке", "Path to PNG/JPEG cover");
+        let import_placeholder = self.tr(
+            "Путь к JSON/CSV/TXT плейлиста",
+            "Path to JSON/CSV/TXT playlist",
+        );
+        let detail_filter_placeholder = self.tr("Поиск в списке треков", "Search track list");
+        let library_filter_placeholder = self.tr("Фильтр коллекции", "Collection filter");
+
+        self.token_input.update(cx, |state, cx| {
+            state.set_placeholder(token_placeholder, window, cx)
+        });
+        self.search_input.update(cx, |state, cx| {
+            state.set_placeholder(search_placeholder, window, cx)
+        });
+        self.command_input.update(cx, |state, cx| {
+            state.set_placeholder(command_placeholder, window, cx)
+        });
+        self.playlist_input.update(cx, |state, cx| {
+            state.set_placeholder(playlist_placeholder, window, cx)
+        });
+        self.playlist_rename_input.update(cx, |state, cx| {
+            state.set_placeholder(rename_placeholder, window, cx)
+        });
+        self.playlist_meta_input.update(cx, |state, cx| {
+            state.set_placeholder(description_placeholder, window, cx)
+        });
+        self.playlist_cover_input.update(cx, |state, cx| {
+            state.set_placeholder(cover_placeholder, window, cx)
+        });
+        self.import_input.update(cx, |state, cx| {
+            state.set_placeholder(import_placeholder, window, cx)
+        });
+        self.detail_filter_input.update(cx, |state, cx| {
+            state.set_placeholder(detail_filter_placeholder, window, cx)
+        });
+        self.library_filter_input.update(cx, |state, cx| {
+            state.set_placeholder(library_filter_placeholder, window, cx)
+        });
+
+        self.persist_settings();
+        cx.notify();
     }
 
     fn command_palette_items(&self, cx: &App) -> Vec<CommandPaletteItem> {
@@ -9446,7 +9951,9 @@ impl YandexFast {
                                         .ghost()
                                         .small()
                                         .icon(IconName::SkipBack)
-                                        .accessibility_label("Предыдущий трек")
+                                        .accessibility_label(
+                                            self.tr("Предыдущий трек", "Previous track"),
+                                        )
                                         .disabled(self.current_track.is_none())
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.previous_track(cx)),
@@ -9455,7 +9962,9 @@ impl YandexFast {
                                 .child(
                                     Button::new("mini-play")
                                         .primary()
-                                        .accessibility_label("Пауза или воспроизведение")
+                                        .accessibility_label(
+                                            self.tr("Пауза или воспроизведение", "Pause or play"),
+                                        )
                                         .disabled(self.current_track.is_none())
                                         .icon(if self.paused || self.player_empty {
                                             IconName::Play
@@ -9472,7 +9981,9 @@ impl YandexFast {
                                         .ghost()
                                         .small()
                                         .icon(IconName::SkipForward)
-                                        .accessibility_label("Следующий трек")
+                                        .accessibility_label(
+                                            self.tr("Следующий трек", "Next track"),
+                                        )
                                         .disabled(self.current_track.is_none())
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.next_track(true, cx)),
@@ -9483,7 +9994,7 @@ impl YandexFast {
                                         .ghost()
                                         .small()
                                         .icon(IconName::Heart)
-                                        .accessibility_label("Лайк")
+                                        .accessibility_label(self.tr("Лайк", "Like"))
                                         .selected(self.liked_ids.contains(&track.id))
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.toggle_like_current(cx)
@@ -9495,7 +10006,7 @@ impl YandexFast {
                                             .ghost()
                                             .small()
                                             .icon(IconName::ThumbsDown)
-                                            .accessibility_label("Не нравится")
+                                            .accessibility_label(self.tr("Не нравится", "Dislike"))
                                             .selected(self.disliked_ids.contains(&track.id))
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.dislike_current(cx)
@@ -9506,7 +10017,7 @@ impl YandexFast {
                                             .ghost()
                                             .small()
                                             .icon(IconName::Shuffle)
-                                            .accessibility_label("Перемешать")
+                                            .accessibility_label(self.tr("Перемешать", "Shuffle"))
                                             .selected(self.shuffle)
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.toggle_shuffle(cx)
@@ -9517,7 +10028,7 @@ impl YandexFast {
                                             .ghost()
                                             .small()
                                             .icon(IconName::Repeat)
-                                            .accessibility_label("Повтор")
+                                            .accessibility_label(self.tr("Повтор", "Repeat"))
                                             .selected(self.repeat != RepeatMode::Off)
                                             .on_click(
                                                 cx.listener(|this, _, _, cx| this.cycle_repeat(cx)),
@@ -9528,7 +10039,7 @@ impl YandexFast {
                                             .ghost()
                                             .small()
                                             .icon(IconName::MicVocal)
-                                            .accessibility_label("Текст")
+                                            .accessibility_label(self.tr("Текст", "Lyrics"))
                                             .on_click(cx.listener(|this, _, window, cx| {
                                                 this.toggle_mini_player(window, cx);
                                                 this.open_lyrics(cx);
@@ -10638,7 +11149,9 @@ impl YandexFast {
                                 .ghost()
                                 .xsmall()
                                 .icon(IconName::ChevronUp)
-                                .accessibility_label("Переместить в очереди выше")
+                                .accessibility_label(
+                                    self.tr("Переместить в очереди выше", "Move up in queue"),
+                                )
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     if index > 0 {
                                         this.move_queue_track(index, index - 1, cx);
@@ -10650,7 +11163,9 @@ impl YandexFast {
                                 .ghost()
                                 .xsmall()
                                 .icon(IconName::ChevronDown)
-                                .accessibility_label("Переместить в очереди ниже")
+                                .accessibility_label(
+                                    self.tr("Переместить в очереди ниже", "Move down in queue"),
+                                )
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.move_queue_track(index, index + 1, cx);
                                 })),
@@ -10691,7 +11206,7 @@ impl YandexFast {
                             .ghost()
                             .xsmall()
                             .icon(IconName::ChevronUp)
-                            .accessibility_label("Переместить выше")
+                            .accessibility_label(self.tr("Переместить выше", "Move up"))
                             .on_click(cx.listener({
                                 let playlist = playlist.clone();
                                 move |this, _, _, cx| {
@@ -10711,7 +11226,7 @@ impl YandexFast {
                             .ghost()
                             .xsmall()
                             .icon(IconName::ChevronDown)
-                            .accessibility_label("Переместить ниже")
+                            .accessibility_label(self.tr("Переместить ниже", "Move down"))
                             .on_click(cx.listener({
                                 let playlist = playlist.clone();
                                 move |this, _, _, cx| {
@@ -10728,7 +11243,9 @@ impl YandexFast {
                         Button::new(format!("remove-playlist-track-{}-{}", track.id, index))
                             .ghost()
                             .icon(IconName::Close)
-                            .accessibility_label("Убрать из плейлиста")
+                            .accessibility_label(
+                                self.tr("Убрать из плейлиста", "Remove from playlist"),
+                            )
                             .on_click(cx.listener({
                                 let track = track.clone();
                                 move |this, _, _, cx| {
@@ -11373,7 +11890,7 @@ impl YandexFast {
                                 Button::new("navigation-back")
                                     .ghost()
                                     .icon(IconName::ChevronLeft)
-                                    .accessibility_label("Назад")
+                                    .accessibility_label(self.tr("Назад", "Back"))
                                     .disabled(self.nav_history.is_empty())
                                     .on_click(cx.listener(|this, _, _, cx| this.go_back(cx))),
                             )
@@ -11381,7 +11898,7 @@ impl YandexFast {
                                 Button::new("navigation-forward")
                                     .ghost()
                                     .icon(IconName::ChevronRight)
-                                    .accessibility_label("Вперёд")
+                                    .accessibility_label(self.tr("Вперёд", "Forward"))
                                     .disabled(self.nav_forward.is_empty())
                                     .on_click(cx.listener(|this, _, _, cx| this.go_forward(cx))),
                             ),
@@ -11589,9 +12106,9 @@ impl YandexFast {
                                                         .font_semibold()
                                                         .text_color(color_accent_text())
                                                         .child(if entry.track.remember_position {
-                                                            "Книга/подкаст"
+                                                            self.tr("Книга/подкаст", "Book/podcast")
                                                         } else {
-                                                            "Продолжить"
+                                                            self.tr("Продолжить", "Continue")
                                                         }),
                                                 )
                                                 .child(
@@ -12680,9 +13197,9 @@ impl YandexFast {
                                 let button = Button::new("create-playlist-visibility")
                                     .ghost()
                                     .label(if self.create_playlist_public {
-                                        "Публичный"
+                                        self.tr("Публичный", "Public")
                                     } else {
-                                        "Приватный"
+                                        self.tr("Приватный", "Private")
                                     })
                                     .selected(self.create_playlist_public)
                                     .on_click(cx.listener(|this, _, _, cx| {
@@ -12993,7 +13510,7 @@ impl YandexFast {
                 };
                 let mut continue_card = feature_card(
                     "podcast-continue-card",
-                    "Продолжить".into(),
+                    self.tr("Продолжить", "Continue").into(),
                     continue_track
                         .as_ref()
                         .map(|track| format!("{} · {}", track.artist_line(), track.title))
@@ -13021,7 +13538,7 @@ impl YandexFast {
                 }
                 let mut shelf_card = feature_card(
                     "podcast-shelf-card",
-                    "Моя полка".into(),
+                    self.tr("Моя полка", "My shelf").into(),
                     format!(
                         "{} в коллекции · открыть первую книгу или подкаст",
                         library
@@ -13142,7 +13659,7 @@ impl YandexFast {
                                     .h_flex()
                                     .items_center()
                                     .justify_between()
-                                    .child(section_title("Моя полка"))
+                                    .child(section_title(self.tr("Моя полка", "My shelf")))
                                     .child(muted("Любимые книги и подкасты из вашей коллекции")),
                             )
                             .child(div().h_flex().gap_4().flex_wrap().children(shelf_cards)),
@@ -13342,7 +13859,7 @@ impl YandexFast {
                             )))
                     })
                     .child(section_title(self.tr("Топ артистов", "Top artists")))
-                    .when(artists.is_empty(), |this| this.child(muted("Пока недостаточно данных")))
+                    .when(artists.is_empty(), |this| this.child(muted(self.tr("Пока недостаточно данных", "Not enough data yet"))))
                     .children(artists.into_iter().take(12).enumerate().map(|(index, (artist, seconds))| {
                         div().h_flex().items_center().gap_3().px_3().py_2().rounded_xl().bg(if index % 2 == 0 { color_fg().opacity(0.035) } else { color_fg().opacity(0.018) })
                             .child(div().w(px(28.)).text_color(color_accent_text()).font_semibold().child(format!("{}", index + 1)))
@@ -13387,7 +13904,7 @@ impl YandexFast {
                             })
                             .collect();
                         if rows.is_empty() {
-                            div().child(muted("Пока недостаточно данных"))
+                            div().child(muted(self.tr("Пока недостаточно данных", "Not enough data yet")))
                         } else {
                             div().v_flex().gap_1().children(rows)
                         }
@@ -14324,7 +14841,7 @@ impl YandexFast {
                         div().absolute().inset_0().opacity(0.01).child(
                             Slider::new(&self.seek_slider)
                                 .tab_stop(false)
-                                .accessibility_label("Перемотка трека"),
+                                .accessibility_label(self.tr("Перемотка трека", "Track seek")),
                         ),
                     ),
             )
@@ -14718,9 +15235,9 @@ impl YandexFast {
                                                         if liked { color_accent_text() } else { color_muted() },
                                                     ))
                                                     .label(if liked {
-                                                        "В избранном"
+                                                        self.tr("В избранном", "Liked")
                                                     } else {
-                                                        "В избранное"
+                                                        self.tr("В избранное", "Add to favorites")
                                                     })
                                                     .on_click(cx.listener({
                                                         let id = album.id.clone();
@@ -14743,11 +15260,11 @@ impl YandexFast {
                     .child(if visible_tracks.is_empty() {
                         empty_state(
                             if tracks.is_empty() {
-                                "Здесь пока нет треков"
+                                self.tr("Здесь пока нет треков", "No tracks here yet")
                             } else {
-                                "Ничего не найдено в этом списке"
+                                self.tr("Ничего не найдено в этом списке", "Nothing found in this list")
                             },
-                            "Измените или очистите фильтр над списком.",
+                            self.tr("Измените или очистите фильтр над списком.", "Change or clear the filter above the list."),
                         )
                     } else {
                         self.detail_track_list(&visible_tracks, cx)
@@ -14868,9 +15385,9 @@ impl YandexFast {
                                                         },
                                                     ))
                                                     .label(if liked {
-                                                        "В избранном"
+                                                        self.tr("В избранном", "Liked")
                                                     } else {
-                                                        "В избранное"
+                                                        self.tr("В избранное", "Add to favorites")
                                                     })
                                                     .on_click(cx.listener({
                                                         let id = artist.id.clone();
@@ -14893,16 +15410,22 @@ impl YandexFast {
                         div()
                             .v_flex()
                             .gap_3()
-                            .child(section_title("Популярные треки"))
+                            .child(section_title(self.tr("Популярные треки", "Popular tracks")))
                             .child(self.render_detail_filter())
                             .child(if visible_tracks.is_empty() {
                                 empty_state(
                                     if tracks.is_empty() {
-                                        "Здесь пока нет треков"
+                                        self.tr("Здесь пока нет треков", "No tracks here yet")
                                     } else {
-                                        "Ничего не найдено в этом списке"
+                                        self.tr(
+                                            "Ничего не найдено в этом списке",
+                                            "Nothing found in this list",
+                                        )
                                     },
-                                    "Измените или очистите фильтр над списком.",
+                                    self.tr(
+                                        "Измените или очистите фильтр над списком.",
+                                        "Change or clear the filter above the list.",
+                                    ),
                                 )
                             } else {
                                 self.track_list(&visible_tracks, cx)
@@ -14922,7 +15445,7 @@ impl YandexFast {
                             div()
                                 .v_flex()
                                 .gap_3()
-                                .child(section_title("Похожие артисты"))
+                                .child(section_title(self.tr("Похожие артисты", "Similar artists")))
                                 .child(div().h_flex().gap_4().flex_wrap().children(similar_cards)),
                         )
                     })
@@ -14996,7 +15519,9 @@ impl YandexFast {
                                                     .child(
                                                         Button::new("rename-playlist")
                                                             .ghost()
-                                                            .label("Переименовать")
+                                                            .label(
+                                                                self.tr("Переименовать", "Rename"),
+                                                            )
                                                             .on_click(cx.listener({
                                                                 let playlist = playlist.clone();
                                                                 move |this, _, _, cx| {
@@ -15012,7 +15537,10 @@ impl YandexFast {
                                                 Button::new("export-playlist")
                                                     .ghost()
                                                     .icon(IconName::Share)
-                                                    .label("Экспорт JSON/CSV/TXT")
+                                                    .label(self.tr(
+                                                        "Экспорт JSON/CSV/TXT",
+                                                        "Export JSON/CSV/TXT",
+                                                    ))
                                                     .on_click(cx.listener({
                                                         let playlist = playlist.clone();
                                                         let tracks = tracks.clone();
@@ -15033,9 +15561,9 @@ impl YandexFast {
                                                     .ghost()
                                                     .icon(IconName::BadgeCheck)
                                                     .label(if pinned {
-                                                        "Закреплён"
+                                                        self.tr("Закреплён", "Pinned")
                                                     } else {
-                                                        "Закрепить"
+                                                        self.tr("Закрепить", "Pin")
                                                     })
                                                     .selected(pinned)
                                                     .on_click(cx.listener({
@@ -15070,9 +15598,9 @@ impl YandexFast {
                                                         },
                                                     ))
                                                     .label(if liked {
-                                                        "В избранном"
+                                                        self.tr("В избранном", "Liked")
                                                     } else {
-                                                        "В избранное"
+                                                        self.tr("В избранное", "Add to favorites")
                                                     })
                                                     .on_click(cx.listener({
                                                         let uid = playlist.uid;
@@ -15100,7 +15628,10 @@ impl YandexFast {
                                                         Button::new("add-current-playlist")
                                                             .ghost()
                                                             .icon(IconName::Plus)
-                                                            .label("Добавить играющий")
+                                                            .label(self.tr(
+                                                                "Добавить играющий",
+                                                                "Add current track",
+                                                            ))
                                                             .on_click(cx.listener({
                                                                 let playlist = playlist.clone();
                                                                 move |this, _, _, cx| {
@@ -15123,7 +15654,7 @@ impl YandexFast {
                                                             .danger()
                                                             .ghost()
                                                             .icon(IconName::Trash)
-                                                            .label("Удалить")
+                                                            .label(self.tr("Удалить", "Delete"))
                                                             .on_click(cx.listener({
                                                                 let kind = playlist.kind;
                                                                 move |this, _, _, cx| {
@@ -15154,7 +15685,9 @@ impl YandexFast {
                                                         Button::new("save-playlist-description")
                                                             .ghost()
                                                             .icon(IconName::Pencil)
-                                                            .label("Описание")
+                                                            .label(
+                                                                self.tr("Описание", "Description"),
+                                                            )
                                                             .on_click(cx.listener({
                                                                 let playlist = playlist.clone();
                                                                 move |this, _, window, cx| {
@@ -15177,9 +15710,9 @@ impl YandexFast {
                                                                 IconName::Lock
                                                             })
                                                             .label(if public {
-                                                                "Публичный"
+                                                                self.tr("Публичный", "Public")
                                                             } else {
-                                                                "Приватный"
+                                                                self.tr("Приватный", "Private")
                                                             })
                                                             .selected(public)
                                                             .on_click(cx.listener({
@@ -15201,7 +15734,7 @@ impl YandexFast {
                                                         Button::new("upload-playlist-cover")
                                                             .ghost()
                                                             .icon(IconName::Image)
-                                                            .label("Обложка")
+                                                            .label(self.tr("Обложка", "Cover"))
                                                             .on_click(cx.listener({
                                                                 let playlist = playlist.clone();
                                                                 move |this, _, window, cx| {
@@ -15237,7 +15770,9 @@ impl YandexFast {
                                                 .danger()
                                                 .ghost()
                                                 .icon(IconName::Trash)
-                                                .label("Убрать выбранные")
+                                                .label(
+                                                    self.tr("Убрать выбранные", "Remove selected"),
+                                                )
                                                 .on_click(cx.listener({
                                                     let playlist = playlist.clone();
                                                     move |this, _, _, cx| {
@@ -15251,7 +15786,7 @@ impl YandexFast {
                                         .child(
                                             Button::new("playlist-clear-selected")
                                                 .ghost()
-                                                .label("Снять выбор")
+                                                .label(self.tr("Снять выбор", "Clear selection"))
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.clear_detail_selection_deferred(cx)
                                                 })),
@@ -15262,11 +15797,17 @@ impl YandexFast {
                     .child(if visible_tracks.is_empty() {
                         empty_state(
                             if tracks.is_empty() {
-                                "Здесь пока нет треков"
+                                self.tr("Здесь пока нет треков", "No tracks here yet")
                             } else {
-                                "Ничего не найдено в этом списке"
+                                self.tr(
+                                    "Ничего не найдено в этом списке",
+                                    "Nothing found in this list",
+                                )
                             },
-                            "Измените или очистите фильтр над списком.",
+                            self.tr(
+                                "Измените или очистите фильтр над списком.",
+                                "Change or clear the filter above the list.",
+                            ),
                         )
                     } else if self.account.as_ref().is_some_and(|a| a.uid == playlist.uid) {
                         self.editable_track_list(&visible_tracks, playlist.clone(), cx)
@@ -15463,7 +16004,9 @@ impl YandexFast {
                                 Button::new("now-playing-prev")
                                     .ghost()
                                     .icon(IconName::SkipBack)
-                                    .accessibility_label("Предыдущий трек")
+                                    .accessibility_label(
+                                        self.tr("Предыдущий трек", "Previous track"),
+                                    )
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.previous_track(cx)),
                                     ),
@@ -15472,7 +16015,9 @@ impl YandexFast {
                                 Button::new("now-playing-play")
                                     .primary()
                                     .large()
-                                    .accessibility_label("Пауза или воспроизведение")
+                                    .accessibility_label(
+                                        self.tr("Пауза или воспроизведение", "Pause or play"),
+                                    )
                                     .icon(if self.paused || self.player_empty {
                                         IconName::Play
                                     } else {
@@ -15485,7 +16030,7 @@ impl YandexFast {
                                 Button::new("now-playing-next")
                                     .ghost()
                                     .icon(IconName::SkipForward)
-                                    .accessibility_label("Следующий трек")
+                                    .accessibility_label(self.tr("Следующий трек", "Next track"))
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.next_track(true, cx)),
                                     ),
@@ -15495,7 +16040,7 @@ impl YandexFast {
                                     .ghost()
                                     .icon(IconName::Heart)
                                     .selected(self.liked_ids.contains(&track.id))
-                                    .accessibility_label("Лайк")
+                                    .accessibility_label(self.tr("Лайк", "Like"))
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.toggle_like_current(cx)),
                                     ),
@@ -15505,7 +16050,7 @@ impl YandexFast {
                                     .ghost()
                                     .icon(IconName::Shuffle)
                                     .selected(self.shuffle)
-                                    .accessibility_label("Перемешать")
+                                    .accessibility_label(self.tr("Перемешать", "Shuffle"))
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.toggle_shuffle(cx)),
                                     ),
@@ -15515,7 +16060,7 @@ impl YandexFast {
                                     .ghost()
                                     .icon(IconName::Repeat)
                                     .selected(self.repeat != RepeatMode::Off)
-                                    .accessibility_label("Повтор")
+                                    .accessibility_label(self.tr("Повтор", "Repeat"))
                                     .on_click(cx.listener(|this, _, _, cx| this.cycle_repeat(cx))),
                             ),
                     )
@@ -15758,7 +16303,7 @@ impl YandexFast {
                                             .danger()
                                             .ghost()
                                             .icon(IconName::Trash)
-                                            .label("Убрать выбранные")
+                                            .label(self.tr("Убрать выбранные", "Remove selected"))
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.remove_selected_queue_tracks(cx)
                                             })),
@@ -15766,7 +16311,7 @@ impl YandexFast {
                                     .child(
                                         Button::new("queue-clear-selected")
                                             .ghost()
-                                            .label("Снять выбор")
+                                            .label(self.tr("Снять выбор", "Clear selection"))
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.clear_queue_selection_deferred(cx)
                                             })),
@@ -16034,7 +16579,7 @@ impl YandexFast {
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child(self.tr("Язык интерфейса", "Interface language")))
-                    .child(muted(self.tr("Основная навигация, команды и onboarding переведены; часть серверных сообщений остаётся на русском.", "Main navigation, commands and onboarding are translated; some server-facing messages remain in Russian.")))
+                    .child(muted(self.tr("Навигация, команды, onboarding, основные настройки, контекстные меню, tray и подсказки переведены; часть detail-страниц, серверные данные и технические сообщения остаются на русском.", "Navigation, commands, onboarding, core settings, context menus, tray and hints are translated; some detail pages, server data and technical messages remain in Russian.")))
                     .child(
                         div().h_flex().gap_2().children(
                             [
@@ -16047,10 +16592,8 @@ impl YandexFast {
                             .map(|(language, id, label)| {
                                 let active = self.interface_language == language;
                                 let button = Button::new(id).label(label).on_click(cx.listener(
-                                    move |this, _, _, cx| {
-                                        this.interface_language = language;
-                                        this.persist_settings();
-                                        cx.notify();
+                                    move |this, _, window, cx| {
+                                        this.set_interface_language(language, window, cx);
                                     },
                                 ));
                                 if active { button.primary() } else { button.ghost() }
@@ -16101,7 +16644,7 @@ impl YandexFast {
                                             .ghost()
                                             .xsmall()
                                             .icon(IconName::ChevronUp)
-                                            .accessibility_label("Раздел выше")
+                                            .accessibility_label(self.tr("Раздел выше", "Section up"))
                                             .disabled(index == 0)
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 this.move_sidebar_item(key, -1, cx)
@@ -16112,7 +16655,7 @@ impl YandexFast {
                                             .ghost()
                                             .xsmall()
                                             .icon(IconName::ChevronDown)
-                                            .accessibility_label("Раздел ниже")
+                                            .accessibility_label(self.tr("Раздел ниже", "Section down"))
                                             .disabled(index + 1 == normalized_sidebar_order(&self.sidebar_order).len())
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 this.move_sidebar_item(key, 1, cx)
@@ -16178,7 +16721,7 @@ impl YandexFast {
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child(self.tr("Качество потока", "Stream quality")))
-                    .child(muted("HQ MP3 стартует быстрее; Lossless использует FLAC/FLAC-MP4, когда Яндекс его отдаёт."))
+                    .child(muted(self.tr("HQ MP3 стартует быстрее; Lossless использует FLAC/FLAC-MP4, когда Яндекс его отдаёт.", "HQ MP3 starts faster; Lossless uses FLAC/FLAC-MP4 when Yandex provides it.")))
                     .child(
                         div().h_flex().gap_2()
                             .child({
@@ -16194,7 +16737,7 @@ impl YandexFast {
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child(self.tr("Анимации", "Animations")))
-                    .child(muted(format!("Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Минимум — приглушённое движение до 6 fps для работы, Полные — до 60 fps, Эконом — без движения. На паузе Волна всегда статична. Сейчас: {effective_animation}.")))
+                    .child(muted(format!("{} {effective_animation}.", self.tr("Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Минимум — приглушённое движение до 6 fps для работы, Полные — до 60 fps, Эконом — без движения. На паузе Волна всегда статична. Сейчас:", "Auto uses a smooth scene on GPU and a static background with software rendering. Balanced — up to 30 fps, Minimal — subdued motion up to 6 fps for work, Full — up to 60 fps, Eco — no motion. Wave is always static while paused. Current:"))))
                     .child(
                         div().h_flex().gap_2().flex_wrap().children(
                             [
@@ -16213,7 +16756,7 @@ impl YandexFast {
                             }),
                         )
                     )
-                    .child(muted("Режимы визуала меняют и vapor-ауру, и фон: Vapor — базовый мягкий пар, Neon — шире и спокойнее, Cinema — компактнее и контрастнее, Mist — широкий медленный туман, Halo — собранное яркое кольцо. Реакция зависит от баса, середины, верхов и onset-пульса."))
+                    .child(muted(self.tr("Режимы визуала меняют и vapor-ауру, и фон: Vapor — базовый мягкий пар, Neon — шире и спокойнее, Cinema — компактнее и контрастнее, Mist — широкий медленный туман, Halo — собранное яркое кольцо. Реакция зависит от баса, середины, верхов и onset-пульса.", "Visual modes change both the vapor aura and background: Vapor — baseline soft vapor, Neon — wider and calmer, Cinema — more compact and contrasty, Mist — wide slow fog, Halo — a concentrated bright ring. Reaction depends on bass, mids, highs and the onset pulse.")))
                     .child(
                         div().h_flex().gap_2().flex_wrap().children(
                             [
@@ -16238,7 +16781,7 @@ impl YandexFast {
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
                     .child(div().font_semibold().child(self.tr("Воспроизведение", "Playback")))
-                    .child(muted(format!("Скорость: {:.2}x · {}", self.playback_speed, self.sleep_timer_label())))
+                    .child(muted(format!("{}: {:.2}x · {}", self.tr("Скорость", "Speed"), self.playback_speed, self.sleep_timer_label())))
                     .child(
                         div().h_flex().gap_2().flex_wrap().children(
                             [(0.75, "speed-075", "0.75x"), (1.0, "speed-100", "1x"), (1.25, "speed-125", "1.25x"), (1.5, "speed-150", "1.5x"), (2.0, "speed-200", "2x")]
@@ -16410,7 +16953,7 @@ impl YandexFast {
                                         if selected { button.primary() } else { button.ghost() }
                                     })),
                             )
-                            .child(muted("При выборе текущий трек перезапускается с той же позиции. Если устройство пропадает во время воспроизведения, плеер сначала сам пробует fallback на другое доступное устройство.")),
+                            .child(muted(self.tr("При выборе текущий трек перезапускается с той же позиции. Если устройство пропадает во время воспроизведения, плеер сначала сам пробует fallback на другое доступное устройство.", "When selected, the current track restarts from the same position. If the device disappears during playback, the player first tries to fall back to another available device."))),
                     )
                     .child(
                         div().h_flex().gap_2().flex_wrap()
@@ -16428,7 +16971,7 @@ impl YandexFast {
                                 if self.sleep_timer == Some(SleepTimer::EndOfTrack) { button.primary() } else { button.ghost() }
                             })
                     )
-                    .child(muted("За последние 15 секунд громкость плавно уходит в ноль; режим «После трека» специально отключает crossfade-переход на следующий трек."))
+                    .child(muted(self.tr("За последние 15 секунд громкость плавно уходит в ноль; режим «После трека» специально отключает crossfade-переход на следующий трек.", "During the final 15 seconds the volume fades smoothly to zero; “After track” mode intentionally disables the crossfade transition to the next track.")))
             )
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
@@ -16436,23 +16979,23 @@ impl YandexFast {
                     .child(muted(cache_sizes_label))
                     .child(
                         div().h_flex().gap_2().flex_wrap()
-                            .child(Button::new("open-cache-folder").ghost().label("Открыть папку кеша").on_click(cx.listener(|_, _, _, _| {
+                            .child(Button::new("open-cache-folder").ghost().label(self.tr("Открыть папку кеша", "Open cache folder")).on_click(cx.listener(|_, _, _, _| {
                                 let _ = open::that(cache_dir());
                             })))
-                            .child(Button::new("clear-visual-cache").ghost().label("Очистить обложки").on_click(cx.listener(|this, _, _, cx| this.clear_visual_cache(cx))))
-                            .child(Button::new("clear-local-activity").danger().label("Очистить историю").on_click(cx.listener(|this, _, _, cx| this.clear_local_activity(cx)))),
+                            .child(Button::new("clear-visual-cache").ghost().label(self.tr("Очистить обложки", "Clear covers")).on_click(cx.listener(|this, _, _, cx| this.clear_visual_cache(cx))))
+                            .child(Button::new("clear-local-activity").danger().label(self.tr("Очистить историю", "Clear history")).on_click(cx.listener(|this, _, _, cx| this.clear_local_activity(cx)))),
                     )
                     .child(muted(self.tr("Очистка не трогает токен, настройки, закладки и прогресс глав; аудиофайлы не удаляются, потому что клиент их не сохраняет.", "Clearing does not touch the token, settings, bookmarks or chapter progress; no audio files are removed because the client never saves them.")))
             )
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
-                    .child(div().font_semibold().child("Обновления"))
+                    .child(div().font_semibold().child(self.tr("Обновления", "Updates")))
                     .child(muted(self.update_status_text()))
                     .child(
                         div().h_flex().gap_2()
-                            .child(Button::new("check-updates").ghost().label("Проверить").on_click(cx.listener(|this, _, _, cx| this.start_update_check(cx))))
+                            .child(Button::new("check-updates").ghost().label(self.tr("Проверить", "Check")).on_click(cx.listener(|this, _, _, cx| this.start_update_check(cx))))
                             .child({
-                                let button = Button::new("auto-update-toggle").label("Автообновление").on_click(cx.listener(|this, _, _, cx| {
+                                let button = Button::new("auto-update-toggle").label(self.tr("Автообновление", "Auto-update")).on_click(cx.listener(|this, _, _, cx| {
                                     this.auto_update = !this.auto_update;
                                     this.persist_settings();
                                     if this.auto_update {
@@ -16464,14 +17007,14 @@ impl YandexFast {
                                 if self.auto_update { button.primary() } else { button.ghost() }
                             })
                             .when(matches!(&self.update_status, UpdateEvent::Installed { .. }), |this| {
-                                this.child(Button::new("restart-after-update").primary().label("Перезапустить").on_click(cx.listener(|this, _, _, cx| this.restart_after_update(cx))))
+                                this.child(Button::new("restart-after-update").primary().label(self.tr("Перезапустить", "Restart")).on_click(cx.listener(|this, _, _, cx| this.restart_after_update(cx))))
                             })
                     )
-                    .child(muted("При включённом автообновлении приложение само проверяет GitHub Releases, скачивает сборку для текущей платформы, проверяет SHA-256 и устанавливает обновление."))
+                    .child(muted(self.tr("При включённом автообновлении приложение само проверяет GitHub Releases, скачивает сборку для текущей платформы, проверяет SHA-256 и устанавливает обновление.", "When auto-update is enabled, the app checks GitHub Releases itself, downloads the build for the current platform, verifies SHA-256, and installs the update.")))
             )
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
-                    .child(div().font_semibold().child("Что нового и диагностика"))
+                    .child(div().font_semibold().child(self.tr("Что нового и диагностика", "What’s new and diagnostics")))
                     .child(muted(format!("Установленная линия релизов: {} · кеш хранится в {}", latest_changelog().0, cache_dir().display())))
                     .child(
                         div()
@@ -16515,14 +17058,14 @@ impl YandexFast {
                     )
                     .child(
                         div().h_flex().gap_2().flex_wrap()
-                            .child(Button::new("open-changelog").ghost().label("Что нового").on_click(cx.listener(|this, _, _, cx| {
+                            .child(Button::new("open-changelog").ghost().label(self.tr("Что нового", "What’s new")).on_click(cx.listener(|this, _, _, cx| {
                                 this.changelog_visible = true;
                                 cx.notify();
                             })))
-                            .child(Button::new("copy-diagnostics").ghost().label("Скопировать диагностику").on_click(cx.listener(|this, _, _, cx| this.copy_diagnostics_report(cx))))
-                            .child(Button::new("issue-draft").ghost().label("Сообщить о проблеме").on_click(cx.listener(|this, _, _, cx| this.open_issue_draft(cx))))
+                            .child(Button::new("copy-diagnostics").ghost().label(self.tr("Скопировать диагностику", "Copy diagnostics")).on_click(cx.listener(|this, _, _, cx| this.copy_diagnostics_report(cx))))
+                            .child(Button::new("issue-draft").ghost().label(self.tr("Сообщить о проблеме", "Report a problem")).on_click(cx.listener(|this, _, _, cx| this.open_issue_draft(cx))))
                             .child({
-                                let button = Button::new("toggle-debug-overlay").label(if self.debug_overlay { "Отладочная панель: вкл" } else { "Отладочная панель" }).on_click(cx.listener(|this, _, _, cx| {
+                                let button = Button::new("toggle-debug-overlay").label(if self.debug_overlay { self.tr("Отладочная панель: вкл", "Debug panel: on") } else { self.tr("Отладочная панель", "Debug panel") }).on_click(cx.listener(|this, _, _, cx| {
                                     this.debug_overlay = !this.debug_overlay;
                                     this.debug_frame_count = 0;
                                     this.debug_measured_at = Instant::now();
@@ -16532,11 +17075,11 @@ impl YandexFast {
                                 if self.debug_overlay { button.primary() } else { button.ghost() }
                             })
                     )
-                    .child(muted("Отчёт содержит только версию, ОС, аудио-backend, размер кеша и состояние обновлений — токен и личные данные в него не попадают."))
+                    .child(muted(self.tr("Отчёт содержит только версию, ОС, аудио-backend, размер кеша и состояние обновлений — токен и личные данные в него не попадают.", "The report contains only the version, OS, audio backend, cache size and update state — no token or personal data is included.")))
             )
             .child(
                 div().v_flex().gap_3().p_5().rounded_xl().bg(color_panel())
-                    .child(div().font_semibold().child("Авторизация"))
+                    .child(div().font_semibold().child(self.tr("Авторизация", "Authorization")))
                     .when_some(self.account.clone(), |this, account| {
                         let registered = if account.registered_at.is_empty() {
                             String::new()
@@ -16565,33 +17108,33 @@ impl YandexFast {
                             )))
                         })
                     })
-                    .child(muted("Токен хранится локально в ~/.config/yandexfast/token с правами 600."))
+                    .child(muted(self.tr("Токен хранится локально в ~/.config/yandexfast/token с правами 600.", "The token is stored locally in ~/.config/yandexfast/token with mode 600.")))
                     .child(
                         div().h_flex().gap_2()
-                            .child(Button::new("logout").danger().label("Выйти").on_click(cx.listener(|this, _, _, cx| this.logout(cx))))
-                            .child(Button::new("device-login-settings").label("Войти через устройство").on_click(cx.listener(|this, _, _, cx| this.start_device_login(cx))))
+                            .child(Button::new("logout").danger().label(self.tr("Выйти", "Log out")).on_click(cx.listener(|this, _, _, cx| this.logout(cx))))
+                            .child(Button::new("device-login-settings").label(self.tr("Войти через устройство", "Sign in with device")).on_click(cx.listener(|this, _, _, cx| this.start_device_login(cx))))
                     )
             )
             .child({
                 let nav_modifier = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
                 div().v_flex().gap_2().p_5().rounded_xl().bg(color_panel())
-                    .child(div().font_semibold().child("Горячие клавиши"))
-                    .child(muted("Space/Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±15 секунд"))
-                    .child(muted("Ctrl+↑/↓ — громкость · Ctrl+M — без звука · Ctrl+Shift+S/R — перемешать/повтор"))
-                    .child(muted(format!("{nav_modifier}+1…6 — разделы · {nav_modifier}+F — поиск · {nav_modifier}+K — команды · {nav_modifier}+L — лайк · {nav_modifier}+T — радио")))
-                    .child(muted("Ctrl+Q — очередь · Ctrl+B — закладка · Ctrl+Tab — фильтр поиска · Ctrl+[ / ] — скорость · Enter/Ctrl+Enter/Shift+Enter — трек из списка"))
+                    .child(div().font_semibold().child(self.tr("Горячие клавиши", "Keyboard shortcuts")))
+                    .child(muted(self.tr("Space/Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±15 секунд", "Space/Ctrl+Space — pause/play · Ctrl+←/→ — track · Ctrl+Shift+←/→ — ±15 seconds")))
+                    .child(muted(self.tr("Ctrl+↑/↓ — громкость · Ctrl+M — без звука · Ctrl+Shift+S/R — перемешать/повтор", "Ctrl+↑/↓ — volume · Ctrl+M — mute · Ctrl+Shift+S/R — shuffle/repeat")))
+                    .child(muted(self.tr("{nav_modifier}+1…6 — разделы · {nav_modifier}+F — поиск · {nav_modifier}+K — команды · {nav_modifier}+L — лайк · {nav_modifier}+T — радио", "{nav_modifier}+1…6 — sections · {nav_modifier}+F — search · {nav_modifier}+K — commands · {nav_modifier}+L — like · {nav_modifier}+T — radio").replace("{nav_modifier}", nav_modifier)))
+                    .child(muted(self.tr("Ctrl+Q — очередь · Ctrl+B — закладка · Ctrl+Tab — фильтр поиска · Ctrl+[ / ] — скорость · Enter/Ctrl+Enter/Shift+Enter — трек из списка", "Ctrl+Q — queue · Ctrl+B — bookmark · Ctrl+Tab — search filter · Ctrl+[ / ] — speed · Enter/Ctrl+Enter/Shift+Enter — track from list")))
             })
             .child(
                 div().v_flex().gap_2().p_5().rounded_xl().bg(color_panel())
-                    .child(div().font_semibold().child("О приложении"))
-                    .child(muted(format!("YandexFast {} · Неофициальный клиент · Rust + GPUI Kit · без Chromium", env!("CARGO_PKG_VERSION"))))
-                    .child(muted("Публичная open-source сборка для энтузиастов. Не является продуктом Яндекса, не аффилирована с ним и не одобрена им."))
-                    .child(muted("Сервис, товарные знаки и контент принадлежат их правообладателям. Приложение распространяется as-is по MIT."))
-                    .child(muted("Вопросы и ошибки: владелец проекта через GitHub Issues."))
+                    .child(div().font_semibold().child(self.tr("О приложении", "About")))
+                    .child(muted(format!("YandexFast {} · {}", env!("CARGO_PKG_VERSION"), self.tr("Неофициальный клиент · Rust + GPUI Kit · без Chromium", "Unofficial client · Rust + GPUI Kit · without Chromium"))))
+                    .child(muted(self.tr("Публичная open-source сборка для энтузиастов. Не является продуктом Яндекса, не аффилирована с ним и не одобрена им.", "A public open-source build for enthusiasts. It is not a Yandex product, is not affiliated with Yandex and is not endorsed by it.")))
+                    .child(muted(self.tr("Сервис, товарные знаки и контент принадлежат их правообладателям. Приложение распространяется as-is по MIT.", "The service, trademarks and content belong to their respective owners. The app is distributed as-is under MIT.")))
+                    .child(muted(self.tr("Вопросы и ошибки: владелец проекта через GitHub Issues.", "Questions and bugs: contact the project owner through GitHub Issues.")))
                     .child(
                         Button::new("open-github-issues")
                             .ghost()
-                            .label("Открыть GitHub Issues")
+                            .label(self.tr("Открыть GitHub Issues", "Open GitHub Issues"))
                             .on_click(cx.listener(|_, _, _, _| {
                                 let _ = open::that("https://github.com/yakushevhk/YandexMusic/issues");
                             })),
@@ -16618,23 +17161,48 @@ impl YandexFast {
                     .child(
                         div().h_flex().items_center().gap_3()
                             .child(div().size_10().rounded_full().bg(color_yellow()).flex().items_center().justify_center().child(div().font_bold().text_xl().text_color(ON_YELLOW).child("Я")))
-                            .child(div().v_flex().child(div().text_xl().font_bold().child("YandexFast")).child(div().text_xs().text_color(color_muted()).child("Яндекс Музыка без Chromium")))
+                            .child(div().v_flex().child(div().text_xl().font_bold().child("YandexFast")).child(div().text_xs().text_color(color_muted()).child(self.tr("Яндекс Музыка без Chromium", "Yandex Music without Chromium"))))
                     )
-                    .child(muted("Войдите через официальный OAuth Device Flow или вставьте готовый OAuth token."))
-                    .child(muted("Независимая open-source сборка для энтузиастов; не аффилирована с Яндексом."))
+                    .child(muted(self.tr("Войдите через официальный OAuth Device Flow или вставьте готовый OAuth token.", "Sign in with the official OAuth Device Flow or paste an existing OAuth token.")))
+                    .child(muted(self.tr("Независимая open-source сборка для энтузиастов; не аффилирована с Яндексом.", "Independent open-source build for enthusiasts; not affiliated with Yandex.")))
+                    .child(
+                        div().h_flex().gap_2().flex_wrap().children(
+                            [
+                                (InterfaceLanguage::Russian, "auth-lang-ru", "Русский"),
+                                (InterfaceLanguage::English, "auth-lang-en", "English"),
+                                (InterfaceLanguage::Kazakh, "auth-lang-kk", "Қазақша"),
+                                (InterfaceLanguage::Uzbek, "auth-lang-uz", "O‘zbekcha"),
+                            ]
+                            .into_iter()
+                            .map(|(language, id, label)| {
+                                let active = self.interface_language == language;
+                                let button = Button::new(id).label(label).on_click(cx.listener(
+                                    move |this, _, window, cx| {
+                                        this.set_interface_language(language, window, cx);
+                                    },
+                                ));
+                                if active { button.primary() } else { button.ghost() }
+                            }),
+                        ),
+                    )
                     .child(Input::new(&self.token_input).content_type(InputContentType::Password).mask_toggle().cleanable(true))
                     .child(
                         div().h_flex().gap_2()
-                            .child(Button::new("connect").primary().label("Подключить").loading(self.connecting).on_click(cx.listener(|this, _, _, cx| this.connect_input(cx))))
-                            .child(Button::new("device-login").label("Войти через ya.ru/device").on_click(cx.listener(|this, _, _, cx| this.start_device_login(cx))))
+                            .child(Button::new("connect").primary().label(self.tr("Подключить", "Connect")).loading(self.connecting).on_click(cx.listener(|this, _, _, cx| this.connect_input(cx))))
+                            .child(Button::new("device-login").label(self.tr("Войти через ya.ru/device", "Sign in via ya.ru/device")).on_click(cx.listener(|this, _, _, cx| this.start_device_login(cx))))
                     )
                     .when_some(self.device_code.clone(), |this, code| {
                         this.child(
                             div().v_flex().gap_2().p_4().rounded_xl().bg(color_panel2())
-                                .child(div().text_xs().text_color(color_muted()).child("Код подтверждения"))
+                                .child(div().text_xs().text_color(color_muted()).child(self.tr("Код подтверждения", "Confirmation code")))
                                 .child(div().text_2xl().font_bold().text_color(color_accent_text()).child(code.user_code))
                                 .child(div().text_sm().text_color(color_muted()).child(code.verification_url))
-                                .child(div().text_xs().text_color(color_muted()).child(format!("Код действует около {} мин. Если не успели — запросите новый.", code.expires_in.div_ceil(60))))
+                                .child(div().text_xs().text_color(color_muted()).child(match self.interface_language {
+                                    InterfaceLanguage::Russian => format!("Код действует около {} мин. Если не успели — запросите новый.", code.expires_in.div_ceil(60)),
+                                    InterfaceLanguage::English => format!("The code is valid for about {} minutes. If it expires, request a new one.", code.expires_in.div_ceil(60)),
+                                    InterfaceLanguage::Kazakh => format!("Код шамамен {} минут жарамды. Улгермесеңіз — жаңасын сұраңыз.", code.expires_in.div_ceil(60)),
+                                    InterfaceLanguage::Uzbek => format!("Kod taxminan {} daqiqa amal qiladi. Ulgurmasangiz — yangisini so‘rang.", code.expires_in.div_ceil(60)),
+                                }))
                         )
                     })
                     .when_some(self.error.clone(), |this, error| {
@@ -16920,7 +17488,9 @@ impl YandexFast {
                                                 .ghost()
                                                 .xsmall()
                                                 .icon(IconName::Shuffle)
-                                                .accessibility_label("Перемешать")
+                                                .accessibility_label(
+                                                    self.tr("Перемешать", "Shuffle"),
+                                                )
                                                 .selected(self.shuffle)
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.shuffle = !this.shuffle;
@@ -16939,7 +17509,9 @@ impl YandexFast {
                                         Button::new("prev")
                                             .ghost()
                                             .icon(IconName::SkipBack)
-                                            .accessibility_label("Предыдущий трек")
+                                            .accessibility_label(
+                                                self.tr("Предыдущий трек", "Previous track"),
+                                            )
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.previous_track(cx)
                                             })),
@@ -16955,7 +17527,12 @@ impl YandexFast {
                                         Button::new("play")
                                             .primary()
                                             .large()
-                                            .accessibility_label("Пауза или воспроизведение")
+                                            .accessibility_label(
+                                                self.tr(
+                                                    "Пауза или воспроизведение",
+                                                    "Pause or play",
+                                                ),
+                                            )
                                             .icon(
                                                 if self.paused
                                                     || self.player_empty
@@ -16983,7 +17560,9 @@ impl YandexFast {
                                         Button::new("next")
                                             .ghost()
                                             .icon(IconName::SkipForward)
-                                            .accessibility_label("Следующий трек")
+                                            .accessibility_label(
+                                                self.tr("Следующий трек", "Next track"),
+                                            )
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.next_track(true, cx)
                                             })),
@@ -17001,7 +17580,7 @@ impl YandexFast {
                                                 .ghost()
                                                 .xsmall()
                                                 .icon(IconName::Repeat)
-                                                .accessibility_label("Повтор")
+                                                .accessibility_label(self.tr("Повтор", "Repeat"))
                                                 .selected(self.repeat != RepeatMode::Off)
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.repeat = match this.repeat {
@@ -17095,7 +17674,12 @@ impl YandexFast {
                                                 .ghost()
                                                 .small()
                                                 .icon(IconName::Rewind)
-                                                .accessibility_label("Назад на 15 секунд")
+                                                .accessibility_label(
+                                                    self.tr(
+                                                        "Назад на 15 секунд",
+                                                        "Back 15 seconds",
+                                                    ),
+                                                )
                                                 .disabled(self.current_track.is_none())
                                                 .on_click(
                                                     cx.listener(|this, _, _, _| {
@@ -17118,7 +17702,10 @@ impl YandexFast {
                                                 .ghost()
                                                 .small()
                                                 .icon(IconName::FastForward)
-                                                .accessibility_label("Вперёд на 15 секунд")
+                                                .accessibility_label(self.tr(
+                                                    "Вперёд на 15 секунд",
+                                                    "Forward 15 seconds",
+                                                ))
                                                 .disabled(self.current_track.is_none())
                                                 .on_click(
                                                     cx.listener(|this, _, _, _| this.seek_by(15.0)),
@@ -17169,7 +17756,9 @@ impl YandexFast {
                             Button::new("now-playing-open")
                                 .ghost()
                                 .icon(IconName::Maximize)
-                                .accessibility_label("Развернуть сейчас играет")
+                                .accessibility_label(
+                                    self.tr("Развернуть сейчас играет", "Expand now playing"),
+                                )
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     if this.page == Page::NowPlaying {
                                         this.close_overlay(cx);
@@ -17184,7 +17773,9 @@ impl YandexFast {
                             Button::new("player-overflow")
                                 .ghost()
                                 .icon(IconName::EllipsisVertical)
-                                .accessibility_label("Дополнительные кнопки плеера")
+                                .accessibility_label(
+                                    self.tr("Дополнительные кнопки плеера", "More player controls"),
+                                )
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.open_context_menu(
                                         ContextMenuTarget::PlayerOverflow { micro: tiny_player },
@@ -17221,7 +17812,10 @@ impl YandexFast {
                                     Button::new("track-radio-current")
                                         .ghost()
                                         .icon(IconName::Radio)
-                                        .accessibility_label("Радио по текущему треку")
+                                        .accessibility_label(self.tr(
+                                            "Радио по текущему треку",
+                                            "Radio from current track",
+                                        ))
                                         .disabled(self.current_track.is_none())
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.load_track_radio(cx)),
@@ -17261,7 +17855,9 @@ impl YandexFast {
                             .child(
                                 Button::new("like-current")
                                     .ghost()
-                                    .accessibility_label("Лайк текущего трека")
+                                    .accessibility_label(
+                                        self.tr("Лайк текущего трека", "Like current track"),
+                                    )
                                     .icon(Icon::new(IconName::Heart).text_color(if liked {
                                         color_accent_text()
                                     } else {
