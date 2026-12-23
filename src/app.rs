@@ -182,12 +182,7 @@ fn color_dim() -> gpui_kit::Hsla {
 }
 
 fn color_brand() -> gpui_kit::Hsla {
-    gpui_kit::Hsla {
-        h: 0.86,
-        s: 1.0,
-        l: 0.58,
-        a: 1.0,
-    }
+    color_yellow()
 }
 
 static COVER_PREFETCH_IN_FLIGHT: LazyLock<Mutex<HashSet<String>>> =
@@ -12017,29 +12012,17 @@ impl YandexFast {
                     .gap_2()
                     .child(
                         Icon::new(IconName::Asterisk)
-                            .size_6()
+                            .size_5()
                             .text_color(color_brand()),
                     )
                     .when(!collapsed, |this| {
                         this.child(
                             div()
-                                .v_flex()
-                                .child(
-                                    div()
-                                        .font_bold()
-                                        .text_lg()
-                                        .line_height(px(19.))
-                                        .text_color(color_brand())
-                                        .child("Яндекс"),
-                                )
-                                .child(
-                                    div()
-                                        .font_bold()
-                                        .text_lg()
-                                        .line_height(px(19.))
-                                        .text_color(color_brand())
-                                        .child("Музыка"),
-                                ),
+                                .font_bold()
+                                .text_lg()
+                                .line_height(px(20.))
+                                .text_color(color_brand())
+                                .child("Яндекс Музыка"),
                         )
                     }),
             )
