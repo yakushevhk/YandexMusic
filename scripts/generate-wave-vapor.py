@@ -27,7 +27,7 @@ SIZE = 512
 # these are representative measured values, not extra canonical shader constants.
 FLAME_TIME_START = 835.0
 FLAME_TIME_STEP = 0.5
-FLAME_HORIZONTAL_FIT = 1.2
+FLAME_HORIZONTAL_FIT = 1.0
 BAKED_AUDIO = (0.25, 0.30, 0.10)
 
 
@@ -498,14 +498,19 @@ def canonical_flame_rgba(light: bool, variant: int = 0) -> np.ndarray:
         local_lengths.append(np.sqrt(local_x * local_x + layer_y * layer_y))
         local_y.append(layer_y)
 
-    # Light and dark fallback artwork use the same warm layer palette;
-    # the themed scalar background is what changes their perceived softness.
-    bottom_start = hsl_unit(315)
-    middle_start = hsl_unit(25)
-    top_start = hsl_unit(48)
-    bottom_end = hsl_unit(350)
-    middle_end = hsl_unit(0)
-    top_end = hsl_unit(43)
+    # The published fallback media is warmer than the worker's randomly-seeded
+    # default palette: a bright yellow core, broad orange body and magenta edge.
+    # These empirical HSL waypoints were selected by comparing hue distribution,
+    # centroid and spread with that media. Runtime hue extraction remains a
+    # separate canonical contract documented in the reverse notes; this baked
+    # sprite intentionally matches the shipped visual fallback rather than one
+    # random worker startup.
+    bottom_start = hsl_unit(320)
+    middle_start = hsl_unit(15)
+    top_start = hsl_unit(40)
+    bottom_end = hsl_unit(345)
+    middle_end = hsl_unit(350)
+    top_end = hsl_unit(40)
     colors = [bottom_start, middle_start, top_start, bottom_end, middle_end, top_end]
 
     # A fixed moderate band envelope reproduces the moving fallback media's
@@ -553,11 +558,22 @@ def canonical_flame_rgba(light: bool, variant: int = 0) -> np.ndarray:
     alpha = np.clip(alpha_max, 0, 1)
     edge_distance = 1 - np.maximum(np.abs(tx * 2 - 1), np.abs(ty * 2 - 1))
     alpha *= np.clip(edge_distance / 0.06, 0, 1) ** 0.85
-    rgba = np.dstack([np.clip(rgb, 0, 1), alpha])
+    # The shader canvas is opaque because layer RGB is progressively composited
+    # over the themed scalar background. Runtime <img> rendering, however, is
+    # alpha-composited over the application panel. Convert the final canvas back
+    # to straight-alpha before cropping: after interpolation and compositing this
+    # reconstructs the same final RGB instead of darkening the wide low-alpha haze
+    # a second time. This inversion is the reason the sprite keeps both RGB and A.
+    alpha = np.where(alpha < 0.004, 0.0, alpha)
+    safe_alpha = np.maximum(alpha, 1e-3)
+    straight_rgb = (np.clip(rgb, 0, 1) - background_value * (1.0 - alpha[..., None])) / safe_alpha[..., None]
+    straight_rgb = np.clip(straight_rgb, 0, 1)
+    rgba = np.dstack([straight_rgb, alpha])
     pixels = (rgba * 255).astype(np.uint8)
-    # Official fallback media is square but object-fit framing enlarges the
-    # shader output. Bake the central 64% crop into the sprite so runtime can
-    # render it directly without another scaling/cropping pass.
+    # The published fallback media is framed tighter than the raw shader
+    # simulation. Keep the measured central 64% crop: with correct alpha
+    # compositing this reproduces the reference hot-core width/height ratio,
+    # while horizontal frequency remains canonical rather than being stretched.
     crop = int(SIZE * 0.64)
     offset = (SIZE - crop) // 2
     image = Image.fromarray(pixels, "RGBA").crop((offset, offset, offset + crop, offset + crop))
@@ -572,7 +588,7 @@ def write_rgb_texture(name: str, rgba: np.ndarray) -> None:
     webp_path = OUT / f"{name}.webp"
     # Color detail is visually noise-like and compresses well; WebP keeps the
     # alpha channel lossless even for lossy color encoding.
-    Image.fromarray(rgba, "RGBA").save(webp_path, "WEBP", lossless=False, quality=95, method=6)
+    Image.fromarray(rgba, "RGBA").save(webp_path, "WEBP", lossless=True, quality=100, method=6)
 
 def write_alpha_texture(name: str, alpha: np.ndarray) -> None:
     rgba = np.dstack([
