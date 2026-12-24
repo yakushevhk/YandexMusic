@@ -263,6 +263,7 @@ enum Page {
     Home,
     Search,
     Library,
+    NonMusic,
     Wave,
     Stations,
     Chart,
@@ -1149,6 +1150,8 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Загружаю серверные станции…" => "Серверлік станциялар жүктелуде…",
         "В этом списке нет доступных треков" => "Бұл тізімде қолжетімді тректер жоқ",
         "Загружаю библиотеку…" => "Музыка кітапханасы жүктелуде…",
+        "Загружаю книги и подкасты…" => "Кітаптар мен подкастар жүктелуде…",
+        "Продолжить слушать" => "Тыңдауды жалғастыру",
         "Библиотека пока пуста" => "Кітапхана әзірге бос",
         "Не удалось загрузить библиотеку" => "Кітапхананы жүктеу мүмкін болмады",
         "Моя музыка временно не ответила — повторяю загрузку" => "Менің музыкам уақытша жауап бермеді — жүктеу қайталанып жатыр",
@@ -1568,6 +1571,8 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Загружаю серверные станции…" => "Server stansiyalari yuklanmoqda…",
         "В этом списке нет доступных треков" => "Bu ro‘yxatda mavjud treklar yo‘q",
         "Загружаю библиотеку…" => "Musiqa kutubxonasi yuklanmoqda…",
+        "Загружаю книги и подкасты…" => "Kitob va podkastlar yuklanmoqda…",
+        "Продолжить слушать" => "Tinglashda davom etish",
         "Библиотека пока пуста" => "Kutubxona hozircha bo‘sh",
         "Не удалось загрузить библиотеку" => "Kutubxonani yuklab bo‘lmadi",
         "Моя музыка временно не ответила — повторяю загрузку" => "Mening musiqam vaqtincha javob bermadi — yuklash takrorlanmoqda",
@@ -14388,7 +14393,7 @@ impl YandexFast {
                                 "nav-nonmusic",
                                 self.tr("Книги и подкасты", "Books & Podcasts"),
                                 IconName::MicVocal,
-                                Page::Library,
+                                Page::NonMusic,
                             ),
                             "library" => (
                                 "nav-library",
@@ -15568,7 +15573,11 @@ impl YandexFast {
         }
         if self.library_loading {
             return content.child(skeleton_page(
-                self.tr("Загружаю библиотеку…", "Loading library…"),
+                if self.page == Page::NonMusic {
+                    self.tr("Загружаю книги и подкасты…", "Loading books and podcasts…")
+                } else {
+                    self.tr("Загружаю библиотеку…", "Loading library…")
+                },
                 self.library_tab == LibraryTab::Tracks,
             ));
         }
@@ -15586,12 +15595,18 @@ impl YandexFast {
                     div()
                         .v_flex()
                         .gap_1()
-                        .child(page_title(self.tr("Коллекция", "Collection")))
-                        .child(
-                            div().text_sm().text_color(color_muted()).child(
-                                self.tr("У вашей музыки есть цвет", "Your music has a color"),
-                            ),
-                        ),
+                        .child(page_title(if self.page == Page::NonMusic {
+                            self.tr("Книги и подкасты", "Books & Podcasts")
+                        } else {
+                            self.tr("Коллекция", "Collection")
+                        }))
+                        .child(div().text_sm().text_color(color_muted()).child(
+                            if self.page == Page::NonMusic {
+                                self.tr("Продолжить слушать", "Keep listening")
+                            } else {
+                                self.tr("У вашей музыки есть цвет", "Your music has a color")
+                            },
+                        )),
                 )
                 .child(empty_state(
                     message,
@@ -15721,37 +15736,52 @@ impl YandexFast {
                 self.tr("Статистика", "Statistics"),
                 cx,
             ));
-        let library_header =
-            if self.viewport_width < 1080.0 {
-                div()
-                    .v_flex()
-                    .gap_3()
-                    .child(
-                        div()
-                            .v_flex()
-                            .gap_1()
-                            .child(page_title(self.tr("Коллекция", "Collection")))
-                            .child(div().text_sm().text_color(color_muted()).child(
-                                self.tr("У вашей музыки есть цвет", "Your music has a color"),
-                            )),
-                    )
-                    .child(library_tabs)
-            } else {
-                div()
-                    .h_flex()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        div()
-                            .v_flex()
-                            .gap_1()
-                            .child(page_title(self.tr("Коллекция", "Collection")))
-                            .child(div().text_sm().text_color(color_muted()).child(
-                                self.tr("У вашей музыки есть цвет", "Your music has a color"),
-                            )),
-                    )
-                    .child(library_tabs)
-            };
+        let library_header = if self.viewport_width < 1080.0 {
+            div()
+                .v_flex()
+                .gap_3()
+                .child(
+                    div()
+                        .v_flex()
+                        .gap_1()
+                        .child(page_title(if self.page == Page::NonMusic {
+                            self.tr("Книги и подкасты", "Books & Podcasts")
+                        } else {
+                            self.tr("Коллекция", "Collection")
+                        }))
+                        .child(div().text_sm().text_color(color_muted()).child(
+                            if self.page == Page::NonMusic {
+                                self.tr("Продолжить слушать", "Keep listening")
+                            } else {
+                                self.tr("У вашей музыки есть цвет", "Your music has a color")
+                            },
+                        )),
+                )
+                .when(self.page != Page::NonMusic, |this| this.child(library_tabs))
+        } else {
+            div()
+                .h_flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .v_flex()
+                        .gap_1()
+                        .child(page_title(if self.page == Page::NonMusic {
+                            self.tr("Книги и подкасты", "Books & Podcasts")
+                        } else {
+                            self.tr("Коллекция", "Collection")
+                        }))
+                        .child(div().text_sm().text_color(color_muted()).child(
+                            if self.page == Page::NonMusic {
+                                self.tr("Продолжить слушать", "Keep listening")
+                            } else {
+                                self.tr("У вашей музыки есть цвет", "Your music has a color")
+                            },
+                        )),
+                )
+                .when(self.page != Page::NonMusic, |this| this.child(library_tabs))
+        };
         content = content.child(library_header);
         let library_filter = self
             .library_filter_input
@@ -17764,90 +17794,71 @@ impl YandexFast {
             .into_any_element();
 
         if current.is_none() {
-            let inactive_copy = div()
-                .v_flex()
+            let title_control = div()
+                .id("wave-title-control")
+                .h_flex()
                 .items_center()
                 .gap_2()
-                .max_w(px(560.))
+                .cursor_pointer()
                 .child(
-                    div()
-                        .text_size(px(11.))
-                        .font_semibold()
-                        .text_color(color_yellow().opacity(0.82))
-                        .child(self.tr("ПЕРСОНАЛЬНАЯ СТАНЦИЯ", "PERSONAL STATION")),
+                    Icon::new(if self.wave_loading {
+                        IconName::LoaderCircle
+                    } else {
+                        IconName::Play
+                    })
+                    .with_size(px(if viewport_width >= 1920.0 { 40.0 } else { 24.0 }))
+                    .text_color(ON_VIVID),
                 )
                 .child(
                     div()
-                        .text_center()
-                        .font_bold()
-                        .text_size(px(if compact_width {
-                            32.0
-                        } else if very_short_layout {
-                            34.0
-                        } else {
-                            42.0
-                        }))
-                        .line_height(px(if compact_width {
-                            34.0
-                        } else if very_short_layout {
-                            36.0
-                        } else {
-                            44.0
-                        }))
+                        .text_size(px(if viewport_width >= 1920.0 { 34.0 } else { 32.0 }))
+                        .line_height(px(48.))
+                        .font_black()
                         .text_color(ON_VIVID)
                         .child(wave_heading),
                 )
-                .when(!very_short_layout, |this| {
-                    this.child(
-                        div()
-                            .text_center()
-                            .text_sm()
-                            .line_height(px(21.))
-                            .text_color(ON_VIVID.opacity(0.62))
-                            .child(self.tr(
-                                "Бесконечное радио подстраивается под лайки, пропуски и завершённые прослушивания.",
-                                "Endless radio adapts to likes, skips and completed listens.",
-                            )),
-                    )
-                })
-                .into_any_element();
-            let inactive_actions = div()
-                .v_flex()
-                .items_center()
-                .gap(px(if short_layout { 10.0 } else { 16.0 }))
+                .on_click(cx.listener(|this, _, _, cx| this.start_wave(cx)));
+            let settings_control = div()
+                .id("wave-customize-control")
+                .absolute()
+                .left_0()
+                .right_0()
+                .top(px(viewport_height / 2.0 + 44.0))
+                .flex()
+                .justify_center()
                 .child(
-                    Button::new("start-wave")
-                        .primary()
-                        .large()
-                        .icon(IconName::Play)
-                        .label(if self.wave_loading {
-                            self.tr("Подбираю…", "Selecting…")
-                        } else {
-                            self.tr("Запустить волну", "Start My Vibe")
-                        })
-                        .on_click(cx.listener(|this, _, _, cx| this.start_wave(cx))),
-                )
-                .when(!(very_short_layout && !split_layout), |this| {
-                    this.child(mood_selector)
-                })
-                .into_any_element();
-            let inactive_details = div()
-                .v_flex()
-                .items_center()
-                .justify_center()
-                .gap(px(if short_layout { 10.0 } else { 16.0 }))
-                .child(inactive_copy)
-                .child(inactive_actions)
-                .into_any_element();
-            let inactive_layout = div()
-                .v_flex()
-                .size_full()
-                .items_center()
-                .justify_center()
-                .gap(px(if short_layout { 12.0 } else { 20.0 }))
-                .p_6()
-                .child(inactive_details)
-                .into_any_element();
+                    div()
+                        .id("wave-customize-button")
+                        .h_flex()
+                        .items_center()
+                        .gap_2()
+                        .px_4()
+                        .py_2()
+                        .rounded_full()
+                        .bg(color_fg().opacity(0.13))
+                        .cursor_pointer()
+                        .hover(|this| this.bg(color_fg().opacity(0.2)))
+                        .child(
+                            Icon::new(IconName::Settings)
+                                .small()
+                                .text_color(ON_VIVID.opacity(0.86)),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(14.))
+                                .line_height(px(20.))
+                                .font_medium()
+                                .text_color(ON_VIVID)
+                                .child(self.tr("Настроить", "Customize")),
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.wave_settings_open = true;
+                            if this.wave_settings.is_none() {
+                                this.load_wave_settings(cx);
+                            }
+                            cx.notify();
+                        })),
+                );
             return div()
                 .v_flex()
                 .relative()
@@ -17868,8 +17879,16 @@ impl YandexFast {
                     false,
                     self.wave_seed.as_deref(),
                 ))
-                .child(utility_controls)
-                .child(inactive_layout)
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(title_control),
+                )
+                .child(settings_control)
                 .when(self.wave_settings_open, |this| {
                     this.child(self.render_wave_settings_panel(cx))
                 });
@@ -21678,6 +21697,7 @@ impl YandexFast {
         match self.page {
             Page::Home => "home".into(),
             Page::Search => format!("search-{}", self.query),
+            Page::NonMusic => "non-music".into(),
             Page::Library => match self.library_tab {
                 LibraryTab::Overview => "library-overview".into(),
                 LibraryTab::Tracks => "library-tracks".into(),
@@ -21726,7 +21746,7 @@ impl YandexFast {
         match self.page {
             Page::Home => self.render_home(cx),
             Page::Search => self.render_search(window, cx),
-            Page::Library => self.render_library(cx),
+            Page::Library | Page::NonMusic => self.render_library(cx),
             Page::Wave => self.render_wave(cx, viewport),
             Page::Stations => self.render_stations(cx),
             Page::Chart => self.render_chart(cx),
