@@ -17987,12 +17987,12 @@ impl YandexFast {
                     .child(
                         div().h_flex().gap_2()
                             .child({
-                                let button = Button::new("quality-hq").label(self.tr("Оптимальное", "Balanced")).on_click(cx.listener(|this, _, _, cx| { this.lossless = false; this.persist_settings(); cx.notify(); }));
-                                button.ghost().selected(!self.lossless)
-                            })
-                            .child({
                                 let button = Button::new("quality-lossless").label(self.tr("Превосходное", "Superb")).on_click(cx.listener(|this, _, _, cx| { this.lossless = true; this.persist_settings(); cx.notify(); }));
                                 button.ghost().selected(self.lossless)
+                            })
+                            .child({
+                                let button = Button::new("quality-hq").label(self.tr("Оптимальное", "Balanced")).on_click(cx.listener(|this, _, _, cx| { this.lossless = false; this.persist_settings(); cx.notify(); }));
+                                button.ghost().selected(!self.lossless)
                             })
                     )
             )
