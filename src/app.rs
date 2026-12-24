@@ -2427,15 +2427,201 @@ fn canonical_track_rows(rows: Vec<AnyElement>, two_columns: bool) -> Div {
     div().v_flex().w_full().gap_1().children(paired_rows)
 }
 
-#[track_caller]
-fn horizontal_card_carousel(cards: Vec<AnyElement>) -> Stateful<Div> {
+thread_local! {
+    static CAROUSEL_SCROLL_HANDLES: std::cell::RefCell<HashMap<String, ScrollHandle>> =
+        std::cell::RefCell::new(HashMap::new());
+    static CAROUSEL_LAST_CLICKS: std::cell::RefCell<HashMap<String, Instant>> =
+        std::cell::RefCell::new(HashMap::new());
+}
+
+fn carousel_location_key(location: &std::panic::Location<'static>) -> String {
+    format!(
+        "{}:{}:{}",
+        location.file(),
+        location.line(),
+        location.column()
+    )
+}
+
+fn carousel_scroll_handle(key: &str) -> ScrollHandle {
+    CAROUSEL_SCROLL_HANDLES.with(|handles| {
+        handles
+            .borrow_mut()
+            .entry(key.to_string())
+            .or_insert_with(ScrollHandle::new)
+            .clone()
+    })
+}
+
+fn scroll_carousel_half_width(scroll: &ScrollHandle, forward: bool, window: &mut Window, cx: &App) {
+    let offset = scroll.offset();
+    let viewport_width = scroll.bounds().size.width;
+    if viewport_width <= px(1.) {
+        return;
+    }
+    let max_x = scroll.max_offset().x;
+    let step = viewport_width / 2.;
+    let target_x = if forward {
+        offset.x - step
+    } else {
+        offset.x + step
+    }
+    .clamp(-max_x, px(0.));
+    if target_x == offset.x {
+        return;
+    }
+    let scroll = scroll.clone();
+    let start_x = offset.x;
+    let started_at = Instant::now();
+    window
+        .spawn(cx, async move |window_cx| {
+            loop {
+                window_cx
+                    .background_executor()
+                    .timer(Duration::from_millis(16))
+                    .await;
+                let progress = (started_at.elapsed().as_secs_f32() / 0.3).min(1.0);
+                let eased = 1.0 - (1.0 - progress).powi(3);
+                let updated = window_cx
+                    .update(|window, _| {
+                        let offset = scroll.offset();
+                        scroll.set_offset(point(start_x + (target_x - start_x) * eased, offset.y));
+                        window.refresh();
+                    })
+                    .is_ok();
+                if !updated || progress >= 1.0 {
+                    break;
+                }
+            }
+            window_cx.update(|_, cx| cx.refresh_windows()).ok();
+        })
+        .detach();
+}
+
+fn carousel_arrow_button(scroll: ScrollHandle, key: String, forward: bool) -> Stateful<Div> {
+    let icon = if forward {
+        IconName::ChevronRight
+    } else {
+        IconName::ChevronLeft
+    };
+    let offset_x = scroll.offset().x;
+    let max_x = scroll.max_offset().x;
+    let disabled = if forward {
+        max_x > px(1.) && offset_x <= -max_x + px(1.)
+    } else {
+        offset_x >= px(-1.)
+    };
+    let button_key = format!(
+        "{key}-carousel-{}",
+        if forward { "forward" } else { "backward" }
+    );
     div()
-        .id(ElementId::CodeLocation(*std::panic::Location::caller()))
+        .id(ElementId::Name(button_key.clone().into()))
+        .size(px(36.))
+        .rounded_full()
+        .border_2()
+        .border_color(color_fg().opacity(if disabled { 0.14 } else { 0.3 }))
+        .flex()
+        .items_center()
+        .justify_center()
+        .flex_shrink_0()
+        .cursor_pointer()
+        .text_color(color_fg().opacity(if disabled { 0.28 } else { 1.0 }))
+        .hover(|this| {
+            if disabled {
+                this
+            } else {
+                this.border_color(color_fg().opacity(0.45))
+            }
+        })
+        .on_click(move |_, window, cx| {
+            if disabled {
+                return;
+            }
+            let throttled = CAROUSEL_LAST_CLICKS.with(|clicks| {
+                let mut clicks = clicks.borrow_mut();
+                let now = Instant::now();
+                if clicks
+                    .get(&button_key)
+                    .is_some_and(|last| now.duration_since(*last) < Duration::from_millis(420))
+                {
+                    true
+                } else {
+                    clicks.insert(button_key.clone(), now);
+                    false
+                }
+            });
+            if throttled {
+                return;
+            }
+            scroll_carousel_half_width(&scroll, forward, window, cx);
+        })
+        .child(Icon::new(icon).size_5())
+}
+
+fn carousel_controls(scroll: ScrollHandle, key: &str) -> Div {
+    div()
+        .h_flex()
+        .items_center()
+        .gap(px(10.))
+        .invisible()
+        .group_hover("carousel-section", |this| this.visible())
+        .child(carousel_arrow_button(
+            scroll.clone(),
+            key.to_string(),
+            false,
+        ))
+        .child(carousel_arrow_button(scroll, key.to_string(), true))
+}
+
+fn horizontal_card_carousel_with_handle(
+    cards: Vec<AnyElement>,
+    key: String,
+    scroll: ScrollHandle,
+) -> Stateful<Div> {
+    div()
+        .id(ElementId::Name(format!("{key}-carousel").into()))
         .h_flex()
         .w_full()
         .gap_4()
         .overflow_x_scroll()
+        .track_scroll(&scroll)
         .children(cards)
+}
+
+#[track_caller]
+fn horizontal_card_carousel(cards: Vec<AnyElement>) -> Stateful<Div> {
+    let key = carousel_location_key(std::panic::Location::caller());
+    let scroll = carousel_scroll_handle(&key);
+    horizontal_card_carousel_with_handle(cards, key, scroll)
+}
+
+#[track_caller]
+fn canonical_carousel_section(
+    title: impl Into<SharedString>,
+    cards: Vec<AnyElement>,
+    show_controls: bool,
+) -> Stateful<Div> {
+    let key = carousel_location_key(std::panic::Location::caller());
+    let scroll = carousel_scroll_handle(&key);
+    div()
+        .id(ElementId::Name(format!("{key}-carousel-section").into()))
+        .group("carousel-section")
+        .v_flex()
+        .w_full()
+        .gap_3()
+        .child(
+            div()
+                .h_flex()
+                .w_full()
+                .items_center()
+                .justify_between()
+                .child(section_title(title))
+                .when(show_controls, |this| {
+                    this.child(carousel_controls(scroll.clone(), &key))
+                }),
+        )
+        .child(horizontal_card_carousel_with_handle(cards, key, scroll))
 }
 
 fn skeleton_bar(width: f32, height: f32, opacity: f32) -> Div {
@@ -14451,7 +14637,6 @@ impl YandexFast {
                 "No data yet. Check the connection.",
             ));
         };
-
         if !home.chart.is_empty() {
             content = content.child(
                 self.track_list(&home.chart.iter().take(10).cloned().collect::<Vec<_>>(), cx),
@@ -14472,13 +14657,11 @@ impl YandexFast {
                     .into_any_element()
                 })
                 .collect();
-            content = content.child(
-                div()
-                    .v_flex()
-                    .gap_3()
-                    .child(section_title(self.tr("Собираем для вас", "Made for you")))
-                    .child(horizontal_card_carousel(cards)),
-            );
+            content = content.child(canonical_carousel_section(
+                self.tr("Собираем для вас", "Made for you"),
+                cards,
+                self.viewport_width >= 768.0,
+            ));
         }
         let smart_cards: Vec<AnyElement> = self
             .smart_home_collections()
@@ -14489,15 +14672,11 @@ impl YandexFast {
             })
             .collect();
         if !smart_cards.is_empty() {
-            content = content.child(
-                div()
-                    .v_flex()
-                    .gap_3()
-                    .child(section_title(
-                        self.tr("Умные коллекции", "Smart collections"),
-                    ))
-                    .child(horizontal_card_carousel(smart_cards)),
-            );
+            content = content.child(canonical_carousel_section(
+                self.tr("Умные коллекции", "Smart collections"),
+                smart_cards,
+                self.viewport_width >= 768.0,
+            ));
         }
         if !self.loved_releases.is_empty() {
             let cards: Vec<AnyElement> = self
@@ -14514,15 +14693,11 @@ impl YandexFast {
                     .into_any_element()
                 })
                 .collect();
-            content = content.child(
-                div()
-                    .v_flex()
-                    .gap_3()
-                    .child(section_title(
-                        self.tr("Новое у любимых артистов", "New from loved artists"),
-                    ))
-                    .child(horizontal_card_carousel(cards)),
-            );
+            content = content.child(canonical_carousel_section(
+                self.tr("Новое у любимых артистов", "New from loved artists"),
+                cards,
+                self.viewport_width >= 768.0,
+            ));
         } else if self.loved_releases_loading {
             content = content.child(muted("Проверяю новые релизы любимых артистов…"));
         }
@@ -14542,13 +14717,11 @@ impl YandexFast {
                     .into_any_element()
                 })
                 .collect();
-            content = content.child(
-                div()
-                    .v_flex()
-                    .gap_3()
-                    .child(section_title(self.tr("Новые релизы", "New releases")))
-                    .child(horizontal_card_carousel(cards)),
-            );
+            content = content.child(canonical_carousel_section(
+                self.tr("Новые релизы", "New releases"),
+                cards,
+                self.viewport_width >= 768.0,
+            ));
         }
         if !home.new_playlists.is_empty() {
             let cards: Vec<AnyElement> = home
@@ -14566,15 +14739,11 @@ impl YandexFast {
                     .into_any_element()
                 })
                 .collect();
-            content = content.child(
-                div()
-                    .v_flex()
-                    .gap_3()
-                    .child(section_title(
-                        self.tr("Популярные плейлисты", "Popular playlists"),
-                    ))
-                    .child(horizontal_card_carousel(cards)),
-            );
+            content = content.child(canonical_carousel_section(
+                self.tr("Популярные плейлисты", "Popular playlists"),
+                cards,
+                self.viewport_width >= 768.0,
+            ));
         }
         content
     }
@@ -14760,13 +14929,11 @@ impl YandexFast {
                     .into_any_element()
                 })
                 .collect();
-            content = content.child(
-                div()
-                    .v_flex()
-                    .gap_3()
-                    .child(section_title(self.tr("Артисты", "Artists")))
-                    .child(horizontal_card_carousel(cards)),
-            );
+            content = content.child(canonical_carousel_section(
+                self.tr("Артисты", "Artists"),
+                cards,
+                self.viewport_width >= 768.0,
+            ));
         }
         if show_tracks && !results.tracks.is_empty() {
             content = content.child(
@@ -14828,13 +14995,11 @@ impl YandexFast {
                     .into_any_element()
                 })
                 .collect();
-            content = content.child(
-                div()
-                    .v_flex()
-                    .gap_3()
-                    .child(section_title(self.tr("Альбомы", "Albums")))
-                    .child(horizontal_card_carousel(cards)),
-            );
+            content = content.child(canonical_carousel_section(
+                self.tr("Альбомы", "Albums"),
+                cards,
+                self.viewport_width >= 768.0,
+            ));
         }
         if show_books && !results.podcasts.is_empty() {
             let cards: Vec<AnyElement> = results
@@ -14856,15 +15021,11 @@ impl YandexFast {
                     .into_any_element()
                 })
                 .collect();
-            content = content.child(
-                div()
-                    .v_flex()
-                    .gap_3()
-                    .child(section_title(
-                        self.tr("Книги и подкасты", "Books and podcasts"),
-                    ))
-                    .child(horizontal_card_carousel(cards)),
-            );
+            content = content.child(canonical_carousel_section(
+                self.tr("Книги и подкасты", "Books and podcasts"),
+                cards,
+                self.viewport_width >= 768.0,
+            ));
         }
         if show_playlists && !results.playlists.is_empty() {
             let cards: Vec<AnyElement> = results
@@ -14882,13 +15043,11 @@ impl YandexFast {
                     .into_any_element()
                 })
                 .collect();
-            content = content.child(
-                div()
-                    .v_flex()
-                    .gap_3()
-                    .child(section_title(self.tr("Плейлисты", "Playlists")))
-                    .child(horizontal_card_carousel(cards)),
-            );
+            content = content.child(canonical_carousel_section(
+                self.tr("Плейлисты", "Playlists"),
+                cards,
+                self.viewport_width >= 768.0,
+            ));
         }
         content
     }
@@ -15268,14 +15427,12 @@ impl YandexFast {
                     .collect();
                 if !artist_cards.is_empty() {
                     content = content.child(
-                        div()
-                            .v_flex()
-                            .gap_3()
-                            .pt_4()
-                            .child(section_title(
-                                self.tr("Любимые исполнители", "Favorite Artists"),
-                            ))
-                            .child(horizontal_card_carousel(artist_cards)),
+                        canonical_carousel_section(
+                            self.tr("Любимые исполнители", "Favorite Artists"),
+                            artist_cards,
+                            self.viewport_width >= 768.0,
+                        )
+                        .pt_4(),
                     );
                 }
 
@@ -15296,12 +15453,12 @@ impl YandexFast {
                     .collect();
                 if !playlist_cards.is_empty() {
                     content = content.child(
-                        div()
-                            .v_flex()
-                            .gap_3()
-                            .pt_4()
-                            .child(section_title(self.tr("Мои плейлисты", "My Playlists")))
-                            .child(horizontal_card_carousel(playlist_cards)),
+                        canonical_carousel_section(
+                            self.tr("Мои плейлисты", "My Playlists"),
+                            playlist_cards,
+                            self.viewport_width >= 768.0,
+                        )
+                        .pt_4(),
                     );
                 }
 
@@ -15323,12 +15480,12 @@ impl YandexFast {
                     .collect();
                 if !album_cards.is_empty() {
                     content = content.child(
-                        div()
-                            .v_flex()
-                            .gap_3()
-                            .pt_4()
-                            .child(section_title(self.tr("Любимые альбомы", "Favorite Albums")))
-                            .child(horizontal_card_carousel(album_cards)),
+                        canonical_carousel_section(
+                            self.tr("Любимые альбомы", "Favorite Albums"),
+                            album_cards,
+                            self.viewport_width >= 768.0,
+                        )
+                        .pt_4(),
                     );
                 }
 
@@ -15359,14 +15516,12 @@ impl YandexFast {
                     .collect();
                 if !podcast_cards.is_empty() {
                     content = content.child(
-                        div()
-                            .v_flex()
-                            .gap_3()
-                            .pt_4()
-                            .child(section_title(
-                                self.tr("Подкасты и книги", "Podcasts and Books"),
-                            ))
-                            .child(horizontal_card_carousel(podcast_cards)),
+                        canonical_carousel_section(
+                            self.tr("Подкасты и книги", "Podcasts and Books"),
+                            podcast_cards,
+                            self.viewport_width >= 768.0,
+                        )
+                        .pt_4(),
                     );
                 }
             }
@@ -18194,13 +18349,11 @@ impl YandexFast {
                             }),
                     )
                     .when(!albums.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .v_flex()
-                                .gap_3()
-                                .child(section_title(self.tr("Альбомы", "Albums")))
-                                .child(horizontal_card_carousel(cards)),
-                        )
+                        this.child(canonical_carousel_section(
+                            self.tr("Альбомы", "Albums"),
+                            cards,
+                            self.viewport_width >= 768.0,
+                        ))
                     })
                     .when(!similar_cards.is_empty(), |this| {
                         this.child(
