@@ -4017,12 +4017,20 @@ fn wave_particles(
 
     let haze_pose = vapor_pose(dynamics.haze_scale * 1.03, dynamics.haze_alpha);
     let core_outer_pose = vapor_pose(
-        dynamics.base_scale * 1.02,
-        (dynamics.base_alpha * 2.0 + 0.14).clamp(0.16, 0.76),
+        dynamics.base_scale * 0.82,
+        (dynamics.base_alpha * 1.8 + 0.12).clamp(0.14, 0.68),
     );
     let core_pose = vapor_pose(
-        dynamics.base_scale * 0.78,
+        dynamics.base_scale * 0.62,
         (dynamics.base_alpha * 2.4 + 0.18).clamp(0.18, 0.82),
+    );
+    let core_outer_peak = vapor_pose(
+        dynamics.base_scale * 0.86,
+        (dynamics.base_alpha * 1.95 + 0.14).clamp(0.15, 0.72),
+    );
+    let core_peak = vapor_pose(
+        dynamics.base_scale * 0.66,
+        (dynamics.base_alpha * 2.55 + 0.2).clamp(0.2, 0.86),
     );
     let base_pose = vapor_pose(dynamics.base_scale, dynamics.base_alpha);
     let wisps_pose = vapor_pose(dynamics.wisps_scale, dynamics.wisps_alpha);
@@ -4066,10 +4074,10 @@ fn wave_particles(
         center_y + height * 0.025,
         raster_size,
         core_outer_pose,
-        timed(wave_aura_spin(
-            period(43_000),
-            false,
+        timed(wave_aura_pulse(
+            period(6_800),
             core_outer_pose,
+            core_outer_peak,
             sprite_fps,
         )),
     ));
@@ -4080,7 +4088,12 @@ fn wave_particles(
         center_y - height * 0.018,
         raster_size,
         core_pose,
-        timed(wave_aura_spin(period(38_000), true, core_pose, sprite_fps)),
+        timed(wave_aura_pulse(
+            period(5_400),
+            core_pose,
+            core_peak,
+            sprite_fps,
+        )),
     ));
     root = root.child(wave_aura_element(
         WaveAuraLayer::Base,
@@ -14419,25 +14432,25 @@ impl YandexFast {
                             "wave" => (
                                 "nav-wave",
                                 self.tr("Моя волна", "My Vibe"),
-                                IconName::AudioWaveform,
+                                IconName::Sparkle,
                                 Page::Wave,
                             ),
                             "home" => (
                                 "nav-home",
                                 self.tr("Для вас и Тренды", "For you and Trends"),
-                                IconName::Sparkles,
+                                IconName::Music,
                                 Page::Home,
                             ),
                             "nonmusic" => (
                                 "nav-nonmusic",
                                 self.tr("Книги и подкасты", "Books & Podcasts"),
-                                IconName::MicVocal,
+                                IconName::BookOpen,
                                 Page::NonMusic,
                             ),
                             "library" => (
                                 "nav-library",
                                 self.tr("Коллекция", "My Collection"),
-                                IconName::Library,
+                                IconName::Heart,
                                 Page::Library,
                             ),
                             _ => return None,
