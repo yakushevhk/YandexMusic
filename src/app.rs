@@ -4106,7 +4106,11 @@ fn wave_particles(
         .absolute()
         .inset_0()
         .overflow_hidden()
-        .bg(SCRIM_BLACK)
+        .bg(if light_theme() {
+            color_panel2()
+        } else {
+            SCRIM_BLACK
+        })
         .opacity(0.8);
     root = root.child(wave_aura_element(
         WaveAuraLayer::Haze,
@@ -10381,7 +10385,8 @@ impl YandexFast {
                     + f32::from(!track.album_id.is_empty())
                     + f32::from(!track.artist_ids.is_empty())
             }
-            ContextMenuTarget::Playlist(_) | ContextMenuTarget::Account => 4.0,
+            ContextMenuTarget::Playlist(_) => 4.0,
+            ContextMenuTarget::Account => 7.0,
             ContextMenuTarget::Album(_) => 4.0,
             ContextMenuTarget::Artist(_) => 5.0,
             ContextMenuTarget::PlayerSoundSettings => 14.0,
@@ -11095,6 +11100,49 @@ impl YandexFast {
                     self.tr("Настройки аккаунта", "Account settings"),
                     cx.listener(move |this, _, _, cx| {
                         this.open_main_page(Page::Settings, cx);
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                menu_row!(
+                    "context-account-support",
+                    self.tr("Справка", "Help"),
+                    cx.listener(move |this, _, _, cx| {
+                        let _ = open::that("https://yandex.ru/support/music/index.html");
+                        this.close_context_menu_deferred(cx);
+                    })
+                );
+                menu_row!(
+                    "context-account-theme",
+                    self.tr("Светлая тема", "Light theme"),
+                    cx.listener(move |this, _, window, cx| {
+                        this.light_theme = !this.light_theme;
+                        LIGHT_THEME.store(this.light_theme, Ordering::Relaxed);
+                        Self::apply_component_theme(window, cx, this.light_theme);
+                        this.persist_settings();
+                        this.close_context_menu_deferred(cx);
+                        cx.notify();
+                    })
+                );
+                menu_row!(
+                    "context-account-language",
+                    format!(
+                        "{}: {}",
+                        self.tr("Язык интерфейса", "Interface language"),
+                        match self.interface_language {
+                            InterfaceLanguage::Russian => "Русский",
+                            InterfaceLanguage::English => "English",
+                            InterfaceLanguage::Kazakh => "Қазақша",
+                            InterfaceLanguage::Uzbek => "O‘zbekcha",
+                        }
+                    ),
+                    cx.listener(move |this, _, window, cx| {
+                        let language = match this.interface_language {
+                            InterfaceLanguage::Russian => InterfaceLanguage::English,
+                            InterfaceLanguage::English => InterfaceLanguage::Kazakh,
+                            InterfaceLanguage::Kazakh => InterfaceLanguage::Uzbek,
+                            InterfaceLanguage::Uzbek => InterfaceLanguage::Russian,
+                        };
+                        this.set_interface_language(language, window, cx);
                         this.close_context_menu_deferred(cx);
                     })
                 );
@@ -14450,10 +14498,20 @@ impl YandexFast {
                     .when(collapsed, |this| this.justify_center())
                     .when(!collapsed, |this| this.ml(-px(4.)))
                     .child(if collapsed {
-                        svg()
-                            .data(include_bytes!("../assets/brand/logo-mark.svg"))
+                        div()
+                            .relative()
                             .size(px(48.))
-                            .text_color(color_brand())
+                            .when(light_theme(), |this| {
+                                this.child(
+                                    div().absolute().inset_0().rounded_full().bg(SCRIM_BLACK),
+                                )
+                            })
+                            .child(
+                                svg()
+                                    .data(include_bytes!("../assets/brand/logo-mark.svg"))
+                                    .size(px(48.))
+                                    .text_color(color_brand()),
+                            )
                             .into_any_element()
                     } else {
                         let english = self.interface_language == InterfaceLanguage::English;
@@ -14472,8 +14530,32 @@ impl YandexFast {
                                     })
                                     .w(px(if english { 138. } else { 171. }))
                                     .h(px(48.))
-                                    .text_color(color_brand()),
+                                    .text_color(if light_theme() {
+                                        SCRIM_BLACK
+                                    } else {
+                                        color_brand()
+                                    }),
                             )
+                            .when(light_theme(), |this| {
+                                this.child(
+                                    div()
+                                        .absolute()
+                                        .left_0()
+                                        .top_0()
+                                        .size(px(48.))
+                                        .rounded_full()
+                                        .bg(SCRIM_BLACK),
+                                )
+                                .child(
+                                    svg()
+                                        .data(include_bytes!("../assets/brand/logo-mark.svg"))
+                                        .absolute()
+                                        .left_0()
+                                        .top_0()
+                                        .size(px(48.))
+                                        .text_color(color_brand()),
+                                )
+                            })
                             .child(
                                 div()
                                     .absolute()
@@ -14977,6 +15059,7 @@ impl YandexFast {
             .and_then(|home| home.chart.first())
             .map(|track| track.artist_line())
             .unwrap_or_default();
+        let vivid = if light_theme() { SCRIM_BLACK } else { ON_VIVID };
         let mut content = div()
             .v_flex()
             .w_full()
@@ -15030,7 +15113,9 @@ impl YandexFast {
                                         } else {
                                             24.0
                                         }))
-                                        .text_color(ON_VIVID.opacity(0.72)),
+                                        .text_color(
+                                            vivid.opacity(if light_theme() { 0.9 } else { 0.72 }),
+                                        ),
                                     )
                                     .child(
                                         div()
@@ -15041,7 +15126,11 @@ impl YandexFast {
                                             }))
                                             .line_height(px(48.))
                                             .font_black()
-                                            .text_color(ON_VIVID.opacity(0.82))
+                                            .text_color(vivid.opacity(if light_theme() {
+                                                0.9
+                                            } else {
+                                                0.82
+                                            }))
                                             .child(self.tr("Моя волна", "My Vibe")),
                                     )
                                     .on_click(cx.listener(|this, _, _, cx| this.start_wave(cx))),
@@ -15067,17 +15156,15 @@ impl YandexFast {
                                     .bg(color_fg().opacity(0.08))
                                     .cursor_pointer()
                                     .hover(|this| this.bg(color_fg().opacity(0.12)))
-                                    .child(
-                                        Icon::new(IconName::ListFilter)
-                                            .size_4()
-                                            .text_color(ON_VIVID.opacity(0.86)),
-                                    )
+                                    .child(Icon::new(IconName::ListFilter).size_4().text_color(
+                                        vivid.opacity(if light_theme() { 0.9 } else { 0.86 }),
+                                    ))
                                     .child(
                                         div()
                                             .text_size(px(14.))
                                             .line_height(px(20.))
                                             .font_medium()
-                                            .text_color(ON_VIVID)
+                                            .text_color(vivid)
                                             .child(self.tr("Настроить", "Customize")),
                                     )
                                     .on_click(cx.listener(|this, _, _, cx| {
