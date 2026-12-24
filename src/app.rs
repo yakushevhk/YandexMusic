@@ -1961,6 +1961,7 @@ pub struct YandexFast {
     nav_history: Vec<NavEntry>,
     nav_forward: Vec<NavEntry>,
     library_tab: LibraryTab,
+    home_trends_tab: bool,
     podcast_filter: PodcastShelfFilter,
     query: String,
     search_generation: u64,
@@ -5061,6 +5062,7 @@ impl YandexFast {
             nav_history: Vec::new(),
             nav_forward: Vec::new(),
             library_tab: LibraryTab::Overview,
+            home_trends_tab: false,
             podcast_filter: PodcastShelfFilter::All,
             query: String::new(),
             search_generation: 0,
@@ -14292,123 +14294,6 @@ impl YandexFast {
             )
     }
 
-    fn render_home_quick_cards(&self, cx: &mut Context<Self>) -> Div {
-        let liked_count = self
-            .library
-            .as_ref()
-            .map(|library| library.liked_track_ids.len())
-            .unwrap_or(0);
-        let liked_cover = self
-            .library
-            .as_ref()
-            .and_then(|library| library.liked_tracks.first())
-            .map(|track| track.cover_url("400x400"))
-            .filter(|url| !url.is_empty())
-            .or_else(|| {
-                self.home.as_ref().and_then(|home| {
-                    home.personal_playlists
-                        .first()
-                        .map(|playlist| playlist.cover_url("400x400"))
-                })
-            })
-            .unwrap_or_default();
-        let discovery_cover = self
-            .history
-            .first()
-            .map(|entry| entry.track.cover_url("400x400"))
-            .filter(|url| !url.is_empty())
-            .unwrap_or_else(|| liked_cover.clone());
-        div()
-            .h_flex()
-            .w_full()
-            .gap_4()
-            .flex_wrap()
-            .child(
-                div()
-                    .id("home-liked-card")
-                    .h_flex()
-                    .flex_1()
-                    .min_w(px(280.))
-                    .items_center()
-                    .gap_3()
-                    .p_3()
-                    .rounded_xl()
-                    .bg(color_fg().opacity(0.07))
-                    .cursor_pointer()
-                    .hover(|this| this.bg(color_fg().opacity(0.1)))
-                    .child(cover(liked_cover, 72.0, false))
-                    .child(
-                        div()
-                            .v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .font_semibold()
-                                    .text_color(color_fg())
-                                    .child(self.tr("Мне нравится", "My Favorites")),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(color_muted())
-                                    .child(fmt_track_count(liked_count)),
-                            ),
-                    )
-                    .child(
-                        Icon::new(IconName::ChevronRight)
-                            .small()
-                            .text_color(color_dim()),
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.library_tab = LibraryTab::Tracks;
-                        this.open_main_page(Page::Library, cx);
-                    })),
-            )
-            .child(
-                div()
-                    .id("home-history-card")
-                    .h_flex()
-                    .flex_1()
-                    .min_w(px(280.))
-                    .items_center()
-                    .gap_3()
-                    .p_3()
-                    .rounded_xl()
-                    .bg(color_fg().opacity(0.07))
-                    .cursor_pointer()
-                    .hover(|this| this.bg(color_fg().opacity(0.1)))
-                    .child(cover(discovery_cover, 72.0, false))
-                    .child(
-                        div()
-                            .v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .font_semibold()
-                                    .text_color(color_fg())
-                                    .child(self.tr("История", "History")),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(color_muted())
-                                    .child(self.tr("недавнее прослушивание", "recent listening")),
-                            ),
-                    )
-                    .child(
-                        Icon::new(IconName::ChevronRight)
-                            .small()
-                            .text_color(color_dim()),
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.library_tab = LibraryTab::History;
-                        this.open_main_page(Page::Library, cx);
-                    })),
-            )
-    }
-
     fn render_home(&mut self, cx: &mut Context<Self>) -> Div {
         let dense_height = self.viewport_height < 620.0;
         let content_width = self.content_width_estimate();
@@ -14418,17 +14303,10 @@ impl YandexFast {
             ((content_width - 20.0) / 2.0).min(360.0)
         };
         let home_padding = if dense_height { 16.0 } else { 32.0 };
-        let hero_height =
-            (self.viewport_height - if dense_height { 176.0 } else { 184.0 }).max(420.0);
+        let hero_height = (self.viewport_height * 0.56).max(500.0);
         let hero_width =
             (self.viewport_width - self.sidebar_width_for_viewport(self.viewport_width) - 24.0)
                 .max(260.0);
-        let quick_cards_height = if hero_width - home_padding * 2.0 < 592.0 {
-            208.0
-        } else {
-            96.0
-        };
-        let quick_tabs_bottom = quick_cards_height + 40.0;
         let hero_palette = Some(self.cover_palette.unwrap_or(gpui_kit::Hsla {
             h: 0.035,
             s: 0.95,
@@ -14469,9 +14347,8 @@ impl YandexFast {
         let mut content = div()
             .v_flex()
             .w_full()
-            .max_w(px(1760.))
-            .when(dense_height, |this| this.gap_4().p_4())
-            .when(!dense_height, |this| this.gap_7().p_8())
+            .when(dense_height, |this| this.gap(px(16.)).p_4())
+            .when(!dense_height, |this| this.gap(px(24.)).p_8())
             .child(
                 div()
                     .relative()
@@ -14480,7 +14357,7 @@ impl YandexFast {
                     .ml(-px(home_padding))
                     .mr(-px(home_padding))
                     .mt(-px(home_padding))
-                    .rounded_2xl()
+                    .mb(-px(if dense_height { 16.0 } else { 24.0 }))
                     .overflow_hidden()
                     .child(wave_particles(
                         true,
@@ -14506,7 +14383,7 @@ impl YandexFast {
                                 div()
                                     .v_flex()
                                     .items_center()
-                                    .gap_4()
+                                    .gap(px(20.))
                                     .child(
                                         div()
                                             .id("home-wave-toggle")
@@ -14520,14 +14397,24 @@ impl YandexFast {
                                                 } else {
                                                     IconName::Play
                                                 })
-                                                .size_5()
+                                                .with_size(px(if self.viewport_width >= 1920.0 {
+                                                    40.0
+                                                } else {
+                                                    24.0
+                                                }))
                                                 .text_color(ON_VIVID),
                                             )
                                             .child(
                                                 div()
-                                                    .text_size(px(32.))
-                                                    .line_height(px(36.))
-                                                    .font_bold()
+                                                    .text_size(px(
+                                                        if self.viewport_width >= 1920.0 {
+                                                            34.0
+                                                        } else {
+                                                            32.0
+                                                        },
+                                                    ))
+                                                    .line_height(px(48.))
+                                                    .font_black()
                                                     .text_color(ON_VIVID)
                                                     .child(self.tr("Моя волна", "My Vibe")),
                                             )
@@ -14564,100 +14451,92 @@ impl YandexFast {
                                             })),
                                     ),
                             ),
-                    )
-                    .child(
-                        div()
-                            .absolute()
-                            .left(px(home_padding))
-                            .bottom(px(quick_tabs_bottom))
-                            .h_flex()
-                            .items_center()
-                            .gap_4()
-                            .child(
-                                div()
-                                    .id("home-for-you-tab")
-                                    .h_flex()
-                                    .items_center()
-                                    .gap_2()
-                                    .py_1()
-                                    .pl_1()
-                                    .pr_4()
-                                    .rounded_full()
-                                    .bg(color_fg().opacity(0.13))
-                                    .cursor_pointer()
-                                    .hover(|this| this.bg(color_fg().opacity(0.18)))
-                                    .child(cover(for_you_cover, 32.0, true))
-                                    .child(
-                                        div()
-                                            .v_flex()
-                                            .child(
-                                                div()
-                                                    .text_sm()
-                                                    .font_semibold()
-                                                    .text_color(ON_VIVID)
-                                                    .child(self.tr("Для вас", "For you")),
-                                            )
-                                            .when(!for_you_subtitle.is_empty(), |this| {
-                                                this.child(
-                                                    div()
-                                                        .max_w(px(160.))
-                                                        .truncate()
-                                                        .text_xs()
-                                                        .text_color(ON_VIVID.opacity(0.66))
-                                                        .child(for_you_subtitle),
-                                                )
-                                            }),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .id("home-trends-tab")
-                                    .h_flex()
-                                    .items_center()
-                                    .gap_2()
-                                    .py_1()
-                                    .pl_1()
-                                    .pr_4()
-                                    .rounded_full()
-                                    .bg(color_fg().opacity(0.09))
-                                    .cursor_pointer()
-                                    .hover(|this| this.bg(color_fg().opacity(0.14)))
-                                    .child(cover(trend_cover, 32.0, true))
-                                    .child(
-                                        div()
-                                            .v_flex()
-                                            .child(
-                                                div()
-                                                    .text_sm()
-                                                    .font_semibold()
-                                                    .text_color(ON_VIVID)
-                                                    .child(self.tr("Тренды", "Trends")),
-                                            )
-                                            .when(!trend_subtitle.is_empty(), |this| {
-                                                this.child(
-                                                    div()
-                                                        .max_w(px(160.))
-                                                        .truncate()
-                                                        .text_xs()
-                                                        .text_color(ON_VIVID.opacity(0.66))
-                                                        .child(trend_subtitle),
-                                                )
-                                            }),
-                                    )
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.open_main_page(Page::Chart, cx);
-                                    })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .absolute()
-                            .left(px(home_padding))
-                            .right(px(home_padding))
-                            .bottom(px(24.))
-                            .child(self.render_home_quick_cards(cx)),
                     ),
             );
+
+        let for_you_active = !self.home_trends_tab;
+        let home_tab = |id: &'static str,
+                        active: bool,
+                        cover_url: String,
+                        title: &'static str,
+                        subtitle: String| {
+            div()
+                .id(id)
+                .h_flex()
+                .h(px(58.))
+                .flex_shrink_0()
+                .items_center()
+                .gap_2()
+                .py(px(10.))
+                .pl(px(10.))
+                .pr(px(24.))
+                .rounded_full()
+                .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
+                .cursor_pointer()
+                .hover(|this| this.bg(color_fg().opacity(0.08)))
+                .child(cover(cover_url, 36.0, true))
+                .child(
+                    div()
+                        .v_flex()
+                        .max_w(px(180.))
+                        .min_w_0()
+                        .child(
+                            div()
+                                .truncate()
+                                .text_size(px(20.))
+                                .line_height(px(22.))
+                                .font_bold()
+                                .text_color(color_fg())
+                                .child(title),
+                        )
+                        .when(!subtitle.is_empty(), |this| {
+                            this.child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(13.))
+                                    .line_height(px(18.))
+                                    .font_medium()
+                                    .text_color(color_muted())
+                                    .child(subtitle),
+                            )
+                        }),
+                )
+        };
+        content = content.child(
+            div()
+                .id("home-landing-tabs")
+                .h_flex()
+                .w_full()
+                .gap_2()
+                .overflow_x_scroll()
+                .mb(-px(8.))
+                .child(
+                    home_tab(
+                        "home-for-you-tab",
+                        for_you_active,
+                        for_you_cover,
+                        self.tr("Для вас", "For you"),
+                        for_you_subtitle,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.home_trends_tab = false;
+                        cx.notify();
+                    })),
+                )
+                .child(
+                    home_tab(
+                        "home-trends-tab",
+                        self.home_trends_tab,
+                        trend_cover,
+                        self.tr("Тренды", "Trends"),
+                        trend_subtitle,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.home_trends_tab = true;
+                        cx.notify();
+                    })),
+                ),
+        );
 
         let continue_entries: Vec<HistoryEntry> = self
             .history
@@ -14836,12 +14715,12 @@ impl YandexFast {
                 "No data yet. Check the connection.",
             ));
         };
-        if !home.chart.is_empty() {
+        if self.home_trends_tab && !home.chart.is_empty() {
             content = content.child(
                 self.track_list(&home.chart.iter().take(10).cloned().collect::<Vec<_>>(), cx),
             );
         }
-        if !home.personal_playlists.is_empty() {
+        if !self.home_trends_tab && !home.personal_playlists.is_empty() {
             let cards: Vec<AnyElement> = home
                 .personal_playlists
                 .iter()
@@ -14870,14 +14749,14 @@ impl YandexFast {
                     .into_any_element()
             })
             .collect();
-        if !smart_cards.is_empty() {
+        if !self.home_trends_tab && !smart_cards.is_empty() {
             content = content.child(canonical_carousel_section(
                 self.tr("Умные коллекции", "Smart collections"),
                 smart_cards,
                 self.viewport_width >= 768.0,
             ));
         }
-        if !self.loved_releases.is_empty() {
+        if !self.home_trends_tab && !self.loved_releases.is_empty() {
             let cards: Vec<AnyElement> = self
                 .loved_releases
                 .iter()
@@ -14897,10 +14776,10 @@ impl YandexFast {
                 cards,
                 self.viewport_width >= 768.0,
             ));
-        } else if self.loved_releases_loading {
+        } else if !self.home_trends_tab && self.loved_releases_loading {
             content = content.child(muted("Проверяю новые релизы любимых артистов…"));
         }
-        if !home.new_albums.is_empty() {
+        if self.home_trends_tab && !home.new_albums.is_empty() {
             let cards: Vec<AnyElement> = home
                 .new_albums
                 .iter()
@@ -14922,7 +14801,7 @@ impl YandexFast {
                 self.viewport_width >= 768.0,
             ));
         }
-        if !home.new_playlists.is_empty() {
+        if self.home_trends_tab && !home.new_playlists.is_empty() {
             let cards: Vec<AnyElement> = home
                 .new_playlists
                 .iter()
