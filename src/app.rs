@@ -3072,6 +3072,15 @@ fn skeleton_page(label: &str, rows: bool) -> Div {
         })
 }
 
+#[derive(Clone, Copy)]
+enum SidebarNavIcon {
+    Search,
+    Wave,
+    ForYouTrends,
+    NonMusic,
+    Collection,
+}
+
 #[derive(Clone)]
 struct WaveLyricWindow {
     before: Vec<String>,
@@ -13633,7 +13642,7 @@ impl YandexFast {
         &self,
         id: &'static str,
         label: &'static str,
-        icon: IconName,
+        icon: SidebarNavIcon,
         page: Page,
         cx: &mut Context<Self>,
     ) -> ListItem {
@@ -13667,11 +13676,33 @@ impl YandexFast {
                     .items_center()
                     .when(collapsed, |this| this.justify_center())
                     .text_color(color_fg())
-                    .child(Icon::new(icon).size_6().text_color(if active {
-                        color_fg()
-                    } else {
-                        color_muted()
-                    }))
+                    .child({
+                        let icon_data: &'static [u8] = match (icon, active) {
+                            (SidebarNavIcon::Search, _) => {
+                                include_bytes!("../assets/nav/search.svg").as_slice()
+                            }
+                            (SidebarNavIcon::Wave, _) => {
+                                include_bytes!("../assets/nav/my-vibe.svg").as_slice()
+                            }
+                            (SidebarNavIcon::ForYouTrends, _) => {
+                                include_bytes!("../assets/nav/for-you-trends.svg").as_slice()
+                            }
+                            (SidebarNavIcon::NonMusic, _) => {
+                                include_bytes!("../assets/nav/nonmusic.svg").as_slice()
+                            }
+                            (SidebarNavIcon::Collection, false) => {
+                                include_bytes!("../assets/nav/collection.svg").as_slice()
+                            }
+                            (SidebarNavIcon::Collection, true) => {
+                                include_bytes!("../assets/nav/collection-selected.svg").as_slice()
+                            }
+                        };
+                        svg()
+                            .data(icon_data)
+                            .size_6()
+                            .flex_shrink_0()
+                            .text_color(if active { color_fg() } else { color_muted() })
+                    })
                     .when(!collapsed, |this| {
                         this.child(
                             div()
@@ -15584,31 +15615,31 @@ impl YandexFast {
                             "search" => (
                                 "nav-search",
                                 self.tr("Поиск", "Search"),
-                                IconName::Search,
+                                SidebarNavIcon::Search,
                                 Page::Search,
                             ),
                             "wave" => (
                                 "nav-wave",
                                 self.tr("Моя волна", "My Vibe"),
-                                IconName::Sparkle,
+                                SidebarNavIcon::Wave,
                                 Page::Wave,
                             ),
                             "home" => (
                                 "nav-home",
                                 self.tr("Для вас и Тренды", "For you and Trends"),
-                                IconName::Music,
+                                SidebarNavIcon::ForYouTrends,
                                 Page::Home,
                             ),
                             "nonmusic" => (
                                 "nav-nonmusic",
                                 self.tr("Книги и подкасты", "Books & Podcasts"),
-                                IconName::BookOpen,
+                                SidebarNavIcon::NonMusic,
                                 Page::NonMusic,
                             ),
                             "library" => (
                                 "nav-library",
                                 self.tr("Коллекция", "My Collection"),
-                                IconName::Heart,
+                                SidebarNavIcon::Collection,
                                 Page::Library,
                             ),
                             _ => return None,
