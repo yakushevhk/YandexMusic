@@ -21,6 +21,7 @@ use gpui_kit::component::list::ListItem;
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::Disableable;
+use gpui_kit::component::FocusableExt;
 use gpui_kit::component::{Icon, Sizable, StyledExt, Theme, ThemeMode, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -1030,7 +1031,7 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Войти через ya.ru/device" => "ya.ru/device арқылы кіру",
         "Код подтверждения" => "Растау коды",
         "OAuth-токен Яндекс Музыки" => "Яндекс Музыка OAuth-токені",
-        "Треки, книги, подкасты, альбомы, артисты" => "Тректер, кітаптар, подкасттер, альбомдар, орындаушылар",
+        "Трек, альбом, исполнитель" => "Трек, альбом, орындаушы",
         "Действие, трек, плейлист, настройка… · Ctrl+N/P" => "Әрекет, трек, плейлист, баптау… · Ctrl+N/P",
         "Название плейлиста" => "Плейлист атауы",
         "Новое название" => "Жаңа атау",
@@ -1447,7 +1448,7 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Войти через ya.ru/device" => "ya.ru/device orqali kirish",
         "Код подтверждения" => "Tasdiqlash kodi",
         "OAuth-токен Яндекс Музыки" => "Yandex Music OAuth tokeni",
-        "Треки, книги, подкасты, альбомы, артисты" => "Treklar, kitoblar, podkastlar, albomlar, ijrochilar",
+        "Трек, альбом, исполнитель" => "Trek, albom, ijrochi",
         "Действие, трек, плейлист, настройка… · Ctrl+N/P" => "Amal, trek, pleylist, sozlama… · Ctrl+N/P",
         "Название плейлиста" => "Pleylist nomi",
         "Новое название" => "Yangi nom",
@@ -1924,6 +1925,7 @@ pub struct YandexFast {
     root_focus: FocusHandle,
     token_input: Entity<InputState>,
     search_input: Entity<InputState>,
+    search_input_hovered: bool,
     command_input: Entity<InputState>,
     command_palette_visible: bool,
     command_index: usize,
@@ -4525,8 +4527,8 @@ impl YandexFast {
         let search_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(localized_interface_text(
                 interface_language,
-                "Треки, книги, подкасты, альбомы, артисты",
-                "Tracks, books, podcasts, albums, artists",
+                "Трек, альбом, исполнитель",
+                "Track, album, artist",
             ))
         });
         let command_input = cx.new(|cx| {
@@ -4841,6 +4843,7 @@ impl YandexFast {
             root_focus,
             token_input,
             search_input,
+            search_input_hovered: false,
             command_input,
             command_palette_visible: false,
             command_index: 0,
@@ -11410,10 +11413,7 @@ impl YandexFast {
         }
 
         let token_placeholder = self.tr("OAuth-токен Яндекс Музыки", "Yandex Music OAuth token");
-        let search_placeholder = self.tr(
-            "Треки, книги, подкасты, альбомы, артисты",
-            "Tracks, books, podcasts, albums, artists",
-        );
+        let search_placeholder = self.tr("Трек, альбом, исполнитель", "Track, album, artist");
         let command_placeholder = self.tr(
             "Действие, трек, плейлист, настройка… · Ctrl+N/P",
             "Action, track, playlist, setting… · Ctrl+N/P",
@@ -14778,24 +14778,216 @@ impl YandexFast {
         content
     }
 
-    fn render_search(&mut self, cx: &mut Context<Self>) -> Div {
+    fn render_search_filter_tabs(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let filter_button = |filter: SearchFilter, label: &'static str, cx: &mut Context<Self>| {
+            let active = self.search_filter == filter;
+            let outline = gpui_kit::Hsla {
+                h: 0.0,
+                s: 0.0,
+                l: if light_theme() { 0.9 } else { 0.2 },
+                a: 1.0,
+            };
+            let outline_hover = gpui_kit::Hsla {
+                h: 0.0,
+                s: 0.0,
+                l: if light_theme() { 0.8 } else { 0.302 },
+                a: 1.0,
+            };
+            let selected_outline = if light_theme() {
+                gpui_kit::Hsla {
+                    h: 0.6056,
+                    s: 0.94,
+                    l: 0.4,
+                    a: 1.0,
+                }
+            } else {
+                gpui_kit::Hsla {
+                    h: 1.0 / 6.0,
+                    s: 1.0,
+                    l: 0.5,
+                    a: 1.0,
+                }
+            };
+            div()
+                .id(match filter {
+                    SearchFilter::All => "search-filter-all",
+                    SearchFilter::Tracks => "search-filter-tracks",
+                    SearchFilter::Albums => "search-filter-albums",
+                    SearchFilter::Artists => "search-filter-artists",
+                    SearchFilter::Playlists => "search-filter-playlists",
+                    SearchFilter::Books => "search-filter-books",
+                })
+                .h(px(36.))
+                .max_w(px(200.))
+                .px_4()
+                .rounded_full()
+                .border_2()
+                .border_color(if active { selected_outline } else { outline })
+                .bg(outline)
+                .flex()
+                .items_center()
+                .flex_shrink_0()
+                .cursor_pointer()
+                .text_size(px(14.))
+                .line_height(px(20.))
+                .font_bold()
+                .text_color(color_fg())
+                .hover(move |this| {
+                    if active {
+                        this
+                    } else {
+                        this.bg(outline_hover).border_color(outline_hover)
+                    }
+                })
+                .child(label)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.search_filter = filter;
+                    cx.notify();
+                }))
+        };
+        div()
+            .id("search-filter-tabs")
+            .h_flex()
+            .h(px(36.))
+            .w_full()
+            .gap_2()
+            .overflow_x_scroll()
+            .child(filter_button(SearchFilter::All, self.tr("Все", "All"), cx))
+            .child(filter_button(
+                SearchFilter::Tracks,
+                self.tr("Треки", "Tracks"),
+                cx,
+            ))
+            .child(filter_button(
+                SearchFilter::Albums,
+                self.tr("Альбомы", "Albums"),
+                cx,
+            ))
+            .child(filter_button(
+                SearchFilter::Artists,
+                self.tr("Артисты", "Artists"),
+                cx,
+            ))
+            .child(filter_button(
+                SearchFilter::Playlists,
+                self.tr("Плейлисты", "Playlists"),
+                cx,
+            ))
+            .child(filter_button(
+                SearchFilter::Books,
+                self.tr("Книги/подкасты", "Books/podcasts"),
+                cx,
+            ))
+    }
+
+    fn render_search(&mut self, window: &Window, cx: &mut Context<Self>) -> Div {
+        let dense_height = self.viewport_height < 620.0;
+        let search_focused = self
+            .search_input
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window);
+        let outline = gpui_kit::Hsla {
+            h: 0.0,
+            s: 0.0,
+            l: if light_theme() { 0.0 } else { 0.302 },
+            a: if light_theme() { 0.3 } else { 1.0 },
+        };
+        let outline_hover = gpui_kit::Hsla {
+            h: 0.0,
+            s: 0.0,
+            l: if light_theme() { 0.502 } else { 0.451 },
+            a: 1.0,
+        };
+        let outline_selected = gpui_kit::Hsla {
+            h: 0.0,
+            s: 0.0,
+            l: if light_theme() { 0.0 } else { 0.9 },
+            a: 1.0,
+        };
+        let inactive_outline = if self.search_input_hovered {
+            outline_hover
+        } else {
+            outline
+        };
+        let input = Input::new(&self.search_input)
+            .h(px(40.))
+            .rounded_full()
+            .px_3()
+            .gap_2()
+            .bg(if search_focused {
+                color_fg().opacity(if light_theme() { 0.07 } else { 0.08 })
+            } else {
+                color_panel2()
+            })
+            .border_color(if search_focused {
+                outline_selected
+            } else {
+                inactive_outline
+            })
+            .when(search_focused || self.search_input_hovered, |this| {
+                this.border_2()
+            })
+            .when(!search_focused && !self.search_input_hovered, |this| {
+                this.border_1()
+            })
+            .text_size(px(14.))
+            .line_height(px(20.))
+            .font_medium()
+            .focus_ring(false)
+            .prefix(
+                Icon::new(IconName::Search)
+                    .size_6()
+                    .text_color(if search_focused {
+                        outline_selected
+                    } else {
+                        outline
+                    }),
+            )
+            .cleanable(true);
+        let filter_tabs = self.render_search_filter_tabs(cx);
+        let has_query = !self.query.trim().is_empty();
+        let body = self.render_search_body(cx);
+        div()
+            .v_flex()
+            .size_full()
+            .child(
+                div()
+                    .w_full()
+                    .v_flex()
+                    .gap_5()
+                    .when(dense_height, |this| this.px_4().pt_4())
+                    .when(!dense_height, |this| this.px_6().pt_6())
+                    .child(
+                        div()
+                            .id("search-input-hover")
+                            .w_full()
+                            .on_hover(cx.listener(|this, hovered, _, cx| {
+                                this.search_input_hovered = *hovered;
+                                cx.notify();
+                            }))
+                            .child(input),
+                    )
+                    .when(has_query, |this| this.child(filter_tabs)),
+            )
+            .child(
+                div().flex_1().min_h_0().child(
+                    div()
+                        .id("search-results-scroll")
+                        .size_full()
+                        .overflow_y_scroll()
+                        .child(body),
+                ),
+            )
+    }
+
+    fn render_search_body(&mut self, cx: &mut Context<Self>) -> Div {
         let dense_height = self.viewport_height < 620.0;
         let mut content = div()
             .v_flex()
             .w_full()
-            .when(dense_height, |this| this.gap_4().p_4())
-            .when(!dense_height, |this| this.gap_7().p_8())
-            .child(
-                div()
-                    .w_full()
-                    .rounded_full()
-                    .bg(color_fg().opacity(0.08))
-                    .child(
-                        Input::new(&self.search_input)
-                            .prefix(Icon::new(IconName::Search).small())
-                            .cleanable(true),
-                    ),
-            );
+            .when(dense_height, |this| this.gap_4().px_4().pb_4().pt_4())
+            .when(!dense_height, |this| this.gap_7().px_8().pb_8().pt_5());
         if self.query.trim().is_empty() {
             let recent = self.recent_searches.clone();
             return content
@@ -14869,107 +15061,6 @@ impl YandexFast {
                 "Попробуйте изменить запрос или проверить написание.",
             ));
         };
-        let filter_button = |filter: SearchFilter, label: &'static str, cx: &mut Context<Self>| {
-            let active = self.search_filter == filter;
-            let outline = gpui_kit::Hsla {
-                h: 0.0,
-                s: 0.0,
-                l: if light_theme() { 0.9 } else { 0.2 },
-                a: 1.0,
-            };
-            let outline_hover = gpui_kit::Hsla {
-                h: 0.0,
-                s: 0.0,
-                l: if light_theme() { 0.8 } else { 0.302 },
-                a: 1.0,
-            };
-            let selected_outline = if light_theme() {
-                gpui_kit::Hsla {
-                    h: 0.6056,
-                    s: 0.94,
-                    l: 0.4,
-                    a: 1.0,
-                }
-            } else {
-                gpui_kit::Hsla {
-                    h: 1.0 / 6.0,
-                    s: 1.0,
-                    l: 0.5,
-                    a: 1.0,
-                }
-            };
-            div()
-                .id(match filter {
-                    SearchFilter::All => "search-filter-all",
-                    SearchFilter::Tracks => "search-filter-tracks",
-                    SearchFilter::Albums => "search-filter-albums",
-                    SearchFilter::Artists => "search-filter-artists",
-                    SearchFilter::Playlists => "search-filter-playlists",
-                    SearchFilter::Books => "search-filter-books",
-                })
-                .h(px(36.))
-                .max_w(px(200.))
-                .px_4()
-                .rounded_full()
-                .border_2()
-                .border_color(if active { selected_outline } else { outline })
-                .bg(outline)
-                .flex()
-                .items_center()
-                .flex_shrink_0()
-                .cursor_pointer()
-                .text_size(px(14.))
-                .line_height(px(20.))
-                .font_bold()
-                .text_color(color_fg())
-                .hover(move |this| {
-                    if active {
-                        this
-                    } else {
-                        this.bg(outline_hover).border_color(outline_hover)
-                    }
-                })
-                .child(label)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.search_filter = filter;
-                    cx.notify();
-                }))
-        };
-        content = content.child(
-            div()
-                .id("search-filter-tabs")
-                .h_flex()
-                .h(px(36.))
-                .w_full()
-                .gap_2()
-                .overflow_x_scroll()
-                .child(filter_button(SearchFilter::All, self.tr("Все", "All"), cx))
-                .child(filter_button(
-                    SearchFilter::Tracks,
-                    self.tr("Треки", "Tracks"),
-                    cx,
-                ))
-                .child(filter_button(
-                    SearchFilter::Albums,
-                    self.tr("Альбомы", "Albums"),
-                    cx,
-                ))
-                .child(filter_button(
-                    SearchFilter::Artists,
-                    self.tr("Артисты", "Artists"),
-                    cx,
-                ))
-                .child(filter_button(
-                    SearchFilter::Playlists,
-                    self.tr("Плейлисты", "Playlists"),
-                    cx,
-                ))
-                .child(filter_button(
-                    SearchFilter::Books,
-                    self.tr("Книги/подкасты", "Books/podcasts"),
-                    cx,
-                )),
-        );
         let show_tracks = matches!(self.search_filter, SearchFilter::All | SearchFilter::Tracks);
         let show_albums = matches!(self.search_filter, SearchFilter::All | SearchFilter::Albums);
         let show_artists = matches!(
@@ -21258,12 +21349,17 @@ impl YandexFast {
         }
     }
 
-    fn render_content(&mut self, cx: &mut Context<Self>, viewport: Size<Pixels>) -> Div {
+    fn render_content(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+        viewport: Size<Pixels>,
+    ) -> Div {
         self.viewport_width = viewport.width.into();
         self.viewport_height = viewport.height.into();
         match self.page {
             Page::Home => self.render_home(cx),
-            Page::Search => self.render_search(cx),
+            Page::Search => self.render_search(window, cx),
             Page::Library => self.render_library(cx),
             Page::Wave => self.render_wave(cx, viewport),
             Page::Stations => self.render_stations(cx),
@@ -21648,11 +21744,14 @@ impl Render for YandexFast {
                                                 div()
                                                     .id(self.content_scroll_id())
                                                     .size_full()
-                                                    .when(!virtual_library_tracks, |this| {
-                                                        this.overflow_y_scroll()
-                                                    })
+                                                    .when(
+                                                        !virtual_library_tracks
+                                                            && self.page != Page::Search,
+                                                        |this| this.overflow_y_scroll(),
+                                                    )
                                                     .child(
                                                         self.render_content(
+                                                            window,
                                                             cx,
                                                             window.viewport_size(),
                                                         )
