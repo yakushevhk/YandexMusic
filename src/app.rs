@@ -11433,7 +11433,7 @@ impl YandexFast {
         let item = ListItem::new(id).rounded_3xl();
         let item = item.py_3();
         let item = if collapsed {
-            item.px_1()
+            item.px_3()
         } else {
             item.pl_3().pr_8()
         };
@@ -12491,17 +12491,18 @@ impl YandexFast {
             "sidebar-playlist-{}-{}",
             playlist.uid, playlist.kind
         ))
-        .px_2()
-        .rounded_xl();
-        let item = item.py_1();
+        .pl(px(10.))
+        .pr(px(12.))
+        .rounded_lg();
+        let item = item.py_2();
         item.accessibility_label(format!("Плейлист {}", playlist.title))
             .child(
                 div()
                     .h_flex()
                     .items_center()
-                    .gap(px(if compact { 8.0 } else { 12.0 }))
+                    .gap_2()
                     .when(!compact, |this| {
-                        this.child(cover(playlist.cover_url("100x100"), 34.0, false))
+                        this.child(cover(playlist.cover_url("100x100"), 40.0, false))
                     })
                     .child(
                         div()
@@ -12511,14 +12512,16 @@ impl YandexFast {
                             .child(
                                 div()
                                     .truncate()
-                                    .text_sm()
+                                    .text_size(px(13.))
+                                    .line_height(px(18.))
                                     .font_medium()
                                     .text_color(color_fg())
                                     .child(playlist.title.clone()),
                             )
                             .child(
                                 div()
-                                    .text_xs()
+                                    .text_size(px(13.))
+                                    .line_height(px(18.))
                                     .text_color(color_muted())
                                     .child(self.tr("Плейлист", "Playlist")),
                             ),
@@ -12582,12 +12585,13 @@ impl YandexFast {
             .h_flex()
             .items_center()
             .when(collapsed, |this| this.justify_center())
-            .gap_3()
-            .p_1()
+            .gap_2()
+            .when(collapsed, |this| this.p_1())
+            .when(!collapsed, |this| this.pl(px(10.)).pr(px(12.)).py_2())
             .rounded_lg()
             .cursor_pointer()
             .hover(|this| this.bg(color_fg().opacity(0.055)))
-            .child(cover(liked_cover_url, 32.0, false))
+            .child(cover(liked_cover_url, 40.0, false))
             .when(!collapsed, |this| {
                 this.child(
                     div()
@@ -12597,14 +12601,16 @@ impl YandexFast {
                         .child(
                             div()
                                 .truncate()
-                                .text_sm()
+                                .text_size(px(13.))
+                                .line_height(px(18.))
                                 .font_medium()
                                 .text_color(color_fg())
                                 .child(self.tr("Мне нравится", "My Favorites")),
                         )
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(px(13.))
+                                .line_height(px(18.))
                                 .text_color(color_muted())
                                 .child(self.tr("Плейлист", "Playlist")),
                         ),
@@ -12714,29 +12720,15 @@ impl YandexFast {
             .child(liked_pin)
             .when(show_playlists, |this| {
                 this.child(
-                    div()
-                        .v_flex()
-                        .flex_1()
-                        .min_h_0()
-                        .gap_1()
-                        .child(
-                            div()
-                                .px_2()
-                                .pb_1()
-                                .text_xs()
-                                .font_medium()
-                                .text_color(color_dim())
-                                .child(self.tr("Плейлисты", "Playlists")),
-                        )
-                        .child(
-                            div()
-                                .v_flex()
-                                .flex_1()
-                                .min_h_0()
-                                .gap_1()
-                                .overflow_y_scrollbar()
-                                .children(playlist_rows),
-                        ),
+                    div().v_flex().flex_1().min_h_0().gap_1().child(
+                        div()
+                            .v_flex()
+                            .flex_1()
+                            .min_h_0()
+                            .gap_1()
+                            .overflow_y_scrollbar()
+                            .children(playlist_rows),
+                    ),
                 )
             })
             .when(!show_playlists, |this| this.child(div().flex_1().min_h_0()))
