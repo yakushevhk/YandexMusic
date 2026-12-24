@@ -19344,6 +19344,7 @@ impl YandexFast {
                                                 .on_click(cx.listener({
                                                     let track = track.clone();
                                                     move |this, event: &ClickEvent, _, cx| {
+                                                        cx.stop_propagation();
                                                         this.open_current_track_context_menu(
                                                             track.clone(),
                                                             event.position(),
@@ -20895,6 +20896,19 @@ impl YandexFast {
         let tiny_player = viewport_width < 900.0;
         let micro_player = viewport_width < 768.0;
         let nano_player = viewport_width < 560.0;
+        let controls_gap = if viewport_width <= 1280.0 { 16.0 } else { 32.0 };
+        let transport_cluster_width = 136.0;
+        let sonata_width = 44.0
+            + controls_gap
+            + 32.0
+            + controls_gap
+            + transport_cluster_width
+            + controls_gap
+            + 32.0
+            + controls_gap
+            + 44.0;
+        let canonical_desktop_player = !compact_player;
+        let canonical_side_width = ((viewport_width - 40.0 - sonata_width) / 2.0).max(240.0);
         let left_width = if nano_player {
             44.0
         } else if micro_player {
@@ -20904,7 +20918,7 @@ impl YandexFast {
         } else if compact_player {
             190.0
         } else {
-            (viewport_width * 0.17).clamp(310.0, 400.0)
+            canonical_side_width
         };
         let right_width = if micro_player {
             104.0
@@ -20913,7 +20927,7 @@ impl YandexFast {
         } else if compact_player {
             172.0
         } else {
-            320.0
+            canonical_side_width
         };
         let cover_size = if micro_player {
             36.0
@@ -20922,9 +20936,14 @@ impl YandexFast {
         } else {
             64.0
         };
-        let player_gap = if tiny_player { 8.0 } else { 12.0 };
+        let player_gap = if canonical_desktop_player {
+            0.0
+        } else if tiny_player {
+            8.0
+        } else {
+            12.0
+        };
         let track = self.current_track.clone();
-        let player_quality_label = playback_quality_badge(&self.stream_quality_label);
         let liked = track
             .as_ref()
             .is_some_and(|t| self.liked_ids.contains(&t.id));
@@ -20940,11 +20959,6 @@ impl YandexFast {
         let buffer_visible =
             self.current_track.is_some() && (self.audio_loading || buffer_progress < 0.995);
         let current_slider_value = self.seek_slider.read(cx).value().start();
-        let mini_lyric = self
-            .lyrics
-            .as_ref()
-            .and_then(|lines| wave_lyric_window(lines, self.lyrics_position()))
-            .map(|window| window.current);
         if !self.seek_dragging && (current_slider_value - seek_value).abs() > 1.0 {
             self.seek_slider
                 .update(cx, |state, cx| state.set_value(seek_value, window, cx));
@@ -20987,8 +21001,25 @@ impl YandexFast {
                     .id("player-current-track")
                     .h_flex()
                     .w(px(left_width))
-                    .gap_3()
+                    .gap_2()
+                    .pr_4()
                     .items_center()
+                    .on_click(cx.listener({
+                        let track = track.clone();
+                        move |this, event: &ClickEvent, _, cx| {
+                            if let Some(track) = track.clone() {
+                                if event.click_count() >= 2 {
+                                    this.open_now_playing(cx);
+                                } else {
+                                    let index = this.queue_index.unwrap_or(0);
+                                    let wave = this.queue_is_wave;
+                                    let tracks =
+                                        TrackRowQueue::Snapshot(Arc::new(this.queue.clone()));
+                                    this.open_track_modal(track, tracks, index, wave, cx);
+                                }
+                            }
+                        }
+                    }))
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener({
@@ -21004,42 +21035,53 @@ impl YandexFast {
                         this.child(
                             div()
                                 .id("player-cover-open")
+                                .group("player-cover")
                                 .relative()
                                 .flex_shrink_0()
                                 .cursor_pointer()
-                                .on_click(cx.listener(|this, _, _, cx| this.open_now_playing(cx)))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.open_now_playing(cx);
+                                }))
                                 .child(cover(track.cover_url("120x120"), cover_size, false))
-                                .when_some(player_quality_label, |this, (label, lossless)| {
-                                    this.child(
-                                        div()
-                                            .absolute()
-                                            .right(px(-2.))
-                                            .bottom(px(-2.))
-                                            .px_1()
-                                            .h(px(14.))
-                                            .rounded(px(4.))
-                                            .bg(if lossless {
-                                                color_yellow()
-                                            } else {
-                                                color_panel().opacity(0.92)
-                                            })
-                                            .border_1()
-                                            .border_color(if lossless {
-                                                color_yellow()
-                                            } else {
-                                                color_border()
-                                            })
-                                            .text_size(px(8.))
-                                            .line_height(px(12.))
-                                            .font_bold()
-                                            .text_color(if lossless {
-                                                ON_YELLOW
-                                            } else {
-                                                color_muted()
-                                            })
-                                            .child(label),
-                                    )
-                                }),
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .inset_0()
+                                        .rounded_lg()
+                                        .bg(gpui_kit::Hsla {
+                                            h: 0.0,
+                                            s: 0.0,
+                                            l: 0.0,
+                                            a: 0.5,
+                                        })
+                                        .invisible()
+                                        .group_hover("player-cover", |style| style.visible())
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .child(
+                                            div()
+                                                .size(px(40.))
+                                                .rounded_full()
+                                                .bg(gpui_kit::Hsla {
+                                                    h: 0.0,
+                                                    s: 0.0,
+                                                    l: 26.0 / 255.0,
+                                                    a: 0.9,
+                                                })
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .text_color(gpui_kit::Hsla {
+                                                    h: 0.0,
+                                                    s: 0.0,
+                                                    l: 1.0,
+                                                    a: 1.0,
+                                                })
+                                                .child(Icon::new(IconName::Maximize).size_5()),
+                                        ),
+                                ),
                         )
                         .child(
                             div()
@@ -21048,126 +21090,62 @@ impl YandexFast {
                                 .flex_1()
                                 .child(
                                     div()
-                                        .truncate()
-                                        .font_medium()
-                                        .text_color(color_fg())
-                                        .child(track.title.clone()),
-                                )
-                                .child(
-                                    div()
                                         .h_flex()
                                         .min_w_0()
-                                        .gap_1()
-                                        .child(
-                                            div()
-                                                .flex_1()
-                                                .min_w_0()
-                                                .truncate()
-                                                .text_xs()
-                                                .text_color(color_muted())
-                                                .child(track.artist_line()),
-                                        )
-                                        .when_some(
-                                            track_content_label(&track.content_type)
-                                                .filter(|_| !compact_player),
-                                            |this, label| {
-                                                this.child(
-                                                    div()
-                                                        .flex_shrink_0()
-                                                        .text_xs()
-                                                        .px_1()
-                                                        .rounded(px(3.))
-                                                        .bg(color_fg().opacity(0.08))
-                                                        .text_color(color_muted())
-                                                        .child(label),
-                                                )
-                                            },
-                                        ),
-                                )
-                                .when_some(
-                                    mini_lyric.filter(|_| !compact_player),
-                                    |this, lyric| {
-                                        this.child(
-                                            div()
-                                                .truncate()
-                                                .text_xs()
-                                                .font_medium()
-                                                .text_color(color_muted())
-                                                .child(lyric),
-                                        )
-                                    },
-                                ),
-                        )
-                        .child(
-                            div().h_flex().flex_shrink_0().items_center().gap_1().child(
-                                Button::new("player-current-more")
-                                    .ghost()
-                                    .small()
-                                    .icon(IconName::Ellipsis)
-                                    .accessibility_label(
-                                        self.tr("Действия с треком", "Track actions"),
-                                    )
-                                    .on_click(cx.listener({
-                                        let track = track.clone();
-                                        move |this, event: &ClickEvent, _, cx| {
-                                            this.open_current_track_context_menu(
-                                                track.clone(),
-                                                event.position(),
-                                                cx,
-                                            );
-                                        }
-                                    })),
-                            ),
-                        )
-                    })
-                    .when(track.is_none(), |this| {
-                        this.child(
-                            div()
-                                .h_flex()
-                                .w_full()
-                                .min_w_0()
-                                .items_center()
-                                .gap_3()
-                                .child(
-                                    div()
-                                        .size(px(cover_size))
-                                        .rounded_lg()
-                                        .bg(color_fg().opacity(0.07))
-                                        .flex()
                                         .items_center()
-                                        .justify_center()
+                                        .overflow_hidden()
                                         .child(
-                                            Icon::new(IconName::Music)
-                                                .small()
-                                                .text_color(color_muted()),
+                                            div()
+                                                .min_w_0()
+                                                .flex_shrink(1.)
+                                                .truncate()
+                                                .text_size(px(14.))
+                                                .line_height(px(20.))
+                                                .font_medium()
+                                                .text_color(gpui_kit::Hsla {
+                                                    h: 0.0,
+                                                    s: 0.0,
+                                                    l: if light_theme() {
+                                                        26.0 / 255.0
+                                                    } else {
+                                                        1.0
+                                                    },
+                                                    a: 1.0,
+                                                })
+                                                .child(track.title.clone()),
+                                        )
+                                        .child(
+                                            canonical_player_icon_button(
+                                                "player-current-more",
+                                                IconName::Ellipsis,
+                                                20.,
+                                                32.,
+                                                false,
+                                                self.tr("Действия с треком", "Track actions"),
+                                            )
+                                            .on_click(
+                                                cx.listener({
+                                                    let track = track.clone();
+                                                    move |this, event: &ClickEvent, _, cx| {
+                                                        this.open_current_track_context_menu(
+                                                            track.clone(),
+                                                            event.position(),
+                                                            cx,
+                                                        );
+                                                    }
+                                                }),
+                                            ),
                                         ),
                                 )
                                 .child(
                                     div()
-                                        .v_flex()
                                         .min_w_0()
-                                        .flex_1()
-                                        .gap_1()
-                                        .child(
-                                            div()
-                                                .truncate()
-                                                .text_sm()
-                                                .font_medium()
-                                                .text_color(color_fg().opacity(0.68))
-                                                .child(
-                                                    self.tr("Ничего не играет", "Nothing playing"),
-                                                ),
-                                        )
-                                        .child(
-                                            div()
-                                                .truncate()
-                                                .text_xs()
-                                                .text_color(color_muted())
-                                                .child(self.tr(
-                                                    "Выбери трек, станцию или Волну",
-                                                    "Pick a track, station, or Wave",
-                                                )),
-                                        ),
+                                        .truncate()
+                                        .text_size(px(14.))
+                                        .line_height(px(20.))
+                                        .font_medium()
+                                        .text_color(color_muted())
+                                        .child(track.artist_line()),
                                 ),
                         )
                     }),
@@ -21178,13 +21156,7 @@ impl YandexFast {
                     .flex_1()
                     .items_center()
                     .justify_center()
-                    .opacity(if self.current_track.is_none() {
-                        0.46
-                    } else {
-                        1.0
-                    })
                     .child({
-                        let controls_gap = if viewport_width <= 1280.0 { 16.0 } else { 32.0 };
                         div()
                             .h_flex()
                             .items_center()
@@ -21236,7 +21208,7 @@ impl YandexFast {
                                                             IconName::SkipBack,
                                                             20.,
                                                             44.,
-                                                            true,
+                                                            self.current_track.is_some(),
                                                             self.tr(
                                                                 "Предыдущий трек",
                                                                 "Previous track",
@@ -21283,7 +21255,7 @@ impl YandexFast {
                                                             IconName::SkipForward,
                                                             20.,
                                                             44.,
-                                                            true,
+                                                            self.current_track.is_some(),
                                                             self.tr("Следующий трек", "Next track"),
                                                         )
                                                         .disabled(self.current_track.is_none())
@@ -21398,6 +21370,8 @@ impl YandexFast {
                     .justify_end()
                     .items_center()
                     .gap_4()
+                    .pl_4()
+                    .pr_2()
                     .when(!nano_player, |this| {
                         this.child(
                             canonical_player_icon_button(
@@ -21405,7 +21379,9 @@ impl YandexFast {
                                 IconName::MicVocal,
                                 24.,
                                 32.,
-                                true,
+                                self.current_track
+                                    .as_ref()
+                                    .is_some_and(|track| track.lyrics_available),
                                 self.tr("Текст песни", "Lyrics"),
                             )
                             .disabled(
@@ -21424,7 +21400,7 @@ impl YandexFast {
                                         IconName::ListMusic,
                                         24.,
                                         32.,
-                                        true,
+                                        self.current_track.is_some(),
                                         self.tr("Очередь", "Queue"),
                                     )
                                     .disabled(self.current_track.is_none())
