@@ -3751,6 +3751,70 @@ fn pose(scale: f32, alpha: f32) -> Transformation {
     Transformation::scale(size(scale, scale)).with_alpha(alpha.clamp(0.0, 1.0))
 }
 
+#[allow(clippy::too_many_arguments)]
+fn wave_flame_image_element(
+    light: bool,
+    center_x: f32,
+    center_y: f32,
+    size: f32,
+    alpha: f32,
+    animated: bool,
+    period_ms: u64,
+    fps: f32,
+) -> AnyElement {
+    static DARK_BYTES: &[u8] = include_bytes!("../assets/wave/flame-dark.webp");
+    static LIGHT_BYTES: &[u8] = include_bytes!("../assets/wave/flame-light.webp");
+    static DARK_IMAGE: std::sync::OnceLock<Arc<Image>> = std::sync::OnceLock::new();
+    static LIGHT_IMAGE: std::sync::OnceLock<Arc<Image>> = std::sync::OnceLock::new();
+    let image = if light {
+        LIGHT_IMAGE.get_or_init(|| {
+            Arc::new(Image {
+                format: ImageFormat::Webp,
+                bytes: LIGHT_BYTES.to_vec(),
+                id: 87278,
+            })
+        })
+    } else {
+        DARK_IMAGE.get_or_init(|| {
+            Arc::new(Image {
+                format: ImageFormat::Webp,
+                bytes: DARK_BYTES.to_vec(),
+                id: 87279,
+            })
+        })
+    };
+    let image = img(ImageSource::Image(image.clone()))
+        .size(px(size))
+        .object_fit(ObjectFit::Contain);
+    let element = div()
+        .absolute()
+        .left(px(center_x - size / 2.0))
+        .top(px(center_y - size / 2.0))
+        .size(px(size))
+        .opacity(alpha)
+        .child(image);
+    if animated {
+        element
+            .with_animation(
+                if light {
+                    "canonical-flame-light-pulse"
+                } else {
+                    "canonical-flame-dark-pulse"
+                },
+                Animation::new(Duration::from_millis(period_ms))
+                    .repeat_synced()
+                    .with_max_fps(fps),
+                move |this, delta| {
+                    let pulse = (delta * std::f32::consts::TAU).sin() * 0.5 + 0.5;
+                    this.opacity((alpha + pulse * 0.055).min(1.0))
+                },
+            )
+            .into_any_element()
+    } else {
+        element.into_any_element()
+    }
+}
+
 fn wave_aura_element(
     layer: WaveAuraLayer,
     color: gpui_kit::Hsla,
@@ -4131,99 +4195,118 @@ fn wave_particles(
             SCRIM_BLACK
         })
         .opacity(0.8);
-    root = root.child(wave_aura_element(
-        WaveAuraLayer::Haze,
-        deep,
-        haze_x,
-        haze_y,
-        raster_size,
-        haze_pose,
-        timed(wave_aura_pulse(
-            period(11_000),
+    if style == AnimationStyle::Nebula {
+        // Canonical brand flame is fixed multicolor media. GPUI SVG rendering is
+        // intentionally monochrome-tinted, so this sprite uses the WebP image
+        // directly rather than the white-mask SVG pipeline. Music gives only a
+        // restrained visibility pulse; hue and silhouette stay fixed.
+        let flame_size = aura_size * dynamics.base_scale;
+        let flame_alpha = (0.86 + energy * 0.06 + beat * 0.04).clamp(0.0, 0.96);
+        root = root.child(wave_flame_image_element(
+            light_theme(),
+            center_x,
+            center_y,
+            flame_size,
+            flame_alpha,
+            animated,
+            period(5_800),
+            sprite_fps,
+        ));
+    } else {
+        root = root.child(wave_aura_element(
+            WaveAuraLayer::Haze,
+            deep,
+            haze_x,
+            haze_y,
+            raster_size,
             haze_pose,
-            vapor_pose(
-                dynamics.haze_scale * 1.055,
-                (dynamics.haze_alpha * 1.12).min(0.82),
-            ),
-            sprite_fps,
-        )),
-    ));
-    root = root.child(wave_aura_element(
-        WaveAuraLayer::Base,
-        primary,
-        base_x,
-        base_y,
-        raster_size,
-        base_pose,
-        timed(wave_aura_pulse(
-            period(7_600),
+            timed(wave_aura_pulse(
+                period(11_000),
+                haze_pose,
+                vapor_pose(
+                    dynamics.haze_scale * 1.055,
+                    (dynamics.haze_alpha * 1.12).min(0.82),
+                ),
+                sprite_fps,
+            )),
+        ));
+        root = root.child(wave_aura_element(
+            WaveAuraLayer::Base,
+            primary,
+            base_x,
+            base_y,
+            raster_size,
             base_pose,
-            vapor_pose(
-                dynamics.base_scale * 1.035,
-                (dynamics.base_alpha * 1.1).min(0.96),
-            ),
-            sprite_fps,
-        )),
-    ));
-    root = root.child(wave_aura_element(
-        WaveAuraLayer::Core,
-        primary,
-        center_x + width * 0.005,
-        center_y + height * 0.012,
-        raster_size,
-        core_outer_pose,
-        timed(wave_aura_pulse(
-            period(6_800),
+            timed(wave_aura_pulse(
+                period(7_600),
+                base_pose,
+                vapor_pose(
+                    dynamics.base_scale * 1.035,
+                    (dynamics.base_alpha * 1.1).min(0.96),
+                ),
+                sprite_fps,
+            )),
+        ));
+        root = root.child(wave_aura_element(
+            WaveAuraLayer::Core,
+            primary,
+            center_x + width * 0.005,
+            center_y + height * 0.012,
+            raster_size,
             core_outer_pose,
-            core_outer_peak,
-            sprite_fps,
-        )),
-    ));
-    root = root.child(wave_aura_element(
-        WaveAuraLayer::WispsA,
-        secondary,
-        wisps_x,
-        wisps_y,
-        raster_size,
-        wisps_pose,
-        timed(wave_aura_pulse(
-            period(4_800),
+            timed(wave_aura_pulse(
+                period(6_800),
+                core_outer_pose,
+                core_outer_peak,
+                sprite_fps,
+            )),
+        ));
+        root = root.child(wave_aura_element(
+            WaveAuraLayer::WispsA,
+            secondary,
+            wisps_x,
+            wisps_y,
+            raster_size,
             wisps_pose,
-            vapor_pose(
-                dynamics.wisps_scale * 1.045,
-                (dynamics.wisps_alpha * 1.12).min(1.0),
-            ),
-            sprite_fps,
-        )),
-    ));
-    root = root.child(wave_aura_element(
-        WaveAuraLayer::Core,
-        accent,
-        center_x - width * 0.055,
-        center_y - height * 0.002,
-        raster_size,
-        core_pose,
-        timed(wave_aura_pulse(
-            period(5_400),
+            timed(wave_aura_pulse(
+                period(4_800),
+                wisps_pose,
+                vapor_pose(
+                    dynamics.wisps_scale * 1.045,
+                    (dynamics.wisps_alpha * 1.12).min(1.0),
+                ),
+                sprite_fps,
+            )),
+        ));
+        root = root.child(wave_aura_element(
+            WaveAuraLayer::Core,
+            accent,
+            center_x - width * 0.055,
+            center_y - height * 0.002,
+            raster_size,
             core_pose,
-            core_peak,
-            sprite_fps,
-        )),
-    ));
-    root = root.child(wave_aura_element(
-        WaveAuraLayer::WispsB,
-        primary,
-        pulse_x,
-        pulse_y,
-        raster_size,
-        pulse_pose,
-        timed(wave_aura_pulse(
-            period(2_650),
+            timed(wave_aura_pulse(
+                period(5_400),
+                core_pose,
+                core_peak,
+                sprite_fps,
+            )),
+        ));
+        root = root.child(wave_aura_element(
+            WaveAuraLayer::WispsB,
+            primary,
+            pulse_x,
+            pulse_y,
+            raster_size,
             pulse_pose,
-            pulse_peak,
-            sprite_fps,
-        )),
-    ));
+            timed(wave_aura_pulse(
+                period(2_650),
+                pulse_pose,
+                pulse_peak,
+                sprite_fps,
+            )),
+        ));
+    }
 
     root.child(
         div()
