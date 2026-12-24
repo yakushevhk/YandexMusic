@@ -277,6 +277,12 @@ enum Page {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+enum SettingsDialog {
+    Shortcuts,
+    About,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum LibraryTab {
     Overview,
     Tracks,
@@ -1072,6 +1078,22 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Войти через устройство" => "Құрылғы арқылы кіру",
         "Горячие клавиши" => "Жылдам пернелер",
         "О приложении" => "Қолданба туралы",
+        "Версия" => "Нұсқа",
+        "GitHub Issues" => "GitHub Issues",
+        "или" => "немесе",
+        "Включить музыку/поставить на паузу" => "Музыканы қосу/кідіртуге қою",
+        "Отключить/включить звук" => "Дыбысты өшіру/қосу",
+        "Промотать вперед" => "Алға айналдыру",
+        "Промотать назад" => "Артқа айналдыру",
+        "Увеличить громкость" => "Дыбыс деңгейін үлкейту",
+        "Уменьшить громкость" => "Дыбыс деңгейін азайту",
+        "Дизлайк" => "Дизлайк",
+        "Переключение режима повтора" => "Қайталау режимін ауыстыру",
+        "Переключение режима («в случайном порядке»)" => "Режимді ауыстыру («кездейсоқ ретпен»)",
+        "Переключить на следующий трек" => "Келесі трекке ауыстыру",
+        "Переключить на предыдущий трек" => "Алдыңғы трекке ауыстыру",
+        "Открыть / закрыть фулскрин плеер" => "Толық экранды плеерді ашу / жабу",
+        "Неофициальный клиент. Сервис, товарные знаки и контент принадлежат их правообладателям." => "Ресми емес клиент. Сервис, сауда белгілері мен контент правообладательлеріне тиесілі.",
         "Открыть GitHub Issues" => "GitHub Issues ашу",
         "Скорость" => "Жылдамдық",
         "HQ MP3 стартует быстрее; Lossless использует FLAC/FLAC-MP4, когда Яндекс его отдаёт." => "HQ MP3 жылдам іске қосылады; Яндекс берген кезде Lossless FLAC/FLAC-MP4 қолданады.",
@@ -1111,9 +1133,9 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Не нравится — переключаю" => "Ұнамады — ауыстырылуда",
         "Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Минимум — приглушённое движение до 6 fps для работы, Полные — до 60 fps, Эконом — без движения. На паузе Волна всегда статична. Сейчас:" => "Auto GPU-да жұмсақ сценаны, ал бағдарламалық рендерингте статикалық фонды қолданады. Баланс — 30 fps дейін, Минимум — жұмыс үшін 6 fps дейін бәсең қозғалыс, Полные — 60 fps дейін, Эконом — қозғалыссыз. Үзілісте Толқын әрқашан статикалық. Қазір:",
         "Режимы визуала меняют и vapor-ауру, и фон: Vapor — базовый мягкий пар, Neon — шире и спокойнее, Cinema — компактнее и контрастнее, Mist — широкий медленный туман, Halo — собранное яркое кольцо. Реакция зависит от баса, середины, верхов и onset-пульса." => "Визуал режимдері vapor-аураны да, фонды да өзгертеді: Vapor — негізгі жұмсақ бу, Neon — кеңірек және тынышырақ, Cinema — ықшам әрі контрастты, Mist — кең баяу тұман, Halo — жинақы жарқыл сақина. Реакция басқа, орташа жиілікке, жоғары жиілікке және onset-пульсқа байланысты.",
-        "Space/Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±15 секунд" => "Space/Ctrl+Space — үзіліс/ойнату · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±15 секунд",
-        "Ctrl+↑/↓ — громкость · Ctrl+M — без звука · Ctrl+Shift+S/R — перемешать/повтор" => "Ctrl+↑/↓ — дыбыс деңгейі · Ctrl+M — дыбыссыз · Ctrl+Shift+S/R — араластыру/қайталау",
-        "{nav_modifier}+1…6 — разделы · {nav_modifier}+F — поиск · {nav_modifier}+K — команды · {nav_modifier}+L — лайк · {nav_modifier}+T — радио" => "{nav_modifier}+1…6 — бөлімдер · {nav_modifier}+F — іздеу · {nav_modifier}+K — командалар · {nav_modifier}+L — лайк · {nav_modifier}+T — радио",
+        "K/Space — пауза/плей · N/P — трек · ←/→ или J/L — ±15 секунд" => "K/Space — үзіліс/ойнату · N/P — трек · ←/→ немесе J/L — ±15 секунд",
+        "↑/↓ — громкость · M — без звука · S/R — перемешать/повтор" => "↑/↓ — дыбыс деңгейі · M — дыбыссыз · S/R — араластыру/қайталау",
+        "F — лайк · D — дизлайк · W — полноэкранный плеер · {nav_modifier}+1…6 — разделы · {nav_modifier}+F — поиск" => "F — лайк · D — дизлайк · W — толық экранды плеер · {nav_modifier}+1…6 — бөлімдер · {nav_modifier}+F — іздеу",
         "Ctrl+Q — очередь · Ctrl+B — закладка · Ctrl+Tab — фильтр поиска · Ctrl+[ / ] — скорость · Enter/Ctrl+Enter/Shift+Enter — трек из списка" => "Ctrl+Q — кезек · Ctrl+B — бетбелгі · Ctrl+Tab — іздеу фильтрі · Ctrl+[ / ] — жылдамдық · Enter/Ctrl+Enter/Shift+Enter — тізімдегі трек",
         "Неофициальный клиент · Rust + GPUI Kit · без Chromium" => "Ресми емес клиент · Rust + GPUI Kit · Chromium-сіз",
         "Публичная open-source сборка для энтузиастов. Не является продуктом Яндекса, не аффилирована с ним и не одобрена им." => "Энтузиастерге арналған ашық open-source сборка. Яндекс өнімі емес, онымен байланысты емес және ол мақұлдамаған.",
@@ -1505,6 +1527,22 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Войти через устройство" => "Qurilma orqali kirish",
         "Горячие клавиши" => "Tezkor tugmalar",
         "О приложении" => "Ilova haqida",
+        "Версия" => "Versiya",
+        "GitHub Issues" => "GitHub Issues",
+        "или" => "yoki",
+        "Включить музыку/поставить на паузу" => "Musiqani yoqish/pauzalash",
+        "Отключить/включить звук" => "Tovushni o‘chirish/yoqish",
+        "Промотать вперед" => "Oldinga yurgizish",
+        "Промотать назад" => "Orqaga yurgizish",
+        "Увеличить громкость" => "Tovush balandligini oshirish",
+        "Уменьшить громкость" => "Tovush balandligini pasaytirish",
+        "Дизлайк" => "Dislayk",
+        "Переключение режима повтора" => "Takrorlash rejimini almashtirish",
+        "Переключение режима («в случайном порядке»)" => "Rejimni almashtirish («tasodifiy tartibda»)",
+        "Переключить на следующий трек" => "Keyingi taronaga o‘tish",
+        "Переключить на предыдущий трек" => "Avvalgi taronaga o‘tish",
+        "Открыть / закрыть фулскрин плеер" => "Butun ekranli pleyerni ochish / yopish",
+        "Неофициальный клиент. Сервис, товарные знаки и контент принадлежат их правообладателям." => "Norasmiy mijoz. Xizmat, savdo belgilari va kontent huquq egalariga tegishli.",
         "Открыть GitHub Issues" => "GitHub Issues-ni ochish",
         "Скорость" => "Tezlik",
         "HQ MP3 стартует быстрее; Lossless использует FLAC/FLAC-MP4, когда Яндекс его отдаёт." => "HQ MP3 tezroq ishga tushadi; Yandex berganda Lossless FLAC/FLAC-MP4 ishlatadi.",
@@ -1544,9 +1582,9 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Не нравится — переключаю" => "Yoqmaydi — almashtirilmoqda",
         "Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Минимум — приглушённое движение до 6 fps для работы, Полные — до 60 fps, Эконом — без движения. На паузе Волна всегда статична. Сейчас:" => "Auto GPU-da silliq sahnadan, dasturiy renderingda esa statik fondan foydalanadi. Balans — 30 fps gacha, Minimal — ish uchun 6 fps gacha susaytirilgan harakat, To‘liq — 60 fps gacha, Ekonom — harakatsiz. Pauzada To‘lqin har doim statik. Hozir:",
         "Режимы визуала меняют и vapor-ауру, и фон: Vapor — базовый мягкий пар, Neon — шире и спокойнее, Cinema — компактнее и контрастнее, Mist — широкий медленный туман, Halo — собранное яркое кольцо. Реакция зависит от баса, середины, верхов и onset-пульса." => "Vizual rejimlar vapor-aura va fonni o‘zgartiradi: Vapor — asosiy yumshoq bug‘, Neon — kengroq va tinchroq, Cinema — ixchamroq va kontrastroq, Mist — keng sekin tuman, Halo — ixcham yorug‘ halqa. Reaksiya bas, o‘rta va yuqori chastotalar hamda onset-pulsga bog‘liq.",
-        "Space/Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±15 секунд" => "Space/Ctrl+Space — pauza/ijro · Ctrl+←/→ — trek · Ctrl+Shift+←/→ — ±15 soniya",
-        "Ctrl+↑/↓ — громкость · Ctrl+M — без звука · Ctrl+Shift+S/R — перемешать/повтор" => "Ctrl+↑/↓ — ovoz · Ctrl+M — ovozsiz · Ctrl+Shift+S/R — aralashtirish/takrorlash",
-        "{nav_modifier}+1…6 — разделы · {nav_modifier}+F — поиск · {nav_modifier}+K — команды · {nav_modifier}+L — лайк · {nav_modifier}+T — радио" => "{nav_modifier}+1…6 — bo‘limlar · {nav_modifier}+F — qidiruv · {nav_modifier}+K — buyruqlar · {nav_modifier}+L — layk · {nav_modifier}+T — radio",
+        "K/Space — пауза/плей · N/P — трек · ←/→ или J/L — ±15 секунд" => "K/Space — pauza/ijro · N/P — trek · ←/→ yoki J/L — ±15 soniya",
+        "↑/↓ — громкость · M — без звука · S/R — перемешать/повтор" => "↑/↓ — ovoz · M — ovozsiz · S/R — aralashtirish/takrorlash",
+        "F — лайк · D — дизлайк · W — полноэкранный плеер · {nav_modifier}+1…6 — разделы · {nav_modifier}+F — поиск" => "F — layk · D — dizlayk · W — toʻliq ekranli pleyer · {nav_modifier}+1…6 — bo‘limlar · {nav_modifier}+F — qidiruv",
         "Ctrl+Q — очередь · Ctrl+B — закладка · Ctrl+Tab — фильтр поиска · Ctrl+[ / ] — скорость · Enter/Ctrl+Enter/Shift+Enter — трек из списка" => "Ctrl+Q — navbat · Ctrl+B — xatcho‘p · Ctrl+Tab — qidiruv filtri · Ctrl+[ / ] — tezlik · Enter/Ctrl+Enter/Shift+Enter — ro‘yxatdagi trek",
         "Неофициальный клиент · Rust + GPUI Kit · без Chromium" => "Norasmiy mijoz · Rust + GPUI Kit · Chromiumsiz",
         "Публичная open-source сборка для энтузиастов. Не является продуктом Яндекса, не аффилирована с ним и не одобрена им." => "Havaskorlar uchun ommaviy open-source yig‘ma. Yandex mahsuloti emas, unga bog‘lanmagan va u tomonidan maqullanmagan.",
@@ -1964,6 +2002,7 @@ pub struct YandexFast {
     command_palette_visible: bool,
     command_index: usize,
     context_menu: Option<ContextMenuState>,
+    settings_dialog: Option<SettingsDialog>,
     track_modal: Option<TrackModalState>,
     track_modal_generation: u64,
     mini_player: bool,
@@ -5098,6 +5137,7 @@ impl YandexFast {
             command_palette_visible: false,
             command_index: 0,
             context_menu: None,
+            settings_dialog: None,
             track_modal: None,
             track_modal_generation: 0,
             mini_player: false,
@@ -9677,12 +9717,67 @@ impl YandexFast {
             && !modifiers.alt
             && !modifiers.platform
             && !modifiers.function;
-        if plain_space && !self.text_input_focused(window, cx) {
+        let typing = self.text_input_focused(window, cx);
+        if plain_space && !typing {
             self.toggle_play(cx);
             window.prevent_default();
             cx.stop_propagation();
             cx.notify();
-        } else if mini_shortcut {
+        } else if !typing && !modifiers.modified() {
+            let key = keystroke.key.as_str();
+            let handled = if key.eq_ignore_ascii_case("k") {
+                self.toggle_play(cx);
+                true
+            } else if key.eq_ignore_ascii_case("m") {
+                self.toggle_mute(window, cx);
+                true
+            } else if key.eq_ignore_ascii_case("f") {
+                self.toggle_like_current(cx);
+                true
+            } else if key.eq_ignore_ascii_case("d") {
+                self.dislike_current(cx);
+                true
+            } else if key.eq_ignore_ascii_case("n") {
+                self.next_track(true, cx);
+                true
+            } else if key.eq_ignore_ascii_case("p") {
+                self.previous_track(cx);
+                true
+            } else if key == "right" || key.eq_ignore_ascii_case("l") {
+                self.seek_by(15.0);
+                true
+            } else if key == "left" || key.eq_ignore_ascii_case("j") {
+                self.seek_by(-15.0);
+                true
+            } else if key == "up" {
+                self.volume_by(0.08, window, cx);
+                true
+            } else if key == "down" {
+                self.volume_by(-0.08, window, cx);
+                true
+            } else if key.eq_ignore_ascii_case("r") {
+                self.cycle_repeat(cx);
+                true
+            } else if key.eq_ignore_ascii_case("s") {
+                self.toggle_shuffle(cx);
+                true
+            } else if key.eq_ignore_ascii_case("w") {
+                if self.page == Page::NowPlaying {
+                    self.go_back(cx);
+                } else {
+                    self.open_now_playing(cx);
+                }
+                true
+            } else {
+                false
+            };
+            if handled {
+                window.prevent_default();
+                cx.stop_propagation();
+                cx.notify();
+            }
+        }
+        if mini_shortcut {
             self.toggle_mini_player(window, cx);
             window.prevent_default();
             cx.stop_propagation();
@@ -11542,6 +11637,11 @@ impl YandexFast {
     }
 
     fn close_overlay(&mut self, cx: &mut Context<Self>) {
+        if self.settings_dialog.is_some() {
+            self.settings_dialog = None;
+            cx.notify();
+            return;
+        }
         if self.context_menu.is_some() {
             self.context_menu = None;
             cx.notify();
@@ -14508,7 +14608,7 @@ impl YandexFast {
                                 .min_h_0()
                                 .pt_4()
                                 .pb_8()
-                                .overflow_y_scroll()
+                                .overflow_y_scrollbar()
                                 .children(pin_rows),
                         )
                         .child(div().absolute().top_0().left_0().right_0().h(px(16.)).bg(
@@ -15561,7 +15661,7 @@ impl YandexFast {
                     div()
                         .id("search-results-scroll")
                         .size_full()
-                        .overflow_y_scroll()
+                        .overflow_y_scrollbar()
                         .child(body),
                 ),
             )
@@ -20554,6 +20654,28 @@ impl YandexFast {
                 );
             })
         );
+        let shortcuts_row = settings_row!(
+            "settings-shortcuts-row",
+            SharedString::from(self.tr("Горячие клавиши", "Hot keys")),
+            Option::<SharedString>::None,
+            cx.listener(|this, _, _, cx| {
+                this.settings_dialog = Some(SettingsDialog::Shortcuts);
+                cx.notify();
+            })
+        );
+        let about_row = settings_row!(
+            "settings-about-row",
+            SharedString::from(self.tr("О приложении", "About the app")),
+            Some(SharedString::from(format!(
+                "{} {}",
+                self.tr("Версия", "Version"),
+                env!("CARGO_PKG_VERSION")
+            ))),
+            cx.listener(|this, _, _, cx| {
+                this.settings_dialog = Some(SettingsDialog::About);
+                cx.notify();
+            })
+        );
         let advanced_row = settings_row!(
             "settings-advanced-row",
             SharedString::from(self.tr("Дополнительные настройки", "Advanced settings")),
@@ -20605,6 +20727,8 @@ impl YandexFast {
                     }),
                 ),
             ))
+            .child(shortcuts_row)
+            .child(about_row)
             .child(advanced_row)
             .when(self.settings_advanced_open, |this| {
                 this.child(self.render_settings_advanced_body(cx))
@@ -21190,9 +21314,9 @@ impl YandexFast {
                 let nav_modifier = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
                 div().v_flex().gap_2().p_5().rounded_xl().bg(color_panel())
                     .child(settings_item_title(self.tr("Горячие клавиши", "Keyboard shortcuts")))
-                    .child(settings_item_description(self.tr("Space/Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±15 секунд", "Space/Ctrl+Space — pause/play · Ctrl+←/→ — track · Ctrl+Shift+←/→ — ±15 seconds")))
-                    .child(settings_item_description(self.tr("Ctrl+↑/↓ — громкость · Ctrl+M — без звука · Ctrl+Shift+S/R — перемешать/повтор", "Ctrl+↑/↓ — volume · Ctrl+M — mute · Ctrl+Shift+S/R — shuffle/repeat")))
-                    .child(settings_item_description(self.tr("{nav_modifier}+1…6 — разделы · {nav_modifier}+F — поиск · {nav_modifier}+K — команды · {nav_modifier}+L — лайк · {nav_modifier}+T — радио", "{nav_modifier}+1…6 — sections · {nav_modifier}+F — search · {nav_modifier}+K — commands · {nav_modifier}+L — like · {nav_modifier}+T — radio").replace("{nav_modifier}", nav_modifier)))
+                    .child(settings_item_description(self.tr("K/Space — пауза/плей · N/P — трек · ←/→ или J/L — ±15 секунд", "K/Space — pause/play · N/P — track · ←/→ or J/L — ±15 seconds")))
+                    .child(settings_item_description(self.tr("↑/↓ — громкость · M — без звука · S/R — перемешать/повтор", "↑/↓ — volume · M — mute · S/R — shuffle/repeat")))
+                    .child(settings_item_description(self.tr("F — лайк · D — дизлайк · W — полноэкранный плеер · {nav_modifier}+1…6 — разделы · {nav_modifier}+F — поиск", "F — like · D — dislike · W — fullscreen player · {nav_modifier}+1…6 — sections · {nav_modifier}+F — search").replace("{nav_modifier}", nav_modifier)))
                     .child(settings_item_description(self.tr("Ctrl+Q — очередь · Ctrl+B — закладка · Ctrl+Tab — фильтр поиска · Ctrl+[ / ] — скорость · Enter/Ctrl+Enter/Shift+Enter — трек из списка", "Ctrl+Q — queue · Ctrl+B — bookmark · Ctrl+Tab — search filter · Ctrl+[ / ] — speed · Enter/Ctrl+Enter/Shift+Enter — track from list")))
             })
             .child(
@@ -21212,6 +21336,247 @@ impl YandexFast {
                     )
                     .child(settings_item_description(self.status.clone()))
             )
+    }
+
+    fn render_settings_dialog(&mut self, cx: &mut Context<Self>) -> Option<Div> {
+        let dialog = self.settings_dialog?;
+        let title = match dialog {
+            SettingsDialog::Shortcuts => self.tr("Горячие клавиши", "Hot keys"),
+            SettingsDialog::About => self.tr("О приложении", "About the app"),
+        };
+        let close_button = div()
+            .id("settings-dialog-close")
+            .size(px(32.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .cursor_pointer()
+            .hover(|this| this.bg(color_fg().opacity(0.08)))
+            .child(
+                Icon::new(IconName::Close)
+                    .with_size(px(20.))
+                    .text_color(color_muted()),
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.settings_dialog = None;
+                cx.notify();
+            }));
+        let body = match dialog {
+            SettingsDialog::Shortcuts => {
+                let rows: Vec<(&str, Vec<&str>)> = vec![
+                    (
+                        self.tr("Включить музыку/поставить на паузу", "Play/pause music"),
+                        vec!["K"],
+                    ),
+                    (self.tr("Отключить/включить звук", "Mute/unmute"), vec!["M"]),
+                    (
+                        self.tr("Промотать вперед", "Skip forward"),
+                        vec!["→", "or", "L"],
+                    ),
+                    (self.tr("Промотать назад", "Rewind"), vec!["←", "or", "J"]),
+                    (self.tr("Увеличить громкость", "Volume up"), vec!["↑"]),
+                    (self.tr("Уменьшить громкость", "Volume down"), vec!["↓"]),
+                    (self.tr("Лайк", "Like"), vec!["F"]),
+                    (self.tr("Дизлайк", "Dislike"), vec!["D"]),
+                    (
+                        self.tr("Переключение режима повтора", "Toggle repeat mode"),
+                        vec!["R"],
+                    ),
+                    (
+                        self.tr(
+                            "Переключение режима («в случайном порядке»)",
+                            "Toggle shuffle mode",
+                        ),
+                        vec!["S"],
+                    ),
+                    (
+                        self.tr("Переключить на следующий трек", "Next track"),
+                        vec!["N"],
+                    ),
+                    (
+                        self.tr("Переключить на предыдущий трек", "Previous track"),
+                        vec!["P"],
+                    ),
+                    (
+                        self.tr(
+                            "Открыть / закрыть фулскрин плеер",
+                            "Open/close fullscreen player",
+                        ),
+                        vec!["W"],
+                    ),
+                ];
+                let or = self.tr("или", "or");
+                div()
+                    .v_flex()
+                    .gap_3()
+                    .px_4()
+                    .pb_6()
+                    .overflow_y_scrollbar()
+                    .children(rows.into_iter().map(|(label, keys)| {
+                        div()
+                            .h_flex()
+                            .w_full()
+                            .items_center()
+                            .justify_between()
+                            .gap_4()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_xs()
+                                    .line_height(px(18.))
+                                    .text_color(color_muted())
+                                    .child(label),
+                            )
+                            .child(div().h_flex().items_center().gap_2().children(
+                                keys.into_iter().map(|key| {
+                                    if key == "or" {
+                                        div()
+                                            .text_xs()
+                                            .text_color(color_muted())
+                                            .child(or)
+                                            .into_any_element()
+                                    } else {
+                                        div()
+                                            .min_w(px(32.))
+                                            .px_1()
+                                            .py(px(2.))
+                                            .rounded(px(4.))
+                                            .bg(color_fg().opacity(0.12))
+                                            .border_1()
+                                            .border_color(color_fg().opacity(0.5))
+                                            .text_center()
+                                            .text_xs()
+                                            .line_height(px(18.))
+                                            .text_color(color_fg())
+                                            .child(key)
+                                            .into_any_element()
+                                    }
+                                }),
+                            ))
+                            .into_any_element()
+                    }))
+                    .into_any_element()
+            }
+            SettingsDialog::About => {
+                let links = [
+                    (
+                        self.tr("Правообладателям", "For copyright holders"),
+                        "https://yandex.ru/support/music/performers-and-copyright-holders.html",
+                    ),
+                    (
+                        self.tr("Пользовательское соглашение", "Terms of use"),
+                        "https://yandex.ru/legal/music_mobile_agreement",
+                    ),
+                    (
+                        self.tr("Правила рекомендаций (РФ)", "Recommendation rules"),
+                        "https://music.yandex.ru/legal/recommendations/ru/#music",
+                    ),
+                    (
+                        self.tr("Справка", "Help"),
+                        "https://yandex.ru/support/music/index.html",
+                    ),
+                    (
+                        self.tr("GitHub Issues", "GitHub Issues"),
+                        "https://github.com/yakushevhk/YandexMusic/issues",
+                    ),
+                ];
+                div()
+                    .v_flex()
+                    .px_4()
+                    .pb_3()
+                    .overflow_y_scrollbar()
+                    .children(links.into_iter().map(|(label, url)| {
+                        div()
+                            .id(format!("settings-about-link-{url}"))
+                            .py_2()
+                            .cursor_pointer()
+                            .text_size(px(16.))
+                            .line_height(px(24.))
+                            .font_medium()
+                            .text_color(color_fg())
+                            .hover(|this| this.text_color(color_yellow()))
+                            .child(label)
+                            .on_click(cx.listener(move |_, _, _, _| {
+                                let _ = open::that(url);
+                            }))
+                            .into_any_element()
+                    }))
+                    .child(
+                        div()
+                            .pt_4()
+                            .text_xs()
+                            .line_height(px(18.))
+                            .font_medium()
+                            .text_color(color_muted())
+                            .child(self.tr(
+                                "Неофициальный клиент. Сервис, товарные знаки и контент принадлежат их правообладателям.",
+                                "Unofficial client. The service, trademarks and content belong to their respective owners.",
+                            )),
+                    )
+                    .child(
+                        div()
+                            .pt_4()
+                            .text_xs()
+                            .line_height(px(18.))
+                            .text_color(color_fg())
+                            .child("YandexFast"),
+                    )
+                    .child(
+                        div()
+                            .pt_1()
+                            .text_xs()
+                            .line_height(px(18.))
+                            .text_color(color_muted())
+                            .child(format!(
+                                "{} {}",
+                                self.tr("Версия", "Version"),
+                                env!("CARGO_PKG_VERSION")
+                            )),
+                    )
+                    .into_any_element()
+            }
+        };
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .bg(color_black().opacity(0.64))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    div()
+                        .v_flex()
+                        .w(px(430.))
+                        .max_w(px(430.))
+                        .max_h(px(570.))
+                        .rounded_2xl()
+                        .bg(gpui_kit::Hsla {
+                            h: 0.0,
+                            s: 0.0,
+                            l: 26.0 / 255.0,
+                            a: 1.0,
+                        })
+                        .border_1()
+                        .border_color(color_fg().opacity(0.04))
+                        .shadow_lg()
+                        .overflow_hidden()
+                        .child(
+                            div()
+                                .h_flex()
+                                .items_center()
+                                .justify_between()
+                                .px_4()
+                                .pt_5()
+                                .pb_8()
+                                .child(div().text_xl().font_bold().child(title))
+                                .child(close_button),
+                        )
+                        .child(body),
+                ),
+        )
     }
 
     fn render_auth(&mut self, cx: &mut Context<Self>) -> Div {
@@ -22012,7 +22377,11 @@ impl YandexFast {
                                 .child(
                                     canonical_player_icon_button(
                                         "volume-mute",
-                                        IconName::Volume2,
+                                        if self.muted_volume.is_some() {
+                                            IconName::VolumeX
+                                        } else {
+                                            IconName::Volume2
+                                        },
                                         24.,
                                         32.,
                                         self.muted_volume.is_none(),
@@ -22257,6 +22626,7 @@ impl Render for YandexFast {
             !wave_immersive,
         );
         let track_modal = self.render_track_modal(cx);
+        let settings_dialog = self.render_settings_dialog(cx);
         div()
             .v_flex()
             .id("yandexfast-root")
@@ -22512,6 +22882,7 @@ impl Render for YandexFast {
                                     ),
                             )
                             .when_some(track_modal, |this, modal| this.child(modal))
+                            .when_some(settings_dialog, |this, modal| this.child(modal))
                             .when(self.wave_settings_open && self.page == Page::Home, |this| {
                                 this.child(self.render_wave_settings_panel(cx))
                             })
