@@ -1686,6 +1686,8 @@ struct AppSettings {
     #[serde(default)]
     compact_sidebar: bool,
     #[serde(default)]
+    sidebar_collapsed: bool,
+    #[serde(default)]
     compact_tracklist: bool,
     #[serde(default = "default_true")]
     shortcut_hints: bool,
@@ -1803,6 +1805,7 @@ impl Default for AppSettings {
             mini_player: false,
             mini_player_expanded: false,
             compact_sidebar: false,
+            sidebar_collapsed: false,
             compact_tracklist: false,
             shortcut_hints: true,
             player_bar_visual: PlayerBarVisual::Off,
@@ -2100,6 +2103,8 @@ pub struct YandexFast {
     wave_cache_mb: f64,
     cache_sizes_loading: bool,
     compact_sidebar: bool,
+    sidebar_collapsed: bool,
+    sidebar_hovered: bool,
     compact_tracklist: bool,
     shortcut_hints: bool,
     player_bar_visual: PlayerBarVisual,
@@ -5202,6 +5207,8 @@ impl YandexFast {
             wave_cache_mb: 0.0,
             cache_sizes_loading: false,
             compact_sidebar: settings.compact_sidebar,
+            sidebar_collapsed: settings.sidebar_collapsed,
+            sidebar_hovered: false,
             compact_tracklist: settings.compact_tracklist,
             shortcut_hints: settings.shortcut_hints,
             player_bar_visual: settings.player_bar_visual,
@@ -5409,6 +5416,7 @@ impl YandexFast {
             mini_player: self.mini_player,
             mini_player_expanded: self.mini_player_expanded,
             compact_sidebar: self.compact_sidebar,
+            sidebar_collapsed: self.sidebar_collapsed,
             compact_tracklist: self.compact_tracklist,
             shortcut_hints: self.shortcut_hints,
             player_bar_visual: self.player_bar_visual,
@@ -13936,13 +13944,14 @@ impl YandexFast {
     }
 
     fn collapsed_sidebar(&self) -> bool {
-        self.viewport_width < 768.0
+        self.sidebar_collapsed || self.viewport_width < 768.0
     }
 
     fn sidebar_width_for_viewport(&self, viewport_width: f32) -> f32 {
-        if viewport_width < 768.0 {
+        if self.collapsed_sidebar() {
             72.0
         } else {
+            let _ = viewport_width;
             204.0
         }
     }
@@ -14020,7 +14029,7 @@ impl YandexFast {
             }))
     }
 
-    fn render_sidebar(&mut self, cx: &mut Context<Self>) -> Div {
+    fn render_sidebar(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
         let playlist_rows: Vec<AnyElement> = self
             .library
             .as_ref()
@@ -14106,9 +14115,18 @@ impl YandexFast {
                     color_black()
                 },
             )
+            .id("sidebar-root")
+            .relative()
+            .on_hover(cx.listener(|this, hovered, _, cx| {
+                if this.sidebar_hovered != *hovered {
+                    this.sidebar_hovered = *hovered;
+                    cx.notify();
+                }
+            }))
             .child(
                 div()
                     .h_flex()
+                    .w_full()
                     .items_center()
                     .when(collapsed, |this| this.justify_center())
                     .when(!collapsed, |this| this.ml(-px(4.)))
@@ -14132,8 +14150,67 @@ impl YandexFast {
                             .h(px(48.))
                             .text_color(color_brand())
                             .into_any_element()
+                    })
+                    .when(!collapsed, |this| this.child(div().flex_1()))
+                    .when(!collapsed, |this| {
+                        this.child(
+                            div()
+                                .id("sidebar-collapse-toggle")
+                                .w(px(16.))
+                                .h(px(28.))
+                                .mr(-px(8.))
+                                .rounded(px(8.))
+                                .bg(color_fg().opacity(0.08))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .cursor_pointer()
+                                .opacity(if self.sidebar_hovered { 1.0 } else { 0.0 })
+                                .child(
+                                    Icon::new(if collapsed {
+                                        IconName::ChevronRight
+                                    } else {
+                                        IconName::ChevronLeft
+                                    })
+                                    .with_size(px(14.))
+                                    .text_color(color_fg().opacity(0.72)),
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.sidebar_collapsed = !this.sidebar_collapsed;
+                                    this.persist_settings();
+                                    cx.notify();
+                                })),
+                        )
                     }),
             )
+            .when(collapsed, |this| {
+                this.child(
+                    div()
+                        .id("sidebar-expand-toggle")
+                        .absolute()
+                        .right(px(2.))
+                        .top(px(22.))
+                        .w(px(16.))
+                        .h(px(28.))
+                        .rounded(px(8.))
+                        .bg(color_fg().opacity(0.08))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .cursor_pointer()
+                        .opacity(if self.sidebar_hovered { 1.0 } else { 0.0 })
+                        .child(
+                            Icon::new(IconName::ChevronRight)
+                                .with_size(px(14.))
+                                .text_color(color_fg().opacity(0.72)),
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.sidebar_collapsed = false;
+                            this.persist_settings();
+                            cx.notify();
+                        })),
+                )
+            })
             .child({
                 let nav_rows: Vec<AnyElement> = normalized_sidebar_order(&self.sidebar_order)
                     .into_iter()
@@ -14215,7 +14292,7 @@ impl YandexFast {
                         .when(collapsed, |this| this.justify_center())
                         .h(px(80.))
                         .gap_4()
-                        .pl(px(19.))
+                        .pl(px(7.))
                         .pr_3()
                         .cursor_pointer()
                         .hover(|this| this.bg(color_fg().opacity(0.055)))
