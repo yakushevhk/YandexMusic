@@ -15830,6 +15830,12 @@ impl YandexFast {
                 self.library_tab == LibraryTab::Tracks,
             ));
         }
+        if self.page == Page::NonMusic && self.library.is_none() {
+            return content
+                .child(page_title(self.tr("Книги и подкасты", "Books & Podcasts")))
+                .child(self.unstable_music_screen())
+                .child(div().pt_8().pb_6().child(self.render_footer(cx)));
+        }
         let Some(library) = self.library.clone() else {
             let message = if self.library_failed {
                 self.tr(
@@ -15849,13 +15855,11 @@ impl YandexFast {
                         } else {
                             self.tr("Коллекция", "Collection")
                         }))
-                        .child(div().text_sm().text_color(color_muted()).child(
-                            if self.page == Page::NonMusic {
-                                self.tr("Продолжить слушать", "Keep listening")
-                            } else {
-                                self.tr("У вашей музыки есть цвет", "Your music has a color")
-                            },
-                        )),
+                        .when(self.page != Page::NonMusic, |this| {
+                            this.child(div().text_sm().text_color(color_muted()).child(
+                                self.tr("У вашей музыки есть цвет", "Your music has a color"),
+                            ))
+                        }),
                 )
                 .child(empty_state(
                     message,
@@ -15998,13 +16002,11 @@ impl YandexFast {
                         } else {
                             self.tr("Коллекция", "Collection")
                         }))
-                        .child(div().text_sm().text_color(color_muted()).child(
-                            if self.page == Page::NonMusic {
-                                self.tr("Продолжить слушать", "Keep listening")
-                            } else {
-                                self.tr("У вашей музыки есть цвет", "Your music has a color")
-                            },
-                        )),
+                        .when(self.page != Page::NonMusic, |this| {
+                            this.child(div().text_sm().text_color(color_muted()).child(
+                                self.tr("У вашей музыки есть цвет", "Your music has a color"),
+                            ))
+                        }),
                 )
                 .when(self.page != Page::NonMusic, |this| this.child(library_tabs))
         } else {
@@ -16021,13 +16023,11 @@ impl YandexFast {
                         } else {
                             self.tr("Коллекция", "Collection")
                         }))
-                        .child(div().text_sm().text_color(color_muted()).child(
-                            if self.page == Page::NonMusic {
-                                self.tr("Продолжить слушать", "Keep listening")
-                            } else {
-                                self.tr("У вашей музыки есть цвет", "Your music has a color")
-                            },
-                        )),
+                        .when(self.page != Page::NonMusic, |this| {
+                            this.child(div().text_sm().text_color(color_muted()).child(
+                                self.tr("У вашей музыки есть цвет", "Your music has a color"),
+                            ))
+                        }),
                 )
                 .when(self.page != Page::NonMusic, |this| this.child(library_tabs))
         };
