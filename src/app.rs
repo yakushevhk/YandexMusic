@@ -4204,22 +4204,25 @@ fn wave_particles(
     let wisps_y = center_y - height * 0.04;
     let pulse_y = center_y;
 
+    let surface = if light_theme() {
+        color_panel()
+    } else {
+        color_panel2()
+    };
     let mut root = div()
         .absolute()
         .inset_0()
         .overflow_hidden()
-        .bg(if light_theme() {
-            color_panel()
-        } else {
-            color_panel2()
-        })
+        .bg(surface)
         .opacity(0.8);
+    let mut canonical_media_frame: Option<(f32, f32, f32)> = None;
     if style == AnimationStyle::Nebula {
         // Canonical brand flame is fixed multicolor media. GPUI SVG rendering is
         // intentionally monochrome-tinted, so this sprite uses the WebP image
         // directly rather than the white-mask SVG pipeline. Music gives only a
         // restrained visibility pulse; hue and silhouette stay fixed.
         let flame_size = aura_size * dynamics.base_scale;
+        canonical_media_frame = Some((center_x, center_y, flame_size));
         let flame_alpha = (0.86 + energy * 0.06 + beat * 0.04).clamp(0.0, 0.96);
         let flame_fps = match quality {
             AnimationQuality::Full | AnimationQuality::Balanced | AnimationQuality::Auto => 25.0,
@@ -4337,20 +4340,50 @@ fn wave_particles(
         ));
     }
 
-    root.child(
-        div()
-            .absolute()
-            .left_0()
-            .right_0()
-            .bottom_0()
-            .h(px(100.))
-            .bg(linear_gradient(
-                180.,
-                linear_color_stop(color_panel2().opacity(0.0), 0.),
-                linear_color_stop(color_panel2().opacity(1.0), 1.),
-            )),
-    )
-    .into_any_element()
+    if let Some((media_x, media_y, media_size)) = canonical_media_frame {
+        let media_left = media_x - media_size / 2.0;
+        let media_top = media_y - media_size / 2.0;
+        root = root
+            .child(
+                div()
+                    .absolute()
+                    .left(px(media_left))
+                    .top(px(media_top))
+                    .size(px(media_size))
+                    .shadow(vec![gpui_kit::BoxShadow::new(px(0.), px(0.), surface)
+                        .blur_radius(px(30.))
+                        .spread_radius(px(30.))
+                        .inset()]),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .left(px(media_left))
+                    .top(px(media_top + media_size - 100.0))
+                    .w(px(media_size))
+                    .h(px(100.))
+                    .bg(linear_gradient(
+                        180.,
+                        linear_color_stop(surface.opacity(0.0), 0.),
+                        linear_color_stop(surface.opacity(1.0), 1.),
+                    )),
+            );
+    } else {
+        root = root.child(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .bottom_0()
+                .h(px(100.))
+                .bg(linear_gradient(
+                    180.,
+                    linear_color_stop(surface.opacity(0.0), 0.),
+                    linear_color_stop(surface.opacity(1.0), 1.),
+                )),
+        );
+    }
+    root.into_any_element()
 }
 
 fn alternate_cover_url(url: &str, size: &str) -> Option<String> {
@@ -6976,9 +7009,10 @@ impl YandexFast {
                         this.prefetch_covers(urls, cx);
                         this.home = Some(home);
                     }
-                    Err(err) => {
+                    Err(_err) => {
+                        // The canonical landing already exposes the unstable-music state;
+                        // duplicating it with a technical toast is visual noise.
                         this.home_failed = true;
-                        this.show_error(format!("{}: {err:#}", this.tr("Главная", "Home")));
                     }
                 }
                 cx.notify();
@@ -7120,16 +7154,9 @@ impl YandexFast {
                         this.library = Some(Arc::new(library));
                         this.load_loved_releases(cx);
                     }
-                    Err(err) => {
+                    Err(_err) => {
                         this.library_retry_count = this.library_retry_count.saturating_add(1);
                         if this.library_retry_count <= 2 && this.library.is_none() {
-                            this.show_notice(
-                                this.tr(
-                                    "Моя музыка временно не ответила — повторяю загрузку",
-                                    "My music temporarily did not respond — retrying",
-                                )
-                                .into(),
-                            );
                             cx.spawn(async move |this, cx| {
                                 cx.background_executor()
                                     .timer(Duration::from_millis(2500))
@@ -7146,11 +7173,8 @@ impl YandexFast {
                             })
                             .detach();
                         } else {
+                            // Collection has its own canonical inline failure state.
                             this.library_failed = true;
-                            this.show_error(format!(
-                                "{}: {err:#}",
-                                this.tr("Моя музыка", "My music")
-                            ));
                         }
                     }
                 }
