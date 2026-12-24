@@ -20,9 +20,15 @@ OUT = ROOT / "assets" / "wave"
 SIZE = 512
 
 # The offline flame rasterizer is deterministic: angular LUT time positions and
-# simplex grid coordinates are fixed rather than wall-clock random.
-FLAME_TIME_START = 2287.5
+# simplex grid coordinates are fixed rather than wall-clock random. The baked
+# window/envelope below was selected by comparing color, centroid, spread,
+# contour overlap and horizontal spark direction against the official
+# four-second fallback media; worker time itself starts at a random hour, so
+# these are representative measured values, not extra canonical shader constants.
+FLAME_TIME_START = 835.0
 FLAME_TIME_STEP = 0.5
+FLAME_HORIZONTAL_FIT = 1.2
+BAKED_AUDIO = (0.25, 0.30, 0.10)
 
 
 def fourier_noise(theta: np.ndarray, rng: np.random.Generator, harmonics: int, power: float) -> np.ndarray:
@@ -432,7 +438,7 @@ def canonical_flame_rgba(light: bool, variant: int = 0) -> np.ndarray:
     """
     time = FLAME_TIME_START + variant * FLAME_TIME_STEP
     scale = 0.35
-    horizontal_fit = 1.0
+    horizontal_fit = FLAME_HORIZONTAL_FIT
     yy, xx = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
     tx = (xx + 0.5) / SIZE
     ty = (yy + 0.5) / SIZE
@@ -504,7 +510,7 @@ def canonical_flame_rgba(light: bool, variant: int = 0) -> np.ndarray:
 
     # A fixed moderate band envelope reproduces the moving fallback media's
     # radial sparks. Runtime audio still controls playback speed/scale in Rust.
-    audio = (0.40, 0.28, 0.18)
+    audio = BAKED_AUDIO
     # The canonical shader starts compositing from the themed scalar
     # background (.0705 dark / .9607 light), not from transparent black.
     background_value = 0.9607 if light else 0.0705
