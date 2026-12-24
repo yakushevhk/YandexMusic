@@ -351,6 +351,19 @@ struct ContextMenuState {
 }
 
 #[derive(Clone)]
+struct TrackModalState {
+    track: Track,
+    tracks: TrackRowQueue,
+    index: usize,
+    wave: bool,
+    album: Option<Album>,
+    lyrics: Option<String>,
+    lyrics_expanded: bool,
+    similar_tracks: Vec<Track>,
+    details_loading: bool,
+}
+
+#[derive(Clone)]
 struct NavEntry {
     page: Page,
     detail: Option<DetailData>,
@@ -789,6 +802,7 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Далее в очереди" => "Кезектегі келесі тректер",
         "В случайном порядке" => "Кездейсоқ тәртіпте",
         "Текст песни" => "Ән мәтіні",
+        "Читать полностью" => "Толық оқу",
         "Синхронный текст" => "Мәтіндік музыканы қосу",
         "Фокус-режим Волны" => "Толқын фокус режимі",
         "Запустить волну" => "Толқынды іске қосу",
@@ -1205,6 +1219,7 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Далее в очереди" => "Navbatdagisi",
         "В случайном порядке" => "Tasodifiy tartibda",
         "Текст песни" => "Qoshiq matni",
+        "Читать полностью" => "To‘liq o‘qish",
         "Синхронный текст" => "Matnli musiqani yoqish",
         "Фокус-режим Волны" => "To‘lqin fokus rejimi",
         "Запустить волну" => "To‘lqinni ishga tushirish",
@@ -1913,6 +1928,8 @@ pub struct YandexFast {
     command_palette_visible: bool,
     command_index: usize,
     context_menu: Option<ContextMenuState>,
+    track_modal: Option<TrackModalState>,
+    track_modal_generation: u64,
     mini_player: bool,
     mini_player_expanded: bool,
     mini_player_requested: bool,
@@ -4612,6 +4629,8 @@ impl YandexFast {
             command_palette_visible: false,
             command_index: 0,
             context_menu: None,
+            track_modal: None,
+            track_modal_generation: 0,
             mini_player: false,
             mini_player_expanded: settings.mini_player_expanded,
             mini_player_requested: settings.mini_player,
@@ -8461,6 +8480,33 @@ impl YandexFast {
         self.play_tracks_with_mode(tracks, index, false, cx);
     }
 
+    fn toggle_or_play_track_row(
+        &mut self,
+        track: &Track,
+        tracks: &TrackRowQueue,
+        index: usize,
+        wave: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .current_track
+            .as_ref()
+            .is_some_and(|current| current.id == track.id)
+        {
+            self.toggle_play(cx);
+            return;
+        }
+        let queue = match tracks {
+            TrackRowQueue::Snapshot(tracks) => tracks.as_ref().clone(),
+            TrackRowQueue::LikedLibrary => self
+                .library
+                .as_ref()
+                .map(|library| library.liked_tracks.clone())
+                .unwrap_or_default(),
+        };
+        self.play_tracks_with_mode(queue, index, wave, cx);
+    }
+
     fn play_tracks_with_mode(
         &mut self,
         tracks: Vec<Track>,
@@ -9586,6 +9632,82 @@ impl YandexFast {
         cx.notify();
     }
 
+    fn open_track_modal(
+        &mut self,
+        track: Track,
+        tracks: TrackRowQueue,
+        index: usize,
+        wave: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if self.command_palette_visible || self.onboarding_visible || self.changelog_visible {
+            return;
+        }
+        self.context_menu = None;
+        self.track_modal_generation = self.track_modal_generation.wrapping_add(1);
+        let request_generation = self.track_modal_generation;
+        self.track_modal = Some(TrackModalState {
+            album: None,
+            lyrics: None,
+            lyrics_expanded: false,
+            similar_tracks: Vec::new(),
+            details_loading: true,
+            track: track.clone(),
+            tracks,
+            index,
+            wave,
+        });
+        cx.notify();
+
+        let token = self.token.clone();
+        let track_id = track.id.clone();
+        let album_id = track.album_id.clone();
+        let lyrics_available = track.lyrics_available;
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    let client = YandexClient::new(token);
+                    let album = if album_id.is_empty() {
+                        None
+                    } else {
+                        client.album_tracks(&album_id).map(|(album, _)| album).ok()
+                    };
+                    let similar_tracks = client.similar_tracks(&track_id).unwrap_or_default();
+                    let lyrics = if lyrics_available {
+                        client
+                            .lyrics(&track_id)
+                            .or_else(|_| client.synced_lyrics(&track_id))
+                            .ok()
+                            .filter(|lyrics| !lyrics.trim().is_empty())
+                    } else {
+                        None
+                    };
+                    (album, lyrics, similar_tracks)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                if this.track_modal_generation != request_generation {
+                    return;
+                }
+                let (album, lyrics, similar_tracks) = result;
+                let mut urls = cover_urls_for_tracks(&similar_tracks);
+                if let Some(album) = &album {
+                    urls.insert(0, crate::api::cover_url(&album.cover_uri, "200x200"));
+                }
+                this.prefetch_covers(urls, cx);
+                if let Some(state) = &mut this.track_modal {
+                    state.album = album;
+                    state.lyrics = lyrics;
+                    state.similar_tracks = similar_tracks;
+                    state.details_loading = false;
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     fn open_current_track_context_menu(
         &mut self,
         track: Track,
@@ -10534,9 +10656,430 @@ impl YandexFast {
         )
     }
 
+    fn render_track_modal(&mut self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        let state = self.track_modal.clone()?;
+        let track = state.track.clone();
+        let long_title = track.title.chars().count() > 25;
+        let title_size = if long_title { 26.0 } else { 48.0 };
+        let title_line_height = if long_title { 28.0 } else { 48.0 };
+        let listen_label = self.tr("Слушать", "Play");
+        let track_label = self.tr("Трек", "Track");
+        let album_label_key = state
+            .album
+            .as_ref()
+            .map(|album| album_content_label(&album.content_type))
+            .unwrap_or("Альбом");
+        let album_label = self.tr(album_label_key, "Album");
+
+        let close_button = div()
+            .id("track-modal-close")
+            .absolute()
+            .top(px(24.))
+            .right(px(32.))
+            .size(px(32.))
+            .rounded_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .bg(color_fg().opacity(0.08))
+            .text_color(color_fg())
+            .hover(|this| this.bg(color_fg().opacity(0.12)).text_color(color_fg()))
+            .child(Icon::new(IconName::Close).size_5())
+            .on_click(cx.listener(|this, _, _, cx| {
+                cx.stop_propagation();
+                this.track_modal = None;
+                cx.notify();
+            }));
+
+        let play_state = state.clone();
+        let listen_button = div()
+            .id("track-modal-listen")
+            .h(px(40.))
+            .px_5()
+            .rounded_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .bg(color_yellow())
+            .text_color(color_black())
+            .text_size(px(14.))
+            .line_height(px(20.))
+            .font_medium()
+            .hover(|this| this.bg(color_yellow_hover()))
+            .child(
+                div()
+                    .h_flex()
+                    .items_center()
+                    .gap_2()
+                    .child(Icon::new(IconName::Play).size_5().text_color(color_black()))
+                    .child(listen_label),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.toggle_or_play_track_row(
+                    &play_state.track,
+                    &play_state.tracks,
+                    play_state.index,
+                    play_state.wave,
+                    cx,
+                );
+            }));
+
+        let like_track = track.clone();
+        let like_button = div()
+            .id("track-modal-like")
+            .size(px(40.))
+            .rounded_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .bg(color_fg().opacity(0.08))
+            .text_color(color_fg())
+            .hover(|this| this.bg(color_fg().opacity(0.12)).text_color(color_fg()))
+            .child(Icon::new(IconName::Heart).size_5())
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.toggle_track_like(like_track.clone(), cx);
+            }));
+
+        let menu_track = track.clone();
+        let menu_tracks = state.tracks.clone();
+        let menu_index = state.index;
+        let menu_wave = state.wave;
+        let menu_button = div()
+            .id("track-modal-overflow")
+            .size(px(40.))
+            .rounded_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .bg(color_fg().opacity(0.08))
+            .text_color(color_fg())
+            .hover(|this| this.bg(color_fg().opacity(0.12)).text_color(color_fg()))
+            .child(Icon::new(IconName::Ellipsis).size_5())
+            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                cx.stop_propagation();
+                let position = event.position();
+                this.open_context_menu(
+                    ContextMenuTarget::Track {
+                        track: menu_track.clone(),
+                        tracks: menu_tracks.clone(),
+                        index: menu_index,
+                        wave: menu_wave,
+                    },
+                    point(position.x - px(255.), position.y),
+                    cx,
+                );
+            }));
+
+        let album_cover_uri = state
+            .album
+            .as_ref()
+            .map(|album| album.cover_uri.clone())
+            .filter(|cover_uri| !cover_uri.is_empty())
+            .unwrap_or_else(|| track.cover_uri.clone());
+        let album_cover_url = crate::api::cover_url(&album_cover_uri, "200x200");
+        let album_title = state
+            .album
+            .as_ref()
+            .map(|album| album.title.clone())
+            .filter(|title| !title.is_empty())
+            .unwrap_or_else(|| track.album_title.clone());
+        let album_meta = state.album.as_ref().and_then(|album| {
+            (album.track_count > 0)
+                .then(|| fmt_collection_item_count(&album.content_type, album.track_count as usize))
+        });
+        let album_id = track.album_id.clone();
+        let album_row = if album_id.is_empty() || album_title.is_empty() {
+            None
+        } else {
+            Some(
+                div()
+                    .id("track-modal-album")
+                    .h_flex()
+                    .w_full()
+                    .items_center()
+                    .gap_4()
+                    .cursor_pointer()
+                    .child(cover(album_cover_url, 58.0, false))
+                    .child(
+                        div()
+                            .v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .justify_center()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(20.))
+                                    .line_height(px(22.))
+                                    .font_bold()
+                                    .text_color(color_fg())
+                                    .child(album_title),
+                            )
+                            .when_some(album_meta, |this, meta| {
+                                this.child(
+                                    div()
+                                        .truncate()
+                                        .text_size(px(14.))
+                                        .line_height(px(20.))
+                                        .font_medium()
+                                        .text_color(color_muted())
+                                        .child(meta),
+                                )
+                            }),
+                    )
+                    .child(
+                        Icon::new(IconName::ChevronRight)
+                            .size_5()
+                            .text_color(color_muted()),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.track_modal = None;
+                        this.open_album(album_id.clone(), Some(window), cx);
+                    })),
+            )
+        };
+
+        let mut sections: Vec<AnyElement> = Vec::new();
+        if let Some(album_row) = album_row {
+            sections.push(
+                div()
+                    .v_flex()
+                    .w_full()
+                    .gap_5()
+                    .px_8()
+                    .child(
+                        div()
+                            .text_size(px(24.))
+                            .line_height(px(26.))
+                            .font_bold()
+                            .text_color(color_fg())
+                            .child(album_label),
+                    )
+                    .child(album_row)
+                    .into_any_element(),
+            );
+        }
+        if let Some(lyrics) = state.lyrics.as_ref() {
+            let lines = lyrics
+                .lines()
+                .filter(|line| !line.trim().is_empty())
+                .collect::<Vec<_>>();
+            let expandable = lines.len() > 4;
+            let preview = if state.lyrics_expanded {
+                lines.join("\n")
+            } else {
+                lines.iter().take(4).copied().collect::<Vec<_>>().join("\n")
+            };
+            if !preview.is_empty() {
+                let collapsed_with_fade = expandable && !state.lyrics_expanded;
+                sections.push(
+                    div()
+                        .v_flex()
+                        .w_full()
+                        .gap_2()
+                        .px_8()
+                        .child(
+                            div()
+                                .text_size(px(24.))
+                                .line_height(px(26.))
+                                .font_bold()
+                                .text_color(color_fg())
+                                .child(self.tr("Текст песни", "Lyrics")),
+                        )
+                        .child(
+                            div()
+                                .relative()
+                                .text_size(px(16.))
+                                .line_height(px(24.))
+                                .font_medium()
+                                .text_color(color_muted())
+                                .child(preview)
+                                .when(collapsed_with_fade, |this| {
+                                    this.child(
+                                        div()
+                                            .absolute()
+                                            .bottom_0()
+                                            .left_0()
+                                            .right_0()
+                                            .h(px(24.))
+                                            .bg(linear_gradient(
+                                                180.,
+                                                linear_color_stop(color_panel().opacity(0.0), 0.),
+                                                linear_color_stop(color_panel(), 1.),
+                                            )),
+                                    )
+                                }),
+                        )
+                        .when(collapsed_with_fade, |this| {
+                            this.child(
+                                div()
+                                    .id("track-modal-read-more")
+                                    .mt_2()
+                                    .cursor_pointer()
+                                    .text_size(px(16.))
+                                    .line_height(px(20.))
+                                    .font_medium()
+                                    .text_color(color_muted())
+                                    .hover(|this| this.text_color(color_fg()))
+                                    .child(self.tr("Читать полностью", "Read all"))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        if let Some(state) = &mut this.track_modal {
+                                            state.lyrics_expanded = true;
+                                        }
+                                        cx.notify();
+                                    })),
+                            )
+                        })
+                        .into_any_element(),
+                );
+            }
+        }
+        if !state.similar_tracks.is_empty() {
+            let similar = state.similar_tracks.clone();
+            let similar_queue = Arc::new(similar.clone());
+            let mut rows: Vec<AnyElement> = Vec::new();
+            for pair_start in (0..similar.len().min(8)).step_by(2) {
+                let mut pair = div().h_flex().w_full().gap_4();
+                for column in 0..2 {
+                    let index = pair_start + column;
+                    if let Some(similar_track) = similar.get(index) {
+                        pair = pair.child(div().flex_1().min_w_0().child(self.track_row(
+                            similar_track.clone(),
+                            index,
+                            TrackRowQueue::Snapshot(similar_queue.clone()),
+                            false,
+                            None,
+                            false,
+                            false,
+                            false,
+                            "modal-similar",
+                            cx,
+                        )));
+                    }
+                }
+                rows.push(pair.into_any_element());
+            }
+            sections.push(
+                div()
+                    .v_flex()
+                    .w_full()
+                    .gap_4()
+                    .child(
+                        div()
+                            .px_8()
+                            .text_size(px(24.))
+                            .line_height(px(26.))
+                            .font_bold()
+                            .text_color(color_fg())
+                            .child(self.tr("Похожие треки", "Similar tracks")),
+                    )
+                    .child(div().v_flex().w_full().px_4().gap_0().children(rows))
+                    .into_any_element(),
+            );
+        }
+
+        let header = div()
+            .v_flex()
+            .w_full()
+            .px_8()
+            .items_center()
+            .child(
+                div()
+                    .text_size(px(14.))
+                    .line_height(px(20.))
+                    .font_medium()
+                    .text_color(color_muted())
+                    .text_center()
+                    .child(track_label),
+            )
+            .child(
+                div()
+                    .mt_2()
+                    .px_8()
+                    .text_size(px(title_size))
+                    .line_height(px(title_line_height))
+                    .font_bold()
+                    .text_color(color_fg())
+                    .text_center()
+                    .child(track.title.clone()),
+            )
+            .child(
+                div()
+                    .mt_2()
+                    .text_size(px(14.))
+                    .line_height(px(20.))
+                    .font_medium()
+                    .text_color(color_muted())
+                    .text_center()
+                    .child(track.artist_line()),
+            )
+            .child(
+                div()
+                    .h_flex()
+                    .mt_6()
+                    .items_center()
+                    .justify_center()
+                    .gap_4()
+                    .child(listen_button)
+                    .child(like_button)
+                    .child(menu_button),
+            );
+
+        Some(
+            div().id("track-modal-backdrop").absolute().inset_0().child(
+                div().h_flex().size_full().justify_end().p_4().child(
+                    div()
+                        .id("track-modal-panel")
+                        .w(px(430.))
+                        .max_w(px(430.))
+                        .h_full()
+                        .rounded(px(16.))
+                        .border_1()
+                        .border_color(color_border())
+                        .bg(color_panel())
+                        .shadow_lg()
+                        .overflow_hidden()
+                        .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
+                        .child(
+                            div().relative().size_full().child(close_button).child(
+                                div()
+                                    .id("track-modal-scroll")
+                                    .size_full()
+                                    .overflow_y_scrollbar()
+                                    .py_6()
+                                    .child(
+                                        div().v_flex().w_full().child(header).child(
+                                            div()
+                                                .v_flex()
+                                                .w_full()
+                                                .mt(px(38.))
+                                                .gap_8()
+                                                .children(sections),
+                                        ),
+                                    ),
+                            ),
+                        ),
+                ),
+            ),
+        )
+    }
+
     fn close_overlay(&mut self, cx: &mut Context<Self>) {
         if self.context_menu.is_some() {
             self.context_menu = None;
+            cx.notify();
+            return;
+        }
+        if self.track_modal.is_some() {
+            self.track_modal = None;
             cx.notify();
             return;
         }
@@ -12095,9 +12638,7 @@ impl YandexFast {
         } else {
             item.py_2()
         };
-        item.bg(if current {
-            color_fg().opacity(0.08)
-        } else if multi_selected {
+        item.bg(if multi_selected {
             color_fg().opacity(0.12)
         } else if keyboard_selected {
             color_fg().opacity(0.08)
@@ -12210,11 +12751,26 @@ impl YandexFast {
                                         )
                                         .child(
                                             div()
+                                                .id(format!(
+                                                    "track-position-play-{}-{}",
+                                                    track.id, index
+                                                ))
                                                 .absolute()
                                                 .inset_0()
+                                                .cursor_pointer()
                                                 .flex()
                                                 .items_center()
                                                 .justify_center()
+                                                .on_click(cx.listener({
+                                                    let track = track.clone();
+                                                    let tracks = tracks.clone();
+                                                    move |this, _, _, cx| {
+                                                        cx.stop_propagation();
+                                                        this.toggle_or_play_track_row(
+                                                            &track, &tracks, index, wave, cx,
+                                                        );
+                                                    }
+                                                }))
                                                 .when(!current, |this| {
                                                     this.invisible()
                                                         .group_hover("track-row", |style| {
@@ -12252,13 +12808,28 @@ impl YandexFast {
                                         )
                                         .child(
                                             div()
+                                                .id(format!(
+                                                    "track-cover-play-{}-{}",
+                                                    track.id, index
+                                                ))
                                                 .absolute()
                                                 .inset_0()
                                                 .rounded(px(4.))
                                                 .bg(color_black().opacity(0.48))
+                                                .cursor_pointer()
                                                 .flex()
                                                 .items_center()
                                                 .justify_center()
+                                                .on_click(cx.listener({
+                                                    let track = track.clone();
+                                                    let tracks = tracks.clone();
+                                                    move |this, _, _, cx| {
+                                                        cx.stop_propagation();
+                                                        this.toggle_or_play_track_row(
+                                                            &track, &tracks, index, wave, cx,
+                                                        );
+                                                    }
+                                                }))
                                                 .when(!current, |this| {
                                                     this.invisible()
                                                         .group_hover("track-row", |style| {
@@ -12393,6 +12964,7 @@ impl YandexFast {
                                 }),
                         )
                         .on_click(cx.listener({
+                            let track = track.clone();
                             let tracks = tracks.clone();
                             move |this, event: &ClickEvent, _, cx| {
                                 let modifiers = event.modifiers();
@@ -12439,15 +13011,25 @@ impl YandexFast {
                                     cx.notify();
                                     return;
                                 }
-                                let queue = match &tracks {
-                                    TrackRowQueue::Snapshot(tracks) => tracks.as_ref().clone(),
-                                    TrackRowQueue::LikedLibrary => this
-                                        .library
-                                        .as_ref()
-                                        .map(|library| library.liked_tracks.clone())
-                                        .unwrap_or_default(),
-                                };
-                                this.play_tracks_with_mode(queue, index, wave, cx);
+                                if event.click_count() >= 2 {
+                                    let queue = match &tracks {
+                                        TrackRowQueue::Snapshot(tracks) => tracks.as_ref().clone(),
+                                        TrackRowQueue::LikedLibrary => this
+                                            .library
+                                            .as_ref()
+                                            .map(|library| library.liked_tracks.clone())
+                                            .unwrap_or_default(),
+                                    };
+                                    this.play_tracks_with_mode(queue, index, wave, cx);
+                                } else {
+                                    this.open_track_modal(
+                                        track.clone(),
+                                        tracks.clone(),
+                                        index,
+                                        wave,
+                                        cx,
+                                    );
+                                }
                             }
                         })),
                 )
@@ -20607,6 +21189,7 @@ impl Render for YandexFast {
             root_viewport_height,
             !wave_immersive,
         );
+        let track_modal = self.render_track_modal(cx);
         div()
             .v_flex()
             .id("yandexfast-root")
@@ -20855,6 +21438,7 @@ impl Render for YandexFast {
                                             }),
                                     ),
                             )
+                            .when_some(track_modal, |this, modal| this.child(modal))
                             .when_some(error_banner, |this, error| {
                                 this.child(
                                     div()
