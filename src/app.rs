@@ -10214,8 +10214,8 @@ impl YandexFast {
         // plus 8px vertical padding. Overflow is handled by the scrollable menu,
         // not by compacting rows.
         let row_height = 36.0;
-        let menu_height = row_count * row_height + 16.0;
-        let right_margin = if sound_settings_menu { 32.0 } else { 8.0 };
+        let sound_menu_height: f32 = if self.eq_enabled { 622.0 } else { 374.0 };
+        let right_margin = if sound_settings_menu { 48.0 } else { 8.0 };
         let x = menu
             .x
             .clamp(8.0, (viewport_width - menu_width - right_margin).max(8.0));
@@ -10225,17 +10225,26 @@ impl YandexFast {
         // внешний отступ.
         let bottom_reserve = if reserve_player_space {
             if sound_settings_menu {
-                144.0
+                120.0
             } else {
                 132.0
             }
         } else {
             24.0
         };
-        let y = menu.y.clamp(
-            8.0,
-            (viewport_height - menu_height - bottom_reserve).max(8.0),
-        );
+        let menu_height = if sound_settings_menu {
+            sound_menu_height.min((viewport_height - bottom_reserve - 48.0).max(240.0))
+        } else {
+            row_count * row_height + 16.0
+        };
+        let y = if sound_settings_menu {
+            (viewport_height - menu_height - bottom_reserve).max(8.0)
+        } else {
+            menu.y.clamp(
+                8.0,
+                (viewport_height - menu_height - bottom_reserve).max(8.0),
+            )
+        };
         let mut rows: Vec<AnyElement> = Vec::new();
         macro_rules! menu_row {
             ($id:expr, $label:expr, $handler:expr) => {{
@@ -10623,8 +10632,8 @@ impl YandexFast {
                         .w_full()
                         .items_center()
                         .justify_between()
-                        .px_8()
-                        .pt_8()
+                        .px_5()
+                        .pt_5()
                         .pb_4()
                         .child(
                             div()
@@ -10647,7 +10656,7 @@ impl YandexFast {
                                 .hover(|this| {
                                     this.bg(color_fg().opacity(0.075)).text_color(color_fg())
                                 })
-                                .child("×")
+                                .child(Icon::new(IconName::Close).size_5())
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.close_context_menu_deferred(cx)
                                 })),
@@ -10691,9 +10700,8 @@ impl YandexFast {
                         .gap_1()
                         .px_6()
                         .py_3()
-                        .rounded_lg()
                         .cursor_pointer()
-                        .hover(|this| this.bg(color_fg().opacity(0.075)))
+                        .hover(|this| this.bg(color_fg().opacity(0.08)))
                         .child(
                             div()
                                 .h_flex()
@@ -10709,13 +10717,7 @@ impl YandexFast {
                                         .child(self.tr(russian, english)),
                                 )
                                 .when(selected, |this| {
-                                    this.child(
-                                        div()
-                                            .text_sm()
-                                            .font_bold()
-                                            .text_color(color_fg())
-                                            .child("✓"),
-                                    )
+                                    this.child(Icon::new(IconName::Check).size_5().text_color(color_fg()))
                                 }),
                         )
                         .child(
@@ -10723,7 +10725,7 @@ impl YandexFast {
                                 .w_full()
                                 .whitespace_normal()
                                 .text_xs()
-                                .line_height(px(16.))
+                                .line_height(px(18.))
                                 .text_color(color_muted())
                                 .child(self.tr(description_russian, description_english)),
                         )
@@ -10741,8 +10743,8 @@ impl YandexFast {
                         .h_flex()
                         .w_full()
                         .px_6()
-                        .pt_8()
-                        .pb_2()
+                        .pt_6()
+                        .when(!eq_enabled, |this| this.pb_8())
                         .items_center()
                         .justify_between()
                         .child(
@@ -10752,36 +10754,11 @@ impl YandexFast {
                                 .text_color(color_fg())
                                 .child(self.tr("Эквалайзер", "Equalizer")),
                         )
-                        .child(
-                            div()
-                                .id("sound-eq-toggle")
-                                .relative()
-                                .w(px(34.))
-                                .h(px(20.))
-                                .rounded_full()
-                                .cursor_pointer()
-                                .bg(if eq_enabled {
-                                    color_yellow()
-                                } else {
-                                    color_fg().opacity(0.16)
-                                })
-                                .child(
-                                    div()
-                                        .absolute()
-                                        .top(px(2.))
-                                        .left(px(if eq_enabled { 16. } else { 2. }))
-                                        .size(px(16.))
-                                        .rounded_full()
-                                        .bg(if eq_enabled {
-                                            color_panel()
-                                        } else {
-                                            color_fg()
-                                        }),
-                                )
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.set_eq_enabled(!this.eq_enabled, cx);
-                                })),
-                        )
+                        .child(canonical_switch("sound-eq-toggle", eq_enabled).on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                this.set_eq_enabled(!this.eq_enabled, cx);
+                            }),
+                        ))
                         .into_any_element(),
                 );
                 let frequency_sliders = self
@@ -10795,10 +10772,10 @@ impl YandexFast {
                             .v_flex()
                             .w(px(24.))
                             .items_center()
-                            .gap_1()
                             .child(
                                 div()
                                     .h(px(144.))
+                                    .pb_2()
                                     .w_full()
                                     .flex()
                                     .items_center()
@@ -10819,7 +10796,6 @@ impl YandexFast {
                     .v_flex()
                     .w(px(58.))
                     .items_center()
-                    .gap_1()
                     .child(
                         div()
                             .h_flex()
@@ -10829,6 +10805,7 @@ impl YandexFast {
                             .child(
                                 div()
                                     .h(px(144.))
+                                    .pb_2()
                                     .w(px(28.))
                                     .flex()
                                     .items_center()
@@ -10860,73 +10837,81 @@ impl YandexFast {
                             .text_color(color_muted())
                             .child(self.tr("уровень", "level")),
                     );
-                rows.push(
-                    div()
-                        .px_6()
-                        .py_2()
-                        .opacity(if eq_enabled { 1.0 } else { 0.48 })
-                        .child(
-                            div()
-                                .h_flex()
-                                .w_full()
-                                .gap_2()
-                                .items_end()
-                                .child(preamp_column)
-                                .child(
-                                    div()
-                                        .h_flex()
-                                        .flex_1()
-                                        .justify_between()
-                                        .items_end()
-                                        .children(frequency_sliders),
-                                ),
-                        )
-                        .into_any_element(),
-                );
-                rows.push(
-                    div()
-                        .px_6()
-                        .pb_6()
-                        .opacity(if eq_enabled { 1.0 } else { 0.48 })
-                        .child(
-                            div()
-                                .id("sound-eq-preset-select")
-                                .h_flex()
-                                .w_full()
-                                .h_10()
-                                .items_center()
-                                .justify_between()
-                                .gap_2()
-                                .px_3()
-                                .rounded_lg()
-                                .border_1()
-                                .border_color(color_border())
-                                .bg(color_panel2().opacity(0.72))
-                                .cursor_pointer()
-                                .hover(|this| this.bg(color_fg().opacity(0.075)))
-                                .child(
-                                    div()
-                                        .text_sm()
-                                        .font_medium()
-                                        .text_color(color_fg())
-                                        .child(self.eq_preset_label(self.eq_preset)),
-                                )
-                                .child(div().text_sm().text_color(color_muted()).child(
-                                    if self.eq_preset_menu_open {
-                                        "⌃"
-                                    } else {
-                                        "⌄"
-                                    },
-                                ))
-                                .when(eq_enabled, |this| {
-                                    this.on_click(cx.listener(|this, _, _, cx| {
-                                        this.eq_preset_menu_open = !this.eq_preset_menu_open;
-                                        cx.notify();
-                                    }))
-                                }),
-                        )
-                        .into_any_element(),
-                );
+                if eq_enabled {
+                    rows.push(
+                        div()
+                            .px_6()
+                            .pt_4()
+                            .child(
+                                div()
+                                    .h_flex()
+                                    .w_full()
+                                    .gap_2()
+                                    .items_end()
+                                    .child(preamp_column)
+                                    .child(
+                                        div()
+                                            .h_flex()
+                                            .flex_1()
+                                            .justify_between()
+                                            .items_end()
+                                            .children(frequency_sliders),
+                                    ),
+                            )
+                            .into_any_element(),
+                    );
+                    rows.push(
+                        div()
+                            .px_6()
+                            .pt_4()
+                            .pb_8()
+                            .child(
+                                div()
+                                    .id("sound-eq-preset-select")
+                                    .h_flex()
+                                    .w_full()
+                                    .h(px(46.))
+                                    .items_center()
+                                    .justify_between()
+                                    .gap_2()
+                                    .pl_4()
+                                    .pr_3()
+                                    .rounded(px(32.))
+                                    .border_1()
+                                    .border_color(canonical_outline_stroke(false, false))
+                                    .cursor_pointer()
+                                    .hover(|this| {
+                                        this.border_color(canonical_outline_stroke(true, false))
+                                    })
+                                    .child(
+                                        div()
+                                            .text_size(px(13.))
+                                            .line_height(px(18.))
+                                            .font_medium()
+                                            .text_color(color_fg())
+                                            .child(self.eq_preset_label(self.eq_preset)),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(13.))
+                                            .line_height(px(18.))
+                                            .text_color(color_fg())
+                                            .child(if self.eq_preset_menu_open {
+                                                "⌃"
+                                            } else {
+                                                "⌄"
+                                            }),
+                                    )
+                                    .when(eq_enabled, |this| {
+                                        this.on_click(cx.listener(|this, _, _, cx| {
+                                            this.eq_preset_menu_open = !this.eq_preset_menu_open;
+                                            cx.notify();
+                                        }))
+                                    }),
+                            )
+                            .into_any_element(),
+                    );
+                }
             }
             ContextMenuTarget::Account => {
                 menu_row!(
@@ -10972,14 +10957,18 @@ impl YandexFast {
                         .h_flex()
                         .w_full()
                         .items_center()
-                        .px_3()
-                        .py_2()
+                        .justify_between()
+                        .px_4()
+                        .py_4()
                         .cursor_pointer()
-                        .text_sm()
-                        .text_color(if selected { color_fg() } else { color_muted() })
-                        .when(selected, |this| this.bg(color_fg().opacity(0.075)))
-                        .hover(|this| this.bg(color_fg().opacity(0.075)).text_color(color_fg()))
+                        .text_size(px(13.))
+                        .line_height(px(18.))
+                        .text_color(color_fg())
+                        .hover(|this| this.bg(color_fg().opacity(0.08)))
                         .child(self.eq_preset_label(preset))
+                        .when(selected, |this| {
+                            this.child(Icon::new(IconName::Check).size_5().text_color(color_fg()))
+                        })
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.set_eq_preset(preset, window, cx);
                         }))
@@ -10989,20 +10978,22 @@ impl YandexFast {
             Some(
                 deferred(
                     anchored()
-                        .position(point(px(x + 24.), px(y + menu_height - 280.)))
+                        .position(point(px(x + 26.), px(y + menu_height - 513.)))
                         .child(
                             div()
                                 .id("sound-eq-preset-dropdown")
-                                .w(px(382.))
-                                .h(px(216.))
+                                .w(px(378.))
+                                .h(px(500.))
                                 .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
                                 .overflow_y_scrollbar()
                                 .v_flex()
-                                .py_1()
-                                .rounded_lg()
-                                .bg(color_panel())
-                                .border_1()
-                                .border_color(color_border())
+                                .rounded(px(12.))
+                                .bg(gpui_kit::Hsla {
+                                    h: 0.0,
+                                    s: 0.0,
+                                    l: if light_theme() { 0.9 } else { 41.0 / 255.0 },
+                                    a: 1.0,
+                                })
                                 .shadow_lg()
                                 .children(items),
                         ),
@@ -11029,7 +11020,6 @@ impl YandexFast {
                         .w(px(menu_width))
                         .v_flex()
                         .when(!sound_settings_menu, |this| this.p_2())
-                        .when(sound_settings_menu, |this| this.pb_2())
                         .rounded(px(16.))
                         .bg(color_panel())
                         .shadow_lg()
@@ -11039,8 +11029,13 @@ impl YandexFast {
                                 div()
                                     .id("context-menu-rows")
                                     .v_flex()
-                                    .max_h(px((viewport_height - 34.0).max(160.0)))
+                                    .max_h(px(if sound_settings_menu {
+                                        menu_height
+                                    } else {
+                                        (viewport_height - 34.0).max(160.0)
+                                    }))
                                     .overflow_y_scrollbar()
+                                    .when(sound_settings_menu, |this| this.pt_4())
                                     .children(rows),
                             ),
                         ),
