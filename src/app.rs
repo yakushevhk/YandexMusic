@@ -23397,7 +23397,7 @@ impl YandexFast {
                                     div()
                                         .absolute()
                                         .inset_0()
-                                        .rounded_lg()
+                                        .rounded(px(6.))
                                         .bg(gpui_kit::Hsla {
                                             h: 0.0,
                                             s: 0.0,
@@ -23428,7 +23428,17 @@ impl YandexFast {
                                                     l: 1.0,
                                                     a: 1.0,
                                                 })
-                                                .child(Icon::new(IconName::Maximize).size_5()),
+                                                .child(
+                                                    svg()
+                                                        .data(
+                                                            include_bytes!(
+                                                                "../assets/player/fullscreen.svg"
+                                                            )
+                                                            .as_slice(),
+                                                        )
+                                                        .size(px(24.))
+                                                        .text_color(color_fg()),
+                                                ),
                                         ),
                                 ),
                         )
