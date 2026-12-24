@@ -14901,7 +14901,7 @@ impl YandexFast {
                                         } else {
                                             24.0
                                         }))
-                                        .text_color(ON_VIVID),
+                                        .text_color(ON_VIVID.opacity(0.72)),
                                     )
                                     .child(
                                         div()
@@ -14912,7 +14912,7 @@ impl YandexFast {
                                             }))
                                             .line_height(px(48.))
                                             .font_black()
-                                            .text_color(ON_VIVID)
+                                            .text_color(ON_VIVID.opacity(0.82))
                                             .child(self.tr("Моя волна", "My Vibe")),
                                     )
                                     .on_click(cx.listener(|this, _, _, cx| this.start_wave(cx))),
@@ -14932,15 +14932,15 @@ impl YandexFast {
                                     .h_flex()
                                     .items_center()
                                     .gap_2()
-                                    .px_4()
-                                    .py_2()
+                                    .px_6()
+                                    .py(px(14.))
                                     .rounded_full()
-                                    .bg(color_fg().opacity(0.13))
+                                    .bg(color_fg().opacity(0.08))
                                     .cursor_pointer()
-                                    .hover(|this| this.bg(color_fg().opacity(0.2)))
+                                    .hover(|this| this.bg(color_fg().opacity(0.12)))
                                     .child(
-                                        Icon::new(IconName::Settings)
-                                            .small()
+                                        Icon::new(IconName::ListFilter)
+                                            .size_4()
                                             .text_color(ON_VIVID.opacity(0.86)),
                                     )
                                     .child(
