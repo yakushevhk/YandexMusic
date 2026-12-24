@@ -3925,7 +3925,7 @@ fn wave_particles(
     };
     let saturation_boost = if active { energy * 0.08 } else { 0.0 };
     let yellow = gpui_kit::Hsla {
-        h: 0.035,
+        h: 0.13,
         s: 1.0,
         l: 0.56,
         a: 1.0,
@@ -4002,9 +4002,13 @@ fn wave_particles(
     let vapor_pose = |scale: f32, alpha: f32| pose(scale * display_scale, alpha);
 
     let haze_pose = vapor_pose(dynamics.haze_scale * 1.03, dynamics.haze_alpha);
+    let core_outer_pose = vapor_pose(
+        dynamics.base_scale * 1.02,
+        (dynamics.base_alpha * 2.0 + 0.14).clamp(0.16, 0.76),
+    );
     let core_pose = vapor_pose(
-        dynamics.base_scale * 0.96,
-        (dynamics.base_alpha * 1.28 + 0.08).clamp(0.12, 0.72),
+        dynamics.base_scale * 0.78,
+        (dynamics.base_alpha * 2.4 + 0.18).clamp(0.18, 0.82),
     );
     let base_pose = vapor_pose(dynamics.base_scale, dynamics.base_alpha);
     let wisps_pose = vapor_pose(dynamics.wisps_scale, dynamics.wisps_alpha);
@@ -4038,9 +4042,23 @@ fn wave_particles(
     ));
     root = root.child(wave_aura_element(
         WaveAuraLayer::Core,
-        secondary,
-        center_x + width * 0.01,
-        center_y,
+        primary,
+        center_x + width * 0.018,
+        center_y + height * 0.025,
+        raster_size,
+        core_outer_pose,
+        timed(wave_aura_spin(
+            period(43_000),
+            false,
+            core_outer_pose,
+            sprite_fps,
+        )),
+    ));
+    root = root.child(wave_aura_element(
+        WaveAuraLayer::Core,
+        accent,
+        center_x - width * 0.012,
+        center_y - height * 0.018,
         raster_size,
         core_pose,
         timed(wave_aura_spin(period(38_000), true, core_pose, sprite_fps)),
@@ -14594,7 +14612,7 @@ impl YandexFast {
             (self.viewport_width - self.sidebar_width_for_viewport(self.viewport_width) - 24.0)
                 .max(260.0);
         let hero_palette = Some(self.cover_palette.unwrap_or(gpui_kit::Hsla {
-            h: 0.035,
+            h: 0.13,
             s: 0.95,
             l: 0.55,
             a: 1.0,
