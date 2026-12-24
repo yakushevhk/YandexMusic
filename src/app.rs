@@ -2642,6 +2642,54 @@ fn canonical_outline_icon(disabled: bool) -> gpui_kit::Hsla {
     }
 }
 
+fn canonical_player_icon_button(
+    id: impl Into<ElementId>,
+    icon: IconName,
+    icon_size: f32,
+    hitbox: f32,
+    active: bool,
+    accessibility_label: impl Into<SharedString>,
+) -> gpui_kit::base::Button {
+    gpui_kit::base::Button::new(id)
+        .accessibility_label(accessibility_label)
+        .size(px(hitbox))
+        .rounded_full()
+        .cursor_pointer()
+        .text_color(if active { color_fg() } else { color_muted() })
+        .hover(|style| style.text_color(color_fg()))
+        .child(Icon::new(icon).with_size(px(icon_size)))
+}
+
+fn canonical_player_play_button(
+    playing: bool,
+    loading: bool,
+    disabled: bool,
+    accessibility_label: impl Into<SharedString>,
+) -> gpui_kit::base::Button {
+    gpui_kit::base::Button::new("play")
+        .accessibility_label(accessibility_label)
+        .disabled(disabled)
+        .size(px(40.))
+        .rounded_full()
+        .cursor_pointer()
+        .bg(color_yellow())
+        .text_color(ON_YELLOW)
+        .child(if loading {
+            gpui_kit::component::spinner::Spinner::new()
+                .with_size(px(20.))
+                .color(ON_YELLOW)
+                .into_any_element()
+        } else {
+            Icon::new(if playing {
+                IconName::Pause
+            } else {
+                IconName::Play
+            })
+            .with_size(px(20.))
+            .into_any_element()
+        })
+}
+
 fn carousel_arrow_button(
     scroll: ScrollHandle,
     key: String,
@@ -21129,195 +21177,154 @@ impl YandexFast {
             )
             .child(
                 div()
-                    .v_flex()
+                    .h_flex()
                     .flex_1()
-                    .gap_1()
                     .items_center()
+                    .justify_center()
                     .opacity(if self.current_track.is_none() {
                         0.46
                     } else {
                         1.0
                     })
-                    .child(
+                    .child({
+                        let controls_gap = if viewport_width <= 1280.0 { 16.0 } else { 32.0 };
                         div()
                             .h_flex()
                             .items_center()
-                            .gap_1()
-                            .relative()
+                            .gap(px(controls_gap))
                             .child(
-                                div()
-                                    .absolute()
-                                    .left(px(if viewport_width <= 1280.0 {
-                                        -96.0
-                                    } else {
-                                        -128.0
-                                    }))
-                                    .child(
-                                        Button::new("player-like")
-                                            .ghost()
-                                            .small()
-                                            .accessibility_label(
-                                                self.tr(
-                                                    "Лайк текущего трека",
-                                                    "Like current track",
-                                                ),
-                                            )
-                                            .icon(Icon::new(IconName::Heart).text_color(if liked {
-                                                color_fg()
-                                            } else {
-                                                color_muted()
-                                            }))
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.toggle_like_current(cx)
-                                            })),
-                                    ),
+                                canonical_player_icon_button(
+                                    "player-like",
+                                    IconName::Heart,
+                                    24.,
+                                    44.,
+                                    liked,
+                                    self.tr("Лайк текущего трека", "Like current track"),
+                                )
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.toggle_like_current(cx)),
+                                ),
                             )
                             .child(
                                 div()
-                                    .absolute()
-                                    .left(px(if viewport_width <= 1280.0 {
-                                        -48.0
-                                    } else {
-                                        -64.0
-                                    }))
+                                    .h_flex()
+                                    .items_center()
+                                    .gap(px(controls_gap))
                                     .child(
-                                        Button::new("player-shuffle")
-                                            .ghost()
-                                            .small()
-                                            .icon(Icon::new(IconName::Shuffle).text_color(
-                                                if self.shuffle {
-                                                    color_fg()
-                                                } else {
-                                                    color_muted()
-                                                },
-                                            ))
-                                            .accessibility_label(self.tr("Перемешать", "Shuffle"))
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.toggle_shuffle(cx)
-                                            })),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .relative()
-                                    .child(
-                                        Button::new("prev")
-                                            .ghost()
-                                            .icon(IconName::SkipBack)
-                                            .accessibility_label(
-                                                self.tr("Предыдущий трек", "Previous track"),
-                                            )
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.previous_track(cx)
-                                            })),
-                                    )
-                                    .when(self.playback_hints_visible(), |this| {
-                                        this.child(overlay_shortcut_badge("←"))
-                                    }),
-                            )
-                            .child(
-                                div()
-                                    .relative()
-                                    .child(
-                                        div().rounded_full().bg(color_yellow()).child(
-                                            Button::new("play")
-                                                .ghost()
-                                                .with_size(px(40.))
-                                                .text_color(ON_YELLOW)
-                                                .accessibility_label(self.tr(
-                                                    "Пауза или воспроизведение",
-                                                    "Pause or play",
-                                                ))
-                                                .icon(
-                                                    if self.paused
-                                                        || self.player_empty
-                                                        || self.current_track.is_none()
-                                                    {
-                                                        IconName::Play
-                                                    } else {
-                                                        IconName::Pause
-                                                    },
-                                                )
-                                                .loading(self.audio_loading)
-                                                .disabled(self.current_track.is_none())
-                                                .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.toggle_play(cx)
-                                                })),
+                                        canonical_player_icon_button(
+                                            "player-shuffle",
+                                            IconName::Shuffle,
+                                            24.,
+                                            32.,
+                                            self.shuffle,
+                                            self.tr("Перемешать", "Shuffle"),
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| this.toggle_shuffle(cx)),
                                         ),
                                     )
-                                    .when(self.playback_hints_visible(), |this| {
-                                        this.child(overlay_shortcut_badge("Space"))
-                                    }),
-                            )
-                            .child(
-                                div()
-                                    .relative()
                                     .child(
-                                        Button::new("next")
-                                            .ghost()
-                                            .icon(IconName::SkipForward)
-                                            .accessibility_label(
-                                                self.tr("Следующий трек", "Next track"),
+                                        div()
+                                            .h_flex()
+                                            .items_center()
+                                            .gap_1()
+                                            .child(
+                                                div()
+                                                    .relative()
+                                                    .child(
+                                                        canonical_player_icon_button(
+                                                            "prev",
+                                                            IconName::SkipBack,
+                                                            20.,
+                                                            44.,
+                                                            true,
+                                                            self.tr(
+                                                                "Предыдущий трек",
+                                                                "Previous track",
+                                                            ),
+                                                        )
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.previous_track(cx)
+                                                        })),
+                                                    )
+                                                    .when(self.playback_hints_visible(), |this| {
+                                                        this.child(overlay_shortcut_badge("←"))
+                                                    }),
                                             )
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.next_track(true, cx)
-                                            })),
-                                    )
-                                    .when(self.playback_hints_visible(), |this| {
-                                        this.child(overlay_shortcut_badge("→"))
-                                    }),
-                            )
-                            .child(
-                                div()
-                                    .absolute()
-                                    .right(px(if viewport_width <= 1280.0 {
-                                        -48.0
-                                    } else {
-                                        -64.0
-                                    }))
-                                    .child(
-                                        Button::new("player-repeat")
-                                            .ghost()
-                                            .small()
-                                            .icon(Icon::new(IconName::Repeat).text_color(
-                                                if self.repeat != RepeatMode::Off {
-                                                    color_fg()
-                                                } else {
-                                                    color_muted()
-                                                },
-                                            ))
-                                            .accessibility_label(self.tr("Повтор", "Repeat"))
-                                            .on_click(
-                                                cx.listener(|this, _, _, cx| this.cycle_repeat(cx)),
+                                            .child(
+                                                div()
+                                                    .relative()
+                                                    .child(
+                                                        canonical_player_play_button(
+                                                            !self.paused
+                                                                && !self.player_empty
+                                                                && self.current_track.is_some(),
+                                                            self.audio_loading,
+                                                            self.current_track.is_none(),
+                                                            self.tr(
+                                                                "Пауза или воспроизведение",
+                                                                "Pause or play",
+                                                            ),
+                                                        )
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.toggle_play(cx)
+                                                        })),
+                                                    )
+                                                    .when(self.playback_hints_visible(), |this| {
+                                                        this.child(overlay_shortcut_badge("Space"))
+                                                    }),
+                                            )
+                                            .child(
+                                                div()
+                                                    .relative()
+                                                    .child(
+                                                        canonical_player_icon_button(
+                                                            "next",
+                                                            IconName::SkipForward,
+                                                            20.,
+                                                            44.,
+                                                            true,
+                                                            self.tr("Следующий трек", "Next track"),
+                                                        )
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.next_track(true, cx)
+                                                        })),
+                                                    )
+                                                    .when(self.playback_hints_visible(), |this| {
+                                                        this.child(overlay_shortcut_badge("→"))
+                                                    }),
                                             ),
+                                    )
+                                    .child(
+                                        canonical_player_icon_button(
+                                            "player-repeat",
+                                            IconName::Repeat,
+                                            24.,
+                                            32.,
+                                            self.repeat != RepeatMode::Off,
+                                            self.tr("Повтор", "Repeat"),
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| this.cycle_repeat(cx)),
+                                        ),
                                     ),
                             )
                             .child(
-                                div()
-                                    .absolute()
-                                    .right(px(if viewport_width <= 1280.0 {
-                                        -96.0
+                                canonical_player_icon_button(
+                                    "player-dislike",
+                                    IconName::ThumbsDown,
+                                    24.,
+                                    44.,
+                                    disliked,
+                                    if disliked {
+                                        "Убрать дизлайк"
                                     } else {
-                                        -128.0
-                                    }))
-                                    .child(
-                                        Button::new("player-dislike")
-                                            .ghost()
-                                            .small()
-                                            .accessibility_label(if disliked {
-                                                "Убрать дизлайк"
-                                            } else {
-                                                "Не нравится"
-                                            })
-                                            .icon(Icon::new(IconName::ThumbsDown).text_color(
-                                                if disliked { color_fg() } else { color_muted() },
-                                            ))
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.dislike_current(cx)
-                                            })),
-                                    ),
-                            ),
-                    ),
+                                        "Не нравится"
+                                    },
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| this.dislike_current(cx))),
+                            )
+                    }),
             )
             .child(
                 div()
