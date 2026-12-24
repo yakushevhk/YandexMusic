@@ -935,7 +935,12 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Бас" => "Бас",
         "Вокал" => "Вокал",
         "Верх" => "Жоғары жиілік",
+        "Включить lite-версию" => "Lite-нұсқаны қосу",
+        "Визуальные эффекты и анимации будут загружаться в облегчённом формате" => "Визуалдық әсерлер мен анимациялар жеңілдетілген форматта жүктелетін болады",
+        "Плавные переходы между треками" => "Тректер арасында жатық ауысу",
         "Плавный переход" => "Жұмсақ өту",
+        "Дополнительные настройки" => "Қосымша баптаулар",
+        "Язык, интерфейс, воспроизведение, хранение и диагностика" => "Тіл, интерфейс, ойнату, сақтау және диагностика",
         "Длительность crossfade" => "Crossfade ұзақтығы",
         "Prefetch аудио" => "Аудио prefetch",
         "Выкл" => "Өшірулі",
@@ -1363,7 +1368,12 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Бас" => "Bas",
         "Вокал" => "Vokal",
         "Верх" => "Yuqori chastota",
+        "Включить lite-версию" => "Lite versiyani yoqish",
+        "Визуальные эффекты и анимации будут загружаться в облегчённом формате" => "Vizual effektlar va animatsiyalar yengillashtirilgan formatda yuklanadi",
+        "Плавные переходы между треками" => "Taronalararo ravon o‘tishlar",
         "Плавный переход" => "Yumshoq o‘tish",
+        "Дополнительные настройки" => "Qo‘shimcha sozlamalar",
+        "Язык, интерфейс, воспроизведение, хранение и диагностика" => "Til, interfeys, ijro, xotira va diagnostika",
         "Длительность crossfade" => "Crossfade davomiyligi",
         "Prefetch аудио" => "Audio prefetch",
         "Выкл" => "O‘chiq",
@@ -2086,6 +2096,7 @@ pub struct YandexFast {
     eq_custom_preamp: f32,
     eq_enabled: bool,
     eq_preset_menu_open: bool,
+    settings_advanced_open: bool,
     crossfade_enabled: bool,
     crossfade_seconds: f32,
     prefetch_mode: PrefetchMode,
@@ -5227,6 +5238,7 @@ impl YandexFast {
             eq_custom_preamp: initial_custom_eq_preamp,
             eq_enabled: settings.eq_enabled,
             eq_preset_menu_open: false,
+            settings_advanced_open: false,
             crossfade_enabled: settings.crossfade_enabled,
             crossfade_seconds: settings.crossfade_seconds.clamp(0.4, 6.0),
             prefetch_mode: settings.prefetch_mode,
@@ -20483,7 +20495,10 @@ impl YandexFast {
                         .overflow_y_scroll()
                         .child(
                             div()
+                                .v_flex()
                                 .w_full()
+                                .h_full()
+                                .justify_between()
                                 .when(self.viewport_width < 768.0, |this| this.px_4())
                                 .when(self.viewport_width >= 768.0, |this| this.px_6())
                                 .pt_4()
@@ -20495,6 +20510,108 @@ impl YandexFast {
     }
 
     fn render_settings_body(&mut self, cx: &mut Context<Self>) -> Div {
+        let viewport_width = self.viewport_width;
+        let viewport_height = self.viewport_height;
+        macro_rules! settings_row {
+            ($id:expr, $title:expr, $description:expr, $handler:expr) => {
+                div()
+                    .id($id)
+                    .h_flex()
+                    .w_full()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .py_1()
+                    .cursor_pointer()
+                    .child(
+                        div()
+                            .v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .gap_1()
+                            .child(settings_item_title($title))
+                            .when_some($description, |this, description| {
+                                this.child(settings_item_description(description))
+                            }),
+                    )
+                    .child(
+                        Icon::new(IconName::ChevronRight)
+                            .size_5()
+                            .text_color(color_muted()),
+                    )
+                    .on_click($handler)
+            };
+        }
+        let equalizer_row = settings_row!(
+            "settings-equalizer-row",
+            SharedString::from(self.tr("Эквалайзер", "Equalizer")),
+            Some(SharedString::from(self.eq_preset_label(self.eq_preset))),
+            cx.listener(move |this, _, _, cx| {
+                this.open_context_menu(
+                    ContextMenuTarget::PlayerSoundSettings,
+                    point(px(viewport_width - 462.0), px(viewport_height - 320.0)),
+                    cx,
+                );
+            })
+        );
+        let advanced_row = settings_row!(
+            "settings-advanced-row",
+            SharedString::from(self.tr("Дополнительные настройки", "Advanced settings")),
+            Some(SharedString::from(self.tr(
+                "Язык, интерфейс, воспроизведение, хранение и диагностика",
+                "Language, interface, playback, storage and diagnostics",
+            ))),
+            cx.listener(|this, _, _, cx| {
+                this.settings_advanced_open = !this.settings_advanced_open;
+                cx.notify();
+            })
+        );
+        div()
+            .v_flex()
+            .w_full()
+            .max_w(px(482.))
+            .pb_8()
+            .gap_8()
+            .child(settings_toggle_row(
+                self.tr("Включить lite-версию", "Turn on the lite version"),
+                Some(
+                    self.tr(
+                        "Визуальные эффекты и анимации будут загружаться в облегчённом формате",
+                        "Visual effects and animations will load in a lighter format",
+                    )
+                    .into(),
+                ),
+                canonical_switch(
+                    "settings-lite-version-toggle",
+                    self.animation_quality == AnimationQuality::Eco,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    let quality = if this.animation_quality == AnimationQuality::Eco {
+                        AnimationQuality::Auto
+                    } else {
+                        AnimationQuality::Eco
+                    };
+                    this.set_animation_quality(quality, cx);
+                })),
+            ))
+            .child(equalizer_row)
+            .child(settings_toggle_row(
+                self.tr("Плавные переходы между треками", "Crossfade between tracks"),
+                None,
+                canonical_switch("settings-crossfade-toggle", self.crossfade_enabled).on_click(
+                    cx.listener(|this, _, _, cx| {
+                        let enabled = !this.crossfade_enabled;
+                        this.set_crossfade_enabled(enabled, cx)
+                    }),
+                ),
+            ))
+            .child(advanced_row)
+            .when(self.settings_advanced_open, |this| {
+                this.child(self.render_settings_advanced_body(cx))
+            })
+    }
+
+    fn render_settings_advanced_body(&mut self, cx: &mut Context<Self>) -> Div {
         let effective_animation = match self.effective_animation_quality() {
             AnimationQuality::Full => "полные",
             AnimationQuality::Balanced => "сбалансированные",
