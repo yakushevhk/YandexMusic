@@ -802,6 +802,11 @@ impl InterfaceLanguage {
 fn kazakh_text(russian: &str) -> Option<&'static str> {
     Some(match russian {
         "Перейти: Для вас" => "Өту: Сіз үшін",
+        "Актуальное" => "Өзекті",
+        "Аудиокнига" => "Аудиокітап",
+        "Подкаст" => "Подкаст",
+        "Сингл" => "Сингл",
+        "Сборник" => "Жинақ",
         "Перейти: Моя волна" => "Өту: Менің толқыным",
         "Перейти: Моя коллекция" => "Өту: Менің коллекциям",
         "Перейти: Чарт" => "Өту: Чарт",
@@ -1257,6 +1262,11 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
 fn uzbek_text(russian: &str) -> Option<&'static str> {
     Some(match russian {
         "Перейти: Для вас" => "O‘tish: Siz uchun",
+        "Актуальное" => "Dolzarb",
+        "Аудиокнига" => "Audiokitob",
+        "Подкаст" => "Podkast",
+        "Сингл" => "Singl",
+        "Сборник" => "To‘plam",
         "Перейти: Моя волна" => "O‘tish: Mening to‘lqinim",
         "Перейти: Моя коллекция" => "O‘tish: Kolleksiyam",
         "Перейти: Чарт" => "O‘tish: Chart",
@@ -2084,6 +2094,10 @@ pub struct YandexFast {
     loved_releases: Vec<Album>,
     loved_releases_loading: bool,
     library: Option<Arc<LibraryData>>,
+    nonmusic: Option<Arc<NonMusicLanding>>,
+    nonmusic_loading: bool,
+    nonmusic_failed: bool,
+    nonmusic_tab: usize,
     search_results: Option<SearchResults>,
     search_filter: SearchFilter,
     detail: Option<DetailData>,
@@ -2472,8 +2486,19 @@ fn album_content_label(content_type: &str) -> &'static str {
     }
 }
 
-fn album_type_artist_subtitle(album: &crate::api::Album) -> String {
-    let kind = album_content_label(&album.content_type);
+fn localized_album_content_label(content_type: &str, language: InterfaceLanguage) -> &'static str {
+    let (russian, english) = match content_type {
+        "audiobook" => ("Аудиокнига", "Audiobook"),
+        "podcast" => ("Подкаст", "Podcast"),
+        "single" => ("Сингл", "Single"),
+        "compilation" => ("Сборник", "Compilation"),
+        _ => ("Альбом", "Album"),
+    };
+    localized_interface_text(language, russian, english)
+}
+
+fn album_type_artist_subtitle(album: &crate::api::Album, language: InterfaceLanguage) -> String {
+    let kind = localized_album_content_label(&album.content_type, language);
     if album.artists.is_empty() {
         kind.to_string()
     } else {
@@ -4557,6 +4582,30 @@ fn cover(url: String, size: f32, rounded: bool) -> Div {
         })
 }
 
+fn wide_cover(url: String, width: f32, height: f32) -> Div {
+    div()
+        .w(px(width))
+        .h(px(height))
+        .flex_shrink_0()
+        .rounded_lg()
+        .overflow_hidden()
+        .bg(color_panel2())
+        .when(!url.is_empty(), |this| {
+            let image = if let Some(path) = cached_cover_variant(&url) {
+                img(path)
+            } else {
+                img(url)
+            };
+            this.child(
+                image
+                    .object_fit(ObjectFit::Cover)
+                    .rounded_lg()
+                    .w_full()
+                    .h_full(),
+            )
+        })
+}
+
 fn cover_digest(url: &str) -> String {
     use sha2::Digest;
     format!("{:x}", sha2::Sha256::digest(url.as_bytes()))
@@ -5455,6 +5504,10 @@ impl YandexFast {
             loved_releases: Vec::new(),
             loved_releases_loading: false,
             library: None,
+            nonmusic: None,
+            nonmusic_loading: false,
+            nonmusic_failed: false,
+            nonmusic_tab: 0,
             search_results: None,
             search_filter: SearchFilter::All,
             detail: None,
@@ -7126,6 +7179,55 @@ impl YandexFast {
                         cx.notify();
                     }
                 }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn load_nonmusic(&mut self, cx: &mut Context<Self>) {
+        if self.token.is_empty() || self.nonmusic_loading {
+            return;
+        }
+        self.nonmusic_loading = true;
+        self.nonmusic_failed = false;
+        let token = self.token.clone();
+        let language = self.interface_language.code();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    YandexClient::new(token)
+                        .with_language(language)
+                        .nonmusic_landing()
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.nonmusic_loading = false;
+                match result {
+                    Ok(landing) => {
+                        let mut urls = Vec::new();
+                        for tab in &landing.tabs {
+                            for block in &tab.blocks {
+                                urls.extend(block.albums.iter().take(12).map(|album| {
+                                    crate::api::cover_url(&album.cover_uri, "400x400")
+                                }));
+                                urls.extend(block.promotions.iter().take(6).map(|promotion| {
+                                    crate::api::cover_url(&promotion.image_url, "400x400")
+                                }));
+                                if let Some(playlist) = &block.playlist {
+                                    urls.push(playlist.cover_url("400x400"));
+                                }
+                            }
+                        }
+                        this.prefetch_covers(urls, cx);
+                        this.nonmusic_tab = landing.selected_tab_index;
+                        this.nonmusic = Some(Arc::new(landing));
+                    }
+                    Err(_err) => {
+                        this.nonmusic_failed = true;
+                    }
+                }
+                cx.notify();
             })
             .ok();
         })
@@ -10151,6 +10253,10 @@ impl YandexFast {
             && !self.home_loading;
         let should_load_loved_releases =
             page == Page::Home && self.loved_releases.is_empty() && !self.loved_releases_loading;
+        let should_load_nonmusic = page == Page::NonMusic
+            && self.nonmusic.is_none()
+            && !self.nonmusic_loading
+            && (!self.nonmusic_failed || self.page != Page::NonMusic);
         let opened_wave = page == Page::Wave && self.page != Page::Wave;
         self.page = page;
         if should_load_stations {
@@ -10161,6 +10267,9 @@ impl YandexFast {
         }
         if should_load_loved_releases {
             self.load_loved_releases(cx);
+        }
+        if should_load_nonmusic {
+            self.load_nonmusic(cx);
         }
         if opened_wave {
             // Пользователь почти всегда открывает Волну ради запуска. Если batch
@@ -12630,6 +12739,11 @@ impl YandexFast {
             state.set_placeholder(library_filter_placeholder, window, cx)
         });
 
+        self.nonmusic = None;
+        self.nonmusic_failed = false;
+        if self.page == Page::NonMusic {
+            self.load_nonmusic(cx);
+        }
         self.persist_settings();
         cx.notify();
     }
@@ -16797,6 +16911,242 @@ impl YandexFast {
         content
     }
 
+    fn render_nonmusic(&mut self, cx: &mut Context<Self>) -> Div {
+        let fallback_title = self.tr("Книги и подкасты", "Books & Podcasts");
+        let title: SharedString = self
+            .nonmusic
+            .as_ref()
+            .filter(|landing| !landing.title.is_empty())
+            .map(|landing| landing.title.clone().into())
+            .unwrap_or_else(|| fallback_title.into());
+        let mut root = div().v_flex().w_full().child(
+            div()
+                .h_flex()
+                .w_full()
+                .items_center()
+                .justify_between()
+                .px_8()
+                .pt_8()
+                .pb_4()
+                .child(page_title(title)),
+        );
+        if self.nonmusic_loading && self.nonmusic.is_none() {
+            return root.child(div().px_8().pb_8().child(skeleton_page(
+                self.tr("Загружаю книги и подкасты…", "Loading books and podcasts…"),
+                false,
+            )));
+        }
+        let Some(landing) = self.nonmusic.clone() else {
+            return root
+                .child(div().mt_10().child(self.unstable_music_screen()))
+                .child(div().px_8().pt_8().pb_6().child(self.render_footer(cx)));
+        };
+        if landing.tabs.is_empty() {
+            return root
+                .child(div().mt_10().child(self.unstable_music_screen()))
+                .child(div().px_8().pt_8().pb_6().child(self.render_footer(cx)));
+        }
+        let selected = self.nonmusic_tab.min(landing.tabs.len() - 1);
+        let mut tabs_row = div()
+            .id("nonmusic-landing-tabs")
+            .h_flex()
+            .w_full()
+            .gap_2()
+            .overflow_x_scroll()
+            .pl_8()
+            .pr_4()
+            .pb_4();
+        for (index, tab) in landing.tabs.iter().enumerate() {
+            let active = index == selected;
+            let tab_title: SharedString = tab.title.clone().into();
+            tabs_row = tabs_row.child(
+                div()
+                    .id(format!("nonmusic-tab-{}", tab.id))
+                    .h_flex()
+                    .h(px(58.))
+                    .flex_shrink_0()
+                    .items_center()
+                    .px_6()
+                    .rounded_full()
+                    .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
+                    .cursor_pointer()
+                    .hover(|this| this.bg(color_fg().opacity(0.08)))
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(20.))
+                            .line_height(px(22.))
+                            .font_bold()
+                            .text_color(color_fg())
+                            .child(tab_title),
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.nonmusic_tab = index;
+                        cx.notify();
+                    })),
+            );
+        }
+        root = root.child(tabs_row);
+
+        let tab = landing.tabs[selected].clone();
+        let mut content = div().v_flex().w_full().px_8().pb_8().gap_6();
+        for block in &tab.blocks {
+            if !block.promotions.is_empty() {
+                let cards: Vec<AnyElement> = block
+                    .promotions
+                    .iter()
+                    .enumerate()
+                    .map(|(index, promotion)| {
+                        let album_id = promotion.album_id.clone();
+                        ListItem::new(format!(
+                            "nonmusic-promotion-{}-{}-{index}",
+                            block.kind, block.id
+                        ))
+                        .w(px(320.))
+                        .flex_shrink_0()
+                        .accessibility_label(format!("{}, {}", promotion.title, promotion.subtitle))
+                        .child(
+                            div()
+                                .v_flex()
+                                .gap_2()
+                                .child(wide_cover(
+                                    crate::api::cover_url(&promotion.image_url, "400x400"),
+                                    320.0,
+                                    213.0,
+                                ))
+                                .child(
+                                    div()
+                                        .v_flex()
+                                        .gap_1()
+                                        .child(
+                                            div()
+                                                .w_full()
+                                                .truncate()
+                                                .text_size(px(13.))
+                                                .line_height(px(18.))
+                                                .font_medium()
+                                                .text_color(color_fg())
+                                                .child(promotion.title.clone()),
+                                        )
+                                        .child(
+                                            div()
+                                                .w_full()
+                                                .truncate()
+                                                .text_size(px(13.))
+                                                .line_height(px(18.))
+                                                .font_medium()
+                                                .text_color(color_muted())
+                                                .child(promotion.subtitle.clone()),
+                                        ),
+                                ),
+                        )
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            if !album_id.is_empty() {
+                                this.open_album(album_id.clone(), Some(window), cx);
+                            }
+                        }))
+                        .into_any_element()
+                    })
+                    .collect();
+                if !cards.is_empty() {
+                    let title: SharedString = if block.title.is_empty() {
+                        self.tr("Актуальное", "Featured").into()
+                    } else {
+                        block.title.clone().into()
+                    };
+                    content = content.child(canonical_carousel_section(
+                        title,
+                        cards,
+                        self.viewport_width >= 768.0,
+                    ));
+                }
+            }
+            if !block.albums.is_empty() {
+                let cards: Vec<AnyElement> = block
+                    .albums
+                    .iter()
+                    .take(14)
+                    .map(|album| {
+                        self.card(
+                            CardAction::Album(album.id.clone()),
+                            album.title.clone(),
+                            album_type_artist_subtitle(album, self.interface_language),
+                            crate::api::cover_url(&album.cover_uri, "400x400"),
+                            cx,
+                        )
+                        .into_any_element()
+                    })
+                    .collect();
+                let title: SharedString = block.title.clone().into();
+                content = content.child(canonical_carousel_section(
+                    title,
+                    cards,
+                    self.viewport_width >= 768.0,
+                ));
+            }
+            if !block.tracks.is_empty() {
+                let queue = Arc::new(block.tracks.clone());
+                let mut rows = div().v_flex().w_full().gap_1();
+                if let Some(playlist) = &block.playlist {
+                    rows = rows.child(
+                        div()
+                            .h_flex()
+                            .w_full()
+                            .items_center()
+                            .gap_4()
+                            .pb_3()
+                            .child(cover(playlist.cover_url("400x400"), 96.0, false))
+                            .child(
+                                div()
+                                    .v_flex()
+                                    .min_w_0()
+                                    .flex_1()
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .font_semibold()
+                                            .text_color(color_fg())
+                                            .child(playlist.title.clone()),
+                                    )
+                                    .child(muted(fmt_track_count(block.tracks.len()))),
+                            ),
+                    );
+                }
+                for (index, track) in block.tracks.iter().take(6).cloned().enumerate() {
+                    rows = rows.child(self.track_row(
+                        track,
+                        index,
+                        TrackRowQueue::Snapshot(queue.clone()),
+                        false,
+                        None,
+                        false,
+                        true,
+                        false,
+                        "nonmusic-open-playlist",
+                        cx,
+                    ));
+                }
+                let title: SharedString = block.title.clone().into();
+                content = content.child(
+                    div()
+                        .v_flex()
+                        .w_full()
+                        .gap_3()
+                        .child(section_title(title))
+                        .child(rows),
+                );
+            }
+        }
+        root.child(content).child(
+            div()
+                .pl_8()
+                .pr(px(10.))
+                .pt_8()
+                .pb_6()
+                .child(self.render_footer(cx)),
+        )
+    }
+
     fn render_library(&mut self, cx: &mut Context<Self>) -> Div {
         let virtual_tracks = self.library_tab == LibraryTab::Tracks;
         let dense_height = self.viewport_height < 620.0;
@@ -17241,7 +17591,7 @@ impl YandexFast {
                         self.card(
                             CardAction::Album(album.id.clone()),
                             album.title.clone(),
-                            album_type_artist_subtitle(album),
+                            album_type_artist_subtitle(album, self.interface_language),
                             crate::api::cover_url(&album.cover_uri, "400x400"),
                             cx,
                         )
@@ -17277,7 +17627,7 @@ impl YandexFast {
                         self.card(
                             CardAction::Album(album.id.clone()),
                             album.title.clone(),
-                            album_type_artist_subtitle(album),
+                            album_type_artist_subtitle(album, self.interface_language),
                             crate::api::cover_url(&album.cover_uri, "400x400"),
                             cx,
                         )
@@ -17556,7 +17906,7 @@ impl YandexFast {
                         self.card(
                             CardAction::Album(album.id.clone()),
                             album.title.clone(),
-                            album_type_artist_subtitle(album),
+                            album_type_artist_subtitle(album, self.interface_language),
                             crate::api::cover_url(&album.cover_uri, "400x400"),
                             cx,
                         )
@@ -17579,7 +17929,7 @@ impl YandexFast {
                         self.card(
                             CardAction::Album(album.id.clone()),
                             album.title.clone(),
-                            album_type_artist_subtitle(album),
+                            album_type_artist_subtitle(album, self.interface_language),
                             crate::api::cover_url(&album.cover_uri, "400x400"),
                             cx,
                         )
@@ -23358,7 +23708,8 @@ impl YandexFast {
         match self.page {
             Page::Home => self.render_home(cx),
             Page::Search => self.render_search(window, cx),
-            Page::Library | Page::NonMusic => self.render_library(cx),
+            Page::Library => self.render_library(cx),
+            Page::NonMusic => self.render_nonmusic(cx),
             Page::Wave => self.render_wave(cx, viewport),
             Page::Stations => self.render_stations(cx),
             Page::Chart => self.render_chart(cx),

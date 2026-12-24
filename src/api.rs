@@ -110,6 +110,7 @@ fn http_error(status: reqwest::StatusCode, text: &str) -> anyhow::Error {
 #[derive(Clone, Debug)]
 pub struct YandexClient {
     token: String,
+    language: String,
     http: reqwest::blocking::Client,
 }
 
@@ -274,6 +275,39 @@ pub struct HomeData {
     pub new_albums: Vec<Album>,
     pub new_playlists: Vec<Playlist>,
     pub chart: Vec<Track>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct NonMusicPromotion {
+    pub title: String,
+    pub subtitle: String,
+    pub image_url: String,
+    pub album_id: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct NonMusicBlock {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub albums: Vec<Album>,
+    pub promotions: Vec<NonMusicPromotion>,
+    pub playlist: Option<Playlist>,
+    pub tracks: Vec<Track>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct NonMusicTab {
+    pub id: String,
+    pub title: String,
+    pub blocks: Vec<NonMusicBlock>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct NonMusicLanding {
+    pub title: String,
+    pub tabs: Vec<NonMusicTab>,
+    pub selected_tab_index: usize,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -525,16 +559,80 @@ fn normalize_track_type(raw: &str) -> String {
 }
 
 fn parse_album(v: &Value) -> Album {
+    let nested_cover_uri = v
+        .get("cover")
+        .and_then(|cover| cover.get("uri"))
+        .map(val_string)
+        .unwrap_or_default();
+    let nested_average_color = v
+        .get("cover")
+        .and_then(|cover| cover.get("derivedColors"))
+        .and_then(|colors| colors.get("average"))
+        .map(val_string)
+        .or_else(|| {
+            v.get("cover")
+                .and_then(|cover| cover.get("color"))
+                .map(val_string)
+        })
+        .unwrap_or_default();
     Album {
         id: get_string(v, "id"),
         title: get_string(v, "title"),
         artists: artist_names(v),
         year: get_string(v, "year")
             .or_if_empty(|| get_string(v, "releaseDate").chars().take(4).collect()),
-        cover_uri: get_string(v, "coverUri").or_if_empty(|| get_string(v, "ogImage")),
-        average_color: get_string(v, "averageColor"),
+        cover_uri: get_string(v, "coverUri")
+            .or_if_empty(|| get_string(v, "ogImage"))
+            .or_if_empty(|| nested_cover_uri),
+        average_color: get_string(v, "averageColor").or_if_empty(|| nested_average_color),
         track_count: get_u64(v, "trackCount") as u32,
-        content_type: get_string(v, "type"),
+        content_type: get_string(v, "type").or_if_empty(|| get_string(v, "albumType")),
+    }
+}
+
+fn fill_nonmusic_block(block: &mut NonMusicBlock, payload: &Value) {
+    if let Some(items) = payload.get("items").and_then(|x| x.as_array()) {
+        block.albums = items
+            .iter()
+            .filter_map(|item| item.get("data"))
+            .filter_map(|data| data.get("album"))
+            .map(parse_album)
+            .filter(|album| !album.id.is_empty())
+            .take(18)
+            .collect();
+    }
+    if let Some(promotions) = payload.get("promotions").and_then(|x| x.as_array()) {
+        block.promotions = promotions
+            .iter()
+            .map(|promotion| NonMusicPromotion {
+                title: get_string(promotion, "title"),
+                subtitle: get_string(promotion, "subtitle"),
+                image_url: get_string(promotion, "imageUrl"),
+                album_id: promotion
+                    .get("action")
+                    .and_then(|action| action.get("weblink"))
+                    .and_then(|x| x.as_str())
+                    .and_then(|link| link.strip_prefix("/album/"))
+                    .unwrap_or_default()
+                    .to_string(),
+            })
+            .filter(|promotion| !promotion.title.is_empty())
+            .take(8)
+            .collect();
+    }
+    if let Some(playlist) = payload.get("playlist") {
+        let playlist = parse_playlist(playlist);
+        if playlist.kind != 0 {
+            block.playlist = Some(playlist);
+        }
+    }
+    if let Some(tracks) = payload.get("tracks").and_then(|x| x.as_array()) {
+        block.tracks = tracks
+            .iter()
+            .map(parse_track)
+            .filter(|track| !track.id.is_empty())
+            .take(12)
+            .collect();
     }
 }
 
@@ -634,6 +732,7 @@ impl YandexClient {
     pub fn new(token: impl Into<String>) -> Self {
         Self {
             token: token.into(),
+            language: String::new(),
             // reqwest Client is an Arc around a connection pool. Sharing it keeps
             // API/CDN TLS connections warm across screens, stream-info lookups and
             // progressive audio starts instead of paying a fresh handshake per track.
@@ -641,16 +740,23 @@ impl YandexClient {
         }
     }
 
+    pub fn with_language(mut self, language: impl Into<String>) -> Self {
+        self.language = language.into();
+        self
+    }
+
     fn get(&self, path: &str, query: &[(&str, String)]) -> Result<Value> {
         let url = format!("{}{}", API_BASE, path);
         network_request();
-        let resp = self
+        let mut request = self
             .http
             .get(url)
             .header("Authorization", format!("OAuth {}", self.token))
-            .header("Yandex-Music-Client", DESKTOP_CLIENT)
-            .query(query)
-            .send();
+            .header("Yandex-Music-Client", DESKTOP_CLIENT);
+        if !self.language.is_empty() {
+            request = request.header("Accept-Language", &self.language);
+        }
+        let resp = request.query(query).send();
         response_json(resp)
     }
 
@@ -1167,6 +1273,101 @@ impl YandexClient {
             .map(parse_album)
             .filter(|album| !album.id.is_empty())
             .collect())
+    }
+
+    pub fn nonmusic_landing(&self) -> Result<NonMusicLanding> {
+        let json = self.get("/landing/skeleton/non_music", &[])?;
+        let root = json.get("result").unwrap_or(&json);
+        let mut landing = NonMusicLanding {
+            title: get_string(root, "title"),
+            ..NonMusicLanding::default()
+        };
+        let Some(root_blocks) = root.get("blocks").and_then(|x| x.as_array()) else {
+            return Err(anyhow!("Яндекс API: empty non-music landing"));
+        };
+        let mut requests = Vec::new();
+        for root_block in root_blocks {
+            if get_string(root_block, "type") != "TABS" {
+                continue;
+            }
+            let Some(data) = root_block.get("data") else {
+                continue;
+            };
+            landing.selected_tab_index = get_u64(data, "selectedTabIndex") as usize;
+            let Some(tabs) = data.get("tabs").and_then(|x| x.as_array()) else {
+                continue;
+            };
+            for tab in tabs {
+                let mut out_tab = NonMusicTab {
+                    id: get_string(tab, "id"),
+                    title: get_string(tab, "title"),
+                    blocks: Vec::new(),
+                };
+                if let Some(blocks) = tab.get("blocks").and_then(|x| x.as_array()) {
+                    // The desktop client preloads only the first landing blocks and fetches the
+                    // rest lazily during scroll. Keep the same bounded shape, but resolve those
+                    // small independent editorial payloads concurrently rather than hiding the
+                    // page behind ten sequential round-trips.
+                    for (block_index, raw_block) in blocks.iter().take(5).enumerate() {
+                        let block = NonMusicBlock {
+                            id: get_string(raw_block, "id"),
+                            kind: get_string(raw_block, "type"),
+                            title: raw_block
+                                .get("data")
+                                .map(|data| get_string(data, "title"))
+                                .unwrap_or_default(),
+                            ..NonMusicBlock::default()
+                        };
+                        let uri = raw_block
+                            .get("data")
+                            .and_then(|data| data.get("source"))
+                            .map(|source| get_string(source, "uri"))
+                            .unwrap_or_default();
+                        if !uri.is_empty() {
+                            requests.push((landing.tabs.len(), block_index, uri));
+                        }
+                        out_tab.blocks.push(block);
+                    }
+                }
+                if !out_tab.id.is_empty() {
+                    landing.tabs.push(out_tab);
+                }
+            }
+        }
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = requests
+                .into_iter()
+                .map(|(tab_index, block_index, uri)| {
+                    let client = YandexClient::clone(self);
+                    scope.spawn(move || (tab_index, block_index, client.get(&uri, &[])))
+                })
+                .collect();
+            for handle in handles {
+                let (tab_index, block_index, result) = handle.join().expect("nonmusic worker");
+                if let Ok(payload) = result {
+                    let payload = payload.get("result").unwrap_or(&payload);
+                    if let Some(block) = landing
+                        .tabs
+                        .get_mut(tab_index)
+                        .and_then(|tab| tab.blocks.get_mut(block_index))
+                    {
+                        fill_nonmusic_block(block, payload);
+                    }
+                }
+            }
+        });
+        for tab in &mut landing.tabs {
+            tab.blocks.retain(|block| {
+                !block.albums.is_empty() || !block.promotions.is_empty() || !block.tracks.is_empty()
+            });
+        }
+        if landing.tabs.is_empty() {
+            return Err(anyhow!("Яндекс API: empty non-music tabs"));
+        }
+        if landing.selected_tab_index >= landing.tabs.len() {
+            landing.selected_tab_index = 0;
+        }
+        Ok(landing)
     }
 
     pub fn user_playlists(&self, uid: u64) -> Result<Vec<Playlist>> {
