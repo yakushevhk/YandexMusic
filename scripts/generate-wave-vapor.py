@@ -129,6 +129,119 @@ def flame_core_alpha(seed: int) -> np.ndarray:
     return (alpha * 235).astype(np.uint8)
 
 
+def angular_delta(theta: np.ndarray, center: float) -> np.ndarray:
+    return (theta - center + np.pi) % (2 * np.pi) - np.pi
+
+
+def flame_coordinate_field() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    yy, xx = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
+    x = (xx + 0.5 - SIZE / 2) / (SIZE / 2)
+    y = (yy + 0.5 - SIZE / 2) / (SIZE / 2)
+    # The measured fallback silhouette is only slightly wider than it is tall.
+    # Earlier radial vapor masks were almost circular and the first core mask was
+    # too squat; this elliptic space keeps the finished flame near a 1.15:1 ratio.
+    xe = x / 1.18
+    ye = y / 0.9
+    r = np.sqrt(xe * xe + ye * ye)
+    theta = np.arctan2(ye, xe)
+    return x, y, r, theta, xe
+
+
+def canonical_flame_boundary(theta: np.ndarray) -> np.ndarray:
+    boundary = (
+        0.57
+        + 0.026 * np.sin(3 * theta + 0.45)
+        + 0.022 * np.cos(5 * theta - 0.9)
+        + 0.016 * np.sin(8 * theta + 1.7)
+        + 0.01 * np.cos(11 * theta - 0.35)
+    )
+    # Fixed asymmetric landmarks visible in the canonical fallback: a high upper
+    # tongue, several lower tongues, a left hot mass, and a concave bite on the
+    # right-middle edge.
+    boundary += 0.145 * np.exp(-((angular_delta(theta, -np.pi / 2)) / 0.38) ** 2)
+    boundary += 0.105 * np.exp(-((angular_delta(theta, np.pi / 2)) / 0.5) ** 2)
+    boundary += 0.055 * np.exp(-((angular_delta(theta, 1.18)) / 0.24) ** 2)
+    boundary += 0.07 * np.exp(-((angular_delta(theta, np.pi)) / 0.58) ** 2)
+    boundary += 0.05 * np.exp(-((angular_delta(theta, -0.72)) / 0.42) ** 2)
+    boundary -= 0.165 * np.exp(-((angular_delta(theta, 0.02)) / 0.25) ** 2)
+    return boundary
+
+
+def stable_noise(seed: int, sigma: float) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    noise = gaussian_filter(rng.normal(0, 1, (SIZE, SIZE)).astype(np.float32), sigma=sigma)
+    return (noise - noise.min()) / max(noise.max() - noise.min(), 1e-6)
+
+
+def edge_fade(alpha: np.ndarray, width: float = 0.07) -> np.ndarray:
+    yy, xx = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
+    x = (xx + 0.5 - SIZE / 2) / (SIZE / 2)
+    y = (yy + 0.5 - SIZE / 2) / (SIZE / 2)
+    edge_distance = 1 - np.maximum(np.abs(x), np.abs(y))
+    return alpha * np.clip(edge_distance / width, 0, 1) ** 0.9
+
+
+def canonical_flame_alpha(seed: int, kind: str) -> np.ndarray:
+    x, y, r, theta, _ = flame_coordinate_field()
+    boundary = canonical_flame_boundary(theta)
+    noise = stable_noise(seed, 7 if kind != "haze" else 11)
+
+    if kind == "core":
+        core_boundary = boundary - 0.025
+        core_boundary -= 0.095 * np.exp(-((angular_delta(theta, 0.0)) / 0.31) ** 2)
+        core_boundary += 0.035 * np.exp(-((angular_delta(theta, np.pi)) / 0.62) ** 2)
+        alpha = np.clip((core_boundary - r) / 0.058, 0, 1)
+        # The hot yellow mass in the reference is not a uniform filled silhouette:
+        # it burns most strongly left/lower-centre and lets the orange body show
+        # through toward the right edge.
+        directional_core = np.clip((0.7 - x + y * 0.22) / 1.35, 0, 1)
+        alpha *= 0.25 + 0.75 * directional_core
+        alpha *= 0.91 + 0.13 * noise
+        alpha = gaussian_filter(alpha, sigma=2.5)
+        alpha = np.clip(alpha, 0, 1) ** 0.88
+    elif kind == "base":
+        alpha = np.clip((boundary + 0.035 - r) / 0.085, 0, 1)
+        alpha *= 0.78 + 0.28 * noise
+        alpha = gaussian_filter(alpha, sigma=3.0)
+        alpha = np.clip(alpha, 0, 1) ** 0.72
+    elif kind == "haze":
+        alpha = np.clip((boundary + 0.15 - r) / 0.16, 0, 1)
+        alpha *= 0.55 + 0.42 * noise
+        alpha = gaussian_filter(alpha, sigma=7.0)
+        alpha = np.clip(alpha, 0, 1) ** 0.68
+    elif kind == "wisps-a":
+        outer = np.clip((boundary + 0.11 - r) / 0.1, 0, 1)
+        inner_empty = 0.42 + 0.58 * np.clip((r - boundary + 0.04) / 0.18, 0, 1)
+        directional = np.clip(((x * 0.86 - y * 0.72) + 0.42) / 0.72, 0, 1) ** 1.25
+        alpha = outer * inner_empty * directional
+        alpha *= 0.68 + 0.42 * noise
+        alpha = gaussian_filter(alpha, sigma=2.3)
+        alpha = np.clip(alpha * 1.75, 0, 1) ** 0.66
+    else:  # wisps-b: the canonical thin horizontal light streaks plus a small hot edge.
+        streaks = np.zeros_like(x)
+        for cy, amp, thickness, reach in [
+            (-0.015, 0.92, 0.008, 0.98),
+            (0.115, 0.58, 0.009, 0.88),
+            (-0.135, 0.42, 0.007, 0.78),
+        ]:
+            line = amp * np.exp(-((y - cy) / thickness) ** 2)
+            taper = np.clip((reach - np.abs(x)) / 0.24, 0, 1) ** 0.55
+            streaks += line * taper
+        edge = np.clip((boundary + 0.025 - r) / 0.065, 0, 1) * np.clip((r - boundary + 0.1) / 0.18, 0, 1)
+        edge *= np.clip((x + 0.18) / 0.52, 0, 1) ** 1.4
+        alpha = np.clip(streaks + edge * 0.5, 0, 1)
+        alpha *= 0.86 + 0.2 * noise
+        alpha = gaussian_filter(alpha, sigma=1.1)
+        alpha = np.clip(alpha, 0, 1) ** 0.86
+
+    alpha = edge_fade(alpha)
+    alpha[:2, :] = 0
+    alpha[-2:, :] = 0
+    alpha[:, :2] = 0
+    alpha[:, -2:] = 0
+    return (np.clip(alpha, 0, 1) * 235).astype(np.uint8)
+
+
 def write_alpha_texture(name: str, alpha: np.ndarray) -> None:
     rgba = np.dstack([
         np.full_like(alpha, 255),
@@ -176,12 +289,12 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for name, seed, kind in [
         ("vapor-base", 110, "base"),
-        ("vapor-wisps-a", 220, "wisps"),
-        ("vapor-wisps-b", 330, "wisps"),
+        ("vapor-wisps-a", 220, "wisps-a"),
+        ("vapor-wisps-b", 330, "wisps-b"),
         ("vapor-haze", 440, "haze"),
+        ("vapor-core", 981, "core"),
     ]:
-        write_texture(name, seed, kind)
-    write_alpha_texture("vapor-core", flame_core_alpha(981))
+        write_alpha_texture(name, canonical_flame_alpha(seed, kind))
 
 
 if __name__ == "__main__":

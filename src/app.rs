@@ -3822,8 +3822,8 @@ fn wave_aura_dynamics(
         base_scale: 1.0 + bass * 0.18 + mid * 0.06 + beat * 0.075,
         wisps_scale: 1.0 + bass * 0.14 + mid * 0.15 + high * 0.07 + beat * 0.105,
         haze_alpha: ((0.24 + energy * 0.56) * intensity * activity).clamp(0.06, 0.78),
-        base_alpha: ((0.3 + energy * 0.66) * intensity * activity).clamp(0.07, 0.94),
-        wisps_alpha: ((0.27 + mid * 0.3 + high * 0.1 + energy * 0.5) * intensity * activity)
+        base_alpha: ((0.38 + energy * 0.66) * intensity * activity).clamp(0.07, 0.94),
+        wisps_alpha: ((0.36 + mid * 0.3 + high * 0.1 + energy * 0.5) * intensity * activity)
             .clamp(0.07, 1.0),
         pulse_alpha: ((0.04 + bass.powf(1.15) * 0.62 + mid * 0.2 + energy * 0.14 + beat * 0.32)
             * intensity
@@ -3885,12 +3885,12 @@ fn wave_particles(
     viewport_width: f32,
     viewport_height: f32,
     style: AnimationStyle,
-    palette: Option<gpui_kit::Hsla>,
+    _palette: Option<gpui_kit::Hsla>,
     bands: (f32, f32, f32),
     pulse: f32,
     intensity: f32,
     immersive_layout: bool,
-    mood_seed: Option<&str>,
+    _mood_seed: Option<&str>,
 ) -> AnyElement {
     let motion_rate = match style {
         AnimationStyle::Nebula => 1.0,
@@ -3971,32 +3971,28 @@ fn wave_particles(
     };
     let saturation_boost = if active { energy * 0.08 } else { 0.0 };
     let yellow = gpui_kit::Hsla {
-        h: 0.13,
+        h: 0.155,
         s: 1.0,
-        l: 0.56,
+        l: 0.52,
         a: 1.0,
     };
-    let seed_accent = mood_seed.map(|seed| gpui_kit::Hsla {
-        h: seed_hue(seed),
-        s: 0.92,
-        l: 0.57,
-        a: 1.0,
-    });
-    let accent = seed_accent.or(palette).unwrap_or(yellow);
+    // The official fallback flame is fixed brand media: dark/light variants only,
+    // not a mood- or cover-tinted particle system.
+    let accent = yellow;
     let primary = gpui_kit::Hsla {
-        h: (accent.h - 0.06 + spectral_tilt).rem_euclid(1.0),
+        h: (accent.h - 0.095 + spectral_tilt).rem_euclid(1.0),
         s: (accent.s + 0.08 + saturation_boost).clamp(0.72, 1.0),
         l: (accent.l + 0.05 + light_boost).clamp(0.5, 0.72),
         a: 1.0,
     };
     let secondary = gpui_kit::Hsla {
-        h: (accent.h + 0.82 + spectral_tilt * 1.45).rem_euclid(1.0),
+        h: (accent.h + 0.78 + spectral_tilt * 1.45).rem_euclid(1.0),
         s: (accent.s * 0.92 + saturation_boost * 0.7).clamp(0.55, 1.0),
-        l: (accent.l + 0.1 + light_boost * 0.8).clamp(0.52, 0.75),
+        l: (accent.l + light_boost * 0.8).clamp(0.5, 0.68),
         a: 1.0,
     };
     let deep = gpui_kit::Hsla {
-        h: (accent.h - 0.015 - spectral_tilt * 0.65).rem_euclid(1.0),
+        h: (accent.h - 0.155 - spectral_tilt * 0.65).rem_euclid(1.0),
         s: (accent.s * 0.86 + saturation_boost * 0.45).clamp(0.5, 1.0),
         l: (accent.l * 0.86 + light_boost * 0.32).clamp(0.36, 0.6),
         a: 1.0,
@@ -4031,9 +4027,24 @@ fn wave_particles(
         AnimationStyle::Mist => 1.1,
         AnimationStyle::Halo => 0.86,
     };
-    let aura_size =
-        (width.min(height) * if immersive_layout { 0.92 } else { 1.72 } * style_size_factor)
-            .clamp(360.0, 1600.0);
+    let aura_base = if immersive_layout {
+        // Canonical fallback media is a square sized from the viewport, then
+        // vertically cropped by the 56vh hero: 100vw normally, 120vw up to
+        // 1600px, 140vw up to 1366px, and 120vh only in the narrowest layout.
+        let full_width = width + estimated_sidebar;
+        if full_width <= 1024.0 {
+            height * 1.2
+        } else if full_width <= 1366.0 {
+            full_width * 1.4
+        } else if full_width <= 1600.0 {
+            full_width * 1.2
+        } else {
+            full_width
+        }
+    } else {
+        width.min(height) * 1.72
+    };
+    let aura_size = (aura_base * style_size_factor).clamp(360.0, 1600.0);
     let display_scale = aura_size / raster_size;
 
     let sprite_fps = match quality {
@@ -4054,7 +4065,7 @@ fn wave_particles(
     );
     let core_pose = vapor_pose(
         dynamics.base_scale * 0.62,
-        (dynamics.base_alpha * 2.4 + 0.18).clamp(0.18, 0.82),
+        (dynamics.base_alpha * 2.0 + 0.15).clamp(0.18, 0.82),
     );
     let core_outer_peak = vapor_pose(
         dynamics.base_scale * 0.86,
@@ -4062,7 +4073,7 @@ fn wave_particles(
     );
     let core_peak = vapor_pose(
         dynamics.base_scale * 0.66,
-        (dynamics.base_alpha * 2.55 + 0.2).clamp(0.2, 0.86),
+        (dynamics.base_alpha * 2.15 + 0.17).clamp(0.2, 0.86),
     );
     let base_pose = vapor_pose(dynamics.base_scale, dynamics.base_alpha);
     let wisps_pose = vapor_pose(dynamics.wisps_scale, dynamics.wisps_alpha);
@@ -4078,13 +4089,13 @@ fn wave_particles(
     // Canonical fallback flame keeps a fixed horizontal orientation: hot orange/red
     // mass sits low and centrally, while the magenta fringe lives upper/right.
     // Positions intentionally do not rotate with the vapor sprites.
-    let haze_x = center_x + width * 0.015;
-    let base_x = center_x + width * 0.01;
-    let wisps_x = center_x + width * 0.085;
+    let haze_x = center_x + width * 0.005;
+    let base_x = center_x + width * 0.005;
+    let wisps_x = center_x + width * 0.04;
     let pulse_x = center_x + width * 0.02;
     let haze_y = center_y + height * 0.035;
-    let base_y = center_y + height * 0.015;
-    let wisps_y = center_y - height * 0.085;
+    let base_y = center_y + height * 0.025;
+    let wisps_y = center_y - height * 0.04;
     let pulse_y = center_y;
 
     let mut root = div()
@@ -4115,34 +4126,6 @@ fn wave_particles(
         )),
     ));
     root = root.child(wave_aura_element(
-        WaveAuraLayer::Core,
-        primary,
-        center_x + width * 0.018,
-        center_y + height * 0.025,
-        raster_size,
-        core_outer_pose,
-        timed(wave_aura_pulse(
-            period(6_800),
-            core_outer_pose,
-            core_outer_peak,
-            sprite_fps,
-        )),
-    ));
-    root = root.child(wave_aura_element(
-        WaveAuraLayer::Core,
-        accent,
-        center_x - width * 0.012,
-        center_y - height * 0.018,
-        raster_size,
-        core_pose,
-        timed(wave_aura_pulse(
-            period(5_400),
-            core_pose,
-            core_peak,
-            sprite_fps,
-        )),
-    ));
-    root = root.child(wave_aura_element(
         WaveAuraLayer::Base,
         primary,
         base_x,
@@ -4160,6 +4143,20 @@ fn wave_particles(
         )),
     ));
     root = root.child(wave_aura_element(
+        WaveAuraLayer::Core,
+        primary,
+        center_x + width * 0.005,
+        center_y + height * 0.012,
+        raster_size,
+        core_outer_pose,
+        timed(wave_aura_pulse(
+            period(6_800),
+            core_outer_pose,
+            core_outer_peak,
+            sprite_fps,
+        )),
+    ));
+    root = root.child(wave_aura_element(
         WaveAuraLayer::WispsA,
         secondary,
         wisps_x,
@@ -4173,6 +4170,20 @@ fn wave_particles(
                 dynamics.wisps_scale * 1.045,
                 (dynamics.wisps_alpha * 1.12).min(1.0),
             ),
+            sprite_fps,
+        )),
+    ));
+    root = root.child(wave_aura_element(
+        WaveAuraLayer::Core,
+        accent,
+        center_x - width * 0.055,
+        center_y - height * 0.002,
+        raster_size,
+        core_pose,
+        timed(wave_aura_pulse(
+            period(5_400),
+            core_pose,
+            core_peak,
             sprite_fps,
         )),
     ));
@@ -22221,17 +22232,19 @@ impl YandexFast {
                             .gap(px(controls_gap))
                             .child(
                                 canonical_player_icon_button(
-                                    "player-like",
-                                    IconName::Heart,
+                                    "player-dislike",
+                                    IconName::ThumbsDown,
                                     24.,
                                     44.,
-                                    liked,
-                                    self.tr("Лайк текущего трека", "Like current track"),
+                                    disliked,
+                                    if disliked {
+                                        "Убрать дизлайк"
+                                    } else {
+                                        "Не нравится"
+                                    },
                                 )
                                 .disabled(self.current_track.is_none())
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.toggle_like_current(cx)),
-                                ),
+                                .on_click(cx.listener(|this, _, _, cx| this.dislike_current(cx))),
                             )
                             .child(
                                 div()
@@ -22343,19 +22356,17 @@ impl YandexFast {
                             )
                             .child(
                                 canonical_player_icon_button(
-                                    "player-dislike",
-                                    IconName::ThumbsDown,
+                                    "player-like",
+                                    IconName::Heart,
                                     24.,
                                     44.,
-                                    disliked,
-                                    if disliked {
-                                        "Убрать дизлайк"
-                                    } else {
-                                        "Не нравится"
-                                    },
+                                    liked,
+                                    self.tr("Лайк текущего трека", "Like current track"),
                                 )
                                 .disabled(self.current_track.is_none())
-                                .on_click(cx.listener(|this, _, _, cx| this.dislike_current(cx))),
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.toggle_like_current(cx)),
+                                ),
                             )
                     }),
             )
@@ -23642,7 +23653,10 @@ mod tests {
         assert_eq!(paused.energy, 0.0);
         assert_eq!(paused.bass, 0.0);
         assert_eq!(paused.base_scale, 1.0);
-        assert!(paused.base_alpha < 0.2);
+        // Canonical fallback media remains visibly present while idle; it is
+        // static, not hidden.
+        assert!(paused.base_alpha > 0.15);
+        assert!(paused.base_alpha < 0.23);
     }
 
     #[test]
