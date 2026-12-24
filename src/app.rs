@@ -9436,11 +9436,8 @@ impl YandexFast {
         reserve_player_space: bool,
     ) -> Option<Stateful<Div>> {
         let menu = self.context_menu.clone()?;
-        let menu_width = if matches!(menu.target, ContextMenuTarget::PlayerSoundSettings) {
-            430.0
-        } else {
-            300.0
-        };
+        let sound_settings_menu = matches!(&menu.target, ContextMenuTarget::PlayerSoundSettings);
+        let menu_width = if sound_settings_menu { 430.0 } else { 300.0 };
         let owned_playlist_rows = self
             .account
             .as_ref()
@@ -9467,7 +9464,7 @@ impl YandexFast {
             ContextMenuTarget::Playlist(_) | ContextMenuTarget::Account => 4.0,
             ContextMenuTarget::Album(_) => 4.0,
             ContextMenuTarget::Artist(_) => 5.0,
-            ContextMenuTarget::PlayerSoundSettings => 13.0,
+            ContextMenuTarget::PlayerSoundSettings => 14.0,
         };
         // Реальная строка выше своего text-sm: вертикальные padding'и, gap и
         // рамка панели в сумме дают почти 44 px на пункт. Заниженная оценка
@@ -9475,11 +9472,7 @@ impl YandexFast {
         let compact_menu_rows = viewport_height < 560.0;
         let row_height = if compact_menu_rows { 36.0 } else { 44.0 };
         let menu_height = row_count * row_height + 14.0;
-        let right_margin = if matches!(menu.target, ContextMenuTarget::PlayerSoundSettings) {
-            32.0
-        } else {
-            8.0
-        };
+        let right_margin = if sound_settings_menu { 32.0 } else { 8.0 };
         let x = menu
             .x
             .clamp(8.0, (viewport_width - menu_width - right_margin).max(8.0));
@@ -9488,7 +9481,7 @@ impl YandexFast {
         // полноэкранной Волне плеер скрыт, поэтому там оставляем только безопасный
         // внешний отступ.
         let bottom_reserve = if reserve_player_space {
-            if matches!(menu.target, ContextMenuTarget::PlayerSoundSettings) {
+            if sound_settings_menu {
                 144.0
             } else {
                 132.0
@@ -9853,9 +9846,9 @@ impl YandexFast {
                         .w_full()
                         .items_center()
                         .justify_between()
-                        .px_3()
-                        .pt_2()
-                        .pb_3()
+                        .px_8()
+                        .pt_8()
+                        .pb_4()
                         .child(
                             div()
                                 .text_size(px(24.))
@@ -9919,8 +9912,8 @@ impl YandexFast {
                         .v_flex()
                         .w_full()
                         .gap_1()
-                        .px_3()
-                        .py_2()
+                        .px_6()
+                        .py_3()
                         .rounded_lg()
                         .cursor_pointer()
                         .hover(|this| this.bg(color_fg().opacity(0.075)))
@@ -9970,9 +9963,9 @@ impl YandexFast {
                     div()
                         .h_flex()
                         .w_full()
-                        .px_3()
-                        .pt_2()
-                        .pb_1()
+                        .px_6()
+                        .pt_8()
+                        .pb_2()
                         .items_center()
                         .justify_between()
                         .child(
@@ -10028,7 +10021,7 @@ impl YandexFast {
                             .gap_1()
                             .child(
                                 div()
-                                    .h(px(96.))
+                                    .h(px(144.))
                                     .w_full()
                                     .flex()
                                     .items_center()
@@ -10058,7 +10051,7 @@ impl YandexFast {
                             .gap_1()
                             .child(
                                 div()
-                                    .h(px(96.))
+                                    .h(px(144.))
                                     .w(px(28.))
                                     .flex()
                                     .items_center()
@@ -10072,7 +10065,7 @@ impl YandexFast {
                             .child(
                                 div()
                                     .v_flex()
-                                    .h(px(96.))
+                                    .h(px(144.))
                                     .justify_between()
                                     .text_xs()
                                     .text_color(color_muted())
@@ -10092,7 +10085,7 @@ impl YandexFast {
                     );
                 rows.push(
                     div()
-                        .px_3()
+                        .px_6()
                         .py_2()
                         .opacity(if eq_enabled { 1.0 } else { 0.48 })
                         .child(
@@ -10137,8 +10130,8 @@ impl YandexFast {
                 .collect::<Vec<_>>();
                 rows.push(
                     div()
-                        .px_2()
-                        .pb_2()
+                        .px_6()
+                        .pb_6()
                         .opacity(if eq_enabled { 1.0 } else { 0.48 })
                         .child(
                             div()
@@ -10199,7 +10192,8 @@ impl YandexFast {
                         .w(px(menu_width))
                         .v_flex()
                         .gap_1()
-                        .p_2()
+                        .when(!sound_settings_menu, |this| this.p_2())
+                        .when(sound_settings_menu, |this| this.pb_2())
                         .rounded_xl()
                         .bg(color_panel().opacity(0.96))
                         .border_1()
