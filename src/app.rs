@@ -1738,12 +1738,10 @@ fn default_background_intensity() -> f32 {
 }
 
 fn default_sidebar_order() -> Vec<String> {
-    [
-        "search", "wave", "home", "library", "stations", "chart", "settings",
-    ]
-    .iter()
-    .map(|key| (*key).to_string())
-    .collect()
+    ["search", "wave", "home", "nonmusic", "library"]
+        .iter()
+        .map(|key| (*key).to_string())
+        .collect()
 }
 
 fn normalized_sidebar_order(saved: &[String]) -> Vec<String> {
@@ -1754,7 +1752,7 @@ fn normalized_sidebar_order(saved: &[String]) -> Vec<String> {
     .iter()
     .map(|key| (*key).to_string())
     .collect::<Vec<_>>();
-    if saved == legacy_default {
+    if saved == legacy_default || !saved.iter().any(|item| item == "nonmusic") {
         return defaults;
     }
     let mut result: Vec<String> = saved
@@ -12528,6 +12526,9 @@ impl YandexFast {
                     }),
             )
             .on_click(cx.listener(move |this, _, window, cx| {
+                if id == "nav-nonmusic" {
+                    this.library_tab = LibraryTab::Podcasts;
+                }
                 this.open_main_page(page, cx);
                 this.root_focus.focus(window, cx);
             }))
@@ -14377,35 +14378,23 @@ impl YandexFast {
                                 IconName::AudioWaveform,
                                 Page::Wave,
                             ),
-                            "stations" => (
-                                "nav-stations",
-                                self.tr("Станции", "Stations"),
-                                IconName::Radio,
-                                Page::Stations,
-                            ),
                             "home" => (
                                 "nav-home",
                                 self.tr("Для вас и Тренды", "For you and Trends"),
                                 IconName::Sparkles,
                                 Page::Home,
                             ),
-                            "library" => (
-                                "nav-library",
-                                self.tr("Коллекция", "Collection"),
-                                IconName::Library,
+                            "nonmusic" => (
+                                "nav-nonmusic",
+                                self.tr("Книги и подкасты", "Books & Podcasts"),
+                                IconName::MicVocal,
                                 Page::Library,
                             ),
-                            "chart" => (
-                                "nav-chart",
-                                self.tr("Чарт", "Chart"),
-                                IconName::ChartNoAxesColumn,
-                                Page::Chart,
-                            ),
-                            "settings" => (
-                                "nav-settings",
-                                self.tr("Настройки", "Settings"),
-                                IconName::Settings,
-                                Page::Settings,
+                            "library" => (
+                                "nav-library",
+                                self.tr("Коллекция", "My Collection"),
+                                IconName::Library,
+                                Page::Library,
                             ),
                             _ => return None,
                         };
@@ -21837,7 +21826,6 @@ impl Render for YandexFast {
         let root_viewport_width: f32 = root_viewport.width.into();
         let root_viewport_height: f32 = root_viewport.height.into();
         self.viewport_width = root_viewport_width;
-        let banner_width = (root_viewport_width - 330.0).clamp(300.0, 520.0);
         let observed_size = (
             root_viewport_width.round().max(1.0) as u32,
             root_viewport_height.round().max(1.0) as u32,
@@ -21859,15 +21847,10 @@ impl Render for YandexFast {
         let wave_background_active = wave_immersive && !self.paused;
         let has_error = error_banner.is_some();
         let error_estimated_lines = error_banner.as_ref().map_or(1, |error| {
-            ((error.chars().count() as f32 * 7.0) / (banner_width - 58.0).max(160.0))
+            ((error.chars().count() as f32 * 7.0) / 420.0)
                 .ceil()
                 .max(1.0) as usize
         });
-        let notice_top = if has_error {
-            72.0 + 16.0 + error_estimated_lines as f32 * 20.0 + 8.0
-        } else {
-            72.0
-        };
         let page_transition_epoch = self.page_transition_epoch;
         let debug_lines = if self.debug_overlay {
             Some(format!(
@@ -22158,33 +22141,60 @@ impl Render for YandexFast {
                                 this.child(
                                     div()
                                         .absolute()
-                                        .top(px(72.))
+                                        .bottom(px(104.))
                                         .left(relative(0.5))
-                                        .ml(-px(banner_width / 2.0))
-                                        .w(px(banner_width))
+                                        .ml(-px(250.))
+                                        .w(px(500.))
+                                        .min_h(px(48.))
                                         .h_flex()
-                                        .px_4()
-                                        .py_2()
-                                        .rounded_xl()
-                                        .bg(color_black().opacity(0.94))
+                                        .pl_4()
+                                        .pr_2()
+                                        .py_3()
+                                        .rounded_2xl()
+                                        .bg(gpui_kit::Hsla {
+                                            h: 0.0,
+                                            s: 0.0,
+                                            l: 26.0 / 255.0,
+                                            a: 0.86,
+                                        })
                                         .border_1()
-                                        .border_color(gpui_kit::red().opacity(0.35))
+                                        .border_color(gpui_kit::Hsla {
+                                            h: 0.0,
+                                            s: 0.0,
+                                            l: 41.0 / 255.0,
+                                            a: 1.0,
+                                        })
                                         .shadow_lg()
                                         .items_center()
-                                        .gap_2()
-                                        .child(
-                                            Icon::new(IconName::CircleAlert)
-                                                .small()
-                                                .text_color(gpui_kit::red()),
-                                        )
                                         .child(
                                             div()
                                                 .flex_1()
                                                 .min_w_0()
                                                 .whitespace_normal()
-                                                .text_sm()
-                                                .text_color(gpui_kit::red())
+                                                .text_size(px(14.))
+                                                .line_height(px(20.))
+                                                .text_color(color_fg().opacity(0.92))
                                                 .child(error),
+                                        )
+                                        .child(
+                                            div()
+                                                .id("error-notification-close")
+                                                .size(px(32.))
+                                                .ml_3()
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .cursor_pointer()
+                                                .child(
+                                                    Icon::new(IconName::Close)
+                                                        .with_size(px(20.))
+                                                        .text_color(color_muted()),
+                                                )
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.error = None;
+                                                    this.error_at = None;
+                                                    cx.notify();
+                                                })),
                                         ),
                                 )
                             })
@@ -22192,33 +22202,65 @@ impl Render for YandexFast {
                                 this.child(
                                     div()
                                         .absolute()
-                                        .top(px(notice_top))
+                                        .bottom(px(if has_error {
+                                            160.0
+                                                + (error_estimated_lines.saturating_sub(1) as f32
+                                                    * 20.0)
+                                        } else {
+                                            104.0
+                                        }))
                                         .left(relative(0.5))
-                                        .ml(-px(banner_width / 2.0))
-                                        .w(px(banner_width))
+                                        .ml(-px(250.))
+                                        .w(px(500.))
+                                        .min_h(px(48.))
                                         .h_flex()
-                                        .px_4()
+                                        .px_2()
                                         .py_2()
-                                        .rounded_xl()
-                                        .bg(color_black().opacity(0.94))
+                                        .rounded_2xl()
+                                        .bg(gpui_kit::Hsla {
+                                            h: 0.0,
+                                            s: 0.0,
+                                            l: 26.0 / 255.0,
+                                            a: 0.86,
+                                        })
                                         .border_1()
-                                        .border_color(color_fg().opacity(0.08))
+                                        .border_color(gpui_kit::Hsla {
+                                            h: 0.0,
+                                            s: 0.0,
+                                            l: 41.0 / 255.0,
+                                            a: 1.0,
+                                        })
                                         .shadow_lg()
                                         .items_center()
-                                        .gap_2()
-                                        .child(
-                                            Icon::new(IconName::CircleCheck)
-                                                .small()
-                                                .text_color(color_accent_text()),
-                                        )
                                         .child(
                                             div()
                                                 .flex_1()
                                                 .min_w_0()
                                                 .whitespace_normal()
-                                                .text_sm()
-                                                .text_color(color_fg())
+                                                .text_size(px(14.))
+                                                .line_height(px(20.))
+                                                .text_color(color_fg().opacity(0.92))
                                                 .child(notice),
+                                        )
+                                        .child(
+                                            div()
+                                                .id("notice-notification-close")
+                                                .size(px(32.))
+                                                .ml_3()
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .cursor_pointer()
+                                                .child(
+                                                    Icon::new(IconName::Close)
+                                                        .with_size(px(20.))
+                                                        .text_color(color_muted()),
+                                                )
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.notice = None;
+                                                    this.notice_at = None;
+                                                    cx.notify();
+                                                })),
                                         ),
                                 )
                             }),
