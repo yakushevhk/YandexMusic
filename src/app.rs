@@ -14436,15 +14436,45 @@ impl YandexFast {
             .child(liked_pin)
             .when(show_playlists, |this| {
                 this.child(
-                    div().v_flex().flex_1().min_h_0().gap_1().child(
-                        div()
-                            .v_flex()
-                            .flex_1()
-                            .min_h_0()
-                            .gap_1()
-                            .overflow_y_scrollbar()
-                            .children(pin_rows),
-                    ),
+                    div()
+                        .v_flex()
+                        .relative()
+                        .flex_1()
+                        .min_h_0()
+                        .ml(-px(6.))
+                        .mr(-px(6.))
+                        .overflow_hidden()
+                        .child(
+                            div()
+                                .id("sidebar-pins-scroll")
+                                .v_flex()
+                                .flex_1()
+                                .min_h_0()
+                                .pt_4()
+                                .pb_8()
+                                .overflow_y_scroll()
+                                .children(pin_rows),
+                        )
+                        .child(div().absolute().top_0().left_0().right_0().h(px(16.)).bg(
+                            linear_gradient(
+                                180.,
+                                linear_color_stop(color_black(), 0.),
+                                linear_color_stop(color_black().opacity(0.0), 1.),
+                            ),
+                        ))
+                        .child(
+                            div()
+                                .absolute()
+                                .bottom_0()
+                                .left_0()
+                                .right_0()
+                                .h(px(32.))
+                                .bg(linear_gradient(
+                                    180.,
+                                    linear_color_stop(color_black().opacity(0.0), 0.),
+                                    linear_color_stop(color_black(), 1.),
+                                )),
+                        ),
                 )
             })
             .when(!show_playlists, |this| this.child(div().flex_1().min_h_0()))
