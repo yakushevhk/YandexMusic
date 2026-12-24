@@ -421,6 +421,7 @@ struct EqShared {
     bass: AtomicU32,
     mid: AtomicU32,
     treble: AtomicU32,
+    preamp: AtomicU32,
 }
 
 impl EqShared {
@@ -429,11 +430,17 @@ impl EqShared {
             bass: AtomicU32::new(1.0_f32.to_bits()),
             mid: AtomicU32::new(1.0_f32.to_bits()),
             treble: AtomicU32::new(1.0_f32.to_bits()),
+            preamp: AtomicU32::new(1.0_f32.to_bits()),
         }
     }
 
+    fn set_preamp(&self, gain: f32) {
+        self.preamp
+            .store(gain.clamp(0.5, 1.5).to_bits(), Ordering::Relaxed);
+    }
+
     fn set_db(&self, bass_db: f32, mid_db: f32, treble_db: f32) {
-        let linear = |db: f32| 10.0_f32.powf(db.clamp(-6.0, 6.0) / 20.0);
+        let linear = |db: f32| 10.0_f32.powf(db.clamp(-12.0, 12.0) / 20.0);
         self.bass
             .store(linear(bass_db).to_bits(), Ordering::Relaxed);
         self.mid.store(linear(mid_db).to_bits(), Ordering::Relaxed);
@@ -641,7 +648,9 @@ where
             accumulator.push(state.low, mid, high, analysis);
         }
         let (bass_gain, mid_gain, treble_gain) = self.shared.gains();
-        let output = (state.low * bass_gain + mid * mid_gain + high * treble_gain).clamp(-1.0, 1.0);
+        let preamp = f32::from_bits(self.shared.preamp.load(Ordering::Relaxed));
+        let output = ((state.low * bass_gain + mid * mid_gain + high * treble_gain) * preamp)
+            .clamp(-1.0, 1.0);
         self.channel = (self.channel + 1) % self.states.len();
         Some(output)
     }
@@ -692,6 +701,7 @@ pub enum PlayerCommand {
     Volume(f32),
     Speed(f32),
     Eq([f32; 3]),
+    Preamp(f32),
     Crossfade { enabled: bool, seconds: f32 },
     SleepFade { seconds: f32 },
     CancelSleepFade,
@@ -781,6 +791,9 @@ impl PlayerHandle {
     }
     pub fn eq(&self, gains_db: [f32; 3]) {
         let _ = self.tx.send(PlayerCommand::Eq(gains_db));
+    }
+    pub fn preamp(&self, gain: f32) {
+        let _ = self.tx.send(PlayerCommand::Preamp(gain));
     }
     pub fn crossfade(&self, enabled: bool, seconds: f32) {
         let _ = self.tx.send(PlayerCommand::Crossfade { enabled, seconds });
@@ -1319,6 +1332,9 @@ fn player_thread(
                 PlayerCommand::Eq(gains) => {
                     eq_shared.set_db(gains[0], gains[1], gains[2]);
                 }
+                PlayerCommand::Preamp(gain) => {
+                    eq_shared.set_preamp(gain);
+                }
                 PlayerCommand::Crossfade { enabled, seconds } => {
                     crossfade_enabled = enabled;
                     crossfade_seconds = seconds.clamp(0.4, 6.0);
@@ -1548,6 +1564,15 @@ mod tests {
             .iter()
             .zip(&pcm)
             .any(|(processed, original)| { (processed - original).abs() > 0.0001 }));
+
+        let half_shared = Arc::new(EqShared::new());
+        half_shared.set_db(0.0, 0.0, 0.0);
+        half_shared.set_preamp(0.5);
+        let half: Vec<f32> = EqSource::new(make_source(), half_shared).collect();
+        assert!(half
+            .iter()
+            .zip(&pcm)
+            .all(|(processed, original)| { (processed - original * 0.5).abs() < 0.000_01 }));
     }
 
     #[test]

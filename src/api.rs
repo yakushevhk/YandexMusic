@@ -1578,11 +1578,18 @@ impl YandexClient {
         Ok(())
     }
 
-    pub fn stream_info(&self, track_id: &str, lossless: bool) -> Result<StreamInfo> {
+    pub fn stream_info(
+        &self,
+        track_id: &str,
+        lossless: bool,
+        efficient: bool,
+    ) -> Result<StreamInfo> {
         let (quality, codecs): (&str, Vec<&str>) = if lossless {
             ("lossless", vec!["flac", "flac-mp4", "mp3"])
+        } else if efficient {
+            ("lq", vec!["mp3", "aac-mp4", "aac"])
         } else {
-            ("hq", vec!["mp3", "aac-mp4", "aac"])
+            ("nq", vec!["mp3", "aac-mp4", "aac"])
         };
         let (ts, sign) = file_info_sign(track_id, quality, &codecs, "raw");
         let query = [

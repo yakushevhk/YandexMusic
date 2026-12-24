@@ -160,6 +160,17 @@ fn color_muted() -> gpui_kit::Hsla {
     }
 }
 
+fn stream_quality_key(track_id: &str, lossless: bool, efficient: bool) -> String {
+    let quality = if lossless {
+        "lossless"
+    } else if efficient {
+        "lq"
+    } else {
+        "nq"
+    };
+    format!("{}:{}", track_id, quality)
+}
+
 fn playback_quality_badge(stream_quality_label: &str) -> Option<(&'static str, bool)> {
     if stream_quality_label.is_empty() {
         return None;
@@ -167,6 +178,10 @@ fn playback_quality_badge(stream_quality_label: &str) -> Option<(&'static str, b
     let label = stream_quality_label.to_lowercase();
     if label.contains("lossless") || label.contains("flac") {
         Some(("FLAC", true))
+    } else if label.contains("lq") {
+        Some(("LQ", false))
+    } else if label.contains("nq") {
+        Some(("NQ", false))
     } else {
         Some(("HQ", false))
     }
@@ -618,17 +633,28 @@ enum EqPreset {
     Bass,
     Vocal,
     Treble,
+    Custom,
 }
 
 impl EqPreset {
-    fn gains_db(self) -> [f32; 3] {
+    fn bands_db(self) -> [f32; 10] {
         match self {
-            Self::Flat => [0.0, 0.0, 0.0],
-            Self::Bass => [4.0, 0.0, -1.0],
-            Self::Vocal => [-1.0, 3.0, 1.0],
-            Self::Treble => [-1.0, 0.0, 4.0],
+            Self::Flat | Self::Custom => [0.0; 10],
+            // Частотная сетка повторяет official desktop equalizer: 60/170/310/600,
+            // 1k/3k/6k/12k/14k/16k. Движок ниже сводит десять канонических
+            // полос в три DSP-полосы, поэтому кривая сохраняет форму, но не bit-exact DSP.
+            Self::Bass => [4.0, 4.5, 4.5, 2.5, 0.5, -2.0, -4.0, -5.0, -5.5, -5.5],
+            Self::Vocal => [-0.5, -0.5, 4.0, 2.5, 2.5, 2.5, 1.5, -0.5, -0.5, -0.5],
+            Self::Treble => [-4.5, -4.5, -4.5, -2.0, 1.0, 5.5, 8.0, 8.0, 8.0, 8.0],
         }
     }
+}
+
+fn eq_broad_gains(bands: &[f32; 10]) -> [f32; 3] {
+    let average = |range: std::ops::Range<usize>| {
+        bands[range.clone()].iter().sum::<f32>() / range.len() as f32
+    };
+    [average(0..2), average(2..6), average(6..10)]
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -792,6 +818,10 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Подсказки клавиш" => "Жылдам пернелер",
         "Волна в плеере" => "Плеердегі толқын",
         "Настройки звука" => "Дыбыс баптаулары",
+        "Оптимальное использует сбалансированный поток; Превосходное — FLAC/FLAC-MP4, когда Яндекс его отдаёт." => "Оңтайлы режим теңдестірілген ағынды қолданады; Керемет режим Яндекс берсе FLAC/FLAC-MP4 пайдаланады.",
+        "уровень" => "деңгей",
+        "Включить эквалайзер" => "Эквалайзерді қосу",
+        "Выключить эквалайзер" => "Эквалайзерді сөндіру",
         "Выключить звук" => "Дыбысты өшіру",
         "Включить звук" => "Дыбысты қосу",
         "Превосходное" => "Керемет",
@@ -1183,6 +1213,10 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Подсказки клавиш" => "Klavish ko‘rsatmalari",
         "Волна в плеере" => "Pleyer to‘lqini",
         "Настройки звука" => "Ovoz sozlamalari",
+        "Оптимальное использует сбалансированный поток; Превосходное — FLAC/FLAC-MP4, когда Яндекс его отдаёт." => "Optimal rejim muvozanatli oqimdan foydalanadi; Ajoyib rejim Yandex taqdim etsa FLAC/FLAC-MP4 ishlatadi.",
+        "уровень" => "daraja",
+        "Включить эквалайзер" => "Ekvalayzerni yoqish",
+        "Выключить эквалайзер" => "Ekvalayzerni faolsizlantirish",
         "Выключить звук" => "Tovushni o‘chirish",
         "Включить звук" => "Tovushni yoqish",
         "Превосходное" => "Ajoyib",
@@ -1481,6 +1515,8 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
 #[derive(Clone, Serialize, Deserialize)]
 struct AppSettings {
     lossless: bool,
+    #[serde(default)]
+    efficient: bool,
     volume: f32,
     #[serde(default)]
     animation_quality: AnimationQuality,
@@ -1490,6 +1526,12 @@ struct AppSettings {
     playback_speed: f32,
     #[serde(default)]
     eq_preset: EqPreset,
+    #[serde(default = "default_eq_bands")]
+    eq_bands_db: [f32; 10],
+    #[serde(default = "default_eq_preamp")]
+    eq_preamp: f32,
+    #[serde(default)]
+    eq_enabled: bool,
     #[serde(default = "default_crossfade_enabled")]
     crossfade_enabled: bool,
     #[serde(default = "default_crossfade_seconds")]
@@ -1550,6 +1592,14 @@ struct AppSettings {
     window_height: f32,
 }
 
+fn default_eq_bands() -> [f32; 10] {
+    [0.0; 10]
+}
+
+fn default_eq_preamp() -> f32 {
+    1.0
+}
+
 fn default_playback_speed() -> f32 {
     1.0
 }
@@ -1608,11 +1658,15 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             lossless: false,
+            efficient: false,
             volume: 0.82,
             animation_quality: AnimationQuality::Auto,
             animation_style: AnimationStyle::Nebula,
             playback_speed: 1.0,
             eq_preset: EqPreset::Flat,
+            eq_bands_db: default_eq_bands(),
+            eq_preamp: default_eq_preamp(),
+            eq_enabled: false,
             crossfade_enabled: true,
             crossfade_seconds: 0.7,
             prefetch_mode: PrefetchMode::Balanced,
@@ -1781,6 +1835,8 @@ pub struct YandexFast {
     library_filter_input: Entity<InputState>,
     volume_slider: Entity<SliderState>,
     seek_slider: Entity<SliderState>,
+    eq_sliders: Vec<Entity<SliderState>>,
+    eq_preamp_slider: Entity<SliderState>,
     token: String,
     account: Option<Account>,
     page: Page,
@@ -1876,12 +1932,16 @@ pub struct YandexFast {
     volume: f32,
     muted_volume: Option<f32>,
     lossless: bool,
+    efficient: bool,
     animation_quality: AnimationQuality,
     animation_style: AnimationStyle,
     cover_palette: Option<gpui_kit::Hsla>,
     cover_palette_track_id: Option<String>,
     playback_speed: f32,
     eq_preset: EqPreset,
+    eq_bands_db: [f32; 10],
+    eq_preamp: f32,
+    eq_enabled: bool,
     crossfade_enabled: bool,
     crossfade_seconds: f32,
     prefetch_mode: PrefetchMode,
@@ -3908,6 +3968,7 @@ fn prepare_audio(
     token: String,
     track: Track,
     lossless: bool,
+    efficient: bool,
     progressive: bool,
 ) -> Result<PreparedAudio> {
     let client = YandexClient::new(token);
@@ -3922,7 +3983,7 @@ fn prepare_audio(
             stream_finished = fresh.stream_finished;
         }
     }
-    let info = client.stream_info(&track.id, lossless)?;
+    let info = client.stream_info(&track.id, lossless, efficient)?;
     let data = if progressive {
         let response = client.open_stream(&info.url)?;
         let byte_len = response.content_length();
@@ -4203,6 +4264,35 @@ impl YandexFast {
                 .step(1.)
                 .default_value(0.)
         });
+        let initial_eq_bands = if settings.eq_preset != EqPreset::Flat
+            && settings
+                .eq_bands_db
+                .iter()
+                .all(|value| value.abs() < f32::EPSILON)
+        {
+            settings.eq_preset.bands_db()
+        } else {
+            settings.eq_bands_db
+        };
+        let eq_sliders = initial_eq_bands
+            .iter()
+            .map(|value| {
+                cx.new(|_| {
+                    SliderState::new()
+                        .min(-12.)
+                        .max(12.)
+                        .step(0.1)
+                        .default_value(*value)
+                })
+            })
+            .collect::<Vec<_>>();
+        let eq_preamp_slider = cx.new(|_| {
+            SliderState::new()
+                .min(0.5)
+                .max(1.5)
+                .step(0.01)
+                .default_value(settings.eq_preamp.clamp(0.5, 1.5))
+        });
 
         let mut subscriptions = Vec::new();
         subscriptions.push(cx.subscribe_in(
@@ -4322,6 +4412,36 @@ impl YandexFast {
                 },
             ),
         );
+        subscriptions.push(
+            cx.subscribe(&eq_preamp_slider, |this, _, event: &SliderEvent, cx| {
+                let value = match event {
+                    SliderEvent::Change(value) | SliderEvent::Release(value) => value.start(),
+                };
+                this.eq_preamp = value.clamp(0.5, 1.5);
+                this.eq_preset = EqPreset::Custom;
+                this.apply_equalizer();
+                if matches!(event, SliderEvent::Release(_)) {
+                    this.persist_settings();
+                }
+                cx.notify();
+            }),
+        );
+        for (index, eq_slider) in eq_sliders.iter().enumerate() {
+            subscriptions.push(
+                cx.subscribe(eq_slider, move |this, _, event: &SliderEvent, cx| {
+                    let value = match event {
+                        SliderEvent::Change(value) | SliderEvent::Release(value) => value.start(),
+                    };
+                    this.eq_bands_db[index] = value.clamp(-12.0, 12.0);
+                    this.eq_preset = EqPreset::Custom;
+                    this.apply_equalizer();
+                    if matches!(event, SliderEvent::Release(_)) {
+                        this.persist_settings();
+                    }
+                    cx.notify();
+                }),
+            );
+        }
         subscriptions.push(cx.subscribe(
             &seek_slider,
             |this, _, event: &SliderEvent, cx| match event {
@@ -4386,6 +4506,8 @@ impl YandexFast {
             library_filter_input,
             volume_slider,
             seek_slider,
+            eq_sliders,
+            eq_preamp_slider,
             token: String::new(),
             account: None,
             page: Page::Home,
@@ -4481,12 +4603,16 @@ impl YandexFast {
             volume: settings.volume,
             muted_volume: None,
             lossless: settings.lossless,
+            efficient: settings.efficient,
             animation_quality: settings.animation_quality,
             animation_style: settings.animation_style,
             cover_palette: None,
             cover_palette_track_id: None,
             playback_speed: settings.playback_speed,
             eq_preset: settings.eq_preset,
+            eq_bands_db: initial_eq_bands,
+            eq_preamp: settings.eq_preamp.clamp(0.5, 1.5),
+            eq_enabled: settings.eq_enabled,
             crossfade_enabled: settings.crossfade_enabled,
             crossfade_seconds: settings.crossfade_seconds.clamp(0.4, 6.0),
             prefetch_mode: settings.prefetch_mode,
@@ -4566,7 +4692,7 @@ impl YandexFast {
         };
         app.player.volume(app.volume);
         app.player.speed(app.playback_speed);
-        app.player.eq(app.eq_preset.gains_db());
+        app.apply_equalizer();
         app.player
             .crossfade(app.crossfade_enabled, app.crossfade_seconds);
         app.player.output_device(app.output_device.clone());
@@ -4700,11 +4826,15 @@ impl YandexFast {
     fn persist_settings(&self) {
         save_settings(AppSettings {
             lossless: self.lossless,
+            efficient: self.efficient,
             volume: self.volume,
             animation_quality: self.animation_quality,
             animation_style: self.animation_style,
             playback_speed: self.playback_speed,
             eq_preset: self.eq_preset,
+            eq_bands_db: self.eq_bands_db,
+            eq_preamp: self.eq_preamp,
+            eq_enabled: self.eq_enabled,
             crossfade_enabled: self.crossfade_enabled,
             crossfade_seconds: self.crossfade_seconds,
             prefetch_mode: self.prefetch_mode,
@@ -4847,9 +4977,33 @@ impl YandexFast {
         cx.notify();
     }
 
-    fn set_eq_preset(&mut self, preset: EqPreset, cx: &mut Context<Self>) {
+    fn apply_equalizer(&self) {
+        if self.eq_enabled {
+            self.player.eq(eq_broad_gains(&self.eq_bands_db));
+            self.player.preamp(self.eq_preamp);
+        } else {
+            self.player.eq([0.0, 0.0, 0.0]);
+            self.player.preamp(1.0);
+        }
+    }
+
+    fn set_eq_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.eq_enabled = enabled;
+        self.apply_equalizer();
+        self.persist_settings();
+        cx.notify();
+    }
+
+    fn set_eq_preset(&mut self, preset: EqPreset, window: &mut Window, cx: &mut Context<Self>) {
         self.eq_preset = preset;
-        self.player.eq(preset.gains_db());
+        self.eq_bands_db = preset.bands_db();
+        self.eq_preamp = 1.0;
+        for (slider, value) in self.eq_sliders.iter().zip(self.eq_bands_db) {
+            slider.update(cx, |slider, cx| slider.set_value(value, window, cx));
+        }
+        self.eq_preamp_slider
+            .update(cx, |slider, cx| slider.set_value(1.0, window, cx));
+        self.apply_equalizer();
         self.persist_settings();
         cx.notify();
     }
@@ -8221,7 +8375,7 @@ impl YandexFast {
             track.artist_line(),
             track.title
         );
-        let audio_key = format!("{}:{}", track.id, self.lossless);
+        let audio_key = stream_quality_key(&track.id, self.lossless, self.efficient);
         let cached_audio = self.audio_prefetch_cache.remove(&audio_key);
         // Держим только ближайшие один-два потока и только в памяти. При переходе
         // второй prefetch остаётся полезным, а устаревшие ветки очереди сразу evict-ятся.
@@ -8233,6 +8387,7 @@ impl YandexFast {
         self.player.stop();
         let token = self.token.clone();
         let lossless = self.lossless;
+        let efficient = self.efficient;
         // Для seek-resume и глав аудиокниг держим поток только в памяти: progressive reader
         // умеет HTTP Range, но AAC/MP4 decoder не всегда корректно переживает прыжок внутрь
         // недогруженного compressed stream. На диск аудио по-прежнему не пишется.
@@ -8245,7 +8400,7 @@ impl YandexFast {
                     if let Some(prepared) = cached_audio {
                         Ok(prepared)
                     } else {
-                        prepare_audio(token, track, lossless, !force_memory_audio)
+                        prepare_audio(token, track, lossless, efficient, !force_memory_audio)
                     }
                 })
                 .await;
@@ -8387,7 +8542,7 @@ impl YandexFast {
         if track.duration_ms > 6 * 60 * 1000 {
             return;
         }
-        let key = format!("{}:{}", track.id, self.lossless);
+        let key = stream_quality_key(&track.id, self.lossless, self.efficient);
         if self.audio_prefetch_cache.contains_key(&key)
             || !self.audio_prefetch_keys.insert(key.clone())
         {
@@ -8395,6 +8550,7 @@ impl YandexFast {
         }
         let token = self.token.clone();
         let lossless = self.lossless;
+        let efficient = self.efficient;
         let prefetch_mode = self.prefetch_mode;
         let generation = self.generation;
         let expected_track_id = track.id.clone();
@@ -8425,7 +8581,9 @@ impl YandexFast {
                 return;
             }
             let prepared = cx
-                .background_spawn(async move { prepare_audio(token, track, lossless, true) })
+                .background_spawn(
+                    async move { prepare_audio(token, track, lossless, efficient, true) },
+                )
                 .await;
             this.update(cx, |this, _| {
                 this.audio_prefetch_keys.remove(&key);
@@ -8497,7 +8655,7 @@ impl YandexFast {
             .into_iter()
             .filter_map(|index| self.queue.get(index))
             .filter(|track| track.duration_ms <= 6 * 60 * 1000)
-            .map(|track| format!("{}:{}", track.id, self.lossless))
+            .map(|track| stream_quality_key(&track.id, self.lossless, self.efficient))
             .collect()
     }
 
@@ -8518,7 +8676,7 @@ impl YandexFast {
             if track.duration_ms > 6 * 60 * 1000 {
                 continue;
             }
-            let key = format!("{}:{}", track.id, self.lossless);
+            let key = stream_quality_key(&track.id, self.lossless, self.efficient);
             if self.audio_prefetch_cache.contains_key(&key)
                 || !self.audio_prefetch_keys.insert(key.clone())
             {
@@ -8526,6 +8684,7 @@ impl YandexFast {
             }
             let token = self.token.clone();
             let lossless = self.lossless;
+            let efficient = self.efficient;
             let prefetch_mode = self.prefetch_mode;
             let generation = self.generation;
             let expected_track_id = track.id.clone();
@@ -8559,7 +8718,9 @@ impl YandexFast {
                     return;
                 }
                 let prepared = cx
-                    .background_spawn(async move { prepare_audio(token, track, lossless, false) })
+                    .background_spawn(async move {
+                        prepare_audio(token, track, lossless, efficient, false)
+                    })
                     .await;
                 this.update(cx, |this, _| {
                     this.audio_prefetch_keys.remove(&key);
@@ -9306,7 +9467,7 @@ impl YandexFast {
             ContextMenuTarget::Playlist(_) | ContextMenuTarget::Account => 4.0,
             ContextMenuTarget::Album(_) => 4.0,
             ContextMenuTarget::Artist(_) => 5.0,
-            ContextMenuTarget::PlayerSoundSettings => 9.5,
+            ContextMenuTarget::PlayerSoundSettings => 13.0,
         };
         // Реальная строка выше своего text-sm: вертикальные padding'и, gap и
         // рамка панели в сумме дают почти 44 px на пункт. Заниженная оценка
@@ -9718,10 +9879,11 @@ impl YandexFast {
                         )
                         .into_any_element(),
                 );
-                for (id, target_lossless, russian, english, description_russian, description_english) in [
+                for (id, target_lossless, target_efficient, russian, english, description_russian, description_english) in [
                     (
                         "sound-quality-superb",
                         true,
+                        false,
                         "Превосходное",
                         "Superb",
                         "Музыка в lossless и других высококачественных форматах для быстрого интернета и хорошей акустики",
@@ -9730,13 +9892,23 @@ impl YandexFast {
                     (
                         "sound-quality-balanced",
                         false,
+                        false,
                         "Оптимальное",
                         "Balanced",
                         "Сбалансированный звук для большинства устройств",
                         "Balanced sound for most devices",
                     ),
+                    (
+                        "sound-quality-efficient",
+                        false,
+                        true,
+                        "Экономичное",
+                        "Efficient",
+                        "Стабильное звучание при медленном интернете",
+                        "Stable sound with a slow internet connection",
+                    ),
                 ] {
-                    let selected = self.lossless == target_lossless;
+                    let selected = self.lossless == target_lossless && self.efficient == target_efficient;
                     let row = div()
                         .id(id)
                         .v_flex()
@@ -9782,42 +9954,197 @@ impl YandexFast {
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.lossless = target_lossless;
+                            this.efficient = target_efficient;
                             this.persist_settings();
                             this.close_context_menu_deferred(cx);
                         }));
                     rows.push(row.into_any_element());
                 }
+                let eq_enabled = self.eq_enabled;
                 rows.push(
                     div()
+                        .h_flex()
+                        .w_full()
                         .px_3()
                         .pt_2()
                         .pb_1()
-                        .text_xs()
-                        .font_medium()
-                        .text_color(color_muted())
-                        .child(self.tr("Эквалайзер", "Equalizer"))
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .text_base()
+                                .font_medium()
+                                .text_color(color_fg())
+                                .child(self.tr("Эквалайзер", "Equalizer")),
+                        )
+                        .child(
+                            div()
+                                .id("sound-eq-toggle")
+                                .relative()
+                                .w(px(34.))
+                                .h(px(20.))
+                                .rounded_full()
+                                .cursor_pointer()
+                                .bg(if eq_enabled {
+                                    color_yellow()
+                                } else {
+                                    color_fg().opacity(0.16)
+                                })
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .top(px(2.))
+                                        .left(px(if eq_enabled { 16. } else { 2. }))
+                                        .size(px(16.))
+                                        .rounded_full()
+                                        .bg(if eq_enabled {
+                                            color_panel()
+                                        } else {
+                                            color_fg()
+                                        }),
+                                )
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.set_eq_enabled(!this.eq_enabled, cx);
+                                })),
+                        )
                         .into_any_element(),
                 );
-                for (preset, id, russian, english) in [
+                let frequency_sliders = self
+                    .eq_sliders
+                    .iter()
+                    .zip([
+                        "60", "170", "310", "600", "1k", "3k", "6k", "12k", "14k", "16k",
+                    ])
+                    .map(|(slider, label)| {
+                        div()
+                            .v_flex()
+                            .w(px(24.))
+                            .items_center()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .h(px(96.))
+                                    .w_full()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(Slider::new(slider).vertical().disabled(!eq_enabled)),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .line_height(px(12.))
+                                    .text_color(color_muted())
+                                    .child(label),
+                            )
+                            .into_any_element()
+                    })
+                    .collect::<Vec<_>>();
+                let preamp_column = div()
+                    .v_flex()
+                    .w(px(58.))
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        div()
+                            .h_flex()
+                            .w_full()
+                            .items_end()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .h(px(96.))
+                                    .w(px(28.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(
+                                        Slider::new(&self.eq_preamp_slider)
+                                            .vertical()
+                                            .disabled(!eq_enabled),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .v_flex()
+                                    .h(px(96.))
+                                    .justify_between()
+                                    .text_xs()
+                                    .text_color(color_muted())
+                                    .child(div().child("+12"))
+                                    .child(div().child("0"))
+                                    .child(div().child("-12")),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .text_xs()
+                            .line_height(px(12.))
+                            .text_center()
+                            .text_color(color_muted())
+                            .child(self.tr("уровень", "level")),
+                    );
+                rows.push(
+                    div()
+                        .px_3()
+                        .py_2()
+                        .opacity(if eq_enabled { 1.0 } else { 0.48 })
+                        .child(
+                            div()
+                                .h_flex()
+                                .w_full()
+                                .gap_2()
+                                .items_end()
+                                .child(preamp_column)
+                                .child(
+                                    div()
+                                        .h_flex()
+                                        .flex_1()
+                                        .justify_between()
+                                        .items_end()
+                                        .children(frequency_sliders),
+                                ),
+                        )
+                        .into_any_element(),
+                );
+                let preset_buttons = [
                     (EqPreset::Flat, "sound-eq-flat", "Ровный", "Flat"),
                     (EqPreset::Bass, "sound-eq-bass", "Бас", "Bass"),
                     (EqPreset::Vocal, "sound-eq-vocal", "Вокал", "Vocal"),
                     (EqPreset::Treble, "sound-eq-treble", "Верх", "Treble"),
-                ] {
+                ]
+                .into_iter()
+                .map(|(preset, id, russian, english)| {
                     let selected = self.eq_preset == preset;
-                    menu_row!(
-                        id,
-                        if selected {
-                            format!("✓ {}", self.tr(russian, english))
-                        } else {
-                            self.tr(russian, english).to_string()
-                        },
-                        cx.listener(move |this, _, _, cx| {
-                            this.set_eq_preset(preset, cx);
-                            this.close_context_menu_deferred(cx);
-                        })
-                    );
-                }
+                    let button =
+                        Button::new(id)
+                            .label(self.tr(russian, english))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.set_eq_preset(preset, window, cx);
+                            }));
+                    button
+                        .ghost()
+                        .selected(selected)
+                        .disabled(!eq_enabled)
+                        .into_any_element()
+                })
+                .collect::<Vec<_>>();
+                rows.push(
+                    div()
+                        .px_2()
+                        .pb_2()
+                        .opacity(if eq_enabled { 1.0 } else { 0.48 })
+                        .child(
+                            div()
+                                .h_flex()
+                                .w_full()
+                                .gap_1()
+                                .justify_between()
+                                .children(preset_buttons),
+                        )
+                        .into_any_element(),
+                );
             }
             ContextMenuTarget::Account => {
                 menu_row!(
@@ -9872,6 +10199,7 @@ impl YandexFast {
                         .bg(color_panel().opacity(0.96))
                         .border_1()
                         .border_color(color_fg().opacity(0.04))
+                        .shadow_lg()
                         .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
                         .child(
                             div()
@@ -10874,7 +11202,11 @@ impl YandexFast {
         let collapsed = self.collapsed_sidebar();
         let item = ListItem::new(id).rounded_3xl();
         let item = item.py_3();
-        let item = if collapsed { item.px_1() } else { item.px_3() };
+        let item = if collapsed {
+            item.px_1()
+        } else {
+            item.pl_3().pr_8()
+        };
         item.accessibility_label(label)
             .child(
                 div()
@@ -10894,8 +11226,7 @@ impl YandexFast {
                         this.child(
                             div()
                                 .text_sm()
-                                .when(active, |this| this.font_semibold())
-                                .when(!active, |this| this.font_medium())
+                                .font_medium()
                                 .text_color(if active { color_fg() } else { color_muted() })
                                 .child(label),
                         )
@@ -12073,10 +12404,18 @@ impl YandexFast {
                     .h_flex()
                     .items_center()
                     .when(collapsed, |this| this.justify_center())
+                    .when(!collapsed, |this| this.ml(-px(4.)))
                     .child(if collapsed {
                         svg()
                             .data(include_bytes!("../assets/brand/logo-mark.svg"))
                             .size(px(48.))
+                            .text_color(color_brand())
+                            .into_any_element()
+                    } else if self.interface_language == InterfaceLanguage::English {
+                        svg()
+                            .data(include_bytes!("../assets/brand/logo-left-en.svg"))
+                            .w(px(138.))
+                            .h(px(48.))
                             .text_color(color_brand())
                             .into_any_element()
                     } else {
@@ -17983,16 +18322,20 @@ impl YandexFast {
             .child(
                 div().v_flex().gap_3()
                     .child(div().font_semibold().child(self.tr("Настройки звука", "Sound settings")))
-                    .child(muted(self.tr("HQ MP3 стартует быстрее; Lossless использует FLAC/FLAC-MP4, когда Яндекс его отдаёт.", "HQ MP3 starts faster; Lossless uses FLAC/FLAC-MP4 when Yandex provides it.")))
+                    .child(muted(self.tr("Оптимальное использует сбалансированный поток; Превосходное — FLAC/FLAC-MP4, когда Яндекс его отдаёт.", "Balanced uses the balanced stream; Superb uses FLAC/FLAC-MP4 when Yandex provides it.")))
                     .child(
                         div().h_flex().gap_2()
                             .child({
-                                let button = Button::new("quality-lossless").label(self.tr("Превосходное", "Superb")).on_click(cx.listener(|this, _, _, cx| { this.lossless = true; this.persist_settings(); cx.notify(); }));
+                                let button = Button::new("quality-lossless").label(self.tr("Превосходное", "Superb")).on_click(cx.listener(|this, _, _, cx| { this.lossless = true; this.efficient = false; this.persist_settings(); cx.notify(); }));
                                 button.ghost().selected(self.lossless)
                             })
                             .child({
-                                let button = Button::new("quality-hq").label(self.tr("Оптимальное", "Balanced")).on_click(cx.listener(|this, _, _, cx| { this.lossless = false; this.persist_settings(); cx.notify(); }));
-                                button.ghost().selected(!self.lossless)
+                                let button = Button::new("quality-hq").label(self.tr("Оптимальное", "Balanced")).on_click(cx.listener(|this, _, _, cx| { this.lossless = false; this.efficient = false; this.persist_settings(); cx.notify(); }));
+                                button.ghost().selected(!self.lossless && !self.efficient)
+                            })
+                            .child({
+                                let button = Button::new("quality-efficient").label(self.tr("Экономичное", "Efficient")).on_click(cx.listener(|this, _, _, cx| { this.lossless = false; this.efficient = true; this.persist_settings(); cx.notify(); }));
+                                button.ghost().selected(self.efficient)
                             })
                     )
             )
@@ -18069,8 +18412,8 @@ impl YandexFast {
                                     ]
                                     .into_iter()
                                     .map(|(preset, id, label)| {
-                                        let button = Button::new(id).label(label).on_click(cx.listener(move |this, _, _, cx| {
-                                            this.set_eq_preset(preset, cx)
+                                        let button = Button::new(id).label(label).on_click(cx.listener(move |this, _, window, cx| {
+                                            this.set_eq_preset(preset, window, cx)
                                         }));
                                         button.ghost().selected(self.eq_preset == preset)
                                     }),
@@ -18453,32 +18796,21 @@ impl YandexFast {
                     .right_0()
                     .flex()
                     .justify_center()
-                    .child(
-                        div()
-                            .h_flex()
-                            .items_center()
-                            .gap_2()
-                            .child(
-                                div()
-                                    .text_size(px(48.))
-                                    .font_bold()
-                                    .text_color(color_yellow())
-                                    .child("Yandex"),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(48.))
-                                    .text_color(color_yellow())
-                                    .child("✦"),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(48.))
-                                    .font_bold()
-                                    .text_color(color_yellow())
-                                    .child("Music"),
-                            ),
-                    ),
+                    .child(if self.interface_language == InterfaceLanguage::English {
+                        svg()
+                            .data(include_bytes!("../assets/brand/logo-center-en.svg"))
+                            .w(px(331.2))
+                            .h(px(48.))
+                            .text_color(color_yellow())
+                            .into_any_element()
+                    } else {
+                        svg()
+                            .data(include_bytes!("../assets/brand/logo-center-ru.svg"))
+                            .w(px(392.4))
+                            .h(px(48.))
+                            .text_color(color_yellow())
+                            .into_any_element()
+                    }),
             )
             .child(
                 div()
@@ -18489,7 +18821,9 @@ impl YandexFast {
                     .child(
                         div()
                             .v_flex()
-                            .w(px(560.))
+                            .w_full()
+                            .max_w(px(760.))
+                            .px_4()
                             .items_center()
                             .gap_4()
                             .child({
@@ -20147,9 +20481,9 @@ pub fn run() {
 mod tests {
     use super::{
         account_subscription_summary, analyze_cover_palette, kazakh_text, parse_csv_line,
-        playback_quality_badge, playlist_csv, rate_limited, seed_hue, track_from_csv_cells,
-        uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg,
-        wave_dark_chrome, AnimationQuality, InterfaceLanguage, Page, WaveAuraLayer,
+        playback_quality_badge, playlist_csv, rate_limited, seed_hue, stream_quality_key,
+        track_from_csv_cells, uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics,
+        wave_aura_svg, wave_dark_chrome, AnimationQuality, InterfaceLanguage, Page, WaveAuraLayer,
     };
 
     #[test]
@@ -20191,6 +20525,13 @@ mod tests {
     }
 
     #[test]
+    fn stream_quality_key_distinguishes_all_three_modes() {
+        assert_eq!(stream_quality_key("42", true, false), "42:lossless");
+        assert_eq!(stream_quality_key("42", false, false), "42:nq");
+        assert_eq!(stream_quality_key("42", false, true), "42:lq");
+    }
+
+    #[test]
     fn playback_quality_badge_distinguishes_lossless_and_hq() {
         assert_eq!(playback_quality_badge(""), None);
         assert_eq!(
@@ -20200,6 +20541,14 @@ mod tests {
         assert_eq!(
             playback_quality_badge("hq · mp3 · 320 kbps"),
             Some(("HQ", false))
+        );
+        assert_eq!(
+            playback_quality_badge("nq · mp3 · 192 kbps"),
+            Some(("NQ", false))
+        );
+        assert_eq!(
+            playback_quality_badge("lq · aac · 64 kbps"),
+            Some(("LQ", false))
         );
     }
 
