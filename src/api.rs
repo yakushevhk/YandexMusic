@@ -121,6 +121,8 @@ pub struct Account {
     pub plus: bool,
     pub region: String,
     #[serde(default)]
+    pub avatar_url: String,
+    #[serde(default)]
     pub full_name: String,
     #[serde(default)]
     pub registered_at: String,
@@ -691,6 +693,23 @@ impl YandexClient {
         response_json(resp)
     }
 
+    fn yandex_id_avatar_url(&self) -> Option<String> {
+        network_request();
+        let response = self
+            .http
+            .get("https://login.yandex.ru/info?format=json")
+            .header("Authorization", format!("OAuth {}", self.token))
+            .send();
+        let json = response_json(response).ok()?;
+        let empty = json
+            .get("is_avatar_empty")
+            .and_then(|value| value.as_bool())
+            .unwrap_or(true);
+        let avatar_id = json.get("default_avatar_id")?.as_str()?;
+        (!empty && !avatar_id.is_empty())
+            .then(|| format!("https://avatars.yandex.net/get-yapic/{avatar_id}/islands-200"))
+    }
+
     pub fn account(&self) -> Result<Account> {
         let json = self.get("/account/status", &[])?;
         let r = json.get("result").cloned().unwrap_or(Value::Null);
@@ -699,6 +718,7 @@ impl YandexClient {
         if uid == 0 {
             return Err(anyhow!("токен не принят: аккаунт не вернулся"));
         }
+        let avatar_url = self.yandex_id_avatar_url().unwrap_or_default();
         let plus = r
             .get("plus")
             .and_then(|p| p.get("hasPlus"))
@@ -754,6 +774,7 @@ impl YandexClient {
             display_name: get_string(&a, "displayName").or_if_empty(|| get_string(&a, "login")),
             plus,
             region: get_string(&a, "regionCode"),
+            avatar_url,
             full_name: get_string(&a, "fullName"),
             registered_at: get_string(&a, "registeredAt"),
             subscription_product: get_string(&product, "type"),

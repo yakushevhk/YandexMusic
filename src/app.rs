@@ -351,11 +351,18 @@ enum ContextMenuTarget {
     PlayerSoundSettings,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AccountMenuSection {
+    Language,
+    Appearance,
+}
+
 #[derive(Clone)]
 struct ContextMenuState {
     x: f32,
     y: f32,
     target: ContextMenuTarget,
+    account_expanded: Option<AccountMenuSection>,
 }
 
 #[derive(Clone)]
@@ -1039,6 +1046,12 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Громкость ниже" => "Дыбыс деңгейін төмендету",
         "Громкость выше" => "Дыбыс деңгейін жоғарылату",
         "Настройки аккаунта" => "Аккаунт баптаулары",
+        "Управление аккаунтом" => "Аккаунтты басқару",
+        "Чат с поддержкой" => "Қолдау қызметімен чат",
+        "Внешний вид" => "Сыртқы түрі",
+        "Всегда светлый" => "Әрқашан ашық",
+        "Всегда тёмный" => "Әрқашан қара",
+        "Как в системе" => "Жүйедегідей",
         "Скопировать диагностику" => "Диагностиканы көшіру",
         "Открыть аккаунт в браузере" => "Аккаунтты браузерде ашу",
         "Выйти" => "Шығу",
@@ -1488,6 +1501,12 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Громкость ниже" => "Ovozni kamaytirish",
         "Громкость выше" => "Ovozni oshirish",
         "Настройки аккаунта" => "Hisob sozlamalari",
+        "Управление аккаунтом" => "Akkauntni boshqarish",
+        "Чат с поддержкой" => "Yordam xizmati bilan chat",
+        "Внешний вид" => "Tashqi ko‘rinish",
+        "Всегда светлый" => "Har doim yorug‘",
+        "Всегда тёмный" => "Har doim qorong‘i",
+        "Как в системе" => "Tizimdagi kabi",
         "Скопировать диагностику" => "Diagnostikani nusxalash",
         "Открыть аккаунт в браузере" => "Hisobni brauzerda ochish",
         "Выйти" => "Chiqish",
@@ -1743,6 +1762,8 @@ struct AppSettings {
     #[serde(default)]
     light_theme: bool,
     #[serde(default)]
+    system_theme: bool,
+    #[serde(default)]
     debug_overlay: bool,
     #[serde(default)]
     output_device: Option<String>,
@@ -1865,6 +1886,7 @@ impl Default for AppSettings {
             interface_language: String::new(),
             english_ui: false,
             light_theme: false,
+            system_theme: false,
             debug_overlay: false,
             output_device: None,
             mini_player: false,
@@ -2158,6 +2180,7 @@ pub struct YandexFast {
     onboarding_visible: bool,
     interface_language: InterfaceLanguage,
     light_theme: bool,
+    system_theme: bool,
     debug_overlay: bool,
     debug_frame_count: u32,
     debug_fps: f32,
@@ -4333,7 +4356,15 @@ fn cover(url: String, size: f32, rounded: bool) -> Div {
             } else {
                 img(url)
             };
-            this.child(image.object_fit(ObjectFit::Cover).w_full().h_full())
+            // GPUI clips children only rectangularly; the image element must carry
+            // the same radius itself for circular avatars and rounded covers.
+            this.child(
+                image
+                    .object_fit(ObjectFit::Cover)
+                    .rounded(px(radius))
+                    .w_full()
+                    .h_full(),
+            )
         })
 }
 
@@ -4807,6 +4838,12 @@ impl YandexFast {
         }
         let interface_language =
             InterfaceLanguage::resolve(&settings.interface_language, settings.english_ui);
+        if settings.system_theme {
+            settings.light_theme = matches!(
+                window.appearance(),
+                gpui_kit::WindowAppearance::Light | gpui_kit::WindowAppearance::VibrantLight
+            );
+        }
         LIGHT_THEME.store(settings.light_theme, Ordering::Relaxed);
         Self::apply_component_theme(window, cx, settings.light_theme);
         let root_focus = cx.focus_handle().tab_stop(true);
@@ -5326,6 +5363,7 @@ impl YandexFast {
             onboarding_visible: !settings.onboarding_seen,
             interface_language,
             light_theme: settings.light_theme,
+            system_theme: settings.system_theme,
             debug_overlay: settings.debug_overlay,
             debug_frame_count: 0,
             debug_fps: 0.0,
@@ -5542,6 +5580,7 @@ impl YandexFast {
             interface_language: self.interface_language.code().into(),
             english_ui: self.interface_language == InterfaceLanguage::English,
             light_theme: self.light_theme,
+            system_theme: self.system_theme,
             debug_overlay: self.debug_overlay,
             output_device: self.output_device.clone(),
             mini_player: self.mini_player,
@@ -6620,7 +6659,11 @@ impl YandexFast {
                             let _ = save_token(&token);
                         }
                         this.token = token;
+                        let avatar_url = account.avatar_url.clone();
                         this.account = Some(account);
+                        if !avatar_url.is_empty() {
+                            this.prefetch_covers(vec![avatar_url], cx);
+                        }
                         this.status = "Подключено".into();
                         this.page = Page::Home;
                         this.load_home(cx);
@@ -10220,6 +10263,7 @@ impl YandexFast {
             x: position.x.into(),
             y: position.y.into(),
             target,
+            account_expanded: None,
         });
         cx.stop_propagation();
         cx.notify();
@@ -10372,6 +10416,530 @@ impl YandexFast {
         cx.notify();
     }
 
+    fn render_account_context_menu(
+        &mut self,
+        cx: &mut Context<Self>,
+        viewport_height: f32,
+    ) -> Stateful<Div> {
+        let expanded = self
+            .context_menu
+            .as_ref()
+            .and_then(|menu| menu.account_expanded);
+        let menu_width = 320.0;
+        let base_height = 470.0;
+        let expanded_height: f32 = match expanded {
+            Some(AccountMenuSection::Language) => 544.0,
+            Some(AccountMenuSection::Appearance) => 559.0,
+            None => base_height,
+        };
+        let menu_height = expanded_height.min((viewport_height - 32.0).max(320.0));
+        // Official UserWidget geometry: desktop iframe width 320px, anchored 20px
+        // from the sidebar edge and 16px above the 80px account row. The player
+        // occupies another 80px at the bottom.
+        let x = 20.0;
+        let y = (viewport_height - 176.0 - menu_height).max(8.0);
+
+        let surface = if light_theme() {
+            rgb_to_hsla(1.0, 1.0, 1.0, 1.0)
+        } else {
+            rgb_to_hsla(31.0 / 255.0, 31.0 / 255.0, 36.0 / 255.0, 1.0)
+        };
+        let submenu_surface = if light_theme() {
+            rgb_to_hsla(238.0 / 255.0, 238.0 / 255.0, 244.0 / 255.0, 1.0)
+        } else {
+            rgb_to_hsla(58.0 / 255.0, 58.0 / 255.0, 66.0 / 255.0, 1.0)
+        };
+        let fg = if light_theme() {
+            rgb_to_hsla(38.0 / 255.0, 38.0 / 255.0, 51.0 / 255.0, 1.0)
+        } else {
+            rgb_to_hsla(250.0 / 255.0, 250.0 / 255.0, 1.0, 1.0)
+        };
+        let muted = if light_theme() {
+            rgb_to_hsla(133.0 / 255.0, 136.0 / 255.0, 158.0 / 255.0, 1.0)
+        } else {
+            rgb_to_hsla(240.0 / 255.0, 240.0 / 255.0, 1.0, 0.46)
+        };
+        let separator = fg.opacity(if light_theme() { 0.28 } else { 0.08 });
+        let hover_bg = fg.opacity(if light_theme() { 0.2 } else { 0.1 });
+        let pressed_bg = fg.opacity(if light_theme() { 0.26 } else { 0.14 });
+
+        macro_rules! account_row {
+            ($id:expr, $icon:expr, $label:expr, $top:expr, $expanded_row:expr, $handler:expr) => {{
+                let handler = $handler;
+                let expanded_row = $expanded_row;
+                div()
+                    .id($id)
+                    .absolute()
+                    .left(px(8.))
+                    .top(px($top))
+                    .w(px(296.))
+                    .h(px(44.))
+                    .h_flex()
+                    .items_center()
+                    .gap(px(16.))
+                    .px(px(16.))
+                    .rounded(px(12.))
+                    .cursor_pointer()
+                    .text_size(px(16.))
+                    .line_height(px(20.))
+                    .text_color(fg)
+                    .when(expanded_row, |this| this.bg(pressed_bg))
+                    .hover(|this| {
+                        if expanded_row {
+                            this.bg(pressed_bg)
+                        } else {
+                            this.bg(hover_bg)
+                        }
+                    })
+                    .child(Icon::new($icon).with_size(px(24.)).text_color(fg))
+                    .child($label)
+                    .on_click(move |event, window, cx| {
+                        cx.stop_propagation();
+                        handler(event, window, cx);
+                    })
+                    .into_any_element()
+            }};
+        }
+
+        let account = self.account.clone();
+        let display_name = account
+            .as_ref()
+            .map(|account| {
+                if account.display_name.is_empty() {
+                    account.login.clone()
+                } else {
+                    account.display_name.clone()
+                }
+            })
+            .unwrap_or_default();
+        let login = account
+            .as_ref()
+            .map(|account| account.login.clone())
+            .unwrap_or_default();
+        let plus = account
+            .as_ref()
+            .map(|account| account.plus)
+            .unwrap_or(false);
+        let avatar_url = account
+            .as_ref()
+            .map(|account| account.avatar_url.clone())
+            .unwrap_or_default();
+
+        let language_label = match self.interface_language {
+            InterfaceLanguage::Russian => "Русский",
+            InterfaceLanguage::English => "English",
+            InterfaceLanguage::Kazakh => "Қазақша",
+            InterfaceLanguage::Uzbek => "O‘zbek",
+        };
+
+        let mut children: Vec<AnyElement> = Vec::new();
+        children.push(
+            div()
+                .absolute()
+                .left(px(24.))
+                .top(px(24.))
+                .h(px(20.))
+                .h_flex()
+                .items_center()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .size(px(20.))
+                        .rounded_full()
+                        .bg(rgb_to_hsla(252.0 / 255.0, 63.0 / 255.0, 29.0 / 255.0, 1.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_size(px(12.))
+                        .line_height(px(14.))
+                        .font_bold()
+                        .text_color(gpui_kit::Hsla {
+                            h: 0.0,
+                            s: 0.0,
+                            l: 1.0,
+                            a: 1.0,
+                        })
+                        .child("Y"),
+                )
+                .child(
+                    div()
+                        .h(px(20.))
+                        .px(px(3.))
+                        .rounded(px(5.))
+                        .bg(gpui_kit::Hsla {
+                            h: 0.0,
+                            s: 0.0,
+                            l: 1.0,
+                            a: 1.0,
+                        })
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_size(px(10.))
+                        .line_height(px(12.))
+                        .font_bold()
+                        .text_color(rgb_to_hsla(31.0 / 255.0, 31.0 / 255.0, 36.0 / 255.0, 1.0))
+                        .child("ID"),
+                )
+                .into_any_element(),
+        );
+        children.push(
+            div()
+                .id("account-userid-close")
+                .absolute()
+                .right(px(20.))
+                .top(px(20.))
+                .size(px(28.))
+                .rounded_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .text_color(fg)
+                .hover(|this| this.bg(hover_bg))
+                .child(Icon::new(IconName::Close).with_size(px(18.)))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.close_context_menu_deferred(cx);
+                }))
+                .into_any_element(),
+        );
+        children.push(
+            div()
+                .absolute()
+                .left(px(132.))
+                .top(px(24.))
+                .size(px(56.))
+                .rounded_full()
+                .overflow_hidden()
+                .bg(if plus {
+                    color_yellow()
+                } else {
+                    fg.opacity(0.08)
+                })
+                .border_2()
+                .border_color(if plus {
+                    color_yellow()
+                } else {
+                    fg.opacity(0.08)
+                })
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(if avatar_url.is_empty() {
+                    Icon::new(if plus {
+                        IconName::BadgeCheck
+                    } else {
+                        IconName::UserRound
+                    })
+                    .with_size(px(if plus { 28. } else { 30. }))
+                    .text_color(if plus { ON_YELLOW } else { fg.opacity(0.86) })
+                    .into_any_element()
+                } else {
+                    cover(avatar_url, 56.0, true).into_any_element()
+                })
+                .into_any_element(),
+        );
+        children.push(
+            div()
+                .absolute()
+                .left(px(24.))
+                .top(px(90.))
+                .w(px(272.))
+                .h(px(22.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(18.))
+                .line_height(px(22.))
+                .font_medium()
+                .text_color(fg)
+                .child(display_name)
+                .into_any_element(),
+        );
+        children.push(
+            div()
+                .absolute()
+                .left(px(24.))
+                .top(px(114.))
+                .w(px(272.))
+                .h(px(18.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(14.))
+                .line_height(px(18.))
+                .text_color(muted)
+                .child(login)
+                .into_any_element(),
+        );
+
+        children.push(account_row!(
+            "context-account-manage",
+            IconName::IdCard,
+            self.tr("Управление аккаунтом", "Account management"),
+            160.0,
+            false,
+            cx.listener(move |this, _, _, cx| {
+                let _ = open::that("https://id.yandex.ru/");
+                this.close_context_menu_deferred(cx);
+            })
+        ));
+        children.push(account_row!(
+            "context-account-settings",
+            IconName::Settings,
+            self.tr("Настройки", "Settings"),
+            204.0,
+            false,
+            cx.listener(move |this, _, _, cx| {
+                this.open_main_page(Page::Settings, cx);
+                this.close_context_menu_deferred(cx);
+            })
+        ));
+        children.push(account_row!(
+            "context-account-support",
+            IconName::Send,
+            self.tr("Чат с поддержкой", "Chat with support"),
+            248.0,
+            false,
+            cx.listener(move |this, _, _, cx| {
+                let _ = open::that("https://yandex.ru/support/music/index.html");
+                this.close_context_menu_deferred(cx);
+            })
+        ));
+        children.push(account_row!(
+            "context-account-language",
+            IconName::Globe,
+            language_label,
+            292.0,
+            expanded == Some(AccountMenuSection::Language),
+            cx.listener(move |this, _, _, cx| {
+                if let Some(menu) = this.context_menu.as_mut() {
+                    menu.account_expanded =
+                        if menu.account_expanded == Some(AccountMenuSection::Language) {
+                            None
+                        } else {
+                            Some(AccountMenuSection::Language)
+                        };
+                }
+                cx.notify();
+            })
+        ));
+
+        for (top, id) in [
+            (345.0, "account-separator-language"),
+            (408.0, "account-separator-logout"),
+        ] {
+            children.push(
+                div()
+                    .id(id)
+                    .absolute()
+                    .left(px(24.))
+                    .top(px(top))
+                    .w(px(264.))
+                    .h(px(1.))
+                    .bg(separator)
+                    .into_any_element(),
+            );
+        }
+
+        children.push(account_row!(
+            "context-account-appearance",
+            IconName::Moon,
+            self.tr("Внешний вид", "Appearance"),
+            355.0,
+            expanded == Some(AccountMenuSection::Appearance),
+            cx.listener(move |this, _, _, cx| {
+                if let Some(menu) = this.context_menu.as_mut() {
+                    menu.account_expanded =
+                        if menu.account_expanded == Some(AccountMenuSection::Appearance) {
+                            None
+                        } else {
+                            Some(AccountMenuSection::Appearance)
+                        };
+                }
+                cx.notify();
+            })
+        ));
+        children.push(account_row!(
+            "context-account-logout",
+            IconName::LogOut,
+            self.tr("Выйти", "Log out"),
+            417.0,
+            false,
+            cx.listener(move |this, _, _, cx| this.logout(cx))
+        ));
+
+        if expanded == Some(AccountMenuSection::Language) {
+            let items = [
+                ("ru", "Русский", InterfaceLanguage::Russian),
+                ("en", "English", InterfaceLanguage::English),
+                ("uz", "O‘zbek", InterfaceLanguage::Uzbek),
+                ("kk", "Қазақша", InterfaceLanguage::Kazakh),
+            ];
+            let rows = items
+                .into_iter()
+                .map(|(code, label, language)| {
+                    let selected = self.interface_language == language;
+                    div()
+                        .id(format!("account-language-{code}"))
+                        .h(px(48.))
+                        .w_full()
+                        .h_flex()
+                        .items_center()
+                        .justify_between()
+                        .px(px(20.))
+                        .cursor_pointer()
+                        .when(selected, |this| this.bg(fg.opacity(0.1)))
+                        .hover(|this| this.bg(fg.opacity(if selected { 0.1 } else { 0.08 })))
+                        .child(
+                            div()
+                                .h_flex()
+                                .items_center()
+                                .gap(px(12.))
+                                .child(
+                                    div()
+                                        .text_size(px(16.))
+                                        .line_height(px(20.))
+                                        .text_color(muted)
+                                        .child(code),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(16.))
+                                        .line_height(px(20.))
+                                        .text_color(fg)
+                                        .child(label),
+                                ),
+                        )
+                        .when(selected, |this| {
+                            this.child(Icon::new(IconName::Check).with_size(px(20.)).text_color(fg))
+                        })
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            this.set_interface_language(language, window, cx);
+                            this.close_context_menu_deferred(cx);
+                        }))
+                        .into_any_element()
+                })
+                .collect::<Vec<_>>();
+            children.push(
+                div()
+                    .id("account-language-menu")
+                    .absolute()
+                    .left(px(12.))
+                    .top(px(344.))
+                    .w(px(296.))
+                    .h(px(192.))
+                    .v_flex()
+                    .rounded(px(20.))
+                    .bg(submenu_surface)
+                    .overflow_hidden()
+                    .children(rows)
+                    .into_any_element(),
+            );
+        }
+
+        if expanded == Some(AccountMenuSection::Appearance) {
+            let system_dark = matches!(
+                cx.window_appearance(),
+                gpui_kit::WindowAppearance::Dark | gpui_kit::WindowAppearance::VibrantDark
+            );
+            let items: [(IconName, &str, &str, Option<bool>); 3] = [
+                (IconName::Sun, "Всегда светлый", "Always light", Some(true)),
+                (IconName::Moon, "Всегда тёмный", "Always dark", Some(false)),
+                (IconName::Monitor, "Как в системе", "System settings", None),
+            ];
+            let rows = items
+                .into_iter()
+                .enumerate()
+                .map(|(index, (icon, russian, english, target))| {
+                    let selected = match target {
+                        Some(light) => !self.system_theme && light == self.light_theme,
+                        None => self.system_theme,
+                    };
+                    div()
+                        .id(format!("account-appearance-{index}"))
+                        .h(px(48.))
+                        .w_full()
+                        .h_flex()
+                        .items_center()
+                        .justify_between()
+                        .px(px(20.))
+                        .cursor_pointer()
+                        .when(selected, |this| this.bg(fg.opacity(0.1)))
+                        .hover(|this| this.bg(fg.opacity(if selected { 0.1 } else { 0.08 })))
+                        .child(
+                            div()
+                                .h_flex()
+                                .items_center()
+                                .gap(px(12.))
+                                .child(Icon::new(icon).with_size(px(24.)).text_color(fg))
+                                .child(
+                                    div()
+                                        .text_size(px(16.))
+                                        .line_height(px(20.))
+                                        .text_color(fg)
+                                        .child(self.tr(russian, english)),
+                                ),
+                        )
+                        .when(selected, |this| {
+                            this.child(Icon::new(IconName::Check).with_size(px(20.)).text_color(fg))
+                        })
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            this.system_theme = target.is_none();
+                            let light = target.unwrap_or(system_dark);
+                            this.light_theme = light;
+                            LIGHT_THEME.store(light, Ordering::Relaxed);
+                            Self::apply_component_theme(window, cx, light);
+                            this.persist_settings();
+                            this.close_context_menu_deferred(cx);
+                            cx.notify();
+                        }))
+                        .into_any_element()
+                })
+                .collect::<Vec<_>>();
+            children.push(
+                div()
+                    .id("account-appearance-menu")
+                    .absolute()
+                    .left(px(12.))
+                    .top(px(407.))
+                    .w(px(296.))
+                    .h(px(144.))
+                    .v_flex()
+                    .rounded(px(20.))
+                    .bg(submenu_surface)
+                    .overflow_hidden()
+                    .children(rows)
+                    .into_any_element(),
+            );
+        }
+
+        div()
+            .id("context-menu-backdrop")
+            .absolute()
+            .inset_0()
+            .on_click(cx.listener(|this, _, _, cx| this.close_context_menu_deferred(cx)))
+            .child(
+                div()
+                    .id("context-menu-panel")
+                    .absolute()
+                    .left(px(x))
+                    .top(px(y))
+                    .w(px(menu_width))
+                    .h(px(menu_height))
+                    .relative()
+                    .overflow_hidden()
+                    .bg(surface)
+                    .border_1()
+                    .border_color(color_border())
+                    .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
+                    .children(children),
+            )
+    }
+
     fn render_context_menu(
         &mut self,
         cx: &mut Context<Self>,
@@ -10380,6 +10948,9 @@ impl YandexFast {
         reserve_player_space: bool,
     ) -> Option<Stateful<Div>> {
         let menu = self.context_menu.clone()?;
+        if matches!(&menu.target, ContextMenuTarget::Account) {
+            return Some(self.render_account_context_menu(cx, viewport_height));
+        }
         let sound_settings_menu = matches!(&menu.target, ContextMenuTarget::PlayerSoundSettings);
         let menu_width = if sound_settings_menu { 430.0 } else { 275.0 };
         let owned_playlist_rows = self
@@ -11135,6 +11706,7 @@ impl YandexFast {
                     "context-account-theme",
                     self.tr("Светлая тема", "Light theme"),
                     cx.listener(move |this, _, window, cx| {
+                        this.system_theme = false;
                         this.light_theme = !this.light_theme;
                         LIGHT_THEME.store(this.light_theme, Ordering::Relaxed);
                         Self::apply_component_theme(window, cx, this.light_theme);
@@ -14763,6 +15335,7 @@ impl YandexFast {
                             div()
                                 .size(px(34.))
                                 .rounded_full()
+                                .overflow_hidden()
                                 .bg(if account.plus {
                                     color_yellow()
                                 } else {
@@ -14771,14 +15344,18 @@ impl YandexFast {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .child(if account.plus {
+                                .child(if !account.avatar_url.is_empty() {
+                                    cover(account.avatar_url.clone(), 34.0, true).into_any_element()
+                                } else if account.plus {
                                     Icon::new(IconName::BadgeCheck)
                                         .with_size(px(18.))
                                         .text_color(ON_YELLOW)
+                                        .into_any_element()
                                 } else {
                                     Icon::new(IconName::UserRound)
                                         .with_size(px(17.))
                                         .text_color(color_fg().opacity(0.86))
+                                        .into_any_element()
                                 }),
                         )
                         .when(!collapsed, |this| {
@@ -20995,6 +21572,7 @@ impl YandexFast {
                                 None,
                                 canonical_switch("light-theme-toggle", self.light_theme).on_click(cx.listener(
                                     |this, _, window, cx| {
+                                        this.system_theme = false;
                                         this.light_theme = !this.light_theme;
                                         LIGHT_THEME.store(this.light_theme, Ordering::Relaxed);
                                         Self::apply_component_theme(window, cx, this.light_theme);
