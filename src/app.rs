@@ -2050,9 +2050,6 @@ pub struct YandexFast {
     history: Vec<HistoryEntry>,
     stats: ListeningStats,
     recent_searches: Vec<String>,
-    similar_tracks: Vec<Track>,
-    similar_tracks_track_id: Option<String>,
-    similar_tracks_loading: bool,
     bookmarks: HashMap<String, Vec<f64>>,
     sidebar_order: Vec<String>,
     pinned_playlists: Vec<String>,
@@ -2108,6 +2105,7 @@ pub struct YandexFast {
     lyrics_track_id: Option<String>,
     lyrics_loading: bool,
     now_playing_sync_lyrics: bool,
+    now_playing_play_queue: bool,
     lyrics_large_mode: bool,
     word_synced_lyrics: bool,
     lyrics_offsets: HashMap<String, f64>,
@@ -4713,9 +4711,6 @@ impl YandexFast {
             history: local::load_history(),
             stats: local::load_stats(),
             recent_searches: local::load_recent_searches(),
-            similar_tracks: Vec::new(),
-            similar_tracks_track_id: None,
-            similar_tracks_loading: false,
             bookmarks: local::load_bookmarks(),
             sidebar_order: normalized_sidebar_order(&settings.sidebar_order),
             pinned_playlists: settings.pinned_playlists.clone(),
@@ -4771,6 +4766,7 @@ impl YandexFast {
             lyrics_track_id: None,
             lyrics_loading: false,
             now_playing_sync_lyrics: false,
+            now_playing_play_queue: false,
             lyrics_large_mode: settings.lyrics_large_mode,
             word_synced_lyrics: settings.word_synced_lyrics,
             lyrics_offsets: settings.lyrics_offsets.clone(),
@@ -8381,38 +8377,6 @@ impl YandexFast {
         }
     }
 
-    fn load_similar_tracks(&mut self, track: Track, cx: &mut Context<Self>) {
-        if self.similar_tracks_track_id.as_deref() == Some(track.id.as_str()) {
-            return;
-        }
-        self.similar_tracks_loading = true;
-        self.similar_tracks_track_id = Some(track.id.clone());
-        let generation = self.generation;
-        let token = self.token.clone();
-        let track_id = track.id.clone();
-        cx.spawn(async move |this, cx| {
-            let result = cx
-                .background_spawn(async move { YandexClient::new(token).similar_tracks(&track_id) })
-                .await;
-            this.update(cx, |this, cx| {
-                if this.generation == generation
-                    && this.similar_tracks_track_id.as_deref() == Some(track.id.as_str())
-                {
-                    this.similar_tracks_loading = false;
-                    if let Ok(similar) = result {
-                        this.prefetch_covers(cover_urls_for_tracks(&similar), cx);
-                        this.similar_tracks = similar;
-                    } else {
-                        this.similar_tracks.clear();
-                    }
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-    }
-
     fn play_current(&mut self, cx: &mut Context<Self>) {
         self.record_current_listen(false, false);
         self.persist_playback_position(true);
@@ -8444,18 +8408,13 @@ impl YandexFast {
         self.lyrics_track_id = None;
         self.lyrics_loading = false;
         self.now_playing_sync_lyrics = false;
-        self.similar_tracks = Vec::new();
-        self.similar_tracks_track_id = None;
-        self.similar_tracks_loading = false;
+        self.now_playing_play_queue = false;
         self.prefetch_covers(
             vec![track.cover_url("120x120"), track.cover_url("400x400")],
             cx,
         );
         if self.queue_is_wave && track.lyrics_available {
             self.request_lyrics(cx);
-        }
-        if !track.remember_position {
-            self.load_similar_tracks(track.clone(), cx);
         }
         self.duration = track.duration_ms as f64 / 1000.0;
         self.position = resume_position.unwrap_or(0.0);
@@ -10432,6 +10391,7 @@ impl YandexFast {
         }
         self.page = Page::NowPlaying;
         self.now_playing_sync_lyrics = false;
+        self.now_playing_play_queue = false;
         self.page_transition_epoch = self.page_transition_epoch.wrapping_add(1);
         let lyrics_match = self
             .current_track
@@ -17556,6 +17516,10 @@ impl YandexFast {
         } else {
             44.0
         };
+        let now_playing_additional = self.now_playing_sync_lyrics || self.now_playing_play_queue;
+        let queue_panel = self
+            .now_playing_play_queue
+            .then(|| self.render_queue_embedded(cx));
         let root = if compact_now_playing {
             div().v_flex().w_full()
         } else {
@@ -17567,14 +17531,12 @@ impl YandexFast {
             .child(
                 div()
                     .v_flex()
-                    .when(
-                        !compact_now_playing && self.now_playing_sync_lyrics,
-                        |this| this.w(relative(0.5)),
-                    )
-                    .when(
-                        compact_now_playing || !self.now_playing_sync_lyrics,
-                        |this| this.w_full(),
-                    )
+                    .when(!compact_now_playing && now_playing_additional, |this| {
+                        this.w(relative(0.5))
+                    })
+                    .when(compact_now_playing || !now_playing_additional, |this| {
+                        this.w_full()
+                    })
                     .min_w_0()
                     .items_center()
                     .justify_center()
@@ -17693,13 +17655,39 @@ impl YandexFast {
                                             ),
                                     )
                                     .child(
+                                        div().absolute().left(px(16.)).bottom(px(16.)).child(
+                                            Button::new("now-playing-more")
+                                                .ghost()
+                                                .icon(IconName::Ellipsis)
+                                                .accessibility_label(
+                                                    self.tr("Действия с треком", "Track actions"),
+                                                )
+                                                .on_click(cx.listener({
+                                                    let track = track.clone();
+                                                    move |this, event: &ClickEvent, _, cx| {
+                                                        this.open_current_track_context_menu(
+                                                            track.clone(),
+                                                            event.position(),
+                                                            cx,
+                                                        );
+                                                    }
+                                                })),
+                                        ),
+                                    )
+                                    .child(
                                         div().absolute().right(px(16.)).top(px(16.)).child(
                                             Button::new("now-playing-queue")
                                                 .ghost()
                                                 .icon(IconName::ListMusic)
                                                 .accessibility_label(self.tr("Очередь", "Queue"))
-                                                .on_click(cx.listener(|this, _, window, cx| {
-                                                    this.show_queue_focus_current_window(window, cx)
+                                                .selected(self.now_playing_play_queue)
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.now_playing_play_queue =
+                                                        !this.now_playing_play_queue;
+                                                    if this.now_playing_play_queue {
+                                                        this.now_playing_sync_lyrics = false;
+                                                    }
+                                                    cx.notify();
                                                 })),
                                         ),
                                     )
@@ -17725,6 +17713,9 @@ impl YandexFast {
                                                     .on_click(cx.listener(|this, _, _, cx| {
                                                         this.now_playing_sync_lyrics =
                                                             !this.now_playing_sync_lyrics;
+                                                        if this.now_playing_sync_lyrics {
+                                                            this.now_playing_play_queue = false;
+                                                        }
                                                         cx.notify();
                                                     })),
                                             ),
@@ -17871,68 +17862,89 @@ impl YandexFast {
             .child(
                 div()
                     .v_flex()
-                    .when(
-                        !compact_now_playing && self.now_playing_sync_lyrics,
-                        |this| {
-                            this.w(relative(0.5))
-                                .h_full()
-                                .ml(-px(additional_content_indent))
-                        },
-                    )
-                    .when(!self.now_playing_sync_lyrics, |this| {
+                    .when(!compact_now_playing && now_playing_additional, |this| {
+                        this.w(relative(0.5))
+                            .h_full()
+                            .ml(-px(additional_content_indent))
+                    })
+                    .when(!now_playing_additional, |this| {
                         this.w(px(0.)).h(px(0.)).invisible()
                     })
                     .when(compact_now_playing, |this| this.w_full().max_h(px(560.)))
                     .min_h_0()
                     .overflow_y_scrollbar()
                     .flex_shrink_0()
+                    .when(self.now_playing_play_queue, |this| {
+                        this.pt(px(self.viewport_height * 0.09))
+                    })
                     .pb(px(self.viewport_height * 0.09))
-                    .when(self.lyrics_loading, |this| {
-                        this.child(muted("Загружаю синхронный текст…"))
-                    })
-                    .when(!self.lyrics_loading && lyric_rows.is_empty(), |this| {
-                        this.child(muted("Для этого трека текст не найден"))
-                    })
-                    .when(!lyric_rows.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .v_flex()
-                                .w_full()
-                                .items_center()
-                                .gap(px(32.))
-                                .pt(px(self.viewport_height * 0.4))
-                                .pb(px(self.viewport_height * 0.41))
-                                .children(lyric_rows),
-                        )
-                    }),
+                    .when_some(queue_panel, |this, panel| this.child(panel))
+                    .when(
+                        !self.now_playing_play_queue && self.lyrics_loading,
+                        |this| this.child(muted("Загружаю синхронный текст…")),
+                    )
+                    .when(
+                        !self.now_playing_play_queue
+                            && !self.lyrics_loading
+                            && lyric_rows.is_empty(),
+                        |this| this.child(muted("Для этого трека текст не найден")),
+                    )
+                    .when(
+                        !self.now_playing_play_queue && !lyric_rows.is_empty(),
+                        |this| {
+                            this.child(
+                                div()
+                                    .v_flex()
+                                    .w_full()
+                                    .items_center()
+                                    .gap(px(32.))
+                                    .pt(px(self.viewport_height * 0.4))
+                                    .pb(px(self.viewport_height * 0.41))
+                                    .children(lyric_rows),
+                            )
+                        },
+                    ),
             )
     }
 
     fn render_queue(&mut self, cx: &mut Context<Self>) -> Div {
+        self.render_queue_impl(cx, false)
+    }
+
+    fn render_queue_embedded(&mut self, cx: &mut Context<Self>) -> Div {
+        self.render_queue_impl(cx, true)
+    }
+
+    fn render_queue_impl(&mut self, cx: &mut Context<Self>, embedded: bool) -> Div {
         let queue = self.queue.clone();
         let dense_height = self.viewport_height < 620.0;
         let tint = self
             .cover_palette
             .unwrap_or_else(|| player_bar_background(None));
-        let mut content = div()
-            .v_flex()
-            .w_full()
-            .min_h(px((self.viewport_height - 164.0).max(420.0)))
-            .bg(linear_gradient(
-                180.,
-                linear_color_stop(
-                    tint.opacity(if self.current_track.is_some() {
-                        0.28
-                    } else {
-                        0.0
-                    }),
-                    0.,
-                ),
-                linear_color_stop(color_black().opacity(0.0), 0.44),
-            ))
-            .px_2()
-            .when(dense_height, |this| this.py_3())
-            .when(!dense_height, |this| this.py_4());
+        let mut content = div().v_flex().w_full();
+        if embedded {
+            let scroll_inset = (self.viewport_height * 0.5 - self.viewport_height * 0.09 - 255.0)
+                .max(self.viewport_height * 0.09);
+            content = content.pt(px(scroll_inset)).pb(px(scroll_inset));
+        } else {
+            content = content
+                .min_h(px((self.viewport_height - 164.0).max(420.0)))
+                .bg(linear_gradient(
+                    180.,
+                    linear_color_stop(
+                        tint.opacity(if self.current_track.is_some() {
+                            0.28
+                        } else {
+                            0.0
+                        }),
+                        0.,
+                    ),
+                    linear_color_stop(color_black().opacity(0.0), 0.44),
+                ))
+                .px_2()
+                .when(dense_height, |this| this.py_3())
+                .when(!dense_height, |this| this.py_4());
+        }
 
         if queue.is_empty() {
             return content.child(
