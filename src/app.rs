@@ -1143,6 +1143,8 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "В чарте пока нет доступных треков" => "Чартта әзірге қолжетімді тректер жоқ",
         "Главная" => "Басты бет",
         "Пока нет данных. Проверьте подключение." => "Әзірге деректер жоқ. Байланысты тексеріңіз.",
+        "Музыка работает нестабильно" => "Музыка тұрақсыз жұмыс істеп тұр",
+        "Пока часть функций ограничена, но совсем скоро мы зазвучим в полную силу!" => "Әзірге кейбір мүмкіндіктер шектеулі, бірақ жақын арада толық қуатпен жұмыс істейміз!",
         "Загружаю персональные рекомендации…" => "Жеке ұсыныстар жүктелуде…",
         "Загружаю серверные станции…" => "Серверлік станциялар жүктелуде…",
         "В этом списке нет доступных треков" => "Бұл тізімде қолжетімді тректер жоқ",
@@ -1560,6 +1562,8 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "В чарте пока нет доступных треков" => "Chartda hozircha mavjud treklar yo‘q",
         "Главная" => "Bosh sahifa",
         "Пока нет данных. Проверьте подключение." => "Hozircha ma’lumot yo‘q. Ulanishni tekshiring.",
+        "Музыка работает нестабильно" => "Musiqa barqaror ishlamayapti",
+        "Пока часть функций ограничена, но совсем скоро мы зазвучим в полную силу!" => "Hozircha ayrim funksiyalar cheklangan, lekin tez orada to‘liq quvvatda ishlaymiz!",
         "Загружаю персональные рекомендации…" => "Shaxsiy tavsiyalar yuklanmoqda…",
         "Загружаю серверные станции…" => "Server stansiyalari yuklanmoqda…",
         "В этом списке нет доступных треков" => "Bu ro‘yxatda mavjud treklar yo‘q",
@@ -14294,6 +14298,61 @@ impl YandexFast {
             )
     }
 
+    fn unstable_music_screen(&self) -> Div {
+        div()
+            .w_full()
+            .h(px((self.viewport_height * 0.5).max(280.0)))
+            .flex()
+            .items_center()
+            .justify_center()
+            .p_6()
+            .child(
+                div()
+                    .v_flex()
+                    .items_center()
+                    .child(
+                        img(ImageSource::Image(Arc::new(Image {
+                            format: ImageFormat::Webp,
+                            bytes: include_bytes!("../assets/error/unstable-music.webp").to_vec(),
+                            id: 87277,
+                        })))
+                        .size(px(164.)),
+                    )
+                    .child(
+                        div()
+                            .v_flex()
+                            .items_center()
+                            .gap_4()
+                            .mt_5()
+                            .child(
+                                div()
+                                    .text_size(px(26.))
+                                    .line_height(px(28.))
+                                    .font_bold()
+                                    .text_center()
+                                    .text_color(color_fg().opacity(0.9))
+                                    .child(self.tr(
+                                        "Музыка работает нестабильно",
+                                        "Music is unstable",
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .max_w(px(400.))
+                                    .text_size(px(16.))
+                                    .line_height(px(20.))
+                                    .font_medium()
+                                    .text_center()
+                                    .text_color(color_muted())
+                                    .child(self.tr(
+                                        "Пока часть функций ограничена, но совсем скоро мы зазвучим в полную силу!",
+                                        "Some features are limited for now, but very soon we will sound at full power!",
+                                    )),
+                            ),
+                    ),
+            )
+    }
+
     fn render_home(&mut self, cx: &mut Context<Self>) -> Div {
         let dense_height = self.viewport_height < 620.0;
         let content_width = self.content_width_estimate();
@@ -14716,10 +14775,7 @@ impl YandexFast {
             ));
         }
         let Some(home) = self.home.clone() else {
-            return content.child(self.tr(
-                "Пока нет данных. Проверьте подключение.",
-                "No data yet. Check the connection.",
-            ));
+            return content.child(self.unstable_music_screen());
         };
         if self.home_trends_tab && !home.chart.is_empty() {
             content = content.child(
