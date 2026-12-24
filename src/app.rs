@@ -9475,9 +9475,14 @@ impl YandexFast {
         let compact_menu_rows = viewport_height < 560.0;
         let row_height = if compact_menu_rows { 36.0 } else { 44.0 };
         let menu_height = row_count * row_height + 14.0;
+        let right_margin = if matches!(menu.target, ContextMenuTarget::PlayerSoundSettings) {
+            32.0
+        } else {
+            8.0
+        };
         let x = menu
             .x
-            .clamp(8.0, (viewport_width - menu_width - 8.0).max(8.0));
+            .clamp(8.0, (viewport_width - menu_width - right_margin).max(8.0));
         // У нижнего края учитываем высоту bottom player: иначе последние строки
         // menu у нижних треков/current-track визуально залезают на плеер. В
         // полноэкранной Волне плеер скрыт, поэтому там оставляем только безопасный
