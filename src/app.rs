@@ -3275,6 +3275,50 @@ fn wave_karaoke_block(
         )
 }
 
+fn gradient_vibe_title(text: &str, viewport_width: f32, base: gpui_kit::Hsla) -> Div {
+    let text = text.to_string();
+    let font_size = if viewport_width >= 1920.0 { 34.0 } else { 32.0 };
+    let alphas: [f32; 6] = if light_theme() {
+        [0.92, 0.916, 0.912, 0.908, 0.904, 0.9]
+    } else {
+        [0.92, 0.89, 0.85, 0.81, 0.77, 0.72]
+    };
+    let sizing = div()
+        .invisible()
+        .text_size(px(font_size))
+        .line_height(px(48.))
+        .font_black()
+        .child(text.clone());
+    let strips = (0..6).map(|index| {
+        let offset = index as f32 * 8.0;
+        div().h(px(8.)).w_full().overflow_hidden().child(
+            div()
+                .mt(-px(offset))
+                .text_size(px(font_size))
+                .line_height(px(48.))
+                .font_black()
+                .text_color(base.opacity(alphas[index]))
+                .child(text.clone()),
+        )
+    });
+    div()
+        .relative()
+        .child(sizing)
+        .child(div().absolute().inset_0().v_flex().children(strips))
+}
+
+fn vibe_controls_min_width(viewport_width: f32) -> f32 {
+    if viewport_width <= 400.0 {
+        250.0
+    } else if viewport_width <= 550.0 {
+        300.0
+    } else if viewport_width <= 900.0 {
+        350.0
+    } else {
+        370.0
+    }
+}
+
 fn wave_circle_control(icon: IconName, diameter: f32, emphasized: bool) -> Div {
     div()
         .w(px(diameter))
@@ -15851,6 +15895,8 @@ impl YandexFast {
                                     .id("home-wave-toggle")
                                     .h_flex()
                                     .items_center()
+                                    .justify_center()
+                                    .min_w(px(vibe_controls_min_width(self.viewport_width)))
                                     .gap_2()
                                     .cursor_pointer()
                                     .child(
@@ -15868,22 +15914,11 @@ impl YandexFast {
                                             vivid.opacity(if light_theme() { 0.9 } else { 0.72 }),
                                         ),
                                     )
-                                    .child(
-                                        div()
-                                            .text_size(px(if self.viewport_width >= 1920.0 {
-                                                34.0
-                                            } else {
-                                                32.0
-                                            }))
-                                            .line_height(px(48.))
-                                            .font_black()
-                                            .text_color(vivid.opacity(if light_theme() {
-                                                0.9
-                                            } else {
-                                                0.82
-                                            }))
-                                            .child(self.tr("Моя волна", "My Vibe")),
-                                    )
+                                    .child(gradient_vibe_title(
+                                        self.tr("Моя волна", "My Vibe"),
+                                        self.viewport_width,
+                                        vivid,
+                                    ))
                                     .on_click(cx.listener(|this, _, _, cx| this.start_wave(cx))),
                             ),
                     )
@@ -19003,6 +19038,8 @@ impl YandexFast {
                 .id("wave-title-control")
                 .h_flex()
                 .items_center()
+                .justify_center()
+                .min_w(px(vibe_controls_min_width(viewport_width)))
                 .gap_2()
                 .cursor_pointer()
                 .child(
@@ -19012,16 +19049,9 @@ impl YandexFast {
                         IconName::Play
                     })
                     .with_size(px(if viewport_width >= 1920.0 { 40.0 } else { 24.0 }))
-                    .text_color(ON_VIVID),
+                    .text_color(ON_VIVID.opacity(0.72)),
                 )
-                .child(
-                    div()
-                        .text_size(px(if viewport_width >= 1920.0 { 34.0 } else { 32.0 }))
-                        .line_height(px(48.))
-                        .font_black()
-                        .text_color(ON_VIVID)
-                        .child(wave_heading),
-                )
+                .child(gradient_vibe_title(wave_heading, viewport_width, ON_VIVID))
                 .on_click(cx.listener(|this, _, _, cx| this.start_wave(cx)));
             let settings_control = div()
                 .id("wave-customize-control")
@@ -19037,15 +19067,15 @@ impl YandexFast {
                         .h_flex()
                         .items_center()
                         .gap_2()
-                        .px_4()
-                        .py_2()
+                        .px_6()
+                        .py(px(14.))
                         .rounded_full()
-                        .bg(color_fg().opacity(0.13))
+                        .bg(color_fg().opacity(0.08))
                         .cursor_pointer()
-                        .hover(|this| this.bg(color_fg().opacity(0.2)))
+                        .hover(|this| this.bg(color_fg().opacity(0.12)))
                         .child(
-                            Icon::new(IconName::Settings)
-                                .small()
+                            Icon::new(IconName::ListFilter)
+                                .size_4()
                                 .text_color(ON_VIVID.opacity(0.86)),
                         )
                         .child(
