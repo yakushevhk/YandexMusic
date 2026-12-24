@@ -14447,7 +14447,11 @@ impl YandexFast {
                                                     .child(self.tr("Настроить", "Tune")),
                                             )
                                             .on_click(cx.listener(|this, _, _, cx| {
-                                                this.open_main_page(Page::Wave, cx)
+                                                this.wave_settings_open = true;
+                                                if this.wave_settings.is_none() {
+                                                    this.load_wave_settings(cx);
+                                                }
+                                                cx.notify();
                                             })),
                                     ),
                             ),
@@ -14468,13 +14472,15 @@ impl YandexFast {
                 .items_center()
                 .gap_2()
                 .py(px(10.))
-                .pl(px(10.))
+                .pl(px(if cover_url.is_empty() { 24.0 } else { 10.0 }))
                 .pr(px(24.))
                 .rounded_full()
                 .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
                 .cursor_pointer()
                 .hover(|this| this.bg(color_fg().opacity(0.08)))
-                .child(cover(cover_url, 36.0, true))
+                .when(!cover_url.is_empty(), |this| {
+                    this.child(cover(cover_url.clone(), 36.0, true))
+                })
                 .child(
                     div()
                         .v_flex()
@@ -16661,7 +16667,7 @@ impl YandexFast {
         &self,
         seed: String,
         title: String,
-        image_url: String,
+        _image_url: String,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let selected = self.wave_seed.as_deref() == Some(seed.as_str());
@@ -16671,8 +16677,8 @@ impl YandexFast {
             .h_flex()
             .items_center()
             .gap_2()
-            .px_4()
-            .py_2()
+            .px(px(20.))
+            .py(px(12.))
             .rounded_full()
             .cursor_pointer()
             .bg(if selected {
@@ -16686,12 +16692,10 @@ impl YandexFast {
             } else {
                 color_fg().opacity(0.0)
             })
-            .when(!image_url.is_empty(), |this| {
-                this.child(cover(image_url, 24.0, true))
-            })
             .child(
                 div()
-                    .text_sm()
+                    .text_size(px(14.))
+                    .line_height(px(20.))
                     .font_medium()
                     .text_color(if selected { color_fg() } else { color_muted() })
                     .child(label),
@@ -16716,8 +16720,9 @@ impl YandexFast {
             .min_w_0()
             .h(px(102.))
             .items_center()
-            .justify_center()
-            .gap_2()
+            .pt_4()
+            .pb_4()
+            .gap(px(10.))
             .rounded_xl()
             .cursor_pointer()
             .bg(if selected {
@@ -16746,7 +16751,8 @@ impl YandexFast {
             })
             .child(
                 div()
-                    .text_sm()
+                    .text_size(px(14.))
+                    .line_height(px(20.))
                     .font_medium()
                     .text_color(color_fg())
                     .child(label),
@@ -16777,7 +16783,7 @@ impl YandexFast {
             .flex_1()
             .min_w_0()
             .items_center()
-            .gap_1()
+            .gap(px(6.))
             .cursor_pointer()
             .child(
                 div()
@@ -16826,7 +16832,8 @@ impl YandexFast {
                 div()
                     .w_full()
                     .text_center()
-                    .text_xs()
+                    .text_size(px(14.))
+                    .line_height(px(20.))
                     .font_medium()
                     .text_color(if selected { color_fg() } else { color_muted() })
                     .child(label),
@@ -16844,7 +16851,8 @@ impl YandexFast {
             .gap_3()
             .child(
                 div()
-                    .text_base()
+                    .text_size(px(14.))
+                    .line_height(px(20.))
                     .font_medium()
                     .text_color(color_fg())
                     .child(title),
@@ -16853,7 +16861,7 @@ impl YandexFast {
                 div()
                     .h_flex()
                     .w_full()
-                    .gap_2()
+                    .gap(px(12.))
                     .when(!grid, |this| this.flex_wrap())
                     .when(grid, |this| this.justify_between())
                     .children(controls),
@@ -17001,10 +17009,19 @@ impl YandexFast {
                 .w(px(430.))
                 .h(px(670.))
                 .max_h_full()
-                .rounded_2xl()
+                .rounded(px(16.))
         };
-        panel
-            .bg(color_panel().opacity(0.9))
+        let panel = panel
+            .bg(gpui_kit::Hsla {
+                h: 0.0,
+                s: 0.0,
+                l: if light_theme() {
+                    245.0 / 255.0
+                } else {
+                    26.0 / 255.0
+                },
+                a: 0.9,
+            })
             .border_1()
             .border_color(color_border())
             .shadow_lg()
@@ -17019,7 +17036,8 @@ impl YandexFast {
                     .pb_1()
                     .child(
                         div()
-                            .text_lg()
+                            .text_size(px(22.))
+                            .line_height(px(32.))
                             .font_bold()
                             .text_color(color_fg())
                             .child(self.tr("Настроить Мою волну", "Customize My Vibe")),
@@ -17056,7 +17074,21 @@ impl YandexFast {
                     .p_4()
                     .overflow_y_scrollbar()
                     .child(sections),
+            );
+        div()
+            .absolute()
+            .inset_0()
+            .child(
+                div()
+                    .id("wave-settings-outside")
+                    .absolute()
+                    .inset_0()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.wave_settings_open = false;
+                        cx.notify();
+                    })),
             )
+            .child(panel)
             .into_any_element()
     }
 
@@ -21832,6 +21864,9 @@ impl Render for YandexFast {
                                     ),
                             )
                             .when_some(track_modal, |this, modal| this.child(modal))
+                            .when(self.wave_settings_open && self.page == Page::Home, |this| {
+                                this.child(self.render_wave_settings_panel(cx))
+                            })
                             .when_some(error_banner, |this, error| {
                                 this.child(
                                     div()
