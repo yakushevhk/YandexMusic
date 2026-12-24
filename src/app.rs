@@ -14381,79 +14381,79 @@ impl YandexFast {
                             .justify_center()
                             .child(
                                 div()
-                                    .v_flex()
+                                    .id("home-wave-toggle")
+                                    .h_flex()
                                     .items_center()
-                                    .gap(px(20.))
+                                    .gap_2()
+                                    .cursor_pointer()
                                     .child(
-                                        div()
-                                            .id("home-wave-toggle")
-                                            .h_flex()
-                                            .items_center()
-                                            .gap_2()
-                                            .cursor_pointer()
-                                            .child(
-                                                Icon::new(if hero_wave_active {
-                                                    IconName::Pause
-                                                } else {
-                                                    IconName::Play
-                                                })
-                                                .with_size(px(if self.viewport_width >= 1920.0 {
-                                                    40.0
-                                                } else {
-                                                    24.0
-                                                }))
-                                                .text_color(ON_VIVID),
-                                            )
-                                            .child(
-                                                div()
-                                                    .text_size(px(
-                                                        if self.viewport_width >= 1920.0 {
-                                                            34.0
-                                                        } else {
-                                                            32.0
-                                                        },
-                                                    ))
-                                                    .line_height(px(48.))
-                                                    .font_black()
-                                                    .text_color(ON_VIVID)
-                                                    .child(self.tr("Моя волна", "My Vibe")),
-                                            )
-                                            .on_click(
-                                                cx.listener(|this, _, _, cx| this.start_wave(cx)),
-                                            ),
+                                        Icon::new(if hero_wave_active {
+                                            IconName::Pause
+                                        } else {
+                                            IconName::Play
+                                        })
+                                        .with_size(px(if self.viewport_width >= 1920.0 {
+                                            40.0
+                                        } else {
+                                            24.0
+                                        }))
+                                        .text_color(ON_VIVID),
                                     )
                                     .child(
                                         div()
-                                            .id("home-wave-settings")
-                                            .h_flex()
-                                            .items_center()
-                                            .gap_2()
-                                            .px_4()
-                                            .py_2()
-                                            .rounded_full()
-                                            .bg(color_fg().opacity(0.13))
-                                            .cursor_pointer()
-                                            .hover(|this| this.bg(color_fg().opacity(0.2)))
-                                            .child(
-                                                Icon::new(IconName::Settings)
-                                                    .small()
-                                                    .text_color(ON_VIVID.opacity(0.86)),
-                                            )
-                                            .child(
-                                                div()
-                                                    .text_sm()
-                                                    .font_medium()
-                                                    .text_color(ON_VIVID)
-                                                    .child(self.tr("Настроить", "Tune")),
-                                            )
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.wave_settings_open = true;
-                                                if this.wave_settings.is_none() {
-                                                    this.load_wave_settings(cx);
-                                                }
-                                                cx.notify();
-                                            })),
-                                    ),
+                                            .text_size(px(if self.viewport_width >= 1920.0 {
+                                                34.0
+                                            } else {
+                                                32.0
+                                            }))
+                                            .line_height(px(48.))
+                                            .font_black()
+                                            .text_color(ON_VIVID)
+                                            .child(self.tr("Моя волна", "My Vibe")),
+                                    )
+                                    .on_click(cx.listener(|this, _, _, cx| this.start_wave(cx))),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .right_0()
+                            .top(px(hero_height / 2.0 + 44.0))
+                            .flex()
+                            .justify_center()
+                            .child(
+                                div()
+                                    .id("home-wave-settings")
+                                    .h_flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .px_4()
+                                    .py_2()
+                                    .rounded_full()
+                                    .bg(color_fg().opacity(0.13))
+                                    .cursor_pointer()
+                                    .hover(|this| this.bg(color_fg().opacity(0.2)))
+                                    .child(
+                                        Icon::new(IconName::Settings)
+                                            .small()
+                                            .text_color(ON_VIVID.opacity(0.86)),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(14.))
+                                            .line_height(px(20.))
+                                            .font_medium()
+                                            .text_color(ON_VIVID)
+                                            .child(self.tr("Настроить", "Customize")),
+                                    )
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.wave_settings_open = true;
+                                        if this.wave_settings.is_none() {
+                                            this.load_wave_settings(cx);
+                                        }
+                                        cx.notify();
+                                    })),
                             ),
                     ),
             );
@@ -17004,11 +17004,11 @@ impl YandexFast {
             panel.inset_0().size_full().rounded(px(0.))
         } else {
             panel
-                .right(px(24.))
-                .bottom(px(16.))
-                .w(px(430.))
-                .h(px(670.))
-                .max_h_full()
+                .top(px(7.))
+                .right(px(7.))
+                .bottom(px(9.))
+                .w(px(410.))
+                .max_w_full()
                 .rounded(px(16.))
         };
         let panel = panel
@@ -17022,6 +17022,7 @@ impl YandexFast {
                 },
                 a: 0.9,
             })
+            .p_3()
             .border_1()
             .border_color(color_border())
             .shadow_lg()
@@ -17031,9 +17032,7 @@ impl YandexFast {
                     .w_full()
                     .items_center()
                     .justify_between()
-                    .px_4()
-                    .pt_4()
-                    .pb_1()
+                    .mb_5()
                     .child(
                         div()
                             .text_size(px(22.))
@@ -17046,7 +17045,7 @@ impl YandexFast {
                         div()
                             .h_flex()
                             .items_center()
-                            .gap_2()
+                            .gap(px(10.))
                             .child(
                                 wave_circle_control(IconName::RotateCcw, 30.0, false)
                                     .id("wave-settings-reset")
@@ -17071,7 +17070,6 @@ impl YandexFast {
                     .flex_1()
                     .min_h_0()
                     .w_full()
-                    .p_4()
                     .overflow_y_scrollbar()
                     .child(sections),
             );
