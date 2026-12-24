@@ -3709,24 +3709,6 @@ fn wave_aura_svg(layer: WaveAuraLayer) -> &'static [u8] {
     }
 }
 
-fn wave_aura_spin(
-    period_ms: u64,
-    clockwise: bool,
-    pose: Transformation,
-    fps: f32,
-) -> TimedTransformation {
-    let rotation = if clockwise {
-        std::f32::consts::TAU
-    } else {
-        -std::f32::consts::TAU
-    };
-    TimedTransformation::new(Duration::from_millis(period_ms))
-        .from(pose)
-        .to(pose.with_rotation(radians(rotation)))
-        .with_rotation_easing(Easing::Linear)
-        .with_max_fps(fps)
-}
-
 fn wave_aura_pulse(
     period_ms: u64,
     from: Transformation,
@@ -4093,13 +4075,16 @@ fn wave_particles(
         (dynamics.pulse_alpha * 1.48 + energy * 0.08).clamp(0.0, 0.96),
     );
 
-    let haze_x = center_x + width * 0.12;
-    let base_x = center_x + width * 0.04;
-    let wisps_x = center_x - width * 0.1;
+    // Canonical fallback flame keeps a fixed horizontal orientation: hot orange/red
+    // mass sits low and centrally, while the magenta fringe lives upper/right.
+    // Positions intentionally do not rotate with the vapor sprites.
+    let haze_x = center_x + width * 0.015;
+    let base_x = center_x + width * 0.01;
+    let wisps_x = center_x + width * 0.085;
     let pulse_x = center_x + width * 0.02;
-    let haze_y = center_y - height * 0.08;
-    let base_y = center_y - height * 0.02;
-    let wisps_y = center_y + height * 0.08;
+    let haze_y = center_y + height * 0.035;
+    let base_y = center_y + height * 0.015;
+    let wisps_y = center_y - height * 0.085;
     let pulse_y = center_y;
 
     let mut root = div()
@@ -4119,7 +4104,15 @@ fn wave_particles(
         haze_y,
         raster_size,
         haze_pose,
-        timed(wave_aura_spin(period(27_000), true, haze_pose, sprite_fps)),
+        timed(wave_aura_pulse(
+            period(11_000),
+            haze_pose,
+            vapor_pose(
+                dynamics.haze_scale * 1.055,
+                (dynamics.haze_alpha * 1.12).min(0.82),
+            ),
+            sprite_fps,
+        )),
     ));
     root = root.child(wave_aura_element(
         WaveAuraLayer::Core,
@@ -4156,7 +4149,15 @@ fn wave_particles(
         base_y,
         raster_size,
         base_pose,
-        timed(wave_aura_spin(period(15_500), false, base_pose, sprite_fps)),
+        timed(wave_aura_pulse(
+            period(7_600),
+            base_pose,
+            vapor_pose(
+                dynamics.base_scale * 1.035,
+                (dynamics.base_alpha * 1.1).min(0.96),
+            ),
+            sprite_fps,
+        )),
     ));
     root = root.child(wave_aura_element(
         WaveAuraLayer::WispsA,
@@ -4165,7 +4166,15 @@ fn wave_particles(
         wisps_y,
         raster_size,
         wisps_pose,
-        timed(wave_aura_spin(period(9_500), true, wisps_pose, sprite_fps)),
+        timed(wave_aura_pulse(
+            period(4_800),
+            wisps_pose,
+            vapor_pose(
+                dynamics.wisps_scale * 1.045,
+                (dynamics.wisps_alpha * 1.12).min(1.0),
+            ),
+            sprite_fps,
+        )),
     ));
     root = root.child(wave_aura_element(
         WaveAuraLayer::WispsB,

@@ -92,6 +92,64 @@ def vapor_alpha(seed: int, kind: str) -> np.ndarray:
     return (alpha * 235).astype(np.uint8)
 
 
+def flame_core_alpha(seed: int) -> np.ndarray:
+    """Independently generated horizontal flame silhouette inspired by measured canonical motion.
+
+    This is procedural geometry/noise, not a copy of the proprietary fallback video.
+    """
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
+    x = (xx + 0.5 - SIZE / 2) / (SIZE / 2)
+    y = (yy + 0.5 - SIZE / 2) / (SIZE / 2)
+    xe = x / 1.22
+    ye = y / 0.86
+    r = np.sqrt(xe * xe + ye * ye)
+    theta = np.arctan2(ye, xe)
+    boundary = (
+        0.48
+        + 0.075 * np.cos(2 * theta + 0.35)
+        - 0.055 * np.cos(3 * theta - 1.1)
+        + 0.045 * np.sin(5 * theta + 0.8)
+        + 0.025 * np.cos(8 * theta - 2.2)
+    )
+    boundary += 0.055 * np.exp(-((theta - 0.05) / 0.55) ** 2)
+    boundary += 0.04 * np.exp(-((theta + 1.45) / 0.5) ** 2)
+    alpha = np.clip((boundary - r) / 0.055, 0, 1)
+    alpha *= 1 - 0.28 * np.exp(-((x + 0.32) / 0.16) ** 2 - ((y + 0.22) / 0.12) ** 2)
+    alpha *= 1 - 0.20 * np.exp(-((x - 0.30) / 0.16) ** 2 - ((y - 0.24) / 0.13) ** 2)
+    for cy, amp, rx in [(0.0, 0.13, 0.95), (-0.08, 0.065, 0.72), (0.16, 0.05, 0.76)]:
+        alpha += amp * np.exp(-((y - cy) / 0.012) ** 2) * np.exp(-((x / rx) ** 2))
+    turbulence = gaussian_filter(rng.normal(0, 1, (SIZE, SIZE)).astype(np.float32), sigma=9)
+    turbulence = (turbulence - turbulence.min()) / max(turbulence.max() - turbulence.min(), 1e-6)
+    alpha *= 0.92 + 0.14 * turbulence
+    alpha = gaussian_filter(alpha, sigma=2.4)
+    edge_distance = 1 - np.maximum(np.abs(x), np.abs(y))
+    alpha *= np.clip(edge_distance / 0.08, 0, 1) ** 0.9
+    alpha = np.clip(alpha, 0, 1) ** 0.78
+    return (alpha * 235).astype(np.uint8)
+
+
+def write_alpha_texture(name: str, alpha: np.ndarray) -> None:
+    rgba = np.dstack([
+        np.full_like(alpha, 255),
+        np.full_like(alpha, 255),
+        np.full_like(alpha, 255),
+        alpha,
+    ])
+    webp_path = OUT / f"{name}.webp"
+    Image.fromarray(rgba, "RGBA").save(webp_path, "WEBP", lossless=True, quality=100, method=6)
+    encoded = base64.b64encode(webp_path.read_bytes()).decode("ascii")
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" '
+        'xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="{SIZE}" height="{SIZE}" viewBox="0 0 {SIZE} {SIZE}">'
+        f'<image x="0" y="0" width="{SIZE}" height="{SIZE}" '
+        f'xlink:href="data:image/webp;base64,{encoded}"/>'
+        "</svg>\n"
+    )
+    (OUT / f"{name}.svg").write_text(svg)
+
+
 def write_texture(name: str, seed: int, kind: str) -> None:
     alpha = vapor_alpha(seed, kind)
     rgba = np.dstack([
@@ -123,6 +181,7 @@ def main() -> None:
         ("vapor-haze", 440, "haze"),
     ]:
         write_texture(name, seed, kind)
+    write_alpha_texture("vapor-core", flame_core_alpha(981))
 
 
 if __name__ == "__main__":
