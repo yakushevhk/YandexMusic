@@ -14343,19 +14343,36 @@ impl YandexFast {
                             .size(px(48.))
                             .text_color(color_brand())
                             .into_any_element()
-                    } else if self.interface_language == InterfaceLanguage::English {
-                        svg()
-                            .data(include_bytes!("../assets/brand/logo-left-en.svg"))
-                            .w(px(138.))
-                            .h(px(48.))
-                            .text_color(color_brand())
-                            .into_any_element()
                     } else {
-                        svg()
-                            .data(include_bytes!("../assets/brand/logo-left-ru.svg"))
-                            .w(px(171.))
+                        let english = self.interface_language == InterfaceLanguage::English;
+                        div()
+                            .relative()
+                            .w(px(if english { 138. } else { 171. }))
                             .h(px(48.))
-                            .text_color(color_brand())
+                            .child(
+                                svg()
+                                    .data(if english {
+                                        include_bytes!("../assets/brand/logo-left-en.svg")
+                                            .as_slice()
+                                    } else {
+                                        include_bytes!("../assets/brand/logo-left-ru.svg")
+                                            .as_slice()
+                                    })
+                                    .w(px(if english { 138. } else { 171. }))
+                                    .h(px(48.))
+                                    .text_color(color_brand()),
+                            )
+                            .child(
+                                div()
+                                    .absolute()
+                                    .left(px(54.))
+                                    .top(px(1.))
+                                    .text_size(px(13.))
+                                    .line_height(px(18.))
+                                    .font_bold()
+                                    .text_color(color_fg())
+                                    .child(if english { "Yandex" } else { "Яндекс" }),
+                            )
                             .into_any_element()
                     })
                     .when(!collapsed, |this| this.child(div().flex_1()))
