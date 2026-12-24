@@ -2771,7 +2771,7 @@ fn canonical_outline_icon(disabled: bool) -> gpui_kit::Hsla {
 
 fn canonical_player_icon_button(
     id: impl Into<ElementId>,
-    icon: IconName,
+    icon: CanonicalPlayerIcon,
     icon_size: f32,
     hitbox: f32,
     active: bool,
@@ -2785,7 +2785,17 @@ fn canonical_player_icon_button(
         .cursor_pointer()
         .text_color(if active { color_fg() } else { color_muted() })
         .hover(|style| style.text_color(color_fg()))
-        .child(Icon::new(icon).with_size(px(icon_size)))
+        .child(if let Some(data) = canonical_player_icon_data(icon) {
+            svg()
+                .data(data)
+                .size(px(icon_size))
+                .text_color(if active { color_fg() } else { color_muted() })
+                .into_any_element()
+        } else if let CanonicalPlayerIcon::Lucide(icon) = icon {
+            Icon::new(icon).with_size(px(icon_size)).into_any_element()
+        } else {
+            unreachable!()
+        })
 }
 
 fn canonical_player_play_button(
@@ -2809,13 +2819,15 @@ fn canonical_player_play_button(
                 .color(ON_YELLOW)
                 .into_any_element()
         } else {
-            Icon::new(if playing {
-                IconName::Pause
-            } else {
-                IconName::Play
-            })
-            .with_size(px(20.))
-            .into_any_element()
+            svg()
+                .data(if playing {
+                    include_bytes!("../assets/player/pause.svg").as_slice()
+                } else {
+                    include_bytes!("../assets/player/play.svg").as_slice()
+                })
+                .size(px(20.))
+                .text_color(ON_YELLOW)
+                .into_any_element()
         })
 }
 
@@ -3070,6 +3082,49 @@ fn skeleton_page(label: &str, rows: bool) -> Div {
         } else {
             skeleton_cards(6).into_any_element()
         })
+}
+
+#[derive(Clone, Copy)]
+enum CanonicalPlayerIcon {
+    Lucide(IconName),
+    Like,
+    Dislike,
+    SyncLyrics,
+    PlayQueue,
+    SettingsSliders,
+    Volume,
+    VolumeOff,
+    Previous,
+    Next,
+}
+
+fn canonical_player_icon_data(icon: CanonicalPlayerIcon) -> Option<&'static [u8]> {
+    match icon {
+        CanonicalPlayerIcon::Lucide(_) => None,
+        CanonicalPlayerIcon::Like => Some(include_bytes!("../assets/player/like.svg").as_slice()),
+        CanonicalPlayerIcon::Dislike => {
+            Some(include_bytes!("../assets/player/dislike.svg").as_slice())
+        }
+        CanonicalPlayerIcon::SyncLyrics => {
+            Some(include_bytes!("../assets/player/sync-lyrics.svg").as_slice())
+        }
+        CanonicalPlayerIcon::PlayQueue => {
+            Some(include_bytes!("../assets/player/play-queue.svg").as_slice())
+        }
+        CanonicalPlayerIcon::SettingsSliders => {
+            Some(include_bytes!("../assets/player/settings-sliders.svg").as_slice())
+        }
+        CanonicalPlayerIcon::Volume => {
+            Some(include_bytes!("../assets/player/volume.svg").as_slice())
+        }
+        CanonicalPlayerIcon::VolumeOff => {
+            Some(include_bytes!("../assets/player/volume-off.svg").as_slice())
+        }
+        CanonicalPlayerIcon::Previous => {
+            Some(include_bytes!("../assets/player/previous.svg").as_slice())
+        }
+        CanonicalPlayerIcon::Next => Some(include_bytes!("../assets/player/next.svg").as_slice()),
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -23161,18 +23216,7 @@ impl YandexFast {
         let micro_player = viewport_width < 768.0;
         let nano_player = viewport_width < 560.0;
         let controls_gap = if viewport_width <= 1280.0 { 16.0 } else { 32.0 };
-        let transport_cluster_width = 136.0;
-        let sonata_width = 44.0
-            + controls_gap
-            + 32.0
-            + controls_gap
-            + transport_cluster_width
-            + controls_gap
-            + 32.0
-            + controls_gap
-            + 44.0;
         let canonical_desktop_player = !compact_player;
-        let canonical_side_width = ((viewport_width - 40.0 - sonata_width) / 2.0).max(240.0);
         let left_width = if nano_player {
             44.0
         } else if micro_player {
@@ -23182,7 +23226,7 @@ impl YandexFast {
         } else if compact_player {
             190.0
         } else {
-            canonical_side_width
+            240.0
         };
         let right_width = if micro_player {
             104.0
@@ -23191,7 +23235,7 @@ impl YandexFast {
         } else if compact_player {
             172.0
         } else {
-            canonical_side_width
+            240.0
         };
         let cover_size = if micro_player {
             36.0
@@ -23264,7 +23308,8 @@ impl YandexFast {
                 div()
                     .id("player-current-track")
                     .h_flex()
-                    .w(px(left_width))
+                    .when(canonical_desktop_player, |this| this.flex_1().min_w_0())
+                    .when(!canonical_desktop_player, |this| this.w(px(left_width)))
                     .gap_2()
                     .pr_4()
                     .items_center()
@@ -23381,7 +23426,7 @@ impl YandexFast {
                                         .child(
                                             canonical_player_icon_button(
                                                 "player-current-more",
-                                                IconName::Ellipsis,
+                                                CanonicalPlayerIcon::Lucide(IconName::Ellipsis),
                                                 20.,
                                                 32.,
                                                 false,
@@ -23418,7 +23463,8 @@ impl YandexFast {
             .child(
                 div()
                     .h_flex()
-                    .flex_1()
+                    .when(!canonical_desktop_player, |this| this.flex_1())
+                    .flex_shrink_0()
                     .items_center()
                     .justify_center()
                     .child({
@@ -23429,7 +23475,7 @@ impl YandexFast {
                             .child(
                                 canonical_player_icon_button(
                                     "player-dislike",
-                                    IconName::ThumbsDown,
+                                    CanonicalPlayerIcon::Dislike,
                                     24.,
                                     44.,
                                     disliked,
@@ -23450,7 +23496,7 @@ impl YandexFast {
                                     .child(
                                         canonical_player_icon_button(
                                             "player-shuffle",
-                                            IconName::Shuffle,
+                                            CanonicalPlayerIcon::Lucide(IconName::Shuffle),
                                             24.,
                                             32.,
                                             self.shuffle,
@@ -23472,7 +23518,7 @@ impl YandexFast {
                                                     .child(
                                                         canonical_player_icon_button(
                                                             "prev",
-                                                            IconName::SkipBack,
+                                                            CanonicalPlayerIcon::Previous,
                                                             20.,
                                                             44.,
                                                             self.current_track.is_some(),
@@ -23519,7 +23565,7 @@ impl YandexFast {
                                                     .child(
                                                         canonical_player_icon_button(
                                                             "next",
-                                                            IconName::SkipForward,
+                                                            CanonicalPlayerIcon::Next,
                                                             20.,
                                                             44.,
                                                             self.current_track.is_some(),
@@ -23538,7 +23584,7 @@ impl YandexFast {
                                     .child(
                                         canonical_player_icon_button(
                                             "player-repeat",
-                                            IconName::Repeat,
+                                            CanonicalPlayerIcon::Lucide(IconName::Repeat),
                                             24.,
                                             32.,
                                             self.repeat != RepeatMode::Off,
@@ -23553,7 +23599,7 @@ impl YandexFast {
                             .child(
                                 canonical_player_icon_button(
                                     "player-like",
-                                    IconName::Heart,
+                                    CanonicalPlayerIcon::Like,
                                     24.,
                                     44.,
                                     liked,
@@ -23631,7 +23677,8 @@ impl YandexFast {
             .child(
                 div()
                     .h_flex()
-                    .w(px(right_width))
+                    .when(canonical_desktop_player, |this| this.flex_1().min_w_0())
+                    .when(!canonical_desktop_player, |this| this.w(px(right_width)))
                     .justify_end()
                     .items_center()
                     .gap_4()
@@ -23641,7 +23688,7 @@ impl YandexFast {
                         this.child(
                             canonical_player_icon_button(
                                 "lyrics-open",
-                                IconName::MicVocal,
+                                CanonicalPlayerIcon::SyncLyrics,
                                 24.,
                                 32.,
                                 self.current_track
@@ -23662,7 +23709,7 @@ impl YandexFast {
                                 .child(
                                     canonical_player_icon_button(
                                         "queue-open",
-                                        IconName::ListMusic,
+                                        CanonicalPlayerIcon::PlayQueue,
                                         24.,
                                         32.,
                                         self.current_track.is_some(),
@@ -23682,7 +23729,7 @@ impl YandexFast {
                         .child(
                             canonical_player_icon_button(
                                 "player-overflow",
-                                IconName::Settings,
+                                CanonicalPlayerIcon::SettingsSliders,
                                 24.,
                                 32.,
                                 true,
@@ -23713,9 +23760,9 @@ impl YandexFast {
                                     canonical_player_icon_button(
                                         "volume-mute",
                                         if self.muted_volume.is_some() {
-                                            IconName::VolumeX
+                                            CanonicalPlayerIcon::VolumeOff
                                         } else {
-                                            IconName::Volume2
+                                            CanonicalPlayerIcon::Volume
                                         },
                                         24.,
                                         32.,
