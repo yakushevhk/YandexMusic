@@ -2453,7 +2453,13 @@ fn carousel_scroll_handle(key: &str) -> ScrollHandle {
     })
 }
 
-fn scroll_carousel_half_width(scroll: &ScrollHandle, forward: bool, window: &mut Window, cx: &App) {
+fn scroll_carousel_half_width(
+    scroll: &ScrollHandle,
+    forward: bool,
+    item_count: usize,
+    window: &mut Window,
+    cx: &App,
+) {
     let offset = scroll.offset();
     let viewport_width = scroll.bounds().size.width;
     if viewport_width <= px(1.) {
@@ -2461,12 +2467,24 @@ fn scroll_carousel_half_width(scroll: &ScrollHandle, forward: bool, window: &mut
     }
     let max_x = scroll.max_offset().x;
     let step = viewport_width / 2.;
-    let target_x = if forward {
+    let raw_target_x = if forward {
         offset.x - step
     } else {
         offset.x + step
     }
     .clamp(-max_x, px(0.));
+    let total_width = max_x + viewport_width;
+    let snap_stride = if item_count > 0 && total_width > viewport_width {
+        (total_width + px(16.)) / item_count as f32
+    } else {
+        px(0.)
+    };
+    let target_x = if snap_stride > px(1.) && raw_target_x < px(0.) && raw_target_x > -max_x {
+        let snap_index = (-raw_target_x / snap_stride).round();
+        (-snap_index * snap_stride).clamp(-max_x, px(0.))
+    } else {
+        raw_target_x
+    };
     if target_x == offset.x {
         return;
     }
@@ -2498,7 +2516,12 @@ fn scroll_carousel_half_width(scroll: &ScrollHandle, forward: bool, window: &mut
         .detach();
 }
 
-fn carousel_arrow_button(scroll: ScrollHandle, key: String, forward: bool) -> Stateful<Div> {
+fn carousel_arrow_button(
+    scroll: ScrollHandle,
+    key: String,
+    forward: bool,
+    item_count: usize,
+) -> Stateful<Div> {
     let icon = if forward {
         IconName::ChevronRight
     } else {
@@ -2554,12 +2577,12 @@ fn carousel_arrow_button(scroll: ScrollHandle, key: String, forward: bool) -> St
             if throttled {
                 return;
             }
-            scroll_carousel_half_width(&scroll, forward, window, cx);
+            scroll_carousel_half_width(&scroll, forward, item_count, window, cx);
         })
         .child(Icon::new(icon).size_5())
 }
 
-fn carousel_controls(scroll: ScrollHandle, key: &str) -> Div {
+fn carousel_controls(scroll: ScrollHandle, key: &str, item_count: usize) -> Div {
     div()
         .h_flex()
         .items_center()
@@ -2570,8 +2593,14 @@ fn carousel_controls(scroll: ScrollHandle, key: &str) -> Div {
             scroll.clone(),
             key.to_string(),
             false,
+            item_count,
         ))
-        .child(carousel_arrow_button(scroll, key.to_string(), true))
+        .child(carousel_arrow_button(
+            scroll,
+            key.to_string(),
+            true,
+            item_count,
+        ))
 }
 
 fn horizontal_card_carousel_with_handle(
@@ -2604,6 +2633,7 @@ fn canonical_carousel_section(
 ) -> Stateful<Div> {
     let key = carousel_location_key(std::panic::Location::caller());
     let scroll = carousel_scroll_handle(&key);
+    let item_count = cards.len();
     div()
         .id(ElementId::Name(format!("{key}-carousel-section").into()))
         .group("carousel-section")
@@ -2618,7 +2648,7 @@ fn canonical_carousel_section(
                 .justify_between()
                 .child(section_title(title))
                 .when(show_controls, |this| {
-                    this.child(carousel_controls(scroll.clone(), &key))
+                    this.child(carousel_controls(scroll.clone(), &key, item_count))
                 }),
         )
         .child(horizontal_card_carousel_with_handle(cards, key, scroll))
@@ -14841,28 +14871,78 @@ impl YandexFast {
         };
         let filter_button = |filter: SearchFilter, label: &'static str, cx: &mut Context<Self>| {
             let active = self.search_filter == filter;
-            Button::new(match filter {
-                SearchFilter::All => "search-filter-all",
-                SearchFilter::Tracks => "search-filter-tracks",
-                SearchFilter::Albums => "search-filter-albums",
-                SearchFilter::Artists => "search-filter-artists",
-                SearchFilter::Playlists => "search-filter-playlists",
-                SearchFilter::Books => "search-filter-books",
-            })
-            .label(label)
-            .rounded_full()
-            .ghost()
-            .selected(active)
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.search_filter = filter;
-                cx.notify();
-            }))
+            let outline = gpui_kit::Hsla {
+                h: 0.0,
+                s: 0.0,
+                l: if light_theme() { 0.9 } else { 0.2 },
+                a: 1.0,
+            };
+            let outline_hover = gpui_kit::Hsla {
+                h: 0.0,
+                s: 0.0,
+                l: if light_theme() { 0.8 } else { 0.302 },
+                a: 1.0,
+            };
+            let selected_outline = if light_theme() {
+                gpui_kit::Hsla {
+                    h: 0.6056,
+                    s: 0.94,
+                    l: 0.4,
+                    a: 1.0,
+                }
+            } else {
+                gpui_kit::Hsla {
+                    h: 1.0 / 6.0,
+                    s: 1.0,
+                    l: 0.5,
+                    a: 1.0,
+                }
+            };
+            div()
+                .id(match filter {
+                    SearchFilter::All => "search-filter-all",
+                    SearchFilter::Tracks => "search-filter-tracks",
+                    SearchFilter::Albums => "search-filter-albums",
+                    SearchFilter::Artists => "search-filter-artists",
+                    SearchFilter::Playlists => "search-filter-playlists",
+                    SearchFilter::Books => "search-filter-books",
+                })
+                .h(px(36.))
+                .max_w(px(200.))
+                .px_4()
+                .rounded_full()
+                .border_2()
+                .border_color(if active { selected_outline } else { outline })
+                .bg(outline)
+                .flex()
+                .items_center()
+                .flex_shrink_0()
+                .cursor_pointer()
+                .text_size(px(14.))
+                .line_height(px(20.))
+                .font_bold()
+                .text_color(color_fg())
+                .hover(move |this| {
+                    if active {
+                        this
+                    } else {
+                        this.bg(outline_hover).border_color(outline_hover)
+                    }
+                })
+                .child(label)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.search_filter = filter;
+                    cx.notify();
+                }))
         };
         content = content.child(
             div()
+                .id("search-filter-tabs")
                 .h_flex()
+                .h(px(36.))
+                .w_full()
                 .gap_2()
-                .flex_wrap()
+                .overflow_x_scroll()
                 .child(filter_button(SearchFilter::All, self.tr("Все", "All"), cx))
                 .child(filter_button(
                     SearchFilter::Tracks,
