@@ -1051,6 +1051,7 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Выключить повтор" => "Қайталауды өшіру",
         "Назад на 15 секунд" => "15 секунд артқа",
         "Вперёд на 15 секунд" => "15 секунд алға",
+        "Вперёд на 30 секунд" => "30 секунд алға",
         "Радио по текущему треку" => "Ағымдағы трек радиосы",
         "Убрать дизлайк" => "Дизлайкты алу",
         "Не нравится" => "Ұнамайды",
@@ -1511,6 +1512,7 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Выключить повтор" => "Takrorlashni o‘chirish",
         "Назад на 15 секунд" => "15 soniya orqaga",
         "Вперёд на 15 секунд" => "15 soniya oldinga",
+        "Вперёд на 30 секунд" => "30 soniya oldinga",
         "Радио по текущему треку" => "Joriy trek radioni",
         "Убрать дизлайк" => "Dislaykni olib tashlash",
         "Не нравится" => "Yoqmaydi",
@@ -3172,6 +3174,8 @@ enum CanonicalPlayerIcon {
     VolumeOff,
     Previous,
     Next,
+    RewindBackwards,
+    RewindForward,
 }
 
 fn canonical_player_icon_data(icon: CanonicalPlayerIcon) -> Option<&'static [u8]> {
@@ -3200,6 +3204,12 @@ fn canonical_player_icon_data(icon: CanonicalPlayerIcon) -> Option<&'static [u8]
             Some(include_bytes!("../assets/player/previous.svg").as_slice())
         }
         CanonicalPlayerIcon::Next => Some(include_bytes!("../assets/player/next.svg").as_slice()),
+        CanonicalPlayerIcon::RewindBackwards => {
+            Some(include_bytes!("../assets/player/rewind-backwards.svg").as_slice())
+        }
+        CanonicalPlayerIcon::RewindForward => {
+            Some(include_bytes!("../assets/player/rewind-forward.svg").as_slice())
+        }
     }
 }
 
@@ -23600,6 +23610,25 @@ impl YandexFast {
                                             cx.listener(|this, _, _, cx| this.toggle_shuffle(cx)),
                                         ),
                                     )
+                                    .when(current_is_nonmusic, |this| {
+                                        this.child(
+                                            canonical_player_icon_button(
+                                                "rewind-backwards",
+                                                CanonicalPlayerIcon::RewindBackwards,
+                                                20.,
+                                                44.,
+                                                true,
+                                                false,
+                                                self.tr("Назад на 15 секунд", "Back 15 seconds"),
+                                            )
+                                            .on_click(
+                                                cx.listener(|this, _, _, cx| {
+                                                    this.seek_by(-15.0);
+                                                    cx.notify();
+                                                }),
+                                            ),
+                                        )
+                                    })
                                     .child(
                                         div()
                                             .h_flex()
@@ -23676,6 +23705,28 @@ impl YandexFast {
                                                     }),
                                             ),
                                     )
+                                    .when(current_is_nonmusic, |this| {
+                                        this.child(
+                                            canonical_player_icon_button(
+                                                "rewind-forward",
+                                                CanonicalPlayerIcon::RewindForward,
+                                                20.,
+                                                44.,
+                                                true,
+                                                false,
+                                                self.tr(
+                                                    "Вперёд на 30 секунд",
+                                                    "Forward 30 seconds",
+                                                ),
+                                            )
+                                            .on_click(
+                                                cx.listener(|this, _, _, cx| {
+                                                    this.seek_by(30.0);
+                                                    cx.notify();
+                                                }),
+                                            ),
+                                        )
+                                    })
                                     .child(
                                         canonical_player_icon_button(
                                             "player-repeat",
