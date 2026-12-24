@@ -626,26 +626,83 @@ enum PrefetchMode {
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 enum EqPreset {
     #[default]
-    Flat,
-    Bass,
-    Vocal,
-    Treble,
+    #[serde(alias = "flat")]
+    Default,
     Custom,
+    Classical,
+    Club,
+    Dance,
+    #[serde(alias = "bass")]
+    BassBoost,
+    BassAndTrebleBoost,
+    #[serde(alias = "treble")]
+    TrebleBoost,
+    Speakers,
+    LargeHall,
+    Concert,
+    Party,
+    Pop,
+    Reggae,
+    Rock,
+    Ska,
+    Soft,
+    SoftRock,
+    Techno,
+    #[serde(alias = "vocal")]
+    LegacyVocal,
 }
 
 impl EqPreset {
+    const CANONICAL: [Self; 19] = [
+        Self::Default,
+        Self::Custom,
+        Self::Classical,
+        Self::Club,
+        Self::Dance,
+        Self::BassBoost,
+        Self::BassAndTrebleBoost,
+        Self::TrebleBoost,
+        Self::Speakers,
+        Self::LargeHall,
+        Self::Concert,
+        Self::Party,
+        Self::Pop,
+        Self::Reggae,
+        Self::Rock,
+        Self::Ska,
+        Self::Soft,
+        Self::SoftRock,
+        Self::Techno,
+    ];
+
+    // Частотная сетка повторяет official desktop equalizer: 60/170/310/600,
+    // 1k/3k/6k/12k/14k/16k. Движок ниже сводит десять канонических
+    // полос в три DSP-полосы, поэтому кривая сохраняет форму, но не bit-exact DSP.
     fn bands_db(self) -> [f32; 10] {
         match self {
-            Self::Flat | Self::Custom => [0.0; 10],
-            // Частотная сетка повторяет official desktop equalizer: 60/170/310/600,
-            // 1k/3k/6k/12k/14k/16k. Движок ниже сводит десять канонических
-            // полос в три DSP-полосы, поэтому кривая сохраняет форму, но не bit-exact DSP.
-            Self::Bass => [4.0, 4.5, 4.5, 2.5, 0.5, -2.0, -4.0, -5.0, -5.5, -5.5],
-            Self::Vocal => [-0.5, -0.5, 4.0, 2.5, 2.5, 2.5, 1.5, -0.5, -0.5, -0.5],
-            Self::Treble => [-4.5, -4.5, -4.5, -2.0, 1.0, 5.5, 8.0, 8.0, 8.0, 8.0],
+            Self::Default | Self::Custom => [0.0; 10],
+            Self::Classical => [-0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -3.5, -3.5, -3.5, -4.5],
+            Self::Club | Self::LegacyVocal => {
+                [-0.5, -0.5, 4.0, 2.5, 2.5, 2.5, 1.5, -0.5, -0.5, -0.5]
+            }
+            Self::Dance => [4.5, 3.5, 1.0, -0.5, -0.5, -2.5, -3.5, -3.5, -0.5, -0.5],
+            Self::BassBoost => [4.0, 4.5, 4.5, 2.5, 0.5, -2.0, -4.0, -5.0, -5.5, -5.5],
+            Self::BassAndTrebleBoost => [3.5, 2.5, -0.5, -3.5, -2.0, 0.5, 4.0, 5.5, 6.0, 6.0],
+            Self::TrebleBoost => [-4.5, -4.5, -4.5, -2.0, 1.0, 5.5, 8.0, 8.0, 8.0, 8.0],
+            Self::Speakers => [2.0, 5.5, 2.5, -1.5, -1.0, 0.5, 2.0, 4.5, 6.0, 7.0],
+            Self::LargeHall => [5.0, 5.0, 2.5, 2.5, -0.5, -2.0, -2.0, -2.0, -0.5, -0.5],
+            Self::Concert => [-2.0, -0.5, 2.0, 2.5, 2.5, 2.5, 2.0, 1.0, 1.0, 1.0],
+            Self::Party => [3.5, 3.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 3.5, 3.5],
+            Self::Pop => [-0.5, 2.0, 3.5, 4.0, 2.5, -0.5, -1.0, -1.0, -0.5, -0.5],
+            Self::Reggae => [-0.5, -0.5, -0.5, -2.5, -0.5, 3.0, 3.0, -0.5, -0.5, -0.5],
+            Self::Rock => [4.0, 2.0, -2.5, -4.0, -1.5, 2.0, 4.0, 5.5, 5.5, 5.5],
+            Self::Ska => [-1.0, -2.0, -2.0, -0.5, 2.0, 2.5, 4.0, 4.5, 5.5, 4.5],
+            Self::Soft => [2.0, 0.5, -0.5, -1.0, -0.5, 2.0, 4.0, 4.5, 5.5, 6.0],
+            Self::SoftRock => [2.0, 2.0, 1.0, -0.5, -2.0, -2.5, -1.5, -0.5, 1.0, 4.0],
+            Self::Techno => [4.0, 2.5, -0.5, -2.5, -2.0, -0.5, 4.0, 4.5, 4.5, 4.0],
         }
     }
 }
@@ -821,6 +878,25 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Оптимальное использует сбалансированный поток; Превосходное — FLAC/FLAC-MP4, когда Яндекс его отдаёт." => "Оңтайлы режим теңдестірілген ағынды қолданады; Керемет режим Яндекс берсе FLAC/FLAC-MP4 пайдаланады.",
         "уровень" => "деңгей",
         "Включить эквалайзер" => "Эквалайзерді қосу",
+        "По умолчанию" => "Әдепкі бойынша",
+        "Своя настройка" => "Өз баптауы",
+        "Классическая музыка" => "Классикалық музыка",
+        "Клубная музыка" => "Клубтық музыка",
+        "Танцевальная музыка" => "Танцевальная",
+        "Усиление НЧ" => "ТЖ күшеюі",
+        "Усиление НЧ и ВЧ" => "ТЖ және ЖЖ күшеюі",
+        "Усиление ВЧ" => "ЖЖ күшеюі",
+        "Колонки ноутбука" => "Ноутбук бағандары",
+        "Большой зал" => "Үлкен зал",
+        "Концерт" => "Концерт",
+        "Вечеринка" => "Сауық кеші",
+        "Поп" => "Поп",
+        "Регги" => "Регги",
+        "Рок" => "Рок-музыка",
+        "Ска" => "Ска",
+        "Мягкое звучание" => "Жағымды дыбыс",
+        "Софт-рок" => "Софт-рок",
+        "Техно" => "Техно",
         "Выключить эквалайзер" => "Эквалайзерді сөндіру",
         "Выключить звук" => "Дыбысты өшіру",
         "Включить звук" => "Дыбысты қосу",
@@ -1216,6 +1292,25 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Оптимальное использует сбалансированный поток; Превосходное — FLAC/FLAC-MP4, когда Яндекс его отдаёт." => "Optimal rejim muvozanatli oqimdan foydalanadi; Ajoyib rejim Yandex taqdim etsa FLAC/FLAC-MP4 ishlatadi.",
         "уровень" => "daraja",
         "Включить эквалайзер" => "Ekvalayzerni yoqish",
+        "По умолчанию" => "Sukut bo‘yicha",
+        "Своя настройка" => "O‘zining sozlamasi",
+        "Классическая музыка" => "Klassik musiqa",
+        "Клубная музыка" => "Klub musiqasi",
+        "Танцевальная музыка" => "Raqsbop musiqa",
+        "Усиление НЧ" => "QCh kuchayishi",
+        "Усиление НЧ и ВЧ" => "Yuqori va quyi chastotalarni kuchaytirish",
+        "Усиление ВЧ" => "Yuqori chastotalarni kuchaytirish",
+        "Колонки ноутбука" => "Noutbuk karnaylari",
+        "Большой зал" => "Katta zal",
+        "Концерт" => "Konsert",
+        "Вечеринка" => "Bazm",
+        "Поп" => "Pop",
+        "Регги" => "Reggi",
+        "Рок" => "Rok",
+        "Ска" => "Yuk",
+        "Мягкое звучание" => "Yumshoq ovoz",
+        "Софт-рок" => "Qattiq-rok",
+        "Техно" => "Texno",
         "Выключить эквалайзер" => "Ekvalayzerni faolsizlantirish",
         "Выключить звук" => "Tovushni o‘chirish",
         "Включить звук" => "Tovushni yoqish",
@@ -1530,6 +1625,10 @@ struct AppSettings {
     eq_bands_db: [f32; 10],
     #[serde(default = "default_eq_preamp")]
     eq_preamp: f32,
+    #[serde(default = "default_eq_bands")]
+    eq_custom_bands_db: [f32; 10],
+    #[serde(default = "default_eq_preamp")]
+    eq_custom_preamp: f32,
     #[serde(default)]
     eq_enabled: bool,
     #[serde(default = "default_crossfade_enabled")]
@@ -1663,9 +1762,11 @@ impl Default for AppSettings {
             animation_quality: AnimationQuality::Auto,
             animation_style: AnimationStyle::Nebula,
             playback_speed: 1.0,
-            eq_preset: EqPreset::Flat,
+            eq_preset: EqPreset::Default,
             eq_bands_db: default_eq_bands(),
             eq_preamp: default_eq_preamp(),
+            eq_custom_bands_db: default_eq_bands(),
+            eq_custom_preamp: default_eq_preamp(),
             eq_enabled: false,
             crossfade_enabled: true,
             crossfade_seconds: 0.7,
@@ -1941,7 +2042,10 @@ pub struct YandexFast {
     eq_preset: EqPreset,
     eq_bands_db: [f32; 10],
     eq_preamp: f32,
+    eq_custom_bands_db: [f32; 10],
+    eq_custom_preamp: f32,
     eq_enabled: bool,
+    eq_preset_menu_open: bool,
     crossfade_enabled: bool,
     crossfade_seconds: f32,
     prefetch_mode: PrefetchMode,
@@ -4155,7 +4259,10 @@ impl YandexFast {
 
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         window.set_window_title("YandexFast");
-        let settings = load_settings();
+        let mut settings = load_settings();
+        if settings.eq_preset == EqPreset::LegacyVocal {
+            settings.eq_preset = EqPreset::Club;
+        }
         let interface_language =
             InterfaceLanguage::resolve(&settings.interface_language, settings.english_ui);
         LIGHT_THEME.store(settings.light_theme, Ordering::Relaxed);
@@ -4264,7 +4371,32 @@ impl YandexFast {
                 .step(1.)
                 .default_value(0.)
         });
-        let initial_eq_bands = if settings.eq_preset != EqPreset::Flat
+        let initial_custom_eq_bands = if settings.eq_preset == EqPreset::Custom
+            && settings
+                .eq_custom_bands_db
+                .iter()
+                .all(|value| value.abs() < f32::EPSILON)
+            && settings
+                .eq_bands_db
+                .iter()
+                .any(|value| value.abs() >= f32::EPSILON)
+        {
+            settings.eq_bands_db
+        } else {
+            settings.eq_custom_bands_db
+        };
+        let initial_custom_eq_preamp = if settings.eq_preset == EqPreset::Custom
+            && (settings.eq_custom_preamp - 1.0).abs() < f32::EPSILON
+            && (settings.eq_preamp - 1.0).abs() >= f32::EPSILON
+        {
+            settings.eq_preamp
+        } else {
+            settings.eq_custom_preamp
+        }
+        .clamp(0.5, 1.5);
+        let initial_eq_bands = if settings.eq_preset == EqPreset::Custom {
+            initial_custom_eq_bands
+        } else if settings.eq_preset != EqPreset::Default
             && settings
                 .eq_bands_db
                 .iter()
@@ -4273,6 +4405,11 @@ impl YandexFast {
             settings.eq_preset.bands_db()
         } else {
             settings.eq_bands_db
+        };
+        let initial_eq_preamp = if settings.eq_preset == EqPreset::Custom {
+            initial_custom_eq_preamp
+        } else {
+            settings.eq_preamp.clamp(0.5, 1.5)
         };
         let eq_sliders = initial_eq_bands
             .iter()
@@ -4291,7 +4428,7 @@ impl YandexFast {
                 .min(0.5)
                 .max(1.5)
                 .step(0.01)
-                .default_value(settings.eq_preamp.clamp(0.5, 1.5))
+                .default_value(initial_eq_preamp)
         });
 
         let mut subscriptions = Vec::new();
@@ -4418,6 +4555,7 @@ impl YandexFast {
                     SliderEvent::Change(value) | SliderEvent::Release(value) => value.start(),
                 };
                 this.eq_preamp = value.clamp(0.5, 1.5);
+                this.eq_custom_preamp = this.eq_preamp;
                 this.eq_preset = EqPreset::Custom;
                 this.apply_equalizer();
                 if matches!(event, SliderEvent::Release(_)) {
@@ -4433,6 +4571,7 @@ impl YandexFast {
                         SliderEvent::Change(value) | SliderEvent::Release(value) => value.start(),
                     };
                     this.eq_bands_db[index] = value.clamp(-12.0, 12.0);
+                    this.eq_custom_bands_db = this.eq_bands_db;
                     this.eq_preset = EqPreset::Custom;
                     this.apply_equalizer();
                     if matches!(event, SliderEvent::Release(_)) {
@@ -4611,8 +4750,11 @@ impl YandexFast {
             playback_speed: settings.playback_speed,
             eq_preset: settings.eq_preset,
             eq_bands_db: initial_eq_bands,
-            eq_preamp: settings.eq_preamp.clamp(0.5, 1.5),
+            eq_preamp: initial_eq_preamp,
+            eq_custom_bands_db: initial_custom_eq_bands,
+            eq_custom_preamp: initial_custom_eq_preamp,
             eq_enabled: settings.eq_enabled,
+            eq_preset_menu_open: false,
             crossfade_enabled: settings.crossfade_enabled,
             crossfade_seconds: settings.crossfade_seconds.clamp(0.4, 6.0),
             prefetch_mode: settings.prefetch_mode,
@@ -4834,6 +4976,8 @@ impl YandexFast {
             eq_preset: self.eq_preset,
             eq_bands_db: self.eq_bands_db,
             eq_preamp: self.eq_preamp,
+            eq_custom_bands_db: self.eq_custom_bands_db,
+            eq_custom_preamp: self.eq_custom_preamp,
             eq_enabled: self.eq_enabled,
             crossfade_enabled: self.crossfade_enabled,
             crossfade_seconds: self.crossfade_seconds,
@@ -4996,13 +5140,20 @@ impl YandexFast {
 
     fn set_eq_preset(&mut self, preset: EqPreset, window: &mut Window, cx: &mut Context<Self>) {
         self.eq_preset = preset;
-        self.eq_bands_db = preset.bands_db();
-        self.eq_preamp = 1.0;
+        if preset == EqPreset::Custom {
+            self.eq_bands_db = self.eq_custom_bands_db;
+            self.eq_preamp = self.eq_custom_preamp;
+        } else {
+            self.eq_bands_db = preset.bands_db();
+            self.eq_preamp = 1.0;
+        }
+        self.eq_preset_menu_open = false;
         for (slider, value) in self.eq_sliders.iter().zip(self.eq_bands_db) {
             slider.update(cx, |slider, cx| slider.set_value(value, window, cx));
         }
+        let preamp = self.eq_preamp;
         self.eq_preamp_slider
-            .update(cx, |slider, cx| slider.set_value(1.0, window, cx));
+            .update(cx, |slider, cx| slider.set_value(preamp, window, cx));
         self.apply_equalizer();
         self.persist_settings();
         cx.notify();
@@ -9348,6 +9499,7 @@ impl YandexFast {
             cx.stop_propagation();
             return;
         }
+        self.eq_preset_menu_open = false;
         self.context_menu = Some(ContextMenuState {
             x: position.x.into(),
             y: position.y.into(),
@@ -10106,28 +10258,6 @@ impl YandexFast {
                         )
                         .into_any_element(),
                 );
-                let preset_buttons = [
-                    (EqPreset::Flat, "sound-eq-flat", "Ровный", "Flat"),
-                    (EqPreset::Bass, "sound-eq-bass", "Бас", "Bass"),
-                    (EqPreset::Vocal, "sound-eq-vocal", "Вокал", "Vocal"),
-                    (EqPreset::Treble, "sound-eq-treble", "Верх", "Treble"),
-                ]
-                .into_iter()
-                .map(|(preset, id, russian, english)| {
-                    let selected = self.eq_preset == preset;
-                    let button =
-                        Button::new(id)
-                            .label(self.tr(russian, english))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.set_eq_preset(preset, window, cx);
-                            }));
-                    button
-                        .ghost()
-                        .selected(selected)
-                        .disabled(!eq_enabled)
-                        .into_any_element()
-                })
-                .collect::<Vec<_>>();
                 rows.push(
                     div()
                         .px_6()
@@ -10135,11 +10265,40 @@ impl YandexFast {
                         .opacity(if eq_enabled { 1.0 } else { 0.48 })
                         .child(
                             div()
+                                .id("sound-eq-preset-select")
                                 .h_flex()
                                 .w_full()
-                                .gap_1()
+                                .h_10()
+                                .items_center()
                                 .justify_between()
-                                .children(preset_buttons),
+                                .gap_2()
+                                .px_3()
+                                .rounded_lg()
+                                .border_1()
+                                .border_color(color_border())
+                                .bg(color_panel2().opacity(0.72))
+                                .cursor_pointer()
+                                .hover(|this| this.bg(color_fg().opacity(0.075)))
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .font_medium()
+                                        .text_color(color_fg())
+                                        .child(self.eq_preset_label(self.eq_preset)),
+                                )
+                                .child(div().text_sm().text_color(color_muted()).child(
+                                    if self.eq_preset_menu_open {
+                                        "⌃"
+                                    } else {
+                                        "⌄"
+                                    },
+                                ))
+                                .when(eq_enabled, |this| {
+                                    this.on_click(cx.listener(|this, _, _, cx| {
+                                        this.eq_preset_menu_open = !this.eq_preset_menu_open;
+                                        cx.notify();
+                                    }))
+                                }),
                         )
                         .into_any_element(),
                 );
@@ -10177,6 +10336,59 @@ impl YandexFast {
             }
         }
 
+        let eq_preset_dropdown = if sound_settings_menu && self.eq_preset_menu_open {
+            let items = EqPreset::CANONICAL
+                .into_iter()
+                .enumerate()
+                .map(|(index, preset)| {
+                    let selected = self.eq_preset == preset;
+                    div()
+                        .id(format!("sound-eq-preset-option-{index}"))
+                        .h_flex()
+                        .w_full()
+                        .items_center()
+                        .px_3()
+                        .py_2()
+                        .cursor_pointer()
+                        .text_sm()
+                        .text_color(if selected { color_fg() } else { color_muted() })
+                        .when(selected, |this| this.bg(color_fg().opacity(0.075)))
+                        .hover(|this| this.bg(color_fg().opacity(0.075)).text_color(color_fg()))
+                        .child(self.eq_preset_label(preset))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.set_eq_preset(preset, window, cx);
+                        }))
+                        .into_any_element()
+                })
+                .collect::<Vec<_>>();
+            Some(
+                deferred(
+                    anchored()
+                        .position(point(px(x + 24.), px(y + menu_height - 280.)))
+                        .child(
+                            div()
+                                .id("sound-eq-preset-dropdown")
+                                .w(px(382.))
+                                .h(px(216.))
+                                .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
+                                .overflow_y_scrollbar()
+                                .v_flex()
+                                .py_1()
+                                .rounded_lg()
+                                .bg(color_panel())
+                                .border_1()
+                                .border_color(color_border())
+                                .shadow_lg()
+                                .children(items),
+                        ),
+                )
+                .with_priority(10)
+                .into_any_element(),
+            )
+        } else {
+            None
+        };
+
         Some(
             div()
                 .id("context-menu-backdrop")
@@ -10201,15 +10413,18 @@ impl YandexFast {
                         .shadow_lg()
                         .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
                         .child(
-                            div()
-                                .id("context-menu-rows")
-                                .v_flex()
-                                .gap_1()
-                                .max_h(px((viewport_height - 34.0).max(160.0)))
-                                .overflow_y_scrollbar()
-                                .children(rows),
+                            div().relative().w_full().child(
+                                div()
+                                    .id("context-menu-rows")
+                                    .v_flex()
+                                    .gap_1()
+                                    .max_h(px((viewport_height - 34.0).max(160.0)))
+                                    .overflow_y_scrollbar()
+                                    .children(rows),
+                            ),
                         ),
-                ),
+                )
+                .when_some(eq_preset_dropdown, |this, dropdown| this.child(dropdown)),
         )
     }
 
@@ -10290,6 +10505,30 @@ impl YandexFast {
 
     fn tr<'a>(&self, russian: &'a str, english: &'a str) -> &'a str {
         localized_interface_text(self.interface_language, russian, english)
+    }
+
+    fn eq_preset_label(&self, preset: EqPreset) -> &'static str {
+        match preset {
+            EqPreset::Default => self.tr("По умолчанию", "Default"),
+            EqPreset::Custom => self.tr("Своя настройка", "Custom settings"),
+            EqPreset::Classical => self.tr("Классическая музыка", "Classical Music"),
+            EqPreset::Club | EqPreset::LegacyVocal => self.tr("Клубная музыка", "Club music"),
+            EqPreset::Dance => self.tr("Танцевальная музыка", "Dance music"),
+            EqPreset::BassBoost => self.tr("Усиление НЧ", "Enhanced bass"),
+            EqPreset::BassAndTrebleBoost => self.tr("Усиление НЧ и ВЧ", "Enhanced bass and treble"),
+            EqPreset::TrebleBoost => self.tr("Усиление ВЧ", "Enhanced treble"),
+            EqPreset::Speakers => self.tr("Колонки ноутбука", "Laptop speakers"),
+            EqPreset::LargeHall => self.tr("Большой зал", "Large Hall"),
+            EqPreset::Concert => self.tr("Концерт", "Live"),
+            EqPreset::Party => self.tr("Вечеринка", "Partying"),
+            EqPreset::Pop => self.tr("Поп", "Pop"),
+            EqPreset::Reggae => self.tr("Регги", "Reggae"),
+            EqPreset::Rock => self.tr("Рок", "Rock"),
+            EqPreset::Ska => self.tr("Ска", "Ska"),
+            EqPreset::Soft => self.tr("Мягкое звучание", "Soft"),
+            EqPreset::SoftRock => self.tr("Софт-рок", "Soft rock"),
+            EqPreset::Techno => self.tr("Техно", "Techno"),
+        }
     }
 
     fn set_interface_language(
@@ -18403,19 +18642,17 @@ impl YandexFast {
                             .child(div().text_sm().text_color(color_dim()).child(self.tr("Эквалайзер", "Equalizer")))
                             .child(
                                 div().h_flex().gap_2().flex_wrap().children(
-                                    [
-                                        (EqPreset::Flat, "eq-flat", self.tr("Ровный", "Flat")),
-                                        (EqPreset::Bass, "eq-bass", self.tr("Бас", "Bass")),
-                                        (EqPreset::Vocal, "eq-vocal", self.tr("Вокал", "Vocal")),
-                                        (EqPreset::Treble, "eq-treble", self.tr("Верх", "Treble")),
-                                    ]
-                                    .into_iter()
-                                    .map(|(preset, id, label)| {
-                                        let button = Button::new(id).label(label).on_click(cx.listener(move |this, _, window, cx| {
-                                            this.set_eq_preset(preset, window, cx)
-                                        }));
-                                        button.ghost().selected(self.eq_preset == preset)
-                                    }),
+                                    EqPreset::CANONICAL
+                                        .into_iter()
+                                        .enumerate()
+                                        .map(|(index, preset)| {
+                                            let button = Button::new(format!("eq-preset-{index}"))
+                                                .label(self.eq_preset_label(preset))
+                                                .on_click(cx.listener(move |this, _, window, cx| {
+                                                    this.set_eq_preset(preset, window, cx)
+                                                }));
+                                            button.ghost().selected(self.eq_preset == preset)
+                                        }),
                                 )
                             )
                     )
