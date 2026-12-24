@@ -789,6 +789,7 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Далее в очереди" => "Кезектегі келесі тректер",
         "В случайном порядке" => "Кездейсоқ тәртіпте",
         "Текст песни" => "Ән мәтіні",
+        "Синхронный текст" => "Мәтіндік музыканы қосу",
         "Фокус-режим Волны" => "Толқын фокус режимі",
         "Запустить волну" => "Толқынды іске қосу",
         "Пауза / воспроизведение" => "Үзіліс / ойнату",
@@ -1203,6 +1204,7 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Далее в очереди" => "Navbatdagisi",
         "В случайном порядке" => "Tasodifiy tartibda",
         "Текст песни" => "Qoshiq matni",
+        "Синхронный текст" => "Matnli musiqani yoqish",
         "Фокус-режим Волны" => "To‘lqin fokus rejimi",
         "Запустить волну" => "To‘lqinni ishga tushirish",
         "Пауза / воспроизведение" => "Pauza / ijro",
@@ -2105,6 +2107,7 @@ pub struct YandexFast {
     lyrics: Option<Vec<LyricLine>>,
     lyrics_track_id: Option<String>,
     lyrics_loading: bool,
+    now_playing_sync_lyrics: bool,
     lyrics_large_mode: bool,
     word_synced_lyrics: bool,
     lyrics_offsets: HashMap<String, f64>,
@@ -2835,53 +2838,6 @@ fn player_bar_background(cover_palette: Option<gpui_kit::Hsla>) -> gpui_kit::Hsl
             a: 1.0,
         }
     }
-}
-
-fn visualizer(id: &'static str, paused: bool, quality: AnimationQuality) -> AnyElement {
-    let frame = div().h_flex().h(px(22.)).items_end().gap(px(3.));
-    if paused || quality != AnimationQuality::Full {
-        let bars: Vec<Div> = (0..7)
-            .map(|index| {
-                div()
-                    .w(px(3.))
-                    .h(px(4.0 + index as f32 % 2.0))
-                    .rounded_full()
-                    .bg(color_dim())
-            })
-            .collect();
-        return frame.children(bars).into_any_element();
-    }
-
-    let max_fps = match quality {
-        AnimationQuality::Full => 10.0,
-        _ => 6.0,
-    };
-    frame
-        .with_animation(
-            id,
-            Animation::new(Duration::from_millis(1150))
-                .repeat_synced()
-                .with_max_fps(max_fps),
-            move |this, delta| {
-                let phase = delta * std::f32::consts::TAU;
-                let bars: Vec<Div> = (0..7)
-                    .map(|index| {
-                        let offset = index as f32 * 0.73;
-                        let primary =
-                            ((phase * (1.0 + index as f32 * 0.06)) + offset).sin() * 0.5 + 0.5;
-                        let shimmer = ((phase * 2.0) + index as f32 * 0.39).cos() * 0.5 + 0.5;
-                        let height = 5.0 + primary * 13.0 + shimmer * 4.0;
-                        div()
-                            .w(px(3.))
-                            .h(px(height))
-                            .rounded_full()
-                            .bg(color_yellow().opacity(0.68 + primary * 0.32))
-                    })
-                    .collect();
-                this.children(bars)
-            },
-        )
-        .into_any_element()
 }
 
 fn waveform_strip(envelope: Option<&AudioEnvelope>, progress: f32) -> Option<Div> {
@@ -4814,6 +4770,7 @@ impl YandexFast {
             lyrics: None,
             lyrics_track_id: None,
             lyrics_loading: false,
+            now_playing_sync_lyrics: false,
             lyrics_large_mode: settings.lyrics_large_mode,
             word_synced_lyrics: settings.word_synced_lyrics,
             lyrics_offsets: settings.lyrics_offsets.clone(),
@@ -8486,6 +8443,7 @@ impl YandexFast {
         self.lyrics = None;
         self.lyrics_track_id = None;
         self.lyrics_loading = false;
+        self.now_playing_sync_lyrics = false;
         self.similar_tracks = Vec::new();
         self.similar_tracks_track_id = None;
         self.similar_tracks_loading = false;
@@ -10473,6 +10431,7 @@ impl YandexFast {
             self.return_page = self.page;
         }
         self.page = Page::NowPlaying;
+        self.now_playing_sync_lyrics = false;
         self.page_transition_epoch = self.page_transition_epoch.wrapping_add(1);
         let lyrics_match = self
             .current_track
@@ -17539,19 +17498,22 @@ impl YandexFast {
             .take(80)
             .map(|(index, line)| {
                 let is_active = active == Some(index);
+                let is_next = active.is_some_and(|active| index == active + 1);
+                let lyric_size = (self.viewport_width * 0.025).max(32.0);
                 let row = div()
-                    .py_1()
-                    .text_lg()
-                    .line_height(px(28.))
-                    .font_weight(if is_active {
-                        FontWeight::BOLD
+                    .w(relative(0.8))
+                    .text_size(px(if is_active {
+                        lyric_size * 1.2
                     } else {
-                        FontWeight::NORMAL
-                    })
+                        lyric_size
+                    }))
+                    .line_height(px(lyric_size * 1.25))
+                    .text_center()
+                    .font_weight(FontWeight::BOLD)
                     .text_color(if is_active {
-                        color_accent_text()
+                        color_fg()
                     } else if synced {
-                        color_dim()
+                        color_fg().opacity(if is_next { 0.3 } else { 0.1 })
                     } else {
                         color_muted()
                     });
@@ -17578,16 +17540,21 @@ impl YandexFast {
             })
             .collect();
 
-        let accent = self.cover_palette.unwrap_or(color_yellow());
-        let scene_colors = wave_scene_colors(accent, [accent; 6], true);
-        let compact_now_playing = self.viewport_width < 1280.0;
+        let compact_now_playing = self.viewport_width < 960.0;
         let short_now_playing = self.viewport_height < 560.0;
         let cover_size = if short_now_playing {
-            112.0
-        } else if compact_now_playing {
-            230.0
+            240.0
+        } else if self.viewport_width < 960.0 {
+            336.0
+        } else if self.viewport_width < 1060.0 {
+            384.0
         } else {
-            380.0
+            400.0
+        };
+        let additional_content_indent = if self.viewport_width < 1060.0 {
+            20.0
+        } else {
+            44.0
         };
         let root = if compact_now_playing {
             div().v_flex().w_full()
@@ -17596,169 +17563,232 @@ impl YandexFast {
         };
         root.relative()
             .overflow_hidden()
-            .when(short_now_playing, |this| this.gap_4().p_4())
-            .when(!short_now_playing, |this| this.gap_8().p_8())
-            .bg(color_black())
-            .child(
-                img(wave_scene_texture(&scene_colors, self.animation_style))
-                    .absolute()
-                    .inset_0()
-                    .size_full()
-                    .object_fit(ObjectFit::Cover)
-                    .opacity(0.24),
-            )
-            .child(div().absolute().inset_0().bg(linear_gradient(
-                135.,
-                linear_color_stop(accent.opacity(0.14), 0.),
-                linear_color_stop(color_black().opacity(0.52), 0.72),
-            )))
+            .bg(player_bar_background(self.cover_palette))
             .child(
                 div()
                     .v_flex()
-                    .when(!compact_now_playing, |this| this.flex_1())
-                    .when(compact_now_playing, |this| this.w_full())
+                    .when(
+                        !compact_now_playing && self.now_playing_sync_lyrics,
+                        |this| this.w(relative(0.5)),
+                    )
+                    .when(
+                        compact_now_playing || !self.now_playing_sync_lyrics,
+                        |this| this.w_full(),
+                    )
                     .min_w_0()
                     .items_center()
+                    .justify_center()
                     .when(short_now_playing, |this| this.gap_1())
-                    .when(!short_now_playing, |this| this.gap_3().pt_6())
+                    .when(!short_now_playing, |this| this.gap_0())
                     .child(
                         div()
                             .relative()
-                            .size(px(cover_size + 64.0))
+                            .group("now-playing-poster")
+                            .size(px(cover_size))
+                            .child(cover(track.cover_url("600x600"), cover_size, false).shadow_lg())
                             .child(
                                 div()
                                     .absolute()
-                                    .left_0()
-                                    .top_0()
-                                    .size(px(cover_size + 64.0))
-                                    .rounded_full()
-                                    .bg(accent.opacity(if self.paused { 0.035 } else { 0.095 })),
-                            )
-                            .child(
-                                div()
-                                    .absolute()
-                                    .left(px(15.))
-                                    .top(px(15.))
-                                    .size(px(cover_size + 34.0))
-                                    .rounded_full()
-                                    .border_1()
-                                    .border_color(accent.opacity(if self.paused {
-                                        0.12
-                                    } else {
-                                        0.32
-                                    }))
-                                    .bg(accent.opacity(0.045)),
-                            )
-                            .child(div().absolute().left(px(32.)).top(px(32.)).child(
-                                cover(track.cover_url("600x600"), cover_size, false).shadow_lg(),
-                            )),
-                    )
-                    .when(!short_now_playing, |this| {
-                        this.child(visualizer(
-                            "now-playing-visualizer",
-                            self.paused,
-                            self.effective_animation_quality(),
-                        ))
-                    })
-                    .child(
-                        div()
-                            .when(short_now_playing, |this| this.text_xl())
-                            .when(!short_now_playing, |this| this.text_3xl())
-                            .font_bold()
-                            .text_color(color_fg())
-                            .child(track.title.clone()),
-                    )
-                    .child(
-                        div()
-                            .when(short_now_playing, |this| this.text_sm())
-                            .when(!short_now_playing, |this| this.text_xl())
-                            .text_color(color_muted())
-                            .child(track.artist_line()),
+                                    .inset_0()
+                                    .rounded(px(8.))
+                                    .bg(color_black().opacity(0.42))
+                                    .invisible()
+                                    .group_hover("now-playing-poster", |style| style.visible())
+                                    .child(
+                                        div()
+                                            .absolute()
+                                            .inset_0()
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .child(
+                                                div()
+                                                    .h_flex()
+                                                    .items_center()
+                                                    .justify_center()
+                                                    .gap_3()
+                                                    .child(
+                                                        Button::new("now-playing-shuffle")
+                                                            .ghost()
+                                                            .icon(IconName::Shuffle)
+                                                            .selected(self.shuffle)
+                                                            .accessibility_label(
+                                                                self.tr("Перемешать", "Shuffle"),
+                                                            )
+                                                            .on_click(cx.listener(
+                                                                |this, _, _, cx| {
+                                                                    this.toggle_shuffle(cx)
+                                                                },
+                                                            )),
+                                                    )
+                                                    .child(
+                                                        Button::new("now-playing-prev")
+                                                            .ghost()
+                                                            .icon(IconName::SkipBack)
+                                                            .accessibility_label(self.tr(
+                                                                "Предыдущий трек",
+                                                                "Previous track",
+                                                            ))
+                                                            .on_click(cx.listener(
+                                                                |this, _, _, cx| {
+                                                                    this.previous_track(cx)
+                                                                },
+                                                            )),
+                                                    )
+                                                    .child(
+                                                        Button::new("now-playing-play")
+                                                            .primary()
+                                                            .large()
+                                                            .accessibility_label(self.tr(
+                                                                "Пауза или воспроизведение",
+                                                                "Pause or play",
+                                                            ))
+                                                            .icon(
+                                                                if self.paused || self.player_empty
+                                                                {
+                                                                    IconName::Play
+                                                                } else {
+                                                                    IconName::Pause
+                                                                },
+                                                            )
+                                                            .loading(self.audio_loading)
+                                                            .on_click(cx.listener(
+                                                                |this, _, _, cx| {
+                                                                    this.toggle_play(cx)
+                                                                },
+                                                            )),
+                                                    )
+                                                    .child(
+                                                        Button::new("now-playing-next")
+                                                            .ghost()
+                                                            .icon(IconName::SkipForward)
+                                                            .accessibility_label(
+                                                                self.tr(
+                                                                    "Следующий трек",
+                                                                    "Next track",
+                                                                ),
+                                                            )
+                                                            .on_click(cx.listener(
+                                                                |this, _, _, cx| {
+                                                                    this.next_track(true, cx)
+                                                                },
+                                                            )),
+                                                    )
+                                                    .child(
+                                                        Button::new("now-playing-repeat")
+                                                            .ghost()
+                                                            .icon(IconName::Repeat)
+                                                            .selected(
+                                                                self.repeat != RepeatMode::Off,
+                                                            )
+                                                            .accessibility_label(
+                                                                self.tr("Повтор", "Repeat"),
+                                                            )
+                                                            .on_click(cx.listener(
+                                                                |this, _, _, cx| {
+                                                                    this.cycle_repeat(cx)
+                                                                },
+                                                            )),
+                                                    ),
+                                            ),
+                                    )
+                                    .child(
+                                        div().absolute().right(px(16.)).top(px(16.)).child(
+                                            Button::new("now-playing-queue")
+                                                .ghost()
+                                                .icon(IconName::ListMusic)
+                                                .accessibility_label(self.tr("Очередь", "Queue"))
+                                                .on_click(cx.listener(|this, _, window, cx| {
+                                                    this.show_queue_focus_current_window(window, cx)
+                                                })),
+                                        ),
+                                    )
+                                    .child(
+                                        div()
+                                            .absolute()
+                                            .left_0()
+                                            .right_0()
+                                            .bottom(px(16.))
+                                            .flex()
+                                            .justify_center()
+                                            .child(
+                                                Button::new("now-playing-sync-lyrics")
+                                                    .ghost()
+                                                    .icon(IconName::MicVocal)
+                                                    .selected(self.now_playing_sync_lyrics)
+                                                    .accessibility_label(
+                                                        self.tr(
+                                                            "Синхронный текст",
+                                                            "Synced lyrics",
+                                                        ),
+                                                    )
+                                                    .on_click(cx.listener(|this, _, _, cx| {
+                                                        this.now_playing_sync_lyrics =
+                                                            !this.now_playing_sync_lyrics;
+                                                        cx.notify();
+                                                    })),
+                                            ),
+                                    )
+                                    .child(
+                                        div().absolute().right(px(16.)).bottom(px(16.)).child(
+                                            Button::new("now-playing-like")
+                                                .ghost()
+                                                .icon(IconName::Heart)
+                                                .selected(self.liked_ids.contains(&track.id))
+                                                .accessibility_label(self.tr("Лайк", "Like"))
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.toggle_like_current(cx)
+                                                })),
+                                        ),
+                                    ),
+                            ),
                     )
                     .child(
                         div()
                             .v_flex()
-                            .w(px((cover_size + 34.0).min(430.0)))
-                            .gap_1()
-                            .child(Slider::new(&self.seek_slider))
+                            .w(px(cover_size))
+                            .pt_6()
+                            .pb_3()
+                            .gap_0()
+                            .items_center()
                             .child(
                                 div()
-                                    .h_flex()
-                                    .justify_between()
-                                    .text_xs()
-                                    .text_color(color_dim())
-                                    .child(fmt_secs(self.position))
-                                    .child(fmt_secs(self.duration)),
+                                    .text_size(px(16.))
+                                    .line_height(px(24.))
+                                    .font_medium()
+                                    .text_center()
+                                    .text_color(color_fg())
+                                    .child(track.title.clone()),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(16.))
+                                    .line_height(px(24.))
+                                    .font_medium()
+                                    .text_center()
+                                    .text_color(color_muted())
+                                    .child(track.artist_line()),
                             ),
                     )
                     .child(
                         div()
                             .h_flex()
+                            .w(px(cover_size))
+                            .pt_1()
                             .items_center()
-                            .justify_center()
-                            .gap_3()
+                            .gap_2()
                             .child(
-                                Button::new("now-playing-prev")
-                                    .ghost()
-                                    .icon(IconName::SkipBack)
-                                    .accessibility_label(
-                                        self.tr("Предыдущий трек", "Previous track"),
-                                    )
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.previous_track(cx)),
-                                    ),
+                                div()
+                                    .text_xs()
+                                    .text_color(color_dim())
+                                    .child(fmt_secs(self.position)),
                             )
+                            .child(div().flex_1().child(Slider::new(&self.seek_slider)))
                             .child(
-                                Button::new("now-playing-play")
-                                    .primary()
-                                    .large()
-                                    .accessibility_label(
-                                        self.tr("Пауза или воспроизведение", "Pause or play"),
-                                    )
-                                    .icon(if self.paused || self.player_empty {
-                                        IconName::Play
-                                    } else {
-                                        IconName::Pause
-                                    })
-                                    .loading(self.audio_loading)
-                                    .on_click(cx.listener(|this, _, _, cx| this.toggle_play(cx))),
-                            )
-                            .child(
-                                Button::new("now-playing-next")
-                                    .ghost()
-                                    .icon(IconName::SkipForward)
-                                    .accessibility_label(self.tr("Следующий трек", "Next track"))
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.next_track(true, cx)),
-                                    ),
-                            )
-                            .child(
-                                Button::new("now-playing-like")
-                                    .ghost()
-                                    .icon(IconName::Heart)
-                                    .selected(self.liked_ids.contains(&track.id))
-                                    .accessibility_label(self.tr("Лайк", "Like"))
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.toggle_like_current(cx)),
-                                    ),
-                            )
-                            .child(
-                                Button::new("now-playing-shuffle")
-                                    .ghost()
-                                    .icon(IconName::Shuffle)
-                                    .selected(self.shuffle)
-                                    .accessibility_label(self.tr("Перемешать", "Shuffle"))
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.toggle_shuffle(cx)),
-                                    ),
-                            )
-                            .child(
-                                Button::new("now-playing-repeat")
-                                    .ghost()
-                                    .icon(IconName::Repeat)
-                                    .selected(self.repeat != RepeatMode::Off)
-                                    .accessibility_label(self.tr("Повтор", "Repeat"))
-                                    .on_click(cx.listener(|this, _, _, cx| this.cycle_repeat(cx))),
+                                div()
+                                    .text_xs()
+                                    .text_color(color_dim())
+                                    .child(fmt_secs(self.duration)),
                             ),
                     )
                     .when(track.remember_position, |this| {
@@ -17824,72 +17854,39 @@ impl YandexFast {
                                     )
                                 }),
                         )
-                    })
-                    .when(!short_now_playing, |this| {
-                        this.child(
-                            div()
-                                .h_flex()
-                                .gap_2()
-                                .items_center()
-                                .child(
-                                    div()
-                                        .px_2()
-                                        .py_1()
-                                        .rounded_full()
-                                        .bg(color_fg().opacity(0.08))
-                                        .text_xs()
-                                        .font_semibold()
-                                        .text_color(color_muted())
-                                        .child(self.status.clone()),
-                                )
-                                .child(
-                                    div()
-                                        .px_2()
-                                        .py_1()
-                                        .rounded_full()
-                                        .bg(color_panel2())
-                                        .text_xs()
-                                        .text_color(color_muted())
-                                        .child(format!(
-                                            "{} / {}",
-                                            fmt_secs(self.position),
-                                            fmt_secs(self.duration)
-                                        )),
-                                ),
-                        )
                     }),
+            )
+            .child(
+                div().absolute().top(px(36.)).right(px(36.)).child(
+                    Button::new("now-playing-close")
+                        .ghost()
+                        .icon(IconName::ChevronDown)
+                        .accessibility_label(self.tr("Закрыть", "Close"))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.page = this.return_page;
+                            cx.notify();
+                        })),
+                ),
             )
             .child(
                 div()
                     .v_flex()
-                    .when(!compact_now_playing, |this| this.w(px(430.)).h_full())
+                    .when(
+                        !compact_now_playing && self.now_playing_sync_lyrics,
+                        |this| {
+                            this.w(relative(0.5))
+                                .h_full()
+                                .ml(-px(additional_content_indent))
+                        },
+                    )
+                    .when(!self.now_playing_sync_lyrics, |this| {
+                        this.w(px(0.)).h(px(0.)).invisible()
+                    })
                     .when(compact_now_playing, |this| this.w_full().max_h(px(560.)))
                     .min_h_0()
                     .overflow_y_scrollbar()
                     .flex_shrink_0()
-                    .gap_4()
-                    .p_6()
-                    .rounded_3xl()
-                    .bg(color_panel().opacity(0.76))
-                    .border_1()
-                    .border_color(color_border())
-                    .shadow_lg()
-                    .child(
-                        div()
-                            .h_flex()
-                            .items_center()
-                            .justify_between()
-                            .child(section_title(self.tr("Текст", "Lyrics")))
-                            .child(
-                                Button::new("now-playing-close")
-                                    .ghost()
-                                    .label(self.tr("Закрыть", "Close"))
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.page = this.return_page;
-                                        cx.notify();
-                                    })),
-                            ),
-                    )
+                    .pb(px(self.viewport_height * 0.09))
                     .when(self.lyrics_loading, |this| {
                         this.child(muted("Загружаю синхронный текст…"))
                     })
@@ -17897,69 +17894,15 @@ impl YandexFast {
                         this.child(muted("Для этого трека текст не найден"))
                     })
                     .when(!lyric_rows.is_empty(), |this| {
-                        this.child(div().v_flex().gap_1().children(lyric_rows))
-                    })
-                    .when(self.similar_tracks_loading, |this| {
-                        this.child(div().pt_3().child(muted("Ищу похожие треки…")))
-                    })
-                    .when(!self.similar_tracks.is_empty(), |this| {
                         this.child(
                             div()
                                 .v_flex()
-                                .pt_3()
-                                .gap_2()
-                                .child(
-                                    div()
-                                        .text_sm()
-                                        .font_semibold()
-                                        .text_color(color_fg())
-                                        .child(self.tr("Похожие треки", "Similar tracks")),
-                                )
-                                .children(self.similar_tracks.iter().take(5).enumerate().map(
-                                    |(index, similar)| {
-                                        let track = similar.clone();
-                                        div()
-                                            .id(format!("similar-track-{}-{}", similar.id, index))
-                                            .h_flex()
-                                            .items_center()
-                                            .gap_2()
-                                            .min_w_0()
-                                            .cursor_pointer()
-                                            .rounded_lg()
-                                            .px_2()
-                                            .py_1()
-                                            .hover(|this| this.bg(color_fg().opacity(0.06)))
-                                            .child(cover(similar.cover_url("100x100"), 34.0, false))
-                                            .child(
-                                                div()
-                                                    .v_flex()
-                                                    .flex_1()
-                                                    .min_w_0()
-                                                    .child(
-                                                        div()
-                                                            .truncate()
-                                                            .text_sm()
-                                                            .text_color(color_fg())
-                                                            .child(similar.title.clone()),
-                                                    )
-                                                    .child(
-                                                        div()
-                                                            .truncate()
-                                                            .text_xs()
-                                                            .text_color(color_muted())
-                                                            .child(similar.artist_line()),
-                                                    ),
-                                            )
-                                            .child(
-                                                Icon::new(IconName::Play)
-                                                    .small()
-                                                    .text_color(color_accent_text()),
-                                            )
-                                            .on_click(cx.listener(move |this, _, _, cx| {
-                                                this.play_tracks(vec![track.clone()], 0, cx)
-                                            }))
-                                    },
-                                )),
+                                .w_full()
+                                .items_center()
+                                .gap(px(32.))
+                                .pt(px(self.viewport_height * 0.4))
+                                .pb(px(self.viewport_height * 0.41))
+                                .children(lyric_rows),
                         )
                     }),
             )
@@ -19323,8 +19266,11 @@ impl YandexFast {
                     .when_some(track.clone(), |this, track| {
                         this.child(
                             div()
+                                .id("player-cover-open")
                                 .relative()
                                 .flex_shrink_0()
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| this.open_now_playing(cx)))
                                 .child(cover(track.cover_url("120x120"), cover_size, false))
                                 .when_some(player_quality_label, |this, (label, lossless)| {
                                     this.child(
@@ -19981,6 +19927,8 @@ impl Render for YandexFast {
         // единственные кнопки управления.
         let wave_immersive =
             self.page == Page::Wave && self.queue_is_wave && self.current_track.is_some();
+        let now_playing_immersive = self.page == Page::NowPlaying && self.current_track.is_some();
+        let chrome_immersive = wave_immersive || now_playing_immersive;
         let root_viewport = window.viewport_size();
         let root_viewport_width: f32 = root_viewport.width.into();
         let root_viewport_height: f32 = root_viewport.height.into();
@@ -20235,9 +20183,10 @@ impl Render for YandexFast {
                             self.wave_seed.as_deref(),
                         ))
                     })
-                    .when(!(wave_immersive && self.wave_focus_mode), |this| {
-                        this.child(self.render_sidebar(cx))
-                    })
+                    .when(
+                        !(wave_immersive && self.wave_focus_mode) && !now_playing_immersive,
+                        |this| this.child(self.render_sidebar(cx)),
+                    )
                     .child(
                         div()
                             .v_flex()
@@ -20249,11 +20198,11 @@ impl Render for YandexFast {
                                 div()
                                     .flex_1()
                                     .min_h_0()
-                                    .when(!wave_immersive, |this| this.p_3())
+                                    .when(!chrome_immersive, |this| this.p_3())
                                     .child(
                                         div()
                                             .size_full()
-                                            .when(!wave_immersive, |this| {
+                                            .when(!chrome_immersive, |this| {
                                                 this.rounded_2xl()
                                                     .bg(color_panel2())
                                                     .border_1()
@@ -20360,7 +20309,7 @@ impl Render for YandexFast {
                             }),
                     ),
             )
-            .when(!wave_immersive, |this| {
+            .when(!chrome_immersive, |this| {
                 this.child(
                     div()
                         .flex_shrink_0()
