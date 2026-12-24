@@ -14213,9 +14213,10 @@ impl YandexFast {
                         .flex_shrink_0()
                         .items_center()
                         .when(collapsed, |this| this.justify_center())
-                        .gap_3()
-                        .p_2()
-                        .rounded_xl()
+                        .h(px(80.))
+                        .gap_4()
+                        .pl(px(19.))
+                        .pr_3()
                         .cursor_pointer()
                         .hover(|this| this.bg(color_fg().opacity(0.055)))
                         .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
@@ -14225,15 +14226,28 @@ impl YandexFast {
                                 cx,
                             );
                         }))
-                        .child(if account.plus {
-                            Icon::new(IconName::BadgeCheck)
-                                .size_5()
-                                .text_color(color_accent_text())
-                        } else {
-                            Icon::new(IconName::UserRound)
-                                .size_5()
-                                .text_color(color_muted())
-                        })
+                        .child(
+                            div()
+                                .size(px(34.))
+                                .rounded_full()
+                                .bg(if account.plus {
+                                    color_yellow()
+                                } else {
+                                    color_fg().opacity(0.08)
+                                })
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(if account.plus {
+                                    Icon::new(IconName::BadgeCheck)
+                                        .with_size(px(18.))
+                                        .text_color(ON_YELLOW)
+                                } else {
+                                    Icon::new(IconName::UserRound)
+                                        .with_size(px(17.))
+                                        .text_color(color_fg().opacity(0.86))
+                                }),
+                        )
                         .when(!collapsed, |this| {
                             this.child(
                                 div()
@@ -14243,33 +14257,26 @@ impl YandexFast {
                                     .child(
                                         div()
                                             .truncate()
-                                            .text_sm()
+                                            .text_size(px(14.))
+                                            .line_height(px(20.))
                                             .font_medium()
                                             .text_color(color_fg())
                                             .child(account.display_name),
                                     )
-                                    .child(if account.plus {
-                                        div()
-                                            .self_start()
-                                            .px_2()
-                                            .py_1()
-                                            .rounded_full()
-                                            .bg(color_yellow())
-                                            .text_xs()
-                                            .font_bold()
-                                            .text_color(ON_YELLOW)
-                                            .child(subscription_summary)
-                                    } else {
-                                        div()
-                                            .text_xs()
-                                            .text_color(color_dim())
-                                            .child(subscription_summary)
+                                    .when(account.plus, |this| {
+                                        this.child(
+                                            div()
+                                                .self_start()
+                                                .px_2()
+                                                .py_1()
+                                                .rounded_full()
+                                                .bg(color_yellow())
+                                                .text_xs()
+                                                .font_bold()
+                                                .text_color(ON_YELLOW)
+                                                .child(subscription_summary),
+                                        )
                                     }),
-                            )
-                            .child(
-                                Icon::new(IconName::ChevronUp)
-                                    .small()
-                                    .text_color(color_muted()),
                             )
                         }),
                 )
