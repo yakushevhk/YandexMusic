@@ -13963,9 +13963,6 @@ impl YandexFast {
 
     fn sidebar_playlist_item(&self, playlist: Playlist, cx: &mut Context<Self>) -> ListItem {
         let context_playlist = playlist.clone();
-        let pinned = self
-            .pinned_playlists
-            .contains(&Self::playlist_key(&playlist));
         let compact = self.compact_sidebar;
         let item = ListItem::new(format!(
             "sidebar-playlist-{}-{}",
@@ -14005,14 +14002,7 @@ impl YandexFast {
                                     .text_color(color_muted())
                                     .child(self.tr("Плейлист", "Playlist")),
                             ),
-                    )
-                    .when(pinned, |this| {
-                        this.child(
-                            Icon::new(IconName::Bookmark)
-                                .small()
-                                .text_color(color_accent_text()),
-                        )
-                    }),
+                    ),
             )
             .on_mouse_down(
                 MouseButton::Right,
@@ -14026,6 +14016,120 @@ impl YandexFast {
             )
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.open_playlist(playlist.clone(), Some(window), cx)
+            }))
+    }
+
+    fn sidebar_album_pin_item(&self, album: Album, cx: &mut Context<Self>) -> ListItem {
+        let context_album = album.id.clone();
+        let open_album_id = album.id.clone();
+        ListItem::new(format!("sidebar-album-pin-{}", album.id))
+            .pl(px(10.))
+            .pr(px(12.))
+            .py_2()
+            .rounded_lg()
+            .accessibility_label(format!("Альбом {}", album.title))
+            .child(
+                div()
+                    .h_flex()
+                    .items_center()
+                    .gap_2()
+                    .child(cover(
+                        crate::api::cover_url(&album.cover_uri, "100x100"),
+                        40.0,
+                        false,
+                    ))
+                    .child(
+                        div()
+                            .v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(13.))
+                                    .line_height(px(18.))
+                                    .font_medium()
+                                    .text_color(color_fg())
+                                    .child(album.title.clone()),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(13.))
+                                    .line_height(px(18.))
+                                    .text_color(color_muted())
+                                    .child(self.tr("Альбом", "Album")),
+                            ),
+                    ),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                    this.open_context_menu(
+                        ContextMenuTarget::Album(context_album.clone()),
+                        event.position,
+                        cx,
+                    );
+                }),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.open_album(open_album_id.clone(), Some(window), cx)
+            }))
+    }
+
+    fn sidebar_artist_pin_item(&self, artist: Artist, cx: &mut Context<Self>) -> ListItem {
+        let context_artist = artist.clone();
+        let open_artist = artist.clone();
+        ListItem::new(format!("sidebar-artist-pin-{}", artist.id))
+            .pl(px(10.))
+            .pr(px(12.))
+            .py_2()
+            .rounded_lg()
+            .accessibility_label(format!("Артист {}", artist.name))
+            .child(
+                div()
+                    .h_flex()
+                    .items_center()
+                    .gap_2()
+                    .child(cover(
+                        crate::api::cover_url(&artist.cover_uri, "100x100"),
+                        40.0,
+                        true,
+                    ))
+                    .child(
+                        div()
+                            .v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(13.))
+                                    .line_height(px(18.))
+                                    .font_medium()
+                                    .text_color(color_fg())
+                                    .child(artist.name.clone()),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(13.))
+                                    .line_height(px(18.))
+                                    .text_color(color_muted())
+                                    .child(self.tr("Артист", "Artist")),
+                            ),
+                    ),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                    this.open_context_menu(
+                        ContextMenuTarget::Artist(context_artist.clone()),
+                        event.position,
+                        cx,
+                    );
+                }),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.open_artist(open_artist.clone(), Some(window), cx)
             }))
     }
 
@@ -14043,15 +14147,60 @@ impl YandexFast {
                 });
                 playlists
                     .into_iter()
+                    .filter(|playlist| {
+                        self.pinned_playlists
+                            .iter()
+                            .any(|key| key == &Self::playlist_key(playlist))
+                    })
                     .map(|playlist| self.sidebar_playlist_item(playlist, cx).into_any_element())
                     .collect()
             })
             .unwrap_or_default();
+        let album_pin_rows: Vec<AnyElement> = self
+            .library
+            .as_ref()
+            .map(|library| {
+                let mut albums = library.albums.clone();
+                albums.sort_by_key(|album| {
+                    self.pinned_albums
+                        .iter()
+                        .position(|id| id == &album.id)
+                        .unwrap_or(usize::MAX)
+                });
+                albums
+                    .into_iter()
+                    .filter(|album| self.pinned_albums.contains(&album.id))
+                    .map(|album| self.sidebar_album_pin_item(album, cx).into_any_element())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let artist_pin_rows: Vec<AnyElement> = self
+            .library
+            .as_ref()
+            .map(|library| {
+                let mut artists = library.artists.clone();
+                artists.sort_by_key(|artist| {
+                    self.pinned_artists
+                        .iter()
+                        .position(|id| id == &artist.id)
+                        .unwrap_or(usize::MAX)
+                });
+                artists
+                    .into_iter()
+                    .filter(|artist| self.pinned_artists.contains(&artist.id))
+                    .map(|artist| self.sidebar_artist_pin_item(artist, cx).into_any_element())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let pin_rows: Vec<AnyElement> = playlist_rows
+            .into_iter()
+            .chain(album_pin_rows)
+            .chain(artist_pin_rows)
+            .collect();
 
         let collapsed = self.collapsed_sidebar();
         let sidebar_width = self.sidebar_width_for_viewport(self.viewport_width);
-        let show_playlists =
-            !collapsed && !playlist_rows.is_empty() && self.viewport_height >= 640.0;
+        let show_playlists = !collapsed && !pin_rows.is_empty() && self.viewport_height >= 640.0;
         let sidebar = div().v_flex().w(px(sidebar_width)).h_full().flex_shrink_0();
         let dense_sidebar = self.viewport_height < 620.0;
         let liked_cover_url = self
@@ -14275,7 +14424,7 @@ impl YandexFast {
                             .min_h_0()
                             .gap_1()
                             .overflow_y_scrollbar()
-                            .children(playlist_rows),
+                            .children(pin_rows),
                     ),
                 )
             })
