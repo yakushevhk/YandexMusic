@@ -2871,6 +2871,42 @@ fn canonical_player_play_button(
         })
 }
 
+fn canonical_speed_label(speed: f32) -> String {
+    if (speed - speed.round()).abs() < 0.01 {
+        format!("{}x", speed.round() as u32)
+    } else {
+        let mut value = format!("{speed:.2}");
+        while value.ends_with('0') {
+            value.pop();
+        }
+        if value.ends_with('.') {
+            value.pop();
+        }
+        format!("{value}x")
+    }
+}
+
+fn canonical_player_speed_button(
+    speed: f32,
+    accessibility_label: impl Into<SharedString>,
+) -> gpui_kit::base::Button {
+    gpui_kit::base::Button::new("player-speed")
+        .accessibility_label(accessibility_label)
+        .size(px(40.))
+        .flex_shrink_0()
+        .rounded_full()
+        .cursor_pointer()
+        .text_color(color_muted())
+        .hover(|this| this.text_color(color_fg()))
+        .child(
+            div()
+                .text_size(px(14.))
+                .line_height(px(18.))
+                .font_bold()
+                .child(canonical_speed_label(speed)),
+        )
+}
+
 fn carousel_arrow_button(
     scroll: ScrollHandle,
     key: String,
@@ -23298,6 +23334,10 @@ impl YandexFast {
         let disliked = track
             .as_ref()
             .is_some_and(|t| self.disliked_ids.contains(&t.id));
+        let current_is_nonmusic = track.as_ref().is_some_and(|track| {
+            matches!(track.content_type.as_str(), "podcast" | "audiobook")
+                || track.remember_position
+        });
         let seek_value = if self.duration > 0.0 {
             (self.position / self.duration).clamp(0.0, 1.0) * 1000.0
         } else {
@@ -23742,7 +23782,34 @@ impl YandexFast {
                     .pl_4()
                     .pr_2()
                     .when(!nano_player, |this| {
-                        this.child(
+                        this.when(current_is_nonmusic, |this| {
+                            this.child(
+                                canonical_player_speed_button(
+                                    self.playback_speed,
+                                    format!(
+                                        "{}: {}",
+                                        self.tr("Скорость", "Speed"),
+                                        canonical_speed_label(self.playback_speed)
+                                    ),
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        const SPEEDS: [f32; 5] = [1.0, 1.25, 1.5, 1.75, 2.0];
+                                        let index = SPEEDS
+                                            .iter()
+                                            .position(|speed| {
+                                                (speed - this.playback_speed).abs() < 0.01
+                                            })
+                                            .unwrap_or(0);
+                                        this.set_playback_speed(
+                                            SPEEDS[(index + 1) % SPEEDS.len()],
+                                            cx,
+                                        );
+                                    },
+                                )),
+                            )
+                        })
+                        .child(
                             canonical_player_icon_button(
                                 "lyrics-open",
                                 CanonicalPlayerIcon::SyncLyrics,
