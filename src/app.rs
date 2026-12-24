@@ -4244,11 +4244,7 @@ impl YandexFast {
             theme.ring = color_yellow().opacity(0.55);
             theme.selection = color_yellow().opacity(0.28);
             theme.progress_bar = color_yellow();
-            theme.list_hover = if light {
-                color_fg().opacity(0.06)
-            } else {
-                color_panel2().opacity(0.46)
-            };
+            theme.list_hover = color_fg().opacity(0.08);
             theme.radius = px(8.);
             theme.radius_lg = px(16.);
             theme.window_radius = px(16.);
@@ -9670,7 +9666,7 @@ impl YandexFast {
     ) -> Option<Stateful<Div>> {
         let menu = self.context_menu.clone()?;
         let sound_settings_menu = matches!(&menu.target, ContextMenuTarget::PlayerSoundSettings);
-        let menu_width = if sound_settings_menu { 430.0 } else { 300.0 };
+        let menu_width = if sound_settings_menu { 430.0 } else { 275.0 };
         let owned_playlist_rows = self
             .account
             .as_ref()
@@ -9699,12 +9695,11 @@ impl YandexFast {
             ContextMenuTarget::Artist(_) => 5.0,
             ContextMenuTarget::PlayerSoundSettings => 14.0,
         };
-        // Реальная строка выше своего text-sm: вертикальные padding'и, gap и
-        // рамка панели в сумме дают почти 44 px на пункт. Заниженная оценка
-        // позволяла последним пунктам уезжать под нижний плеер у нижних строк.
-        let compact_menu_rows = viewport_height < 560.0;
-        let row_height = if compact_menu_rows { 36.0 } else { 44.0 };
-        let menu_height = row_count * row_height + 14.0;
+        // Generic context menu rows are exactly 36px: label-m line-height 20px
+        // plus 8px vertical padding. Overflow is handled by the scrollable menu,
+        // not by compacting rows.
+        let row_height = 36.0;
+        let menu_height = row_count * row_height + 16.0;
         let right_margin = if sound_settings_menu { 32.0 } else { 8.0 };
         let x = menu
             .x
@@ -9730,30 +9725,63 @@ impl YandexFast {
         macro_rules! menu_row {
             ($id:expr, $label:expr, $handler:expr) => {{
                 let handler = $handler;
+                let row_id = $id.to_string();
+                let icon = if row_id.ends_with("-play") {
+                    Some(IconName::Play)
+                } else if row_id.ends_with("-play-next") {
+                    Some(IconName::SkipForward)
+                } else if row_id.ends_with("-queue-end") {
+                    Some(IconName::ListMusic)
+                } else if row_id.ends_with("-like") {
+                    Some(IconName::Heart)
+                } else if row_id.ends_with("-radio") {
+                    Some(IconName::Radio)
+                } else if row_id.contains("-add-playlist") {
+                    Some(IconName::Plus)
+                } else if row_id.ends_with("-artist") {
+                    Some(IconName::UserRound)
+                } else if row_id.ends_with("-album") {
+                    Some(IconName::Music)
+                } else if row_id.ends_with("-copy-text") || row_id.ends_with("-copy") {
+                    Some(IconName::Share)
+                } else if row_id.ends_with("-browser") {
+                    Some(IconName::Globe)
+                } else if row_id.ends_with("-pin") {
+                    Some(IconName::Bookmark)
+                } else if row_id.ends_with("-settings") {
+                    Some(IconName::Settings)
+                } else if row_id.ends_with("-diagnostics") {
+                    Some(IconName::Activity)
+                } else if row_id.ends_with("-logout") {
+                    Some(IconName::Close)
+                } else if row_id.ends_with("-open") {
+                    Some(IconName::ChevronRight)
+                } else {
+                    None
+                };
                 let row = div()
-                    .id($id)
+                    .id(row_id)
                     .h_flex()
                     .w_full()
                     .items_center()
-                    .px_3()
+                    .gap_3()
+                    .px_2()
                     .rounded_lg()
                     .cursor_pointer()
-                    .text_sm()
-                    .text_color(color_fg().opacity(0.88))
-                    .hover(|this| this.bg(color_fg().opacity(0.075)).text_color(color_fg()))
+                    .text_size(px(14.))
+                    .line_height(px(20.))
+                    .font_medium()
+                    .text_color(color_muted())
+                    .hover(|this| this.bg(color_fg().opacity(0.08)).text_color(color_fg()))
+                    .when_some(icon, |this, icon| {
+                        this.child(Icon::new(icon).size_5().text_color(color_muted()))
+                    })
                     .child($label)
                     .on_click(move |event, window, cx| {
                         cx.stop_propagation();
                         handler(event, window, cx);
                     });
-                rows.push(
-                    if compact_menu_rows {
-                        row.py_1()
-                    } else {
-                        row.py_2()
-                    }
-                    .into_any_element(),
-                );
+                rows.push(row.py_2().into_any_element());
             }};
         }
 
@@ -10485,13 +10513,10 @@ impl YandexFast {
                         .top(px(y))
                         .w(px(menu_width))
                         .v_flex()
-                        .gap_1()
                         .when(!sound_settings_menu, |this| this.p_2())
                         .when(sound_settings_menu, |this| this.pb_2())
-                        .rounded_xl()
-                        .bg(color_panel().opacity(0.96))
-                        .border_1()
-                        .border_color(color_fg().opacity(0.04))
+                        .rounded(px(16.))
+                        .bg(color_panel())
                         .shadow_lg()
                         .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
                         .child(
@@ -10499,7 +10524,6 @@ impl YandexFast {
                                 div()
                                     .id("context-menu-rows")
                                     .v_flex()
-                                    .gap_1()
                                     .max_h(px((viewport_height - 34.0).max(160.0)))
                                     .overflow_y_scrollbar()
                                     .children(rows),
@@ -11974,7 +11998,7 @@ impl YandexFast {
                     div()
                         .v_flex()
                         .w_full()
-                        .min_h(px(54.))
+                        .min_h(px(60.))
                         .gap_1()
                         .child(
                             div()
@@ -12061,10 +12085,11 @@ impl YandexFast {
         let narrow_row = row_width < 620.0;
         let very_narrow_row = row_width < 400.0;
         let compact_row = self.compact_tracklist || very_narrow_row;
+        let album_position_row = self.page == Page::AlbumDetail;
         let item = ListItem::new(format!("track-{row_salt}-{}-{}", track.id, index))
             .w_full()
             .px_2()
-            .rounded_md();
+            .rounded_lg();
         let item = if compact_row {
             item.py_1()
         } else {
@@ -12138,6 +12163,7 @@ impl YandexFast {
         .child(
             div()
                 .relative()
+                .group("track-row")
                 .h_flex()
                 .w_full()
                 .items_center()
@@ -12153,17 +12179,119 @@ impl YandexFast {
                         .flex_1()
                         .min_w_0()
                         .items_center()
-                        .gap(px(if narrow_row { 8.0 } else { 12.0 }))
+                        .gap(px(if narrow_row || self.page == Page::AlbumDetail {
+                            8.0
+                        } else {
+                            12.0
+                        }))
                         .cursor_pointer()
                         .when(!compact_row, |this| {
-                            this.child(cover(track.cover_url("100x100"), 40.0, false))
+                            if album_position_row {
+                                this.child(
+                                    div()
+                                        .relative()
+                                        .size(px(28.))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .child(
+                                            div()
+                                                .text_size(px(14.))
+                                                .line_height(px(20.))
+                                                .font_medium()
+                                                .text_color(if unavailable {
+                                                    color_dim()
+                                                } else {
+                                                    color_muted()
+                                                })
+                                                .when(current, |this| this.invisible())
+                                                .group_hover("track-row", |style| style.invisible())
+                                                .child((index + 1).to_string()),
+                                        )
+                                        .child(
+                                            div()
+                                                .absolute()
+                                                .inset_0()
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .when(!current, |this| {
+                                                    this.invisible()
+                                                        .group_hover("track-row", |style| {
+                                                            style.visible()
+                                                        })
+                                                })
+                                                .child(
+                                                    div()
+                                                        .size(px(24.))
+                                                        .rounded_full()
+                                                        .bg(color_fg())
+                                                        .flex()
+                                                        .items_center()
+                                                        .justify_center()
+                                                        .child(
+                                                            Icon::new(if current && !self.paused {
+                                                                IconName::Pause
+                                                            } else {
+                                                                IconName::Play
+                                                            })
+                                                            .size_3()
+                                                            .text_color(color_black()),
+                                                        ),
+                                                ),
+                                        ),
+                                )
+                            } else {
+                                this.child(
+                                    div()
+                                        .relative()
+                                        .size(px(40.))
+                                        .child(
+                                            cover(track.cover_url("100x100"), 40.0, false)
+                                                .rounded(px(4.)),
+                                        )
+                                        .child(
+                                            div()
+                                                .absolute()
+                                                .inset_0()
+                                                .rounded(px(4.))
+                                                .bg(color_black().opacity(0.48))
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .when(!current, |this| {
+                                                    this.invisible()
+                                                        .group_hover("track-row", |style| {
+                                                            style.visible()
+                                                        })
+                                                })
+                                                .child(
+                                                    div()
+                                                        .size(px(24.))
+                                                        .rounded_full()
+                                                        .bg(color_fg())
+                                                        .flex()
+                                                        .items_center()
+                                                        .justify_center()
+                                                        .child(
+                                                            Icon::new(if current && !self.paused {
+                                                                IconName::Pause
+                                                            } else {
+                                                                IconName::Play
+                                                            })
+                                                            .size_3()
+                                                            .text_color(color_black()),
+                                                        ),
+                                                ),
+                                        ),
+                                )
+                            }
                         })
                         .child(
                             div()
                                 .v_flex()
                                 .flex_1()
                                 .min_w_0()
-                                .gap_1()
                                 .child(
                                     div()
                                         .h_flex()
@@ -12174,6 +12302,8 @@ impl YandexFast {
                                             div()
                                                 .min_w_0()
                                                 .truncate()
+                                                .text_size(px(14.))
+                                                .line_height(px(20.))
                                                 .font_medium()
                                                 .text_color(if unavailable {
                                                     color_dim()
@@ -12229,7 +12359,9 @@ impl YandexFast {
                                             .w_full()
                                             .min_w_0()
                                             .truncate()
-                                            .text_xs()
+                                            .text_size(px(14.))
+                                            .line_height(px(20.))
+                                            .font_medium()
                                             .text_color(color_muted())
                                             .child(if unavailable {
                                                 format!("{} · недоступен", track.artist_line())
@@ -12473,30 +12605,100 @@ impl YandexFast {
                 })
                 .child(
                     div()
-                        .id(format!("track-like-{}-{}", track.id, index))
-                        .w_6()
-                        .cursor_pointer()
-                        .child(Icon::new(IconName::Heart).small().text_color(if liked {
-                            color_fg()
-                        } else {
-                            color_dim().opacity(0.48)
-                        }))
-                        .on_click(cx.listener({
-                            let track = track.clone();
-                            move |this, _, _, cx| this.toggle_track_like(track.clone(), cx)
-                        })),
-                )
-                .child(
-                    div()
-                        .w(px(if very_narrow_row { 42.0 } else { 56.0 }))
-                        .text_right()
-                        .text_xs()
-                        .text_color(color_muted())
-                        .child(if track.duration_ms == 0 {
-                            "—".into()
-                        } else {
-                            fmt_duration(track.duration_ms)
-                        }),
+                        .h_flex()
+                        .items_center()
+                        .gap_4()
+                        .child(
+                            div()
+                                .id(format!("track-like-{}-{}", track.id, index))
+                                .size(px(40.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .cursor_pointer()
+                                .when(!liked, |this| {
+                                    this.invisible()
+                                        .group_hover("track-row", |style| style.visible())
+                                })
+                                .child(
+                                    Icon::new(IconName::Heart)
+                                        .size_5()
+                                        .text_color(color_muted()),
+                                )
+                                .on_click(cx.listener({
+                                    let track = track.clone();
+                                    move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        this.toggle_track_like(track.clone(), cx)
+                                    }
+                                })),
+                        )
+                        .child(
+                            div()
+                                .relative()
+                                .size(px(40.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(
+                                    div()
+                                        .text_size(px(14.))
+                                        .line_height(px(20.))
+                                        .font_medium()
+                                        .text_color(color_muted())
+                                        .group_hover("track-row", |style| style.invisible())
+                                        .child(if track.duration_ms == 0 {
+                                            "—".into()
+                                        } else {
+                                            fmt_duration(track.duration_ms)
+                                        }),
+                                )
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .inset_0()
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .invisible()
+                                        .group_hover("track-row", |style| style.visible())
+                                        .child(
+                                            div()
+                                                .id(format!("track-menu-{}-{}", track.id, index))
+                                                .size(px(40.))
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .cursor_pointer()
+                                                .child(
+                                                    Icon::new(IconName::Ellipsis)
+                                                        .size_6()
+                                                        .text_color(color_muted()),
+                                                )
+                                                .on_click(cx.listener({
+                                                    let track = track.clone();
+                                                    let tracks = tracks.clone();
+                                                    move |this, event: &ClickEvent, _, cx| {
+                                                        cx.stop_propagation();
+                                                        let position = event.position();
+                                                        this.open_context_menu(
+                                                            ContextMenuTarget::Track {
+                                                                track: track.clone(),
+                                                                tracks: tracks.clone(),
+                                                                index,
+                                                                wave,
+                                                            },
+                                                            point(
+                                                                position.x - px(255.),
+                                                                position.y,
+                                                            ),
+                                                            cx,
+                                                        );
+                                                    }
+                                                })),
+                                        ),
+                                ),
+                        ),
                 ),
         )
     }
