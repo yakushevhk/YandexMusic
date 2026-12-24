@@ -21127,6 +21127,7 @@ impl YandexFast {
                                                 cx.listener({
                                                     let track = track.clone();
                                                     move |this, event: &ClickEvent, _, cx| {
+                                                        cx.stop_propagation();
                                                         this.open_current_track_context_menu(
                                                             track.clone(),
                                                             event.position(),
