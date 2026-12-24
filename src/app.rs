@@ -2364,7 +2364,8 @@ fn album_type_artist_subtitle(album: &crate::api::Album) -> String {
 
 fn section_title(title: impl Into<SharedString>) -> Div {
     div()
-        .text_2xl()
+        .text_size(px(24.))
+        .line_height(px(26.))
         .font_bold()
         .text_color(color_fg())
         .child(title.into())
@@ -2407,6 +2408,17 @@ fn canonical_track_rows(rows: Vec<AnyElement>, two_columns: bool) -> Div {
         paired_rows.push(row.into_any_element());
     }
     div().v_flex().w_full().gap_1().children(paired_rows)
+}
+
+#[track_caller]
+fn horizontal_card_carousel(cards: Vec<AnyElement>) -> Stateful<Div> {
+    div()
+        .id(ElementId::CodeLocation(*std::panic::Location::caller()))
+        .h_flex()
+        .w_full()
+        .gap_4()
+        .overflow_x_scroll()
+        .children(cards)
 }
 
 fn skeleton_bar(width: f32, height: f32, opacity: f32) -> Div {
@@ -7898,6 +7910,126 @@ impl YandexFast {
         .detach();
     }
 
+    fn play_album_card(&mut self, album_id: String, cx: &mut Context<Self>) {
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { YandexClient::new(token).album_tracks(&album_id) })
+                .await;
+            this.update(cx, |this, cx| match result {
+                Ok((_, tracks)) => {
+                    let playable: Vec<Track> = tracks
+                        .into_iter()
+                        .filter(|track| track.available && track.duration_ms > 0)
+                        .collect();
+                    if playable.is_empty() {
+                        this.show_error(
+                            this.tr(
+                                "В этом списке нет доступных треков",
+                                "No available tracks in this list",
+                            )
+                            .into(),
+                        );
+                    } else {
+                        this.play_tracks(playable, 0, cx);
+                    }
+                }
+                Err(err) => {
+                    let entity = this.tr("Альбом", "Album");
+                    this.show_error(format!("{entity}: {err:#}"));
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn play_artist_card(&mut self, artist_id: String, cx: &mut Context<Self>) {
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { YandexClient::new(token).artist_tracks(&artist_id) })
+                .await;
+            this.update(cx, |this, cx| match result {
+                Ok(tracks) => {
+                    let playable: Vec<Track> = tracks
+                        .into_iter()
+                        .filter(|track| track.available && track.duration_ms > 0)
+                        .collect();
+                    if playable.is_empty() {
+                        this.show_error(
+                            this.tr(
+                                "В этом списке нет доступных треков",
+                                "No available tracks in this list",
+                            )
+                            .into(),
+                        );
+                    } else {
+                        this.play_tracks(playable, 0, cx);
+                    }
+                }
+                Err(err) => {
+                    let entity = this.tr("Артист", "Artist");
+                    this.show_error(format!("{entity}: {err:#}"));
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn play_playlist_card(&mut self, playlist: Playlist, cx: &mut Context<Self>) {
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    let client = YandexClient::new(token);
+                    match client.playlist_tracks(playlist.uid, playlist.kind) {
+                        Ok((_, tracks)) if !tracks.is_empty() => Ok(tracks),
+                        _ if !playlist.generated_type.is_empty() => {
+                            client.generated_playlist_tracks(&playlist.generated_type)
+                        }
+                        Ok((_, tracks)) => Ok(tracks),
+                        Err(err) => Err(err),
+                    }
+                })
+                .await;
+            this.update(cx, |this, cx| match result {
+                Ok(tracks) => {
+                    let playable: Vec<Track> = tracks
+                        .into_iter()
+                        .filter(|track| track.available && track.duration_ms > 0)
+                        .collect();
+                    if playable.is_empty() {
+                        this.show_error(
+                            this.tr(
+                                "В этом списке нет доступных треков",
+                                "No available tracks in this list",
+                            )
+                            .into(),
+                        );
+                    } else {
+                        this.play_tracks(playable, 0, cx);
+                    }
+                }
+                Err(err) => {
+                    let entity = this.tr("Плейлист", "Playlist");
+                    this.show_error(format!("{entity}: {err:#}"));
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn play_card_action(&mut self, action: CardAction, cx: &mut Context<Self>) {
+        match action {
+            CardAction::Album(id) => self.play_album_card(id, cx),
+            CardAction::Artist(artist) => self.play_artist_card(artist.id, cx),
+            CardAction::Playlist(playlist) => self.play_playlist_card(playlist, cx),
+        }
+    }
+
     fn load_wave(&mut self, autoplay: bool, cx: &mut Context<Self>) {
         self.load_wave_with_seed(None, autoplay, cx);
     }
@@ -11638,31 +11770,233 @@ impl YandexFast {
         };
         let context_action = action.clone();
         let artist_card = matches!(action, CardAction::Artist(_));
+        let element_id = id.clone();
+        let (liked, pinned) = match &action {
+            CardAction::Album(album_id) => (
+                self.library
+                    .as_ref()
+                    .is_some_and(|library| library.albums.iter().any(|item| item.id == *album_id)),
+                self.pinned_albums.contains(album_id),
+            ),
+            CardAction::Artist(artist) => (
+                self.library
+                    .as_ref()
+                    .is_some_and(|library| library.artists.iter().any(|item| item.id == artist.id)),
+                self.pinned_artists.contains(&artist.id),
+            ),
+            CardAction::Playlist(playlist) => (
+                self.liked_playlist_keys
+                    .contains(&(playlist.uid, playlist.kind))
+                    || self.library.as_ref().is_some_and(|library| {
+                        library
+                            .playlists
+                            .iter()
+                            .any(|item| item.kind == playlist.kind && item.uid == playlist.uid)
+                    }),
+                self.pinned_playlists
+                    .contains(&Self::playlist_key(playlist)),
+            ),
+        };
+        let play_action = action.clone();
+        let like_action = action.clone();
+        let pin_action = action.clone();
+        let menu_action = action.clone();
+        let carousel_width = self.content_width_estimate();
+        let carousel_card_width = if self.viewport_width >= 1690.0 && self.viewport_width <= 1920.0
+        {
+            carousel_width / 7.0 - 16.0 * 6.0 / 7.0
+        } else if self.viewport_width >= 1400.0 && self.viewport_width < 1690.0 {
+            carousel_width / 6.0 - 16.0 * 5.0 / 6.0
+        } else if self.viewport_width >= 1240.0 && self.viewport_width < 1400.0 {
+            carousel_width / 5.0 - 16.0 * 4.0 / 5.0
+        } else {
+            carousel_width
+        };
+        let card_width = carousel_card_width.clamp(170.0, 210.0);
+        let cover_radius = if artist_card { card_width / 2.0 } else { 8.0 };
+        let card_controls_enabled = self.viewport_width >= 768.0;
+        let show_card_like = self.viewport_width > 1150.0 && card_width >= 172.0;
+        let cover_with_controls = div()
+            .relative()
+            .group("entity-card")
+            .size(px(card_width))
+            .child(cover(cover_url.clone(), card_width, artist_card))
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(px(cover_radius))
+                    .bg(color_black().opacity(if light_theme() { 0.5 } else { 0.64 }))
+                    .p_3()
+                    .v_flex()
+                    .justify_between()
+                    .invisible()
+                    .when(card_controls_enabled, |this| {
+                        this.group_hover("entity-card", |style| style.visible())
+                    })
+                    .child(div().h_flex().w_full().justify_end().child({
+                        Button::new(format!("card-pin-{element_id}"))
+                            .secondary()
+                            .rounded_full()
+                            .with_size(px(32.))
+                            .icon(if pinned {
+                                IconName::BookmarkCheck
+                            } else {
+                                IconName::Bookmark
+                            })
+                            .selected(pinned)
+                            .accessibility_label(if pinned {
+                                self.tr("Открепить", "Unpin")
+                            } else {
+                                self.tr("Закрепить", "Pin")
+                            })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                match pin_action.clone() {
+                                    CardAction::Album(album_id) => {
+                                        this.toggle_album_pin(album_id, cx)
+                                    }
+                                    CardAction::Artist(artist) => {
+                                        this.toggle_artist_pin(artist, cx)
+                                    }
+                                    CardAction::Playlist(playlist) => {
+                                        this.toggle_playlist_pin(playlist, cx)
+                                    }
+                                }
+                            }))
+                    }))
+                    .child(
+                        div()
+                            .h_flex()
+                            .w_full()
+                            .items_end()
+                            .justify_between()
+                            .child(
+                                Button::new(format!("card-play-{element_id}"))
+                                    .primary()
+                                    .rounded_full()
+                                    .with_size(px(48.))
+                                    .icon(IconName::Play)
+                                    .accessibility_label(self.tr("Слушать", "Play"))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        this.play_card_action(play_action.clone(), cx)
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .h_flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(
+                                        Button::new(format!("card-menu-{element_id}"))
+                                            .secondary()
+                                            .rounded_full()
+                                            .with_size(px(32.))
+                                            .icon(IconName::Ellipsis)
+                                            .accessibility_label(
+                                                self.tr("Контекстное меню", "Context menu"),
+                                            )
+                                            .on_click(cx.listener(
+                                                move |this, event: &ClickEvent, _, cx| {
+                                                    cx.stop_propagation();
+                                                    let target = match menu_action.clone() {
+                                                        CardAction::Album(id) => {
+                                                            ContextMenuTarget::Album(id)
+                                                        }
+                                                        CardAction::Artist(artist) => {
+                                                            ContextMenuTarget::Artist(artist)
+                                                        }
+                                                        CardAction::Playlist(playlist) => {
+                                                            ContextMenuTarget::Playlist(playlist)
+                                                        }
+                                                    };
+                                                    this.open_context_menu(
+                                                        target,
+                                                        event.position(),
+                                                        cx,
+                                                    );
+                                                },
+                                            )),
+                                    )
+                                    .when(show_card_like, |this| {
+                                        this.child(
+                                            Button::new(format!("card-like-{element_id}"))
+                                                .secondary()
+                                                .rounded_full()
+                                                .with_size(px(32.))
+                                                .icon(Icon::new(IconName::Heart).text_color(
+                                                    if liked {
+                                                        color_accent_text()
+                                                    } else {
+                                                        color_fg()
+                                                    },
+                                                ))
+                                                .selected(liked)
+                                                .accessibility_label(if liked {
+                                                    self.tr("В избранном", "Liked")
+                                                } else {
+                                                    self.tr("В избранное", "Add to favorites")
+                                                })
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    match like_action.clone() {
+                                                        CardAction::Album(id) => this.like_object(
+                                                            "album", id, 0, 0, !liked, cx,
+                                                        ),
+                                                        CardAction::Artist(artist) => this
+                                                            .like_object(
+                                                                "artist", artist.id, 0, 0, !liked,
+                                                                cx,
+                                                            ),
+                                                        CardAction::Playlist(playlist) => this
+                                                            .like_object(
+                                                                "playlist",
+                                                                String::new(),
+                                                                playlist.uid,
+                                                                playlist.kind,
+                                                                !liked,
+                                                                cx,
+                                                            ),
+                                                    }
+                                                })),
+                                        )
+                                    }),
+                            ),
+                    ),
+            );
         ListItem::new(id)
-            .w(px(172.))
+            .w(px(card_width))
             .flex_shrink_0()
             .accessibility_label(format!("{title}, {subtitle}"))
             .child(
-                div()
-                    .v_flex()
-                    .gap_3()
-                    .child(cover(cover_url, 172.0, artist_card))
-                    .child(
-                        div()
-                            .w_full()
-                            .truncate()
-                            .font_semibold()
-                            .text_color(color_fg())
-                            .child(title),
-                    )
-                    .child(
-                        div()
-                            .w_full()
-                            .truncate()
-                            .text_xs()
-                            .text_color(color_muted())
-                            .child(subtitle),
-                    ),
+                div().v_flex().gap_2().child(cover_with_controls).child(
+                    div()
+                        .v_flex()
+                        .w_full()
+                        .min_h(px(54.))
+                        .gap_1()
+                        .child(
+                            div()
+                                .w_full()
+                                .truncate()
+                                .text_size(px(13.))
+                                .line_height(px(18.))
+                                .font_medium()
+                                .text_color(color_fg())
+                                .child(title),
+                        )
+                        .child(
+                            div()
+                                .w_full()
+                                .truncate()
+                                .text_size(px(13.))
+                                .line_height(px(18.))
+                                .font_medium()
+                                .text_color(color_muted())
+                                .child(subtitle),
+                        ),
+                ),
             )
             .on_mouse_down(
                 MouseButton::Right,
@@ -13359,14 +13693,7 @@ impl YandexFast {
                     .v_flex()
                     .gap_3()
                     .child(section_title(self.tr("Собираем для вас", "Made for you")))
-                    .child(
-                        div()
-                            .h_flex()
-                            .w_full()
-                            .gap_4()
-                            .overflow_x_scrollbar()
-                            .children(cards),
-                    ),
+                    .child(horizontal_card_carousel(cards)),
             );
         }
         let smart_cards: Vec<AnyElement> = self
@@ -13385,14 +13712,7 @@ impl YandexFast {
                     .child(section_title(
                         self.tr("Умные коллекции", "Smart collections"),
                     ))
-                    .child(
-                        div()
-                            .h_flex()
-                            .w_full()
-                            .gap_4()
-                            .overflow_x_scrollbar()
-                            .children(smart_cards),
-                    ),
+                    .child(horizontal_card_carousel(smart_cards)),
             );
         }
         if !self.loved_releases.is_empty() {
@@ -13417,14 +13737,7 @@ impl YandexFast {
                     .child(section_title(
                         self.tr("Новое у любимых артистов", "New from loved artists"),
                     ))
-                    .child(
-                        div()
-                            .h_flex()
-                            .w_full()
-                            .gap_4()
-                            .overflow_x_scrollbar()
-                            .children(cards),
-                    ),
+                    .child(horizontal_card_carousel(cards)),
             );
         } else if self.loved_releases_loading {
             content = content.child(muted("Проверяю новые релизы любимых артистов…"));
@@ -13450,14 +13763,7 @@ impl YandexFast {
                     .v_flex()
                     .gap_3()
                     .child(section_title(self.tr("Новые релизы", "New releases")))
-                    .child(
-                        div()
-                            .h_flex()
-                            .w_full()
-                            .gap_4()
-                            .overflow_x_scrollbar()
-                            .children(cards),
-                    ),
+                    .child(horizontal_card_carousel(cards)),
             );
         }
         if !home.new_playlists.is_empty() {
@@ -13483,14 +13789,7 @@ impl YandexFast {
                     .child(section_title(
                         self.tr("Популярные плейлисты", "Popular playlists"),
                     ))
-                    .child(
-                        div()
-                            .h_flex()
-                            .w_full()
-                            .gap_4()
-                            .overflow_x_scrollbar()
-                            .children(cards),
-                    ),
+                    .child(horizontal_card_carousel(cards)),
             );
         }
         content
@@ -13682,14 +13981,7 @@ impl YandexFast {
                     .v_flex()
                     .gap_3()
                     .child(section_title(self.tr("Артисты", "Artists")))
-                    .child(
-                        div()
-                            .h_flex()
-                            .w_full()
-                            .gap_4()
-                            .overflow_x_scrollbar()
-                            .children(cards),
-                    ),
+                    .child(horizontal_card_carousel(cards)),
             );
         }
         if show_tracks && !results.tracks.is_empty() {
@@ -13757,14 +14049,7 @@ impl YandexFast {
                     .v_flex()
                     .gap_3()
                     .child(section_title(self.tr("Альбомы", "Albums")))
-                    .child(
-                        div()
-                            .h_flex()
-                            .w_full()
-                            .gap_4()
-                            .overflow_x_scrollbar()
-                            .children(cards),
-                    ),
+                    .child(horizontal_card_carousel(cards)),
             );
         }
         if show_books && !results.podcasts.is_empty() {
@@ -13794,14 +14079,7 @@ impl YandexFast {
                     .child(section_title(
                         self.tr("Книги и подкасты", "Books and podcasts"),
                     ))
-                    .child(
-                        div()
-                            .h_flex()
-                            .w_full()
-                            .gap_4()
-                            .overflow_x_scrollbar()
-                            .children(cards),
-                    ),
+                    .child(horizontal_card_carousel(cards)),
             );
         }
         if show_playlists && !results.playlists.is_empty() {
@@ -13825,14 +14103,7 @@ impl YandexFast {
                     .v_flex()
                     .gap_3()
                     .child(section_title(self.tr("Плейлисты", "Playlists")))
-                    .child(
-                        div()
-                            .h_flex()
-                            .w_full()
-                            .gap_4()
-                            .overflow_x_scrollbar()
-                            .children(cards),
-                    ),
+                    .child(horizontal_card_carousel(cards)),
             );
         }
         content
@@ -14220,14 +14491,7 @@ impl YandexFast {
                             .child(section_title(
                                 self.tr("Любимые исполнители", "Favorite Artists"),
                             ))
-                            .child(
-                                div()
-                                    .h_flex()
-                                    .w_full()
-                                    .gap_4()
-                                    .overflow_x_scrollbar()
-                                    .children(artist_cards),
-                            ),
+                            .child(horizontal_card_carousel(artist_cards)),
                     );
                 }
 
@@ -14253,14 +14517,7 @@ impl YandexFast {
                             .gap_3()
                             .pt_4()
                             .child(section_title(self.tr("Мои плейлисты", "My Playlists")))
-                            .child(
-                                div()
-                                    .h_flex()
-                                    .w_full()
-                                    .gap_4()
-                                    .overflow_x_scrollbar()
-                                    .children(playlist_cards),
-                            ),
+                            .child(horizontal_card_carousel(playlist_cards)),
                     );
                 }
 
@@ -14287,14 +14544,7 @@ impl YandexFast {
                             .gap_3()
                             .pt_4()
                             .child(section_title(self.tr("Любимые альбомы", "Favorite Albums")))
-                            .child(
-                                div()
-                                    .h_flex()
-                                    .w_full()
-                                    .gap_4()
-                                    .overflow_x_scrollbar()
-                                    .children(album_cards),
-                            ),
+                            .child(horizontal_card_carousel(album_cards)),
                     );
                 }
 
@@ -14332,14 +14582,7 @@ impl YandexFast {
                             .child(section_title(
                                 self.tr("Подкасты и книги", "Podcasts and Books"),
                             ))
-                            .child(
-                                div()
-                                    .h_flex()
-                                    .w_full()
-                                    .gap_4()
-                                    .overflow_x_scrollbar()
-                                    .children(podcast_cards),
-                            ),
+                            .child(horizontal_card_carousel(podcast_cards)),
                     );
                 }
             }
@@ -14487,14 +14730,7 @@ impl YandexFast {
                         this.child(muted("Плейлистов пока нет"))
                     })
                     .when(!cards.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .h_flex()
-                                .w_full()
-                                .gap_4()
-                                .overflow_x_scrollbar()
-                                .children(cards),
-                        )
+                        this.child(horizontal_card_carousel(cards))
                     });
             }
             LibraryTab::Albums => {
@@ -14540,14 +14776,7 @@ impl YandexFast {
                         this.child(muted("Любимых альбомов пока нет"))
                     })
                     .when(!cards.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .h_flex()
-                                .w_full()
-                                .gap_4()
-                                .overflow_x_scrollbar()
-                                .children(cards),
-                        )
+                        this.child(horizontal_card_carousel(cards))
                     });
             }
             LibraryTab::Artists => {
@@ -14582,14 +14811,7 @@ impl YandexFast {
                         this.child(muted("Любимых артистов пока нет"))
                     })
                     .when(!cards.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .h_flex()
-                                .w_full()
-                                .gap_4()
-                                .overflow_x_scrollbar()
-                                .children(cards),
-                        )
+                        this.child(horizontal_card_carousel(cards))
                     });
             }
             LibraryTab::Podcasts => {
@@ -14931,14 +15153,7 @@ impl YandexFast {
                         this.child(muted("Подкасты пока не загрузились"))
                     })
                     .when(!cards.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .h_flex()
-                                .w_full()
-                                .gap_4()
-                                .overflow_x_scrollbar()
-                                .children(cards),
-                        )
+                        this.child(horizontal_card_carousel(cards))
                     });
             }
             LibraryTab::History => {
@@ -17200,14 +17415,7 @@ impl YandexFast {
                                 .v_flex()
                                 .gap_3()
                                 .child(section_title(self.tr("Альбомы", "Albums")))
-                                .child(
-                                    div()
-                                        .h_flex()
-                                        .w_full()
-                                        .gap_4()
-                                        .overflow_x_scrollbar()
-                                        .children(cards),
-                                ),
+                                .child(horizontal_card_carousel(cards)),
                         )
                     })
                     .when(!similar_cards.is_empty(), |this| {
