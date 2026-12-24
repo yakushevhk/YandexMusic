@@ -4030,7 +4030,12 @@ fn wave_particles(
     let wisps_y = center_y + height * 0.08;
     let pulse_y = center_y;
 
-    let mut root = div().absolute().inset_0().overflow_hidden().bg(SCRIM_BLACK);
+    let mut root = div()
+        .absolute()
+        .inset_0()
+        .overflow_hidden()
+        .bg(SCRIM_BLACK)
+        .opacity(0.8);
     root = root.child(wave_aura_element(
         WaveAuraLayer::Haze,
         deep,
@@ -4096,17 +4101,19 @@ fn wave_particles(
         )),
     ));
 
-    root.child(div().absolute().inset_0().bg(linear_gradient(
-        155.,
-        linear_color_stop(
-            primary.opacity((0.045 + energy * 0.035).clamp(0.0, 0.085)),
-            0.,
-        ),
-        linear_color_stop(
-            SCRIM_BLACK.opacity(if immersive_layout { 0.44 } else { 0.3 }),
-            1.,
-        ),
-    )))
+    root.child(
+        div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .bottom_0()
+            .h(px(100.))
+            .bg(linear_gradient(
+                180.,
+                linear_color_stop(color_panel2().opacity(0.0), 0.),
+                linear_color_stop(color_panel2().opacity(1.0), 1.),
+            )),
+    )
     .into_any_element()
 }
 
