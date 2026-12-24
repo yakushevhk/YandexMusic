@@ -874,6 +874,13 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Сейчас ничего не играет" => "Қазір ештеңе ойнамайды",
         "Текст" => "Мәтін",
         "Закрыть" => "Жабу",
+        "Правообладателям" => "Құқық иелеріне",
+        "Пользовательское соглашение" => "Пайдаланушы келісімі",
+        "Правила рекомендаций (РФ)" => "Ұсынымдар ережелері",
+        "Справка" => "Анықтама",
+        "Яндекс Музыка" => "Yandex Music",
+        "Проект компании Яндекс" => "Яндекс компаниясының жобасы",
+        "Сервис Яндекс Музыка может содержать информацию, не предназначенную для несовершеннолетних. Яндекс Музыка – самая точная система музыкальных рекомендаций. По степени точности подбора персональных рекомендаций для пользователей в РФ среди музыкальных стриминговых сервисов в апреле 2025 года. Основано на данных ООО «Майл дата» по результатам опроса на базе Единой панели данных Ромир среди респондентов в возрасте 18–59 лет." => "Яндекс Музыка сервисінде жасы кәмелетке толмағандарға арналмаған ақпарат болуы мүмкін",
         "Очередь" => "Кезек",
         "Очередь пуста" => "Кезек бос",
         "Язык интерфейса" => "Интерфейс тілі",
@@ -1295,6 +1302,13 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Сейчас ничего не играет" => "Hozir hech narsa ijro etilmayapti",
         "Текст" => "Matn",
         "Закрыть" => "Yopish",
+        "Правообладателям" => "Mualliflik huquqi egalari",
+        "Пользовательское соглашение" => "Foydalanuvchi bilan kelishuv",
+        "Правила рекомендаций (РФ)" => "Tavsiyalar qoidalari",
+        "Справка" => "Yandex Support",
+        "Яндекс Музыка" => "Yandex Music",
+        "Проект компании Яндекс" => "Yandex kompaniyasi loyihasi",
+        "Сервис Яндекс Музыка может содержать информацию, не предназначенную для несовершеннолетних. Яндекс Музыка – самая точная система музыкальных рекомендаций. По степени точности подбора персональных рекомендаций для пользователей в РФ среди музыкальных стриминговых сервисов в апреле 2025 года. Основано на данных ООО «Майл дата» по результатам опроса на базе Единой панели данных Ромир среди респондентов в возрасте 18–59 лет." => "Yandex Music xizmatida voyaga yetmaganlarga mo‘ljallanmagan axborot bo‘lishi mumkin",
         "Очередь" => "Navbat",
         "Очередь пуста" => "Navbat bo‘sh",
         "Язык интерфейса" => "Interfeys tili",
@@ -14635,6 +14649,142 @@ impl YandexFast {
             )
     }
 
+    fn render_footer(&self, cx: &mut Context<Self>) -> Div {
+        let language = match self.interface_language {
+            InterfaceLanguage::Russian => "ru",
+            InterfaceLanguage::English => "en",
+            InterfaceLanguage::Kazakh => "kk",
+            InterfaceLanguage::Uzbek => "uz",
+        };
+        let links = [
+            (
+                "copyright",
+                self.tr("Правообладателям", "Copyright holders").to_string(),
+                format!(
+                    "https://yandex.ru/support/music/performers-and-copyright-holders/copyright.html?lang={language}"
+                ),
+            ),
+            (
+                "terms",
+                self.tr("Пользовательское соглашение", "User agreement").to_string(),
+                format!("https://yandex.ru/legal/music_termsofuse?lang={language}"),
+            ),
+            (
+                "recommendations",
+                self.tr("Правила рекомендаций (РФ)", "Recommendation rules").to_string(),
+                "https://music.yandex.ru/legal/recommendations/ru/#music".to_string(),
+            ),
+            (
+                "help",
+                self.tr("Справка", "Help").to_string(),
+                format!("https://yandex.ru/support/music/index.html?lang={language}"),
+            ),
+        ];
+        let link_rows: Vec<AnyElement> = links
+            .into_iter()
+            .map(|(id, label, url)| {
+                div()
+                    .id(format!("footer-link-{id}"))
+                    .cursor_pointer()
+                    .text_size(px(14.))
+                    .line_height(px(20.))
+                    .font_medium()
+                    .text_color(color_fg())
+                    .whitespace_nowrap()
+                    .hover(|this| this.text_color(color_muted()))
+                    .child(label)
+                    .on_click(cx.listener(move |_, _, _, _| {
+                        let _ = open::that(&url);
+                    }))
+                    .into_any_element()
+            })
+            .collect();
+        let explicit = self
+            .tr(
+                "Сервис Яндекс Музыка может содержать информацию, не предназначенную для несовершеннолетних. Яндекс Музыка – самая точная система музыкальных рекомендаций. По степени точности подбора персональных рекомендаций для пользователей в РФ среди музыкальных стриминговых сервисов в апреле 2025 года. Основано на данных ООО «Майл дата» по результатам опроса на базе Единой панели данных Ромир среди респондентов в возрасте 18–59 лет.",
+                "Yandex Music may contain information not intended for minors. Yandex Music is the most accurate music recommendation system. Measured by the accuracy of personalized recommendations for users in Russia among music streaming services in April 2025. Based on data from LLC “Mile Data”, survey conducted on the Romir Unified Data Panel among respondents aged 18–59.",
+            )
+            .to_string();
+        div()
+            .v_flex()
+            .w_full()
+            .gap_4()
+            .child(
+                div()
+                    .v_flex()
+                    .gap_2()
+                    .child(
+                        div()
+                            .h_flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap_4()
+                            .children(link_rows),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(14.))
+                            .line_height(px(20.))
+                            .font_medium()
+                            .text_color(color_muted())
+                            .whitespace_normal()
+                            .child(explicit),
+                    ),
+            )
+            .child(
+                div()
+                    .h_flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .line_height(px(18.))
+                            .font_medium()
+                            .text_color(color_muted())
+                            .child(format!("© {}  ", chrono::Local::now().format("%Y"))),
+                    )
+                    .child(
+                        div()
+                            .id("footer-yandex-music-link")
+                            .cursor_pointer()
+                            .text_size(px(13.))
+                            .line_height(px(18.))
+                            .font_medium()
+                            .text_color(color_fg())
+                            .hover(|this| this.text_color(color_muted()))
+                            .child(self.tr("Яндекс Музыка", "Yandex Music"))
+                            .on_click(cx.listener(|_, _, _, _| {
+                                let _ = open::that("https://music.yandex.ru");
+                            })),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .line_height(px(18.))
+                            .font_medium()
+                            .text_color(color_muted())
+                            .child(" • "),
+                    )
+                    .child(
+                        div()
+                            .id("footer-yandex-project-link")
+                            .cursor_pointer()
+                            .text_size(px(13.))
+                            .line_height(px(18.))
+                            .font_medium()
+                            .text_color(color_fg())
+                            .hover(|this| this.text_color(color_muted()))
+                            .child(self.tr("Проект компании Яндекс", "A Yandex project"))
+                            .on_click(cx.listener(move |_, _, _, _| {
+                                let _ =
+                                    open::that(format!("https://yandex.ru/all?lang={language}"));
+                            })),
+                    ),
+            )
+    }
+
     fn render_home(&mut self, cx: &mut Context<Self>) -> Div {
         let dense_height = self.viewport_height < 620.0;
         let content_width = self.content_width_estimate();
@@ -15057,7 +15207,9 @@ impl YandexFast {
             ));
         }
         let Some(home) = self.home.clone() else {
-            return content.child(self.unstable_music_screen());
+            return content
+                .child(self.unstable_music_screen())
+                .child(div().pt_8().pb_8().child(self.render_footer(cx)));
         };
         if self.home_trends_tab && !home.chart.is_empty() {
             content = content.child(
@@ -15167,7 +15319,7 @@ impl YandexFast {
                 self.viewport_width >= 768.0,
             ));
         }
-        content
+        content.child(div().pt_8().pb_8().child(self.render_footer(cx)))
     }
 
     fn render_search_filter_tabs(&self, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -16900,6 +17052,9 @@ impl YandexFast {
                         }
                     });
             }
+        }
+        if !virtual_tracks {
+            content = content.child(div().pt_8().pb_8().child(self.render_footer(cx)));
         }
         content
     }
@@ -20302,7 +20457,8 @@ impl YandexFast {
                                 .when(self.viewport_width < 768.0, |this| this.px_4())
                                 .when(self.viewport_width >= 768.0, |this| this.px_6())
                                 .pt_4()
-                                .child(body),
+                                .child(body)
+                                .child(div().pt_8().pb_6().child(self.render_footer(cx))),
                         ),
                 ),
             )
