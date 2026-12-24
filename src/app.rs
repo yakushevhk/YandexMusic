@@ -2653,6 +2653,7 @@ fn canonical_player_icon_button(
     gpui_kit::base::Button::new(id)
         .accessibility_label(accessibility_label)
         .size(px(hitbox))
+        .flex_shrink_0()
         .rounded_full()
         .cursor_pointer()
         .text_color(if active { color_fg() } else { color_muted() })
@@ -2670,6 +2671,7 @@ fn canonical_player_play_button(
         .accessibility_label(accessibility_label)
         .disabled(disabled)
         .size(px(40.))
+        .flex_shrink_0()
         .rounded_full()
         .cursor_pointer()
         .bg(color_yellow())
@@ -21201,6 +21203,7 @@ impl YandexFast {
                                     liked,
                                     self.tr("Лайк текущего трека", "Like current track"),
                                 )
+                                .disabled(self.current_track.is_none())
                                 .on_click(
                                     cx.listener(|this, _, _, cx| this.toggle_like_current(cx)),
                                 ),
@@ -21219,6 +21222,7 @@ impl YandexFast {
                                             self.shuffle,
                                             self.tr("Перемешать", "Shuffle"),
                                         )
+                                        .disabled(self.current_track.is_none())
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.toggle_shuffle(cx)),
                                         ),
@@ -21243,6 +21247,7 @@ impl YandexFast {
                                                                 "Previous track",
                                                             ),
                                                         )
+                                                        .disabled(self.current_track.is_none())
                                                         .on_click(cx.listener(|this, _, _, cx| {
                                                             this.previous_track(cx)
                                                         })),
@@ -21286,6 +21291,7 @@ impl YandexFast {
                                                             true,
                                                             self.tr("Следующий трек", "Next track"),
                                                         )
+                                                        .disabled(self.current_track.is_none())
                                                         .on_click(cx.listener(|this, _, _, cx| {
                                                             this.next_track(true, cx)
                                                         })),
@@ -21304,6 +21310,7 @@ impl YandexFast {
                                             self.repeat != RepeatMode::Off,
                                             self.tr("Повтор", "Repeat"),
                                         )
+                                        .disabled(self.current_track.is_none())
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.cycle_repeat(cx)),
                                         ),
@@ -21322,6 +21329,7 @@ impl YandexFast {
                                         "Не нравится"
                                     },
                                 )
+                                .disabled(self.current_track.is_none())
                                 .on_click(cx.listener(|this, _, _, cx| this.dislike_current(cx))),
                             )
                     }),
@@ -21394,39 +21402,58 @@ impl YandexFast {
                     .w(px(right_width))
                     .justify_end()
                     .items_center()
-                    .gap_2()
+                    .gap_4()
                     .when(!nano_player, |this| {
                         this.child(
-                            Button::new("lyrics-open")
-                                .ghost()
-                                .icon(IconName::MicVocal)
-                                .accessibility_label(self.tr("Текст песни", "Lyrics"))
-                                .on_click(cx.listener(|this, _, _, cx| this.open_lyrics(cx))),
+                            canonical_player_icon_button(
+                                "lyrics-open",
+                                IconName::MicVocal,
+                                24.,
+                                32.,
+                                true,
+                                self.tr("Текст песни", "Lyrics"),
+                            )
+                            .disabled(
+                                self.current_track
+                                    .as_ref()
+                                    .is_none_or(|track| !track.lyrics_available),
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| this.open_lyrics(cx))),
                         )
                         .child(
                             div()
                                 .relative()
                                 .child(
-                                    Button::new("queue-open")
-                                        .ghost()
-                                        .icon(IconName::ListMusic)
-                                        .accessibility_label(self.tr("Очередь", "Queue"))
-                                        .on_click(cx.listener(|this, _, window, cx| {
+                                    canonical_player_icon_button(
+                                        "queue-open",
+                                        IconName::ListMusic,
+                                        24.,
+                                        32.,
+                                        true,
+                                        self.tr("Очередь", "Queue"),
+                                    )
+                                    .disabled(self.current_track.is_none())
+                                    .on_click(cx.listener(
+                                        |this, _, window, cx| {
                                             this.show_queue_focus_current_window(window, cx)
-                                        })),
+                                        },
+                                    )),
                                 )
                                 .when(self.playback_hints_visible(), |this| {
                                     this.child(overlay_shortcut_badge("Q"))
                                 }),
                         )
                         .child(
-                            Button::new("player-overflow")
-                                .ghost()
-                                .icon(IconName::Settings)
-                                .accessibility_label(
-                                    self.tr("Дополнительные кнопки плеера", "More player controls"),
-                                )
-                                .on_click(cx.listener(move |this, _, _, cx| {
+                            canonical_player_icon_button(
+                                "player-overflow",
+                                IconName::Settings,
+                                24.,
+                                32.,
+                                true,
+                                self.tr("Дополнительные кнопки плеера", "More player controls"),
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
                                     this.open_context_menu(
                                         ContextMenuTarget::PlayerSoundSettings,
                                         point(
@@ -21435,7 +21462,8 @@ impl YandexFast {
                                         ),
                                         cx,
                                     );
-                                })),
+                                },
+                            )),
                         )
                     })
                     .when(!compact_player, |this| {
@@ -21446,33 +21474,35 @@ impl YandexFast {
                                 .h_flex()
                                 .items_center()
                                 .child(
-                                    Button::new("volume-mute")
-                                        .ghost()
-                                        .small()
-                                        .icon(
-                                            Icon::new(IconName::Volume2).text_color(color_muted()),
-                                        )
-                                        .accessibility_label(if self.muted_volume.is_some() {
+                                    canonical_player_icon_button(
+                                        "volume-mute",
+                                        IconName::Volume2,
+                                        24.,
+                                        32.,
+                                        self.muted_volume.is_none(),
+                                        if self.muted_volume.is_some() {
                                             self.tr("Включить звук", "Unmute")
                                         } else {
                                             self.tr("Выключить звук", "Mute")
-                                        })
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.toggle_mute(window, cx)
-                                        })),
+                                        },
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, window, cx| this.toggle_mute(window, cx),
+                                    )),
                                 )
                                 .child(
                                     div()
                                         .absolute()
-                                        .bottom(px(48.))
-                                        .right(px(-18.))
-                                        .w(px(84.))
+                                        .bottom(px(32.))
+                                        .right(px(-6.))
+                                        .w(px(44.))
                                         .h(px(216.))
-                                        .p_4()
+                                        .py_2()
+                                        .px_3()
                                         .rounded_3xl()
-                                        .bg(color_panel().opacity(0.96))
+                                        .bg(color_panel())
                                         .border_1()
-                                        .border_color(color_border())
+                                        .border_color(canonical_outline_stroke(false, false))
                                         .invisible()
                                         .group_hover("volume-control", |style| style.visible())
                                         .flex()
