@@ -189,6 +189,12 @@ pub struct Album {
     pub track_count: u32,
     #[serde(default)]
     pub content_type: String,
+    #[serde(default)]
+    pub chart_position: u32,
+    #[serde(default)]
+    pub chart_progress: String,
+    #[serde(default)]
+    pub likes_count: u64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -587,6 +593,9 @@ fn parse_album(v: &Value) -> Album {
         average_color: get_string(v, "averageColor").or_if_empty(|| nested_average_color),
         track_count: get_u64(v, "trackCount") as u32,
         content_type: get_string(v, "type").or_if_empty(|| get_string(v, "albumType")),
+        chart_position: 0,
+        chart_progress: String::new(),
+        likes_count: 0,
     }
 }
 
@@ -595,9 +604,18 @@ fn fill_nonmusic_block(block: &mut NonMusicBlock, payload: &Value) {
         block.albums = items
             .iter()
             .filter_map(|item| item.get("data"))
-            .filter_map(|data| data.get("album"))
-            .map(parse_album)
-            .filter(|album| !album.id.is_empty())
+            .filter_map(|data| {
+                let mut album = parse_album(data.get("album")?);
+                if album.id.is_empty() {
+                    return None;
+                }
+                if let Some(chart) = data.get("chart") {
+                    album.chart_position = get_u64(chart, "position") as u32;
+                    album.chart_progress = get_string(chart, "progress");
+                }
+                album.likes_count = get_u64(data, "likesCount");
+                Some(album)
+            })
             .take(18)
             .collect();
     }

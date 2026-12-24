@@ -4703,6 +4703,10 @@ fn cover(url: String, size: f32, rounded: bool) -> Div {
     } else {
         8.0
     };
+    cover_with_radius(url, size, radius)
+}
+
+fn cover_with_radius(url: String, size: f32, radius: f32) -> Div {
     div()
         .w(px(size))
         .h(px(size))
@@ -4734,11 +4738,25 @@ fn cover(url: String, size: f32, rounded: bool) -> Div {
         })
 }
 
+fn format_spaced_number(value: u64) -> String {
+    let digits = value.to_string();
+    let mut out = String::new();
+    for (index, ch) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            out.push(' ');
+        }
+        out.push(ch);
+    }
+    out
+}
+
 fn wide_cover(url: String, width: f32, height: f32) -> Div {
     div()
         .w(px(width))
         .h(px(height))
         .flex_shrink_0()
+        .group("promotion-card")
+        .relative()
         .rounded_lg()
         .overflow_hidden()
         .bg(color_panel2())
@@ -4756,6 +4774,20 @@ fn wide_cover(url: String, width: f32, height: f32) -> Div {
                     .h_full(),
             )
         })
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .rounded_lg()
+                .bg(gpui_kit::Hsla {
+                    h: 0.0,
+                    s: 0.0,
+                    l: 1.0,
+                    a: 0.07,
+                })
+                .invisible()
+                .group_hover("promotion-card", |style| style.visible()),
+        )
 }
 
 fn cover_digest(url: &str) -> String {
@@ -14066,6 +14098,21 @@ impl YandexFast {
         cover_url: String,
         cx: &mut Context<Self>,
     ) -> ListItem {
+        self.card_with_chart(action, title, subtitle, cover_url, 0, "", 0, cx)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn card_with_chart(
+        &self,
+        action: CardAction,
+        title: String,
+        subtitle: String,
+        cover_url: String,
+        chart_position: u32,
+        chart_progress: &str,
+        likes_count: u64,
+        cx: &mut Context<Self>,
+    ) -> ListItem {
         let id = match &action {
             CardAction::Album(id) => format!("album-card-{id}"),
             CardAction::Artist(a) => format!("artist-card-{}", a.id),
@@ -14116,14 +14163,18 @@ impl YandexFast {
             carousel_width
         };
         let card_width = carousel_card_width.clamp(170.0, 210.0);
-        let cover_radius = if artist_card { card_width / 2.0 } else { 8.0 };
+        let cover_radius = if artist_card { card_width / 2.0 } else { 6.0 };
         let card_controls_enabled = self.viewport_width >= 768.0;
         let show_card_like = self.viewport_width > 1150.0 && card_width >= 172.0;
         let cover_with_controls = div()
             .relative()
             .group("entity-card")
             .size(px(card_width))
-            .child(cover(cover_url.clone(), card_width, artist_card))
+            .child(cover_with_radius(
+                cover_url.clone(),
+                card_width,
+                cover_radius,
+            ))
             .child(
                 div()
                     .absolute()
@@ -14268,38 +14319,129 @@ impl YandexFast {
                             ),
                     ),
             );
-        ListItem::new(id)
-            .w(px(card_width))
-            .flex_shrink_0()
-            .accessibility_label(format!("{title}, {subtitle}"))
+        let accessibility_label = format!("{title}, {subtitle}");
+        let text_lines = div()
+            .v_flex()
+            .w_full()
+            .min_w_0()
+            .min_h(px(60.))
+            .gap_1()
             .child(
-                div().v_flex().gap_2().child(cover_with_controls).child(
+                div()
+                    .w_full()
+                    .truncate()
+                    .text_size(px(13.))
+                    .line_height(px(18.))
+                    .font_medium()
+                    .text_color(color_fg())
+                    .child(title),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .truncate()
+                    .text_size(px(13.))
+                    .line_height(px(18.))
+                    .font_medium()
+                    .text_color(color_muted())
+                    .child(subtitle),
+            )
+            .when(likes_count > 0, |this| {
+                this.child(
                     div()
-                        .v_flex()
-                        .w_full()
-                        .min_h(px(60.))
+                        .h_flex()
+                        .items_center()
                         .gap_1()
                         .child(
-                            div()
-                                .w_full()
-                                .truncate()
-                                .text_size(px(13.))
-                                .line_height(px(18.))
-                                .font_medium()
-                                .text_color(color_fg())
-                                .child(title),
+                            svg()
+                                .data(include_bytes!("../assets/player/like.svg").as_slice())
+                                .size(px(18.))
+                                .flex_shrink_0()
+                                .text_color(color_muted()),
                         )
                         .child(
                             div()
-                                .w_full()
-                                .truncate()
                                 .text_size(px(13.))
                                 .line_height(px(18.))
                                 .font_medium()
                                 .text_color(color_muted())
-                                .child(subtitle),
+                                .child(format_spaced_number(likes_count)),
                         ),
+                )
+            });
+        let meta_content = if chart_position > 0 {
+            let (icon_data, icon_color) = match chart_progress {
+                "up" => (
+                    include_bytes!("../assets/chart/up.svg").as_slice(),
+                    hex_to_hsla("37c84f").unwrap_or_else(color_muted),
                 ),
+                "down" => (
+                    include_bytes!("../assets/chart/down.svg").as_slice(),
+                    hex_to_hsla("fb2904").unwrap_or_else(color_muted),
+                ),
+                _ => (
+                    include_bytes!("../assets/chart/same.svg").as_slice(),
+                    color_fg(),
+                ),
+            };
+            div()
+                .h_flex()
+                .w_full()
+                .gap_1()
+                .child(
+                    div()
+                        .v_flex()
+                        .w(px(28.))
+                        .flex_shrink_0()
+                        .items_center()
+                        .justify_center()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_size(px(14.))
+                                .line_height(px(20.))
+                                .font_medium()
+                                .text_color(color_fg())
+                                .child(chart_position.to_string()),
+                        )
+                        .child(if chart_progress == "new" {
+                            div()
+                                .h(px(16.))
+                                .px(px(4.))
+                                .rounded(px(4.))
+                                .bg(color_yellow())
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_size(px(9.))
+                                .line_height(px(12.))
+                                .font_bold()
+                                .text_color(ON_YELLOW)
+                                .child("NEW")
+                                .into_any_element()
+                        } else {
+                            svg()
+                                .data(icon_data)
+                                .size(px(20.))
+                                .flex_shrink_0()
+                                .text_color(icon_color)
+                                .into_any_element()
+                        }),
+                )
+                .child(text_lines)
+        } else {
+            text_lines
+        };
+        ListItem::new(id)
+            .w(px(card_width))
+            .flex_shrink_0()
+            .accessibility_label(accessibility_label)
+            .child(
+                div()
+                    .v_flex()
+                    .gap_2()
+                    .child(cover_with_controls)
+                    .child(meta_content),
             )
             .on_mouse_down(
                 MouseButton::Right,
@@ -17295,18 +17437,32 @@ impl YandexFast {
                 }
             }
             if !block.albums.is_empty() {
+                let chart_block = block.kind == "CHART_ALBUMS";
                 let cards: Vec<AnyElement> = block
                     .albums
                     .iter()
                     .take(14)
                     .map(|album| {
-                        self.card(
-                            CardAction::Album(album.id.clone()),
-                            album.title.clone(),
-                            album_type_artist_subtitle(album, self.interface_language),
-                            crate::api::cover_url(&album.cover_uri, "400x400"),
-                            cx,
-                        )
+                        if chart_block {
+                            self.card_with_chart(
+                                CardAction::Album(album.id.clone()),
+                                album.title.clone(),
+                                album_type_artist_subtitle(album, self.interface_language),
+                                crate::api::cover_url(&album.cover_uri, "400x400"),
+                                album.chart_position,
+                                &album.chart_progress,
+                                album.likes_count,
+                                cx,
+                            )
+                        } else {
+                            self.card(
+                                CardAction::Album(album.id.clone()),
+                                album.title.clone(),
+                                album_type_artist_subtitle(album, self.interface_language),
+                                crate::api::cover_url(&album.cover_uri, "400x400"),
+                                cx,
+                            )
+                        }
                         .into_any_element()
                     })
                     .collect();
