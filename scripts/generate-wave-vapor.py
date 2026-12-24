@@ -245,7 +245,7 @@ def canonical_flame_alpha(seed: int, kind: str) -> np.ndarray:
 
 
 
-def canonical_flame_rgba(light: bool) -> np.ndarray:
+def canonical_flame_rgba(light: bool, variant: int = 0) -> np.ndarray:
     """Generate an independent fixed-orientation flame approximation.
 
     The silhouette and palette are procedural measurements/landmarks, not copied
@@ -273,9 +273,9 @@ def canonical_flame_rgba(light: bool) -> np.ndarray:
         + 0.035 * np.exp(-(delta(2.25) ** 2) / (2 * 0.16**2))
     )
     boundary += (
-        0.035 * np.sin(5 * th + 0.7)
-        + 0.026 * np.cos(9 * th - 0.2)
-        + 0.014 * np.sin(14 * th + 0.4)
+        0.035 * np.sin(5 * th + 0.7 + variant * 0.84)
+        + 0.026 * np.cos(9 * th - 0.2 - variant * 0.68)
+        + 0.014 * np.sin(14 * th + 0.4 + variant * 0.52)
     )
     boundary -= 0.045 * np.exp(-(delta(-2.35) ** 2) / (2 * 0.30**2))
 
@@ -289,21 +289,143 @@ def canonical_flame_rgba(light: bool) -> np.ndarray:
     halo = gaussian_filter(halo, 7.0 * SIZE / 768)
     halo = np.clip(halo * (0.48 + 0.42 * noise), 0, 1) ** 1.45
 
-    # The hot mass is an irregular fixed shape: broad left/lower body, angled
-    # upper edge, right-middle concave neck and smaller right hot lobe.
-    # Measured landmark contour of the canonical hot mass, normalized to the
-    # square media frame. It keeps the distinctive left mass, concave neck and
-    # smaller right extension without copying raster pixels from the reference.
-    poly = np.array([
-        (0.003, -0.285), (0.104, -0.270), (0.185, -0.252), (0.207, -0.147),
-        (0.181, -0.062), (0.127, -0.012), (0.216, 0.029), (0.320, 0.015),
-        (0.398, -0.050), (0.481, -0.061), (0.469, -0.009), (0.469, 0.031),
-        (0.433, 0.113), (0.360, 0.165), (0.264, 0.193), (0.167, 0.230),
-        (0.091, 0.200), (0.001, 0.160), (-0.087, 0.203), (-0.167, 0.262),
-        (-0.270, 0.289), (-0.376, 0.274), (-0.465, 0.213), (-0.510, 0.130),
-        (-0.571, 0.080), (-0.588, 0.033), (-0.515, -0.029), (-0.453, -0.105),
-        (-0.379, -0.177), (-0.300, -0.240), (-0.193, -0.252), (-0.089, -0.267),
-    ])
+    measured_polys = [
+    np.array([
+        (-0.035, -0.539),
+        (0.266, -0.426),
+        (0.234, -0.262),
+        (0.363, -0.195),
+        (0.500, -0.074),
+        (0.508, 0.254),
+        (0.355, 0.281),
+        (0.074, 0.391),
+        (-0.285, 0.391),
+        (-0.586, 0.316),
+        (-0.500, 0.246),
+        (-0.500, 0.215),
+        (-0.547, 0.121),
+        (-0.633, 0.082),
+        (-0.617, 0.027),
+        (-0.664, -0.020),
+        (-0.535, -0.078),
+        (-0.484, -0.191),
+        (-0.422, -0.223),
+        (-0.406, -0.309),
+        (-0.461, -0.395),
+        (-0.348, -0.406),
+        (-0.277, -0.461),
+        (-0.199, -0.453),
+        (-0.039, -0.535),
+    ]),
+    np.array([
+        (-0.020, -0.508),
+        (0.168, -0.492),
+        (0.289, -0.418),
+        (0.258, -0.402),
+        (0.266, -0.371),
+        (0.328, -0.355),
+        (0.352, -0.262),
+        (0.430, -0.199),
+        (0.508, -0.004),
+        (0.594, 0.027),
+        (0.547, 0.199),
+        (0.418, 0.258),
+        (0.340, 0.375),
+        (0.262, 0.398),
+        (0.176, 0.477),
+        (-0.074, 0.562),
+        (-0.152, 0.562),
+        (-0.332, 0.477),
+        (-0.449, 0.508),
+        (-0.508, 0.473),
+        (-0.508, 0.426),
+        (-0.570, 0.395),
+        (-0.547, 0.301),
+        (-0.664, 0.270),
+        (-0.562, 0.160),
+        (-0.562, 0.059),
+        (-0.672, 0.020),
+        (-0.625, -0.035),
+        (-0.656, -0.184),
+        (-0.426, -0.203),
+        (-0.355, -0.406),
+        (-0.145, -0.430),
+        (-0.023, -0.504),
+    ]),
+    np.array([
+        (-0.059, -0.516),
+        (0.074, -0.508),
+        (0.199, -0.461),
+        (0.332, -0.297),
+        (0.391, -0.277),
+        (0.406, -0.059),
+        (0.375, 0.043),
+        (0.430, 0.207),
+        (0.391, 0.340),
+        (0.406, 0.402),
+        (0.254, 0.422),
+        (0.230, 0.531),
+        (0.066, 0.555),
+        (-0.449, 0.352),
+        (-0.508, 0.293),
+        (-0.500, 0.215),
+        (-0.578, 0.207),
+        (-0.555, 0.184),
+        (-0.586, 0.176),
+        (-0.516, 0.121),
+        (-0.516, 0.051),
+        (-0.602, -0.129),
+        (-0.523, -0.246),
+        (-0.215, -0.492),
+        (-0.062, -0.512),
+    ]),
+    np.array([
+        (-0.090, -0.562),
+        (0.020, -0.547),
+        (0.211, -0.426),
+        (0.090, -0.391),
+        (-0.105, -0.414),
+        (-0.156, -0.387),
+        (-0.043, -0.328),
+        (0.137, -0.297),
+        (0.172, -0.223),
+        (0.148, -0.043),
+        (0.316, 0.070),
+        (0.449, 0.047),
+        (0.547, 0.184),
+        (0.500, 0.215),
+        (0.508, 0.254),
+        (0.387, 0.273),
+        (0.238, 0.352),
+        (0.207, 0.414),
+        (0.137, 0.414),
+        (-0.012, 0.492),
+        (-0.082, 0.453),
+        (-0.168, 0.469),
+        (-0.480, 0.328),
+        (-0.531, 0.176),
+        (-0.625, 0.137),
+        (-0.594, 0.098),
+        (-0.617, 0.066),
+        (-0.531, -0.004),
+        (-0.430, -0.340),
+        (-0.223, -0.445),
+        (-0.094, -0.559),
+    ]),
+]
+
+    # Normalized one-second contour keyframes measured from the public fallback
+    # motion. Only coarse landmark geometry is reused; raster pixels remain
+    # proprietary reference material outside this repository. Chaikin passes
+    # remove raster-quantization corners while preserving the measured landmarks.
+    poly = measured_polys[variant % len(measured_polys)]
+    for _ in range(2):
+        smoothed = []
+        for index, point in enumerate(poly):
+            following = poly[(index + 1) % len(poly)]
+            smoothed.append(point * 0.75 + following * 0.25)
+            smoothed.append(point * 0.25 + following * 0.75)
+        poly = np.array(smoothed, dtype=np.float32)
     core_scale = 1.0
     core_cx = 0.0
     core_cy = 0.0
@@ -313,10 +435,24 @@ def canonical_flame_rgba(light: bool) -> np.ndarray:
     for index, (x1, y1) in enumerate(poly):
         x2, y2 = poly[(index + 1) % len(poly)]
         crosses = (y1 > pyy) != (y2 > pyy)
-        intersection_x = (x2 - x1) * (pyy - y1) / (y2 - y1) + x1
+        dy = y2 - y1
+        if np.abs(dy) > 1e-9:
+            intersection_x = (x2 - x1) * (pyy - y1) / dy + x1
+        else:
+            intersection_x = np.full_like(pxx, np.inf)
         inside ^= crosses & (pxx < intersection_x)
-    mask = inside.astype(np.float32)
-    mask = gaussian_filter(mask, 4.5 * SIZE / 768)
+    shape_mask = inside.astype(np.float32)
+    # The soft outer body follows the current measured keyframe instead of a
+    # fixed average silhouette. The older radial boundary remains only as a
+    # faint irregular haze, while the contour-derived gaussian expansion carries
+    # the visible frame-to-frame morph.
+    shape_outer = gaussian_filter(shape_mask, 10.0 * SIZE / 768)
+    shape_outer = np.clip((shape_outer - 0.10) / 0.58, 0, 1) ** 0.78
+    shape_halo = gaussian_filter(shape_mask, 24.0 * SIZE / 768)
+    shape_halo = np.clip((shape_halo - 0.025) / 0.45, 0, 1) ** 1.05
+    outer = np.maximum(outer * 0.30, shape_outer)
+    halo = np.maximum(halo * 0.40, shape_halo)
+    mask = gaussian_filter(shape_mask, 6.5 * SIZE / 768)
     edge_noise = stable_noise(31, 4)
     mask = np.clip(
         mask + (edge_noise - 0.5) * 0.16 * (1 - np.abs(mask - 0.5) * 2),
@@ -356,7 +492,7 @@ def canonical_flame_rgba(light: bool) -> np.ndarray:
         (0.12, 0.32, 0.007, 0.88, 1.7),
         (-0.13, 0.24, 0.005, 0.78, 2.8),
     ]:
-        wave_y = cy + 0.018 * np.sin(3.2 * x + phase) + 0.006 * np.sin(9.0 * x - phase)
+        wave_y = cy + 0.018 * np.sin(3.2 * x + phase + variant * 0.31) + 0.006 * np.sin(9.0 * x - phase)
         line = amp * np.exp(-((y - wave_y) / thickness) ** 2)
         taper = np.clip((reach - np.abs(x)) / 0.24, 0, 1) ** 0.65
         streak += line * taper
@@ -390,15 +526,31 @@ def canonical_flame_rgba(light: bool) -> np.ndarray:
     rgb = rgb * (1 - mag_weight) + magc * mag_weight
 
     core_weight = np.clip(core * 0.92, 0, 1)[..., None]
-    hot_left = ellipse(-0.25, 0.07, 0.43, 0.29)
-    hot_right = ellipse(0.37, 0.01, 0.17, 0.12)
-    hot_lower_left = ellipse(-0.28, 0.20, 0.25, 0.16)
-    brightness = np.clip(hot_left + 0.9 * hot_right + 0.45 * hot_lower_left, 0, 1)
+    # Approximate per-keyframe yellow-mass moments measured from the public
+    # fallback. The exact raster swirls are not copied; these coarse lobes only
+    # place the independent procedural brightness field.
+    brightness_lobes = [
+        [(-0.13, 0.00, 0.38, 0.18, 1.0), (0.22, 0.09, 0.16, 0.07, 0.72)],
+        [(-0.31, 0.07, 0.18, 0.16, 0.95), (0.09, 0.01, 0.30, 0.19, 1.0)],
+        [(-0.12, 0.16, 0.38, 0.20, 1.0), (-0.04, -0.03, 0.25, 0.13, 0.48)],
+        [(-0.21, 0.07, 0.30, 0.20, 1.0), (0.02, 0.00, 0.17, 0.13, 0.55)],
+    ]
+    brightness = np.zeros_like(x)
+    for cx, cy, rx, ry, weight in brightness_lobes[variant % len(brightness_lobes)]:
+        brightness = np.clip(brightness + weight * ellipse(cx, cy, rx * 1.65, ry * 1.65), 0, 1)
     if light:
         brightness = np.clip(brightness * 0.68, 0, 1)
     core_tone = (1 - brightness) * (0.62 + 0.38 * interior_noise)
     edgecol = yellow * (1 - core_tone[..., None]) + hot * core_tone[..., None]
     rgb = rgb * (1 - core_weight) + edgecol * core_weight
+
+    lower_red = np.clip((y - 0.02) / 0.45, 0, 1) ** 1.15
+    lower_red *= 1 - brightness * 0.45
+    lower_red_weight = (lower_red * core * (0.30 if light else 0.42))[..., None]
+    rgb = rgb * (1 - lower_red_weight) + redc * lower_red_weight
+    right_mag = np.clip((x - 0.10) / 0.46, 0, 1) * np.clip((-y + 0.18) / 0.58, 0, 1)
+    right_mag_weight = (right_mag * core * (0.20 if light else 0.30))[..., None]
+    rgb = rgb * (1 - right_mag_weight) + magc * right_mag_weight
 
     streak_weight = np.clip(streak * 0.52, 0, 1)[..., None]
     rgb = rgb * (1 - streak_weight) + np.array([1.0, 0.92, 0.1], dtype=np.float32) * streak_weight
@@ -467,8 +619,9 @@ def main() -> None:
         ("vapor-core", 981, "core"),
     ]:
         write_alpha_texture(name, canonical_flame_alpha(seed, kind))
-    write_rgb_texture("flame-dark", canonical_flame_rgba(False))
-    write_rgb_texture("flame-light", canonical_flame_rgba(True))
+    for variant in range(4):
+        write_rgb_texture(f"flame-dark-{variant}", canonical_flame_rgba(False, variant))
+        write_rgb_texture(f"flame-light-{variant}", canonical_flame_rgba(True, variant))
 
 
 if __name__ == "__main__":

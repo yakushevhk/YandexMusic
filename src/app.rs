@@ -1144,7 +1144,7 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Загружаю" => "Жүктелуде",
         "Убираю дизлайк" => "Дизлайк алынуда",
         "Не нравится — переключаю" => "Ұнамады — ауыстырылуда",
-        "Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Минимум — приглушённое движение до 6 fps для работы, Полные — до 60 fps, Эконом — без движения. На паузе Волна всегда статична. Сейчас:" => "Auto GPU-да жұмсақ сценаны, ал бағдарламалық рендерингте статикалық фонды қолданады. Баланс — 30 fps дейін, Минимум — жұмыс үшін 6 fps дейін бәсең қозғалыс, Полные — 60 fps дейін, Эконом — қозғалыссыз. Үзілісте Толқын әрқашан статикалық. Қазір:",
+        "Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Минимум — приглушённое движение до 6 fps для работы, Полные — до 60 fps, Эконом — без движения. Фирменное пламя Волны продолжает медленный ambient-моушн на паузе, как в официальном клиенте. Сейчас:" => "Auto GPU-да жұмсақ сценаны, ал бағдарламалық рендерингте статикалық фонды қолданады. Баланс — 30 fps дейін, Минимум — жұмыс үшін 6 fps дейін бәсең қозғалыс, Полные — 60 fps дейін, Эконом — қозғалыссыз. Толқынның фирмалық жалыны үзілісте де ресми клиенттегідей баяу ambient-моушнды жалғастырады. Қазір:",
         "Режимы визуала меняют и vapor-ауру, и фон: Vapor — базовый мягкий пар, Neon — шире и спокойнее, Cinema — компактнее и контрастнее, Mist — широкий медленный туман, Halo — собранное яркое кольцо. Реакция зависит от баса, середины, верхов и onset-пульса." => "Визуал режимдері vapor-аураны да, фонды да өзгертеді: Vapor — негізгі жұмсақ бу, Neon — кеңірек және тынышырақ, Cinema — ықшам әрі контрастты, Mist — кең баяу тұман, Halo — жинақы жарқыл сақина. Реакция басқа, орташа жиілікке, жоғары жиілікке және onset-пульсқа байланысты.",
         "K/Space — пауза/плей · N/P — трек · ←/→ или J/L — ±15 секунд" => "K/Space — үзіліс/ойнату · N/P — трек · ←/→ немесе J/L — ±15 секунд",
         "↑/↓ — громкость · M — без звука · S/R — перемешать/повтор" => "↑/↓ — дыбыс деңгейі · M — дыбыссыз · S/R — араластыру/қайталау",
@@ -1599,7 +1599,7 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Загружаю" => "Yuklanmoqda",
         "Убираю дизлайк" => "Dislayk olinmoqda",
         "Не нравится — переключаю" => "Yoqmaydi — almashtirilmoqda",
-        "Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Минимум — приглушённое движение до 6 fps для работы, Полные — до 60 fps, Эконом — без движения. На паузе Волна всегда статична. Сейчас:" => "Auto GPU-da silliq sahnadan, dasturiy renderingda esa statik fondan foydalanadi. Balans — 30 fps gacha, Minimal — ish uchun 6 fps gacha susaytirilgan harakat, To‘liq — 60 fps gacha, Ekonom — harakatsiz. Pauzada To‘lqin har doim statik. Hozir:",
+        "Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Минимум — приглушённое движение до 6 fps для работы, Полные — до 60 fps, Эконом — без движения. Фирменное пламя Волны продолжает медленный ambient-моушн на паузе, как в официальном клиенте. Сейчас:" => "Auto GPU-da silliq sahnadan, dasturiy renderingda esa statik fondan foydalanadi. Balans — 30 fps gacha, Minimal — ish uchun 6 fps gacha susaytirilgan harakat, To‘liq — 60 fps gacha, Ekonom — harakatsiz. To‘lqinning firmaviy alangasi pauzada ham rasmiy mijozdagi kabi sekin ambient-harakatni davom ettiradi. Hozir:",
         "Режимы визуала меняют и vapor-ауру, и фон: Vapor — базовый мягкий пар, Neon — шире и спокойнее, Cinema — компактнее и контрастнее, Mist — широкий медленный туман, Halo — собранное яркое кольцо. Реакция зависит от баса, середины, верхов и onset-пульса." => "Vizual rejimlar vapor-aura va fonni o‘zgartiradi: Vapor — asosiy yumshoq bug‘, Neon — kengroq va tinchroq, Cinema — ixchamroq va kontrastroq, Mist — keng sekin tuman, Halo — ixcham yorug‘ halqa. Reaksiya bas, o‘rta va yuqori chastotalar hamda onset-pulsga bog‘liq.",
         "K/Space — пауза/плей · N/P — трек · ←/→ или J/L — ±15 секунд" => "K/Space — pauza/ijro · N/P — trek · ←/→ yoki J/L — ±15 soniya",
         "↑/↓ — громкость · M — без звука · S/R — перемешать/повтор" => "↑/↓ — ovoz · M — ovozsiz · S/R — aralashtirish/takrorlash",
@@ -3751,9 +3751,38 @@ fn pose(scale: f32, alpha: f32) -> Transformation {
     Transformation::scale(size(scale, scale)).with_alpha(alpha.clamp(0.0, 1.0))
 }
 
+fn wave_flame_image(light: bool, frame: usize) -> Arc<Image> {
+    macro_rules! cached_frame {
+        ($lock:ident, $path:literal, $id:expr) => {{
+            static $lock: std::sync::OnceLock<Arc<Image>> = std::sync::OnceLock::new();
+            $lock
+                .get_or_init(|| {
+                    Arc::new(Image {
+                        format: ImageFormat::Webp,
+                        bytes: include_bytes!($path).to_vec(),
+                        id: $id,
+                    })
+                })
+                .clone()
+        }};
+    }
+    match (light, frame) {
+        (false, 0) => cached_frame!(DARK_FRAME0, "../assets/wave/flame-dark-0.webp", 87280),
+        (false, 1) => cached_frame!(DARK_FRAME1, "../assets/wave/flame-dark-1.webp", 87281),
+        (false, 2) => cached_frame!(DARK_FRAME2, "../assets/wave/flame-dark-2.webp", 87282),
+        (false, _) => cached_frame!(DARK_FRAME3, "../assets/wave/flame-dark-3.webp", 87286),
+        (true, 0) => cached_frame!(LIGHT_FRAME0, "../assets/wave/flame-light-0.webp", 87283),
+        (true, 1) => cached_frame!(LIGHT_FRAME1, "../assets/wave/flame-light-1.webp", 87284),
+        (true, 2) => cached_frame!(LIGHT_FRAME2, "../assets/wave/flame-light-2.webp", 87285),
+        (true, _) => cached_frame!(LIGHT_FRAME3, "../assets/wave/flame-light-3.webp", 87287),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn wave_flame_image_element(
     light: bool,
+    frame: usize,
+    frame_count: usize,
     center_x: f32,
     center_y: f32,
     size: f32,
@@ -3762,28 +3791,7 @@ fn wave_flame_image_element(
     period_ms: u64,
     fps: f32,
 ) -> AnyElement {
-    static DARK_BYTES: &[u8] = include_bytes!("../assets/wave/flame-dark.webp");
-    static LIGHT_BYTES: &[u8] = include_bytes!("../assets/wave/flame-light.webp");
-    static DARK_IMAGE: std::sync::OnceLock<Arc<Image>> = std::sync::OnceLock::new();
-    static LIGHT_IMAGE: std::sync::OnceLock<Arc<Image>> = std::sync::OnceLock::new();
-    let image = if light {
-        LIGHT_IMAGE.get_or_init(|| {
-            Arc::new(Image {
-                format: ImageFormat::Webp,
-                bytes: LIGHT_BYTES.to_vec(),
-                id: 87278,
-            })
-        })
-    } else {
-        DARK_IMAGE.get_or_init(|| {
-            Arc::new(Image {
-                format: ImageFormat::Webp,
-                bytes: DARK_BYTES.to_vec(),
-                id: 87279,
-            })
-        })
-    };
-    let image = img(ImageSource::Image(image.clone()))
+    let image = img(ImageSource::Image(wave_flame_image(light, frame)))
         .size(px(size))
         .object_fit(ObjectFit::Contain);
     let element = div()
@@ -3794,19 +3802,27 @@ fn wave_flame_image_element(
         .opacity(alpha)
         .child(image);
     if animated {
+        let phase = frame as f32 / frame_count.max(1) as f32;
+        let frames = frame_count.max(1) as f32;
         element
             .with_animation(
-                if light {
-                    "canonical-flame-light-pulse"
-                } else {
-                    "canonical-flame-dark-pulse"
-                },
+                ElementId::NamedInteger(
+                    if light {
+                        "canonical-flame-light-crossfade".into()
+                    } else {
+                        "canonical-flame-dark-crossfade".into()
+                    },
+                    frame as u64,
+                ),
                 Animation::new(Duration::from_millis(period_ms))
                     .repeat_synced()
                     .with_max_fps(fps),
                 move |this, delta| {
+                    let shifted = (delta - phase).rem_euclid(1.0);
+                    let distance = shifted.min(1.0 - shifted);
+                    let crossfade = (1.0 - distance * frames).max(0.0);
                     let pulse = (delta * std::f32::consts::TAU).sin() * 0.5 + 0.5;
-                    this.opacity((alpha + pulse * 0.055).min(1.0))
+                    this.opacity((alpha * crossfade * (0.94 + pulse * 0.06)).min(1.0))
                 },
             )
             .into_any_element()
@@ -4141,7 +4157,9 @@ fn wave_particles(
         AnimationQuality::Minimal => 6.0,
         AnimationQuality::Eco => 0.0,
     };
-    let animated = wave_aura_animation_enabled(active, quality) && sprite_fps >= 4.0;
+    let animated = (wave_aura_animation_enabled(active, quality)
+        || (style == AnimationStyle::Nebula && quality != AnimationQuality::Eco))
+        && sprite_fps >= 4.0;
     let timed = |transformation: TimedTransformation| animated.then_some(transformation);
     let vapor_pose = |scale: f32, alpha: f32| pose(scale * display_scale, alpha);
 
@@ -4202,16 +4220,26 @@ fn wave_particles(
         // restrained visibility pulse; hue and silhouette stay fixed.
         let flame_size = aura_size * dynamics.base_scale;
         let flame_alpha = (0.86 + energy * 0.06 + beat * 0.04).clamp(0.0, 0.96);
-        root = root.child(wave_flame_image_element(
-            light_theme(),
-            center_x,
-            center_y,
-            flame_size,
-            flame_alpha,
-            animated,
-            period(5_800),
-            sprite_fps,
-        ));
+        let flame_fps = match quality {
+            AnimationQuality::Full | AnimationQuality::Balanced | AnimationQuality::Auto => 25.0,
+            AnimationQuality::Minimal => 6.0,
+            AnimationQuality::Eco => 0.0,
+        };
+        let frame_count = if animated { 4 } else { 1 };
+        for frame in 0..frame_count {
+            root = root.child(wave_flame_image_element(
+                light_theme(),
+                frame,
+                frame_count,
+                center_x,
+                center_y,
+                flame_size,
+                flame_alpha,
+                animated,
+                period(if active { 4_000 } else { 5_000 }),
+                flame_fps,
+            ));
+        }
     } else {
         root = root.child(wave_aura_element(
             WaveAuraLayer::Haze,
@@ -15773,7 +15801,7 @@ impl YandexFast {
                     .mb(-px(if dense_height { 16.0 } else { 24.0 }))
                     .overflow_hidden()
                     .child(wave_particles(
-                        true,
+                        self.current_track.is_some() && !self.paused && !self.player_empty,
                         self.effective_animation_quality(),
                         hero_width,
                         hero_height,
@@ -21739,7 +21767,7 @@ impl YandexFast {
             .child(
                 div().v_flex().gap_3()
                     .child(settings_item_title(self.tr("Анимации", "Animations")))
-                    .child(settings_item_description(format!("{} {effective_animation}.", self.tr("Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Минимум — приглушённое движение до 6 fps для работы, Полные — до 60 fps, Эконом — без движения. На паузе Волна всегда статична. Сейчас:", "Auto uses a smooth scene on GPU and a static background with software rendering. Balanced — up to 30 fps, Minimal — subdued motion up to 6 fps for work, Full — up to 60 fps, Eco — no motion. Wave is always static while paused. Current:"))))
+                    .child(settings_item_description(format!("{} {effective_animation}.", self.tr("Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Минимум — приглушённое движение до 6 fps для работы, Полные — до 60 fps, Эконом — без движения. Фирменное пламя Волны продолжает медленный ambient-моушн на паузе, как в официальном клиенте. Сейчас:", "Auto uses a smooth scene on GPU and a static background with software rendering. Balanced — up to 30 fps, Minimal — subdued motion up to 6 fps for work, Full — up to 60 fps, Eco — no motion. The signature Wave flame keeps a slow ambient motion while paused, as in the official client. Current:"))))
                     .child(
                         div().h_flex().gap_2().flex_wrap().children(
                             [
@@ -23391,7 +23419,8 @@ impl Render for YandexFast {
             self.persist_settings();
         }
         let wave_animation_quality = self.effective_animation_quality();
-        let wave_background_active = wave_immersive && !self.paused;
+        let wave_background_active =
+            wave_immersive && self.current_track.is_some() && !self.paused && !self.player_empty;
         let has_error = error_banner.is_some();
         let error_estimated_lines = error_banner.as_ref().map_or(1, |error| {
             ((error.chars().count() as f32 * 7.0) / 420.0)
