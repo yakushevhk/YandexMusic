@@ -2097,6 +2097,8 @@ pub struct YandexFast {
     nonmusic: Option<Arc<NonMusicLanding>>,
     nonmusic_loading: bool,
     nonmusic_failed: bool,
+    nonmusic_full_loading: bool,
+    nonmusic_generation: u64,
     nonmusic_tab: usize,
     search_results: Option<SearchResults>,
     search_filter: SearchFilter,
@@ -5507,6 +5509,8 @@ impl YandexFast {
             nonmusic: None,
             nonmusic_loading: false,
             nonmusic_failed: false,
+            nonmusic_full_loading: false,
+            nonmusic_generation: 0,
             nonmusic_tab: 0,
             search_results: None,
             search_filter: SearchFilter::All,
@@ -7191,6 +7195,8 @@ impl YandexFast {
         }
         self.nonmusic_loading = true;
         self.nonmusic_failed = false;
+        self.nonmusic_generation = self.nonmusic_generation.wrapping_add(1);
+        let generation = self.nonmusic_generation;
         let token = self.token.clone();
         let language = self.interface_language.code();
         cx.spawn(async move |this, cx| {
@@ -7198,11 +7204,14 @@ impl YandexFast {
                 .background_spawn(async move {
                     YandexClient::new(token)
                         .with_language(language)
-                        .nonmusic_landing()
+                        .nonmusic_landing(5)
                 })
                 .await;
             this.update(cx, |this, cx| {
                 this.nonmusic_loading = false;
+                if this.nonmusic_generation != generation {
+                    return;
+                }
                 match result {
                     Ok(landing) => {
                         let mut urls = Vec::new();
@@ -7222,12 +7231,63 @@ impl YandexFast {
                         this.prefetch_covers(urls, cx);
                         this.nonmusic_tab = landing.selected_tab_index;
                         this.nonmusic = Some(Arc::new(landing));
+                        this.load_nonmusic_full(cx);
                     }
                     Err(_err) => {
                         this.nonmusic_failed = true;
                     }
                 }
                 cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn load_nonmusic_full(&mut self, cx: &mut Context<Self>) {
+        if self.token.is_empty() || self.nonmusic_full_loading || self.nonmusic.is_none() {
+            return;
+        }
+        self.nonmusic_full_loading = true;
+        let generation = self.nonmusic_generation;
+        let token = self.token.clone();
+        let language = self.interface_language.code();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    YandexClient::new(token)
+                        .with_language(language)
+                        .nonmusic_landing(usize::MAX)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.nonmusic_full_loading = false;
+                if this.nonmusic_generation != generation {
+                    return;
+                }
+                if let Ok(landing) = result {
+                    let mut urls = Vec::new();
+                    for tab in &landing.tabs {
+                        for block in &tab.blocks {
+                            urls.extend(
+                                block.albums.iter().take(12).map(|album| {
+                                    crate::api::cover_url(&album.cover_uri, "400x400")
+                                }),
+                            );
+                            urls.extend(block.promotions.iter().take(6).map(|promotion| {
+                                crate::api::cover_url(&promotion.image_url, "400x400")
+                            }));
+                            if let Some(playlist) = &block.playlist {
+                                urls.push(playlist.cover_url("400x400"));
+                            }
+                        }
+                    }
+                    this.prefetch_covers(urls, cx);
+                    // Keep the user's current tab selection: this is a progressive completion
+                    // of the same skeleton, not a fresh landing navigation.
+                    this.nonmusic = Some(Arc::new(landing));
+                    cx.notify();
+                }
             })
             .ok();
         })
@@ -12741,6 +12801,7 @@ impl YandexFast {
 
         self.nonmusic = None;
         self.nonmusic_failed = false;
+        self.nonmusic_generation = self.nonmusic_generation.wrapping_add(1);
         if self.page == Page::NonMusic {
             self.load_nonmusic(cx);
         }
@@ -17086,55 +17147,63 @@ impl YandexFast {
             }
             if !block.tracks.is_empty() {
                 let queue = Arc::new(block.tracks.clone());
-                let mut rows = div().v_flex().w_full().gap_1();
-                if let Some(playlist) = &block.playlist {
-                    rows = rows.child(
-                        div()
-                            .h_flex()
-                            .w_full()
-                            .items_center()
-                            .gap_4()
-                            .pb_3()
-                            .child(cover(playlist.cover_url("400x400"), 96.0, false))
-                            .child(
-                                div()
-                                    .v_flex()
-                                    .min_w_0()
-                                    .flex_1()
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .font_semibold()
-                                            .text_color(color_fg())
-                                            .child(playlist.title.clone()),
-                                    )
-                                    .child(muted(fmt_track_count(block.tracks.len()))),
-                            ),
-                    );
-                }
-                for (index, track) in block.tracks.iter().take(6).cloned().enumerate() {
-                    rows = rows.child(self.track_row(
-                        track,
-                        index,
-                        TrackRowQueue::Snapshot(queue.clone()),
-                        false,
-                        None,
-                        false,
-                        true,
-                        false,
-                        "nonmusic-open-playlist",
-                        cx,
-                    ));
-                }
                 let title: SharedString = block.title.clone().into();
-                content = content.child(
-                    div()
-                        .v_flex()
+                let mut header = div()
+                    .h_flex()
+                    .w_full()
+                    .items_center()
+                    .gap_3()
+                    .child(section_title(title.clone()));
+                if let Some(playlist) = &block.playlist {
+                    header = div()
+                        .h_flex()
                         .w_full()
+                        .items_center()
                         .gap_3()
-                        .child(section_title(title))
-                        .child(rows),
-                );
+                        .child(cover(playlist.cover_url("400x400"), 64.0, false))
+                        .child(
+                            div()
+                                .v_flex()
+                                .min_w_0()
+                                .flex_1()
+                                .child(section_title(title.clone()))
+                                .child(muted(fmt_track_count(block.tracks.len()))),
+                        );
+                }
+                // Official OPEN_PLAYLIST is not a full-width list: the generic landing
+                // block lays tracks out as a two-column carousel with four rows per column
+                // (measured block height 310px). Narrow layouts collapse to one column.
+                let column_count = if self.viewport_width < 900.0 { 1 } else { 2 };
+                let rows_per_column = 4;
+                let mut columns = div().h_flex().w_full().gap_4();
+                for column in 0..column_count {
+                    let mut column_rows = div().v_flex().flex_1().min_w_0().gap_1();
+                    for (row, track) in block
+                        .tracks
+                        .iter()
+                        .skip(column * rows_per_column)
+                        .take(rows_per_column)
+                        .cloned()
+                        .enumerate()
+                    {
+                        let index = column * rows_per_column + row;
+                        column_rows = column_rows.child(self.track_row(
+                            track,
+                            index,
+                            TrackRowQueue::Snapshot(queue.clone()),
+                            false,
+                            None,
+                            false,
+                            false,
+                            false,
+                            "nonmusic-open-playlist",
+                            cx,
+                        ));
+                    }
+                    columns = columns.child(column_rows);
+                }
+                content =
+                    content.child(div().v_flex().w_full().gap_3().child(header).child(columns));
             }
         }
         root.child(content).child(

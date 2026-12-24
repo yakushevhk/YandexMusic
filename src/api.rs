@@ -1275,7 +1275,7 @@ impl YandexClient {
             .collect())
     }
 
-    pub fn nonmusic_landing(&self) -> Result<NonMusicLanding> {
+    pub fn nonmusic_landing(&self, preload_blocks: usize) -> Result<NonMusicLanding> {
         let json = self.get("/landing/skeleton/non_music", &[])?;
         let root = json.get("result").unwrap_or(&json);
         let mut landing = NonMusicLanding {
@@ -1308,7 +1308,7 @@ impl YandexClient {
                     // rest lazily during scroll. Keep the same bounded shape, but resolve those
                     // small independent editorial payloads concurrently rather than hiding the
                     // page behind ten sequential round-trips.
-                    for (block_index, raw_block) in blocks.iter().take(5).enumerate() {
+                    for (block_index, raw_block) in blocks.iter().take(preload_blocks).enumerate() {
                         let block = NonMusicBlock {
                             id: get_string(raw_block, "id"),
                             kind: get_string(raw_block, "type"),
@@ -1334,28 +1334,30 @@ impl YandexClient {
                 }
             }
         }
-        std::thread::scope(|scope| {
-            let handles: Vec<_> = requests
-                .into_iter()
-                .map(|(tab_index, block_index, uri)| {
-                    let client = YandexClient::clone(self);
-                    scope.spawn(move || (tab_index, block_index, client.get(&uri, &[])))
-                })
-                .collect();
-            for handle in handles {
-                let (tab_index, block_index, result) = handle.join().expect("nonmusic worker");
-                if let Ok(payload) = result {
-                    let payload = payload.get("result").unwrap_or(&payload);
-                    if let Some(block) = landing
-                        .tabs
-                        .get_mut(tab_index)
-                        .and_then(|tab| tab.blocks.get_mut(block_index))
-                    {
-                        fill_nonmusic_block(block, payload);
+        for chunk in requests.chunks(12) {
+            std::thread::scope(|scope| {
+                let handles: Vec<_> = chunk
+                    .iter()
+                    .map(|(tab_index, block_index, uri)| {
+                        let client = YandexClient::clone(self);
+                        scope.spawn(move || (*tab_index, *block_index, client.get(uri, &[])))
+                    })
+                    .collect();
+                for handle in handles {
+                    let (tab_index, block_index, result) = handle.join().expect("nonmusic worker");
+                    if let Ok(payload) = result {
+                        let payload = payload.get("result").unwrap_or(&payload);
+                        if let Some(block) = landing
+                            .tabs
+                            .get_mut(tab_index)
+                            .and_then(|tab| tab.blocks.get_mut(block_index))
+                        {
+                            fill_nonmusic_block(block, payload);
+                        }
                     }
                 }
-            }
-        });
+            });
+        }
         for tab in &mut landing.tabs {
             tab.blocks.retain(|block| {
                 !block.albums.is_empty() || !block.promotions.is_empty() || !block.tracks.is_empty()
