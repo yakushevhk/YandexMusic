@@ -415,21 +415,21 @@ impl std::fmt::Debug for AudioData {
     }
 }
 
-// Трёхполосный EQ реализован как in-memory DSP перед отправкой в output mixer.
+// Canonical ten-band EQ реализован как in-memory DSP перед отправкой в output mixer.
 // Никакие обработанные аудиоданные не сохраняются: фильтрация живёт только в потоке.
+const EQ_FREQUENCIES: [f32; 10] = [
+    60.0, 170.0, 310.0, 600.0, 1_000.0, 3_000.0, 6_000.0, 12_000.0, 14_000.0, 16_000.0,
+];
+
 struct EqShared {
-    bass: AtomicU32,
-    mid: AtomicU32,
-    treble: AtomicU32,
+    bands: [AtomicU32; 10],
     preamp: AtomicU32,
 }
 
 impl EqShared {
     fn new() -> Self {
         Self {
-            bass: AtomicU32::new(1.0_f32.to_bits()),
-            mid: AtomicU32::new(1.0_f32.to_bits()),
-            treble: AtomicU32::new(1.0_f32.to_bits()),
+            bands: std::array::from_fn(|_| AtomicU32::new(1.0_f32.to_bits())),
             preamp: AtomicU32::new(1.0_f32.to_bits()),
         }
     }
@@ -439,29 +439,170 @@ impl EqShared {
             .store(gain.clamp(0.5, 1.5).to_bits(), Ordering::Relaxed);
     }
 
-    fn set_db(&self, bass_db: f32, mid_db: f32, treble_db: f32) {
-        let linear = |db: f32| 10.0_f32.powf(db.clamp(-12.0, 12.0) / 20.0);
-        self.bass
-            .store(linear(bass_db).to_bits(), Ordering::Relaxed);
-        self.mid.store(linear(mid_db).to_bits(), Ordering::Relaxed);
-        self.treble
-            .store(linear(treble_db).to_bits(), Ordering::Relaxed);
+    fn set_bands_db(&self, bands_db: &[f32; 10]) {
+        for (slot, db) in self.bands.iter().zip(bands_db) {
+            let linear = 10.0_f32.powf(db.clamp(-12.0, 12.0) / 20.0);
+            slot.store(linear.to_bits(), Ordering::Relaxed);
+        }
     }
 
-    fn gains(&self) -> (f32, f32, f32) {
-        (
-            f32::from_bits(self.bass.load(Ordering::Relaxed)),
-            f32::from_bits(self.mid.load(Ordering::Relaxed)),
-            f32::from_bits(self.treble.load(Ordering::Relaxed)),
-        )
+    fn gains(&self) -> [f32; 10] {
+        std::array::from_fn(|index| f32::from_bits(self.bands[index].load(Ordering::Relaxed)))
     }
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BiquadKind {
+    LowShelf,
+    Peaking,
+    HighShelf,
+}
+
+#[derive(Clone)]
+struct BiquadState {
+    kind: BiquadKind,
+    frequency: f32,
+    sample_rate: f32,
+    gain: f32,
+    b0: f32,
+    b1: f32,
+    b2: f32,
+    a1: f32,
+    a2: f32,
+    x1: f32,
+    x2: f32,
+    y1: f32,
+    y2: f32,
+}
+
+impl BiquadState {
+    fn new(kind: BiquadKind, frequency: f32, sample_rate: f32) -> Self {
+        Self {
+            kind,
+            frequency: frequency.min(sample_rate * 0.49).max(1.0),
+            sample_rate,
+            gain: f32::NAN,
+            b0: 1.0,
+            b1: 0.0,
+            b2: 0.0,
+            a1: 0.0,
+            a2: 0.0,
+            x1: 0.0,
+            x2: 0.0,
+            y1: 0.0,
+            y2: 0.0,
+        }
+    }
+
+    // RBJ Audio EQ Cookbook coefficients; официальный клиент использует Q=1,
+    // lowshelf на первой полосе, highshelf на последней и peaking между ними.
+    fn configure(&mut self, gain: f32) {
+        let db = gain.max(0.0001).log10() * 40.0;
+        let amplitude = 10.0_f32.powf(db / 40.0);
+        let omega = std::f32::consts::TAU * self.frequency / self.sample_rate.max(1.0);
+        let sin = omega.sin();
+        let cos = omega.cos();
+        let alpha = sin / 2.0;
+        let sqrt_amplitude = amplitude.sqrt();
+        let (b0, b1, b2, a0, a1, a2) = match self.kind {
+            BiquadKind::Peaking => (
+                1.0 + alpha * amplitude,
+                -2.0 * cos,
+                1.0 - alpha * amplitude,
+                1.0 + alpha / amplitude,
+                -2.0 * cos,
+                1.0 - alpha / amplitude,
+            ),
+            BiquadKind::LowShelf => (
+                amplitude
+                    * ((amplitude + 1.0) - (amplitude - 1.0) * cos + 2.0 * sqrt_amplitude * alpha),
+                2.0 * amplitude * ((amplitude - 1.0) - (amplitude + 1.0) * cos),
+                amplitude
+                    * ((amplitude + 1.0) - (amplitude - 1.0) * cos - 2.0 * sqrt_amplitude * alpha),
+                (amplitude + 1.0) + (amplitude - 1.0) * cos + 2.0 * sqrt_amplitude * alpha,
+                -2.0 * ((amplitude - 1.0) + (amplitude + 1.0) * cos),
+                (amplitude + 1.0) + (amplitude - 1.0) * cos - 2.0 * sqrt_amplitude * alpha,
+            ),
+            BiquadKind::HighShelf => (
+                amplitude
+                    * ((amplitude + 1.0) + (amplitude - 1.0) * cos + 2.0 * sqrt_amplitude * alpha),
+                -2.0 * amplitude * ((amplitude - 1.0) + (amplitude + 1.0) * cos),
+                amplitude
+                    * ((amplitude + 1.0) + (amplitude - 1.0) * cos - 2.0 * sqrt_amplitude * alpha),
+                (amplitude + 1.0) - (amplitude - 1.0) * cos + 2.0 * sqrt_amplitude * alpha,
+                2.0 * ((amplitude - 1.0) - (amplitude + 1.0) * cos),
+                (amplitude + 1.0) - (amplitude - 1.0) * cos - 2.0 * sqrt_amplitude * alpha,
+            ),
+        };
+        self.b0 = b0 / a0;
+        self.b1 = b1 / a0;
+        self.b2 = b2 / a0;
+        self.a1 = a1 / a0;
+        self.a2 = a2 / a0;
+        self.gain = gain;
+    }
+
+    fn process(&mut self, input: f32, gain: f32) -> f32 {
+        if self.gain != gain {
+            self.configure(gain);
+        }
+        let output = self.b0 * input + self.b1 * self.x1 + self.b2 * self.x2
+            - self.a1 * self.y1
+            - self.a2 * self.y2;
+        self.x2 = self.x1;
+        self.x1 = input;
+        self.y2 = self.y1;
+        self.y1 = output;
+        output
+    }
+
+    fn reset(&mut self) {
+        self.x1 = 0.0;
+        self.x2 = 0.0;
+        self.y1 = 0.0;
+        self.y2 = 0.0;
+    }
+}
+
+#[derive(Clone)]
 struct EqChannelState {
     low: f32,
     high_out: f32,
     previous_input: f32,
+    bands: Vec<BiquadState>,
+}
+
+impl EqChannelState {
+    fn new(sample_rate: f32) -> Self {
+        Self {
+            low: 0.0,
+            high_out: 0.0,
+            previous_input: 0.0,
+            bands: EQ_FREQUENCIES
+                .iter()
+                .enumerate()
+                .map(|(index, frequency)| {
+                    let kind = if index == 0 {
+                        BiquadKind::LowShelf
+                    } else if index == EQ_FREQUENCIES.len() - 1 {
+                        BiquadKind::HighShelf
+                    } else {
+                        BiquadKind::Peaking
+                    };
+                    BiquadState::new(kind, *frequency, sample_rate)
+                })
+                .collect(),
+        }
+    }
+
+    fn reset(&mut self) {
+        self.low = 0.0;
+        self.high_out = 0.0;
+        self.previous_input = 0.0;
+        for band in &mut self.bands {
+            band.reset();
+        }
+    }
 }
 
 /// Живой анализ PCM перед output mixer. Данные используются только для визуализации
@@ -612,7 +753,9 @@ where
             input,
             shared,
             analysis: None,
-            states: vec![EqChannelState::default(); channels.max(1)],
+            states: (0..channels.max(1))
+                .map(|_| EqChannelState::new(sample_rate))
+                .collect(),
             channel: 0,
             low_alpha,
             high_alpha,
@@ -647,10 +790,13 @@ where
         if let Some((analysis, accumulator)) = self.analysis.as_mut() {
             accumulator.push(state.low, mid, high, analysis);
         }
-        let (bass_gain, mid_gain, treble_gain) = self.shared.gains();
+        let gains = self.shared.gains();
         let preamp = f32::from_bits(self.shared.preamp.load(Ordering::Relaxed));
-        let output = ((state.low * bass_gain + mid * mid_gain + high * treble_gain) * preamp)
-            .clamp(-1.0, 1.0);
+        let mut equalized = input;
+        for (band, gain) in state.bands.iter_mut().zip(gains) {
+            equalized = band.process(equalized, gain);
+        }
+        let output = (equalized * preamp).clamp(-1.0, 1.0);
         self.channel = (self.channel + 1) % self.states.len();
         Some(output)
     }
@@ -680,7 +826,7 @@ where
         let result = self.input.try_seek(pos);
         if result.is_ok() {
             for state in &mut self.states {
-                *state = EqChannelState::default();
+                state.reset();
             }
             if let Some((_, accumulator)) = self.analysis.as_mut() {
                 accumulator.reset();
@@ -700,7 +846,7 @@ pub enum PlayerCommand {
     Seek(f64),
     Volume(f32),
     Speed(f32),
-    Eq([f32; 3]),
+    Eq([f32; 10]),
     Preamp(f32),
     Crossfade { enabled: bool, seconds: f32 },
     SleepFade { seconds: f32 },
@@ -789,7 +935,7 @@ impl PlayerHandle {
     pub fn speed(&self, speed: f32) {
         let _ = self.tx.send(PlayerCommand::Speed(speed));
     }
-    pub fn eq(&self, gains_db: [f32; 3]) {
+    pub fn eq(&self, gains_db: [f32; 10]) {
         let _ = self.tx.send(PlayerCommand::Eq(gains_db));
     }
     pub fn preamp(&self, gain: f32) {
@@ -1330,7 +1476,7 @@ fn player_thread(
                     }
                 }
                 PlayerCommand::Eq(gains) => {
-                    eq_shared.set_db(gains[0], gains[1], gains[2]);
+                    eq_shared.set_bands_db(&gains);
                 }
                 PlayerCommand::Preamp(gain) => {
                     eq_shared.set_preamp(gain);
@@ -1549,7 +1695,7 @@ mod tests {
         };
 
         let flat_shared = Arc::new(EqShared::new());
-        flat_shared.set_db(0.0, 0.0, 0.0);
+        flat_shared.set_bands_db(&[0.0; 10]);
         let flat: Vec<f32> = EqSource::new(make_source(), flat_shared).collect();
         assert!(flat
             .iter()
@@ -1557,7 +1703,7 @@ mod tests {
             .all(|(processed, original)| { (processed - original).abs() < 0.000_01 }));
 
         let bass_shared = Arc::new(EqShared::new());
-        bass_shared.set_db(4.0, 0.0, -1.0);
+        bass_shared.set_bands_db(&[4.0, 4.5, 4.5, 2.5, 0.5, -2.0, -4.0, -5.0, -5.5, -5.5]);
         let bass: Vec<f32> = EqSource::new(make_source(), bass_shared).collect();
         assert_eq!(bass.len(), pcm.len());
         assert!(bass
@@ -1566,13 +1712,47 @@ mod tests {
             .any(|(processed, original)| { (processed - original).abs() > 0.0001 }));
 
         let half_shared = Arc::new(EqShared::new());
-        half_shared.set_db(0.0, 0.0, 0.0);
+        half_shared.set_bands_db(&[0.0; 10]);
         half_shared.set_preamp(0.5);
         let half: Vec<f32> = EqSource::new(make_source(), half_shared).collect();
         assert!(half
             .iter()
             .zip(&pcm)
             .all(|(processed, original)| { (processed - original * 0.5).abs() < 0.000_01 }));
+    }
+
+    #[test]
+    fn canonical_bass_boost_shapes_low_and_high_bands() {
+        use std::num::{NonZeroU16, NonZeroU32};
+
+        let rate = 44_100_usize;
+        let rms_at = |frequency: f32| {
+            let samples = (0..rate / 2)
+                .map(|index| {
+                    (index as f32 / rate as f32 * frequency * std::f32::consts::TAU).sin() * 0.2
+                })
+                .collect::<Vec<_>>();
+            let source = rodio::buffer::SamplesBuffer::new(
+                NonZeroU16::new(1).unwrap(),
+                NonZeroU32::new(rate as u32).unwrap(),
+                samples,
+            );
+            let shared = Arc::new(EqShared::new());
+            shared.set_bands_db(&[4.0, 4.5, 4.5, 2.5, 0.5, -2.0, -4.0, -5.0, -5.5, -5.5]);
+            let output: Vec<f32> = EqSource::new(source, shared).collect();
+            let skip = output.len() / 4;
+            let energy = output[skip..]
+                .iter()
+                .map(|sample| sample * sample)
+                .sum::<f32>()
+                / (output.len() - skip) as f32;
+            energy.sqrt()
+        };
+
+        let low = rms_at(90.0);
+        let high = rms_at(6_000.0);
+        assert!(low > 0.18, "low RMS: {low}");
+        assert!(high < 0.16, "high RMS: {high}");
     }
 
     #[test]

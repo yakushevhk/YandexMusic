@@ -679,8 +679,7 @@ impl EqPreset {
     ];
 
     // Частотная сетка повторяет official desktop equalizer: 60/170/310/600,
-    // 1k/3k/6k/12k/14k/16k. Движок ниже сводит десять канонических
-    // полос в три DSP-полосы, поэтому кривая сохраняет форму, но не bit-exact DSP.
+    // 1k/3k/6k/12k/14k/16k. DSP использует официальную цепочку lowshelf/peaking/highshelf.
     fn bands_db(self) -> [f32; 10] {
         match self {
             Self::Default | Self::Custom => [0.0; 10],
@@ -705,13 +704,6 @@ impl EqPreset {
             Self::Techno => [4.0, 2.5, -0.5, -2.5, -2.0, -0.5, 4.0, 4.5, 4.5, 4.0],
         }
     }
-}
-
-fn eq_broad_gains(bands: &[f32; 10]) -> [f32; 3] {
-    let average = |range: std::ops::Range<usize>| {
-        bands[range.clone()].iter().sum::<f32>() / range.len() as f32
-    };
-    [average(0..2), average(2..6), average(6..10)]
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -5123,10 +5115,10 @@ impl YandexFast {
 
     fn apply_equalizer(&self) {
         if self.eq_enabled {
-            self.player.eq(eq_broad_gains(&self.eq_bands_db));
+            self.player.eq(self.eq_bands_db);
             self.player.preamp(self.eq_preamp);
         } else {
-            self.player.eq([0.0, 0.0, 0.0]);
+            self.player.eq([0.0; 10]);
             self.player.preamp(1.0);
         }
     }
