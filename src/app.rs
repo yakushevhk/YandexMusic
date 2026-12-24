@@ -2399,6 +2399,82 @@ fn page_title(title: impl Into<SharedString>) -> Div {
         .child(title.into())
 }
 
+fn canonical_switch(id: impl Into<ElementId>, checked: bool) -> Stateful<Div> {
+    let pure_yellow = gpui_kit::Hsla {
+        h: 1.0 / 6.0,
+        s: 1.0,
+        l: 0.5,
+        a: 1.0,
+    };
+    div()
+        .id(id)
+        .w(px(32.))
+        .h(px(20.))
+        .rounded_full()
+        .bg(if checked {
+            pure_yellow
+        } else {
+            color_fg().opacity(if light_theme() { 0.07 } else { 0.08 })
+        })
+        .flex()
+        .items_center()
+        .px(px(2.))
+        .when(checked, |this| this.justify_end())
+        .cursor_pointer()
+        .child(div().size(px(16.)).rounded_full().bg(if checked {
+            SCRIM_BLACK
+        } else {
+            gpui_kit::Hsla {
+                h: 0.0,
+                s: 0.0,
+                l: 1.0,
+                a: if light_theme() { 0.64 } else { 0.5 },
+            }
+        }))
+}
+
+fn settings_toggle_row(
+    title: impl Into<SharedString>,
+    description: Option<SharedString>,
+    control: impl IntoElement,
+) -> Div {
+    div()
+        .h_flex()
+        .w_full()
+        .items_center()
+        .justify_between()
+        .py(px(4.))
+        .child(
+            div()
+                .v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(settings_item_title(title))
+                .when_some(description, |this, description| {
+                    this.child(settings_item_description(description))
+                }),
+        )
+        .child(control)
+}
+
+fn settings_item_title(title: impl Into<SharedString>) -> Div {
+    div()
+        .text_size(px(16.))
+        .line_height(px(24.))
+        .font_bold()
+        .text_color(color_fg())
+        .child(title.into())
+}
+
+fn settings_item_description(text: impl Into<SharedString>) -> Div {
+    div()
+        .text_size(px(12.))
+        .line_height(px(18.))
+        .font_medium()
+        .text_color(color_muted())
+        .child(text.into())
+}
+
 fn muted(text: impl Into<SharedString>) -> Div {
     div().text_sm().text_color(color_muted()).child(text.into())
 }
@@ -2518,6 +2594,54 @@ fn scroll_carousel_half_width(
         .detach();
 }
 
+fn canonical_outline_stroke(disabled: bool, hovered: bool) -> gpui_kit::Hsla {
+    if light_theme() {
+        gpui_kit::Hsla {
+            h: 0.0,
+            s: 0.0,
+            l: if disabled || !hovered { 0.0 } else { 0.451 },
+            a: if disabled {
+                0.12
+            } else if hovered {
+                1.0
+            } else {
+                0.3
+            },
+        }
+    } else {
+        gpui_kit::Hsla {
+            h: 0.0,
+            s: 0.0,
+            l: if disabled {
+                0.2
+            } else if hovered {
+                0.502
+            } else {
+                0.302
+            },
+            a: 1.0,
+        }
+    }
+}
+
+fn canonical_outline_icon(disabled: bool) -> gpui_kit::Hsla {
+    if light_theme() {
+        gpui_kit::Hsla {
+            h: 0.0,
+            s: 0.0,
+            l: 0.0,
+            a: if disabled { 0.24 } else { 0.9 },
+        }
+    } else {
+        gpui_kit::Hsla {
+            h: 0.0,
+            s: 0.0,
+            l: if disabled { 0.302 } else { 0.9 },
+            a: 1.0,
+        }
+    }
+}
+
 fn carousel_arrow_button(
     scroll: ScrollHandle,
     key: String,
@@ -2545,18 +2669,18 @@ fn carousel_arrow_button(
         .size(px(36.))
         .rounded_full()
         .border_2()
-        .border_color(color_fg().opacity(if disabled { 0.14 } else { 0.3 }))
+        .border_color(canonical_outline_stroke(disabled, false))
         .flex()
         .items_center()
         .justify_center()
         .flex_shrink_0()
         .cursor_pointer()
-        .text_color(color_fg().opacity(if disabled { 0.28 } else { 1.0 }))
+        .text_color(canonical_outline_icon(disabled))
         .hover(|this| {
             if disabled {
                 this
             } else {
-                this.border_color(color_fg().opacity(0.45))
+                this.border_color(canonical_outline_stroke(disabled, true))
             }
         })
         .on_click(move |_, window, cx| {
@@ -14896,7 +15020,7 @@ impl YandexFast {
         let outline_hover = gpui_kit::Hsla {
             h: 0.0,
             s: 0.0,
-            l: if light_theme() { 0.502 } else { 0.451 },
+            l: if light_theme() { 0.451 } else { 0.502 },
             a: 1.0,
         };
         let outline_selected = gpui_kit::Hsla {
@@ -19845,6 +19969,39 @@ impl YandexFast {
     }
 
     fn render_settings(&mut self, cx: &mut Context<Self>) -> Div {
+        let body = self.render_settings_body(cx);
+        div()
+            .v_flex()
+            .size_full()
+            .child(
+                div()
+                    .h(px(80.))
+                    .w_full()
+                    .when(self.viewport_width < 768.0, |this| this.px_4())
+                    .when(self.viewport_width >= 768.0, |this| this.px_6())
+                    .flex()
+                    .items_center()
+                    .child(page_title(self.tr("Настройки", "Settings"))),
+            )
+            .child(
+                div().flex_1().min_h_0().child(
+                    div()
+                        .id("settings-scroll")
+                        .size_full()
+                        .overflow_y_scroll()
+                        .child(
+                            div()
+                                .w_full()
+                                .when(self.viewport_width < 768.0, |this| this.px_4())
+                                .when(self.viewport_width >= 768.0, |this| this.px_6())
+                                .pt_4()
+                                .child(body),
+                        ),
+                ),
+            )
+    }
+
+    fn render_settings_body(&mut self, cx: &mut Context<Self>) -> Div {
         let effective_animation = match self.effective_animation_quality() {
             AnimationQuality::Full => "полные",
             AnimationQuality::Balanced => "сбалансированные",
@@ -19860,17 +20017,16 @@ impl YandexFast {
                 self.cover_cache_mb, self.wave_cache_mb
             )
         };
-        let dense_height = self.viewport_height < 620.0;
         div()
             .v_flex()
             .w_full()
-            .when(dense_height, |this| this.gap_3().p_4())
-            .when(!dense_height, |this| this.gap_5().p_8())
-            .child(page_title(self.tr("Настройки", "Settings")))
+            .max_w(px(482.))
+            .pb_8()
+            .gap_8()
             .child(
                 div().v_flex().gap_3()
-                    .child(div().font_semibold().child(self.tr("Язык интерфейса", "Interface language")))
-                    .child(muted(self.tr("Навигация, команды, onboarding, основные настройки, контекстные меню, tray и подсказки переведены; часть detail-страниц, серверные данные и технические сообщения остаются на русском.", "Navigation, commands, onboarding, core settings, context menus, tray and hints are translated; some detail pages, server data and technical messages remain in Russian.")))
+                    .child(settings_item_title(self.tr("Язык интерфейса", "Interface language")))
+                    .child(settings_item_description(self.tr("Навигация, команды, onboarding, основные настройки, контекстные меню, tray и подсказки переведены; часть detail-страниц, серверные данные и технические сообщения остаются на русском.", "Navigation, commands, onboarding, core settings, context menus, tray and hints are translated; some detail pages, server data and technical messages remain in Russian.")))
                     .child(
                         div().h_flex().gap_2().children(
                             [
@@ -19896,8 +20052,8 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .gap_3()
-                    .child(div().font_semibold().child(self.tr("Порядок боковой панели", "Sidebar order")))
-                    .child(muted(self.tr("Стрелки меняют порядок основных разделов; настройка сохраняется локально.", "Arrows reorder the main sections; this setting is stored locally.")))
+                    .child(settings_item_title(self.tr("Порядок боковой панели", "Sidebar order")))
+                    .child(settings_item_description(self.tr("Стрелки меняют порядок основных разделов; настройка сохраняется локально.", "Arrows reorder the main sections; this setting is stored locally.")))
                     .child(
                         div()
                             .v_flex()
@@ -19955,61 +20111,81 @@ impl YandexFast {
             )
             .child(
                 div().v_flex().gap_3()
-                    .child(div().font_semibold().child(self.tr("Интерфейс", "Interface")))
-                    .child(muted(self.tr("Компактные режимы убирают лишние обложки и вторую строку, чтобы в окне помещалось больше музыки.", "Compact modes remove extra covers and secondary lines so more music fits on screen.")))
+                    .child(settings_item_title(self.tr("Интерфейс", "Interface")))
+                    .child(settings_item_description(self.tr("Компактные режимы убирают лишние обложки и вторую строку, чтобы в окне помещалось больше музыки.", "Compact modes remove extra covers and secondary lines so more music fits on screen.")))
                     .child(
-                        div().h_flex().gap_2().flex_wrap()
-                            .child({
-                                let button = Button::new("light-theme-toggle").label(self.tr("Светлая тема", "Light theme")).on_click(cx.listener(|this, _, window, cx| {
-                                    this.light_theme = !this.light_theme;
-                                    LIGHT_THEME.store(this.light_theme, Ordering::Relaxed);
-                                    Self::apply_component_theme(window, cx, this.light_theme);
-                                    this.persist_settings();
-                                    cx.notify();
-                                }));
-                                button.ghost().selected(self.light_theme)
-                            })
-                            .child({
-                                let button = Button::new("compact-sidebar-toggle").label(self.tr("Компактная панель", "Compact sidebar")).on_click(cx.listener(|this, _, _, cx| {
-                                    this.compact_sidebar = !this.compact_sidebar;
-                                    this.persist_settings();
-                                    cx.notify();
-                                }));
-                                button.ghost().selected(self.compact_sidebar)
-                            })
-                            .child({
-                                let button = Button::new("compact-tracklist-toggle").label(self.tr("Компактные треки", "Compact tracks")).on_click(cx.listener(|this, _, _, cx| {
-                                    this.compact_tracklist = !this.compact_tracklist;
-                                    this.persist_settings();
-                                    cx.notify();
-                                }));
-                                button.ghost().selected(self.compact_tracklist)
-                            })
-                            .child({
-                                let button = Button::new("shortcut-hints-toggle").label(self.tr("Подсказки клавиш", "Shortcut hints")).on_click(cx.listener(|this, _, _, cx| {
-                                    this.shortcut_hints = !this.shortcut_hints;
-                                    this.persist_settings();
-                                    cx.notify();
-                                }));
-                                button.ghost().selected(self.shortcut_hints)
-                            })
-                            .child({
-                                let button = Button::new("player-waveform-toggle").label(self.tr("Волна в плеере", "Player waveform")).on_click(cx.listener(|this, _, _, cx| {
+                        div()
+                            .v_flex()
+                            .gap_4()
+                            .child(settings_toggle_row(
+                                self.tr("Светлая тема", "Light theme"),
+                                None,
+                                canonical_switch("light-theme-toggle", self.light_theme).on_click(cx.listener(
+                                    |this, _, window, cx| {
+                                        this.light_theme = !this.light_theme;
+                                        LIGHT_THEME.store(this.light_theme, Ordering::Relaxed);
+                                        Self::apply_component_theme(window, cx, this.light_theme);
+                                        this.persist_settings();
+                                        cx.notify();
+                                    },
+                                )),
+                            ))
+                            .child(settings_toggle_row(
+                                self.tr("Компактная панель", "Compact sidebar"),
+                                None,
+                                canonical_switch("compact-sidebar-toggle", self.compact_sidebar).on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.compact_sidebar = !this.compact_sidebar;
+                                        this.persist_settings();
+                                        cx.notify();
+                                    },
+                                )),
+                            ))
+                            .child(settings_toggle_row(
+                                self.tr("Компактные треки", "Compact tracks"),
+                                None,
+                                canonical_switch("compact-tracklist-toggle", self.compact_tracklist).on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.compact_tracklist = !this.compact_tracklist;
+                                        this.persist_settings();
+                                        cx.notify();
+                                    },
+                                )),
+                            ))
+                            .child(settings_toggle_row(
+                                self.tr("Подсказки клавиш", "Shortcut hints"),
+                                None,
+                                canonical_switch("shortcut-hints-toggle", self.shortcut_hints).on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.shortcut_hints = !this.shortcut_hints;
+                                        this.persist_settings();
+                                        cx.notify();
+                                    },
+                                )),
+                            ))
+                            .child(settings_toggle_row(
+                                self.tr("Волна в плеере", "Player waveform"),
+                                None,
+                                canonical_switch(
+                                    "player-waveform-toggle",
+                                    self.player_bar_visual == PlayerBarVisual::Waveform,
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| {
                                     this.player_bar_visual = match this.player_bar_visual {
                                         PlayerBarVisual::Waveform => PlayerBarVisual::Off,
                                         PlayerBarVisual::Off => PlayerBarVisual::Waveform,
                                     };
                                     this.persist_settings();
                                     cx.notify();
-                                }));
-                                button.ghost().selected(self.player_bar_visual == PlayerBarVisual::Waveform)
-                            }),
+                                })),
+                            )),
+
                     )
             )
             .child(
                 div().v_flex().gap_3()
-                    .child(div().font_semibold().child(self.tr("Настройки звука", "Sound settings")))
-                    .child(muted(self.tr("Оптимальное использует сбалансированный поток; Превосходное — FLAC/FLAC-MP4, когда Яндекс его отдаёт.", "Balanced uses the balanced stream; Superb uses FLAC/FLAC-MP4 when Yandex provides it.")))
+                    .child(settings_item_title(self.tr("Настройки звука", "Sound settings")))
+                    .child(settings_item_description(self.tr("Оптимальное использует сбалансированный поток; Превосходное — FLAC/FLAC-MP4, когда Яндекс его отдаёт.", "Balanced uses the balanced stream; Superb uses FLAC/FLAC-MP4 when Yandex provides it.")))
                     .child(
                         div().h_flex().gap_2()
                             .child({
@@ -20028,8 +20204,8 @@ impl YandexFast {
             )
             .child(
                 div().v_flex().gap_3()
-                    .child(div().font_semibold().child(self.tr("Анимации", "Animations")))
-                    .child(muted(format!("{} {effective_animation}.", self.tr("Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Минимум — приглушённое движение до 6 fps для работы, Полные — до 60 fps, Эконом — без движения. На паузе Волна всегда статична. Сейчас:", "Auto uses a smooth scene on GPU and a static background with software rendering. Balanced — up to 30 fps, Minimal — subdued motion up to 6 fps for work, Full — up to 60 fps, Eco — no motion. Wave is always static while paused. Current:"))))
+                    .child(settings_item_title(self.tr("Анимации", "Animations")))
+                    .child(settings_item_description(format!("{} {effective_animation}.", self.tr("Авто использует плавную сцену на GPU и статичный фон при программном рендеринге. Баланс — до 30 fps, Минимум — приглушённое движение до 6 fps для работы, Полные — до 60 fps, Эконом — без движения. На паузе Волна всегда статична. Сейчас:", "Auto uses a smooth scene on GPU and a static background with software rendering. Balanced — up to 30 fps, Minimal — subdued motion up to 6 fps for work, Full — up to 60 fps, Eco — no motion. Wave is always static while paused. Current:"))))
                     .child(
                         div().h_flex().gap_2().flex_wrap().children(
                             [
@@ -20048,7 +20224,7 @@ impl YandexFast {
                             }),
                         )
                     )
-                    .child(muted(self.tr("Режимы визуала меняют и vapor-ауру, и фон: Vapor — базовый мягкий пар, Neon — шире и спокойнее, Cinema — компактнее и контрастнее, Mist — широкий медленный туман, Halo — собранное яркое кольцо. Реакция зависит от баса, середины, верхов и onset-пульса.", "Visual modes change both the vapor aura and background: Vapor — baseline soft vapor, Neon — wider and calmer, Cinema — more compact and contrasty, Mist — wide slow fog, Halo — a concentrated bright ring. Reaction depends on bass, mids, highs and the onset pulse.")))
+                    .child(settings_item_description(self.tr("Режимы визуала меняют и vapor-ауру, и фон: Vapor — базовый мягкий пар, Neon — шире и спокойнее, Cinema — компактнее и контрастнее, Mist — широкий медленный туман, Halo — собранное яркое кольцо. Реакция зависит от баса, середины, верхов и onset-пульса.", "Visual modes change both the vapor aura and background: Vapor — baseline soft vapor, Neon — wider and calmer, Cinema — more compact and contrasty, Mist — wide slow fog, Halo — a concentrated bright ring. Reaction depends on bass, mids, highs and the onset pulse.")))
                     .child(
                         div().h_flex().gap_2().flex_wrap().children(
                             [
@@ -20072,8 +20248,8 @@ impl YandexFast {
             )
             .child(
                 div().v_flex().gap_3()
-                    .child(div().font_semibold().child(self.tr("Воспроизведение", "Playback")))
-                    .child(muted(format!("{}: {:.2}x · {}", self.tr("Скорость", "Speed"), self.playback_speed, self.sleep_timer_label())))
+                    .child(settings_item_title(self.tr("Воспроизведение", "Playback")))
+                    .child(settings_item_description(format!("{}: {:.2}x · {}", self.tr("Скорость", "Speed"), self.playback_speed, self.sleep_timer_label())))
                     .child(
                         div().h_flex().gap_2().flex_wrap().children(
                             [(0.75, "speed-075", "0.75x"), (1.0, "speed-100", "1x"), (1.25, "speed-125", "1.25x"), (1.5, "speed-150", "1.5x"), (2.0, "speed-200", "2x")]
@@ -20106,20 +20282,16 @@ impl YandexFast {
                             )
                     )
                     .child(
-                        div()
-                            .h_flex()
-                            .gap_2()
-                            .items_center()
-                            .child({
-                                let button = Button::new("crossfade-toggle")
-                                    .label(self.tr("Плавный переход", "Crossfade"))
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        let enabled = !this.crossfade_enabled;
-                                        this.set_crossfade_enabled(enabled, cx)
-                                    }));
-                                button.ghost().selected(self.crossfade_enabled)
-                            })
-                            .child(muted(self.tr("короткое overlap-смешивание при смене треков", "short overlap when tracks change"))),
+                        settings_toggle_row(
+                            self.tr("Плавный переход", "Crossfade"),
+                            Some(self.tr("короткое overlap-смешивание при смене треков", "short overlap when tracks change").into()),
+                            canonical_switch("crossfade-toggle", self.crossfade_enabled).on_click(cx.listener(
+                                |this, _, _, cx| {
+                                    let enabled = !this.crossfade_enabled;
+                                    this.set_crossfade_enabled(enabled, cx)
+                                },
+                            )),
+                        ),
                     )
                     .child(
                         div()
@@ -20177,39 +20349,29 @@ impl YandexFast {
                             )
                     )
                     .child(
-                        div()
-                            .h_flex()
-                            .gap_2()
-                            .items_center()
-                            .child({
-                                let button = Button::new("track-notifications-toggle")
-                                    .label(self.tr("Уведомления смены трека", "Track change notifications"))
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.track_notifications = !this.track_notifications;
-                                        this.persist_settings();
-                                        cx.notify();
-                                    }));
-                                button.ghost().selected(self.track_notifications)
-                            })
-                            .child(muted(self.tr("native notification при переходе на новый трек", "native notification when a new track starts"))),
+                        settings_toggle_row(
+                            self.tr("Уведомления смены трека", "Track change notifications"),
+                            Some(self.tr("native notification при переходе на новый трек", "native notification when a new track starts").into()),
+                            canonical_switch("track-notifications-toggle", self.track_notifications).on_click(cx.listener(
+                                |this, _, _, cx| {
+                                    this.track_notifications = !this.track_notifications;
+                                    this.persist_settings();
+                                    cx.notify();
+                                },
+                            )),
+                        ),
                     )
                     .child(
-                        div()
-                            .h_flex()
-                            .gap_2()
-                            .items_center()
-                            .child({
-                                let button = Button::new("word-sync-toggle")
-                                    .label(self.tr("Точная подсветка слов", "Precise word lyrics"))
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.toggle_word_synced_lyrics(cx)
-                                    }));
-                                button.ghost().selected(self.word_synced_lyrics)
-                            })
-                            .child(muted(self.tr(
+                        settings_toggle_row(
+                            self.tr("Точная подсветка слов", "Precise word lyrics"),
+                            Some(self.tr(
                                 "opt-in LRCLIB: отправляет название, исполнителя, альбом и длительность трека",
                                 "opt-in LRCLIB: sends track title, artist, album and duration",
-                            ))),
+                            ).into()),
+                            canonical_switch("word-sync-toggle", self.word_synced_lyrics).on_click(cx.listener(
+                                |this, _, _, cx| this.toggle_word_synced_lyrics(cx),
+                            )),
+                        ),
                     )
                     .child(
                         div()
@@ -20243,7 +20405,7 @@ impl YandexFast {
                                         button.ghost().selected(selected)
                                     })),
                             )
-                            .child(muted(self.tr("При выборе текущий трек перезапускается с той же позиции. Если устройство пропадает во время воспроизведения, плеер сначала сам пробует fallback на другое доступное устройство.", "When selected, the current track restarts from the same position. If the device disappears during playback, the player first tries to fall back to another available device."))),
+                            .child(settings_item_description(self.tr("При выборе текущий трек перезапускается с той же позиции. Если устройство пропадает во время воспроизведения, плеер сначала сам пробует fallback на другое доступное устройство.", "When selected, the current track restarts from the same position. If the device disappears during playback, the player first tries to fall back to another available device."))),
                     )
                     .child(
                         div().h_flex().gap_2().flex_wrap()
@@ -20261,12 +20423,12 @@ impl YandexFast {
                                 button.ghost().selected(self.sleep_timer == Some(SleepTimer::EndOfTrack))
                             })
                     )
-                    .child(muted(self.tr("За последние 15 секунд громкость плавно уходит в ноль; режим «После трека» специально отключает crossfade-переход на следующий трек.", "During the final 15 seconds the volume fades smoothly to zero; “After track” mode intentionally disables the crossfade transition to the next track.")))
+                    .child(settings_item_description(self.tr("За последние 15 секунд громкость плавно уходит в ноль; режим «После трека» специально отключает crossfade-переход на следующий трек.", "During the final 15 seconds the volume fades smoothly to zero; “After track” mode intentionally disables the crossfade transition to the next track.")))
             )
             .child(
                 div().v_flex().gap_3()
-                    .child(div().font_semibold().child(self.tr("Хранение и приватность", "Storage and privacy")))
-                    .child(muted(cache_sizes_label))
+                    .child(settings_item_title(self.tr("Хранение и приватность", "Storage and privacy")))
+                    .child(settings_item_description(cache_sizes_label))
                     .child(
                         div().h_flex().gap_2().flex_wrap()
                             .child(Button::new("open-cache-folder").ghost().label(self.tr("Открыть папку кеша", "Open cache folder")).on_click(cx.listener(|_, _, _, _| {
@@ -20275,37 +20437,45 @@ impl YandexFast {
                             .child(Button::new("clear-visual-cache").ghost().label(self.tr("Очистить обложки", "Clear covers")).on_click(cx.listener(|this, _, _, cx| this.clear_visual_cache(cx))))
                             .child(Button::new("clear-local-activity").danger().label(self.tr("Очистить историю", "Clear history")).on_click(cx.listener(|this, _, _, cx| this.clear_local_activity(cx)))),
                     )
-                    .child(muted(self.tr("Очистка не трогает токен, настройки, закладки и прогресс глав; аудиофайлы не удаляются, потому что клиент их не сохраняет.", "Clearing does not touch the token, settings, bookmarks or chapter progress; no audio files are removed because the client never saves them.")))
+                    .child(settings_item_description(self.tr("Очистка не трогает токен, настройки, закладки и прогресс глав; аудиофайлы не удаляются, потому что клиент их не сохраняет.", "Clearing does not touch the token, settings, bookmarks or chapter progress; no audio files are removed because the client never saves them.")))
             )
             .child(
                 div().v_flex().gap_3()
-                    .child(div().font_semibold().child(self.tr("Обновления", "Updates")))
-                    .child(muted(self.update_status_text()))
+                    .child(settings_item_title(self.tr("Обновления", "Updates")))
+                    .child(settings_item_description(self.update_status_text()))
                     .child(
-                        div().h_flex().gap_2()
-                            .child(Button::new("check-updates").ghost().label(self.tr("Проверить", "Check")).on_click(cx.listener(|this, _, _, cx| this.start_update_check(cx))))
-                            .child({
-                                let button = Button::new("auto-update-toggle").label(self.tr("Автообновление", "Auto-update")).on_click(cx.listener(|this, _, _, cx| {
-                                    this.auto_update = !this.auto_update;
-                                    this.persist_settings();
-                                    if this.auto_update {
-                                        this.start_update_check(cx);
-                                    } else {
-                                        cx.notify();
-                                    }
-                                }));
-                                button.ghost().selected(self.auto_update)
-                            })
-                            .when(matches!(&self.update_status, UpdateEvent::Installed { .. }), |this| {
-                                this.child(Button::new("restart-after-update").primary().label(self.tr("Перезапустить", "Restart")).on_click(cx.listener(|this, _, _, cx| this.restart_after_update(cx))))
-                            })
+                        div()
+                            .v_flex()
+                            .gap_4()
+                            .child(settings_toggle_row(
+                                self.tr("Автообновление", "Auto-update"),
+                                None,
+                                canonical_switch("auto-update-toggle", self.auto_update).on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.auto_update = !this.auto_update;
+                                        this.persist_settings();
+                                        if this.auto_update {
+                                            this.start_update_check(cx);
+                                        } else {
+                                            cx.notify();
+                                        }
+                                    },
+                                )),
+                            ))
+                            .child(
+                                div().h_flex().gap_2()
+                                    .child(Button::new("check-updates").ghost().label(self.tr("Проверить", "Check")).on_click(cx.listener(|this, _, _, cx| this.start_update_check(cx))))
+                                    .when(matches!(&self.update_status, UpdateEvent::Installed { .. }), |this| {
+                                        this.child(Button::new("restart-after-update").primary().label(self.tr("Перезапустить", "Restart")).on_click(cx.listener(|this, _, _, cx| this.restart_after_update(cx))))
+                                    }),
+                            )
                     )
-                    .child(muted(self.tr("При включённом автообновлении приложение само проверяет GitHub Releases, скачивает сборку для текущей платформы, проверяет SHA-256 и устанавливает обновление.", "When auto-update is enabled, the app checks GitHub Releases itself, downloads the build for the current platform, verifies SHA-256, and installs the update.")))
+                    .child(settings_item_description(self.tr("При включённом автообновлении приложение само проверяет GitHub Releases, скачивает сборку для текущей платформы, проверяет SHA-256 и устанавливает обновление.", "When auto-update is enabled, the app checks GitHub Releases itself, downloads the build for the current platform, verifies SHA-256, and installs the update.")))
             )
             .child(
                 div().v_flex().gap_3()
-                    .child(div().font_semibold().child(self.tr("Что нового и диагностика", "What’s new and diagnostics")))
-                    .child(muted(format!("Установленная линия релизов: {} · кеш хранится в {}", latest_changelog().0, cache_dir().display())))
+                    .child(settings_item_title(self.tr("Что нового и диагностика", "What’s new and diagnostics")))
+                    .child(settings_item_description(format!("Установленная линия релизов: {} · кеш хранится в {}", latest_changelog().0, cache_dir().display())))
                     .child(
                         div()
                             .v_flex()
@@ -20323,7 +20493,7 @@ impl YandexFast {
                                         .unwrap_or_else(|| "—".into())
                                 ))
                             )
-                            .child(muted(format!(
+                            .child(settings_item_description(format!(
                                 "Renderer: {} · анимации {:?}/{:?} · окно {:.0}×{:.0}",
                                 if software_rendering() { "software/llvmpipe" } else { "GPU" },
                                 self.animation_quality,
@@ -20331,13 +20501,13 @@ impl YandexFast {
                                 self.viewport_width,
                                 self.viewport_height,
                             )))
-                            .child(muted(format!(
+                            .child(settings_item_description(format!(
                                 "Сеть: {} запросов · {} ошибок · {:.1} МиБ ответов",
                                 crate::api::network_stats().requests,
                                 crate::api::network_stats().errors,
                                 crate::api::network_stats().response_bytes as f64 / 1024.0 / 1024.0,
                             )))
-                            .child(muted(format!(
+                            .child(settings_item_description(format!(
                                 "Аудио: {} · {} · буфер {:.0}% · prefetch {}/{}",
                                 self.output_device.as_deref().unwrap_or("системное"),
                                 if self.stream_quality_label.is_empty() { "поток ещё не выбран".to_string() } else { self.stream_quality_label.clone() },
@@ -20365,11 +20535,11 @@ impl YandexFast {
                                 button.ghost().selected(self.debug_overlay)
                             })
                     )
-                    .child(muted(self.tr("Отчёт содержит только версию, ОС, аудио-backend, размер кеша и состояние обновлений — токен и личные данные в него не попадают.", "The report contains only the version, OS, audio backend, cache size and update state — no token or personal data is included.")))
+                    .child(settings_item_description(self.tr("Отчёт содержит только версию, ОС, аудио-backend, размер кеша и состояние обновлений — токен и личные данные в него не попадают.", "The report contains only the version, OS, audio backend, cache size and update state — no token or personal data is included.")))
             )
             .child(
                 div().v_flex().gap_3()
-                    .child(div().font_semibold().child(self.tr("Авторизация", "Authorization")))
+                    .child(settings_item_title(self.tr("Авторизация", "Authorization")))
                     .when_some(self.account.clone(), |this, account| {
                         let registered = if account.registered_at.is_empty() {
                             String::new()
@@ -20384,7 +20554,7 @@ impl YandexFast {
                         } else {
                             format!(" · {}", account.subscription_vendor)
                         };
-                        this.child(muted(format!(
+                        this.child(settings_item_description(format!(
                             "{} · {}{}{}",
                             account.display_name,
                             localized_account_subscription_summary(&account, self.interface_language),
@@ -20392,14 +20562,14 @@ impl YandexFast {
                             vendor,
                         )))
                         .when(!account.permissions.is_empty(), |this| {
-                            this.child(muted(format!(
+                            this.child(settings_item_description(format!(
                                 "{}: {}",
                                 self.tr("Возможности аккаунта", "Account capabilities"),
                                 account.permissions.join(", ")
                             )))
                         })
                     })
-                    .child(muted(self.tr("Токен хранится локально в ~/.config/yandexfast/token с правами 600.", "The token is stored locally in ~/.config/yandexfast/token with mode 600.")))
+                    .child(settings_item_description(self.tr("Токен хранится локально в ~/.config/yandexfast/token с правами 600.", "The token is stored locally in ~/.config/yandexfast/token with mode 600.")))
                     .child(
                         div().h_flex().gap_2()
                             .child(Button::new("logout").danger().label(self.tr("Выйти", "Log out")).on_click(cx.listener(|this, _, _, cx| this.logout(cx))))
@@ -20409,19 +20579,19 @@ impl YandexFast {
             .child({
                 let nav_modifier = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
                 div().v_flex().gap_2().p_5().rounded_xl().bg(color_panel())
-                    .child(div().font_semibold().child(self.tr("Горячие клавиши", "Keyboard shortcuts")))
-                    .child(muted(self.tr("Space/Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±15 секунд", "Space/Ctrl+Space — pause/play · Ctrl+←/→ — track · Ctrl+Shift+←/→ — ±15 seconds")))
-                    .child(muted(self.tr("Ctrl+↑/↓ — громкость · Ctrl+M — без звука · Ctrl+Shift+S/R — перемешать/повтор", "Ctrl+↑/↓ — volume · Ctrl+M — mute · Ctrl+Shift+S/R — shuffle/repeat")))
-                    .child(muted(self.tr("{nav_modifier}+1…6 — разделы · {nav_modifier}+F — поиск · {nav_modifier}+K — команды · {nav_modifier}+L — лайк · {nav_modifier}+T — радио", "{nav_modifier}+1…6 — sections · {nav_modifier}+F — search · {nav_modifier}+K — commands · {nav_modifier}+L — like · {nav_modifier}+T — radio").replace("{nav_modifier}", nav_modifier)))
-                    .child(muted(self.tr("Ctrl+Q — очередь · Ctrl+B — закладка · Ctrl+Tab — фильтр поиска · Ctrl+[ / ] — скорость · Enter/Ctrl+Enter/Shift+Enter — трек из списка", "Ctrl+Q — queue · Ctrl+B — bookmark · Ctrl+Tab — search filter · Ctrl+[ / ] — speed · Enter/Ctrl+Enter/Shift+Enter — track from list")))
+                    .child(settings_item_title(self.tr("Горячие клавиши", "Keyboard shortcuts")))
+                    .child(settings_item_description(self.tr("Space/Ctrl+Space — пауза/плей · Ctrl+←/→ — трек · Ctrl+Shift+←/→ — ±15 секунд", "Space/Ctrl+Space — pause/play · Ctrl+←/→ — track · Ctrl+Shift+←/→ — ±15 seconds")))
+                    .child(settings_item_description(self.tr("Ctrl+↑/↓ — громкость · Ctrl+M — без звука · Ctrl+Shift+S/R — перемешать/повтор", "Ctrl+↑/↓ — volume · Ctrl+M — mute · Ctrl+Shift+S/R — shuffle/repeat")))
+                    .child(settings_item_description(self.tr("{nav_modifier}+1…6 — разделы · {nav_modifier}+F — поиск · {nav_modifier}+K — команды · {nav_modifier}+L — лайк · {nav_modifier}+T — радио", "{nav_modifier}+1…6 — sections · {nav_modifier}+F — search · {nav_modifier}+K — commands · {nav_modifier}+L — like · {nav_modifier}+T — radio").replace("{nav_modifier}", nav_modifier)))
+                    .child(settings_item_description(self.tr("Ctrl+Q — очередь · Ctrl+B — закладка · Ctrl+Tab — фильтр поиска · Ctrl+[ / ] — скорость · Enter/Ctrl+Enter/Shift+Enter — трек из списка", "Ctrl+Q — queue · Ctrl+B — bookmark · Ctrl+Tab — search filter · Ctrl+[ / ] — speed · Enter/Ctrl+Enter/Shift+Enter — track from list")))
             })
             .child(
                 div().v_flex().gap_2().p_5().rounded_xl().bg(color_panel())
-                    .child(div().font_semibold().child(self.tr("О приложении", "About")))
-                    .child(muted(format!("YandexFast {} · {}", env!("CARGO_PKG_VERSION"), self.tr("Неофициальный клиент · Rust + GPUI Kit · без Chromium", "Unofficial client · Rust + GPUI Kit · without Chromium"))))
-                    .child(muted(self.tr("Публичная open-source сборка для энтузиастов. Не является продуктом Яндекса, не аффилирована с ним и не одобрена им.", "A public open-source build for enthusiasts. It is not a Yandex product, is not affiliated with Yandex and is not endorsed by it.")))
-                    .child(muted(self.tr("Сервис, товарные знаки и контент принадлежат их правообладателям. Приложение распространяется as-is по MIT.", "The service, trademarks and content belong to their respective owners. The app is distributed as-is under MIT.")))
-                    .child(muted(self.tr("Вопросы и ошибки: владелец проекта через GitHub Issues.", "Questions and bugs: contact the project owner through GitHub Issues.")))
+                    .child(settings_item_title(self.tr("О приложении", "About")))
+                    .child(settings_item_description(format!("YandexFast {} · {}", env!("CARGO_PKG_VERSION"), self.tr("Неофициальный клиент · Rust + GPUI Kit · без Chromium", "Unofficial client · Rust + GPUI Kit · without Chromium"))))
+                    .child(settings_item_description(self.tr("Публичная open-source сборка для энтузиастов. Не является продуктом Яндекса, не аффилирована с ним и не одобрена им.", "A public open-source build for enthusiasts. It is not a Yandex product, is not affiliated with Yandex and is not endorsed by it.")))
+                    .child(settings_item_description(self.tr("Сервис, товарные знаки и контент принадлежат их правообладателям. Приложение распространяется as-is по MIT.", "The service, trademarks and content belong to their respective owners. The app is distributed as-is under MIT.")))
+                    .child(settings_item_description(self.tr("Вопросы и ошибки: владелец проекта через GitHub Issues.", "Questions and bugs: contact the project owner through GitHub Issues.")))
                     .child(
                         Button::new("open-github-issues")
                             .ghost()
@@ -20430,7 +20600,7 @@ impl YandexFast {
                                 let _ = open::that("https://github.com/yakushevhk/YandexMusic/issues");
                             })),
                     )
-                    .child(muted(self.status.clone()))
+                    .child(settings_item_description(self.status.clone()))
             )
     }
 
@@ -21746,7 +21916,10 @@ impl Render for YandexFast {
                                                     .size_full()
                                                     .when(
                                                         !virtual_library_tracks
-                                                            && self.page != Page::Search,
+                                                            && !matches!(
+                                                                self.page,
+                                                                Page::Search | Page::Settings
+                                                            ),
                                                         |this| this.overflow_y_scroll(),
                                                     )
                                                     .child(
