@@ -52,6 +52,12 @@ const ON_YELLOW: gpui_kit::Hsla = gpui_kit::Hsla {
     l: 0.0,
     a: 1.0,
 };
+const DISABLED_TEXT: gpui_kit::Hsla = gpui_kit::Hsla {
+    h: 0.0,
+    s: 0.0,
+    l: 0.302,
+    a: 1.0,
+};
 const SCRIM_BLACK: gpui_kit::Hsla = gpui_kit::Hsla {
     h: 0.0,
     s: 0.0,
@@ -2775,6 +2781,7 @@ fn canonical_player_icon_button(
     icon_size: f32,
     hitbox: f32,
     active: bool,
+    disabled: bool,
     accessibility_label: impl Into<SharedString>,
 ) -> gpui_kit::base::Button {
     gpui_kit::base::Button::new(id)
@@ -2783,13 +2790,25 @@ fn canonical_player_icon_button(
         .flex_shrink_0()
         .rounded_full()
         .cursor_pointer()
-        .text_color(if active { color_fg() } else { color_muted() })
+        .text_color(if disabled {
+            DISABLED_TEXT
+        } else if active {
+            color_fg()
+        } else {
+            color_muted()
+        })
         .hover(|style| style.text_color(color_fg()))
         .child(if let Some(data) = canonical_player_icon_data(icon) {
             svg()
                 .data(data)
                 .size(px(icon_size))
-                .text_color(if active { color_fg() } else { color_muted() })
+                .text_color(if disabled {
+                    DISABLED_TEXT
+                } else if active {
+                    color_fg()
+                } else {
+                    color_muted()
+                })
                 .into_any_element()
         } else if let CanonicalPlayerIcon::Lucide(icon) = icon {
             Icon::new(icon).with_size(px(icon_size)).into_any_element()
@@ -2804,6 +2823,23 @@ fn canonical_player_play_button(
     disabled: bool,
     accessibility_label: impl Into<SharedString>,
 ) -> gpui_kit::base::Button {
+    let disabled_background = gpui_kit::Hsla {
+        h: 0.0,
+        s: 0.0,
+        l: if light_theme() { 0.8 } else { 0.2 },
+        a: 1.0,
+    };
+    let disabled_foreground = gpui_kit::Hsla {
+        h: 0.0,
+        s: 0.0,
+        l: if light_theme() { 0.639 } else { 0.302 },
+        a: 1.0,
+    };
+    let foreground = if disabled {
+        disabled_foreground
+    } else {
+        ON_YELLOW
+    };
     gpui_kit::base::Button::new("play")
         .accessibility_label(accessibility_label)
         .disabled(disabled)
@@ -2811,12 +2847,16 @@ fn canonical_player_play_button(
         .flex_shrink_0()
         .rounded_full()
         .cursor_pointer()
-        .bg(color_yellow())
-        .text_color(ON_YELLOW)
+        .bg(if disabled {
+            disabled_background
+        } else {
+            color_yellow()
+        })
+        .text_color(foreground)
         .child(if loading {
             gpui_kit::component::spinner::Spinner::new()
                 .with_size(px(20.))
-                .color(ON_YELLOW)
+                .color(foreground)
                 .into_any_element()
         } else {
             svg()
@@ -2826,7 +2866,7 @@ fn canonical_player_play_button(
                     include_bytes!("../assets/player/play.svg").as_slice()
                 })
                 .size(px(20.))
-                .text_color(ON_YELLOW)
+                .text_color(foreground)
                 .into_any_element()
         })
 }
@@ -23430,6 +23470,7 @@ impl YandexFast {
                                                 20.,
                                                 32.,
                                                 false,
+                                                false,
                                                 self.tr("Действия с треком", "Track actions"),
                                             )
                                             .on_click(
@@ -23479,6 +23520,7 @@ impl YandexFast {
                                     24.,
                                     44.,
                                     disliked,
+                                    self.current_track.is_none(),
                                     if disliked {
                                         "Убрать дизлайк"
                                     } else {
@@ -23500,6 +23542,7 @@ impl YandexFast {
                                             24.,
                                             32.,
                                             self.shuffle,
+                                            self.current_track.is_none(),
                                             self.tr("Перемешать", "Shuffle"),
                                         )
                                         .disabled(self.current_track.is_none())
@@ -23522,6 +23565,7 @@ impl YandexFast {
                                                             20.,
                                                             44.,
                                                             self.current_track.is_some(),
+                                                            self.current_track.is_none(),
                                                             self.tr(
                                                                 "Предыдущий трек",
                                                                 "Previous track",
@@ -23569,6 +23613,7 @@ impl YandexFast {
                                                             20.,
                                                             44.,
                                                             self.current_track.is_some(),
+                                                            self.current_track.is_none(),
                                                             self.tr("Следующий трек", "Next track"),
                                                         )
                                                         .disabled(self.current_track.is_none())
@@ -23588,6 +23633,7 @@ impl YandexFast {
                                             24.,
                                             32.,
                                             self.repeat != RepeatMode::Off,
+                                            self.current_track.is_none(),
                                             self.tr("Повтор", "Repeat"),
                                         )
                                         .disabled(self.current_track.is_none())
@@ -23603,6 +23649,7 @@ impl YandexFast {
                                     24.,
                                     44.,
                                     liked,
+                                    self.current_track.is_none(),
                                     self.tr("Лайк текущего трека", "Like current track"),
                                 )
                                 .disabled(self.current_track.is_none())
@@ -23694,6 +23741,9 @@ impl YandexFast {
                                 self.current_track
                                     .as_ref()
                                     .is_some_and(|track| track.lyrics_available),
+                                self.current_track
+                                    .as_ref()
+                                    .is_none_or(|track| !track.lyrics_available),
                                 self.tr("Текст песни", "Lyrics"),
                             )
                             .disabled(
@@ -23713,6 +23763,7 @@ impl YandexFast {
                                         24.,
                                         32.,
                                         self.current_track.is_some(),
+                                        self.current_track.is_none(),
                                         self.tr("Очередь", "Queue"),
                                     )
                                     .disabled(self.current_track.is_none())
@@ -23733,6 +23784,7 @@ impl YandexFast {
                                 24.,
                                 32.,
                                 true,
+                                false,
                                 self.tr("Дополнительные кнопки плеера", "More player controls"),
                             )
                             .on_click(cx.listener(
@@ -23767,6 +23819,7 @@ impl YandexFast {
                                         24.,
                                         32.,
                                         self.muted_volume.is_none(),
+                                        false,
                                         if self.muted_volume.is_some() {
                                             self.tr("Включить звук", "Unmute")
                                         } else {
