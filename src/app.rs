@@ -1064,6 +1064,7 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Развернуть сейчас играет" => "Қазір ойнауда экранын ашу",
         "Дополнительные кнопки плеера" => "Плеердің қосымша батырмалары",
         "Действия с треком" => "Трек әрекеттері",
+        "Контекстное меню" => "Контекстік мәзір",
         "Готов" => "Дайын",
         "Проверяю токен…" => "Токен тексерілуде…",
         "Код устройства уже активен. Введите его или дождитесь истечения." => "Құрылғы коды әлдеқашан белсенді. Оны енгізіңіз немесе мерзімі біткенін күтіңіз.",
@@ -1479,6 +1480,7 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Развернуть сейчас играет" => "Hozir ijroda ekranini ochish",
         "Дополнительные кнопки плеера" => "Pleyerning qo‘shimcha tugmalari",
         "Действия с треком" => "Trek amallari",
+        "Контекстное меню" => "Kontekst menyusi",
         "Готов" => "Tayyor",
         "Проверяю токен…" => "Token tekshirilmoqda…",
         "Код устройства уже активен. Введите его или дождитесь истечения." => "Qurilma kodi allaqachon faol. Uni kiriting yoki muddati tugashini kuting.",
@@ -2300,6 +2302,44 @@ fn track_content_label(content_type: &str) -> Option<&'static str> {
         "audiobook" => Some("Книга"),
         "podcast" => Some("Подкаст"),
         _ => None,
+    }
+}
+
+fn hex_to_hsla(input: &str) -> Option<gpui_kit::Hsla> {
+    let hex = input.trim().trim_start_matches('#');
+    if hex.len() != 6 {
+        return None;
+    }
+    let value = u32::from_str_radix(hex, 16).ok()?;
+    Some(rgb_to_hsla(
+        ((value >> 16) & 0xff) as f32 / 255.0,
+        ((value >> 8) & 0xff) as f32 / 255.0,
+        (value & 0xff) as f32 / 255.0,
+        1.0,
+    ))
+}
+
+fn detail_average_background(tint: gpui_kit::Hsla) -> Div {
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .h(px(340.))
+        .bg(linear_gradient(
+            180.,
+            linear_color_stop(tint.opacity(if light_theme() { 0.15 } else { 0.7 }), 0.),
+            linear_color_stop(tint.opacity(0.0), 1.),
+        ))
+}
+
+fn canonical_detail_title_metrics(title: &str, compact: bool) -> (f32, f32) {
+    if compact {
+        (24.0, 26.0)
+    } else if title.chars().count() > 25 {
+        (26.0, 28.0)
+    } else {
+        (48.0, 48.0)
     }
 }
 
@@ -9715,6 +9755,7 @@ impl YandexFast {
                                     id: artist_id.clone(),
                                     name: artist_name.clone(),
                                     cover_uri: String::new(),
+                                    average_color: String::new(),
                                     genres: Vec::new(),
                                 },
                                 Some(window),
@@ -12360,6 +12401,8 @@ impl YandexFast {
         let disabled = tracks.is_empty();
         Button::new(id)
             .primary()
+            .h(px(40.))
+            .rounded_full()
             .icon(IconName::Play)
             .label(self.tr("Слушать", "Play"))
             .disabled(disabled)
@@ -16682,27 +16725,17 @@ impl YandexFast {
         let Some(detail) = self.detail.clone() else {
             return div().v_flex().p_6().child(self.tr("Нет данных", "No data"));
         };
-        let detail_content_width = self.content_width_estimate();
-        let detail_cover_size = if detail_content_width < 420.0 {
-            96.0
-        } else if detail_content_width < 700.0 {
-            144.0
-        } else {
-            224.0
-        } - if self.viewport_height < 620.0 {
-            20.0
-        } else {
-            0.0
-        };
-        let detail_title_size = if detail_content_width < 420.0 {
-            28.0
-        } else if detail_content_width < 700.0 {
-            34.0
-        } else {
-            42.0
+        let compact_detail = self.viewport_width < 768.0;
+        let detail_cover_size = if compact_detail { 168.0 } else { 204.0 };
+        let detail_tint = match &detail {
+            DetailData::Album { album, .. } => hex_to_hsla(&album.average_color),
+            DetailData::Artist { artist, .. } => hex_to_hsla(&artist.average_color),
+            DetailData::Playlist { playlist, .. } => hex_to_hsla(&playlist.average_color),
         };
         match detail {
             DetailData::Album { album, tracks } => {
+                let (detail_title_size, detail_title_line_height) =
+                    canonical_detail_title_metrics(&album.title, compact_detail);
                 let visible_tracks = self.filtered_detail_tracks(&tracks, cx);
                 let progress_total = tracks
                     .iter()
@@ -16728,14 +16761,19 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .w_full()
-                    .max_w(px(1760.))
-                    .gap_6()
-                    .p_6()
+                    .relative()
+                    .gap_8()
+                    .px_4()
+                    .py_6()
+                    .when_some(detail_tint, |this, tint| {
+                        this.child(detail_average_background(tint))
+                    })
                     .child(
                         div()
                             .h_flex()
-                            .gap_5()
-                            .items_end()
+                            .gap_6()
+                            .items_center()
+                            .px_4()
                             .child(cover(
                                 crate::api::cover_url(&album.cover_uri, "400x400"),
                                 detail_cover_size,
@@ -16746,29 +16784,45 @@ impl YandexFast {
                                     .v_flex()
                                     .min_w_0()
                                     .flex_1()
-                                    .gap_2()
-                                    .child(div().text_xs().text_color(color_muted()).child(
-                                        album_content_label(&album.content_type).to_uppercase(),
-                                    ))
+                                    .gap_0()
                                     .child(
                                         div()
+                                            .mb(px(10.))
+                                            .text_sm()
+                                            .font_medium()
+                                            .text_color(color_fg())
+                                            .child(
+                                                album_content_label(&album.content_type)
+                                                    .to_uppercase(),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .mb(px(8.))
                                             .text_size(px(detail_title_size))
-                                            .line_height(px(detail_title_size))
+                                            .line_height(px(detail_title_line_height))
                                             .whitespace_normal()
-                                            .line_clamp(2)
                                             .font_bold()
                                             .text_color(color_fg())
                                             .child(album.title.clone()),
                                     )
-                                    .child(muted(format!(
-                                        "{} · {} · {}",
-                                        album.artists.join(", "),
-                                        album.year,
-                                        fmt_collection_item_count(
-                                            &album.content_type,
-                                            tracks.len()
-                                        )
-                                    )))
+                                    .child(
+                                        div()
+                                            .mb(px(32.))
+                                            .text_sm()
+                                            .line_height(px(20.))
+                                            .font_medium()
+                                            .text_color(color_fg())
+                                            .child(format!(
+                                                "{} · {} · {}",
+                                                album.artists.join(", "),
+                                                album.year,
+                                                fmt_collection_item_count(
+                                                    &album.content_type,
+                                                    tracks.len()
+                                                )
+                                            )),
+                                    )
                                     .when(progress_total > 0, |this| {
                                         this.child(
                                             div()
@@ -16800,7 +16854,7 @@ impl YandexFast {
                                         div()
                                             .h_flex()
                                             .flex_wrap()
-                                            .gap_2()
+                                            .gap_3()
                                             .items_center()
                                             .child(self.play_all_button(
                                                 "play-album",
@@ -16833,15 +16887,12 @@ impl YandexFast {
                                                             .any(|item| item.id == album.id)
                                                     });
                                                 Button::new("like-album")
-                                                    .ghost()
+                                                    .secondary()
+                                                    .with_size(px(40.))
+                                                    .rounded_full()
                                                     .icon(Icon::new(IconName::Heart).text_color(
                                                         if liked { color_accent_text() } else { color_muted() },
                                                     ))
-                                                    .label(if liked {
-                                                        self.tr("В избранном", "Liked")
-                                                    } else {
-                                                        self.tr("В избранное", "Add to favorites")
-                                                    })
                                                     .on_click(cx.listener({
                                                         let id = album.id.clone();
                                                         move |this, _, _, cx| {
@@ -16855,6 +16906,50 @@ impl YandexFast {
                                                             )
                                                         }
                                                     }))
+                                            })
+                                            .child({
+                                                let pinned = self.pinned_albums.contains(&album.id);
+                                                let pin_album_id = album.id.clone();
+                                                Button::new("pin-album-header")
+                                                    .secondary()
+                                                    .with_size(px(40.))
+                                                    .rounded_full()
+                                                    .icon(if pinned {
+                                                        IconName::BookmarkCheck
+                                                    } else {
+                                                        IconName::Bookmark
+                                                    })
+                                                    .selected(pinned)
+                                                    .accessibility_label(if pinned {
+                                                        self.tr("Открепить", "Unpin")
+                                                    } else {
+                                                        self.tr("Закрепить", "Pin")
+                                                    })
+                                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                                        this.toggle_album_pin(pin_album_id.clone(), cx)
+                                                    }))
+                                            })
+                                            .child({
+                                                let menu_album_id = album.id.clone();
+                                                Button::new("album-header-menu")
+                                                    .secondary()
+                                                    .with_size(px(40.))
+                                                    .rounded_full()
+                                                    .icon(IconName::Ellipsis)
+                                                    .accessibility_label(
+                                                        self.tr("Контекстное меню", "Context menu"),
+                                                    )
+                                                    .on_click(cx.listener(
+                                                        move |this, event: &ClickEvent, _, cx| {
+                                                            this.open_context_menu(
+                                                                ContextMenuTarget::Album(
+                                                                    menu_album_id.clone(),
+                                                                ),
+                                                                event.position(),
+                                                                cx,
+                                                            );
+                                                        },
+                                                    ))
                                             }),
                                     ),
                             ),
@@ -16879,6 +16974,8 @@ impl YandexFast {
                 albums,
                 similar_artists,
             } => {
+                let (detail_title_size, detail_title_line_height) =
+                    canonical_detail_title_metrics(&artist.name, compact_detail);
                 let cards: Vec<AnyElement> = albums
                     .iter()
                     .take(10)
@@ -16911,14 +17008,19 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .w_full()
-                    .max_w(px(1760.))
-                    .gap_6()
-                    .p_6()
+                    .relative()
+                    .gap_8()
+                    .px_4()
+                    .py_6()
+                    .when_some(detail_tint, |this, tint| {
+                        this.child(detail_average_background(tint))
+                    })
                     .child(
                         div()
                             .h_flex()
-                            .gap_5()
-                            .items_end()
+                            .gap_6()
+                            .items_center()
+                            .px_4()
                             .child(cover(
                                 crate::api::cover_url(&artist.cover_uri, "400x400"),
                                 detail_cover_size,
@@ -16929,29 +17031,39 @@ impl YandexFast {
                                     .v_flex()
                                     .min_w_0()
                                     .flex_1()
-                                    .gap_2()
+                                    .gap_0()
                                     .child(
                                         div()
-                                            .text_xs()
-                                            .text_color(color_muted())
+                                            .mb(px(10.))
+                                            .text_sm()
+                                            .font_medium()
+                                            .text_color(color_fg())
                                             .child(self.tr("АРТИСТ", "ARTIST")),
                                     )
                                     .child(
                                         div()
+                                            .mb(px(8.))
                                             .text_size(px(detail_title_size))
-                                            .line_height(px(detail_title_size))
+                                            .line_height(px(detail_title_line_height))
                                             .whitespace_normal()
-                                            .line_clamp(2)
                                             .font_bold()
                                             .text_color(color_fg())
                                             .child(artist.name.clone()),
                                     )
-                                    .child(muted(format_genres(&artist.genres)))
+                                    .child(
+                                        div()
+                                            .mb(px(32.))
+                                            .text_sm()
+                                            .line_height(px(20.))
+                                            .font_medium()
+                                            .text_color(color_fg())
+                                            .child(format_genres(&artist.genres)),
+                                    )
                                     .child(
                                         div()
                                             .h_flex()
                                             .flex_wrap()
-                                            .gap_2()
+                                            .gap_3()
                                             .items_center()
                                             .child(self.play_all_button(
                                                 "play-artist",
@@ -16982,7 +17094,9 @@ impl YandexFast {
                                                             .any(|item| item.id == artist.id)
                                                     });
                                                 Button::new("like-artist")
-                                                    .ghost()
+                                                    .secondary()
+                                                    .with_size(px(40.))
+                                                    .rounded_full()
                                                     .icon(Icon::new(IconName::Heart).text_color(
                                                         if liked {
                                                             color_accent_text()
@@ -16990,11 +17104,6 @@ impl YandexFast {
                                                             color_muted()
                                                         },
                                                     ))
-                                                    .label(if liked {
-                                                        self.tr("В избранном", "Liked")
-                                                    } else {
-                                                        self.tr("В избранное", "Add to favorites")
-                                                    })
                                                     .on_click(cx.listener({
                                                         let id = artist.id.clone();
                                                         move |this, _, _, cx| {
@@ -17008,6 +17117,54 @@ impl YandexFast {
                                                             )
                                                         }
                                                     }))
+                                            })
+                                            .child({
+                                                let pinned =
+                                                    self.pinned_artists.contains(&artist.id);
+                                                let pin_artist = artist.clone();
+                                                Button::new("pin-artist-header")
+                                                    .secondary()
+                                                    .with_size(px(40.))
+                                                    .rounded_full()
+                                                    .icon(if pinned {
+                                                        IconName::BookmarkCheck
+                                                    } else {
+                                                        IconName::Bookmark
+                                                    })
+                                                    .selected(pinned)
+                                                    .accessibility_label(if pinned {
+                                                        self.tr("Открепить", "Unpin")
+                                                    } else {
+                                                        self.tr("Закрепить", "Pin")
+                                                    })
+                                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                                        this.toggle_artist_pin(
+                                                            pin_artist.clone(),
+                                                            cx,
+                                                        )
+                                                    }))
+                                            })
+                                            .child({
+                                                let menu_artist = artist.clone();
+                                                Button::new("artist-header-menu")
+                                                    .secondary()
+                                                    .with_size(px(40.))
+                                                    .rounded_full()
+                                                    .icon(IconName::Ellipsis)
+                                                    .accessibility_label(
+                                                        self.tr("Контекстное меню", "Context menu"),
+                                                    )
+                                                    .on_click(cx.listener(
+                                                        move |this, event: &ClickEvent, _, cx| {
+                                                            this.open_context_menu(
+                                                                ContextMenuTarget::Artist(
+                                                                    menu_artist.clone(),
+                                                                ),
+                                                                event.position(),
+                                                                cx,
+                                                            );
+                                                        },
+                                                    ))
                                             }),
                                     ),
                             ),
@@ -17064,18 +17221,25 @@ impl YandexFast {
                     })
             }
             DetailData::Playlist { playlist, tracks } => {
+                let (detail_title_size, detail_title_line_height) =
+                    canonical_detail_title_metrics(&playlist.title, compact_detail);
                 let visible_tracks = self.filtered_detail_tracks(&tracks, cx);
                 div()
                     .v_flex()
                     .w_full()
-                    .max_w(px(1760.))
-                    .gap_6()
-                    .p_6()
+                    .relative()
+                    .gap_8()
+                    .px_4()
+                    .py_6()
+                    .when_some(detail_tint, |this, tint| {
+                        this.child(detail_average_background(tint))
+                    })
                     .child(
                         div()
                             .h_flex()
-                            .gap_5()
-                            .items_end()
+                            .gap_6()
+                            .items_center()
+                            .px_4()
                             .child(cover(
                                 playlist.cover_url("400x400"),
                                 detail_cover_size,
@@ -17086,28 +17250,38 @@ impl YandexFast {
                                     .v_flex()
                                     .min_w_0()
                                     .flex_1()
-                                    .gap_2()
+                                    .gap_0()
                                     .child(
                                         div()
-                                            .text_xs()
-                                            .text_color(color_muted())
+                                            .mb(px(10.))
+                                            .text_sm()
+                                            .font_medium()
+                                            .text_color(color_fg())
                                             .child(self.tr("ПЛЕЙЛИСТ", "PLAYLIST")),
                                     )
                                     .child(
                                         div()
+                                            .mb(px(8.))
                                             .text_size(px(detail_title_size))
-                                            .line_height(px(detail_title_size))
+                                            .line_height(px(detail_title_line_height))
                                             .whitespace_normal()
-                                            .line_clamp(2)
                                             .font_bold()
                                             .text_color(color_fg())
                                             .child(playlist.title.clone()),
                                     )
-                                    .child(muted(format!(
-                                        "{} · {}",
-                                        playlist.owner,
-                                        fmt_track_count(tracks.len())
-                                    )))
+                                    .child(
+                                        div()
+                                            .mb(px(32.))
+                                            .text_sm()
+                                            .line_height(px(20.))
+                                            .font_medium()
+                                            .text_color(color_fg())
+                                            .child(format!(
+                                                "{} · {}",
+                                                playlist.owner,
+                                                fmt_track_count(tracks.len())
+                                            )),
+                                    )
                                     .when(!playlist.description.is_empty(), |this| {
                                         this.child(muted(playlist.description.clone()))
                                     })
@@ -17115,7 +17289,7 @@ impl YandexFast {
                                         div()
                                             .h_flex()
                                             .flex_wrap()
-                                            .gap_2()
+                                            .gap_3()
                                             .items_center()
                                             .child(self.play_all_button(
                                                 "play-playlist",
@@ -17174,12 +17348,13 @@ impl YandexFast {
                                                     .pinned_playlists
                                                     .contains(&Self::playlist_key(&playlist));
                                                 Button::new("pin-playlist")
-                                                    .ghost()
-                                                    .icon(IconName::BadgeCheck)
-                                                    .label(if pinned {
-                                                        self.tr("Закреплён", "Pinned")
+                                                    .secondary()
+                                                    .with_size(px(40.))
+                                                    .rounded_full()
+                                                    .icon(if pinned {
+                                                        IconName::BookmarkCheck
                                                     } else {
-                                                        self.tr("Закрепить", "Pin")
+                                                        IconName::Bookmark
                                                     })
                                                     .selected(pinned)
                                                     .on_click(cx.listener({
@@ -17205,7 +17380,9 @@ impl YandexFast {
                                                         },
                                                     );
                                                 Button::new("like-playlist")
-                                                    .ghost()
+                                                    .secondary()
+                                                    .with_size(px(40.))
+                                                    .rounded_full()
                                                     .icon(Icon::new(IconName::Heart).text_color(
                                                         if liked {
                                                             color_accent_text()
@@ -17213,11 +17390,6 @@ impl YandexFast {
                                                             color_muted()
                                                         },
                                                     ))
-                                                    .label(if liked {
-                                                        self.tr("В избранном", "Liked")
-                                                    } else {
-                                                        self.tr("В избранное", "Add to favorites")
-                                                    })
                                                     .on_click(cx.listener({
                                                         let uid = playlist.uid;
                                                         let kind = playlist.kind;
@@ -17232,6 +17404,28 @@ impl YandexFast {
                                                             )
                                                         }
                                                     }))
+                                            })
+                                            .child({
+                                                let menu_playlist = playlist.clone();
+                                                Button::new("playlist-header-menu")
+                                                    .secondary()
+                                                    .with_size(px(40.))
+                                                    .rounded_full()
+                                                    .icon(IconName::Ellipsis)
+                                                    .accessibility_label(
+                                                        self.tr("Контекстное меню", "Context menu"),
+                                                    )
+                                                    .on_click(cx.listener(
+                                                        move |this, event: &ClickEvent, _, cx| {
+                                                            this.open_context_menu(
+                                                                ContextMenuTarget::Playlist(
+                                                                    menu_playlist.clone(),
+                                                                ),
+                                                                event.position(),
+                                                                cx,
+                                                            );
+                                                        },
+                                                    ))
                                             })
                                             .when(
                                                 self.current_track.is_some()

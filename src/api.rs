@@ -181,6 +181,8 @@ pub struct Album {
     pub artists: Vec<String>,
     pub year: String,
     pub cover_uri: String,
+    #[serde(default)]
+    pub average_color: String,
     pub track_count: u32,
     #[serde(default)]
     pub content_type: String,
@@ -191,6 +193,8 @@ pub struct Artist {
     pub id: String,
     pub name: String,
     pub cover_uri: String,
+    #[serde(default)]
+    pub average_color: String,
     pub genres: Vec<String>,
 }
 
@@ -202,6 +206,8 @@ pub struct Playlist {
     pub owner: String,
     pub track_count: u32,
     pub cover_uri: String,
+    #[serde(default)]
+    pub average_color: String,
     pub description: String,
     pub generated_type: String,
     pub revision: u64,
@@ -524,6 +530,7 @@ fn parse_album(v: &Value) -> Album {
         year: get_string(v, "year")
             .or_if_empty(|| get_string(v, "releaseDate").chars().take(4).collect()),
         cover_uri: get_string(v, "coverUri").or_if_empty(|| get_string(v, "ogImage")),
+        average_color: get_string(v, "averageColor"),
         track_count: get_u64(v, "trackCount") as u32,
         content_type: get_string(v, "type"),
     }
@@ -539,6 +546,7 @@ fn parse_artist(v: &Value) -> Artist {
         id: get_string(v, "id"),
         name: get_string(v, "name"),
         cover_uri,
+        average_color: get_string(v, "averageColor"),
         genres: v
             .get("genres")
             .and_then(|x| x.as_array())
@@ -582,6 +590,7 @@ fn parse_playlist(v: &Value) -> Playlist {
             .unwrap_or_default(),
         track_count: get_u64(data, "trackCount") as u32,
         cover_uri,
+        average_color: get_string(data, "averageColor"),
         description: get_string(data, "descriptionFormatted")
             .or_if_empty(|| get_string(data, "description")),
         generated_type: get_string(data, "generatedPlaylistType")
