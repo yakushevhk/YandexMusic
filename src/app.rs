@@ -15038,23 +15038,40 @@ impl YandexFast {
             a: 1.0,
         }));
         let hero_wave_active = self.queue_is_wave && !self.paused;
-        let for_you_cover = self
+        let mut for_you_covers: Vec<String> = self
             .home
             .as_ref()
-            .and_then(|home| home.personal_playlists.first())
-            .map(|playlist| playlist.cover_url("100x100"))
-            .or_else(|| {
-                self.current_track
-                    .as_ref()
-                    .or_else(|| self.wave_tracks.first())
-                    .map(|track| track.cover_url("100x100"))
+            .map(|home| {
+                home.personal_playlists
+                    .iter()
+                    .take(3)
+                    .map(|playlist| playlist.cover_url("100x100"))
+                    .collect()
             })
             .unwrap_or_default();
-        let trend_cover = self
+        if for_you_covers.is_empty() {
+            for_you_covers = self
+                .current_track
+                .as_ref()
+                .into_iter()
+                .chain(self.wave_tracks.iter())
+                .take(3)
+                .map(|track| track.cover_url("100x100"))
+                .collect();
+        }
+        for_you_covers.retain(|url| !url.is_empty());
+        for_you_covers.dedup();
+        let trend_covers: Vec<String> = self
             .home
             .as_ref()
-            .and_then(|home| home.chart.first())
-            .map(|track| track.cover_url("100x100"))
+            .map(|home| {
+                home.chart
+                    .iter()
+                    .take(3)
+                    .map(|track| track.cover_url("100x100"))
+                    .filter(|url| !url.is_empty())
+                    .collect()
+            })
             .unwrap_or_default();
         let for_you_subtitle = self
             .home
@@ -15190,7 +15207,7 @@ impl YandexFast {
         let for_you_active = !self.home_trends_tab;
         let home_tab = |id: &'static str,
                         active: bool,
-                        cover_url: String,
+                        cover_urls: Vec<String>,
                         title: &'static str,
                         subtitle: String| {
             div()
@@ -15201,14 +15218,29 @@ impl YandexFast {
                 .items_center()
                 .gap_2()
                 .py(px(10.))
-                .pl(px(if cover_url.is_empty() { 24.0 } else { 10.0 }))
+                .pl(px(if cover_urls.is_empty() { 24.0 } else { 10.0 }))
                 .pr(px(24.))
                 .rounded_full()
                 .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
                 .cursor_pointer()
                 .hover(|this| this.bg(color_fg().opacity(0.08)))
-                .when(!cover_url.is_empty(), |this| {
-                    this.child(cover(cover_url.clone(), 36.0, true))
+                .when(!cover_urls.is_empty(), |this| {
+                    this.child(
+                        div().h_flex().flex_shrink_0().children(
+                            cover_urls
+                                .into_iter()
+                                .take(3)
+                                .enumerate()
+                                .map(|(index, url)| {
+                                    let layered_cover = cover(url, 36.0, true);
+                                    if index == 0 {
+                                        div().child(layered_cover)
+                                    } else {
+                                        div().ml(-px(10.)).child(layered_cover)
+                                    }
+                                }),
+                        ),
+                    )
                 })
                 .child(
                     div()
@@ -15249,7 +15281,7 @@ impl YandexFast {
                     home_tab(
                         "home-for-you-tab",
                         for_you_active,
-                        for_you_cover,
+                        for_you_covers,
                         self.tr("Для вас", "For you"),
                         for_you_subtitle,
                     )
@@ -15262,7 +15294,7 @@ impl YandexFast {
                     home_tab(
                         "home-trends-tab",
                         self.home_trends_tab,
-                        trend_cover,
+                        trend_covers,
                         self.tr("Тренды", "Trends"),
                         trend_subtitle,
                     )
