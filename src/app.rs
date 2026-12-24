@@ -3987,6 +3987,7 @@ fn wave_particles(
     quality: AnimationQuality,
     viewport_width: f32,
     viewport_height: f32,
+    media_viewport_height: f32,
     style: AnimationStyle,
     _palette: Option<gpui_kit::Hsla>,
     bands: (f32, f32, f32),
@@ -4136,7 +4137,7 @@ fn wave_particles(
         // 1600px, 140vw up to 1366px, and 120vh only in the narrowest layout.
         let full_width = width + estimated_sidebar;
         if full_width <= 1024.0 {
-            height * 1.2
+            media_viewport_height * 1.2
         } else if full_width <= 1366.0 {
             full_width * 1.4
         } else if full_width <= 1600.0 {
@@ -4208,9 +4209,9 @@ fn wave_particles(
         .inset_0()
         .overflow_hidden()
         .bg(if light_theme() {
-            color_panel2()
+            color_panel()
         } else {
-            SCRIM_BLACK
+            color_panel2()
         })
         .opacity(0.8);
     if style == AnimationStyle::Nebula {
@@ -15805,6 +15806,7 @@ impl YandexFast {
                         self.effective_animation_quality(),
                         hero_width,
                         hero_height,
+                        self.viewport_height,
                         self.animation_style,
                         hero_palette,
                         self.wave_visual_bands(),
@@ -19049,6 +19051,7 @@ impl YandexFast {
                     false,
                     animation_quality,
                     content_width,
+                    viewport_height,
                     viewport_height,
                     self.animation_style,
                     self.cover_palette,
@@ -23638,6 +23641,7 @@ impl Render for YandexFast {
                             wave_background_active,
                             wave_animation_quality,
                             root_viewport_width,
+                            root_viewport_height,
                             root_viewport_height,
                             self.animation_style,
                             self.cover_palette,

@@ -13,11 +13,16 @@ import base64
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, zoom
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets" / "wave"
 SIZE = 512
+
+# The offline flame rasterizer is deterministic: angular LUT time positions and
+# simplex grid coordinates are fixed rather than wall-clock random.
+FLAME_TIME_START = 2287.5
+FLAME_TIME_STEP = 0.5
 
 
 def fourier_noise(theta: np.ndarray, rng: np.random.Generator, harmonics: int, power: float) -> np.ndarray:
@@ -245,326 +250,323 @@ def canonical_flame_alpha(seed: int, kind: str) -> np.ndarray:
 
 
 
+def flame_smoothstep(edge0: float, edge1: float, value: np.ndarray) -> np.ndarray:
+    t = np.clip((value - edge0) / (edge1 - edge0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def tri_wave(value: np.ndarray) -> np.ndarray:
+    return np.abs(np.mod(value, 1.0) - 0.5)
+
+
+def angular_tri_noise(
+    values: np.ndarray,
+    time: float,
+    z_values: np.ndarray | None = None,
+) -> np.ndarray:
+    """Evaluate the five-octave triangular angular noise used for flame sparks."""
+    if z_values is None:
+        z_values = np.zeros_like(values)
+    points = np.stack(
+        [values, np.zeros_like(values), z_values],
+        axis=1,
+    ).astype(np.float64)
+    base = points.copy()
+    falloff = 0.4
+    result = np.full(len(values), 0.1)
+    time_shift = time * 0.01
+    for _ in range(5):
+        triangle_x = tri_wave(base[:, 0] * 0.01)
+        displacement = np.stack(
+            [
+                tri_wave(base[:, 2] * 0.01 + tri_wave(base[:, 1] * 0.2)),
+                tri_wave(base[:, 2] * 0.01 + triangle_x),
+                tri_wave(base[:, 1] * 0.01 + triangle_x),
+            ],
+            axis=1,
+        )
+        points += displacement + time_shift
+        base *= 4.0
+        falloff *= 0.9
+        points *= 1.6
+        result += tri_wave(
+            points[:, 2]
+            + tri_wave(0.6 * points[:, 0] + 0.1 * tri_wave(points[:, 1]))
+        ) / falloff
+    value = result + np.sin(result + np.sin(falloff) * 2.8) * 2.2
+    return flame_smoothstep(0.0, 8.0, value)
+
+
+def shape_spark(raw: np.ndarray) -> np.ndarray:
+    spark2 = raw * raw
+    spark4 = spark2 * spark2
+    spark8 = spark4 * spark4
+    spark = raw * 0.2 + spark8 * spark2
+    gate_input = np.clip(0.3 / np.maximum(spark, 1e-5), 0, 1)
+    gate = gate_input * gate_input * (3 - 2 * gate_input)
+    return spark * gate
+
+
+def hsl_unit(hue: float) -> np.ndarray:
+    def channel(offset: float) -> float:
+        n = (offset + hue / 30) % 12
+        return 0.5 - 0.5 * max(-1, min(n - 3, 9 - n, 1))
+
+    return np.array([channel(0), channel(8), channel(4)], dtype=np.float32)
+
+
+def simplex_noise3(points: np.ndarray) -> np.ndarray:
+    """Vectorized standard 3D simplex noise used by the canonical flame model."""
+    v = np.asarray(points, dtype=np.float64).reshape(-1, 3)
+    count = len(v)
+    c1 = 1.0 / 6.0
+    c2 = 1.0 / 3.0
+    cells = np.floor(v + v.sum(axis=1, keepdims=True) * c2)
+    x0 = v - cells + cells.sum(axis=1, keepdims=True) * c1
+
+    edge = x0[:, [1, 2, 0]]
+    greater = (x0 >= edge).astype(np.float64)
+    lower = 1.0 - greater
+    lower_zxy = lower[:, [2, 0, 1]]
+    i1 = np.minimum(greater, lower_zxy)
+    i2 = np.maximum(greater, lower_zxy)
+    x1 = x0 - i1 + c1
+    x2 = x0 - i2 + 2 * c1
+    x3 = x0 - 1.0 + 3 * c1
+
+    cells = np.mod(cells, 289.0)
+    zero = np.zeros((count, 1))
+    one = np.ones((count, 1))
+
+    def permute(value: np.ndarray) -> np.ndarray:
+        return np.mod(((value * 34.0) + 1.0) * value, 289.0)
+
+    corners0 = np.concatenate([zero, i1[:, 0:1], i2[:, 0:1], one], axis=1)
+    corners1 = np.concatenate([zero, i1[:, 1:2], i2[:, 1:2], one], axis=1)
+    corners2 = np.concatenate([zero, i1[:, 2:3], i2[:, 2:3], one], axis=1)
+    permutations = permute(
+        permute(
+            permute(cells[:, 2:3] + corners2) + cells[:, 1:2] + corners1
+        )
+        + cells[:, 0:1]
+        + corners0
+    )
+
+    inv7 = 1.0 / 7.0
+    ns = np.array([2 * inv7, 0.5 * inv7 - 1.0, inv7])
+    j = permutations - 49.0 * np.floor(permutations * ns[2] * ns[2])
+    x_floor = np.floor(j * ns[2])
+    y_floor = np.floor(j - 7.0 * x_floor)
+    gradient_x = x_floor * ns[0] + ns[1]
+    gradient_y = y_floor * ns[0] + ns[1]
+    height = 1.0 - np.abs(gradient_x) - np.abs(gradient_y)
+
+    b0 = np.concatenate([gradient_x[:, 0:2], gradient_y[:, 0:2]], axis=1)
+    b1 = np.concatenate([gradient_x[:, 2:4], gradient_y[:, 2:4]], axis=1)
+    signs0 = np.floor(b0) * 2.0 + 1.0
+    signs1 = np.floor(b1) * 2.0 + 1.0
+    outside = -(height <= 0.0).astype(np.float64)
+
+    def xzyw(value: np.ndarray) -> np.ndarray:
+        return value[:, [0, 2, 1, 3]]
+
+    shell_xxyy = np.concatenate(
+        [outside[:, 0:1], outside[:, 0:1], outside[:, 1:2], outside[:, 1:2]],
+        axis=1,
+    )
+    shell_zzww = np.concatenate(
+        [outside[:, 2:3], outside[:, 2:3], outside[:, 3:4], outside[:, 3:4]],
+        axis=1,
+    )
+    a0 = xzyw(b0) + xzyw(signs0) * shell_xxyy
+    a1 = xzyw(b1) + xzyw(signs1) * shell_zzww
+
+    p0 = np.stack([a0[:, 0], a0[:, 1], height[:, 0]], axis=1)
+    p1 = np.stack([a0[:, 2], a0[:, 3], height[:, 1]], axis=1)
+    p2 = np.stack([a1[:, 0], a1[:, 1], height[:, 2]], axis=1)
+    p3 = np.stack([a1[:, 2], a1[:, 3], height[:, 3]], axis=1)
+
+    def inverse_sqrt_approximation(value: np.ndarray) -> np.ndarray:
+        return 1.79284291400159 - 0.85373472095314 * value
+
+    p0 *= inverse_sqrt_approximation((p0 * p0).sum(axis=1, keepdims=True))
+    p1 *= inverse_sqrt_approximation((p1 * p1).sum(axis=1, keepdims=True))
+    p2 *= inverse_sqrt_approximation((p2 * p2).sum(axis=1, keepdims=True))
+    p3 *= inverse_sqrt_approximation((p3 * p3).sum(axis=1, keepdims=True))
+
+    result = np.zeros(count)
+    for point, gradient in zip((x0, x1, x2, x3), (p0, p1, p2, p3)):
+        weight = np.maximum(0.6 - (point * point).sum(axis=1), 0.0)
+        weight *= weight
+        result += 42.0 * weight * weight * (gradient * point).sum(axis=1)
+    return result
+
+
+def simplex_grid_exact(x_coords: np.ndarray, y_coords: np.ndarray, z: float) -> np.ndarray:
+    grid_x, grid_y = np.meshgrid(x_coords, y_coords)
+    points = np.stack(
+        [grid_x.ravel(), grid_y.ravel(), np.full(grid_x.size, z)],
+        axis=1,
+    )
+    return simplex_noise3(points).reshape(len(y_coords), len(x_coords)).astype(np.float32)
+
+
+def simplex_grid(x_coords: np.ndarray, y_coords: np.ndarray, z: float) -> np.ndarray:
+    # The canonical renderer caches noise at half resolution and relies on
+    # bilinear filtering. Doing the same here is both closer and much cheaper.
+    small_x = np.linspace(x_coords[0], x_coords[-1], SIZE // 2)
+    small_y = np.linspace(y_coords[0], y_coords[-1], SIZE // 2)
+    field = simplex_grid_exact(small_x, small_y, z)
+    return zoom(field, 2.0, order=1, mode="nearest", prefilter=False).astype(np.float32)
+
+
 def canonical_flame_rgba(light: bool, variant: int = 0) -> np.ndarray:
-    """Generate an independent fixed-orientation flame approximation.
+    """Rasterize an independent implementation of the canonical flame model.
 
-    The silhouette and palette are procedural measurements/landmarks, not copied
-    pixels or video frames from the proprietary fallback media.
+    Reverse measurements established the structure: three noise-displaced radial
+    layers, an angular triangular-noise spark LUT, layer radii/widths
+    .95/.8/.65 and .8/.6/.4, spark strengths 1/.7/.4, offsets 0/1.57/3.14 and
+    rotations (-.3,.3,.2), (-.3,-.3,-.2), (-.3,-.3,.2). This routine is a
+    clean Python rasterizer using those measurements; it does not embed or copy
+    proprietary shader source, raster pixels or video frames.
     """
+    time = FLAME_TIME_START + variant * FLAME_TIME_STEP
+    scale = 0.35
+    horizontal_fit = 1.0
     yy, xx = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
-    x = (xx + 0.5 - SIZE / 2) / (SIZE / 2)
-    y = (yy + 0.5 - SIZE / 2) / (SIZE / 2)
-    r = np.sqrt((x / 1.08) ** 2 + (y / 0.96) ** 2)
-    th = np.arctan2(y, x)
+    tx = (xx + 0.5) / SIZE
+    ty = (yy + 0.5) / SIZE
+    uv_x = (tx * 2 - 1) / (scale * horizontal_fit)
+    uv_y = (ty * 2 - 1) / scale
+    base_len = np.sqrt(uv_x * uv_x + uv_y * uv_y)
+    angle_index = np.arctan2(uv_y, uv_x) / 6.283
 
-    def delta(center: float) -> np.ndarray:
-        return (th - center + np.pi) % (2 * np.pi) - np.pi
-
-    noise = stable_noise(29, 10)
-
-    boundary = 0.49
-    boundary += 0.17 * np.exp(-(delta(-np.pi / 2) ** 2) / (2 * 0.27**2))
-    boundary += 0.18 * np.exp(-(delta(np.pi) ** 2) / (2 * 0.35**2))
-    boundary += 0.14 * np.exp(-(delta(0.0) ** 2) / (2 * 0.28**2))
-    boundary += 0.12 * np.exp(-(delta(np.pi / 2) ** 2) / (2 * 0.28**2))
-    boundary += (
-        0.075 * np.exp(-(delta(1.25) ** 2) / (2 * 0.15**2))
-        + 0.055 * np.exp(-(delta(1.78) ** 2) / (2 * 0.12**2))
-        + 0.035 * np.exp(-(delta(2.25) ** 2) / (2 * 0.16**2))
+    # The original uses a 512-entry angular LUT. Evaluate it once and use
+    # periodic bilinear interpolation instead of costly per-pixel octaves.
+    lut_positions = np.arange(512, dtype=np.float64) / 512.0 - 0.5
+    raw_spark = angular_tri_noise(lut_positions, time)
+    # The canonical angular LUT hides the atan seam by blending toward a
+    # shifted angular evaluation only in the narrow seam-weighted arc.
+    angle = lut_positions * (2 * np.pi)
+    shifted_angle = angle + np.pi
+    shifted_angle = np.where(shifted_angle > np.pi, shifted_angle - 2 * np.pi, shifted_angle)
+    shifted_index = shifted_angle / (2 * np.pi)
+    seam_angle = (shifted_angle + np.pi) * 0.5
+    seam_weight = flame_smoothstep(
+        np.full_like(lut_positions, 0.9),
+        np.ones_like(lut_positions),
+        np.sin(seam_angle),
     )
-    boundary += (
-        0.035 * np.sin(5 * th + 0.7 + variant * 0.84)
-        + 0.026 * np.cos(9 * th - 0.2 - variant * 0.68)
-        + 0.014 * np.sin(14 * th + 0.4 + variant * 0.52)
-    )
-    boundary -= 0.045 * np.exp(-(delta(-2.35) ** 2) / (2 * 0.30**2))
+    seam_spark = angular_tri_noise(shifted_index, time, shifted_index)
+    raw_spark = raw_spark * (1 - seam_weight) + seam_spark * seam_weight
+    lut = shape_spark(raw_spark)
+    lut_coord = ((angle_index + 0.5) % 1.0) * 512.0
+    lut_floor = np.floor(lut_coord)
+    lut_i0 = lut_floor.astype(np.int32) % 512
+    lut_frac = (lut_coord - lut_floor).astype(np.float32)
+    spark = lut[lut_i0] * (1 - lut_frac) + lut[(lut_i0 + 1) % 512] * lut_frac
 
-    outer = np.clip((boundary - r) / 0.12, 0, 1)
-    outer = gaussian_filter(outer, 4.5 * SIZE / 768)
-    detail_noise = stable_noise(30, 4)
-    outer = np.clip(outer * (0.48 + 0.52 * noise + 0.18 * detail_noise), 0, 1)
-    outer = np.clip(outer * 1.18, 0, 1) ** 0.68
+    x_noise = uv_x[0] * 1.2
+    y_noise = uv_y[:, 0] * 1.2
+    shared = np.clip(simplex_grid(x_noise, y_noise, time * 0.5), -1, 1)
 
-    halo = np.clip((boundary + 0.25 - r) / 0.34, 0, 1)
-    halo = gaussian_filter(halo, 7.0 * SIZE / 768)
-    halo = np.clip(halo * (0.48 + 0.42 * noise), 0, 1) ** 1.45
+    rotations = [(-0.3, 0.3, 0.2), (-0.3, -0.3, -0.2), (-0.3, -0.3, 0.2)]
+    offsets = [0.0, 1.57, 3.14]
+    layer_noise = []
+    local_lengths = []
+    local_y = []
+    for index, (rot_x, rot_y, rot_z) in enumerate(rotations):
+        angle = time * rot_z
+        ca = np.cos(angle)
+        sa = np.sin(angle)
+        noise_x = rot_x * ca - rot_y * sa
+        noise_y = rot_x * sa + rot_y * ca
+        local_x = uv_x + noise_x
+        layer_y = uv_y + noise_y
+        field = simplex_grid(
+            local_x[0] * 1.2 + offsets[index],
+            layer_y[:, 0] * 1.2 + offsets[index],
+            time * 0.5 + offsets[index],
+        )
+        layer_noise.append(np.clip(field * 0.5 + 0.5, 0, 1))
+        local_lengths.append(np.sqrt(local_x * local_x + layer_y * layer_y))
+        local_y.append(layer_y)
 
-    measured_polys = [
-    np.array([
-        (-0.035, -0.539),
-        (0.266, -0.426),
-        (0.234, -0.262),
-        (0.363, -0.195),
-        (0.500, -0.074),
-        (0.508, 0.254),
-        (0.355, 0.281),
-        (0.074, 0.391),
-        (-0.285, 0.391),
-        (-0.586, 0.316),
-        (-0.500, 0.246),
-        (-0.500, 0.215),
-        (-0.547, 0.121),
-        (-0.633, 0.082),
-        (-0.617, 0.027),
-        (-0.664, -0.020),
-        (-0.535, -0.078),
-        (-0.484, -0.191),
-        (-0.422, -0.223),
-        (-0.406, -0.309),
-        (-0.461, -0.395),
-        (-0.348, -0.406),
-        (-0.277, -0.461),
-        (-0.199, -0.453),
-        (-0.039, -0.535),
-    ]),
-    np.array([
-        (-0.020, -0.508),
-        (0.168, -0.492),
-        (0.289, -0.418),
-        (0.258, -0.402),
-        (0.266, -0.371),
-        (0.328, -0.355),
-        (0.352, -0.262),
-        (0.430, -0.199),
-        (0.508, -0.004),
-        (0.594, 0.027),
-        (0.547, 0.199),
-        (0.418, 0.258),
-        (0.340, 0.375),
-        (0.262, 0.398),
-        (0.176, 0.477),
-        (-0.074, 0.562),
-        (-0.152, 0.562),
-        (-0.332, 0.477),
-        (-0.449, 0.508),
-        (-0.508, 0.473),
-        (-0.508, 0.426),
-        (-0.570, 0.395),
-        (-0.547, 0.301),
-        (-0.664, 0.270),
-        (-0.562, 0.160),
-        (-0.562, 0.059),
-        (-0.672, 0.020),
-        (-0.625, -0.035),
-        (-0.656, -0.184),
-        (-0.426, -0.203),
-        (-0.355, -0.406),
-        (-0.145, -0.430),
-        (-0.023, -0.504),
-    ]),
-    np.array([
-        (-0.059, -0.516),
-        (0.074, -0.508),
-        (0.199, -0.461),
-        (0.332, -0.297),
-        (0.391, -0.277),
-        (0.406, -0.059),
-        (0.375, 0.043),
-        (0.430, 0.207),
-        (0.391, 0.340),
-        (0.406, 0.402),
-        (0.254, 0.422),
-        (0.230, 0.531),
-        (0.066, 0.555),
-        (-0.449, 0.352),
-        (-0.508, 0.293),
-        (-0.500, 0.215),
-        (-0.578, 0.207),
-        (-0.555, 0.184),
-        (-0.586, 0.176),
-        (-0.516, 0.121),
-        (-0.516, 0.051),
-        (-0.602, -0.129),
-        (-0.523, -0.246),
-        (-0.215, -0.492),
-        (-0.062, -0.512),
-    ]),
-    np.array([
-        (-0.090, -0.562),
-        (0.020, -0.547),
-        (0.211, -0.426),
-        (0.090, -0.391),
-        (-0.105, -0.414),
-        (-0.156, -0.387),
-        (-0.043, -0.328),
-        (0.137, -0.297),
-        (0.172, -0.223),
-        (0.148, -0.043),
-        (0.316, 0.070),
-        (0.449, 0.047),
-        (0.547, 0.184),
-        (0.500, 0.215),
-        (0.508, 0.254),
-        (0.387, 0.273),
-        (0.238, 0.352),
-        (0.207, 0.414),
-        (0.137, 0.414),
-        (-0.012, 0.492),
-        (-0.082, 0.453),
-        (-0.168, 0.469),
-        (-0.480, 0.328),
-        (-0.531, 0.176),
-        (-0.625, 0.137),
-        (-0.594, 0.098),
-        (-0.617, 0.066),
-        (-0.531, -0.004),
-        (-0.430, -0.340),
-        (-0.223, -0.445),
-        (-0.094, -0.559),
-    ]),
-]
+    # Light and dark fallback artwork use the same warm layer palette;
+    # the themed scalar background is what changes their perceived softness.
+    bottom_start = hsl_unit(315)
+    middle_start = hsl_unit(25)
+    top_start = hsl_unit(48)
+    bottom_end = hsl_unit(350)
+    middle_end = hsl_unit(0)
+    top_end = hsl_unit(43)
+    colors = [bottom_start, middle_start, top_start, bottom_end, middle_end, top_end]
 
-    # Normalized one-second contour keyframes measured from the public fallback
-    # motion. Only coarse landmark geometry is reused; raster pixels remain
-    # proprietary reference material outside this repository. Chaikin passes
-    # remove raster-quantization corners while preserving the measured landmarks.
-    poly = measured_polys[variant % len(measured_polys)]
-    for _ in range(2):
-        smoothed = []
-        for index, point in enumerate(poly):
-            following = poly[(index + 1) % len(poly)]
-            smoothed.append(point * 0.75 + following * 0.25)
-            smoothed.append(point * 0.25 + following * 0.75)
-        poly = np.array(smoothed, dtype=np.float32)
-    core_scale = 1.0
-    core_cx = 0.0
-    core_cy = 0.0
-    pxx = (x - core_cx) / core_scale + core_cx
-    pyy = (y - core_cy) / core_scale + core_cy
-    inside = np.zeros_like(x, dtype=bool)
-    for index, (x1, y1) in enumerate(poly):
-        x2, y2 = poly[(index + 1) % len(poly)]
-        crosses = (y1 > pyy) != (y2 > pyy)
-        dy = y2 - y1
-        if np.abs(dy) > 1e-9:
-            intersection_x = (x2 - x1) * (pyy - y1) / dy + x1
-        else:
-            intersection_x = np.full_like(pxx, np.inf)
-        inside ^= crosses & (pxx < intersection_x)
-    shape_mask = inside.astype(np.float32)
-    # The soft outer body follows the current measured keyframe instead of a
-    # fixed average silhouette. The older radial boundary remains only as a
-    # faint irregular haze, while the contour-derived gaussian expansion carries
-    # the visible frame-to-frame morph.
-    shape_outer = gaussian_filter(shape_mask, 10.0 * SIZE / 768)
-    shape_outer = np.clip((shape_outer - 0.10) / 0.58, 0, 1) ** 0.78
-    shape_halo = gaussian_filter(shape_mask, 24.0 * SIZE / 768)
-    shape_halo = np.clip((shape_halo - 0.025) / 0.45, 0, 1) ** 1.05
-    outer = np.maximum(outer * 0.30, shape_outer)
-    halo = np.maximum(halo * 0.40, shape_halo)
-    mask = gaussian_filter(shape_mask, 6.5 * SIZE / 768)
-    edge_noise = stable_noise(31, 4)
-    mask = np.clip(
-        mask + (edge_noise - 0.5) * 0.16 * (1 - np.abs(mask - 0.5) * 2),
-        0,
-        1,
-    )
-    core = np.clip((mask - 0.08) / 0.76, 0, 1)
-    interior_noise = stable_noise(32, 13)
-    core = np.clip(core * (0.9 + 0.12 * interior_noise), 0, 1) ** 1.12
+    # A fixed moderate band envelope reproduces the moving fallback media's
+    # radial sparks. Runtime audio still controls playback speed/scale in Rust.
+    audio = (0.40, 0.28, 0.18)
+    # The canonical shader starts compositing from the themed scalar
+    # background (.0705 dark / .9607 light), not from transparent black.
+    background_value = 0.9607 if light else 0.0705
+    rgb = np.full((SIZE, SIZE, 3), background_value, dtype=np.float32)
+    alpha_max = np.zeros((SIZE, SIZE), dtype=np.float32)
+    for index in range(3):
+        radius = (0.95 - 0.15 * index) + 0.3 * shared
+        width = 0.8 - 0.2 * index
+        spark_strength = (1.0 - 0.3 * index) * spark
+        reactive_boost = audio[index] * 0.6 * 50.0 * spark_strength
+        outer_radius = radius + width * 0.5 + spark_strength * (1.0 + reactive_boost)
 
-    def ellipse(cx: float, cy: float, rx: float, ry: float) -> np.ndarray:
-        u = (x - cx) / rx
-        v = (y - cy) / ry
-        return np.exp(-(u * u + v * v) * 2.0)
+        noise = layer_noise[index]
+        local_len = local_lengths[index]
+        distance_to_noise = np.abs(local_len - noise)
+        inner_edge = noise + 1.1 + np.sin(time + offsets[index])
+        alpha = 1.0 - flame_smoothstep(noise, inner_edge, local_len)
+        outer_mask = 1.0 - flame_smoothstep(np.full_like(base_len, 0.5), outer_radius, base_len)
+        alpha = np.clip(alpha * outer_mask, 0, 1)
 
-    magfield = (
-        0.9 * ellipse(0.34, -0.10, 0.42, 0.30)
-        + 0.48 * ellipse(0.52, 0.04, 0.43, 0.20)
-        + 0.5 * ellipse(0.18, -0.32, 0.32, 0.22)
-        + 0.35 * ellipse(0.64, 0.12, 0.34, 0.14)
-    )
-    mag = np.clip((magfield - 0.55) / 0.30, 0, 1) * outer
-    mag *= np.clip((x + 0.08) / 0.35, 0, 1) ** 0.9
-    mag *= 1 - 0.55 * core
-    mag *= 0.72 + 0.42 * noise
-    mag = gaussian_filter(mag, 6.0 * SIZE / 768)
-    mag = np.clip(mag * 0.9, 0, 1) ** 0.9
+        intensity = (
+            0.15 * (1.0 - 0.75 * np.sin(time * 2.0 + offsets[index] * 0.5))
+            + 0.3 * audio[index]
+        )
+        glow = intensity / (1.0 + 11.0 * distance_to_noise)
+        vertical = local_y[index] * 2.0
+        color1 = colors[index]
+        color2 = colors[index + 3]
+        color = np.empty((SIZE, SIZE, 3), dtype=np.float32)
+        for channel in range(3):
+            color[:, :, channel] = np.clip(
+                color1[channel] * (1 - vertical) + color2[channel] * vertical + glow,
+                0,
+                1,
+            )
 
-    redfield = ellipse(0.06, 0.35, 0.55, 0.38) + 0.5 * ellipse(-0.05, 0.48, 0.4, 0.3)
-    red = np.clip((redfield - 0.42) / 0.34, 0, 1) * outer * (1 - core * 0.45)
-    red = gaussian_filter(red, 2.2 * SIZE / 768)
-    red = np.clip(red * 1.15, 0, 1) ** 0.8
+        rgb = rgb * (1 - alpha[..., None]) + color * alpha[..., None]
+        alpha_max = np.maximum(alpha_max, alpha)
 
-    streak = np.zeros_like(x)
-    for cy, amp, thickness, reach, phase in [
-        (0.0, 0.58, 0.006, 1.0, 0.2),
-        (0.12, 0.32, 0.007, 0.88, 1.7),
-        (-0.13, 0.24, 0.005, 0.78, 2.8),
-    ]:
-        wave_y = cy + 0.018 * np.sin(3.2 * x + phase + variant * 0.31) + 0.006 * np.sin(9.0 * x - phase)
-        line = amp * np.exp(-((y - wave_y) / thickness) ** 2)
-        taper = np.clip((reach - np.abs(x)) / 0.24, 0, 1) ** 0.65
-        streak += line * taper
-    streak *= outer**0.45
-    streak = np.clip(streak, 0, 1)
-
-    if light:
-        yellow = np.array([1.0, 0.9, 0.0], dtype=np.float32)
-        hot = np.array([0.96, 0.08, 0.005], dtype=np.float32)
-        orange = np.array([1.0, 0.42, 0.0], dtype=np.float32)
-        redc = np.array([0.94, 0.015, 0.025], dtype=np.float32)
-        magc = np.array([0.92, 0.015, 0.34], dtype=np.float32)
-    else:
-        yellow = np.array([1.0, 0.96, 0.03], dtype=np.float32)
-        hot = np.array([1.0, 0.43, 0.015], dtype=np.float32)
-        orange = np.array([0.94, 0.32, 0.015], dtype=np.float32)
-        redc = np.array([0.90, 0.005, 0.015], dtype=np.float32)
-        magc = np.array([0.88, 0.02, 0.39], dtype=np.float32)
-
-    vert = np.clip((y + 0.15) / 0.65, 0, 1)[..., None]
-    if light:
-        base = yellow * (1 - vert) + orange * vert
-        body = np.maximum(outer * 0.72, halo * 0.95)
-    else:
-        base = orange * (1 - vert) + redc * vert
-        body = np.maximum(outer, halo * 0.82)
-    rgb = base * body[..., None]
-    red_weight = (red * (0.34 if light else 0.55))[..., None]
-    rgb = rgb * (1 - red_weight) + redc * red_weight
-    mag_weight = np.clip(mag * 0.62, 0, 1)[..., None]
-    rgb = rgb * (1 - mag_weight) + magc * mag_weight
-
-    core_weight = np.clip(core * 0.92, 0, 1)[..., None]
-    # Approximate per-keyframe yellow-mass moments measured from the public
-    # fallback. The exact raster swirls are not copied; these coarse lobes only
-    # place the independent procedural brightness field.
-    brightness_lobes = [
-        [(-0.13, 0.00, 0.38, 0.18, 1.0), (0.22, 0.09, 0.16, 0.07, 0.72)],
-        [(-0.31, 0.07, 0.18, 0.16, 0.95), (0.09, 0.01, 0.30, 0.19, 1.0)],
-        [(-0.12, 0.16, 0.38, 0.20, 1.0), (-0.04, -0.03, 0.25, 0.13, 0.48)],
-        [(-0.21, 0.07, 0.30, 0.20, 1.0), (0.02, 0.00, 0.17, 0.13, 0.55)],
-    ]
-    brightness = np.zeros_like(x)
-    for cx, cy, rx, ry, weight in brightness_lobes[variant % len(brightness_lobes)]:
-        brightness = np.clip(brightness + weight * ellipse(cx, cy, rx * 1.65, ry * 1.65), 0, 1)
-    if light:
-        brightness = np.clip(brightness * 0.68, 0, 1)
-    core_tone = (1 - brightness) * (0.62 + 0.38 * interior_noise)
-    edgecol = yellow * (1 - core_tone[..., None]) + hot * core_tone[..., None]
-    rgb = rgb * (1 - core_weight) + edgecol * core_weight
-
-    lower_red = np.clip((y - 0.02) / 0.45, 0, 1) ** 1.15
-    lower_red *= 1 - brightness * 0.45
-    lower_red_weight = (lower_red * core * (0.30 if light else 0.42))[..., None]
-    rgb = rgb * (1 - lower_red_weight) + redc * lower_red_weight
-    right_mag = np.clip((x - 0.10) / 0.46, 0, 1) * np.clip((-y + 0.18) / 0.58, 0, 1)
-    right_mag_weight = (right_mag * core * (0.20 if light else 0.30))[..., None]
-    rgb = rgb * (1 - right_mag_weight) + magc * right_mag_weight
-
-    streak_weight = np.clip(streak * 0.52, 0, 1)[..., None]
-    rgb = rgb * (1 - streak_weight) + np.array([1.0, 0.92, 0.1], dtype=np.float32) * streak_weight
-
-    alpha = np.clip(halo * (0.42 if light else 0.48) + outer * (0.46 if light else 0.62) + core * 0.46 + mag * (0.12 if light else 0.18), 0, 1)
-    edge = 1 - np.maximum(np.abs(x), np.abs(y))
-    alpha *= np.clip(edge / 0.07, 0, 1) ** 0.9
-    rgba = np.dstack([np.clip(rgb, 0, 1), np.clip(alpha, 0, 1)])
-    return (rgba * 255).astype(np.uint8)
+    alpha = np.clip(alpha_max, 0, 1)
+    edge_distance = 1 - np.maximum(np.abs(tx * 2 - 1), np.abs(ty * 2 - 1))
+    alpha *= np.clip(edge_distance / 0.06, 0, 1) ** 0.85
+    rgba = np.dstack([np.clip(rgb, 0, 1), alpha])
+    pixels = (rgba * 255).astype(np.uint8)
+    # Official fallback media is square but object-fit framing enlarges the
+    # shader output. Bake the central 64% crop into the sprite so runtime can
+    # render it directly without another scaling/cropping pass.
+    crop = int(SIZE * 0.64)
+    offset = (SIZE - crop) // 2
+    image = Image.fromarray(pixels, "RGBA").crop((offset, offset, offset + crop, offset + crop))
+    image = image.resize((SIZE, SIZE), Image.Resampling.BILINEAR)
+    framed = np.asarray(image).astype(np.float32) / 255.0
+    edge_distance = 1 - np.maximum(np.abs(tx * 2 - 1), np.abs(ty * 2 - 1))
+    framed[:, :, 3] *= np.clip(edge_distance / 0.055, 0, 1) ** 0.85
+    return (framed * 255).astype(np.uint8)
 
 
 def write_rgb_texture(name: str, rgba: np.ndarray) -> None:
     webp_path = OUT / f"{name}.webp"
-    Image.fromarray(rgba, "RGBA").save(webp_path, "WEBP", lossless=True, quality=100, method=6)
+    # Color detail is visually noise-like and compresses well; WebP keeps the
+    # alpha channel lossless even for lossy color encoding.
+    Image.fromarray(rgba, "RGBA").save(webp_path, "WEBP", lossless=False, quality=95, method=6)
 
 def write_alpha_texture(name: str, alpha: np.ndarray) -> None:
     rgba = np.dstack([
