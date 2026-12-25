@@ -3445,6 +3445,18 @@ fn format_nonmusic_pub_date(pub_date: &str, language: InterfaceLanguage) -> Stri
     }
 }
 
+fn remapped_queue_index_after_move(current: usize, from: usize, to: usize) -> usize {
+    if current == from {
+        to
+    } else if from < current && to >= current {
+        current - 1
+    } else if from > current && to <= current {
+        current + 1
+    } else {
+        current
+    }
+}
+
 fn nonmusic_track_subtitle(track: &crate::api::Track, language: InterfaceLanguage) -> String {
     let mut parts = Vec::new();
     if track.content_type == "podcast" && !track.album_title.is_empty() {
@@ -10279,15 +10291,7 @@ impl YandexFast {
         let track = self.queue.remove(from);
         self.queue.insert(to, track);
         if let Some(current) = self.queue_index {
-            self.queue_index = Some(if current == from {
-                to
-            } else if from < current && to >= current {
-                current - 1
-            } else if from > current && to <= current {
-                current + 1
-            } else {
-                current
-            });
+            self.queue_index = Some(remapped_queue_index_after_move(current, from, to));
         }
         self.queue_selected.clear();
         self.queue_selection_anchor = None;
@@ -16123,12 +16127,14 @@ impl YandexFast {
                     .when(!collapsed, |this| {
                         this.child(
                             div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
                                 .text_sm()
                                 .font_medium()
                                 .text_color(if active { color_fg() } else { color_muted() })
                                 .child(label),
                         )
-                        .child(div().flex_1())
                     })
                     .when_some(shortcut.filter(|_| !collapsed), |this, shortcut| {
                         this.child(inline_shortcut_badge(shortcut))
@@ -29001,9 +29007,10 @@ mod tests {
         account_subscription_summary, analyze_cover_palette, fixture_audio_if_configured,
         format_continue_remaining, format_track_time_left, home_sticky_tabs_visible, kazakh_text,
         parse_csv_line, parse_yandex_music_link, playback_quality_badge, playlist_csv,
-        rate_limited, seed_hue, stream_quality_key, track_from_csv_cells, uzbek_text,
-        wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg, wave_dark_chrome,
-        AnimationQuality, InterfaceLanguage, Page, WaveAuraLayer, YandexLink,
+        rate_limited, remapped_queue_index_after_move, seed_hue, stream_quality_key,
+        track_from_csv_cells, uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics,
+        wave_aura_svg, wave_dark_chrome, AnimationQuality, InterfaceLanguage, Page, WaveAuraLayer,
+        YandexLink,
     };
 
     #[test]
@@ -29341,5 +29348,13 @@ mod tests {
         assert_eq!(prepared.info.quality, "fixture");
         assert_eq!(prepared.info.bitrate, 0);
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn queue_reorder_regression_preserves_current_track_identity() {
+        assert_eq!(remapped_queue_index_after_move(2, 2, 0), 0);
+        assert_eq!(remapped_queue_index_after_move(2, 0, 2), 1);
+        assert_eq!(remapped_queue_index_after_move(2, 3, 1), 3);
+        assert_eq!(remapped_queue_index_after_move(2, 0, 1), 2);
     }
 }
