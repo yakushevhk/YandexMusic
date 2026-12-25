@@ -893,6 +893,8 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Популярные плейлисты" => "Танымал плейлисттер",
         "Недавние запросы" => "Соңғы сұраулар",
         "Ничего не найдено" => "Ештеңе табылмады",
+        "Не удалось выполнить поиск" => "Іздеу орындалмады",
+        "Повторить" => "Қайталау",
         "Все" => "Барлығы",
         "Треки" => "Тректер",
         "Альбомы" => "Альбомдар",
@@ -1355,6 +1357,8 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Популярные плейлисты" => "Ommabop pleylistlar",
         "Недавние запросы" => "So‘nggi so‘rovlar",
         "Ничего не найдено" => "Hech narsa topilmadi",
+        "Не удалось выполнить поиск" => "Qidiruv bajarilmadi",
+        "Повторить" => "Qayta urinish",
         "Все" => "Barchasi",
         "Треки" => "Treklar",
         "Альбомы" => "Albomlar",
@@ -2135,6 +2139,7 @@ pub struct YandexFast {
     detail_scroll: ScrollHandle,
     nonmusic_tab: usize,
     search_results: Option<SearchResults>,
+    search_error: Option<String>,
     search_filter: SearchFilter,
     detail: Option<DetailData>,
     wave_tracks: Vec<Track>,
@@ -6671,6 +6676,31 @@ struct PreparedAudio {
     stream_finished: bool,
 }
 
+fn fixture_audio_if_configured(
+    path: Option<&std::path::Path>,
+    track: &Track,
+) -> Result<Option<PreparedAudio>> {
+    let Some(path) = path else {
+        return Ok(None);
+    };
+    let bytes = std::fs::read(path)?;
+    Ok(Some(PreparedAudio {
+        data: AudioData::memory(bytes.into()),
+        info: StreamInfo {
+            url: format!("fixture://{}", path.display()),
+            codec: path
+                .extension()
+                .and_then(|extension| extension.to_str())
+                .unwrap_or("fixture")
+                .to_ascii_lowercase(),
+            quality: "fixture".into(),
+            bitrate: 0,
+        },
+        stream_position: track.stream_position_sec,
+        stream_finished: track.stream_finished,
+    }))
+}
+
 fn prepare_audio(
     token: String,
     track: Track,
@@ -6678,6 +6708,14 @@ fn prepare_audio(
     efficient: bool,
     progressive: bool,
 ) -> Result<PreparedAudio> {
+    if let Some(prepared) = fixture_audio_if_configured(
+        std::env::var_os("YANDEXFAST_TEST_AUDIO_FIXTURE")
+            .map(std::path::PathBuf::from)
+            .as_deref(),
+        &track,
+    )? {
+        return Ok(prepared);
+    }
     let client = YandexClient::new(token);
     let mut stream_position = track.stream_position_sec;
     let mut stream_finished = track.stream_finished;
@@ -7312,6 +7350,7 @@ impl YandexFast {
             detail_scroll: ScrollHandle::new(),
             nonmusic_tab: 0,
             search_results: None,
+            search_error: None,
             search_filter: SearchFilter::All,
             detail: None,
             wave_tracks: Vec::new(),
@@ -10687,6 +10726,7 @@ impl YandexFast {
         local::push_recent_search(&mut self.recent_searches, &query);
         self.page = Page::Search;
         self.search_loading = true;
+        self.search_error = None;
         self.error = None;
         cx.notify();
         let token = self.token.clone();
@@ -10729,8 +10769,14 @@ impl YandexFast {
                         );
                         this.prefetch_covers(urls, cx);
                         this.search_results = Some(results);
+                        this.search_error = None;
                     }
-                    Err(err) => this.show_error(format!("{}: {err:#}", this.tr("Поиск", "Search"))),
+                    Err(err) => {
+                        let message = format!("{err:#}");
+                        this.search_results = None;
+                        this.search_error = Some(message.clone());
+                        this.show_error(format!("{}: {message}", this.tr("Поиск", "Search")));
+                    }
                 }
                 cx.notify();
             })
@@ -12542,6 +12588,7 @@ impl YandexFast {
     fn open_main_page(&mut self, page: Page, cx: &mut Context<Self>) {
         self.command_palette_visible = false;
         self.context_menu = None;
+        self.track_modal_generation = self.track_modal_generation.wrapping_add(1);
         self.focused_track_index = None;
         self.invalidate_detail_requests();
         self.detail_loading = false;
@@ -12862,6 +12909,40 @@ impl YandexFast {
         });
         cx.stop_propagation();
         cx.notify();
+    }
+
+    fn content_click_blocked_by_overlay(&self) -> bool {
+        self.context_menu.is_some()
+            || self.track_modal.is_some()
+            || self.settings_dialog.is_some()
+            || self.command_palette_visible
+            || self.onboarding_visible
+            || self.changelog_visible
+    }
+
+    fn schedule_track_modal(
+        &mut self,
+        track: Track,
+        tracks: TrackRowQueue,
+        index: usize,
+        wave: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.track_modal_generation = self.track_modal_generation.wrapping_add(1);
+        let generation = self.track_modal_generation;
+        cx.spawn(async move |this, cx| {
+            cx.background_spawn(async move {
+                std::thread::sleep(std::time::Duration::from_millis(320));
+            })
+            .await;
+            this.update(cx, |this, cx| {
+                if this.track_modal_generation == generation && this.track_modal.is_none() {
+                    this.open_track_modal(track, tracks, index, wave, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn open_track_modal(
@@ -13516,7 +13597,12 @@ impl YandexFast {
             .id("context-menu-backdrop")
             .absolute()
             .inset_0()
-            .on_click(cx.listener(|this, _, _, cx| this.close_context_menu_deferred(cx)))
+            .size_full()
+            .occlude()
+            .on_click(cx.listener(|this, _, _, cx| {
+                cx.stop_propagation();
+                this.close_context_menu_deferred(cx);
+            }))
             .child(
                 div()
                     .id("context-menu-panel")
@@ -14859,41 +14945,47 @@ impl YandexFast {
             );
 
         Some(
-            div().id("track-modal-backdrop").absolute().inset_0().child(
-                div().h_flex().size_full().justify_end().p_4().child(
-                    div()
-                        .id("track-modal-panel")
-                        .w(px(430.))
-                        .max_w(px(430.))
-                        .h_full()
-                        .rounded(px(16.))
-                        .border_1()
-                        .border_color(color_border())
-                        .bg(color_panel())
-                        .shadow_lg()
-                        .overflow_hidden()
-                        .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
-                        .child(
-                            div().relative().size_full().child(close_button).child(
-                                div()
-                                    .id("track-modal-scroll")
-                                    .size_full()
-                                    .overflow_y_scrollbar()
-                                    .py_6()
-                                    .child(
-                                        div().v_flex().w_full().child(header).child(
-                                            div()
-                                                .v_flex()
-                                                .w_full()
-                                                .mt(px(38.))
-                                                .gap_8()
-                                                .children(sections),
+            div()
+                .id("track-modal-backdrop")
+                .absolute()
+                .inset_0()
+                .size_full()
+                .occlude()
+                .child(
+                    div().h_flex().size_full().justify_end().p_4().child(
+                        div()
+                            .id("track-modal-panel")
+                            .w(px(430.))
+                            .max_w(px(430.))
+                            .h_full()
+                            .rounded(px(16.))
+                            .border_1()
+                            .border_color(color_border())
+                            .bg(color_panel())
+                            .shadow_lg()
+                            .overflow_hidden()
+                            .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
+                            .child(
+                                div().relative().size_full().child(close_button).child(
+                                    div()
+                                        .id("track-modal-scroll")
+                                        .size_full()
+                                        .overflow_y_scrollbar()
+                                        .py_6()
+                                        .child(
+                                            div().v_flex().w_full().child(header).child(
+                                                div()
+                                                    .v_flex()
+                                                    .w_full()
+                                                    .mt(px(38.))
+                                                    .gap_8()
+                                                    .children(sections),
+                                            ),
                                         ),
-                                    ),
+                                ),
                             ),
-                        ),
+                    ),
                 ),
-            ),
         )
     }
 
@@ -14940,6 +15032,8 @@ impl YandexFast {
             self.return_page = self.page;
         }
         self.page = Page::Lyrics;
+        self.track_modal = None;
+        self.context_menu = None;
         self.page_transition_epoch = self.page_transition_epoch.wrapping_add(1);
         let lyrics_match = self
             .current_track
@@ -14960,6 +15054,8 @@ impl YandexFast {
             self.return_page = self.page;
         }
         self.page = Page::NowPlaying;
+        self.track_modal = None;
+        self.context_menu = None;
         self.now_playing_sync_lyrics = false;
         self.now_playing_play_queue = false;
         self.page_transition_epoch = self.page_transition_epoch.wrapping_add(1);
@@ -15687,6 +15783,8 @@ impl YandexFast {
             .id("onboarding-backdrop")
             .absolute()
             .inset_0()
+            .size_full()
+            .occlude()
             .bg(SCRIM_BLACK.opacity(0.64))
             .flex()
             .items_center()
@@ -15730,6 +15828,8 @@ impl YandexFast {
             .id("changelog-backdrop")
             .absolute()
             .inset_0()
+            .size_full()
+            .occlude()
             .bg(SCRIM_BLACK.opacity(0.66))
             .flex()
             .items_center()
@@ -15827,6 +15927,7 @@ impl YandexFast {
         let palette_width = (self.viewport_width - 80.0).clamp(280.0, 600.0);
         div()
             .absolute()
+            .occlude()
             .top(px(86.))
             .left(relative(0.5))
             .ml(-px(palette_width / 2.0))
@@ -15988,7 +16089,12 @@ impl YandexFast {
                     this.library_tab = LibraryTab::Podcasts;
                 }
                 this.open_main_page(page, cx);
-                this.root_focus.focus(window, cx);
+                if page == Page::Search {
+                    let handle = this.search_input.read(cx).focus_handle(cx);
+                    handle.focus(window, cx);
+                } else {
+                    this.root_focus.focus(window, cx);
+                }
             }))
     }
 
@@ -16969,6 +17075,9 @@ impl YandexFast {
                             let track = track.clone();
                             let tracks = tracks.clone();
                             move |this, event: &ClickEvent, _, cx| {
+                                if this.content_click_blocked_by_overlay() {
+                                    return;
+                                }
                                 let modifiers = event.modifiers();
                                 if (queue_reorder || editable_row)
                                     && (modifiers.control || modifiers.platform)
@@ -17014,6 +17123,8 @@ impl YandexFast {
                                     return;
                                 }
                                 if event.click_count() >= 2 {
+                                    this.track_modal_generation =
+                                        this.track_modal_generation.wrapping_add(1);
                                     let queue = match &tracks {
                                         TrackRowQueue::Snapshot(tracks) => tracks.as_ref().clone(),
                                         TrackRowQueue::LikedLibrary => this
@@ -17024,7 +17135,7 @@ impl YandexFast {
                                     };
                                     this.play_tracks_with_mode(queue, index, wave, cx);
                                 } else {
-                                    this.open_track_modal(
+                                    this.schedule_track_modal(
                                         track.clone(),
                                         tracks.clone(),
                                         index,
@@ -19864,6 +19975,42 @@ impl YandexFast {
                 ),
                 true,
             ));
+        }
+        if let Some(search_error) = self.search_error.clone() {
+            return content.child(
+                div()
+                    .v_flex()
+                    .items_center()
+                    .gap_3()
+                    .p_8()
+                    .child(
+                        div()
+                            .text_size(px(28.))
+                            .line_height(px(28.))
+                            .font_bold()
+                            .text_center()
+                            .text_color(color_fg().opacity(0.9))
+                            .child(self.tr("Музыка работает нестабильно", "Music is unstable")),
+                    )
+                    .child(
+                        div()
+                            .max_w(px(520.))
+                            .text_size(px(14.))
+                            .line_height(px(20.))
+                            .text_center()
+                            .text_color(color_muted())
+                            .child(format!(
+                                "{}: {search_error}",
+                                self.tr("Не удалось выполнить поиск", "Search failed")
+                            )),
+                    )
+                    .child(
+                        Button::new("search-error-retry")
+                            .primary()
+                            .label(self.tr("Повторить", "Retry"))
+                            .on_click(cx.listener(|this, _, _, cx| this.perform_search(cx))),
+                    ),
+            );
         }
         let Some(results) = self.search_results.clone() else {
             return content.child(empty_state(
@@ -26824,6 +26971,8 @@ impl YandexFast {
             div()
                 .absolute()
                 .inset_0()
+                .size_full()
+                .occlude()
                 .bg(color_black().opacity(0.64))
                 .flex()
                 .items_center()
@@ -27212,15 +27361,20 @@ impl YandexFast {
                     .on_click(cx.listener({
                         let track = track.clone();
                         move |this, event: &ClickEvent, _, cx| {
+                            if this.content_click_blocked_by_overlay() {
+                                return;
+                            }
                             if let Some(track) = track.clone() {
                                 if event.click_count() >= 2 {
+                                    this.track_modal_generation =
+                                        this.track_modal_generation.wrapping_add(1);
                                     this.open_now_playing(cx);
                                 } else {
                                     let index = this.queue_index.unwrap_or(0);
                                     let wave = this.queue_is_wave;
                                     let tracks =
                                         TrackRowQueue::Snapshot(Arc::new(this.queue.clone()));
-                                    this.open_track_modal(track, tracks, index, wave, cx);
+                                    this.schedule_track_modal(track, tracks, index, wave, cx);
                                 }
                             }
                         }
@@ -28762,12 +28916,12 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        account_subscription_summary, analyze_cover_palette, format_continue_remaining,
-        format_track_time_left, home_sticky_tabs_visible, kazakh_text, parse_csv_line,
-        parse_yandex_music_link, playback_quality_badge, playlist_csv, rate_limited, seed_hue,
-        stream_quality_key, track_from_csv_cells, uzbek_text, wave_aura_animation_enabled,
-        wave_aura_dynamics, wave_aura_svg, wave_dark_chrome, AnimationQuality, InterfaceLanguage,
-        Page, WaveAuraLayer, YandexLink,
+        account_subscription_summary, analyze_cover_palette, fixture_audio_if_configured,
+        format_continue_remaining, format_track_time_left, home_sticky_tabs_visible, kazakh_text,
+        parse_csv_line, parse_yandex_music_link, playback_quality_badge, playlist_csv,
+        rate_limited, seed_hue, stream_quality_key, track_from_csv_cells, uzbek_text,
+        wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg, wave_dark_chrome,
+        AnimationQuality, InterfaceLanguage, Page, WaveAuraLayer, YandexLink,
     };
 
     #[test]
@@ -29070,5 +29224,40 @@ mod tests {
         assert_eq!(parsed.title, "Привет, \"музыка\"");
         assert_eq!(parsed.album_title, "Альбом, с запятой");
         assert_eq!(parsed.duration_ms, 123_000);
+    }
+
+    #[test]
+    fn audio_fixture_uses_only_local_bytes_and_metadata() {
+        let path = std::env::temp_dir().join(format!(
+            "yandexfast-fixture-{}-{}.bin",
+            std::process::id(),
+            "test"
+        ));
+        std::fs::write(&path, b"fixture-tone").unwrap();
+        let track = crate::api::Track {
+            id: "fixture".into(),
+            title: "Fixture".into(),
+            artists: vec!["Tone".into()],
+            artist_ids: Vec::new(),
+            album_id: "fixture-album".into(),
+            album_title: "Fixture album".into(),
+            duration_ms: 10_000,
+            cover_uri: String::new(),
+            available: true,
+            lyrics_available: false,
+            explicit: false,
+            content_type: String::new(),
+            remember_position: false,
+            stream_position_sec: None,
+            stream_finished: false,
+            pub_date: String::new(),
+        };
+        let prepared = fixture_audio_if_configured(Some(&path), &track)
+            .unwrap()
+            .expect("fixture audio");
+        assert_eq!(prepared.data.byte_len(), Some(12));
+        assert_eq!(prepared.info.quality, "fixture");
+        assert_eq!(prepared.info.bitrate, 0);
+        let _ = std::fs::remove_file(path);
     }
 }
