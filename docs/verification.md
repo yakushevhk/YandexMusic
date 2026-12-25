@@ -389,7 +389,7 @@ Release workflow собирает Linux `x86_64`, macOS Universal (`arm64` + `x8
 - изолированный deterministic fixture состоял из четырёх сгенерированных non-musical WAV tones; `YANDEX_MUSIC_TOKEN=local-device-fixture-token` не является реальным auth. Аудио cache isolated/default остался `0` файлов.
 - native evidence зафиксировала hover waveform, volume drag/mute round-trip, shuffle next/previous history без повторов внутри round, repeat Off/All/One state cycle, crossfade overlap через PCM monitor trace, Ctrl speed shortcuts, Ctrl shortcut hints, EQ right sheet, settings update/changelog/diagnostics controls, exact mini-player `460×168`/`460×306` и restore в main.
 - responsive/theme/language evidence: real `800×600`, `1280×800`, `1920×1080`, dark/light, RU/EN; contact sheet: `docs/audit-evidence/8768d6b/039-responsive-theme-language-contact-sheet.png`.
-- targeted regression suite выросла до `85/85` tests; `cargo fmt --check`, `cargo clippy -- -D warnings`, `scripts/check_i18n.py` и build проверяются перед scoped push. READY_MATRIX после этого milestone: `164 PASS / 36 BLOCKED / 18 UNSUPPORTED / 0 FAIL`.
+- targeted regression suite выросла до `86/86` tests; `cargo fmt --check`, `cargo clippy -- -D warnings`, `scripts/check_i18n.py` и build проверяются перед scoped push. READY_MATRIX после этого milestone: `164 PASS / 36 BLOCKED / 18 UNSUPPORTED / 0 FAIL`.
 - ограничения не изменились: fixture не доказывает service playback Яндекса; catalog/search/rotor/lyrics и live comparison оригинала остаются внешне заблокированы `451`, `403 no-rights`, регионом и отсутствием Plus.
 
 ## Сводка по платформам

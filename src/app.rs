@@ -7350,13 +7350,19 @@ enum IssueDraftDecision {
     Open(String),
 }
 
-fn issue_draft_decision(reviewed_report: Option<&str>, current_report: &str) -> IssueDraftDecision {
-    if reviewed_report != Some(current_report) {
+fn issue_draft_decision(
+    reviewed_report: Option<&str>,
+    _current_report: &str,
+) -> IssueDraftDecision {
+    let Some(reviewed_report) = reviewed_report else {
         return IssueDraftDecision::CopyForReview;
-    }
+    };
+    // FPS/memory/network counters change continuously after the user copies the
+    // report. The draft must use the exact reviewed snapshot; requiring exact
+    // equality with a freshly generated report would make the second click unreachable.
     let report = format!(
         "Опишите проблему и шаги воспроизведения выше этого блока.\n\n```text\n{}\n```",
-        current_report
+        reviewed_report
     );
     let encoded: String = url::form_urlencoded::byte_serialize(report.as_bytes()).collect();
     IssueDraftDecision::Open(format!(
@@ -30956,6 +30962,20 @@ mod tests {
         assert!(open_url_with(&url, &mut fake_opener));
         assert_eq!(opened.len(), 1);
         assert!(opened[0].starts_with("https://github.com/yakushevhk/YandexMusic/issues/new"));
+    }
+
+    #[test]
+    fn issue_draft_uses_reviewed_snapshot_even_when_live_metrics_change() {
+        let reviewed = "fps: 30
+cache: path redacted";
+        let changed_live_report = "fps: 31
+cache: path redacted";
+        let decision = issue_draft_decision(Some(reviewed), changed_live_report);
+        let IssueDraftDecision::Open(url) = decision else {
+            panic!("reviewed snapshot should remain openable");
+        };
+        assert!(url.contains("fps%3A+30"));
+        assert!(!url.contains("fps%3A+31"));
     }
 
     #[test]
