@@ -27775,7 +27775,10 @@ impl YandexFast {
                                             .on_click(cx.listener(|this, _, window, cx| {
                                                 this.start_device_login(cx);
                                                 if this.device_login.active() {
-                                                    this.device_cancel_focus.focus(window, cx);
+                                                    let focus = this.device_cancel_focus.clone();
+                                                    window.defer(cx, move |window, cx| {
+                                                        focus.focus(window, cx);
+                                                    });
                                                 }
                                             })),
                                     )
