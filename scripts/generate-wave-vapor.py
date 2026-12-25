@@ -27,8 +27,8 @@ SIZE = 512
 # these are representative measured values, not extra canonical shader constants.
 FLAME_TIME_START = 835.0
 FLAME_TIME_STEP = 0.5
-FLAME_HORIZONTAL_FIT = 1.0
-BAKED_AUDIO = (0.25, 0.30, 0.10)
+FLAME_HORIZONTAL_FIT = 0.82
+BAKED_AUDIO = (0.05, 0.06, 0.02)
 
 
 def fourier_noise(theta: np.ndarray, rng: np.random.Generator, harmonics: int, power: float) -> np.ndarray:
