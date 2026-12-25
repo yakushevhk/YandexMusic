@@ -11978,6 +11978,32 @@ impl YandexFast {
         }
     }
 
+    fn open_focused_track_context_menu(&mut self, cx: &mut Context<Self>) {
+        if self.command_palette_visible || self.onboarding_visible {
+            return;
+        }
+        let (tracks, wave) = self.keyboard_tracks(cx);
+        let Some(index) = self.focused_track_index else {
+            return;
+        };
+        let Some(track) = tracks.get(index).cloned() else {
+            return;
+        };
+        self.open_context_menu(
+            ContextMenuTarget::Track {
+                track,
+                tracks: TrackRowQueue::Snapshot(Arc::new(tracks)),
+                index,
+                wave,
+            },
+            point(
+                px((self.viewport_width - 320.0).max(24.0)),
+                px((self.viewport_height * 0.45).max(120.0)),
+            ),
+            cx,
+        );
+    }
+
     fn focused_keyboard_track(&mut self, cx: &mut Context<Self>) -> Option<Track> {
         let (tracks, _) = self.keyboard_tracks(cx);
         self.focused_track_index
@@ -12738,6 +12764,15 @@ impl YandexFast {
         let focused_control = window
             .focused(cx)
             .is_some_and(|handle| handle != self.root_focus && handle != self.overlay_focus);
+        let track_menu_key = keystroke.key.eq_ignore_ascii_case("menu")
+            || (keystroke.key.eq_ignore_ascii_case("f10") && modifiers.shift);
+        if track_menu_key && !typing && !focused_control {
+            self.open_focused_track_context_menu(cx);
+            window.prevent_default();
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
         if keystroke.key == "enter" && !modifiers.modified() && !typing && !focused_control {
             self.activate_keyboard_track(cx);
             window.prevent_default();
@@ -23120,143 +23155,147 @@ impl YandexFast {
                                 } else {
                                     station.description.clone()
                                 };
-                                div()
-                                    .id(format!("station-{}", station.seed.replace(':', "-")))
-                                    .relative()
-                                    .w(px(station_width))
-                                    .h(px(154.))
-                                    .rounded_2xl()
-                                    .overflow_hidden()
-                                    .bg(linear_gradient(
-                                        125.,
-                                        linear_color_stop(deep.opacity(0.96), 0.),
-                                        linear_color_stop(SCRIM_BLACK.opacity(0.94), 1.),
-                                    ))
-                                    .border_1()
-                                    .border_color(accent.opacity(0.24))
-                                    .cursor_pointer()
-                                    .hover(|this| this.border_color(accent.opacity(0.58)))
-                                    .when(!station.image_url.is_empty(), |this| {
-                                        let image = if let Some(path) =
-                                            cached_cover_variant(&station.image_url)
-                                        {
-                                            img(path)
-                                        } else {
-                                            img(station.image_url.clone())
-                                        };
-                                        this.child(
-                                            image
-                                                .absolute()
-                                                .inset_0()
-                                                .size_full()
-                                                .object_fit(ObjectFit::Cover)
-                                                .opacity(0.54),
-                                        )
-                                    })
-                                    .child(div().absolute().inset_0().bg(linear_gradient(
-                                        108.,
-                                        linear_color_stop(SCRIM_BLACK.opacity(0.08), 0.),
-                                        linear_color_stop(SCRIM_BLACK.opacity(0.78), 0.72),
-                                    )))
-                                    .child(
-                                        div()
+                                gpui_kit::base::Button::new(format!(
+                                    "station-{}",
+                                    station.seed.replace(':', "-")
+                                ))
+                                .accessibility_label(station.name.clone())
+                                .relative()
+                                .w(px(station_width))
+                                .h(px(154.))
+                                .rounded_2xl()
+                                .overflow_hidden()
+                                .bg(linear_gradient(
+                                    125.,
+                                    linear_color_stop(deep.opacity(0.96), 0.),
+                                    linear_color_stop(SCRIM_BLACK.opacity(0.94), 1.),
+                                ))
+                                .border_1()
+                                .border_color(accent.opacity(0.24))
+                                .cursor_pointer()
+                                .hover(|this| this.border_color(accent.opacity(0.58)))
+                                .focus_visible(|this| this.border_color(color_yellow()))
+                                .when(!station.image_url.is_empty(), |this| {
+                                    let image = if let Some(path) =
+                                        cached_cover_variant(&station.image_url)
+                                    {
+                                        img(path)
+                                    } else {
+                                        img(station.image_url.clone())
+                                    };
+                                    this.child(
+                                        image
                                             .absolute()
-                                            .left_0()
-                                            .top_0()
-                                            .bottom_0()
-                                            .w(px(4.))
-                                            .bg(accent.opacity(0.88)),
-                                    )
-                                    .child(
-                                        div()
-                                            .v_flex()
+                                            .inset_0()
                                             .size_full()
-                                            .justify_between()
-                                            .p_4()
-                                            .child(
-                                                div()
-                                                    .h_flex()
-                                                    .items_center()
-                                                    .justify_between()
-                                                    .child(
-                                                        div()
-                                                            .px_2()
-                                                            .py_1()
-                                                            .rounded_full()
-                                                            .bg(ON_VIVID.opacity(0.14))
-                                                            .text_size(px(10.))
-                                                            .font_bold()
-                                                            .text_color(ON_VIVID.opacity(0.9))
-                                                            .child(kind_label),
-                                                    )
-                                                    .child(
-                                                        Icon::new(match station.kind.as_str() {
-                                                            "mood" => IconName::Sparkles,
-                                                            "genre" => IconName::Music,
-                                                            "activity" => IconName::Activity,
-                                                            _ => IconName::Radio,
-                                                        })
-                                                        .small()
-                                                        .text_color(ON_VIVID.opacity(0.72)),
-                                                    ),
-                                            )
-                                            .child(
-                                                div()
-                                                    .h_flex()
-                                                    .items_end()
-                                                    .justify_between()
-                                                    .gap_3()
-                                                    .child(
-                                                        div()
-                                                            .v_flex()
-                                                            .flex_1()
-                                                            .min_w_0()
-                                                            .gap_1()
-                                                            .child(
-                                                                div()
-                                                                    .text_lg()
-                                                                    .line_height(px(22.))
-                                                                    .whitespace_normal()
-                                                                    .line_clamp(2)
-                                                                    .font_bold()
-                                                                    .text_color(ON_VIVID)
-                                                                    .child(station.name.clone()),
-                                                            )
-                                                            .child(
-                                                                div()
-                                                                    .truncate()
-                                                                    .text_xs()
-                                                                    .text_color(
-                                                                        ON_VIVID.opacity(0.72),
-                                                                    )
-                                                                    .child(description),
-                                                            ),
-                                                    )
-                                                    .child(
-                                                        div()
-                                                            .flex_shrink_0()
-                                                            .size_10()
-                                                            .rounded_full()
-                                                            .bg(ON_VIVID.opacity(0.16))
-                                                            .border_1()
-                                                            .border_color(ON_VIVID.opacity(0.18))
-                                                            .flex()
-                                                            .items_center()
-                                                            .justify_center()
-                                                            .child(
-                                                                Icon::new(IconName::Play)
-                                                                    .small()
-                                                                    .text_color(ON_VIVID),
-                                                            ),
-                                                    ),
-                                            ),
+                                            .object_fit(ObjectFit::Cover)
+                                            .opacity(0.54),
                                     )
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                })
+                                .child(div().absolute().inset_0().bg(linear_gradient(
+                                    108.,
+                                    linear_color_stop(SCRIM_BLACK.opacity(0.08), 0.),
+                                    linear_color_stop(SCRIM_BLACK.opacity(0.78), 0.72),
+                                )))
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .left_0()
+                                        .top_0()
+                                        .bottom_0()
+                                        .w(px(4.))
+                                        .bg(accent.opacity(0.88)),
+                                )
+                                .child(
+                                    div()
+                                        .v_flex()
+                                        .size_full()
+                                        .justify_between()
+                                        .p_4()
+                                        .child(
+                                            div()
+                                                .h_flex()
+                                                .items_center()
+                                                .justify_between()
+                                                .child(
+                                                    div()
+                                                        .px_2()
+                                                        .py_1()
+                                                        .rounded_full()
+                                                        .bg(ON_VIVID.opacity(0.14))
+                                                        .text_size(px(10.))
+                                                        .font_bold()
+                                                        .text_color(ON_VIVID.opacity(0.9))
+                                                        .child(kind_label),
+                                                )
+                                                .child(
+                                                    Icon::new(match station.kind.as_str() {
+                                                        "mood" => IconName::Sparkles,
+                                                        "genre" => IconName::Music,
+                                                        "activity" => IconName::Activity,
+                                                        _ => IconName::Radio,
+                                                    })
+                                                    .small()
+                                                    .text_color(ON_VIVID.opacity(0.72)),
+                                                ),
+                                        )
+                                        .child(
+                                            div()
+                                                .h_flex()
+                                                .items_end()
+                                                .justify_between()
+                                                .gap_3()
+                                                .child(
+                                                    div()
+                                                        .v_flex()
+                                                        .flex_1()
+                                                        .min_w_0()
+                                                        .gap_1()
+                                                        .child(
+                                                            div()
+                                                                .text_lg()
+                                                                .line_height(px(22.))
+                                                                .whitespace_normal()
+                                                                .line_clamp(2)
+                                                                .font_bold()
+                                                                .text_color(ON_VIVID)
+                                                                .child(station.name.clone()),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .truncate()
+                                                                .text_xs()
+                                                                .text_color(ON_VIVID.opacity(0.72))
+                                                                .child(description),
+                                                        ),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .flex_shrink_0()
+                                                        .size_10()
+                                                        .rounded_full()
+                                                        .bg(ON_VIVID.opacity(0.16))
+                                                        .border_1()
+                                                        .border_color(ON_VIVID.opacity(0.18))
+                                                        .flex()
+                                                        .items_center()
+                                                        .justify_center()
+                                                        .child(
+                                                            Icon::new(IconName::Play)
+                                                                .small()
+                                                                .text_color(ON_VIVID),
+                                                        ),
+                                                ),
+                                        ),
+                                )
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
                                         this.page = Page::Wave;
                                         this.page_transition_epoch =
                                             this.page_transition_epoch.wrapping_add(1);
                                         this.load_wave_with_seed(Some(seed.clone()), true, cx);
-                                    }))
+                                    },
+                                ))
                             })),
                     ),
             );
