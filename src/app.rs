@@ -23587,7 +23587,7 @@ impl YandexFast {
                 _ => String::new(),
             };
             let scroll_y: f32 = self.detail_scroll.offset().y.into();
-            let scrolled = scroll_y > 10.0;
+            let scrolled = scroll_y < -10.0;
             let compact = self.viewport_width < 768.0;
             let title_size = if scrolled { 22.0 } else { 32.0 };
             let title_line_height = if scrolled { 26.0 } else { 32.0 };
