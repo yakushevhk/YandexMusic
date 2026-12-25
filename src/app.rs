@@ -2618,6 +2618,75 @@ fn section_title(title: impl Into<SharedString>) -> Div {
         .child(title.into())
 }
 
+fn nonmusic_link_url(link: &str) -> String {
+    if link.starts_with('/') {
+        format!("https://music.yandex.ru{link}")
+    } else {
+        link.to_string()
+    }
+}
+
+fn linked_section_title(
+    id: impl Into<ElementId>,
+    title: impl Into<SharedString>,
+    link: &str,
+    cx: &mut Context<YandexFast>,
+) -> Stateful<Div> {
+    let link = nonmusic_link_url(link);
+    let has_link = !link.is_empty();
+    div()
+        .id(id)
+        .group("nonmusic-block-title")
+        .h_flex()
+        .items_center()
+        .gap_1()
+        .when(has_link, |this| this.cursor_pointer())
+        .child(section_title(title))
+        .when(has_link, |this| {
+            this.child(
+                div()
+                    .relative()
+                    .size(px(24.))
+                    .flex_shrink_0()
+                    .child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .top_0()
+                            .group_hover("nonmusic-block-title", |this| this.invisible())
+                            .child(
+                                Icon::new(IconName::ChevronRight)
+                                    .with_size(px(24.))
+                                    .text_color(color_fg()),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(8.))
+                            .top_0()
+                            .invisible()
+                            .group_hover("nonmusic-block-title", |this| this.visible())
+                            .child(
+                                Icon::new(IconName::ChevronRight)
+                                    .with_size(px(24.))
+                                    .text_color(color_fg()),
+                            ),
+                    ),
+            )
+        })
+        .on_click(cx.listener(move |this, _, _, cx| {
+            if link.is_empty() {
+                return;
+            }
+            if let Some(internal) = parse_yandex_music_link(&link) {
+                this.open_yandex_link(internal, cx);
+            } else {
+                let _ = open::that(&link);
+            }
+        }))
+}
+
 fn page_title(title: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(32.))
@@ -3133,6 +3202,42 @@ fn canonical_carousel_section(
                 .items_center()
                 .justify_between()
                 .child(section_title(title))
+                .when(show_controls, |this| {
+                    this.child(carousel_controls(scroll.clone(), &key, item_count))
+                }),
+        )
+        .child(horizontal_card_carousel_with_handle(cards, key, scroll))
+}
+
+fn canonical_nonmusic_carousel_section(
+    key: &str,
+    title: impl Into<SharedString>,
+    view_all_link: &str,
+    cards: Vec<AnyElement>,
+    show_controls: bool,
+    cx: &mut Context<YandexFast>,
+) -> Stateful<Div> {
+    let key = format!("nonmusic-{}", key);
+    let scroll = carousel_scroll_handle(&key);
+    let item_count = cards.len();
+    div()
+        .id(ElementId::Name(format!("{key}-carousel-section").into()))
+        .group("carousel-section")
+        .v_flex()
+        .w_full()
+        .gap_3()
+        .child(
+            div()
+                .h_flex()
+                .w_full()
+                .items_center()
+                .justify_between()
+                .child(linked_section_title(
+                    ElementId::Name(format!("{key}-title").into()),
+                    title,
+                    view_all_link,
+                    cx,
+                ))
                 .when(show_controls, |this| {
                     this.child(carousel_controls(scroll.clone(), &key, item_count))
                 }),
@@ -17551,10 +17656,13 @@ impl YandexFast {
                     } else {
                         block.title.clone().into()
                     };
-                    content = content.child(canonical_carousel_section(
+                    content = content.child(canonical_nonmusic_carousel_section(
+                        &format!("{}-promotions", block.id),
                         title,
+                        &block.view_all_link,
                         cards,
                         self.viewport_width >= 768.0,
+                        cx,
                     ));
                 }
             }
@@ -17700,7 +17808,12 @@ impl YandexFast {
                         .v_flex()
                         .w_full()
                         .gap_3()
-                        .child(section_title(title))
+                        .child(linked_section_title(
+                            ElementId::Name(format!("nonmusic-mixes-title-{}", block.id).into()),
+                            title,
+                            &block.view_all_link,
+                            cx,
+                        ))
                         .child(div().h_flex().w_full().flex_wrap().gap_4().children(cards)),
                 );
             }
@@ -17735,21 +17848,42 @@ impl YandexFast {
                     })
                     .collect();
                 let title: SharedString = block.title.clone().into();
-                content = content.child(canonical_carousel_section(
+                content = content.child(canonical_nonmusic_carousel_section(
+                    &format!("{}-albums", block.id),
                     title,
+                    &block.view_all_link,
                     cards,
                     self.viewport_width >= 768.0,
+                    cx,
                 ));
             }
             if !block.tracks.is_empty() {
                 let queue = Arc::new(block.tracks.clone());
                 let title: SharedString = block.title.clone().into();
-                let mut header = div()
-                    .h_flex()
-                    .w_full()
-                    .items_center()
-                    .gap_3()
-                    .child(section_title(title.clone()));
+                let playlist_link = if block.view_all_link.is_empty() {
+                    block
+                        .playlist
+                        .as_ref()
+                        .filter(|playlist| playlist.uid != 0 && playlist.kind != 0)
+                        .map(|playlist| {
+                            format!("/users/{}/playlists/{}", playlist.uid, playlist.kind)
+                        })
+                        .unwrap_or_default()
+                } else {
+                    block.view_all_link.clone()
+                };
+                let mut header =
+                    div()
+                        .h_flex()
+                        .w_full()
+                        .items_center()
+                        .gap_3()
+                        .child(linked_section_title(
+                            ElementId::Name(format!("nonmusic-playlist-title-{}", block.id).into()),
+                            title.clone(),
+                            &playlist_link,
+                            cx,
+                        ));
                 if let Some(playlist) = &block.playlist {
                     header = div()
                         .h_flex()
@@ -17762,7 +17896,15 @@ impl YandexFast {
                                 .v_flex()
                                 .min_w_0()
                                 .flex_1()
-                                .child(section_title(title.clone()))
+                                .child(linked_section_title(
+                                    ElementId::Name(
+                                        format!("nonmusic-playlist-cover-title-{}", block.id)
+                                            .into(),
+                                    ),
+                                    title.clone(),
+                                    &playlist_link,
+                                    cx,
+                                ))
                                 .child(muted(fmt_track_count(block.tracks.len()))),
                         );
                 }

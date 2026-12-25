@@ -307,6 +307,7 @@ pub struct NonMusicBlock {
     pub id: String,
     pub kind: String,
     pub title: String,
+    pub view_all_link: String,
     pub albums: Vec<Album>,
     pub promotions: Vec<NonMusicPromotion>,
     pub playlist: Option<Playlist>,
@@ -1371,6 +1372,14 @@ impl YandexClient {
                             title: raw_block
                                 .get("data")
                                 .map(|data| get_string(data, "title"))
+                                .unwrap_or_default(),
+                            view_all_link: raw_block
+                                .get("data")
+                                .and_then(|data| data.get("viewAllAction"))
+                                .map(|action| {
+                                    get_string(action, "weblink")
+                                        .or_if_empty(|| get_string(action, "deeplink"))
+                                })
                                 .unwrap_or_default(),
                             ..NonMusicBlock::default()
                         };
