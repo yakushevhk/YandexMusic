@@ -18508,19 +18508,29 @@ impl YandexFast {
                 if block.neuromusic.is_empty() {
                     return None;
                 }
-                let desktop = self.viewport_width >= 900.0;
-                let width = if desktop { 230.0 } else { 300.0 };
-                let mut row = div().h_flex().w_full().gap_4();
-                for (index, item) in block.neuromusic.iter().enumerate() {
-                    let background = hex_to_hsla(&item.background_color)
-                        .unwrap_or_else(|| color_fg().opacity(0.08));
-                    let foreground = hex_to_hsla(&item.title_color).unwrap_or_else(color_fg);
-                    row = row.child(
+                let carousel_width = self.content_width_estimate();
+                let item_width =
+                    if self.viewport_width >= 1550.0 && self.viewport_width <= 1920.0 {
+                        (carousel_width - 48.0) / 4.0
+                    } else if self.viewport_width >= 1240.0 && self.viewport_width < 1550.0 {
+                        (carousel_width - 32.0) / 3.0
+                    } else {
+                        340.0
+                    }
+                    .max(300.0);
+                let cards: Vec<AnyElement> = block
+                    .neuromusic
+                    .iter()
+                    .enumerate()
+                    .map(|(index, item)| {
+                        let background = hex_to_hsla(&item.background_color)
+                            .unwrap_or_else(|| color_fg().opacity(0.08));
+                        let foreground = hex_to_hsla(&item.title_color).unwrap_or_else(color_fg);
                         div()
                             .id(format!("home-neuromusic-{index}"))
+                            .w(px(item_width))
                             .h(px(64.))
-                            .when(desktop, |this| this.flex_1().min_w_0())
-                            .when(!desktop, |this| this.w(px(width)).flex_shrink_0())
+                            .flex_shrink_0()
                             .rounded(px(16.))
                             .border_1()
                             .border_color(color_fg().opacity(0.08))
@@ -18532,6 +18542,7 @@ impl YandexFast {
                             .child(
                                 div()
                                     .h_flex()
+                                    .max_w(px(item_width * 0.9))
                                     .items_center()
                                     .gap_1()
                                     .child(
@@ -18542,37 +18553,27 @@ impl YandexFast {
                                     .child(
                                         div()
                                             .truncate()
-                                            .text_size(px(16.))
+                                            .text_size(px(20.))
                                             .line_height(px(20.))
                                             .font_bold()
                                             .text_color(foreground)
                                             .child(item.title.clone()),
                                     ),
-                            ),
-                    );
-                }
-                let mut header = div()
-                    .v_flex()
-                    .w_full()
-                    .gap_1()
-                    .child(section_title(block.title.clone()));
-                if !block.description.is_empty() {
-                    header = header.child(
-                        div()
-                            .text_size(px(15.))
-                            .line_height(px(20.))
-                            .text_color(color_muted())
-                            .child(block.description.clone()),
-                    );
-                }
+                            )
+                            .into_any_element()
+                    })
+                    .collect();
                 Some(
-                    div()
-                        .v_flex()
-                        .w_full()
-                        .gap_3()
-                        .child(header)
-                        .child(row)
-                        .into_any_element(),
+                    canonical_nonmusic_carousel_section(
+                        &format!("home-{}", block.id),
+                        block.title.clone(),
+                        &block.view_all_link,
+                        &block.description,
+                        cards,
+                        self.viewport_width >= 768.0,
+                        cx,
+                    )
+                    .into_any_element(),
                 )
             }
             _ => None,
