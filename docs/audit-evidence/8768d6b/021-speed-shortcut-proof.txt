@@ -1,0 +1,1 @@
+Native GPUI keyboard proof: Ctrl+] changed persisted playback_speed 1.0 -> 1.25; Ctrl+[ returned it to 1.0.

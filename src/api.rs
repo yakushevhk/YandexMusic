@@ -22,6 +22,26 @@ use std::{
 };
 
 const API_BASE: &str = "https://api.music.yandex.net";
+
+#[cfg(test)]
+static TEST_API_BASE: Mutex<Option<String>> = Mutex::new(None);
+
+#[cfg(test)]
+pub fn set_test_api_base(base: Option<String>) {
+    *TEST_API_BASE.lock().unwrap_or_else(|err| err.into_inner()) = base;
+}
+
+fn api_base() -> String {
+    #[cfg(test)]
+    if let Some(base) = TEST_API_BASE
+        .lock()
+        .unwrap_or_else(|err| err.into_inner())
+        .clone()
+    {
+        return base;
+    }
+    API_BASE.to_string()
+}
 static NETWORK_REQUESTS: AtomicU64 = AtomicU64::new(0);
 static NETWORK_ERRORS: AtomicU64 = AtomicU64::new(0);
 static NETWORK_RESPONSE_BYTES: AtomicU64 = AtomicU64::new(0);
@@ -1070,7 +1090,7 @@ impl YandexClient {
     }
 
     fn get(&self, path: &str, query: &[(&str, String)]) -> Result<Value> {
-        let url = format!("{}{}", API_BASE, path);
+        let url = format!("{}{}", api_base(), path);
         network_request();
         let mut request = self
             .http
@@ -1085,7 +1105,7 @@ impl YandexClient {
     }
 
     fn post_form(&self, path: &str, form: &[(&str, String)]) -> Result<Value> {
-        let url = format!("{}{}", API_BASE, path);
+        let url = format!("{}{}", api_base(), path);
         network_request();
         let resp = self
             .http
@@ -1098,7 +1118,7 @@ impl YandexClient {
     }
 
     fn post_empty(&self, path: &str, query: &[(&str, String)]) -> Result<Value> {
-        let url = format!("{}{}", API_BASE, path);
+        let url = format!("{}{}", api_base(), path);
         network_request();
         let resp = self
             .http
@@ -1111,7 +1131,7 @@ impl YandexClient {
     }
 
     fn post_json(&self, path: &str, body: Value) -> Result<Value> {
-        let url = format!("{}{}", API_BASE, path);
+        let url = format!("{}{}", api_base(), path);
         network_request();
         let resp = self
             .http
@@ -2491,7 +2511,8 @@ impl YandexClient {
         let response = self
             .http
             .post(format!(
-                "{API_BASE}/users/{uid}/playlists/{kind}/cover/upload"
+                "{}/users/{uid}/playlists/{kind}/cover/upload",
+                api_base()
             ))
             .header("Authorization", format!("OAuth {}", self.token))
             .header("Yandex-Music-Client", DESKTOP_CLIENT)

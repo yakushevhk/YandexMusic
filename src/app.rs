@@ -27,6 +27,7 @@ use gpui_kit::component::{Icon, Sizable, StyledExt, Theme, ThemeMode, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use rand::seq::SliceRandom;
+use rand::{rngs::StdRng, SeedableRng};
 use rodio::Source as _;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -637,11 +638,161 @@ fn parse_playlist_import(
     Ok((fallback_title.to_string(), tracks))
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RepeatMode {
     Off,
     All,
     One,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ShufflePlayPlan {
+    seed: u64,
+    round: u64,
+    items: Vec<u64>,
+    order: Vec<u64>,
+    position: usize,
+}
+
+impl ShufflePlayPlan {
+    fn shuffled_round(items: &[u64], seed: u64, round: u64, avoid_first: Option<u64>) -> Vec<u64> {
+        let mut round_items = items.to_vec();
+        let mut rng = StdRng::seed_from_u64(
+            seed ^ round
+                .wrapping_mul(0x9e37_79b9_7f4a_7c15)
+                .wrapping_add(0x51ab_83cd),
+        );
+        round_items.shuffle(&mut rng);
+        if round_items.len() > 1
+            && avoid_first.is_some()
+            && round_items.first() == avoid_first.as_ref()
+        {
+            if let Some(swap_index) = round_items
+                .iter()
+                .position(|item| Some(*item) != avoid_first)
+            {
+                round_items.swap(0, swap_index);
+            }
+        }
+        round_items
+    }
+
+    fn new(items: Vec<u64>, current: u64, seed: u64) -> Option<Self> {
+        if !items.contains(&current) {
+            return None;
+        }
+        let mut order = Self::shuffled_round(&items, seed, 0, None);
+        if let Some(current_index) = order.iter().position(|item| *item == current) {
+            let current = order.remove(current_index);
+            order.insert(0, current);
+        }
+        Some(Self {
+            seed,
+            round: 0,
+            items,
+            order,
+            position: 0,
+        })
+    }
+
+    fn current(&self) -> Option<u64> {
+        self.order.get(self.position).copied()
+    }
+
+    fn trim_history(&mut self) {
+        const SHUFFLE_HISTORY_LIMIT: usize = 512;
+        if self.order.len() <= SHUFFLE_HISTORY_LIMIT {
+            return;
+        }
+        let excess = self.order.len() - SHUFFLE_HISTORY_LIMIT;
+        self.order.drain(..excess);
+        self.position = self.position.saturating_sub(excess);
+    }
+
+    fn append_next_round(&mut self) {
+        self.round = self.round.wrapping_add(1);
+        let current = self.current();
+        let next_round = Self::shuffled_round(&self.items, self.seed, self.round, current);
+        self.order.extend(next_round);
+        self.trim_history();
+    }
+
+    fn advance(&mut self, repeat: RepeatMode) -> Option<u64> {
+        if self.items.len() <= 1 {
+            return (repeat == RepeatMode::All)
+                .then(|| self.current())
+                .flatten();
+        }
+        if self.position + 1 >= self.order.len() {
+            if repeat != RepeatMode::All {
+                return None;
+            }
+            self.append_next_round();
+        }
+        if self.position + 1 >= self.order.len() {
+            return None;
+        }
+        self.position += 1;
+        self.current()
+    }
+
+    fn previous(&mut self, repeat: RepeatMode) -> Option<u64> {
+        if self.position > 0 {
+            self.position -= 1;
+            return self.current();
+        }
+        if repeat == RepeatMode::All && self.items.len() > 1 && self.order.len() > 1 {
+            self.position = self.order.len() - 1;
+            return self.current();
+        }
+        None
+    }
+
+    fn upcoming(&self, count: usize, repeat: RepeatMode) -> Vec<u64> {
+        let mut preview = self.clone();
+        let mut upcoming = Vec::new();
+        for _ in 0..count {
+            let Some(item) = preview.advance(repeat) else {
+                break;
+            };
+            if Some(item) != self.current() && !upcoming.contains(&item) {
+                upcoming.push(item);
+            }
+        }
+        upcoming
+    }
+
+    fn remove_item(&mut self, item: u64) {
+        self.items.retain(|candidate| *candidate != item);
+        let current = self.current();
+        let mut removed_before_position = 0_usize;
+        let mut kept = Vec::with_capacity(self.order.len());
+        for (index, candidate) in self.order.iter().copied().enumerate() {
+            if candidate == item {
+                if index < self.position {
+                    removed_before_position += 1;
+                }
+            } else {
+                kept.push(candidate);
+            }
+        }
+        self.order = kept;
+        self.position = self.position.saturating_sub(removed_before_position);
+        if current != Some(item) && self.position >= self.order.len() && !self.order.is_empty() {
+            self.position = self.order.len() - 1;
+        }
+    }
+
+    fn insert_next(&mut self, item: u64) {
+        self.items.push(item);
+        self.order
+            .insert((self.position + 1).min(self.order.len()), item);
+    }
+
+    fn append(&mut self, item: u64) {
+        self.items.push(item);
+        self.order.push(item);
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -672,7 +823,7 @@ enum AnimationStyle {
     Halo,
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum PrefetchMode {
     Off,
@@ -1300,6 +1451,8 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Свернуть панель" => "Панельді жию",
         "Без Plus" => "Plus жоқ",
         "Возможности аккаунта" => "Аккаунт мүмкіндіктері",
+        "пользовательское (скрыто)" => "пайдаланушыныңқы (жасырылған)",
+        "системное" => "жүйелік",
         _ => return None,
     })
 }
@@ -1777,6 +1930,8 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Свернуть панель" => "Panelni yig‘ish",
         "Без Plus" => "Plus yo‘q",
         "Возможности аккаунта" => "Akkaunt imkoniyatlari",
+        "пользовательское (скрыто)" => "foydalanuvchiniki (yashirilgan)",
+        "системное" => "tizimli",
         _ => return None,
     })
 }
@@ -2176,6 +2331,10 @@ pub struct YandexFast {
     wave_refill_loading: bool,
     wave_focus_mode: bool,
     queue: Vec<Track>,
+    queue_item_ids: Vec<u64>,
+    next_queue_item_id: u64,
+    shuffle_seed: u64,
+    shuffle_plan: Option<ShufflePlayPlan>,
     queue_is_wave: bool,
     queue_index: Option<usize>,
     queue_selected: HashSet<usize>,
@@ -2210,6 +2369,7 @@ pub struct YandexFast {
     last_buffer_percent: u8,
     audio_prefetch_keys: HashSet<String>,
     audio_prefetch_cache: HashMap<String, PreparedAudio>,
+    audio_prefetch_generation: u64,
     stream_recovery_attempts: HashMap<String, u8>,
     volume: f32,
     muted_volume: Option<f32>,
@@ -2257,6 +2417,7 @@ pub struct YandexFast {
     debug_cpu_percent: Option<f32>,
     debug_memory_mb: Option<f32>,
     debug_measured_at: Instant,
+    diagnostics_reviewed_report: Option<String>,
     output_device: Option<String>,
     output_devices: Vec<(String, bool)>,
     cover_cache_mb: f64,
@@ -2275,7 +2436,7 @@ pub struct YandexFast {
     disliked_ids: HashSet<String>,
     liked_playlist_keys: HashSet<(u64, u64)>,
     player: PlayerHandle,
-    media: Option<MediaIntegration>,
+    media: Option<Box<dyn MediaTransportSink>>,
     tray: Option<TrayIntegration>,
     global_hotkeys: Option<GlobalHotkeys>,
     media_track_id: Option<String>,
@@ -6856,12 +7017,28 @@ fn fixture_audio_if_configured(
     let Some(path) = path else {
         return Ok(None);
     };
-    let bytes = std::fs::read(path)?;
+    let selected_path = if path.is_dir() {
+        let safe_id = track
+            .id
+            .chars()
+            .map(|ch| {
+                if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_') {
+                    ch
+                } else {
+                    '_'
+                }
+            })
+            .collect::<String>();
+        path.join(format!("{safe_id}.wav"))
+    } else {
+        path.to_path_buf()
+    };
+    let bytes = std::fs::read(&selected_path)?;
     Ok(Some(PreparedAudio {
         data: AudioData::memory(bytes.into()),
         info: StreamInfo {
-            url: format!("fixture://{}", path.display()),
-            codec: path
+            url: format!("fixture://{}", selected_path.display()),
+            codec: selected_path
                 .extension()
                 .and_then(|extension| extension.to_str())
                 .unwrap_or("fixture")
@@ -7037,6 +7214,158 @@ fn home_sticky_tabs_visible(scrolled_distance: f32, viewport_height: f32) -> boo
     let home_padding = if dense_height { 16.0 } else { 24.0 };
     let hero_height = (viewport_height * 0.56).max(500.0);
     scrolled_distance > hero_height + home_padding
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PrefetchFence {
+    playback_generation: u64,
+    prefetch_generation: u64,
+    track_id: String,
+    lossless: bool,
+    efficient: bool,
+    mode: PrefetchMode,
+}
+
+fn prefetch_fence_state_matches(
+    fence: &PrefetchFence,
+    playback_generation: u64,
+    prefetch_generation: u64,
+    lossless: bool,
+    efficient: bool,
+    mode: PrefetchMode,
+) -> bool {
+    fence.playback_generation == playback_generation
+        && fence.prefetch_generation == prefetch_generation
+        && fence.lossless == lossless
+        && fence.efficient == efficient
+        && fence.mode == mode
+        && mode != PrefetchMode::Off
+}
+
+fn global_plain_shortcut_allowed(
+    typing: bool,
+    focused_control: bool,
+    overlay_active: bool,
+) -> bool {
+    !typing && !focused_control && !overlay_active
+}
+
+fn scoped_plain_shortcut_allowed(
+    key: &str,
+    typing: bool,
+    focused_control: bool,
+    overlay_active: bool,
+) -> bool {
+    if typing || overlay_active {
+        return false;
+    }
+    if !focused_control {
+        return true;
+    }
+    !matches!(key, "left" | "right" | "up" | "down")
+        && !key.eq_ignore_ascii_case("j")
+        && !key.eq_ignore_ascii_case("l")
+}
+
+fn toggled_mute_volume(volume: f32, muted_volume: Option<f32>) -> (f32, Option<f32>) {
+    if volume > 0.001 {
+        (0.0, Some(volume))
+    } else {
+        (muted_volume.unwrap_or(0.82), None)
+    }
+}
+
+trait MediaTransportSink {
+    fn set_volume(&mut self, volume: f64);
+    fn set_shuffle(&mut self, shuffle: bool);
+    #[allow(clippy::too_many_arguments)]
+    fn update_track(
+        &mut self,
+        title: &str,
+        artist: &str,
+        album: &str,
+        cover_url: Option<&str>,
+        duration: f64,
+        paused: bool,
+        position: f64,
+    );
+    fn update_playback(&mut self, paused: bool, position: f64);
+    fn stopped(&mut self);
+    fn drain_events(&self) -> Vec<souvlaki::MediaControlEvent>;
+}
+
+impl MediaTransportSink for MediaIntegration {
+    fn set_volume(&mut self, volume: f64) {
+        MediaIntegration::set_volume(self, volume);
+    }
+
+    fn set_shuffle(&mut self, shuffle: bool) {
+        MediaIntegration::set_shuffle(self, shuffle);
+    }
+
+    fn update_track(
+        &mut self,
+        title: &str,
+        artist: &str,
+        album: &str,
+        cover_url: Option<&str>,
+        duration: f64,
+        paused: bool,
+        position: f64,
+    ) {
+        MediaIntegration::update_track(
+            self, title, artist, album, cover_url, duration, paused, position,
+        );
+    }
+
+    fn update_playback(&mut self, paused: bool, position: f64) {
+        MediaIntegration::update_playback(self, paused, position);
+    }
+
+    fn stopped(&mut self) {
+        MediaIntegration::stopped(self);
+    }
+
+    fn drain_events(&self) -> Vec<souvlaki::MediaControlEvent> {
+        MediaIntegration::drain_events(self)
+    }
+}
+
+fn publish_transport_truth(media: &mut dyn MediaTransportSink, volume: f32, shuffle: bool) {
+    media.set_volume(f64::from(volume));
+    media.set_shuffle(shuffle);
+}
+
+fn redacted_output_device_label(output_device: Option<&str>) -> &'static str {
+    if output_device.is_some_and(|device| !device.trim().is_empty()) {
+        "custom output (redacted)"
+    } else {
+        "system default"
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum IssueDraftDecision {
+    CopyForReview,
+    Open(String),
+}
+
+fn issue_draft_decision(reviewed_report: Option<&str>, current_report: &str) -> IssueDraftDecision {
+    if reviewed_report != Some(current_report) {
+        return IssueDraftDecision::CopyForReview;
+    }
+    let report = format!(
+        "Опишите проблему и шаги воспроизведения выше этого блока.\n\n```text\n{}\n```",
+        current_report
+    );
+    let encoded: String = url::form_urlencoded::byte_serialize(report.as_bytes()).collect();
+    IssueDraftDecision::Open(format!(
+        "https://github.com/yakushevhk/YandexMusic/issues/new?title=YandexFast%20issue&body={encoded}"
+    ))
+}
+
+fn open_url_with(url: &str, opener: &mut dyn FnMut(&str) -> bool) -> bool {
+    opener(url)
 }
 
 impl YandexFast {
@@ -7551,6 +7880,10 @@ impl YandexFast {
             wave_refill_loading: false,
             wave_focus_mode: false,
             queue: Vec::new(),
+            queue_item_ids: Vec::new(),
+            next_queue_item_id: 1,
+            shuffle_seed: rand::random(),
+            shuffle_plan: None,
             queue_is_wave: false,
             queue_index: None,
             queue_selected: HashSet::new(),
@@ -7585,6 +7918,7 @@ impl YandexFast {
             last_buffer_percent: 0,
             audio_prefetch_keys: HashSet::new(),
             audio_prefetch_cache: HashMap::new(),
+            audio_prefetch_generation: 0,
             stream_recovery_attempts: HashMap::new(),
             volume: settings.volume,
             muted_volume: None,
@@ -7633,6 +7967,7 @@ impl YandexFast {
             debug_cpu_percent: None,
             debug_memory_mb: None,
             debug_measured_at: Instant::now(),
+            diagnostics_reviewed_report: None,
             output_device: settings.output_device.clone(),
             output_devices: Vec::new(),
             cover_cache_mb: 0.0,
@@ -7651,7 +7986,8 @@ impl YandexFast {
             disliked_ids: HashSet::new(),
             liked_playlist_keys: HashSet::new(),
             player: PlayerHandle::new(),
-            media: MediaIntegration::new(native_hwnd),
+            media: MediaIntegration::new(native_hwnd)
+                .map(|media| Box::new(media) as Box<dyn MediaTransportSink>),
             tray: TrayIntegration::new(interface_language.code()),
             global_hotkeys: GlobalHotkeys::new(),
             media_track_id: None,
@@ -8041,8 +8377,13 @@ impl YandexFast {
     }
 
     fn set_prefetch_mode(&mut self, mode: PrefetchMode, cx: &mut Context<Self>) {
+        if self.prefetch_mode == mode {
+            return;
+        }
         self.prefetch_mode = mode;
+        self.invalidate_audio_prefetch();
         self.persist_settings();
+        self.prefetch_upcoming_audio(cx);
         cx.notify();
     }
 
@@ -8150,7 +8491,7 @@ impl YandexFast {
             self.debug_memory_mb
                 .map(|value| format!("{value:.1} MiB"))
                 .unwrap_or_else(|| "n/a".into()),
-            self.output_device.as_deref().unwrap_or("system default"),
+            redacted_output_device_label(self.output_device.as_deref()),
             if self.stream_quality_label.is_empty() {
                 "n/a".to_string()
             } else {
@@ -8176,7 +8517,7 @@ impl YandexFast {
             network.errors,
             network.response_bytes as f64 / 1024.0 / 1024.0,
             directory_size_mb(&cache),
-            cache.display(),
+            "path redacted",
             self.update_status_text(),
         )
     }
@@ -8426,24 +8767,32 @@ impl YandexFast {
     }
 
     fn copy_diagnostics_report(&mut self, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(self.diagnostics_report()));
+        let report = self.diagnostics_report();
+        cx.write_to_clipboard(ClipboardItem::new_string(report.clone()));
+        self.diagnostics_reviewed_report = Some(report);
         self.show_notice("Диагностический отчёт скопирован в буфер обмена".into());
         cx.notify();
     }
 
     fn open_issue_draft(&mut self, cx: &mut Context<Self>) {
-        let report = format!(
-            "Опишите проблему и шаги воспроизведения выше этого блока.\n\n```text\n{}\n```",
-            self.diagnostics_report()
-        );
-        let encoded: String = url::form_urlencoded::byte_serialize(report.as_bytes()).collect();
-        let url = format!(
-            "https://github.com/yakushevhk/YandexMusic/issues/new?title=YandexFast%20issue&body={encoded}"
-        );
-        if open::that(url).is_ok() {
-            self.show_notice("Черновик GitHub Issue открыт в браузере".into());
-        } else {
-            self.show_error("Не удалось открыть браузер с черновиком issue".into());
+        let report = self.diagnostics_report();
+        match issue_draft_decision(self.diagnostics_reviewed_report.as_deref(), &report) {
+            IssueDraftDecision::CopyForReview => {
+                cx.write_to_clipboard(ClipboardItem::new_string(report.clone()));
+                self.diagnostics_reviewed_report = Some(report);
+                self.show_notice(
+                    "Отчёт скопирован для локальной проверки. Нажмите «Сообщить о проблеме» ещё раз, чтобы открыть черновик."
+                        .into(),
+                );
+            }
+            IssueDraftDecision::Open(url) => {
+                let mut system_opener = |url: &str| open::that(url).is_ok();
+                if open_url_with(&url, &mut system_opener) {
+                    self.show_notice("Черновик GitHub Issue открыт в браузере".into());
+                } else {
+                    self.show_error("Не удалось открыть браузер с черновиком issue".into());
+                }
+            }
         }
         cx.notify();
     }
@@ -8595,7 +8944,7 @@ impl YandexFast {
         let media_events = self
             .media
             .as_ref()
-            .map(MediaIntegration::drain_events)
+            .map(|media| media.drain_events())
             .unwrap_or_default();
         for event in media_events {
             match event {
@@ -8632,7 +8981,9 @@ impl YandexFast {
                 }
                 souvlaki::MediaControlEvent::SetShuffle(enabled) => {
                     self.shuffle = enabled;
+                    self.rebuild_shuffle_plan();
                     self.publish_media_transport_state();
+                    self.prefetch_upcoming_audio(cx);
                 }
                 souvlaki::MediaControlEvent::OpenUri(uri) => {
                     if let Some(link) = parse_external_music_url(&uri) {
@@ -10652,6 +11003,11 @@ impl YandexFast {
         }
         let track = self.queue.remove(from);
         self.queue.insert(to, track);
+        if from < self.queue_item_ids.len() {
+            let item = self.queue_item_ids.remove(from);
+            self.queue_item_ids
+                .insert(to.min(self.queue_item_ids.len()), item);
+        }
         if let Some(current) = self.queue_index {
             self.queue_index = Some(remapped_queue_index_after_move(current, from, to));
         }
@@ -10702,6 +11058,12 @@ impl YandexFast {
                 continue;
             }
             self.queue.remove(index);
+            if index < self.queue_item_ids.len() {
+                let item = self.queue_item_ids.remove(index);
+                if let Some(plan) = self.shuffle_plan.as_mut() {
+                    plan.remove_item(item);
+                }
+            }
             removed += 1;
             if let Some(current) = self.queue_index {
                 if index < current {
@@ -11998,6 +12360,23 @@ impl YandexFast {
         }
     }
 
+    fn handle_list_arrow_action(
+        &mut self,
+        direction: isize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let typing = self.text_input_focused(window, cx);
+        if self.logical_control_focused(window, cx) && !typing {
+            return;
+        }
+        if self.command_palette_visible || typing || self.focused_track_index.is_some() {
+            self.move_track_keyboard_focus(direction, window, cx);
+        } else {
+            self.volume_by(if direction < 0 { 0.08 } else { -0.08 }, window, cx);
+        }
+    }
+
     fn move_track_keyboard_focus(
         &mut self,
         direction: isize,
@@ -12008,7 +12387,7 @@ impl YandexFast {
             self.move_command_palette_selection(direction, cx);
             return;
         }
-        if self.onboarding_visible {
+        if self.onboarding_visible || self.content_click_blocked_by_overlay() {
             return;
         }
         let (tracks, _) = self.keyboard_tracks(cx);
@@ -12042,7 +12421,7 @@ impl YandexFast {
     }
 
     fn activate_keyboard_track(&mut self, cx: &mut Context<Self>) {
-        if self.command_palette_visible || self.onboarding_visible {
+        if self.content_click_blocked_by_overlay() {
             return;
         }
         let (tracks, wave) = self.keyboard_tracks(cx);
@@ -12059,7 +12438,7 @@ impl YandexFast {
     }
 
     fn open_focused_track_context_menu(&mut self, cx: &mut Context<Self>) {
-        if self.command_palette_visible || self.onboarding_visible {
+        if self.content_click_blocked_by_overlay() {
             return;
         }
         let (tracks, wave) = self.keyboard_tracks(cx);
@@ -12085,6 +12464,9 @@ impl YandexFast {
     }
 
     fn focused_keyboard_track(&mut self, cx: &mut Context<Self>) -> Option<Track> {
+        if self.content_click_blocked_by_overlay() {
+            return None;
+        }
         let (tracks, _) = self.keyboard_tracks(cx);
         self.focused_track_index
             .and_then(|index| tracks.get(index).cloned())
@@ -12106,6 +12488,53 @@ impl YandexFast {
         if let Some(track) = self.focused_keyboard_track(cx) {
             self.toggle_track_like(track, cx);
         }
+    }
+
+    fn allocate_queue_item_id(&mut self) -> u64 {
+        let id = self.next_queue_item_id;
+        self.next_queue_item_id = self.next_queue_item_id.wrapping_add(1).max(1);
+        id
+    }
+
+    fn assign_queue_item_ids(&mut self) {
+        self.queue_item_ids = (0..self.queue.len())
+            .map(|_| self.allocate_queue_item_id())
+            .collect();
+    }
+
+    fn rebuild_shuffle_plan(&mut self) {
+        self.shuffle_plan = if self.shuffle && !self.queue_is_wave && self.queue.len() > 1 {
+            self.queue_index
+                .and_then(|index| self.queue_item_ids.get(index).copied())
+                .and_then(|current| {
+                    ShufflePlayPlan::new(self.queue_item_ids.clone(), current, self.shuffle_seed)
+                })
+        } else {
+            None
+        };
+    }
+
+    fn queue_index_for_item(&self, item: u64) -> Option<usize> {
+        self.queue_item_ids
+            .iter()
+            .position(|candidate| *candidate == item)
+    }
+
+    fn invalidate_audio_prefetch(&mut self) {
+        self.audio_prefetch_generation = self.audio_prefetch_generation.wrapping_add(1);
+        self.audio_prefetch_keys.clear();
+        self.audio_prefetch_cache.clear();
+    }
+
+    fn set_stream_quality(&mut self, lossless: bool, efficient: bool, cx: &mut Context<Self>) {
+        if self.lossless == lossless && self.efficient == efficient {
+            return;
+        }
+        self.lossless = lossless;
+        self.efficient = efficient;
+        self.invalidate_audio_prefetch();
+        self.persist_settings();
+        self.prefetch_upcoming_audio(cx);
     }
 
     fn play_tracks_shuffled(&mut self, mut tracks: Vec<Track>, cx: &mut Context<Self>) {
@@ -12157,6 +12586,9 @@ impl YandexFast {
         self.queue = tracks;
         self.queue_is_wave = wave;
         self.queue_index = Some(index.min(self.queue.len().saturating_sub(1)));
+        self.shuffle_seed = self.shuffle_seed.wrapping_add(1);
+        self.assign_queue_item_ids();
+        self.rebuild_shuffle_plan();
         self.play_current(cx);
     }
 
@@ -12372,7 +12804,9 @@ impl YandexFast {
                                 this.player.seek(position);
                                 this.show_notice(format!("Продолжаю с {}", fmt_secs(position)));
                             }
-                            if this.effective_animation_quality() != AnimationQuality::Eco {
+                            if this.effective_animation_quality() != AnimationQuality::Eco
+                                || this.player_bar_visual == PlayerBarVisual::Waveform
+                            {
                                 if let Some(analysis_data) = analysis_data {
                                     this.start_audio_analysis(analysis_data, generation, cx);
                                 }
@@ -12457,6 +12891,30 @@ impl YandexFast {
         .detach();
     }
 
+    fn prefetch_fence_valid(&self, fence: &PrefetchFence, wave_start: bool) -> bool {
+        if !prefetch_fence_state_matches(
+            fence,
+            self.generation,
+            self.audio_prefetch_generation,
+            self.lossless,
+            self.efficient,
+            self.prefetch_mode,
+        ) {
+            return false;
+        }
+        if wave_start {
+            self.wave_tracks
+                .iter()
+                .find(|track| track.available && track.duration_ms > 0)
+                .is_some_and(|track| track.id == fence.track_id)
+        } else {
+            self.prefetch_track_indices()
+                .into_iter()
+                .filter_map(|index| self.queue.get(index))
+                .any(|track| track.id == fence.track_id)
+        }
+    }
+
     fn prefetch_wave_start(&mut self, cx: &mut Context<Self>) {
         if self.token.is_empty() || self.prefetch_mode == PrefetchMode::Off || self.queue_is_wave {
             return;
@@ -12482,8 +12940,14 @@ impl YandexFast {
         let lossless = self.lossless;
         let efficient = self.efficient;
         let prefetch_mode = self.prefetch_mode;
-        let generation = self.generation;
-        let expected_track_id = track.id.clone();
+        let fence = PrefetchFence {
+            playback_generation: self.generation,
+            prefetch_generation: self.audio_prefetch_generation,
+            track_id: track.id.clone(),
+            lossless,
+            efficient,
+            mode: prefetch_mode,
+        };
         cx.spawn(async move |this, cx| {
             let prefetch_delay = match prefetch_mode {
                 PrefetchMode::Off => return,
@@ -12495,12 +12959,7 @@ impl YandexFast {
                 .await;
             let still_needed = this
                 .update(cx, |this, _| {
-                    let valid = this.generation == generation
-                        && this
-                            .wave_tracks
-                            .iter()
-                            .find(|track| track.available && track.duration_ms > 0)
-                            .is_some_and(|track| track.id == expected_track_id);
+                    let valid = this.prefetch_fence_valid(&fence, true);
                     if !valid {
                         this.audio_prefetch_keys.remove(&key);
                     }
@@ -12517,12 +12976,7 @@ impl YandexFast {
                 .await;
             this.update(cx, |this, _| {
                 this.audio_prefetch_keys.remove(&key);
-                let still_valid = this.generation == generation
-                    && this
-                        .wave_tracks
-                        .iter()
-                        .find(|track| track.available && track.duration_ms > 0)
-                        .is_some_and(|track| track.id == expected_track_id);
+                let still_valid = this.prefetch_fence_valid(&fence, true);
                 if !still_valid {
                     return;
                 }
@@ -12545,6 +12999,24 @@ impl YandexFast {
             return Vec::new();
         };
         let mut indices = Vec::new();
+        if self.shuffle && !self.queue_is_wave {
+            if let Some(plan) = &self.shuffle_plan {
+                for item in plan.upcoming(2, self.repeat) {
+                    if let Some(index) = self.queue_index_for_item(item) {
+                        if index != current
+                            && !indices.contains(&index)
+                            && self
+                                .queue
+                                .get(index)
+                                .is_some_and(|track| track.available && track.duration_ms > 0)
+                        {
+                            indices.push(index);
+                        }
+                    }
+                }
+            }
+            return indices;
+        }
         for step in 1..=2 {
             let index = if current + step < self.queue.len() {
                 current + step
@@ -12616,8 +13088,14 @@ impl YandexFast {
             let lossless = self.lossless;
             let efficient = self.efficient;
             let prefetch_mode = self.prefetch_mode;
-            let generation = self.generation;
-            let expected_track_id = track.id.clone();
+            let fence = PrefetchFence {
+                playback_generation: self.generation,
+                prefetch_generation: self.audio_prefetch_generation,
+                track_id: track.id.clone(),
+                lossless,
+                efficient,
+                mode: prefetch_mode,
+            };
             cx.spawn(async move |this, cx| {
                 // Даём текущему progressive-потоку забрать первые секунды аудио до того,
                 // как начнём качать следующий трек. Второй кандидат стартует чуть позже,
@@ -12632,12 +13110,7 @@ impl YandexFast {
                     .await;
                 let still_needed = this
                     .update(cx, |this, _| {
-                        let valid = this.generation == generation
-                            && this
-                                .prefetch_track_indices()
-                                .into_iter()
-                                .filter_map(|index| this.queue.get(index))
-                                .any(|track| track.id == expected_track_id);
+                        let valid = this.prefetch_fence_valid(&fence, false);
                         if !valid {
                             this.audio_prefetch_keys.remove(&key);
                         }
@@ -12657,7 +13130,7 @@ impl YandexFast {
                     let wanted = this.upcoming_audio_keys();
                     this.audio_prefetch_cache
                         .retain(|cached_key, _| wanted.contains(cached_key));
-                    if this.generation != generation || !wanted.contains(&key) {
+                    if !this.prefetch_fence_valid(&fence, false) || !wanted.contains(&key) {
                         return;
                     }
                     if let Ok(prepared) = prepared {
@@ -12745,7 +13218,15 @@ impl YandexFast {
                             }
                             this.prefetch_covers(cover_urls_for_tracks(&fresh), cx);
                             this.wave_tracks.extend(fresh.iter().cloned());
+                            let fresh_count = fresh.len();
                             this.queue.extend(fresh);
+                            for _ in 0..fresh_count {
+                                let item = this.allocate_queue_item_id();
+                                this.queue_item_ids.push(item);
+                                if let Some(plan) = this.shuffle_plan.as_mut() {
+                                    plan.append(item);
+                                }
+                            }
                         }
                     }
                     Err(err) => {
@@ -12790,11 +13271,19 @@ impl YandexFast {
             }
         }
         let next = if self.shuffle && !self.queue_is_wave && len > 1 {
-            let mut n = (rand::random::<u32>() as usize) % len;
-            if n == current {
-                n = (n + 1) % len;
+            if self.shuffle_plan.is_none() {
+                self.rebuild_shuffle_plan();
             }
-            n
+            let Some(plan) = self.shuffle_plan.as_mut() else {
+                return;
+            };
+            let Some(item) = plan.advance(self.repeat) else {
+                return;
+            };
+            let Some(index) = self.queue_index_for_item(item) else {
+                return;
+            };
+            index
         } else if current + 1 < len {
             current + 1
         } else if self.repeat == RepeatMode::All {
@@ -12815,10 +13304,26 @@ impl YandexFast {
             return;
         }
         let current = self.queue_index.unwrap_or(0);
-        let prev = if current == 0 {
+        let prev = if self.shuffle && !self.queue_is_wave && self.queue.len() > 1 {
+            if self.shuffle_plan.is_none() {
+                self.rebuild_shuffle_plan();
+            }
+            let Some(plan) = self.shuffle_plan.as_mut() else {
+                return;
+            };
+            let Some(item) = plan.previous(self.repeat) else {
+                return;
+            };
+            let Some(index) = self.queue_index_for_item(item) else {
+                return;
+            };
+            index
+        } else if current > 0 {
+            current - 1
+        } else if self.repeat == RepeatMode::All && self.queue.len() > 1 {
             self.queue.len() - 1
         } else {
-            current - 1
+            return;
         };
         self.queue_index = Some(prev);
         self.play_current(cx);
@@ -12841,6 +13346,12 @@ impl YandexFast {
         .any(|input| input.read(cx).focus_handle(cx).contains_focused(window, cx))
     }
 
+    fn logical_control_focused(&self, window: &Window, cx: &App) -> bool {
+        window
+            .focused(cx)
+            .is_some_and(|handle| handle != self.root_focus && handle != self.overlay_focus)
+    }
+
     fn handle_root_key_down(
         &mut self,
         event: &KeyDownEvent,
@@ -12860,31 +13371,39 @@ impl YandexFast {
             && !modifiers.platform
             && !modifiers.function;
         let typing = self.text_input_focused(window, cx);
-        let focused_control = window
-            .focused(cx)
-            .is_some_and(|handle| handle != self.root_focus && handle != self.overlay_focus);
+        let focused_control = self.logical_control_focused(window, cx);
+        let overlay_active = self.content_click_blocked_by_overlay();
         let track_menu_key = keystroke.key.eq_ignore_ascii_case("menu")
             || (keystroke.key.eq_ignore_ascii_case("f10") && modifiers.shift);
-        if track_menu_key && !typing && !focused_control {
+        if track_menu_key && global_plain_shortcut_allowed(typing, focused_control, overlay_active)
+        {
             self.open_focused_track_context_menu(cx);
             window.prevent_default();
             cx.stop_propagation();
             cx.notify();
             return;
         }
-        if keystroke.key == "enter" && !modifiers.modified() && !typing && !focused_control {
+        if keystroke.key == "enter"
+            && !modifiers.modified()
+            && !typing
+            && !focused_control
+            && !overlay_active
+        {
             self.activate_keyboard_track(cx);
             window.prevent_default();
             cx.stop_propagation();
             cx.notify();
             return;
         }
-        if plain_space && !typing && !focused_control {
+        if plain_space && !typing && !focused_control && !overlay_active {
             self.toggle_play(cx);
             window.prevent_default();
             cx.stop_propagation();
             cx.notify();
-        } else if !typing && !modifiers.modified() {
+        } else if !modifiers.modified() && {
+            let key = keystroke.key.as_str();
+            scoped_plain_shortcut_allowed(key, typing, focused_control, overlay_active)
+        } {
             let key = keystroke.key.as_str();
             let handled = if key.eq_ignore_ascii_case("k") {
                 self.toggle_play(cx);
@@ -12938,7 +13457,7 @@ impl YandexFast {
                 cx.notify();
             }
         }
-        if mini_shortcut {
+        if mini_shortcut && !typing && !overlay_active {
             self.toggle_mini_player(window, cx);
             window.prevent_default();
             cx.stop_propagation();
@@ -13001,8 +13520,7 @@ impl YandexFast {
 
     fn publish_media_transport_state(&mut self) {
         if let Some(media) = self.media.as_mut() {
-            media.set_volume(f64::from(self.volume));
-            media.set_shuffle(self.shuffle);
+            publish_transport_truth(media.as_mut(), self.volume, self.shuffle);
         }
     }
 
@@ -13024,13 +13542,11 @@ impl YandexFast {
     }
 
     fn toggle_mute(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.volume > 0.001 {
-            self.muted_volume = Some(self.volume);
-            self.volume = 0.0;
-        } else {
-            self.volume = self.muted_volume.take().unwrap_or(0.82);
-        }
+        let (volume, muted_volume) = toggled_mute_volume(self.volume, self.muted_volume);
+        self.volume = volume;
+        self.muted_volume = muted_volume;
         self.player.volume(self.volume);
+        self.publish_media_transport_state();
         self.persist_settings();
         self.volume_slider.update(cx, |state, cx| {
             state.set_value(self.volume * 100.0, window, cx)
@@ -13136,7 +13652,9 @@ impl YandexFast {
 
     fn toggle_shuffle(&mut self, cx: &mut Context<Self>) {
         self.shuffle = !self.shuffle;
+        self.rebuild_shuffle_plan();
         self.publish_media_transport_state();
+        self.prefetch_upcoming_audio(cx);
         cx.notify();
     }
 
@@ -13146,6 +13664,7 @@ impl YandexFast {
             RepeatMode::All => RepeatMode::One,
             RepeatMode::One => RepeatMode::Off,
         };
+        self.prefetch_upcoming_audio(cx);
         cx.notify();
     }
 
@@ -13240,14 +13759,24 @@ impl YandexFast {
             .map(|index| index + 1)
             .unwrap_or(self.queue.len())
             .min(self.queue.len());
+        let item = self.allocate_queue_item_id();
         self.queue.insert(insert_at, track);
+        self.queue_item_ids.insert(insert_at, item);
+        if let Some(plan) = self.shuffle_plan.as_mut() {
+            plan.insert_next(item);
+        }
         self.show_notice("Трек будет следующим".into());
         self.prefetch_upcoming_audio(cx);
         cx.notify();
     }
 
     fn queue_track_end(&mut self, track: Track, cx: &mut Context<Self>) {
+        let item = self.allocate_queue_item_id();
         self.queue.push(track);
+        self.queue_item_ids.push(item);
+        if let Some(plan) = self.shuffle_plan.as_mut() {
+            plan.append(item);
+        }
         self.show_notice("Трек добавлен в конец очереди".into());
         self.prefetch_upcoming_audio(cx);
         cx.notify();
@@ -13601,6 +14130,8 @@ impl YandexFast {
         self.wave_tracks.clear();
         self.wave_seed = None;
         self.queue.clear();
+        self.queue_item_ids.clear();
+        self.shuffle_plan = None;
         self.queue_index = None;
         self.current_track = None;
         self.position = 0.0;
@@ -14716,9 +15247,7 @@ impl YandexFast {
                                 .child(self.tr(description_russian, description_english)),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.lossless = target_lossless;
-                            this.efficient = target_efficient;
-                            this.persist_settings();
+                            this.set_stream_quality(target_lossless, target_efficient, cx);
                             this.close_context_menu_deferred(cx);
                         }));
                     rows.push(row.into_any_element());
@@ -16129,7 +16658,11 @@ impl YandexFast {
                                         Button::new("mini-repeat")
                                             .ghost()
                                             .small()
-                                            .icon(IconName::Repeat)
+                                            .icon(if self.repeat == RepeatMode::One {
+                                                IconName::Repeat1
+                                            } else {
+                                                IconName::Repeat
+                                            })
                                             .accessibility_label(self.tr("Повтор", "Repeat"))
                                             .selected(self.repeat != RepeatMode::Off)
                                             .on_click(
@@ -17449,8 +17982,9 @@ impl YandexFast {
                                                 .on_click(cx.listener({
                                                     let track = track.clone();
                                                     let tracks = tracks.clone();
-                                                    move |this, _, _, cx| {
+                                                    move |this, _, window, cx| {
                                                         cx.stop_propagation();
+                                                        this.root_focus.focus(window, cx);
                                                         this.toggle_or_play_track_row(
                                                             &track, &tracks, index, wave, cx,
                                                         );
@@ -17507,8 +18041,9 @@ impl YandexFast {
                                                 .on_click(cx.listener({
                                                     let track = track.clone();
                                                     let tracks = tracks.clone();
-                                                    move |this, _, _, cx| {
+                                                    move |this, _, window, cx| {
                                                         cx.stop_propagation();
+                                                        this.root_focus.focus(window, cx);
                                                         this.toggle_or_play_track_row(
                                                             &track, &tracks, index, wave, cx,
                                                         );
@@ -23656,8 +24191,9 @@ impl YandexFast {
         };
         let karaoke_visible = lyric_window.is_some();
         let next_wave_track = if !self.wave_focus_mode {
-            self.queue_index
-                .and_then(|index| self.queue.get(index + 1))
+            self.upcoming_track_indices()
+                .first()
+                .and_then(|index| self.queue.get(*index))
                 .cloned()
         } else {
             None
@@ -26002,7 +26538,13 @@ impl YandexFast {
                                                     .child(
                                                         Button::new("now-playing-repeat")
                                                             .ghost()
-                                                            .icon(IconName::Repeat)
+                                                            .icon(
+                                                                if self.repeat == RepeatMode::One {
+                                                                    IconName::Repeat1
+                                                                } else {
+                                                                    IconName::Repeat
+                                                                },
+                                                            )
                                                             .selected(
                                                                 self.repeat != RepeatMode::Off,
                                                             )
@@ -26788,7 +27330,8 @@ impl YandexFast {
             "settings-equalizer-row",
             SharedString::from(self.tr("Эквалайзер", "Equalizer")),
             Some(SharedString::from(self.eq_preset_label(self.eq_preset))),
-            cx.listener(move |this, _, _, cx| {
+            cx.listener(move |this, _, window, cx| {
+                this.overlay_return_focus = window.focused(cx);
                 this.open_context_menu(
                     ContextMenuTarget::PlayerSoundSettings,
                     point(px(viewport_width - 462.0), px(viewport_height - 320.0)),
@@ -27070,15 +27613,15 @@ impl YandexFast {
                     .child(
                         div().h_flex().gap_2()
                             .child({
-                                let button = Button::new("quality-lossless").label(self.tr("Превосходное", "Superb")).on_click(cx.listener(|this, _, _, cx| { this.lossless = true; this.efficient = false; this.persist_settings(); cx.notify(); }));
+                                let button = Button::new("quality-lossless").label(self.tr("Превосходное", "Superb")).on_click(cx.listener(|this, _, _, cx| { this.set_stream_quality(true, false, cx); cx.notify(); }));
                                 button.ghost().selected(self.lossless)
                             })
                             .child({
-                                let button = Button::new("quality-hq").label(self.tr("Оптимальное", "Balanced")).on_click(cx.listener(|this, _, _, cx| { this.lossless = false; this.efficient = false; this.persist_settings(); cx.notify(); }));
+                                let button = Button::new("quality-hq").label(self.tr("Оптимальное", "Balanced")).on_click(cx.listener(|this, _, _, cx| { this.set_stream_quality(false, false, cx); cx.notify(); }));
                                 button.ghost().selected(!self.lossless && !self.efficient)
                             })
                             .child({
-                                let button = Button::new("quality-efficient").label(self.tr("Экономичное", "Efficient")).on_click(cx.listener(|this, _, _, cx| { this.lossless = false; this.efficient = true; this.persist_settings(); cx.notify(); }));
+                                let button = Button::new("quality-efficient").label(self.tr("Экономичное", "Efficient")).on_click(cx.listener(|this, _, _, cx| { this.set_stream_quality(false, true, cx); cx.notify(); }));
                                 button.ghost().selected(self.efficient)
                             })
                     )
@@ -27356,7 +27899,7 @@ impl YandexFast {
             .child(
                 div().v_flex().gap_3()
                     .child(settings_item_title(self.tr("Что нового и диагностика", "What’s new and diagnostics")))
-                    .child(settings_item_description(format!("Установленная линия релизов: {} · кеш хранится в {}", latest_changelog().0, cache_dir().display())))
+                    .child(settings_item_description(format!("Установленная линия релизов: {} · размер локального кеша показан ниже; путь скрыт в диагностике", latest_changelog().0)))
                     .child(
                         div()
                             .v_flex()
@@ -27390,7 +27933,7 @@ impl YandexFast {
                             )))
                             .child(settings_item_description(format!(
                                 "Аудио: {} · {} · буфер {:.0}% · prefetch {}/{}",
-                                self.output_device.as_deref().unwrap_or("системное"),
+                                if self.output_device.as_deref().is_some_and(|device| !device.trim().is_empty()) { self.tr("пользовательское (скрыто)", "custom (redacted)").to_string() } else { self.tr("системное", "system default").to_string() },
                                 if self.stream_quality_label.is_empty() { "поток ещё не выбран".to_string() } else { self.stream_quality_label.clone() },
                                 self.audio_buffer_fraction() * 100.0,
                                 self.audio_prefetch_cache.len(),
@@ -28464,7 +29007,13 @@ impl YandexFast {
                                     .child(
                                         canonical_player_icon_button(
                                             "player-repeat",
-                                            CanonicalPlayerIcon::Lucide(IconName::Repeat),
+                                            CanonicalPlayerIcon::Lucide(
+                                                if self.repeat == RepeatMode::One {
+                                                    IconName::Repeat1
+                                                } else {
+                                                    IconName::Repeat
+                                                },
+                                            ),
                                             24.,
                                             32.,
                                             self.repeat != RepeatMode::Off,
@@ -28652,7 +29201,8 @@ impl YandexFast {
                                 self.tr("Дополнительные кнопки плеера", "More player controls"),
                             )
                             .on_click(cx.listener(
-                                move |this, _, _, cx| {
+                                move |this, _, window, cx| {
+                                    this.overlay_return_focus = window.focused(cx);
                                     this.open_context_menu(
                                         ContextMenuTarget::PlayerSoundSettings,
                                         point(
@@ -28707,8 +29257,9 @@ impl YandexFast {
                                         .bg(color_panel())
                                         .border_1()
                                         .border_color(canonical_outline_stroke(false, false))
-                                        .invisible()
-                                        .group_hover("volume-control", |style| style.visible())
+                                        .opacity(0.)
+                                        .hover(|style| style.opacity(1.))
+                                        .group_hover("volume-control", |style| style.opacity(1.))
                                         .flex()
                                         .items_center()
                                         .justify_center()
@@ -29094,10 +29645,10 @@ impl Render for YandexFast {
                 this.toggle_mini_player(window, cx)
             }))
             .on_action(cx.listener(|this, _: &ListUpAction, window, cx| {
-                this.move_track_keyboard_focus(-1, window, cx)
+                this.handle_list_arrow_action(-1, window, cx)
             }))
             .on_action(cx.listener(|this, _: &ListDownAction, window, cx| {
-                this.move_track_keyboard_focus(1, window, cx)
+                this.handle_list_arrow_action(1, window, cx)
             }))
             .on_action(
                 cx.listener(|this, _: &ListActivateAction, _, cx| this.activate_keyboard_track(cx)),
@@ -29544,7 +30095,7 @@ fn main_window_options(cx: &mut App) -> WindowOptions {
     } else {
         1280.0
     };
-    let height = if settings.window_height >= 180.0 {
+    let height = if settings.window_height >= 168.0 {
         settings.window_height
     } else {
         800.0
@@ -29555,7 +30106,7 @@ fn main_window_options(cx: &mut App) -> WindowOptions {
             size(px(width), px(height)),
             cx,
         )),
-        window_min_size: Some(size(px(460.), px(180.))),
+        window_min_size: Some(size(px(460.), px(168.))),
         window_decorations: Some(WindowDecorations::Client),
         app_id: Some("com.yandexfast.app".into()),
         ..TitleBar::window_options()
@@ -29743,13 +30294,17 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        account_subscription_summary, analyze_cover_palette, fixture_audio_if_configured,
-        format_continue_remaining, format_track_time_left, home_sticky_tabs_visible, kazakh_text,
-        parse_csv_line, parse_yandex_music_link, playback_quality_badge, playlist_csv,
-        rate_limited, remapped_queue_index_after_move, seed_hue, stream_quality_key,
+        account_subscription_summary, analyze_audio_envelope, analyze_cover_palette,
+        fixture_audio_if_configured, format_continue_remaining, format_track_time_left,
+        global_plain_shortcut_allowed, home_sticky_tabs_visible, issue_draft_decision, kazakh_text,
+        open_url_with, parse_csv_line, parse_yandex_music_link, playback_quality_badge,
+        playlist_csv, prefetch_fence_state_matches, prepare_audio, publish_transport_truth,
+        rate_limited, redacted_output_device_label, remapped_queue_index_after_move,
+        scoped_plain_shortcut_allowed, seed_hue, stream_quality_key, toggled_mute_volume,
         track_from_csv_cells, uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics,
         wave_aura_svg, wave_dark_chrome, AnimationQuality, DeviceLoginMachine, DeviceLoginPhase,
-        InterfaceLanguage, Page, WaveAuraLayer, YandexLink,
+        InterfaceLanguage, IssueDraftDecision, MediaTransportSink, Page, PrefetchFence,
+        PrefetchMode, RepeatMode, ShufflePlayPlan, WaveAuraLayer, YandexLink,
     };
 
     #[test]
@@ -30154,5 +30709,410 @@ mod tests {
         assert_eq!(remapped_queue_index_after_move(2, 0, 2), 1);
         assert_eq!(remapped_queue_index_after_move(2, 3, 1), 3);
         assert_eq!(remapped_queue_index_after_move(2, 0, 1), 2);
+    }
+
+    #[test]
+    fn shuffle_plan_is_deterministic_and_plays_each_item_once_per_round() {
+        let items = vec![10, 11, 12, 13, 14];
+        let plan = ShufflePlayPlan::new(items.clone(), 12, 42).unwrap();
+        let same = ShufflePlayPlan::new(items, 12, 42).unwrap();
+        assert_eq!(plan.order, same.order);
+        assert_eq!(plan.current(), Some(12));
+
+        let mut plan = plan;
+        let mut played = vec![12];
+        while let Some(item) = plan.advance(RepeatMode::Off) {
+            assert!(
+                !played.contains(&item),
+                "item repeated inside one shuffle round"
+            );
+            played.push(item);
+        }
+        assert_eq!(played.len(), 5);
+        assert!(plan.advance(RepeatMode::Off).is_none());
+    }
+
+    #[test]
+    fn shuffle_previous_uses_played_history_and_repeat_off_does_not_wrap() {
+        let mut plan = ShufflePlayPlan::new(vec![1, 2, 3, 4], 2, 7).unwrap();
+        let first = plan.advance(RepeatMode::Off).unwrap();
+        let second = plan.advance(RepeatMode::Off).unwrap();
+        assert_ne!(first, second);
+        assert_eq!(plan.previous(RepeatMode::Off), Some(first));
+        assert_eq!(plan.previous(RepeatMode::Off), Some(2));
+        assert_eq!(plan.previous(RepeatMode::Off), None);
+    }
+
+    #[test]
+    fn shuffle_repeat_all_starts_new_round_without_immediate_repeat() {
+        let mut plan = ShufflePlayPlan::new(vec![1, 2, 3], 1, 99).unwrap();
+        let mut last = 1;
+        while let Some(item) = plan.advance(RepeatMode::Off) {
+            last = item;
+        }
+        let wrapped = plan.advance(RepeatMode::All).unwrap();
+        assert_ne!(wrapped, last);
+        assert!(plan.order.iter().filter(|item| **item == wrapped).count() >= 2);
+    }
+
+    #[test]
+    fn shuffle_queue_insertions_and_removals_update_future_plan() {
+        let mut plan = ShufflePlayPlan::new(vec![1, 2, 3], 1, 5).unwrap();
+        plan.insert_next(4);
+        assert_eq!(plan.upcoming(1, RepeatMode::Off), vec![4]);
+        plan.remove_item(4);
+        assert!(!plan.upcoming(2, RepeatMode::Off).contains(&4));
+        plan.append(5);
+        assert!(plan.order.contains(&5));
+    }
+
+    #[test]
+    fn global_plain_shortcuts_are_blocked_for_inputs_controls_and_overlays() {
+        assert!(global_plain_shortcut_allowed(false, false, false));
+        assert!(!global_plain_shortcut_allowed(true, false, false));
+        assert!(!global_plain_shortcut_allowed(false, true, false));
+        assert!(!global_plain_shortcut_allowed(false, false, true));
+    }
+
+    #[test]
+    fn audio_envelope_analysis_produces_bars_for_nonmusical_wav() {
+        let sample_rate = 22_050_u32;
+        let samples = sample_rate as usize * 3;
+        let data_len = (samples * 2) as u32;
+        let mut wav = Vec::with_capacity(44 + data_len as usize);
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36 + data_len).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16_u32.to_le_bytes());
+        wav.extend_from_slice(&1_u16.to_le_bytes());
+        wav.extend_from_slice(&1_u16.to_le_bytes());
+        wav.extend_from_slice(&sample_rate.to_le_bytes());
+        wav.extend_from_slice(&(sample_rate * 2).to_le_bytes());
+        wav.extend_from_slice(&2_u16.to_le_bytes());
+        wav.extend_from_slice(&16_u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&data_len.to_le_bytes());
+        for index in 0..samples {
+            let phase = index as f32 * 360.0 / sample_rate as f32;
+            let sample = (phase * std::f32::consts::TAU).sin() * 0.35;
+            wav.extend_from_slice(&((sample * i16::MAX as f32) as i16).to_le_bytes());
+        }
+        let envelope = analyze_audio_envelope(crate::player::AudioData::memory(wav.into()))
+            .expect("non-musical WAV envelope");
+        assert!(envelope.low.len() >= 24);
+        assert!(envelope.mid.iter().any(|value| *value > 0.0));
+    }
+
+    #[test]
+    fn scoped_plain_shortcuts_block_only_spatial_keys_on_focused_controls() {
+        assert!(scoped_plain_shortcut_allowed("n", false, true, false));
+        assert!(scoped_plain_shortcut_allowed("r", false, true, false));
+        assert!(!scoped_plain_shortcut_allowed("right", false, true, false));
+        assert!(!scoped_plain_shortcut_allowed("up", false, true, false));
+        assert!(!scoped_plain_shortcut_allowed("j", false, true, false));
+        assert!(!scoped_plain_shortcut_allowed("l", false, true, false));
+        assert!(scoped_plain_shortcut_allowed("right", false, false, false));
+        assert!(!scoped_plain_shortcut_allowed("n", true, false, false));
+        assert!(!scoped_plain_shortcut_allowed("n", false, false, true));
+    }
+
+    #[derive(Default)]
+    struct MockTransport {
+        volumes: Vec<f64>,
+        shuffles: Vec<bool>,
+    }
+
+    impl MediaTransportSink for MockTransport {
+        fn set_volume(&mut self, volume: f64) {
+            self.volumes.push(volume);
+        }
+
+        fn set_shuffle(&mut self, shuffle: bool) {
+            self.shuffles.push(shuffle);
+        }
+
+        fn update_track(
+            &mut self,
+            _: &str,
+            _: &str,
+            _: &str,
+            _: Option<&str>,
+            _: f64,
+            _: bool,
+            _: f64,
+        ) {
+        }
+
+        fn update_playback(&mut self, _: bool, _: f64) {}
+        fn stopped(&mut self) {}
+        fn drain_events(&self) -> Vec<souvlaki::MediaControlEvent> {
+            Vec::new()
+        }
+    }
+
+    #[test]
+    fn mute_transition_publishes_same_transport_truth_as_volume() {
+        let mut transport = MockTransport::default();
+        let (muted, remembered) = toggled_mute_volume(0.64, None);
+        assert_eq!(muted, 0.0);
+        assert_eq!(remembered, Some(0.64));
+        publish_transport_truth(&mut transport, muted, true);
+
+        let (restored, remembered) = toggled_mute_volume(muted, remembered);
+        assert_eq!(restored, 0.64);
+        assert_eq!(remembered, None);
+        publish_transport_truth(&mut transport, restored, true);
+
+        assert_eq!(transport.volumes.len(), 2);
+        assert_eq!(transport.volumes[0], 0.0);
+        assert!((transport.volumes[1] - 0.64).abs() < 0.000_001);
+        assert_eq!(transport.shuffles, vec![true, true]);
+    }
+
+    #[test]
+    fn prefetch_fence_rejects_track_quality_mode_and_generation_mismatch() {
+        let fence = PrefetchFence {
+            playback_generation: 8,
+            prefetch_generation: 3,
+            track_id: "track".into(),
+            lossless: true,
+            efficient: false,
+            mode: PrefetchMode::Balanced,
+        };
+        assert!(prefetch_fence_state_matches(
+            &fence,
+            8,
+            3,
+            true,
+            false,
+            PrefetchMode::Balanced
+        ));
+        assert!(!prefetch_fence_state_matches(
+            &fence,
+            9,
+            3,
+            true,
+            false,
+            PrefetchMode::Balanced
+        ));
+        assert!(!prefetch_fence_state_matches(
+            &fence,
+            8,
+            4,
+            true,
+            false,
+            PrefetchMode::Balanced
+        ));
+        assert!(!prefetch_fence_state_matches(
+            &fence,
+            8,
+            3,
+            false,
+            false,
+            PrefetchMode::Balanced
+        ));
+        assert!(!prefetch_fence_state_matches(
+            &fence,
+            8,
+            3,
+            true,
+            true,
+            PrefetchMode::Balanced
+        ));
+        assert!(!prefetch_fence_state_matches(
+            &fence,
+            8,
+            3,
+            true,
+            false,
+            PrefetchMode::Eager
+        ));
+        assert!(!prefetch_fence_state_matches(
+            &fence,
+            8,
+            3,
+            true,
+            false,
+            PrefetchMode::Off
+        ));
+    }
+
+    #[test]
+    fn issue_draft_requires_local_review_before_opening_and_uses_injected_opener() {
+        let report = "diagnostic redacted report".to_string();
+        assert_eq!(
+            issue_draft_decision(None, &report),
+            IssueDraftDecision::CopyForReview
+        );
+        let decision = issue_draft_decision(Some(report.as_str()), &report);
+        let IssueDraftDecision::Open(url) = decision else {
+            panic!("reviewed report should be openable");
+        };
+        let mut opened = Vec::new();
+        let mut fake_opener = |url: &str| {
+            opened.push(url.to_string());
+            true
+        };
+        assert!(open_url_with(&url, &mut fake_opener));
+        assert_eq!(opened.len(), 1);
+        assert!(opened[0].starts_with("https://github.com/yakushevhk/YandexMusic/issues/new"));
+    }
+
+    #[test]
+    fn diagnostics_labels_redact_output_device_names() {
+        assert_eq!(redacted_output_device_label(None), "system default");
+        let redacted = redacted_output_device_label(Some("Alice USB DAC"));
+        assert_eq!(redacted, "custom output (redacted)");
+        assert!(!redacted.contains("Alice"));
+        assert!(!redacted.contains("USB"));
+    }
+
+    #[test]
+    fn audio_fixture_directory_selects_track_specific_wav() {
+        let root =
+            std::env::temp_dir().join(format!("yandexfast-fixture-dir-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("fixture-a.wav"), b"first").unwrap();
+        std::fs::write(root.join("fixture-b.wav"), b"second").unwrap();
+        let mut track = crate::api::Track {
+            id: "fixture-b".into(),
+            title: "Fixture".into(),
+            artists: vec!["Tone".into()],
+            artist_ids: Vec::new(),
+            album_id: "fixture-album".into(),
+            album_title: "Fixture album".into(),
+            duration_ms: 10_000,
+            cover_uri: String::new(),
+            available: true,
+            lyrics_available: false,
+            explicit: false,
+            content_type: String::new(),
+            remember_position: false,
+            stream_position_sec: None,
+            stream_finished: false,
+            pub_date: String::new(),
+        };
+        let prepared = fixture_audio_if_configured(Some(&root), &track)
+            .unwrap()
+            .expect("track fixture");
+        assert_eq!(prepared.data.byte_len(), Some(6));
+        track.id = "fixture-a".into();
+        let prepared = fixture_audio_if_configured(Some(&root), &track)
+            .unwrap()
+            .expect("track fixture");
+        assert_eq!(prepared.data.byte_len(), Some(5));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    fn fixture_track(id: &str) -> crate::api::Track {
+        crate::api::Track {
+            id: id.into(),
+            title: "Fixture".into(),
+            artists: vec!["Tone".into()],
+            artist_ids: Vec::new(),
+            album_id: "fixture-album".into(),
+            album_title: "Fixture album".into(),
+            duration_ms: 10_000,
+            cover_uri: String::new(),
+            available: true,
+            lyrics_available: false,
+            explicit: false,
+            content_type: String::new(),
+            remember_position: false,
+            stream_position_sec: None,
+            stream_finished: false,
+            pub_date: String::new(),
+        }
+    }
+
+    fn prepare_with_local_mock(
+        lossless: bool,
+        efficient: bool,
+        progressive: bool,
+    ) -> (Vec<String>, crate::app::PreparedAudio) {
+        use std::io::{Read as _, Write as _};
+        use std::net::TcpListener;
+
+        static MOCK_API_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _serial = MOCK_API_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let server_base = base.clone();
+        std::thread::spawn(move || {
+            let mut requests = Vec::new();
+            for stream in listener.incoming().take(2) {
+                let mut stream = stream.unwrap();
+                let mut buf = [0_u8; 8192];
+                let read = stream.read(&mut buf).unwrap();
+                let request = String::from_utf8_lossy(&buf[..read]).to_string();
+                let path = request
+                    .lines()
+                    .next()
+                    .and_then(|line| line.split_whitespace().nth(1))
+                    .unwrap_or("/")
+                    .to_string();
+                requests.push(path.clone());
+                let (content_type, body) = if path.starts_with("/get-file-info") {
+                    (
+                        "application/json",
+                        format!(
+                            r#"{{"result":{{"downloadInfo":{{"url":"{server_base}/audio","codec":"mp3","quality":"mock","bitrate":320}}}}}}"#
+                        )
+                        .into_bytes(),
+                    )
+                } else {
+                    ("application/octet-stream", b"mock-audio".to_vec())
+                };
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: {content_type}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                    body.len()
+                );
+                stream.write_all(response.as_bytes()).unwrap();
+                stream.write_all(&body).unwrap();
+            }
+            let _ = done_tx.send(requests);
+        });
+
+        crate::api::set_test_api_base(Some(base));
+        let prepared = prepare_audio(
+            "mock-token".into(),
+            fixture_track("mock-track"),
+            lossless,
+            efficient,
+            progressive,
+        )
+        .expect("mock prepare");
+        crate::api::set_test_api_base(None);
+        let requests = done_rx
+            .recv_timeout(std::time::Duration::from_secs(3))
+            .expect("mock requests");
+        (requests, prepared)
+    }
+
+    #[test]
+    fn local_mock_prefetch_fetch_counts_quality_and_memory_mode() {
+        let (requests, prepared) = prepare_with_local_mock(true, false, false);
+        assert_eq!(requests.len(), 2);
+        assert!(requests[0].starts_with("/get-file-info?"));
+        assert!(requests[0].contains("quality=lossless"));
+        assert!(requests[0].contains("codecs=flac"));
+        assert_eq!(requests[1], "/audio");
+        assert_eq!(prepared.data.byte_len(), Some(10));
+    }
+
+    #[test]
+    fn local_mock_progressive_fetch_uses_requested_efficient_quality() {
+        let (requests, prepared) = prepare_with_local_mock(false, true, true);
+        assert_eq!(requests.len(), 2);
+        assert!(requests[0].contains("quality=lq"));
+        assert!(requests[0].contains("codecs=mp3"));
+        assert_eq!(requests[1], "/audio");
+        assert!(matches!(
+            prepared.data,
+            crate::player::AudioData::Progressive(_)
+        ));
     }
 }

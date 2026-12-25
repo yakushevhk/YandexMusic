@@ -1,0 +1,9 @@
+Targeted regression proof on scoped working tree after 8768d6b:
+- cargo test --quiet: 85 passed, 0 failed.
+- deterministic ShufflePlayPlan tests cover seeded order, no repetition inside a round, previous-track history, Repeat Off no-wrap, Repeat All next-round boundary, insertion/removal.
+- PrefetchFence tests cover playback/prefetch generation, track ID, lossless/efficient quality and prefetch mode invalidation.
+- local mock prepare_audio regression covers local fixture IDs and fetch counts for memory/progressive modes without network/catalog access.
+- diagnostics tests cover redacted output-device labels and redacted diagnostics report content.
+- scoped_plain_shortcut tests cover typing/overlay blocking and spatial-key ownership by focused controls.
+- audio_envelope_analysis test covers generated non-musical WAV envelope extraction.
+Native isolated-fixture evidence in this directory covers hover waveform, volume drag/mute, shuffle history, repeat states, crossfade PCM trace, shortcuts, EQ sheet, diagnostics review gate, mini-player geometry/playback/restore, 800x600/1280x800/1920x1080, dark/light, RU/EN.

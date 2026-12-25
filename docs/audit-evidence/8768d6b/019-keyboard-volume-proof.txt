@@ -1,0 +1,5 @@
+Native GPUI keyboard proof, isolated fixture, 1280x800 dark RU.
+Initial persisted volume: 0.82.
+After plain Down at root focus: 0.74.
+After plain Up at root focus: 0.82.
+This verifies canonical plain Up/Down volume behavior outside text inputs and spatial controls.
