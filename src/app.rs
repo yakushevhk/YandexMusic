@@ -2273,6 +2273,7 @@ pub struct YandexFast {
     suggest_generation: u64,
     search_suggestions: Vec<String>,
     detail_generation: u64,
+    account_epoch: u64,
     connecting: bool,
     home_loading: bool,
     home_failed: bool,
@@ -7374,6 +7375,29 @@ fn open_url_with(url: &str, opener: &mut dyn FnMut(&str) -> bool) -> bool {
     opener(url)
 }
 
+fn account_epoch_valid(current: u64, captured: u64) -> bool {
+    current == captured
+}
+
+fn remove_token_file_at(path: &std::path::Path) -> std::io::Result<()> {
+    fs::remove_file(path)
+}
+
+fn token_removal_warning(result: std::io::Result<()>, env_token_active: bool) -> Option<String> {
+    match result {
+        Ok(()) => None,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
+        Err(err) => Some(format!(
+            "Не удалось удалить сохранённый токен: {err}. Выход из локального файла может быть не завершён.{}",
+            if env_token_active {
+                " YANDEX_MUSIC_TOKEN из окружения всё равно будет использован после перезапуска."
+            } else {
+                ""
+            }
+        )),
+    }
+}
+
 impl YandexFast {
     fn apply_component_theme(window: &mut Window, cx: &mut Context<Self>, light: bool) {
         Theme::change(
@@ -7828,6 +7852,7 @@ impl YandexFast {
             suggest_generation: 0,
             search_suggestions: Vec::new(),
             detail_generation: 0,
+            account_epoch: 0,
             connecting: false,
             home_loading: false,
             home_failed: false,
@@ -9333,6 +9358,8 @@ impl YandexFast {
                                 ));
                             }
                         }
+                        this.player.stop();
+                        this.reset_account_scoped_state();
                         this.token = token;
                         let avatar_url = account.avatar_url.clone();
                         this.account = Some(account);
@@ -9652,6 +9679,7 @@ impl YandexFast {
         self.home_failed = false;
         let token = self.token.clone();
         let language = self.interface_language.code();
+        let account_epoch = self.account_epoch;
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(
@@ -9659,6 +9687,9 @@ impl YandexFast {
                 )
                 .await;
             this.update(cx, |this, cx| {
+                if !account_epoch_valid(this.account_epoch, account_epoch) {
+                    return;
+                }
                 this.home_loading = false;
                 match result {
                     Ok(home) => {
@@ -9744,6 +9775,7 @@ impl YandexFast {
             return;
         };
         let token = self.token.clone();
+        let account_epoch = self.account_epoch;
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
@@ -9751,6 +9783,9 @@ impl YandexFast {
                 })
                 .await;
             this.update(cx, |this, cx| {
+                if !account_epoch_valid(this.account_epoch, account_epoch) {
+                    return;
+                }
                 if let Ok(keys) = result {
                     this.liked_playlist_keys = keys.into_iter().collect();
                     cx.notify();
@@ -9769,6 +9804,7 @@ impl YandexFast {
             return;
         };
         let token = self.token.clone();
+        let account_epoch = self.account_epoch;
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(
@@ -9776,6 +9812,9 @@ impl YandexFast {
                 )
                 .await;
             this.update(cx, |this, cx| {
+                if !account_epoch_valid(this.account_epoch, account_epoch) {
+                    return;
+                }
                 if let Ok(playlists) = result {
                     if this.library.is_none() {
                         let urls: Vec<String> = playlists
@@ -9810,6 +9849,7 @@ impl YandexFast {
         self.nonmusic_failed = false;
         self.nonmusic_generation = self.nonmusic_generation.wrapping_add(1);
         let generation = self.nonmusic_generation;
+        let account_epoch = self.account_epoch;
         let token = self.token.clone();
         let language = self.interface_language.code();
         cx.spawn(async move |this, cx| {
@@ -9821,6 +9861,9 @@ impl YandexFast {
                 })
                 .await;
             this.update(cx, |this, cx| {
+                if !account_epoch_valid(this.account_epoch, account_epoch) {
+                    return;
+                }
                 this.nonmusic_loading = false;
                 if this.nonmusic_generation != generation {
                     return;
@@ -9898,6 +9941,7 @@ impl YandexFast {
             return;
         }
         let generation = self.home_generation;
+        let account_epoch = self.account_epoch;
         let token = self.token.clone();
         let language = self.interface_language.code();
         let block_id = block.id.clone();
@@ -9911,8 +9955,12 @@ impl YandexFast {
                 })
                 .await;
             this.update(cx, |this, cx| {
-                this.home_lazy_loading.remove(&loading_key);
-                if this.home_generation != generation {
+                if this.account_epoch == account_epoch {
+                    this.home_lazy_loading.remove(&loading_key);
+                }
+                if !account_epoch_valid(this.account_epoch, account_epoch)
+                    || this.home_generation != generation
+                {
                     return;
                 }
                 let mut urls = Vec::new();
@@ -10031,6 +10079,7 @@ impl YandexFast {
             return;
         }
         let generation = self.nonmusic_generation;
+        let account_epoch = self.account_epoch;
         let token = self.token.clone();
         let language = self.interface_language.code();
         let block_id = block.id.clone();
@@ -10044,8 +10093,12 @@ impl YandexFast {
                 })
                 .await;
             this.update(cx, |this, cx| {
-                this.nonmusic_lazy_loading.remove(&loading_key);
-                if this.nonmusic_generation != generation {
+                if this.account_epoch == account_epoch {
+                    this.nonmusic_lazy_loading.remove(&loading_key);
+                }
+                if !account_epoch_valid(this.account_epoch, account_epoch)
+                    || this.nonmusic_generation != generation
+                {
                     return;
                 }
                 let mut urls = Vec::new();
@@ -10156,6 +10209,7 @@ impl YandexFast {
         self.library_generation = self.library_generation.wrapping_add(1);
         self.liked_tracks_loading = false;
         let generation = self.library_generation;
+        let account_epoch = self.account_epoch;
         let token = self.token.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
@@ -10168,6 +10222,9 @@ impl YandexFast {
                 })
                 .await;
             this.update(cx, |this, cx| {
+                if !account_epoch_valid(this.account_epoch, account_epoch) {
+                    return;
+                }
                 this.library_loading = false;
                 if this.library_generation != generation {
                     return;
@@ -10320,6 +10377,7 @@ impl YandexFast {
             return;
         }
         let generation = self.library_generation;
+        let account_epoch = self.account_epoch;
         self.liked_tracks_loading = true;
         self.status = if autoplay_after {
             "Загружаю всю коллекцию…".into()
@@ -10339,6 +10397,9 @@ impl YandexFast {
                 .background_spawn(async move { YandexClient::new(token).tracks(&request_ids) })
                 .await;
             this.update(cx, |this, cx| {
+                if !account_epoch_valid(this.account_epoch, account_epoch) {
+                    return;
+                }
                 this.liked_tracks_loading = false;
                 if this.library_generation != generation {
                     this.liked_tracks_autoplay_pending = false;
@@ -11471,12 +11532,15 @@ impl YandexFast {
         self.error = None;
         cx.notify();
         let token = self.token.clone();
+        let account_epoch = self.account_epoch;
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move { YandexClient::new(token).search(&query) })
                 .await;
             this.update(cx, |this, cx| {
-                if this.search_generation != request_query_generation {
+                if !account_epoch_valid(this.account_epoch, account_epoch)
+                    || this.search_generation != request_query_generation
+                {
                     return;
                 }
                 this.search_loading = false;
@@ -12056,6 +12120,7 @@ impl YandexFast {
         self.wave_seed = seed.clone();
         cx.notify();
         let token = self.token.clone();
+        let account_epoch = self.account_epoch;
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
@@ -12063,6 +12128,9 @@ impl YandexFast {
                 })
                 .await;
             this.update(cx, |this, cx| {
+                if !account_epoch_valid(this.account_epoch, account_epoch) {
+                    return;
+                }
                 this.wave_loading = false;
                 let should_autoplay = autoplay || this.wave_autoplay_after_load;
                 this.wave_autoplay_after_load = false;
@@ -12131,6 +12199,7 @@ impl YandexFast {
         }
         self.loved_releases_loading = true;
         let token = self.token.clone();
+        let account_epoch = self.account_epoch;
         cx.spawn(async move |this, cx| {
             let albums = cx
                 .background_spawn(async move {
@@ -12149,6 +12218,9 @@ impl YandexFast {
                 })
                 .await;
             this.update(cx, |this, cx| {
+                if !account_epoch_valid(this.account_epoch, account_epoch) {
+                    return;
+                }
                 this.loved_releases_loading = false;
                 let cover_urls: Vec<String> = albums
                     .iter()
@@ -12195,6 +12267,7 @@ impl YandexFast {
             .into();
         cx.notify();
         let token = self.token.clone();
+        let account_epoch = self.account_epoch;
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
@@ -12215,6 +12288,9 @@ impl YandexFast {
                 })
                 .await;
             this.update(cx, |this, cx| {
+                if !account_epoch_valid(this.account_epoch, account_epoch) {
+                    return;
+                }
                 if result.is_empty() {
                     this.show_error("Яндекс не вернул похожие треки для discovery mix".into());
                 } else {
@@ -12235,11 +12311,15 @@ impl YandexFast {
         self.stations_loading = true;
         cx.notify();
         let token = self.token.clone();
+        let account_epoch = self.account_epoch;
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move { YandexClient::new(token).rotor_stations() })
                 .await;
             this.update(cx, |this, cx| {
+                if !account_epoch_valid(this.account_epoch, account_epoch) {
+                    return;
+                }
                 this.stations_loading = false;
                 match result {
                     Ok(stations) => {
@@ -13194,6 +13274,7 @@ impl YandexFast {
             return;
         };
         self.wave_refill_loading = true;
+        let account_epoch = self.account_epoch;
         let token = self.token.clone();
         let queued_ids: Vec<String> = self.queue.iter().map(|track| track.id.clone()).collect();
         cx.spawn(async move |this, cx| {
@@ -13203,6 +13284,9 @@ impl YandexFast {
                 })
                 .await;
             this.update(cx, |this, cx| {
+                if !account_epoch_valid(this.account_epoch, account_epoch) {
+                    return;
+                }
                 this.wave_refill_loading = false;
                 if !this.queue_is_wave {
                     return;
@@ -14122,30 +14206,85 @@ impl YandexFast {
         self.close_context_menu_deferred(cx);
     }
 
-    fn logout(&mut self, cx: &mut Context<Self>) {
-        let _ = fs::remove_file(config_dir().join("token"));
-        self.reset_device_login();
-        self.generation = self.generation.wrapping_add(1);
-        self.player.stop();
-        self.token.clear();
-        self.account = None;
+    fn reset_account_scoped_state(&mut self) {
+        self.account_epoch = self.account_epoch.wrapping_add(1);
         self.home = None;
+        self.home_loading = false;
+        self.home_failed = false;
+        self.home_generation = self.home_generation.wrapping_add(1);
+        self.home_lazy_loading.clear();
         self.library = None;
+        self.library_loading = false;
+        self.library_failed = false;
+        self.library_generation = self.library_generation.wrapping_add(1);
+        self.liked_tracks_loading = false;
+        self.liked_tracks_autoplay_pending = false;
+        self.liked_playlist_keys.clear();
+        self.disliked_ids.clear();
         self.search_results = None;
+        self.search_error = None;
+        self.search_loading = false;
+        self.search_generation = self.search_generation.wrapping_add(1);
+        self.suggest_generation = self.suggest_generation.wrapping_add(1);
+        self.search_suggestions.clear();
         self.detail = None;
+        self.detail_loading = false;
+        self.detail_generation = self.detail_generation.wrapping_add(1);
+        self.loved_releases.clear();
+        self.loved_releases_loading = false;
+        self.nonmusic = None;
+        self.nonmusic_loading = false;
+        self.nonmusic_failed = false;
+        self.nonmusic_generation = self.nonmusic_generation.wrapping_add(1);
+        self.nonmusic_lazy_loading.clear();
         self.wave_tracks.clear();
+        self.wave_session_id = None;
         self.wave_seed = None;
+        self.wave_settings = None;
+        self.wave_settings_loading = false;
+        self.wave_settings_failed = false;
+        self.wave_batch_by_track.clear();
+        self.wave_loading = false;
+        self.wave_refill_loading = false;
+        self.wave_prefetch_start_pending = false;
+        self.wave_autoplay_after_load = false;
+        self.stations.clear();
+        self.stations_loading = false;
+        self.wave_radio_started = false;
         self.queue.clear();
         self.queue_item_ids.clear();
         self.shuffle_plan = None;
         self.queue_index = None;
+        self.queue_is_wave = false;
         self.current_track = None;
         self.position = 0.0;
         self.duration = 0.0;
         self.audio_loading = false;
+    }
+
+    fn logout(&mut self, cx: &mut Context<Self>) {
+        let removal = remove_token_file_at(&config_dir().join("token"));
+        let env_token_active = std::env::var("YANDEX_MUSIC_TOKEN")
+            .ok()
+            .is_some_and(|token| !token.trim().is_empty());
+        if let Some(warning) = token_removal_warning(removal, env_token_active) {
+            self.show_error(warning);
+        }
+        self.reset_device_login();
+        self.generation = self.generation.wrapping_add(1);
+        self.player.stop();
+        self.reset_account_scoped_state();
+        self.token.clear();
+        self.account = None;
         self.error = None;
         self.error_at = None;
         self.status = self.tr("Готов", "Ready").into();
+        if env_token_active {
+            self.show_notice(
+                "YANDEX_MUSIC_TOKEN задан в окружении: после перезапуска приложение снова использует его автоматически."
+                    .into(),
+            );
+        }
         self.context_menu = None;
         cx.notify();
     }
@@ -30312,13 +30451,14 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        account_subscription_summary, analyze_audio_envelope, analyze_cover_palette,
-        fixture_audio_if_configured, format_continue_remaining, format_track_time_left,
-        global_plain_shortcut_allowed, home_sticky_tabs_visible, issue_draft_decision, kazakh_text,
-        open_url_with, parse_csv_line, parse_yandex_music_link, playback_quality_badge,
-        playlist_csv, prefetch_fence_state_matches, prepare_audio, publish_transport_truth,
-        rate_limited, redacted_output_device_label, remapped_queue_index_after_move,
-        scoped_plain_shortcut_allowed, seed_hue, stream_quality_key, toggled_mute_volume,
+        account_epoch_valid, account_subscription_summary, analyze_audio_envelope,
+        analyze_cover_palette, fixture_audio_if_configured, format_continue_remaining,
+        format_track_time_left, global_plain_shortcut_allowed, home_sticky_tabs_visible,
+        issue_draft_decision, kazakh_text, open_url_with, parse_csv_line, parse_yandex_music_link,
+        playback_quality_badge, playlist_csv, prefetch_fence_state_matches, prepare_audio,
+        publish_transport_truth, rate_limited, redacted_output_device_label,
+        remapped_queue_index_after_move, remove_token_file_at, scoped_plain_shortcut_allowed,
+        seed_hue, stream_quality_key, toggled_mute_volume, token_removal_warning,
         track_from_csv_cells, uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics,
         wave_aura_svg, wave_dark_chrome, AnimationQuality, DeviceLoginMachine, DeviceLoginPhase,
         InterfaceLanguage, IssueDraftDecision, MediaTransportSink, Page, PrefetchFence,
@@ -31146,5 +31286,37 @@ cache: path redacted";
             prepared.data,
             crate::player::AudioData::Progressive(_)
         ));
+    }
+
+    #[test]
+    fn synthetic_delayed_a_logout_b_epoch_fence_rejects_reordered_completion() {
+        let captured_a = 1;
+        let after_logout = 2;
+        let after_relogin_b = 3;
+        assert!(account_epoch_valid(captured_a, captured_a));
+        assert!(!account_epoch_valid(after_logout, captured_a));
+        assert!(!account_epoch_valid(after_relogin_b, captured_a));
+        assert!(account_epoch_valid(after_relogin_b, after_relogin_b));
+    }
+
+    #[test]
+    fn token_removal_failure_is_truthful_and_env_behavior_is_explicit() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!(
+            "yandexfast-token-removal-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let directory_instead_of_file = root.join("token");
+        fs::create_dir(&directory_instead_of_file).unwrap();
+        let warning = token_removal_warning(remove_token_file_at(&directory_instead_of_file), true)
+            .expect("directory instead of token file must produce a warning");
+        assert!(warning.contains("Не удалось удалить сохранённый токен"));
+        assert!(warning.contains("YANDEX_MUSIC_TOKEN"));
+        assert!(
+            token_removal_warning(remove_token_file_at(&root.join("missing")), false).is_none()
+        );
+        let _ = fs::remove_dir_all(root);
     }
 }

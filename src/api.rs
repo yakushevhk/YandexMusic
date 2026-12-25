@@ -1072,6 +1072,42 @@ fn shared_http_client() -> reqwest::blocking::Client {
         .clone()
 }
 
+pub fn parse_validated_content_range(value: Option<&str>, requested_start: u64) -> Result<u64> {
+    let value = value
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| anyhow!("HTTP 206 без Content-Range"))?;
+    let range = value
+        .strip_prefix("bytes ")
+        .ok_or_else(|| anyhow!("неподдерживаемый Content-Range: {value}"))?;
+    let (span, total) = range
+        .split_once('/')
+        .ok_or_else(|| anyhow!("некорректный Content-Range: {value}"))?;
+    let (start, end) = span
+        .split_once('-')
+        .ok_or_else(|| anyhow!("некорректный Content-Range: {value}"))?;
+    let start = start
+        .parse::<u64>()
+        .map_err(|_| anyhow!("некорректный Content-Range start: {value}"))?;
+    let end = end
+        .parse::<u64>()
+        .map_err(|_| anyhow!("некорректный Content-Range end: {value}"))?;
+    if start != requested_start || end < start {
+        return Err(anyhow!(
+            "HTTP Range mismatch: requested bytes={requested_start}-, got {value}"
+        ));
+    }
+    if total != "*" {
+        let total = total
+            .parse::<u64>()
+            .map_err(|_| anyhow!("некорректный Content-Range total: {value}"))?;
+        if end >= total {
+            return Err(anyhow!("некорректный Content-Range length: {value}"));
+        }
+    }
+    Ok(end - start + 1)
+}
+
 impl YandexClient {
     pub fn new(token: impl Into<String>) -> Self {
         Self {
@@ -2667,6 +2703,12 @@ impl YandexClient {
             .send()
             .context("range download failed")?;
         if resp.status() == reqwest::StatusCode::PARTIAL_CONTENT {
+            let content_range = resp
+                .headers()
+                .get(reqwest::header::CONTENT_RANGE)
+                .and_then(|value| value.to_str().ok())
+                .map(str::to_string);
+            parse_validated_content_range(content_range.as_deref(), start)?;
             return Ok(resp);
         }
         if resp.status().is_success() {
@@ -3702,5 +3744,58 @@ mod tests {
         assert!(ts > 0);
         assert!(!sign.ends_with('='));
         assert!(sign.len() >= 43);
+    }
+
+    #[test]
+    fn content_range_validation_requires_exact_requested_start() {
+        assert_eq!(
+            parse_validated_content_range(Some("bytes 100-199/1000"), 100).unwrap(),
+            100
+        );
+        assert!(parse_validated_content_range(Some("bytes 99-199/1000"), 100).is_err());
+        assert!(parse_validated_content_range(None, 100).is_err());
+        assert!(parse_validated_content_range(Some("bytes 100-99/1000"), 100).is_err());
+        assert!(parse_validated_content_range(Some("bytes 100-1000/1000"), 100).is_err());
+    }
+
+    fn serve_once(status_line: &'static str, headers: &'static str, body: &'static [u8]) -> String {
+        use std::io::Write;
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0_u8; 4096];
+            let _ = std::io::Read::read(&mut stream, &mut buf);
+            let response = format!(
+                "HTTP/1.1 {status_line}\r\n{headers}content-length: {}\r\nconnection: close\r\n\r\n",
+                body.len()
+            );
+            stream.write_all(response.as_bytes()).unwrap();
+            stream.write_all(body).unwrap();
+        });
+        base
+    }
+
+    #[test]
+    fn range_endpoint_rejects_wrong_206_200_and_416() {
+        let wrong = serve_once(
+            "206 Partial Content",
+            "content-range: bytes 0-9/100\r\n",
+            b"0123456789",
+        );
+        let client = YandexClient::new("synthetic");
+        let err = client
+            .open_stream_range(&wrong, 10)
+            .expect_err("wrong content-range start must be rejected");
+        assert!(
+            err.to_string().contains("Range mismatch")
+                || err.to_string().contains("HTTP Range mismatch")
+        );
+
+        let full = serve_once("200 OK", "", b"0123456789");
+        assert!(client.open_stream_range(&full, 10).is_err());
+        let unsatisfiable = serve_once("416 Range Not Satisfiable", "", b"");
+        assert!(client.open_stream_range(&unsatisfiable, 10).is_err());
     }
 }

@@ -389,7 +389,7 @@ Release workflow собирает Linux `x86_64`, macOS Universal (`arm64` + `x8
 - изолированный deterministic fixture состоял из четырёх сгенерированных non-musical WAV tones; `YANDEX_MUSIC_TOKEN=local-device-fixture-token` не является реальным auth. Аудио cache isolated/default остался `0` файлов.
 - native evidence зафиксировала hover waveform, volume drag/mute round-trip, shuffle next/previous history без повторов внутри round, repeat Off/All/One state cycle, crossfade overlap через PCM monitor trace, Ctrl speed shortcuts, Ctrl shortcut hints, EQ right sheet, settings update/changelog/diagnostics controls, exact mini-player `460×168`/`460×306` и restore в main.
 - responsive/theme/language evidence: real `800×600`, `1280×800`, `1920×1080`, dark/light, RU/EN; contact sheet: `docs/audit-evidence/8768d6b/039-responsive-theme-language-contact-sheet.png`.
-- targeted regression suite выросла до `86/86` tests; `cargo fmt --check`, `cargo clippy -- -D warnings`, `scripts/check_i18n.py` и build проверяются перед scoped push. READY_MATRIX после этого milestone: `164 PASS / 36 BLOCKED / 18 UNSUPPORTED / 0 FAIL`.
+- targeted regression suite выросла до `91/91` tests; `cargo fmt --check`, `cargo clippy -- -D warnings`, `scripts/check_i18n.py` и build проверяются перед scoped push. READY_MATRIX после этого milestone: `164 PASS / 36 BLOCKED / 18 UNSUPPORTED / 0 FAIL`.
 - ограничения не изменились: fixture не доказывает service playback Яндекса; catalog/search/rotor/lyrics и live comparison оригинала остаются внешне заблокированы `451`, `403 no-rights`, регионом и отсутствием Plus.
 
 ## Сводка по платформам
@@ -408,3 +408,14 @@ Release workflow собирает Linux `x86_64`, macOS Universal (`arm64` + `x8
 ## Безопасность публикации
 
 Перед публикацией репозиторий проверяется на отсутствие пользовательских OAuth-токенов, ключей, личных путей, временных конфигов и локальных архивов. Токены и настройки пользователя находятся вне репозитория.
+
+### Переменная `YANDEX_MUSIC_TOKEN`
+
+`YANDEX_MUSIC_TOKEN` имеет приоритет над сохранённым файлом токена при запуске. Logout удаляет локальный файл и очищает account-scoped состояние текущего процесса, но не изменяет environment пользователя: если переменная останется задана, после перезапуска приложение снова использует этот token автоматически. Это используется только для isolated fixture/testing и не должно содержать реальные секреты в shell history или репозитории.
+
+### Account epoch и progressive range hardening — 2026-12-25
+
+- Account-scoped Home/sidebar/liked/library/search/Wave/stations/nonmusic callbacks теперь захватывают `account_epoch`; logout и успешный вход сбрасывают account data/loading/generations до старта новых requests, поэтому delayed A-completion не может перезаписать B state или очистить новый spinner. Не-account preferences (theme/language/volume/animation/device) сохраняются.
+- Logout сообщает реальную ошибку удаления token file вместо silent ignore. `YANDEX_MUSIC_TOKEN` из environment не удаляется и после перезапуска снова используется автоматически; это документировано и показывается пользователю.
+- Progressive Range seek: failed factory/repeated same offset возвращает explicit `Range seek failed` вместо бесконечного ожидания; другой offset может инициировать recovery без stale bytes. HTTP `206` теперь принимается только с exact requested `Content-Range` start/valid length; `200` и `416` остаются explicit errors.
+- Synthetic negative regressions: `progressive_range_failure_is_explicit_and_different_offset_can_recover`, `content_range_validation_requires_exact_requested_start`, `range_endpoint_rejects_wrong_206_200_and_416`, `synthetic_delayed_a_logout_b_epoch_fence_rejects_reordered_completion`, `token_removal_failure_is_truthful_and_env_behavior_is_explicit`. Никакие реальные account credentials/catalog/audio/lyrics не использовались.

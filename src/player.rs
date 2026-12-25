@@ -280,13 +280,15 @@ impl Read for ProgressiveReader {
                     return Ok(0);
                 }
                 self.request_restart(self.position);
-            } else {
-                if let Some(error) = inner.error.clone() {
+            }
+            let current_restart_generation = self.state.restart_generation.load(Ordering::Relaxed);
+            if let Some(error) = inner.error.clone() {
+                if inner.generation == current_restart_generation {
                     return Err(io::Error::other(error));
                 }
-                if inner.done && self.position >= end {
-                    return Ok(0);
-                }
+            }
+            if !restart_requested && inner.done && self.position >= end {
+                return Ok(0);
             }
             if self.state.cancel.load(Ordering::Relaxed) {
                 return Err(io::Error::new(
@@ -1835,5 +1837,48 @@ mod tests {
         reader.read_exact(&mut out).unwrap();
         assert_eq!(out, bytes[400_000..400_004]);
         assert!(calls.load(AtomicOrdering::Relaxed) >= 1);
+    }
+
+    #[test]
+    fn progressive_range_failure_is_explicit_and_different_offset_can_recover() {
+        use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
+
+        let bytes: Arc<Vec<u8>> = Arc::new((0..=255_u8).cycle().take(600_000).collect());
+        let calls = Arc::new(AtomicUsize::new(0));
+        let factory_bytes = Arc::clone(&bytes);
+        let factory_calls = Arc::clone(&calls);
+        let restart: Arc<RestartFactory> = Arc::new(move |offset| {
+            let call = factory_calls.fetch_add(1, AtomicOrdering::Relaxed);
+            if call == 0 {
+                return Err(io::Error::other("synthetic delayed range failure"));
+            }
+            Ok(
+                Box::new(Cursor::new(factory_bytes[offset as usize..].to_vec()))
+                    as Box<dyn Read + Send>,
+            )
+        });
+        let mut reader = ProgressiveReader::with_restart(
+            Cursor::new(Vec::new()),
+            Some(bytes.len() as u64),
+            Some(restart),
+        );
+        reader.seek(SeekFrom::Start(400_000)).unwrap();
+        let mut out = [0_u8; 4];
+        let err = reader
+            .read_exact(&mut out)
+            .expect_err("failed range must surface instead of stalling");
+        assert!(err.to_string().contains("Range seek failed"));
+        let err = reader
+            .read_exact(&mut out)
+            .expect_err("repeating the same failed offset must not wait forever");
+        assert!(err.to_string().contains("Range seek failed"));
+        assert_eq!(calls.load(AtomicOrdering::Relaxed), 1);
+
+        reader.seek(SeekFrom::Start(410_000)).unwrap();
+        reader
+            .read_exact(&mut out)
+            .expect("a different offset may retry and recover");
+        assert_eq!(out, bytes[410_000..410_004]);
+        assert_eq!(calls.load(AtomicOrdering::Relaxed), 2);
     }
 }
