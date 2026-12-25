@@ -3045,7 +3045,7 @@ impl ScriptedDeviceAuthTransport {
             request_calls: 0,
             poll_calls: 0,
             pending_polls: match mode {
-                "fixture-success" => 2,
+                "fixture-success" => 5,
                 "fixture-error" => 1,
                 "fixture-expire" => usize::MAX,
                 _ => 0,
