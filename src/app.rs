@@ -5643,6 +5643,28 @@ fn wide_cover(url: String, width: f32, height: f32) -> Div {
         .rounded_lg()
         .overflow_hidden()
         .bg(color_panel2())
+        .shadow(vec![
+            gpui_kit::BoxShadow::new(
+                px(0.),
+                px(1.),
+                if light_theme() {
+                    rgb_to_hsla(0.0, 0.0, 0.0, 0.24)
+                } else {
+                    rgb_to_hsla(1.0, 1.0, 1.0, 0.24)
+                },
+            )
+            .blur_radius(px(4.)),
+            gpui_kit::BoxShadow::new(
+                px(0.),
+                px(-1.),
+                if light_theme() {
+                    rgb_to_hsla(0.0, 0.0, 0.0, 0.24)
+                } else {
+                    rgb_to_hsla(1.0, 1.0, 1.0, 0.24)
+                },
+            )
+            .blur_radius(px(4.)),
+        ])
         .when(!url.is_empty(), |this| {
             let image = if let Some(path) = cached_cover_variant(&url) {
                 img(path)
@@ -5666,7 +5688,7 @@ fn wide_cover(url: String, width: f32, height: f32) -> Div {
                     h: 0.0,
                     s: 0.0,
                     l: 1.0,
-                    a: 0.07,
+                    a: 0.12,
                 })
                 .invisible()
                 .group_hover("promotion-card", |style| style.visible()),
