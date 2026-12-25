@@ -56,7 +56,7 @@ jobs:
             echo "CI run $RUN_ID for $GITHUB_SHA is '$CONCLUSION', not success" >&2
             exit 1
           fi
-          gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/jobs?per_page=100" --jq -r '.jobs[] | [.name,.conclusion] | @tsv' > ci-jobs.txt
+          gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | [.name,.conclusion] | @tsv' > ci-jobs.txt
           cat ci-jobs.txt
           for job in ubuntu-latest macos-15-intel windows-latest; do
             if ! awk -F '\t' -v job="$job" '$1 == job && $2 == "success" { found=1 } END { exit !found }' ci-jobs.txt; then
