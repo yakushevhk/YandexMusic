@@ -26070,6 +26070,7 @@ impl YandexFast {
                             div()
                                 .v_flex()
                                 .w_full()
+                                .flex_shrink_0()
                                 .when(self.viewport_width < 768.0, |this| this.px_4())
                                 .when(self.viewport_width >= 768.0, |this| this.px_6())
                                 .pt_4()
