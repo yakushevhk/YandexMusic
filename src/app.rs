@@ -13322,8 +13322,6 @@ impl YandexFast {
         let overlay_focus = self.overlay_focus.clone();
         if !overlay_focus.contains_focused(window, cx) {
             overlay_focus.focus(window, cx);
-            cx.notify();
-            return;
         }
         for _ in 0..512 {
             if forward {
@@ -13331,7 +13329,11 @@ impl YandexFast {
             } else {
                 window.focus_prev(cx);
             }
-            if overlay_focus.contains_focused(window, cx) {
+            if overlay_focus.contains_focused(window, cx)
+                && window
+                    .focused(cx)
+                    .is_some_and(|handle| handle != overlay_focus)
+            {
                 break;
             }
         }
