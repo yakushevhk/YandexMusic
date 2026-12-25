@@ -3288,6 +3288,173 @@ fn nonmusic_block_estimated_height(kind: &str) -> f32 {
     }
 }
 
+fn nonmusic_shimmer_bg() -> Background {
+    let (base, highlight) = if light_theme() {
+        (
+            rgb_to_hsla(0.69, 0.69, 0.69, 0.5),
+            rgb_to_hsla(0.9, 0.9, 0.9, 0.5),
+        )
+    } else {
+        (
+            rgb_to_hsla(41.0 / 255.0, 41.0 / 255.0, 41.0 / 255.0, 0.5),
+            rgb_to_hsla(94.0 / 255.0, 94.0 / 255.0, 94.0 / 255.0, 0.3),
+        )
+    };
+    linear_gradient(
+        90.,
+        linear_color_stop(base, 0.4),
+        linear_color_stop(highlight, 0.5),
+    )
+}
+
+fn nonmusic_block_skeleton(kind: &str, height: f32) -> AnyElement {
+    let heading = div()
+        .w(px(205.))
+        .h(px(16.))
+        .rounded_full()
+        .bg(nonmusic_shimmer_bg());
+    let body = if matches!(
+        kind,
+        "EDITORIAL_PROMOTIONS" | "NON_MUSIC_PROMOTIONS" | "PROMOTIONS"
+    ) {
+        div()
+            .h_flex()
+            .w_full()
+            .gap_4()
+            .children((0..4).map(|_| {
+                div()
+                    .v_flex()
+                    .w(px(320.))
+                    .gap_2()
+                    .child(
+                        div()
+                            .w_full()
+                            .h(px(213.))
+                            .rounded(px(12.))
+                            .bg(nonmusic_shimmer_bg()),
+                    )
+                    .child(
+                        div()
+                            .v_flex()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .w(px(100.))
+                                    .h(px(16.))
+                                    .rounded_full()
+                                    .bg(nonmusic_shimmer_bg()),
+                            )
+                            .child(
+                                div()
+                                    .w(px(235.))
+                                    .h(px(16.))
+                                    .rounded_full()
+                                    .bg(nonmusic_shimmer_bg()),
+                            ),
+                    )
+            }))
+            .into_any_element()
+    } else if matches!(
+        kind,
+        "NON_MUSIC_OPEN_PLAYLIST" | "OPEN_PLAYLIST" | "SMART_OPEN_PLAYLIST"
+    ) {
+        let column = |offset: usize| {
+            div()
+                .v_flex()
+                .flex_1()
+                .min_w_0()
+                .children((0..4).map(|index| {
+                    div()
+                        .h_flex()
+                        .w_full()
+                        .h(px(56.))
+                        .items_center()
+                        .justify_between()
+                        .px_2()
+                        .child(
+                            div()
+                                .h_flex()
+                                .min_w_0()
+                                .flex_1()
+                                .items_center()
+                                .gap_3()
+                                .child(
+                                    div()
+                                        .size(px(40.))
+                                        .rounded(px(4.))
+                                        .flex_shrink_0()
+                                        .bg(nonmusic_shimmer_bg()),
+                                )
+                                .child(
+                                    div()
+                                        .h(px(18.))
+                                        .w(px(150. + ((index + offset) % 3) as f32 * 34.))
+                                        .rounded_full()
+                                        .bg(nonmusic_shimmer_bg()),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .w(px(42.))
+                                .h(px(18.))
+                                .rounded_full()
+                                .bg(nonmusic_shimmer_bg()),
+                        )
+                }))
+        };
+        div()
+            .h_flex()
+            .w_full()
+            .gap_4()
+            .child(column(0))
+            .child(column(1))
+            .into_any_element()
+    } else {
+        div()
+            .h_flex()
+            .w_full()
+            .gap_4()
+            .children((0..7).map(|index| {
+                div()
+                    .v_flex()
+                    .w(px(170.))
+                    .gap_2()
+                    .child(
+                        div()
+                            .size(px(170.))
+                            .rounded(px(6.))
+                            .bg(nonmusic_shimmer_bg()),
+                    )
+                    .child(
+                        div()
+                            .w(px(128. + (index % 3) as f32 * 14.))
+                            .h(px(18.))
+                            .rounded_full()
+                            .bg(nonmusic_shimmer_bg()),
+                    )
+            }))
+            .into_any_element()
+    };
+    div()
+        .v_flex()
+        .w_full()
+        .h(px(height))
+        .gap_4()
+        .child(heading)
+        .child(body)
+        .with_animation(
+            "nonmusic-block-skeleton",
+            Animation::new(Duration::from_millis(1450))
+                .repeat_synced()
+                .with_max_fps(8.0),
+            |this, delta| {
+                let pulse = (delta * std::f32::consts::TAU).sin() * 0.5 + 0.5;
+                this.opacity(0.72 + pulse * 0.28)
+            },
+        )
+        .into_any_element()
+}
+
 fn nonmusic_link_url(link: &str) -> String {
     if link.starts_with('/') {
         format!("https://music.yandex.ru{link}")
@@ -18485,40 +18652,10 @@ impl YandexFast {
         let mut content = div().v_flex().w_full().px_8().pb_8().gap_6();
         for block in &tab.blocks {
             if !block.loaded {
-                let height = nonmusic_block_estimated_height(&block.kind);
-                content = content.child(
-                    div()
-                        .v_flex()
-                        .w_full()
-                        .h(px(height))
-                        .gap_4()
-                        .child(
-                            div()
-                                .w(px(180.))
-                                .h(px(26.))
-                                .rounded(px(6.))
-                                .bg(color_fg().opacity(0.06)),
-                        )
-                        .child(div().h_flex().w_full().gap_4().children((0..5).map(|_| {
-                            div()
-                                .v_flex()
-                                .w(px(170.))
-                                .gap_2()
-                                .child(
-                                    div()
-                                        .size(px(170.))
-                                        .rounded(px(6.))
-                                        .bg(color_fg().opacity(0.04)),
-                                )
-                                .child(
-                                    div()
-                                        .w(px(130.))
-                                        .h(px(18.))
-                                        .rounded(px(4.))
-                                        .bg(color_fg().opacity(0.04)),
-                                )
-                        }))),
-                );
+                content = content.child(nonmusic_block_skeleton(
+                    &block.kind,
+                    nonmusic_block_estimated_height(&block.kind),
+                ));
                 continue;
             }
             if !block.promotions.is_empty() {
