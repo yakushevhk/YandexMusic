@@ -13270,12 +13270,6 @@ impl YandexFast {
             self.play_current(cx);
             return;
         }
-        if manual {
-            self.record_current_listen(false, true);
-            if let Some(track) = self.current_track.clone() {
-                self.send_wave_feedback("skip", Some(track), Some(self.position), None);
-            }
-        }
         let next = if self.shuffle && !self.queue_is_wave && len > 1 {
             if self.shuffle_plan.is_none() {
                 self.rebuild_shuffle_plan();
@@ -13297,6 +13291,12 @@ impl YandexFast {
         } else {
             return;
         };
+        if manual {
+            self.record_current_listen(false, true);
+            if let Some(track) = self.current_track.clone() {
+                self.send_wave_feedback("skip", Some(track), Some(self.position), None);
+            }
+        }
         self.queue_index = Some(next);
         self.play_current(cx);
     }
