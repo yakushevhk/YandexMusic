@@ -2445,47 +2445,58 @@ fn format_genres(genres: &[String]) -> String {
 
 // В русском нельзя подставлять одну форму существительного для всех чисел:
 // 1 трек/глава, 2–4 трека/главы, всё остальное — треков/глав.
+fn home_concert_cover_url(uri: &str) -> String {
+    if uri.ends_with("/orig") {
+        uri.replace("/orig", "/960x690_noncrop")
+    } else {
+        crate::api::cover_url(uri, "960x690_noncrop")
+    }
+}
+
+const CONCERT_DATE_BACKGROUND_URL: &str =
+    "https://avatars.mds.yandex.net/get-music-misc/28052/img.69aab8c335547735b2df1c54/orig";
+
 fn concert_date_parts(datetime: &str, language: InterfaceLanguage) -> (String, String) {
     let Ok(date) = chrono::DateTime::parse_from_rfc3339(datetime) else {
         return (String::new(), String::new());
     };
     let month = match (language, date.month()) {
-        (InterfaceLanguage::Russian, 1) => "янв.",
-        (InterfaceLanguage::Russian, 2) => "февр.",
-        (InterfaceLanguage::Russian, 3) => "мар.",
-        (InterfaceLanguage::Russian, 4) => "апр.",
-        (InterfaceLanguage::Russian, 5) => "мая",
-        (InterfaceLanguage::Russian, 6) => "июн.",
-        (InterfaceLanguage::Russian, 7) => "июл.",
-        (InterfaceLanguage::Russian, 8) => "авг.",
-        (InterfaceLanguage::Russian, 9) => "сент.",
-        (InterfaceLanguage::Russian, 10) => "окт.",
-        (InterfaceLanguage::Russian, 11) => "нояб.",
-        (InterfaceLanguage::Russian, 12) => "дек.",
-        (InterfaceLanguage::Kazakh, 1) => "қаң.",
-        (InterfaceLanguage::Kazakh, 2) => "ақп.",
-        (InterfaceLanguage::Kazakh, 3) => "нау.",
-        (InterfaceLanguage::Kazakh, 4) => "сәу.",
-        (InterfaceLanguage::Kazakh, 5) => "мам.",
-        (InterfaceLanguage::Kazakh, 6) => "мау.",
-        (InterfaceLanguage::Kazakh, 7) => "шіл.",
-        (InterfaceLanguage::Kazakh, 8) => "там.",
-        (InterfaceLanguage::Kazakh, 9) => "қыр.",
-        (InterfaceLanguage::Kazakh, 10) => "қаз.",
-        (InterfaceLanguage::Kazakh, 11) => "қар.",
-        (InterfaceLanguage::Kazakh, 12) => "жел.",
-        (InterfaceLanguage::Uzbek, 1) => "yan.",
-        (InterfaceLanguage::Uzbek, 2) => "fev.",
-        (InterfaceLanguage::Uzbek, 3) => "mar.",
-        (InterfaceLanguage::Uzbek, 4) => "apr.",
+        (InterfaceLanguage::Russian, 1) => "янв",
+        (InterfaceLanguage::Russian, 2) => "фев",
+        (InterfaceLanguage::Russian, 3) => "мар",
+        (InterfaceLanguage::Russian, 4) => "апр",
+        (InterfaceLanguage::Russian, 5) => "май",
+        (InterfaceLanguage::Russian, 6) => "июн",
+        (InterfaceLanguage::Russian, 7) => "июл",
+        (InterfaceLanguage::Russian, 8) => "авг",
+        (InterfaceLanguage::Russian, 9) => "сен",
+        (InterfaceLanguage::Russian, 10) => "окт",
+        (InterfaceLanguage::Russian, 11) => "ноя",
+        (InterfaceLanguage::Russian, 12) => "дек",
+        (InterfaceLanguage::Kazakh, 1) => "қаңт",
+        (InterfaceLanguage::Kazakh, 2) => "ақп",
+        (InterfaceLanguage::Kazakh, 3) => "нау",
+        (InterfaceLanguage::Kazakh, 4) => "сәу",
+        (InterfaceLanguage::Kazakh, 5) => "мам",
+        (InterfaceLanguage::Kazakh, 6) => "мау",
+        (InterfaceLanguage::Kazakh, 7) => "шіл",
+        (InterfaceLanguage::Kazakh, 8) => "там",
+        (InterfaceLanguage::Kazakh, 9) => "қырк",
+        (InterfaceLanguage::Kazakh, 10) => "қаз",
+        (InterfaceLanguage::Kazakh, 11) => "қар",
+        (InterfaceLanguage::Kazakh, 12) => "желт",
+        (InterfaceLanguage::Uzbek, 1) => "yan",
+        (InterfaceLanguage::Uzbek, 2) => "fev",
+        (InterfaceLanguage::Uzbek, 3) => "mar",
+        (InterfaceLanguage::Uzbek, 4) => "apr",
         (InterfaceLanguage::Uzbek, 5) => "may",
-        (InterfaceLanguage::Uzbek, 6) => "iyun",
-        (InterfaceLanguage::Uzbek, 7) => "iyul",
-        (InterfaceLanguage::Uzbek, 8) => "avg.",
-        (InterfaceLanguage::Uzbek, 9) => "sen.",
-        (InterfaceLanguage::Uzbek, 10) => "okt.",
-        (InterfaceLanguage::Uzbek, 11) => "noy.",
-        (InterfaceLanguage::Uzbek, 12) => "dek.",
+        (InterfaceLanguage::Uzbek, 6) => "iyn",
+        (InterfaceLanguage::Uzbek, 7) => "iyl",
+        (InterfaceLanguage::Uzbek, 8) => "avg",
+        (InterfaceLanguage::Uzbek, 9) => "sen",
+        (InterfaceLanguage::Uzbek, 10) => "okt",
+        (InterfaceLanguage::Uzbek, 11) => "noy",
+        (InterfaceLanguage::Uzbek, 12) => "dek",
         (_, 1) => "Jan",
         (_, 2) => "Feb",
         (_, 3) => "Mar",
@@ -2500,6 +2511,20 @@ fn concert_date_parts(datetime: &str, language: InterfaceLanguage) -> (String, S
         _ => "Dec",
     };
     (date.day().to_string(), month.into())
+}
+
+fn concert_weekday(datetime: &str, language: InterfaceLanguage) -> String {
+    let Ok(date) = chrono::DateTime::parse_from_rfc3339(datetime) else {
+        return String::new();
+    };
+    let index = date.weekday().num_days_from_sunday() as usize;
+    let names = match language {
+        InterfaceLanguage::Russian => ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
+        InterfaceLanguage::English => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+        InterfaceLanguage::Kazakh => ["жс", "дс", "сс", "ср", "бс", "жм", "сн"],
+        InterfaceLanguage::Uzbek => ["yak", "du", "se", "cho", "pa", "ju", "sha"],
+    };
+    names[index].into()
 }
 
 fn fmt_plural_count(count: usize, one: &str, few: &str, many: &str) -> String {
@@ -8974,11 +8999,14 @@ impl YandexFast {
                     urls.push(playlist.cover_url("100x100"));
                 }
                 urls.extend(cover_urls_for_tracks(&loaded_block.tracks));
+                if !loaded_block.concerts.is_empty() {
+                    urls.push(CONCERT_DATE_BACKGROUND_URL.into());
+                }
                 urls.extend(
                     loaded_block
                         .concerts
                         .iter()
-                        .map(|concert| crate::api::cover_url(&concert.cover_uri, "400x400")),
+                        .map(|concert| home_concert_cover_url(&concert.cover_uri)),
                 );
                 for entity in &loaded_block.entities {
                     match entity {
@@ -18296,143 +18324,163 @@ impl YandexFast {
         let viewport_width = self.viewport_width;
         let content_width = self.content_width_estimate();
         let card_width = if (1240.0..1400.0).contains(&viewport_width) {
-            (content_width - 48.0) / 4.0
-        } else if (1400.0..1690.0).contains(&viewport_width) {
             (content_width - 64.0) / 5.0
-        } else if (1690.0..=1920.0).contains(&viewport_width) {
+        } else if (1400.0..1690.0).contains(&viewport_width) {
             (content_width - 80.0) / 6.0
+        } else if (1690.0..=1920.0).contains(&viewport_width) {
+            (content_width - 96.0) / 7.0
+        } else if viewport_width < 480.0 {
+            content_width.clamp(150.0, 160.0)
+        } else if viewport_width < 768.0 {
+            content_width.clamp(180.0, 190.0)
         } else {
-            content_width.clamp(210.0, 260.0)
+            content_width.clamp(170.0, 210.0)
         };
-        let card_height = card_width / 0.8;
+        let cover_height = card_width / 0.701;
         let (day, month) = concert_date_parts(&concert.datetime, self.interface_language);
-        let url = crate::api::cover_url(&concert.cover_uri, "400x400");
+        let weekday = concert_weekday(&concert.datetime, self.interface_language);
+        let url = home_concert_cover_url(&concert.cover_uri);
         let link = format!("https://music.yandex.ru/concert/{}", concert.id);
         let image = if let Some(path) = cached_cover_variant(&url) {
             img(path)
         } else {
             img(url)
         };
-        let details = [concert.place.clone(), concert.content_rating.clone()]
-            .into_iter()
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>()
-            .join(" • ");
+        let event_kind = match concert.event_type.as_str() {
+            "festival" => match self.interface_language {
+                InterfaceLanguage::Russian | InterfaceLanguage::Kazakh => "Фестиваль",
+                InterfaceLanguage::Uzbek | InterfaceLanguage::English => "Festival",
+            },
+            "musical" => match self.interface_language {
+                InterfaceLanguage::Russian | InterfaceLanguage::Kazakh => "Мюзикл",
+                InterfaceLanguage::Uzbek => "Myuzikl",
+                InterfaceLanguage::English => "Musical",
+            },
+            "concert" => match self.interface_language {
+                InterfaceLanguage::Russian | InterfaceLanguage::Kazakh => "Концерт",
+                InterfaceLanguage::Uzbek => "Konsert",
+                InterfaceLanguage::English => "Concert",
+            },
+            other if !other.is_empty() => other,
+            _ => match self.interface_language {
+                InterfaceLanguage::Russian | InterfaceLanguage::Kazakh => "Концерт",
+                InterfaceLanguage::Uzbek => "Konsert",
+                InterfaceLanguage::English => "Concert",
+            },
+        };
+        let mut info_parts = vec![event_kind.to_string()];
+        if !concert.content_rating.is_empty() {
+            info_parts.push(concert.content_rating.clone());
+        }
+        let info = info_parts.join(" • ");
         div()
             .id(format!("home-concert-{index}"))
-            .relative()
+            .v_flex()
             .w(px(card_width))
-            .h(px(card_height))
             .flex_shrink_0()
-            .rounded(px(12.))
-            .overflow_hidden()
-            .bg(hex_to_hsla(&concert.cover_color).unwrap_or_else(color_panel2))
             .cursor_pointer()
             .child(
-                image
-                    .object_fit(ObjectFit::Cover)
-                    .rounded(px(12.))
-                    .w_full()
-                    .h_full(),
-            )
-            .child(
                 div()
-                    .absolute()
-                    .inset_0()
-                    .rounded(px(12.))
-                    .bg(linear_gradient(
-                        180.0,
-                        linear_color_stop(color_black().opacity(0.0), 0.35),
-                        linear_color_stop(color_black().opacity(0.72), 1.0),
-                    )),
-            )
-            .when(concert.rank > 0, |this| {
-                this.child(
-                    div()
-                        .absolute()
-                        .top(px(8.))
-                        .left(px(8.))
-                        .text_size(px(20.))
-                        .line_height(px(24.))
-                        .font_bold()
-                        .text_color(color_fg())
-                        .child(concert.rank.to_string()),
-                )
-            })
-            .child(
-                div()
-                    .absolute()
-                    .bottom(px(8.))
-                    .left(px(8.))
-                    .right(px(8.))
-                    .v_flex()
-                    .gap_2()
+                    .relative()
+                    .w(px(card_width))
+                    .h(px(cover_height))
                     .child(
-                        div()
-                            .line_clamp(3)
-                            .text_size(px(15.))
-                            .line_height(px(20.))
-                            .font_bold()
-                            .text_color(color_fg())
-                            .child(concert.title.clone()),
+                        image
+                            .object_fit(ObjectFit::Cover)
+                            .rounded(px(8.))
+                            .w_full()
+                            .h_full(),
                     )
                     .child(
                         div()
-                            .h_flex()
-                            .w_full()
+                            .absolute()
+                            .bottom(px(12.))
+                            .left(px(8.))
+                            .w(px(64.))
+                            .h(px(72.))
+                            .flex()
                             .items_center()
-                            .gap(px(10.))
+                            .justify_center()
+                            .child({
+                                let ticket = if let Some(path) =
+                                    cached_cover_variant(CONCERT_DATE_BACKGROUND_URL)
+                                {
+                                    img(path)
+                                } else {
+                                    img(CONCERT_DATE_BACKGROUND_URL)
+                                };
+                                ticket
+                                    .object_fit(ObjectFit::Cover)
+                                    .absolute()
+                                    .left(px(3.))
+                                    .top(px(-11.))
+                                    .w(px(83.))
+                                    .h(px(94.))
+                            })
                             .child(
                                 div()
-                                    .w(px(56.))
-                                    .h(px(68.))
-                                    .flex_shrink_0()
-                                    .rounded(px(6.))
-                                    .bg(color_fg().opacity(0.08))
                                     .v_flex()
                                     .items_center()
                                     .justify_center()
                                     .child(
                                         div()
-                                            .text_size(px(20.))
-                                            .line_height(px(24.))
+                                            .text_size(px(12.))
+                                            .line_height(px(16.))
                                             .font_bold()
-                                            .text_color(color_fg())
+                                            .text_color(color_black().opacity(0.72))
+                                            .child(month.to_uppercase()),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(26.))
+                                            .line_height(px(28.))
+                                            .font_bold()
+                                            .text_color(color_black().opacity(0.9))
                                             .child(day),
                                     )
                                     .child(
                                         div()
-                                            .text_size(px(13.))
+                                            .text_size(px(12.))
                                             .line_height(px(16.))
-                                            .font_medium()
-                                            .text_color(color_muted())
-                                            .child(month),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .v_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .text_size(px(14.))
-                                            .line_height(px(20.))
-                                            .font_medium()
-                                            .text_color(color_fg())
-                                            .child(concert.city.clone()),
-                                    )
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .text_size(px(14.))
-                                            .line_height(px(20.))
-                                            .font_medium()
-                                            .text_color(color_muted())
-                                            .child(details),
+                                            .font_bold()
+                                            .text_color(color_black().opacity(0.72))
+                                            .child(weekday.to_uppercase()),
                                     ),
                             ),
+                    ),
+            )
+            .child(
+                div()
+                    .v_flex()
+                    .w_full()
+                    .min_w_0()
+                    .mt_2()
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(16.))
+                            .line_height(px(24.))
+                            .font_medium()
+                            .text_color(color_fg())
+                            .child(concert.title.clone()),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(14.))
+                            .line_height(px(20.))
+                            .font_medium()
+                            .text_color(color_muted())
+                            .child(info),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(14.))
+                            .line_height(px(20.))
+                            .font_medium()
+                            .text_color(color_fg())
+                            .child(concert.city.clone()),
                     ),
             )
             .on_click(cx.listener(move |_, _, _, _| {

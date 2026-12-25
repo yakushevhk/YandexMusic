@@ -298,12 +298,10 @@ pub struct HomeConcert {
     pub id: String,
     pub title: String,
     pub city: String,
-    pub place: String,
     pub datetime: String,
     pub cover_uri: String,
-    pub cover_color: String,
     pub content_rating: String,
-    pub rank: u64,
+    pub event_type: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1562,19 +1560,13 @@ impl YandexClient {
                             id: get_string(item, "id"),
                             title: get_string(item, "concertTitle"),
                             city: get_string(item, "city"),
-                            place: get_string(item, "place"),
                             datetime: get_string(item, "datetime"),
-                            cover_uri: {
-                                let uri = get_string(&cover, "uri");
-                                if uri.ends_with("/orig") {
-                                    uri.replace("/orig", "/400x400")
-                                } else {
-                                    uri
-                                }
-                            },
-                            cover_color: get_string(&cover, "color"),
+                            cover_uri: get_string(&cover, "uri"),
                             content_rating: get_string(item, "contentRating"),
-                            rank: get_u64(item, "rank"),
+                            event_type: item
+                                .get("eventInfo")
+                                .map(|info| get_string(info, "type"))
+                                .unwrap_or_default(),
                         }
                     })
                     .filter(|item| !item.id.is_empty())
@@ -3411,13 +3403,13 @@ mod tests {
                     "id": "c1", "concertTitle": "Macan", "city": "Москва",
                     "place": "Арена", "datetime": "2026-12-27T20:00:00+03:00",
                     "cover": {"uri": "https://avatars.mds.yandex.net/get-afishanew/1/x/orig", "color": "#222222"},
-                    "contentRating": "16+", "rank": 1
+                    "contentRating": "16+", "rank": 1, "eventInfo": {"type": "concert"}
                 }]
             }),
         );
         assert_eq!(block.concerts.len(), 1);
-        assert!(block.concerts[0].cover_uri.ends_with("/400x400"));
-        assert_eq!(block.concerts[0].rank, 1);
+        assert!(block.concerts[0].cover_uri.ends_with("/orig"));
+        assert_eq!(block.concerts[0].event_type, "concert");
     }
 
     #[test]
