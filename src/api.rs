@@ -293,6 +293,7 @@ pub struct NonMusicPromotion {
     pub subtitle: String,
     pub image_url: String,
     pub album_id: String,
+    pub weblink: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -821,17 +822,23 @@ fn fill_nonmusic_block(block: &mut NonMusicBlock, payload: &Value) {
     if let Some(promotions) = payload.get("promotions").and_then(|x| x.as_array()) {
         block.promotions = promotions
             .iter()
-            .map(|promotion| NonMusicPromotion {
-                title: get_string(promotion, "title"),
-                subtitle: get_string(promotion, "subtitle"),
-                image_url: get_string(promotion, "imageUrl"),
-                album_id: promotion
+            .map(|promotion| {
+                let weblink = promotion
                     .get("action")
-                    .and_then(|action| action.get("weblink"))
-                    .and_then(|x| x.as_str())
-                    .and_then(|link| link.strip_prefix("/album/"))
-                    .unwrap_or_default()
-                    .to_string(),
+                    .map(|action| {
+                        get_string(action, "weblink").or_if_empty(|| get_string(action, "deeplink"))
+                    })
+                    .unwrap_or_default();
+                NonMusicPromotion {
+                    title: get_string(promotion, "title"),
+                    subtitle: get_string(promotion, "subtitle"),
+                    image_url: get_string(promotion, "imageUrl"),
+                    album_id: weblink
+                        .strip_prefix("/album/")
+                        .unwrap_or_default()
+                        .to_string(),
+                    weblink,
+                }
             })
             .filter(|promotion| !promotion.title.is_empty())
             .take(8)

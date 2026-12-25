@@ -19041,6 +19041,7 @@ impl YandexFast {
                     .enumerate()
                     .map(|(index, promotion)| {
                         let album_id = promotion.album_id.clone();
+                        let promotion_link = nonmusic_link_url(&promotion.weblink);
                         ListItem::new(format!(
                             "nonmusic-promotion-{}-{}-{index}",
                             block.kind, block.id
@@ -19086,6 +19087,8 @@ impl YandexFast {
                         .on_click(cx.listener(move |this, _, window, cx| {
                             if !album_id.is_empty() {
                                 this.open_album(album_id.clone(), Some(window), cx);
+                            } else if !promotion_link.is_empty() {
+                                let _ = open::that(&promotion_link);
                             }
                         }))
                         .into_any_element()
