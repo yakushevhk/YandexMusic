@@ -20687,7 +20687,17 @@ impl YandexFast {
                         "Пока нет данных. Проверьте подключение.",
                         "No data yet. Check your connection.",
                     ),
-                ));
+                ))
+                .when(self.library_failed, |this| {
+                    this.child(
+                        div().pt_2().w(px(130.)).child(
+                            Button::new("library-error-retry")
+                                .primary()
+                                .label(self.tr("Повторить", "Retry"))
+                                .on_click(cx.listener(|this, _, _, cx| this.load_library(cx))),
+                        ),
+                    )
+                });
         };
 
         let tab_button = |id: &'static str,
@@ -26022,8 +26032,6 @@ impl YandexFast {
                             div()
                                 .v_flex()
                                 .w_full()
-                                .h_full()
-                                .justify_between()
                                 .when(self.viewport_width < 768.0, |this| this.px_4())
                                 .when(self.viewport_width >= 768.0, |this| this.px_6())
                                 .pt_4()
@@ -27820,51 +27828,53 @@ impl YandexFast {
                                 )),
                             )
                         })
-                        .child(
-                            canonical_player_icon_button(
-                                "lyrics-open",
-                                CanonicalPlayerIcon::SyncLyrics,
-                                24.,
-                                32.,
-                                self.current_track
-                                    .as_ref()
-                                    .is_some_and(|track| track.lyrics_available),
-                                self.current_track
-                                    .as_ref()
-                                    .is_none_or(|track| !track.lyrics_available),
-                                self.tr("Текст песни", "Lyrics"),
-                            )
-                            .disabled(
-                                self.current_track
-                                    .as_ref()
-                                    .is_none_or(|track| !track.lyrics_available),
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| this.open_lyrics(cx))),
-                        )
-                        .child(
-                            div()
-                                .relative()
-                                .child(
-                                    canonical_player_icon_button(
-                                        "queue-open",
-                                        CanonicalPlayerIcon::PlayQueue,
-                                        24.,
-                                        32.,
-                                        self.current_track.is_some(),
-                                        self.current_track.is_none(),
-                                        self.tr("Очередь", "Queue"),
-                                    )
-                                    .disabled(self.current_track.is_none())
-                                    .on_click(cx.listener(
-                                        |this, _, window, cx| {
-                                            this.show_queue_focus_current_window(window, cx)
-                                        },
-                                    )),
+                        .when(!tiny_player, |this| {
+                            this.child(
+                                canonical_player_icon_button(
+                                    "lyrics-open",
+                                    CanonicalPlayerIcon::SyncLyrics,
+                                    24.,
+                                    32.,
+                                    self.current_track
+                                        .as_ref()
+                                        .is_some_and(|track| track.lyrics_available),
+                                    self.current_track
+                                        .as_ref()
+                                        .is_none_or(|track| !track.lyrics_available),
+                                    self.tr("Текст песни", "Lyrics"),
                                 )
-                                .when(self.playback_hints_visible(), |this| {
-                                    this.child(overlay_shortcut_badge("Q"))
-                                }),
-                        )
+                                .disabled(
+                                    self.current_track
+                                        .as_ref()
+                                        .is_none_or(|track| !track.lyrics_available),
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| this.open_lyrics(cx))),
+                            )
+                            .child(
+                                div()
+                                    .relative()
+                                    .child(
+                                        canonical_player_icon_button(
+                                            "queue-open",
+                                            CanonicalPlayerIcon::PlayQueue,
+                                            24.,
+                                            32.,
+                                            self.current_track.is_some(),
+                                            self.current_track.is_none(),
+                                            self.tr("Очередь", "Queue"),
+                                        )
+                                        .disabled(self.current_track.is_none())
+                                        .on_click(
+                                            cx.listener(|this, _, window, cx| {
+                                                this.show_queue_focus_current_window(window, cx)
+                                            }),
+                                        ),
+                                    )
+                                    .when(self.playback_hints_visible(), |this| {
+                                        this.child(overlay_shortcut_badge("Q"))
+                                    }),
+                            )
+                        })
                         .child(
                             canonical_player_icon_button(
                                 "player-overflow",
