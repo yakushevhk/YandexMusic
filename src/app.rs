@@ -23118,6 +23118,10 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .w_full()
+                    .min_h(px((self.viewport_height
+                        - if compact_entities { 220.0 } else { 236.0 })
+                    .max(320.0)))
+                    .justify_between()
                     .when(compact_entities, |this| this.px_4())
                     .when(!compact_entities, |this| this.px_6())
                     .pb_6()
