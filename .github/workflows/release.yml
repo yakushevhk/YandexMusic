@@ -199,22 +199,24 @@ jobs:
               exit 1
             fi
           done
-          tar -tzf yandexfast-linux-x86_64.tar.gz > linux.list
-          grep -Fx './yandexfast' linux.list >/dev/null
-          grep -Fx './README.md' linux.list >/dev/null
-          grep -Fx './LICENSE' linux.list >/dev/null
-          grep -Fx './Inter-LICENSE.txt' linux.list >/dev/null
-          unzip -Z1 yandexfast-windows-x86_64.zip > windows.list
-          grep -Fx 'yandexfast.exe' windows.list >/dev/null
-          grep -Fx 'README.md' windows.list >/dev/null
-          grep -Fx 'LICENSE' windows.list >/dev/null
-          grep -Fx 'Inter-LICENSE.txt' windows.list >/dev/null
-          unzip -Z1 yandexfast-macos-universal.zip > macos.list
-          grep -Fx 'YandexFast.app/Contents/MacOS/yandexfast' macos.list >/dev/null
-          grep -Fx 'YandexFast.app/Contents/Info.plist' macos.list >/dev/null
-          grep -Fx 'YandexFast.app/Contents/Resources/README.md' macos.list >/dev/null
-          grep -Fx 'YandexFast.app/Contents/Resources/LICENSE' macos.list >/dev/null
-          grep -Fx 'INSTALL.txt' macos.list >/dev/null
+          LIST_DIR="${RUNNER_TEMP}/release-list-check"
+          mkdir -p "$LIST_DIR"
+          tar -tzf yandexfast-linux-x86_64.tar.gz > "$LIST_DIR/linux.list"
+          grep -Fx './yandexfast' "$LIST_DIR/linux.list" >/dev/null
+          grep -Fx './README.md' "$LIST_DIR/linux.list" >/dev/null
+          grep -Fx './LICENSE' "$LIST_DIR/linux.list" >/dev/null
+          grep -Fx './Inter-LICENSE.txt' "$LIST_DIR/linux.list" >/dev/null
+          unzip -Z1 yandexfast-windows-x86_64.zip > "$LIST_DIR/windows.list"
+          grep -Fx 'yandexfast.exe' "$LIST_DIR/windows.list" >/dev/null
+          grep -Fx 'README.md' "$LIST_DIR/windows.list" >/dev/null
+          grep -Fx 'LICENSE' "$LIST_DIR/windows.list" >/dev/null
+          grep -Fx 'Inter-LICENSE.txt' "$LIST_DIR/windows.list" >/dev/null
+          unzip -Z1 yandexfast-macos-universal.zip > "$LIST_DIR/macos.list"
+          grep -Fx 'YandexFast.app/Contents/MacOS/yandexfast' "$LIST_DIR/macos.list" >/dev/null
+          grep -Fx 'YandexFast.app/Contents/Info.plist' "$LIST_DIR/macos.list" >/dev/null
+          grep -Fx 'YandexFast.app/Contents/Resources/README.md' "$LIST_DIR/macos.list" >/dev/null
+          grep -Fx 'YandexFast.app/Contents/Resources/LICENSE' "$LIST_DIR/macos.list" >/dev/null
+          grep -Fx 'INSTALL.txt' "$LIST_DIR/macos.list" >/dev/null
           unzip -t yandexfast-windows-x86_64.zip >/dev/null
           unzip -t yandexfast-macos-universal.zip >/dev/null
           echo "Archive structure validation passed"
@@ -224,6 +226,24 @@ jobs:
           cd release-assets
           sha256sum yandexfast-* > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
+          manifest_expected=(
+            yandexfast-linux-x86_64.tar.gz
+            yandexfast-macos-universal.dmg
+            yandexfast-macos-universal.zip
+            yandexfast-windows-x86_64.zip
+            SHA256SUMS.txt
+          )
+          manifest_actual=(*)
+          if (( ${#manifest_actual[@]} != ${#manifest_expected[@]} )); then
+            echo "Release publish manifest mismatch: expected ${#manifest_expected[@]} files, got ${#manifest_actual[@]}: ${manifest_actual[*]}" >&2
+            exit 1
+          fi
+          for file in "${manifest_expected[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "Release publish manifest missing non-empty file: $file" >&2
+              exit 1
+            fi
+          done
           cat SHA256SUMS.txt
       - name: Extract release notes
         run: |
@@ -246,4 +266,8 @@ jobs:
         with:
           body_path: RELEASE_NOTES.md
           files: |
-            release-assets/*
+            release-assets/yandexfast-linux-x86_64.tar.gz
+            release-assets/yandexfast-macos-universal.dmg
+            release-assets/yandexfast-macos-universal.zip
+            release-assets/yandexfast-windows-x86_64.zip
+            release-assets/SHA256SUMS.txt

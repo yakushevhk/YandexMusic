@@ -2010,6 +2010,11 @@ mod tests {
                 .is_empty()
         });
         reader.seek(SeekFrom::Start(400_000)).unwrap();
+        // Request the restart before waking the deliberately blocking source. This
+        // mirrors the read-path ordering but removes a scheduler race: otherwise a
+        // fast Windows worker can consume the wake-up byte for generation 0 and
+        // block again before the test thread has requested generation 1.
+        reader.request_restart(400_000);
         tx.send(vec![0xaa]).unwrap();
         let mut out = [0_u8; 4];
         let err = reader
