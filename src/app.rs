@@ -22263,26 +22263,22 @@ impl YandexFast {
                 _ => String::new(),
             };
             let scroll_y: f32 = self.detail_scroll.offset().y.into();
-            let scrolled = scroll_y > 1.0;
+            let scrolled = scroll_y > 10.0;
             let compact = self.viewport_width < 768.0;
-            let scroll_handle = self.detail_scroll.clone();
-            let header = div()
-                .id("block-entities-header")
+            let title_size = if scrolled { 22.0 } else { 32.0 };
+            let title_line_height = if scrolled { 26.0 } else { 32.0 };
+            let static_header = div()
                 .absolute()
-                .top(px(0.))
-                .left(px(0.))
-                .right(px(0.))
-                .h(px(60.))
-                .px(if compact { px(16.) } else { px(24.) })
-                .flex()
+                .top_0()
+                .left_0()
+                .right_0()
+                .p(if compact { px(16.) } else { px(24.) })
+                .h_flex()
                 .items_center()
                 .gap(if compact { px(12.) } else { px(16.) })
-                .when(scrolled, |this| {
-                    this.bg(color_panel2().opacity(0.92)).cursor_pointer()
-                })
                 .when(!self.nav_history.is_empty(), |this| {
                     this.child(
-                        Button::new("block-entities-back")
+                        Button::new("block-entities-static-back")
                             .ghost()
                             .icon(IconName::ChevronLeft)
                             .accessibility_label(self.tr("Назад", "Back"))
@@ -22292,15 +22288,59 @@ impl YandexFast {
                 .child(
                     div()
                         .truncate()
-                        .text_size(px(if scrolled { 22.0 } else { 32.0 }))
-                        .line_height(px(if scrolled { 26.0 } else { 32.0 }))
+                        .text_size(px(32.0))
+                        .line_height(px(32.0))
                         .font_bold()
                         .text_color(color_fg())
-                        .child(title),
+                        .child(title.clone()),
+                );
+            let sticky_header = div()
+                .id("block-entities-sticky-header")
+                .absolute()
+                .top(px(if scrolled { 0.0 } else { -60.0 }))
+                .left_0()
+                .right_0()
+                .h(px(60.))
+                .px(if compact { px(16.) } else { px(24.) })
+                .py(px(12.))
+                .h_flex()
+                .items_center()
+                .gap(if compact { px(12.) } else { px(16.) })
+                .cursor_pointer()
+                .when(scrolled, |this| {
+                    this.bg(linear_gradient(
+                        180.0,
+                        linear_color_stop(color_panel2().opacity(0.94), 0.0),
+                        linear_color_stop(color_panel2().opacity(0.0), 1.0),
+                    ))
+                })
+                .when(!self.nav_history.is_empty(), |this| {
+                    this.child(
+                        Button::new("block-entities-sticky-back")
+                            .ghost()
+                            .icon(IconName::ChevronLeft)
+                            .accessibility_label(self.tr("Назад", "Back"))
+                            .on_click(cx.listener(|this, _, _, cx| this.go_back(cx))),
+                    )
+                })
+                .child(
+                    div()
+                        .id("block-entities-sticky-title")
+                        .truncate()
+                        .text_size(px(title_size))
+                        .line_height(px(title_line_height))
+                        .font_bold()
+                        .text_color(color_fg())
+                        .child(title)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.detail_scroll.set_offset(point(px(0.), px(0.)));
+                            cx.notify();
+                        })),
                 )
-                .on_click(move |_, _, _| {
-                    scroll_handle.set_offset(point(px(0.), px(0.)));
-                });
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.detail_scroll.set_offset(point(px(0.), px(0.)));
+                    cx.notify();
+                }));
             return div()
                 .relative()
                 .size_full()
@@ -22317,7 +22357,8 @@ impl YandexFast {
                                 .child(body),
                         ),
                 )
-                .child(header);
+                .when(!scrolled, |this| this.child(static_header))
+                .child(sticky_header);
         }
         let mut content = div().v_flex().w_full();
         if !self.nav_history.is_empty() || !self.nav_forward.is_empty() {
