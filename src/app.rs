@@ -344,6 +344,7 @@ enum DetailData {
         details: ConcertDetails,
         place: Option<ConcertPlace>,
         related_concerts: Vec<HomeConcert>,
+        popular_tracks: Vec<Track>,
     },
     BlockEntities {
         title: String,
@@ -10874,18 +10875,23 @@ impl YandexFast {
                     let client = YandexClient::new(token).with_language(language);
                     let details = client.concert_details(&concert_id)?;
                     let place = client.concert_place(&concert_id).ok();
-                    let related_concerts = if details.lead_artist_id != 0 {
-                        client
-                            .artist_concerts(details.lead_artist_id)
-                            .unwrap_or_default()
-                            .into_iter()
-                            .filter(|concert| concert.id != details.concert.id)
-                            .take(10)
-                            .collect()
+                    let (related_concerts, popular_tracks) = if details.lead_artist_id != 0 {
+                        (
+                            client
+                                .artist_concerts(details.lead_artist_id)
+                                .unwrap_or_default()
+                                .into_iter()
+                                .filter(|concert| concert.id != details.concert.id)
+                                .take(10)
+                                .collect(),
+                            client
+                                .artist_tracks(&details.lead_artist_id.to_string())
+                                .unwrap_or_default(),
+                        )
                     } else {
-                        Vec::new()
+                        (Vec::new(), Vec::new())
                     };
-                    Ok::<_, anyhow::Error>((details, place, related_concerts))
+                    Ok::<_, anyhow::Error>((details, place, related_concerts, popular_tracks))
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -10894,12 +10900,13 @@ impl YandexFast {
                 }
                 this.detail_loading = false;
                 match result {
-                    Ok((details, place, related_concerts)) => {
+                    Ok((details, place, related_concerts, popular_tracks)) => {
                         let mut urls: Vec<String> = related_concerts
                             .iter()
                             .map(|concert| home_concert_cover_url(&concert.cover_uri))
                             .collect();
                         urls.insert(0, home_concert_cover_url(&details.concert.cover_uri));
+                        urls.extend(cover_urls_for_tracks(&popular_tracks));
                         if !related_concerts.is_empty() {
                             urls.push(CONCERT_DATE_BACKGROUND_URL.into());
                         }
@@ -10913,6 +10920,7 @@ impl YandexFast {
                             details,
                             place,
                             related_concerts,
+                            popular_tracks,
                         });
                     }
                     Err(err) => this.show_error(format!("Концерт: {err:#}")),
@@ -23490,6 +23498,7 @@ impl YandexFast {
         details: ConcertDetails,
         place: Option<ConcertPlace>,
         related_concerts: Vec<HomeConcert>,
+        popular_tracks: Vec<Track>,
         cx: &mut Context<Self>,
     ) -> Div {
         let concert = details.concert.clone();
@@ -23750,6 +23759,48 @@ impl YandexFast {
                 .map(|(index, concert)| self.home_concert_card(concert, index, cx))
                 .collect();
             content = content.child(canonical_carousel_section(all_concerts_title, cards, false));
+        }
+        if !popular_tracks.is_empty() {
+            let popular_title = match self.interface_language {
+                InterfaceLanguage::Russian => "Популярные треки",
+                InterfaceLanguage::English => "Popular tracks",
+                InterfaceLanguage::Kazakh => "Танымал тректер",
+                InterfaceLanguage::Uzbek => "Ommabop treklar",
+            };
+            let queue = Arc::new(popular_tracks.clone());
+            let rows = popular_tracks
+                .iter()
+                .take(5)
+                .cloned()
+                .enumerate()
+                .map(|(index, track)| {
+                    self.track_row(
+                        track,
+                        index,
+                        TrackRowQueue::Snapshot(queue.clone()),
+                        false,
+                        None,
+                        false,
+                        false,
+                        false,
+                        "concert-popular-tracks",
+                        cx,
+                    )
+                })
+                .collect::<Vec<_>>();
+            content = content.child(
+                div()
+                    .v_flex()
+                    .w_full()
+                    .child(
+                        div()
+                            .w_full()
+                            .pt_3()
+                            .pb_4()
+                            .child(section_title(popular_title)),
+                    )
+                    .child(div().v_flex().w_full().gap_1().ml(-px(8.)).children(rows)),
+            );
         }
         content
     }
@@ -24663,7 +24714,8 @@ impl YandexFast {
                 details,
                 place,
                 related_concerts,
-            } => self.render_concert_detail(details, place, related_concerts, cx),
+                popular_tracks,
+            } => self.render_concert_detail(details, place, related_concerts, popular_tracks, cx),
             DetailData::BlockEntities { block, .. } => {
                 let compact_entities = self.viewport_width < 768.0;
                 let grid_width = self.content_width_estimate();
