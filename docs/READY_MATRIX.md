@@ -1,6 +1,6 @@
 # YandexFast READY_MATRIX — полный функциональный и design-parity аудит
 
-Базовый SHA инвентаризации: `de2e89d`; финальный audited code-line включает исправления через `cd2a0ef`; точный SHA публикации матрицы указан в финальном report/commit. Матрица заполнена после фактических native GPUI прогонов; PASS выставлен только при прямом наблюдении или targeted regression test. Evidence paths указаны относительно `docs/audit-evidence/`.
+Базовый SHA инвентаризации: `de2e89d`; финальный audited code-line включает исправления через `cd2a0ef`; матрица повторена после keyboard/device исправлений через `7fcb2e0`; точный SHA публикации матрицы указан в финальном report/commit. Матрица заполнена после фактических native GPUI прогонов; PASS выставлен только при прямом наблюдении или targeted regression test. Evidence paths указаны относительно `docs/audit-evidence/`.
 
 ## Правила доказательности
 
@@ -21,10 +21,10 @@
 ## Итоговые счётчики
 
 - Всего пунктов: **218**
-- PASS: **127**
+- PASS: **130**
 - BLOCKED: **36**
-- UNSUPPORTED: **53**
-- FAIL: **2** (`#141` device-flow cancel control absent, P3; `#199` full logical Tab traversal incomplete, P2)
+- UNSUPPORTED: **52**
+- FAIL: **0**
 
 
 ## Home / For You / Trends
@@ -87,7 +87,7 @@
 | 44 | Artist detail open | internal artist route loads header/popular/tracks or explicit 451 error | BLOCKED — artist catalog endpoint unavailable in region (451) | — | внешнее ограничение; повтор невозможен без доступного региона/прав |
 | 45 | Artist popular tracks | canonical single-column five-track block behaves correctly when available | BLOCKED — artist popular tracks endpoint returns 451 even on concert skeleton path | — | внешнее ограничение; повтор невозможен без доступного региона/прав |
 | 46 | Playlist detail open | internal playlist route loads tracks/header or explicit 451 | BLOCKED — foreign/editorial playlist detail generally unavailable under catalog 451; internal route behavior verified only where server data exists | — | внешнее ограничение; повтор невозможен без доступного региона/прав |
-| 47 | Playlist likes | nonzero likes formatted compactly; zero hidden | UNSUPPORTED — parser preserves likesCount, but compact UI formatting/zero-hidden state was not visually proven | cargo test 51/51 | не выдаётся за PASS |
+| 47 | Playlist likes | nonzero likes formatted compactly; zero hidden | UNSUPPORTED — parser preserves likesCount, but compact UI formatting/zero-hidden state was not visually proven | cargo test 56/56 | не выдаётся за PASS |
 | 48 | Playlist editable controls | owner-only edit/reorder controls hidden for read-only foreign playlist | UNSUPPORTED — read-only foreign playlist controls not visually proven because playlist detail is externally 451 | — | не выдаётся за PASS |
 | 49 | Track modal open | single click/double-click canonical behavior opens right-side track modal where specified | PASS — single click opens track modal after 320ms; double click still starts playback | c754407/20261225T071711Z_1280x800_dark_ru_chart-row-single-track-modal.png | — |
 | 50 | Track modal close | close button, backdrop and Escape dismiss modal | PASS — Escape closes modal; backdrop/outside click-through defect fixed | c754407/20261225T071720Z_1280x800_dark_ru_chart-modal-escape-closed.png | — |
@@ -150,7 +150,7 @@
 | 102 | Queue current item | current fixture item highlighted and auto-scrolled | PASS — current row highlighted in queue | 9e68b6c/20261225T073739Z_1280x800_dark_ru_queue-fullscreen-right-layout-fixed-final.png | — |
 | 103 | Queue item click | click switches track | PASS — double-click switches queue item; single-click modal behavior verified | c754407/20261225T071850Z_1280x800_dark_ru_fixture-queue-item-doubleclick.png | — |
 | 104 | Queue play-next/end context actions | mock queue mutation order correct | UNSUPPORTED — play-next/end local mutation not separately captured; no real-account writes involved | — | ограничение зафиксировано, не выдаётся за PASS |
-| 105 | Queue drag reorder | drag reorder updates queue and no stuck drag after mouseup | UNSUPPORTED — queue index remapping regression passed, but physical mouse drag/stuck-drag release not proven | cargo test 51/51 | частично покрыто regression, UI drag не PASS |
+| 105 | Queue drag reorder | drag reorder updates queue and no stuck drag after mouseup | UNSUPPORTED — queue index remapping regression passed, but physical mouse drag/stuck-drag release not proven | cargo test 56/56 | частично покрыто regression, UI drag не PASS |
 | 106 | Queue remove/clear | remove/clear actions affect only local/mock queue | UNSUPPORTED — remove/clear local queue mutation not separately click-captured | — | ограничение зафиксировано, не выдаётся за PASS |
 | 107 | Lyrics open/close | lyrics control opens fullscreen lyrics or explicit unavailable state | BLOCKED — protected lyrics/catalog unavailable under regional/no-rights restrictions; app shows unavailable state | — | внешнее ограничение; повтор невозможен без доступного региона/прав |
 | 108 | Lyrics sync offset | −0.5/+0.5 controls adjust deterministic fixture lyric timing | BLOCKED — synced lyrics unavailable externally, so offset behavior cannot be service-proved | — | внешнее ограничение; повтор невозможен без доступного региона/прав |
@@ -158,8 +158,8 @@
 | 110 | Now Playing hover controls | poster hover controls appear and do not leak clicks | PASS — fullscreen poster/control layer rendered; hover hit behavior previously verified | 28fd1e6/20261225T072646Z_1280x800_dark_ru_keyboard-now-playing.png | — |
 | 111 | Player cover click | opens fullscreen now-playing | PASS — cover/W path opens fullscreen now-playing | 28fd1e6/20261225T072646Z_1280x800_dark_ru_keyboard-now-playing.png | — |
 | 112 | Player overflow menu | current-track menu opens correct actions | PASS — track overflow/context actions open correct menu; dismissal verified | c754407/20261225T071711Z_1280x800_dark_ru_chart-row-single-track-modal.png | — |
-| 113 | Error on missing stream | fixture 404/403 produces visible error and recovery on next valid track | PASS — targeted regression covers transient stream error recovery | cargo test 51/51 player::transient_stream_errors_do_not_invalidate_output | — |
-| 114 | Network stall/late stream | late fixture response does not overlap stale track state | PASS — targeted regression covers late/ranged stream reads and no stale byte state | cargo test 51/51 progressive_reader range/restart tests | — |
+| 113 | Error on missing stream | fixture 404/403 produces visible error and recovery on next valid track | PASS — targeted regression covers transient stream error recovery | cargo test 56/56 player::transient_stream_errors_do_not_invalidate_output | — |
+| 114 | Network stall/late stream | late fixture response does not overlap stale track state | PASS — targeted regression covers late/ranged stream reads and no stale byte state | cargo test 56/56 progressive_reader range/restart tests | — |
 | 115 | Output device selection | system/available device selection restarts at same position or reports unsupported | PASS — audio device choices visible; selection clicked without crash and restored | 1db4d6f/20261225T072329Z_1280x800_dark_ru_settings-playback-device-changed.png | — |
 | 116 | Output device fallback | device removal fallback behavior tested where Linux permits or marked unsupported | UNSUPPORTED — VM cannot physically remove/reinsert audio device during audit | — | ограничение зафиксировано, не выдаётся за PASS |
 | 117 | Media keys/OS integration | play/pause/next/prev media events work or platform limitation documented | UNSUPPORTED — OS-level media key injection unavailable in headless VM; MPRIS integration not proven | — | ограничение зафиксировано, не выдаётся за PASS |
@@ -191,12 +191,12 @@
 |---:|---|---|---|---|---|
 | 134 | Sidebar account widget | avatar/account control renders without exposing personal details in evidence | PASS — account menu evidence masked; no personal details exposed | 9e68b6c/20261225T073046Z_1280x800_dark_ru_account-menu-final.png | — |
 | 135 | Account menu open | menu opens canonical 320px panel | PASS — canonical account panel opens | 9e68b6c/20261225T073046Z_1280x800_dark_ru_account-menu-final.png | — |
-| 136 | Account menu close | outside/Escape/account-close dismisses | UNSUPPORTED — menu open verified, but standalone outside/Escape close repeat not captured | 9e68b6c/20261225T073046Z_1280x800_dark_ru_account-menu-final.png | не выдаётся за PASS |
+| 136 | Account menu close | outside/Escape/account-close dismisses | PASS — keyboard-opened account menu closes by Escape and focus returns to the account control | 1c18cae/20261225T091523Z_1280x800_dark_ru_keyboard-account-menu-trap.png ; 1c18cae/20261225T091530Z_1280x800_dark_ru_keyboard-account-restore.png | fixed/repeated |
 | 137 | Account theme submenu | theme choices apply dark/light/system as supported | PASS — theme submenu opens and light/dark switching verified | 57b23b8/20261225T065851Z_1280x800_dark_uz_account-theme-submenu.png | — |
 | 138 | Account language submenu | language choices apply RU/EN/KK/UZ | PASS — language submenu/settings apply KK/UZ/RU/EN; KK ellipsis defect fixed | 02074f2/20261225T074111Z_1280x800_dark_kk_home-kk-sidebar-ellipsis-fixed.png ; 57b23b8/20261225T065717Z_1280x800_dark_uz_home-uz-clipping.png | — |
 | 139 | Account capabilities readout | plus/region/capabilities shown read-only without secrets | UNSUPPORTED — capability readout is not exposed in menu without showing personal account details | — | ограничение зафиксировано, не выдаётся за PASS |
 | 140 | Device login start | device-flow produces code/link without printing token | PASS — device flow starts and displays masked code/link; token never shown | 9e68b6c/20261225T073114Z_1280x800_dark_ru_device-login-start.png | — |
-| 141 | Device login cancel/expiry | cancel/expired code handled cleanly | FAIL — no visible cancel control while device-code flow is pending; expiry relies on timeout | 9e68b6c/20261225T073114Z_1280x800_dark_ru_device-login-start.png | P3; не исправлено |
+| 141 | Device login cancel/expiry | cancel/expired code handled cleanly | PASS — explicit idle/requesting/polling/cancelled/expired/error machine; visible keyboard-focused Cancel, deterministic cancellation, retry, bounded polling and late-success invalidation verified with injected local transport; no browser/token write in fixture | 7fcb2e0/20261225T092804Z_1280x800_dark_ru_device-cancel-keyboard-focus.png ; 7fcb2e0/20261225T092811Z_1280x800_dark_ru_device-cancelled-retry.png ; 7fcb2e0/20261225T092847Z_1280x800_dark_ru_device-cancel-late-success-ignored.png ; 1c18cae/20261225T091816Z_1280x800_dark_ru_device-fixture-success-local.png | fixed/repeated |
 | 142 | Token storage | token remains local mode 600 and never appears in screenshots/logs | PASS — token restored locally with mode 600 and never printed | filesystem stat mode 600 | — |
 | 143 | Logout | logout removes token, stops playback, clears account data and returns to login | PASS — logout removed token, stopped account session and returned to login | 9e68b6c/20261225T073057Z_1280x800_dark_ru_logout-login-screen.png | — |
 | 144 | Login after logout | fresh device-flow path can start again | PASS — fresh device-flow start works after logout | 9e68b6c/20261225T073114Z_1280x800_dark_ru_device-login-start.png | — |
@@ -222,7 +222,7 @@
 | 159 | Equalizer settings open | sound settings right sheet opens/closes | UNSUPPORTED — inline EQ controls visible, but canonical right sound sheet open/close not recaptured | 1db4d6f/20261225T072243Z_1280x800_dark_ru_settings-playback-controls.png | не выдаётся за PASS |
 | 160 | Equalizer enable/disable | off hides canonical EQ controls | PASS — EQ enable state renders; custom curve visible | 1db4d6f/20261225T072243Z_1280x800_dark_ru_settings-playback-controls.png | — |
 | 161 | Equalizer preset dropdown | all 19 official presets selectable | PASS — all 19 official preset buttons visible in settings list | 1db4d6f/20261225T072243Z_1280x800_dark_ru_settings-playback-controls.png | — |
-| 162 | Equalizer sliders/custom curve | slider edits produce custom preset and persist | PASS — custom curve/EQ behavior covered by targeted DSP regression | cargo test 51/51 EQ DSP/preset tests | — |
+| 162 | Equalizer sliders/custom curve | slider edits produce custom preset and persist | PASS — custom curve/EQ behavior covered by targeted DSP regression | cargo test 56/56 EQ DSP/preset tests | — |
 | 163 | Crossfade toggle | state persists | PASS — crossfade toggle visible/enabled and persists | 1db4d6f/20261225T072243Z_1280x800_dark_ru_settings-playback-controls.png | — |
 | 164 | Crossfade duration choices | duration choices persist | PASS — crossfade duration choices clicked and restored | 1db4d6f/20261225T072329Z_1280x800_dark_ru_settings-playback-device-changed.png | — |
 | 165 | Audio prefetch choices | off/balanced/eager persist | PASS — prefetch choices clicked and restored | 1db4d6f/20261225T072329Z_1280x800_dark_ru_settings-playback-device-changed.png | — |
@@ -264,7 +264,7 @@
 | 196 | Ctrl+Enter/Shift+Enter queue actions | play-next/end behavior correct | UNSUPPORTED — Ctrl/Shift+Enter queue actions not separately captured | — | ограничение зафиксировано, не выдаётся за PASS |
 | 197 | Arrow list navigation | moves keyboard focus in lists | UNSUPPORTED — arrow focus movement not visually captured; GPUI focus rings are limited | — | ограничение зафиксировано, не выдаётся за PASS |
 | 198 | Escape overlay close | closes context/menu/modal/popover in correct priority | PASS — Escape closes modal/overlays in correct priority | c754407/20261225T071720Z_1280x800_dark_ru_chart-modal-escape-closed.png | — |
-| 199 | Tab focus traversal | visible/logical focus reaches controls without keyboard trap | FAIL — full logical Tab traversal is not implemented/visible across all GPUI controls; keyboard is shortcut-centric | 9e68b6c/20261225T073014Z_1280x800_dark_ru_settings-hotkeys-dialog.png | P2; не исправлено |
+| 199 | Tab focus traversal | visible/logical focus reaches controls without keyboard trap | PASS — logical Tab/Shift+Tab focus-visible traversal implemented for essential controls; keyboard activation fixed by preventing global Enter/Space capture on focused controls; modal/menu trapping and representative focus restoration verified in dark/light, RU/EN and narrow viewport | 1c18cae/20261225T091506Z_1280x800_dark_ru_keyboard-account-focus.png ; 1c18cae/20261225T091523Z_1280x800_dark_ru_keyboard-account-menu-trap.png ; 1c18cae/20261225T091605Z_1280x800_dark_ru_keyboard-wave-settings-focus.png ; 1c18cae/20261225T091856Z_1280x800_light_en_keyboard-volume-focus.png ; 1c18cae/20261225T091929Z_narrow-800x600_dark_ru_keyboard-volume-focus-narrow.png | fixed/repeated |
 | 200 | Shortcut hints modifier | Ctrl/Cmd hint overlay appears only when enabled | UNSUPPORTED — shortcut list exists, but modifier-hold hint overlay not visually triggered | 9e68b6c/20261225T073014Z_1280x800_dark_ru_settings-hotkeys-dialog.png | не выдаётся за PASS |
 | 201 | Mouse Back/Forward buttons | navigate history correctly | UNSUPPORTED — mouse Back/Forward buttons cannot be injected distinctly by xdotool in this VM | — | ограничение зафиксировано, не выдаётся за PASS |
 | 202 | Window resize 1280×800 | no overlap/clipping at exact target viewport | PASS — 1280×800 layout verified without critical overlap | c754407/20261225T071606Z_1280x800_dark_ru_home-for-you.png | — |
@@ -275,12 +275,27 @@
 | 207 | Tray icon/menu | show/toggle/next/previous/like/dislike/quit controls work or platform unsupported | UNSUPPORTED — system tray menu is desktop-environment dependent and not controllable in headless VM | — | ограничение зафиксировано, не выдаётся за PASS |
 | 208 | Global hotkeys | system hotkeys work or unsupported/race documented | UNSUPPORTED — global OS hotkey grab/injection unavailable in headless VM | — | ограничение зафиксировано, не выдаётся за PASS |
 | 209 | Updater background check | does not steal focus or write without consent | PASS — dev-build updater does not steal focus or write; disabled state explicit | 1db4d6f/20261225T072559Z_1280x800_dark_ru_settings-update-check-result-late.png | — |
-| 210 | Deep link track/album/artist/playlist | routes internally | PASS — track/album/artist/playlist internal link parsing regression-covered | cargo test 51/51 parse_yandex_music_link/block route tests | — |
+| 210 | Deep link track/album/artist/playlist | routes internally | PASS — track/album/artist/playlist internal link parsing regression-covered | cargo test 56/56 parse_yandex_music_link/block route tests | — |
 | 211 | Deep link concert/entities/mixes | routes internally | PASS — concert/entities/mixes internal route behavior verified | fe14b80/20261225T070303Z_1280x800_dark_ru_concert-detail-deeplink.png | — |
-| 212 | Malformed external link | ignored safely | PASS — malformed links safely ignored | cargo test 51/51 parse_yandex_music_link negative cases | — |
+| 212 | Malformed external link | ignored safely | PASS — malformed links safely ignored | cargo test 56/56 parse_yandex_music_link negative cases | — |
 | 213 | Theme dark parity | dark theme contrast/layout evidence captured | PASS — dark theme contrast/layout evidence captured at 1280×800 | c754407/20261225T071606Z_1280x800_dark_ru_home-for-you.png | — |
 | 214 | Theme light parity | light theme contrast/layout evidence captured | PASS — light theme contrast/layout evidence captured | 57b23b8/20261225T065901Z_1280x800_light_uz_home-light.png | — |
 | 215 | RU localization clipping | no critical clipping at target widths | PASS — RU labels fit critical navigation/player regions in release build after sidebar spacing fix | cd2a0ef/20261225T075704Z_1280x800_dark_ru_release-build-home-sidebar-final.png | — |
 | 216 | EN localization clipping | no critical clipping at target widths | PASS — EN labels fit critical navigation/player regions | 57b23b8/20261225T065612Z_1280x800_dark_en_home-en-clipping.png | — |
 | 217 | KK localization clipping | no critical clipping at target widths | PASS — P2 fixed: KK long labels now truncate with ellipsis instead of hard clipping/invisible compression | 02074f2/20261225T074111Z_1280x800_dark_kk_home-kk-sidebar-ellipsis-fixed.png | — |
 | 218 | UZ localization clipping | no critical clipping at target widths | PASS — UZ labels fit/ellipsis without critical clipping | 57b23b8/20261225T065717Z_1280x800_dark_uz_home-uz-clipping.png | — |
+
+## Keyboard accessibility inventory after #199 fix
+
+Keyboard-reachable and verified representative controls:
+
+- Auth: language choices, token input/reveal/connect, Device Login start, visible Cancel and explicit Retry. Cancel is automatically focused after the flow starts so it remains reachable even while the start button becomes disabled/loading.
+- Sidebar: collapse/expand, Search, My Vibe, Home, Books/Podcasts, Collection, pinned entities when present, Liked and Account. Enter/Space activate focused buttons; global playback shortcuts no longer swallow activation.
+- Home/Wave: landing tabs, Customize wave, wave-station cards, wave settings close/reset/diversity/pills, carousel arrows, entity cards and continue-listening cards.
+- Search: input, clear control, filter pills, recent-query and suggestion chips. Text input behavior is preserved; arrows move from input into the track-list selection model where results exist.
+- Player: transport, like/dislike, shuffle/repeat, lyrics/queue, quality/sound, speed where applicable, volume and fullscreen/expand controls. Sliders are GPUI focusable controls and retain arrow-key adjustment support.
+- Settings: rows, theme/language choices, switches, playback/prefetch/crossfade/device controls, EQ preset rows and sliders, shortcuts/about dialogs and close controls.
+- Menus/modals: account menu, context-menu rows, wave settings, settings dialogs, command-palette rows, track modal album/similar rows. Overlay Tab iteration is constrained to the overlay; Escape closes it, with exact focus restoration verified for account/settings/wave representative paths.
+- Track lists use the existing application-level arrow-key selection model: Up/Down move the logical row selection, Enter activates the selected row, Ctrl/Shift+Enter queue actions are preserved, and Menu/Shift+F10 opens the selected track context menu.
+
+Known honest exceptions remain documented in their matrix rows rather than being hidden: physical N/P letter transport, Up/Down volume, Ctrl/Shift+Enter row queue actions and arrow-row movement were not separately recaptured in this repeat; EQ/canvas-like fine control is keyboard-focusable but not visually re-proven for every slider. These are incremental evidence gaps (`UNSUPPORTED` where applicable), not counterexamples to the fixed Tab/activation/modal-trap failure.
