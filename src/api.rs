@@ -298,10 +298,29 @@ pub struct HomeConcert {
     pub id: String,
     pub title: String,
     pub city: String,
+    pub place: String,
     pub datetime: String,
     pub cover_uri: String,
     pub content_rating: String,
     pub event_type: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ConcertDetails {
+    pub concert: HomeConcert,
+    pub description: String,
+    pub description_source: String,
+    pub min_price_value: u64,
+    pub currency_symbol: String,
+    pub lead_artist_id: u64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ConcertPlace {
+    pub place: String,
+    pub city: String,
+    pub address: String,
+    pub map_image_url: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -626,6 +645,23 @@ fn artist_ids(v: &Value) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+fn parse_home_concert(item: &Value) -> HomeConcert {
+    let cover = item.get("cover").cloned().unwrap_or(Value::Null);
+    HomeConcert {
+        id: get_string(item, "id"),
+        title: get_string(item, "concertTitle"),
+        city: get_string(item, "city"),
+        place: get_string(item, "place"),
+        datetime: get_string(item, "datetime"),
+        cover_uri: get_string(&cover, "uri"),
+        content_rating: get_string(item, "contentRating"),
+        event_type: item
+            .get("eventInfo")
+            .map(|info| get_string(info, "type"))
+            .unwrap_or_default(),
+    }
 }
 
 fn parse_track(v: &Value) -> Track {
@@ -1554,21 +1590,7 @@ impl YandexClient {
                     .cloned()
                     .unwrap_or_default()
                     .iter()
-                    .map(|item| {
-                        let cover = item.get("cover").cloned().unwrap_or(Value::Null);
-                        HomeConcert {
-                            id: get_string(item, "id"),
-                            title: get_string(item, "concertTitle"),
-                            city: get_string(item, "city"),
-                            datetime: get_string(item, "datetime"),
-                            cover_uri: get_string(&cover, "uri"),
-                            content_rating: get_string(item, "contentRating"),
-                            event_type: item
-                                .get("eventInfo")
-                                .map(|info| get_string(info, "type"))
-                                .unwrap_or_default(),
-                        }
-                    })
+                    .map(parse_home_concert)
                     .filter(|item| !item.id.is_empty())
                     .collect();
             }
@@ -1607,6 +1629,45 @@ impl YandexClient {
             }
             _ => {}
         }
+    }
+
+    pub fn concert_details(&self, concert_id: &str) -> Result<ConcertDetails> {
+        let payload = self.get(&format!("/concerts/{concert_id}/info"), &[])?;
+        let concert_value = payload.get("concert").cloned().unwrap_or(Value::Null);
+        let description = payload.get("description").cloned().unwrap_or(Value::Null);
+        let min_price = payload.get("minPrice").cloned().unwrap_or(Value::Null);
+        Ok(ConcertDetails {
+            concert: parse_home_concert(&concert_value),
+            description: get_string(&description, "text"),
+            description_source: get_string(&description, "source"),
+            min_price_value: get_u64(&min_price, "value"),
+            currency_symbol: get_string(&min_price, "currencySymbol"),
+            lead_artist_id: get_u64(&payload, "leadArtistId"),
+        })
+    }
+
+    pub fn concert_place(&self, concert_id: &str) -> Result<ConcertPlace> {
+        let payload = self.get(&format!("/concerts/{concert_id}/blocks/place"), &[])?;
+        let map = payload.get("map").cloned().unwrap_or(Value::Null);
+        Ok(ConcertPlace {
+            place: get_string(&payload, "place"),
+            city: get_string(&payload, "city"),
+            address: get_string(&payload, "address"),
+            map_image_url: get_string(&map, "imageUrl"),
+        })
+    }
+
+    pub fn artist_concerts(&self, artist_id: u64) -> Result<Vec<HomeConcert>> {
+        let payload = self.get(&format!("/artists/{artist_id}/blocks/artist-concerts"), &[])?;
+        Ok(payload
+            .get("concerts")
+            .and_then(|items| items.as_array())
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .map(|item| parse_home_concert(item.get("concert").unwrap_or(item)))
+            .filter(|item| !item.id.is_empty())
+            .collect())
     }
 
     fn canonical_home_landing(&self) -> Result<HomeLanding> {

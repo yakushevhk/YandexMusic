@@ -282,6 +282,7 @@ enum Page {
     AlbumDetail,
     ArtistDetail,
     PlaylistDetail,
+    ConcertDetail,
     BlockEntities,
     Queue,
     Lyrics,
@@ -338,6 +339,11 @@ enum DetailData {
     Playlist {
         playlist: Playlist,
         tracks: Vec<Track>,
+    },
+    Concert {
+        details: ConcertDetails,
+        place: Option<ConcertPlace>,
+        related_concerts: Vec<HomeConcert>,
     },
     BlockEntities {
         title: String,
@@ -2300,6 +2306,7 @@ enum YandexLink {
     Album(String),
     Artist(String),
     Playlist(u64, u64),
+    Concert(String),
     BlockEntities(String),
     NonMusicEditorialPlaylist(String),
     Mixes,
@@ -2330,6 +2337,7 @@ fn parse_yandex_music_link(input: &str) -> Option<YandexLink> {
             numeric_segment(id).map(|id| YandexLink::Track(id.to_string()))
         }
         ["artist", id] => numeric_segment(id).map(|id| YandexLink::Artist(id.to_string())),
+        ["concert", id] => (!id.is_empty()).then(|| YandexLink::Concert((*id).to_string())),
         ["entities", _, id] => {
             (!id.is_empty()).then(|| YandexLink::BlockEntities((*id).to_string()))
         }
@@ -2511,6 +2519,134 @@ fn concert_date_parts(datetime: &str, language: InterfaceLanguage) -> (String, S
         _ => "Dec",
     };
     (date.day().to_string(), month.into())
+}
+
+fn concert_event_kind_label(event_type: &str, language: InterfaceLanguage) -> String {
+    match event_type {
+        "festival" => match language {
+            InterfaceLanguage::Russian | InterfaceLanguage::Kazakh => "Фестиваль",
+            InterfaceLanguage::Uzbek | InterfaceLanguage::English => "Festival",
+        },
+        "musical" => match language {
+            InterfaceLanguage::Russian | InterfaceLanguage::Kazakh => "Мюзикл",
+            InterfaceLanguage::Uzbek => "Myuzikl",
+            InterfaceLanguage::English => "Musical",
+        },
+        other if !other.is_empty() && other != "concert" => other,
+        _ => match language {
+            InterfaceLanguage::Russian | InterfaceLanguage::Kazakh => "Концерт",
+            InterfaceLanguage::Uzbek => "Konsert",
+            InterfaceLanguage::English => "Concert",
+        },
+    }
+    .to_string()
+}
+
+fn concert_long_date(datetime: &str, language: InterfaceLanguage) -> String {
+    let Ok(date) = chrono::DateTime::parse_from_rfc3339(datetime) else {
+        return String::new();
+    };
+    let month = date.month0() as usize;
+    let months = match language {
+        InterfaceLanguage::Russian => [
+            "января",
+            "февраля",
+            "марта",
+            "апреля",
+            "мая",
+            "июня",
+            "июля",
+            "августа",
+            "сентября",
+            "октября",
+            "ноября",
+            "декабря",
+        ],
+        InterfaceLanguage::English => [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ],
+        InterfaceLanguage::Kazakh => [
+            "қаңтар",
+            "ақпан",
+            "наурыз",
+            "сәуір",
+            "мамыр",
+            "маусым",
+            "шілде",
+            "тамыз",
+            "қыркүйек",
+            "қазан",
+            "қараша",
+            "желтоқсан",
+        ],
+        InterfaceLanguage::Uzbek => [
+            "yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr",
+            "oktabr", "noyabr", "dekabr",
+        ],
+    };
+    format!("{} {}", date.day(), months[month])
+}
+
+fn concert_time(datetime: &str) -> String {
+    chrono::DateTime::parse_from_rfc3339(datetime)
+        .map(|date| date.format("%H:%M").to_string())
+        .unwrap_or_default()
+}
+
+fn concert_min_price_text(value: u64, symbol: &str, language: InterfaceLanguage) -> String {
+    if value == 0 {
+        return String::new();
+    }
+    let digits = value.to_string();
+    let mut grouped = String::new();
+    for (index, ch) in digits.chars().enumerate() {
+        let remaining = digits.len() - index;
+        if index > 0 && remaining.is_multiple_of(3) {
+            grouped.push('\u{202f}');
+        }
+        grouped.push(ch);
+    }
+    let price = format!("{grouped} {symbol}");
+    match language {
+        InterfaceLanguage::Russian => format!("от {price}"),
+        InterfaceLanguage::English => format!("from {price}"),
+        InterfaceLanguage::Kazakh => format!("{price} бастап"),
+        InterfaceLanguage::Uzbek => format!("minimal {price}"),
+    }
+}
+
+fn concert_about_title(event_type: &str, language: InterfaceLanguage) -> String {
+    match event_type {
+        "festival" => match language {
+            InterfaceLanguage::Russian => "О фестивале".into(),
+            InterfaceLanguage::English => "About festival".into(),
+            InterfaceLanguage::Kazakh => "Фестиваль туралы".into(),
+            InterfaceLanguage::Uzbek => "Festival haqida".into(),
+        },
+        "musical" => match language {
+            InterfaceLanguage::Russian => "О мюзикле".into(),
+            InterfaceLanguage::English => "About musical".into(),
+            InterfaceLanguage::Kazakh => "Мюзикл туралы".into(),
+            InterfaceLanguage::Uzbek => "Myuzikl haqida".into(),
+        },
+        _ => match language {
+            InterfaceLanguage::Russian => "О концерте".into(),
+            InterfaceLanguage::English => "About concert".into(),
+            InterfaceLanguage::Kazakh => "Концерт туралы".into(),
+            InterfaceLanguage::Uzbek => "Konsert haqida".into(),
+        },
+    }
 }
 
 fn concert_weekday(datetime: &str, language: InterfaceLanguage) -> String {
@@ -10496,6 +10632,7 @@ impl YandexFast {
                 None,
                 cx,
             ),
+            YandexLink::Concert(concert_id) => self.open_concert(concert_id, cx),
             YandexLink::BlockEntities(block_id) => {
                 self.open_block_entities(block_id, BlockEntitiesRequest::Entities, None, cx)
             }
@@ -10714,6 +10851,71 @@ impl YandexFast {
                         });
                     }
                     Err(err) => this.show_error(format!("Подборка: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn open_concert(&mut self, concert_id: String, cx: &mut Context<Self>) {
+        self.detail_scroll.set_offset(point(px(0.), px(0.)));
+        self.push_detail_page(Page::ConcertDetail);
+        self.detail = None;
+        self.detail_loading = true;
+        let request_generation = self.invalidate_detail_requests();
+        cx.notify();
+        let token = self.token.clone();
+        let language = self.interface_language.code();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    let client = YandexClient::new(token).with_language(language);
+                    let details = client.concert_details(&concert_id)?;
+                    let place = client.concert_place(&concert_id).ok();
+                    let related_concerts = if details.lead_artist_id != 0 {
+                        client
+                            .artist_concerts(details.lead_artist_id)
+                            .unwrap_or_default()
+                            .into_iter()
+                            .filter(|concert| concert.id != details.concert.id)
+                            .take(10)
+                            .collect()
+                    } else {
+                        Vec::new()
+                    };
+                    Ok::<_, anyhow::Error>((details, place, related_concerts))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                if this.detail_generation != request_generation {
+                    return;
+                }
+                this.detail_loading = false;
+                match result {
+                    Ok((details, place, related_concerts)) => {
+                        let mut urls: Vec<String> = related_concerts
+                            .iter()
+                            .map(|concert| home_concert_cover_url(&concert.cover_uri))
+                            .collect();
+                        urls.insert(0, home_concert_cover_url(&details.concert.cover_uri));
+                        if !related_concerts.is_empty() {
+                            urls.push(CONCERT_DATE_BACKGROUND_URL.into());
+                        }
+                        if let Some(place) = place.as_ref() {
+                            if !place.map_image_url.is_empty() {
+                                urls.push(place.map_image_url.replace("%%", "1300,1000"));
+                            }
+                        }
+                        this.prefetch_covers(urls, cx);
+                        this.detail = Some(DetailData::Concert {
+                            details,
+                            place,
+                            related_concerts,
+                        });
+                    }
+                    Err(err) => this.show_error(format!("Концерт: {err:#}")),
                 }
                 cx.notify();
             })
@@ -11320,12 +11522,18 @@ impl YandexFast {
                     _ => (Vec::new(), false),
                 }
             }
-            Page::AlbumDetail | Page::ArtistDetail | Page::PlaylistDetail | Page::BlockEntities => {
+            Page::AlbumDetail
+            | Page::ArtistDetail
+            | Page::PlaylistDetail
+            | Page::ConcertDetail
+            | Page::BlockEntities => {
                 let tracks = match self.detail.as_ref() {
                     Some(DetailData::Album { tracks, .. })
                     | Some(DetailData::Artist { tracks, .. })
                     | Some(DetailData::Playlist { tracks, .. }) => tracks.clone(),
-                    Some(DetailData::BlockEntities { .. }) | None => Vec::new(),
+                    Some(DetailData::Concert { .. })
+                    | Some(DetailData::BlockEntities { .. })
+                    | None => Vec::new(),
                 };
                 (self.filtered_detail_tracks(&tracks, cx), false)
             }
@@ -18341,7 +18549,7 @@ impl YandexFast {
         let (day, month) = concert_date_parts(&concert.datetime, self.interface_language);
         let weekday = concert_weekday(&concert.datetime, self.interface_language);
         let url = home_concert_cover_url(&concert.cover_uri);
-        let link = format!("https://music.yandex.ru/concert/{}", concert.id);
+        let concert_id = concert.id.clone();
         let image = if let Some(path) = cached_cover_variant(&url) {
             img(path)
         } else {
@@ -18512,8 +18720,8 @@ impl YandexFast {
                             .child(concert.city.clone()),
                     ),
             )
-            .on_click(cx.listener(move |_, _, _, _| {
-                let _ = open::that(&link);
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.open_concert(concert_id.clone(), cx);
             }))
             .into_any_element()
     }
@@ -23277,6 +23485,275 @@ impl YandexFast {
         content.child(body)
     }
 
+    fn render_concert_detail(
+        &mut self,
+        details: ConcertDetails,
+        place: Option<ConcertPlace>,
+        related_concerts: Vec<HomeConcert>,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let concert = details.concert.clone();
+        let cover_url = home_concert_cover_url(&concert.cover_uri);
+        let image = if let Some(path) = cached_cover_variant(&cover_url) {
+            img(path)
+        } else {
+            img(cover_url)
+        };
+        let (day, month) = concert_date_parts(&concert.datetime, self.interface_language);
+        let weekday = concert_weekday(&concert.datetime, self.interface_language);
+        let event_kind = concert_event_kind_label(&concert.event_type, self.interface_language);
+        let long_date = concert_long_date(&concert.datetime, self.interface_language);
+        let time = concert_time(&concert.datetime);
+        let mut meta_parts = vec![format!("{}, {} • {}", long_date, weekday, time)];
+        if !concert.place.is_empty() {
+            meta_parts.push(concert.place.clone());
+        }
+        if !concert.city.is_empty() {
+            meta_parts.push(concert.city.clone());
+        }
+        if !concert.content_rating.is_empty() {
+            meta_parts.push(concert.content_rating.clone());
+        }
+        let meta = meta_parts
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" • ");
+        let price = concert_min_price_text(
+            details.min_price_value,
+            &details.currency_symbol,
+            self.interface_language,
+        );
+        let concert_link = format!("https://music.yandex.ru/concert/{}", concert.id);
+        let about_title = concert_about_title(&concert.event_type, self.interface_language);
+        let all_concerts_title = match self.interface_language {
+            InterfaceLanguage::Russian => "Все концерты",
+            InterfaceLanguage::English => "All concerts",
+            InterfaceLanguage::Kazakh => "Барлық концерттер",
+            InterfaceLanguage::Uzbek => "Barcha konsertlar",
+        };
+        let date_badge = div()
+            .absolute()
+            .bottom(px(12.))
+            .left(px(8.))
+            .w(px(64.))
+            .h(px(72.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child({
+                let ticket = if let Some(path) = cached_cover_variant(CONCERT_DATE_BACKGROUND_URL) {
+                    img(path)
+                } else {
+                    img(CONCERT_DATE_BACKGROUND_URL)
+                };
+                ticket
+                    .object_fit(ObjectFit::Cover)
+                    .absolute()
+                    .left(px(3.))
+                    .top(px(-11.))
+                    .w(px(83.))
+                    .h(px(94.))
+            })
+            .child(
+                div()
+                    .v_flex()
+                    .items_center()
+                    .justify_center()
+                    .pt(px(6.))
+                    .pb(px(4.))
+                    .px(px(4.))
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .line_height(px(16.))
+                            .font_bold()
+                            .text_color(color_black().opacity(0.5))
+                            .child(month.to_uppercase()),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(26.))
+                            .line_height(px(28.))
+                            .font_bold()
+                            .text_color(color_black().opacity(0.9))
+                            .child(day),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .line_height(px(16.))
+                            .font_bold()
+                            .text_color(color_black().opacity(0.5))
+                            .child(weekday.to_uppercase()),
+                    ),
+            );
+        let mut content = div().v_flex().w_full().gap_8().px_6().py_6().child(
+            div()
+                .h_flex()
+                .w_full()
+                .items_start()
+                .gap_5()
+                .child(
+                    div()
+                        .relative()
+                        .w(px(212.))
+                        .h(px(304.))
+                        .flex_shrink_0()
+                        .child(
+                            image
+                                .object_fit(ObjectFit::Cover)
+                                .rounded(px(8.))
+                                .w_full()
+                                .h_full(),
+                        )
+                        .child(date_badge),
+                )
+                .child(
+                    div()
+                        .v_flex()
+                        .items_start()
+                        .min_w_0()
+                        .flex_1()
+                        .child(
+                            div()
+                                .mb(px(4.))
+                                .text_size(px(14.))
+                                .line_height(px(20.))
+                                .font_medium()
+                                .text_color(color_muted())
+                                .child(event_kind.to_uppercase()),
+                        )
+                        .child(
+                            div()
+                                .mb(px(4.))
+                                .text_size(px(48.))
+                                .line_height(px(48.))
+                                .font_bold()
+                                .text_color(color_fg())
+                                .child(concert.title.clone()),
+                        )
+                        .child(
+                            div()
+                                .max_w(px(550.))
+                                .text_size(px(14.))
+                                .line_height(px(20.))
+                                .font_medium()
+                                .text_color(color_muted())
+                                .child(meta),
+                        )
+                        .when(!price.is_empty(), |this| {
+                            this.child(
+                                div().mt_3().child(
+                                    div()
+                                        .id("concert-price-button")
+                                        .h(px(64.))
+                                        .px(px(48.))
+                                        .rounded_full()
+                                        .bg(color_yellow())
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .cursor_pointer()
+                                        .hover(|this| this.bg(color_yellow_hover()))
+                                        .child(
+                                            div()
+                                                .text_size(px(16.))
+                                                .line_height(px(24.))
+                                                .font_bold()
+                                                .text_color(ON_YELLOW)
+                                                .child(price),
+                                        )
+                                        .on_click(cx.listener(move |_, _, _, _| {
+                                            let _ = open::that(&concert_link);
+                                        })),
+                                ),
+                            )
+                        }),
+                ),
+        );
+        if !details.description.is_empty() {
+            content = content.child(
+                div()
+                    .v_flex()
+                    .w_full()
+                    .gap_2()
+                    .child(section_title(about_title))
+                    .child(
+                        div()
+                            .max_w(px(550.))
+                            .whitespace_normal()
+                            .text_size(px(15.))
+                            .line_height(px(24.))
+                            .font_medium()
+                            .text_color(color_fg())
+                            .child(details.description.clone()),
+                    )
+                    .when(!details.description_source.is_empty(), |this| {
+                        this.child(
+                            div()
+                                .text_size(px(13.))
+                                .line_height(px(18.))
+                                .text_color(color_muted())
+                                .child(details.description_source.clone()),
+                        )
+                    }),
+            );
+        }
+        if let Some(place) = place {
+            if !place.place.is_empty() || !place.address.is_empty() {
+                let map_url = place.map_image_url.replace("%%", "1300,1000");
+                let mut map_block = div()
+                    .v_flex()
+                    .w_full()
+                    .gap_4()
+                    .child(section_title(place.place.clone()));
+                if !map_url.is_empty() {
+                    let map_image = if let Some(path) = cached_cover_variant(&map_url) {
+                        img(path)
+                    } else {
+                        img(map_url)
+                    };
+                    map_block = map_block.child(
+                        div()
+                            .w(relative(0.5))
+                            .h(px(224.))
+                            .rounded(px(8.))
+                            .overflow_hidden()
+                            .child(
+                                map_image
+                                    .object_fit(ObjectFit::Cover)
+                                    .rounded(px(8.))
+                                    .w_full()
+                                    .h_full(),
+                            ),
+                    );
+                }
+                content = content.child(
+                    map_block.child(
+                        div().v_flex().w(relative(0.5)).gap(px(2.)).child(
+                            div()
+                                .text_size(px(14.))
+                                .line_height(px(20.))
+                                .font_medium()
+                                .text_color(color_fg())
+                                .child(format!("{}, {}", place.city, place.address)),
+                        ),
+                    ),
+                );
+            }
+        }
+        if !related_concerts.is_empty() {
+            let cards = related_concerts
+                .iter()
+                .enumerate()
+                .map(|(index, concert)| self.home_concert_card(concert, index, cx))
+                .collect();
+            content = content.child(canonical_carousel_section(all_concerts_title, cards, false));
+        }
+        content
+    }
+
     fn render_detail_body(&mut self, cx: &mut Context<Self>) -> Div {
         if self.detail_loading {
             if self.page == Page::BlockEntities {
@@ -23296,7 +23773,7 @@ impl YandexFast {
             DetailData::Album { album, .. } => hex_to_hsla(&album.average_color),
             DetailData::Artist { artist, .. } => hex_to_hsla(&artist.average_color),
             DetailData::Playlist { playlist, .. } => hex_to_hsla(&playlist.average_color),
-            DetailData::BlockEntities { .. } => None,
+            DetailData::Concert { .. } | DetailData::BlockEntities { .. } => None,
         };
         match detail {
             DetailData::Album { album, tracks } => {
@@ -24182,6 +24659,11 @@ impl YandexFast {
                         self.track_list(&visible_tracks, cx)
                     })
             }
+            DetailData::Concert {
+                details,
+                place,
+                related_concerts,
+            } => self.render_concert_detail(details, place, related_concerts, cx),
             DetailData::BlockEntities { block, .. } => {
                 let compact_entities = self.viewport_width < 768.0;
                 let grid_width = self.content_width_estimate();
@@ -27188,6 +27670,12 @@ impl YandexFast {
                 }
                 _ => "playlist-detail".into(),
             },
+            Page::ConcertDetail => match &self.detail {
+                Some(DetailData::Concert { details, .. }) => {
+                    format!("concert-{}", details.concert.id)
+                }
+                _ => "concert-detail".into(),
+            },
             Page::BlockEntities => match &self.detail {
                 Some(DetailData::BlockEntities { block, .. }) => {
                     format!("block-entities-{}", block.id)
@@ -27217,9 +27705,11 @@ impl YandexFast {
             Page::Lyrics => self.render_lyrics(cx),
             Page::NowPlaying => self.render_now_playing(cx),
             Page::Settings => self.render_settings(cx),
-            Page::AlbumDetail | Page::ArtistDetail | Page::PlaylistDetail | Page::BlockEntities => {
-                self.render_detail(cx)
-            }
+            Page::AlbumDetail
+            | Page::ArtistDetail
+            | Page::PlaylistDetail
+            | Page::ConcertDetail
+            | Page::BlockEntities => self.render_detail(cx),
         }
     }
 }
@@ -28208,6 +28698,14 @@ mod tests {
             ),
             Some(YandexLink::NonMusicEditorialPlaylist(
                 "catalogue_main_editorial".into()
+            ))
+        );
+        assert_eq!(
+            parse_yandex_music_link(
+                "https://music.yandex.ru/concert/5fc0e80d-d27f-4f8f-909b-a128c39cb806"
+            ),
+            Some(YandexLink::Concert(
+                "5fc0e80d-d27f-4f8f-909b-a128c39cb806".into()
             ))
         );
         assert_eq!(
