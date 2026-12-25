@@ -1,6 +1,6 @@
 # YandexFast READY_MATRIX — полный функциональный и design-parity аудит
 
-Базовый SHA инвентаризации: `de2e89d`; финальный audited code-line включает исправления через `02074f2`, а точный SHA публикации матрицы указан в финальном report/commit. Матрица заполнена после фактических native GPUI прогонов; PASS выставлен только при прямом наблюдении или targeted regression test. Evidence paths указаны относительно `docs/audit-evidence/`.
+Базовый SHA инвентаризации: `de2e89d`; финальный audited code-line включает исправления через `cd2a0ef`; точный SHA публикации матрицы указан в финальном report/commit. Матрица заполнена после фактических native GPUI прогонов; PASS выставлен только при прямом наблюдении или targeted regression test. Evidence paths указаны относительно `docs/audit-evidence/`.
 
 ## Правила доказательности
 
@@ -280,7 +280,7 @@
 | 212 | Malformed external link | ignored safely | PASS — malformed links safely ignored | cargo test 51/51 parse_yandex_music_link negative cases | — |
 | 213 | Theme dark parity | dark theme contrast/layout evidence captured | PASS — dark theme contrast/layout evidence captured at 1280×800 | c754407/20261225T071606Z_1280x800_dark_ru_home-for-you.png | — |
 | 214 | Theme light parity | light theme contrast/layout evidence captured | PASS — light theme contrast/layout evidence captured | 57b23b8/20261225T065901Z_1280x800_light_uz_home-light.png | — |
-| 215 | RU localization clipping | no critical clipping at target widths | PASS — RU labels fit critical navigation/player regions in release build after sidebar spacing fix | d682e4e/20261225T075557Z_1280x800_dark_ru_release-build-home-sidebar-final.png | — |
+| 215 | RU localization clipping | no critical clipping at target widths | PASS — RU labels fit critical navigation/player regions in release build after sidebar spacing fix | cd2a0ef/20261225T075704Z_1280x800_dark_ru_release-build-home-sidebar-final.png | — |
 | 216 | EN localization clipping | no critical clipping at target widths | PASS — EN labels fit critical navigation/player regions | 57b23b8/20261225T065612Z_1280x800_dark_en_home-en-clipping.png | — |
 | 217 | KK localization clipping | no critical clipping at target widths | PASS — P2 fixed: KK long labels now truncate with ellipsis instead of hard clipping/invisible compression | 02074f2/20261225T074111Z_1280x800_dark_kk_home-kk-sidebar-ellipsis-fixed.png | — |
 | 218 | UZ localization clipping | no critical clipping at target widths | PASS — UZ labels fit/ellipsis without critical clipping | 57b23b8/20261225T065717Z_1280x800_dark_uz_home-uz-clipping.png | — |
