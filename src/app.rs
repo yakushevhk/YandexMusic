@@ -22005,6 +22005,75 @@ impl YandexFast {
             )
     }
 
+    fn block_entities_skeleton(&self) -> Div {
+        let compact = self.viewport_width < 768.0;
+        let grid_width = self.content_width_estimate();
+        let grid_gap = if self.viewport_width >= 960.0 {
+            24.0
+        } else {
+            12.0
+        };
+        let grid_columns = if self.viewport_width >= 1920.0 {
+            7.0
+        } else if grid_width >= 1206.0 {
+            6.0
+        } else if grid_width >= 1010.0 {
+            5.0
+        } else if grid_width >= 815.0 {
+            4.0
+        } else if grid_width >= 618.0 {
+            3.0
+        } else {
+            2.0
+        };
+        let card_width = ((grid_width - grid_gap * (grid_columns - 1.0)) / grid_columns).max(120.0);
+        let shimmer = div()
+            .v_flex()
+            .w_full()
+            .when(compact, |this| this.px_4())
+            .when(!compact, |this| this.px_6())
+            .pb_6()
+            .child(
+                div()
+                    .h_flex()
+                    .w_full()
+                    .flex_wrap()
+                    .gap(px(grid_gap))
+                    .children((0..10).map(|_| {
+                        div()
+                            .v_flex()
+                            .w(px(card_width))
+                            .gap_2()
+                            .child(
+                                div()
+                                    .size(px(card_width))
+                                    .rounded(px(12.))
+                                    .bg(nonmusic_shimmer_bg()),
+                            )
+                            .child(
+                                div().v_flex().min_h(px(60.)).gap_1().child(
+                                    div()
+                                        .w(px(card_width * 0.75))
+                                        .h(px(18.))
+                                        .rounded(px(20.))
+                                        .bg(nonmusic_shimmer_bg()),
+                                ),
+                            )
+                    })),
+            )
+            .with_animation(
+                "block-entities-skeleton",
+                Animation::new(Duration::from_millis(1450))
+                    .repeat_synced()
+                    .with_max_fps(8.0),
+                |this, delta| {
+                    let pulse = (delta * std::f32::consts::TAU).sin() * 0.5 + 0.5;
+                    this.opacity(0.72 + pulse * 0.28)
+                },
+            );
+        div().v_flex().w_full().child(shimmer)
+    }
+
     fn render_detail(&mut self, cx: &mut Context<Self>) -> Div {
         let body = self.render_detail_body(cx);
         if self.page == Page::BlockEntities {
@@ -22078,6 +22147,9 @@ impl YandexFast {
 
     fn render_detail_body(&mut self, cx: &mut Context<Self>) -> Div {
         if self.detail_loading {
+            if self.page == Page::BlockEntities {
+                return self.block_entities_skeleton();
+            }
             return div().v_flex().p_6().child(skeleton_page(
                 self.tr("Загружаю содержимое…", "Loading content…"),
                 true,
