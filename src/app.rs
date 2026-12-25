@@ -17690,7 +17690,7 @@ impl YandexFast {
                             .mt_5()
                             .child(
                                 div()
-                                    .text_size(px(26.))
+                                    .text_size(px(28.))
                                     .line_height(px(28.))
                                     .font_bold()
                                     .text_center()
@@ -17707,7 +17707,7 @@ impl YandexFast {
                                     .line_height(px(20.))
                                     .font_medium()
                                     .text_center()
-                                    .text_color(color_muted())
+                                    .text_color(color_fg())
                                     .child(self.tr(
                                         "Пока часть функций ограничена, но совсем скоро мы зазвучим в полную силу!",
                                         "Some features are limited for now, but very soon we will sound at full power!",
