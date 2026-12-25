@@ -2144,6 +2144,7 @@ pub struct YandexFast {
     search_error: Option<String>,
     search_filter: SearchFilter,
     detail: Option<DetailData>,
+    queue_return: Option<(Page, Option<DetailData>)>,
     wave_tracks: Vec<Track>,
     wave_session_id: Option<String>,
     wave_seed: Option<String>,
@@ -7356,6 +7357,7 @@ impl YandexFast {
             search_error: None,
             search_filter: SearchFilter::All,
             detail: None,
+            queue_return: None,
             wave_tracks: Vec::new(),
             wave_session_id: None,
             wave_seed: None,
@@ -12602,6 +12604,16 @@ impl YandexFast {
     }
 
     fn show_queue_focus_current(&mut self, cx: &mut Context<Self>) {
+        if self.page == Page::Queue {
+            if let Some((page, detail)) = self.queue_return.take() {
+                self.page = page;
+                self.detail = detail;
+                self.focused_track_index = None;
+                cx.notify();
+            }
+            return;
+        }
+        self.queue_return = Some((self.page, self.detail.clone()));
         self.open_main_page(Page::Queue, cx);
         self.focused_track_index = self.queue_index;
     }
