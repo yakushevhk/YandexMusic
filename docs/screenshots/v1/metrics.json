@@ -1,9 +1,13 @@
 {
   "initial_seek": {
-    "visible": false
+    "visible": false,
+    "strip_mean_rgb_rows728_731": 20.0,
+    "note": "visible refers to yellow played fill; at zero position the canonical base strip remains hidden without hover"
   },
   "hover_seek": {
-    "visible": false
+    "visible": false,
+    "strip_mean_rgb_rows728_731": 46.0,
+    "note": "visible refers to yellow played fill; at zero position hover is proven by base-strip brightening and timecodes, not by yellow fill"
   },
   "mouse_seek": {
     "visible": true,

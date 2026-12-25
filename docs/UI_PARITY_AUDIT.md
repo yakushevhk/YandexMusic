@@ -42,7 +42,7 @@ Statuses are strict: **PASS** means the stated local behavior was observed in th
 | 10 | Player shell | `80px` high, rounded, full-width, symmetrical metadata/controls/meta regions | Bottom player remains visible and usable in all six required sizes | PASS |
 | 11 | Duplicate progress removal | One timeline/seek only; no simultaneous second progress visualization | Bottom-player waveform strip and its visual mode setting were removed; only canonical background wash + hover seek strip remain | PASS |
 | 12 | Background progress wash | Full-height subtle wash follows position | Wash is clipped inside the rounded player and uses effective ~5.1% foreground opacity | PASS |
-| 13 | Hidden seek strip | `4px` strip/thumb hidden until hover/focus/active | No-hover captures do not show a yellow strip; hover captures reveal it | PASS |
+| 13 | Hidden seek strip | `4px` strip/thumb hidden until hover/focus/active | No-hover captures keep the strip hidden; hover brightens the base strip and reveals timecodes, while yellow played fill appears once position is nonzero | PASS |
 | 14 | Seek strip anatomy | Yellow played fill, `12px` thumb clipped at endpoints, input overhang `6px` | Implemented with transparent accessible slider input over canonical custom strip | PASS |
 | 15 | Seek timecodes | Elapsed follows/clamps near thumb; duration right-aligned; popover style | Hover and seek captures show `elapsed`/`duration`; helper clamps labels inside player bounds | PASS |
 | 16 | Mouse seek | Click/drag seeks correct elapsed position | Synthetic fixture click near middle produced quantitative yellow span `714px`; elapsed/duration visible | PASS |
