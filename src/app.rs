@@ -18013,19 +18013,20 @@ impl YandexFast {
                                     .gap_2()
                                     .cursor_pointer()
                                     .child(
-                                        Icon::new(if hero_wave_active {
-                                            IconName::Pause
-                                        } else {
-                                            IconName::Play
-                                        })
-                                        .with_size(px(if self.viewport_width >= 1920.0 {
-                                            40.0
-                                        } else {
-                                            24.0
-                                        }))
-                                        .text_color(
-                                            vivid.opacity(if light_theme() { 0.9 } else { 0.72 }),
-                                        ),
+                                        svg()
+                                            .data(if hero_wave_active {
+                                                include_bytes!("../assets/player/pause-vibe.svg")
+                                                    .as_slice()
+                                            } else {
+                                                include_bytes!("../assets/player/play-vibe.svg")
+                                                    .as_slice()
+                                            })
+                                            .size(px(28.0))
+                                            .text_color(vivid.opacity(if light_theme() {
+                                                0.9
+                                            } else {
+                                                0.72
+                                            })),
                                     )
                                     .child(gradient_vibe_title(
                                         self.tr("Моя волна", "My Vibe"),
