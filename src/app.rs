@@ -4831,6 +4831,21 @@ fn cover_with_radius(url: String, size: f32, radius: f32) -> Div {
         })
 }
 
+fn mix_cover_image(url: &str, size: f32) -> gpui_kit::Div {
+    let image = if let Some(path) = cached_cover_variant(url) {
+        img(path)
+    } else {
+        img(url.to_string())
+    };
+    div().w(px(size)).h(px(size)).child(
+        image
+            .object_fit(ObjectFit::Contain)
+            .rounded(px(6.))
+            .w_full()
+            .h_full(),
+    )
+}
+
 fn format_spaced_number(value: u64) -> String {
     let digits = value.to_string();
     let mut out = String::new();
@@ -7505,6 +7520,11 @@ impl YandexFast {
                                         .take(12)
                                         .map(|track| track.cover_url("100x100")),
                                 );
+                                urls.extend(
+                                    block.mixes.iter().take(14).map(|mix| {
+                                        crate::api::cover_url(&mix.cover_uri, "100x100")
+                                    }),
+                                );
                                 if let Some(playlist) = &block.playlist {
                                     urls.push(playlist.cover_url("400x400"));
                                 }
@@ -7565,6 +7585,13 @@ impl YandexFast {
                                     .iter()
                                     .take(12)
                                     .map(|track| track.cover_url("100x100")),
+                            );
+                            urls.extend(
+                                block
+                                    .mixes
+                                    .iter()
+                                    .take(14)
+                                    .map(|mix| crate::api::cover_url(&mix.cover_uri, "100x100")),
                             );
                             if let Some(playlist) = &block.playlist {
                                 urls.push(playlist.cover_url("400x400"));
@@ -17530,6 +17557,152 @@ impl YandexFast {
                         self.viewport_width >= 768.0,
                     ));
                 }
+            }
+            if !block.mixes.is_empty() {
+                let content_width = self.content_width_estimate();
+                let mix_width = if self.viewport_width >= 1690.0 && self.viewport_width <= 1920.0 {
+                    content_width / 7.0 - 16.0 * 6.0 / 7.0
+                } else if self.viewport_width >= 1400.0 && self.viewport_width < 1690.0 {
+                    content_width / 6.0 - 16.0 * 5.0 / 6.0
+                } else if self.viewport_width >= 1240.0 && self.viewport_width < 1400.0 {
+                    content_width / 5.0 - 16.0 * 4.0 / 5.0
+                } else {
+                    content_width
+                }
+                .clamp(170.0, 210.0);
+                let cards: Vec<AnyElement> = block
+                    .mixes
+                    .iter()
+                    .enumerate()
+                    .map(|(index, mix)| {
+                        let cover_url = crate::api::cover_url(&mix.cover_uri, "100x100");
+                        let plate = mix_width * 0.6;
+                        let plate_half_inset = plate * 0.5;
+                        let subcover_width = plate - 16.0;
+                        let link = if mix.weblink.starts_with('/') {
+                            format!("https://music.yandex.ru{}", mix.weblink)
+                        } else {
+                            mix.weblink.clone()
+                        };
+                        div()
+                            .id(format!(
+                                "nonmusic-mix-{}-{}-{}-{index}",
+                                block.kind, block.id, mix.id
+                            ))
+                            .group("nonmusic-mix-card")
+                            .w(px(mix_width))
+                            .h(px(mix_width))
+                            .flex_shrink_0()
+                            .cursor_pointer()
+                            .child(
+                                div()
+                                    .v_flex()
+                                    .w_full()
+                                    .h_full()
+                                    .items_center()
+                                    .gap_4()
+                                    .child(
+                                        div()
+                                            .relative()
+                                            .size(px(plate))
+                                            .child(
+                                                div()
+                                                    .absolute()
+                                                    .top(px(0.))
+                                                    .left(px(
+                                                        plate_half_inset - subcover_width / 2.0
+                                                    ))
+                                                    .w(px(subcover_width))
+                                                    .h(px(8.))
+                                                    .rounded_t(px(6.))
+                                                    .border_1()
+                                                    .border_color(color_fg().opacity(0.08))
+                                                    .bg(hex_to_hsla(&mix.color)
+                                                        .unwrap_or_else(color_panel2))
+                                                    .opacity(0.5),
+                                            )
+                                            .child(
+                                                div()
+                                                    .absolute()
+                                                    .top(px(8.))
+                                                    .left(px(0.))
+                                                    .child(mix_cover_image(&cover_url, plate)),
+                                            )
+                                            .child({
+                                                let hover_plate = plate * 1.05;
+                                                let hover_subcover = subcover_width * 1.05;
+                                                let hover_offset = (hover_plate - plate) / 2.0;
+                                                div()
+                                                    .absolute()
+                                                    .top(px(-hover_offset))
+                                                    .left(px(-hover_offset))
+                                                    .size(px(hover_plate))
+                                                    .invisible()
+                                                    .group_hover("nonmusic-mix-card", |this| {
+                                                        this.visible()
+                                                    })
+                                                    .child(
+                                                        div()
+                                                            .absolute()
+                                                            .top(px(0.))
+                                                            .left(px(hover_plate / 2.0
+                                                                - hover_subcover / 2.0))
+                                                            .w(px(hover_subcover))
+                                                            .h(px(8.4))
+                                                            .rounded_t(px(6.))
+                                                            .border_1()
+                                                            .border_color(color_fg().opacity(0.08))
+                                                            .bg(hex_to_hsla(&mix.color)
+                                                                .unwrap_or_else(color_panel2))
+                                                            .opacity(0.5),
+                                                    )
+                                                    .child(
+                                                        div()
+                                                            .absolute()
+                                                            .top(px(8.4))
+                                                            .left(px(0.))
+                                                            .child(mix_cover_image(
+                                                                &cover_url,
+                                                                hover_plate,
+                                                            )),
+                                                    )
+                                            }),
+                                    )
+                                    .child(
+                                        div()
+                                            .w_full()
+                                            .max_w(px(mix_width - 12.0))
+                                            .flex()
+                                            .justify_center()
+                                            .child(
+                                                div()
+                                                    .text_center()
+                                                    .text_size(px(20.))
+                                                    .line_height(px(24.))
+                                                    .line_clamp(2)
+                                                    .font_bold()
+                                                    .text_color(color_fg())
+                                                    .child(mix.title.clone()),
+                                            ),
+                                    ),
+                            )
+                            .on_click(move |_, _, _| {
+                                if !link.is_empty() {
+                                    let _ = open::that(&link);
+                                }
+                            })
+                            .into_any_element()
+                    })
+                    .collect();
+                let title: SharedString = block.title.clone().into();
+                content = content.child(
+                    div()
+                        .v_flex()
+                        .w_full()
+                        .gap_3()
+                        .child(section_title(title))
+                        .child(div().h_flex().w_full().flex_wrap().gap_4().children(cards)),
+                );
             }
             if !block.albums.is_empty() {
                 let chart_block = block.kind == "CHART_ALBUMS";

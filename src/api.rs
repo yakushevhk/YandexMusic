@@ -294,6 +294,15 @@ pub struct NonMusicPromotion {
 }
 
 #[derive(Clone, Debug, Default)]
+pub struct NonMusicMix {
+    pub id: String,
+    pub title: String,
+    pub weblink: String,
+    pub cover_uri: String,
+    pub color: String,
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct NonMusicBlock {
     pub id: String,
     pub kind: String,
@@ -302,6 +311,7 @@ pub struct NonMusicBlock {
     pub promotions: Vec<NonMusicPromotion>,
     pub playlist: Option<Playlist>,
     pub tracks: Vec<Track>,
+    pub mixes: Vec<NonMusicMix>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -620,6 +630,31 @@ fn fill_nonmusic_block(block: &mut NonMusicBlock, payload: &Value) {
                 Some(album)
             })
             .take(18)
+            .collect();
+    }
+    if let Some(items) = payload.get("items").and_then(|x| x.as_array()) {
+        block.mixes = items
+            .iter()
+            .filter_map(|item| {
+                let data = item.get("data").unwrap_or(item);
+                let covers = data.get("covers").and_then(|covers| covers.as_array())?;
+                let first_cover = covers.first()?;
+                let cover_uri = get_string(first_cover, "uri")
+                    .or_if_empty(|| get_string(first_cover, "coverUri"))
+                    .or_if_empty(|| get_string(first_cover, "ogImage"));
+                let title = get_string(data, "title");
+                if cover_uri.is_empty() || title.is_empty() {
+                    return None;
+                }
+                Some(NonMusicMix {
+                    id: get_string(data, "id").or_if_empty(|| get_string(item, "id")),
+                    title,
+                    weblink: get_string(data, "weblink").or_if_empty(|| get_string(data, "url")),
+                    cover_uri,
+                    color: get_string(first_cover, "color"),
+                })
+            })
+            .take(14)
             .collect();
     }
     if let Some(promotions) = payload.get("promotions").and_then(|x| x.as_array()) {
@@ -1381,7 +1416,10 @@ impl YandexClient {
         }
         for tab in &mut landing.tabs {
             tab.blocks.retain(|block| {
-                !block.albums.is_empty() || !block.promotions.is_empty() || !block.tracks.is_empty()
+                !block.albums.is_empty()
+                    || !block.promotions.is_empty()
+                    || !block.tracks.is_empty()
+                    || !block.mixes.is_empty()
             });
         }
         if landing.tabs.is_empty() {
@@ -2481,6 +2519,33 @@ mod tests {
             "Только новинки, подбор—ка & важное"
         );
         assert_eq!(decode_html_entities("&#x2014; &mdash; &#8230;"), "— — …");
+    }
+
+    #[test]
+    fn nonmusic_mixes_grid_parses_canonical_items() {
+        let mut block = NonMusicBlock::default();
+        fill_nonmusic_block(
+            &mut block,
+            &serde_json::json!({
+                "items": [{
+                    "data": {
+                        "id": "humor",
+                        "title": "Юмор",
+                        "weblink": "/tag/humor",
+                        "covers": [{
+                            "uri": "avatars.yandex.net/mix/%%",
+                            "color": "#123456"
+                        }]
+                    }
+                }]
+            }),
+        );
+        assert_eq!(block.mixes.len(), 1);
+        assert_eq!(block.mixes[0].id, "humor");
+        assert_eq!(block.mixes[0].title, "Юмор");
+        assert_eq!(block.mixes[0].weblink, "/tag/humor");
+        assert_eq!(block.mixes[0].cover_uri, "avatars.yandex.net/mix/%%");
+        assert_eq!(block.mixes[0].color, "#123456");
     }
 
     #[test]
