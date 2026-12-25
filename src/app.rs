@@ -3308,6 +3308,7 @@ fn section_title(title: impl Into<SharedString>) -> Div {
         .line_height(px(26.))
         .font_bold()
         .text_color(color_fg())
+        .line_clamp(1)
         .child(title.into())
 }
 
@@ -14113,9 +14114,35 @@ impl YandexFast {
                             }),
                     )
                     .child(
-                        Icon::new(IconName::ChevronRight)
-                            .size_5()
-                            .text_color(color_muted()),
+                        div()
+                            .relative()
+                            .size(px(24.))
+                            .flex_shrink_0()
+                            .child(
+                                div()
+                                    .absolute()
+                                    .left_0()
+                                    .top_0()
+                                    .group_hover("settings-row", |this| this.invisible())
+                                    .child(
+                                        Icon::new(IconName::ChevronRight)
+                                            .size_5()
+                                            .text_color(color_muted()),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .absolute()
+                                    .left(px(6.))
+                                    .top_0()
+                                    .invisible()
+                                    .group_hover("settings-row", |this| this.visible())
+                                    .child(
+                                        Icon::new(IconName::ChevronRight)
+                                            .size_5()
+                                            .text_color(color_muted()),
+                                    ),
+                            ),
                     )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
@@ -24275,6 +24302,7 @@ impl YandexFast {
             ($id:expr, $title:expr, $description:expr, $handler:expr) => {
                 div()
                     .id($id)
+                    .group("settings-row")
                     .h_flex()
                     .w_full()
                     .items_center()
