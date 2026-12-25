@@ -304,14 +304,17 @@ fn newer_schema_error(path: &Path) -> Option<StoreError> {
 }
 
 fn atomic_write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut options = OpenOptions::new();
     #[cfg(unix)]
-    {
+    let options = {
+        let mut options = OpenOptions::new();
         use atomic_write_file::unix::OpenOptionsExt as AtomicOpenOptionsExt;
         use std::os::unix::fs::OpenOptionsExt as StdOpenOptionsExt;
         AtomicOpenOptionsExt::preserve_mode(&mut options, false);
         StdOpenOptionsExt::mode(&mut options, 0o600);
-    }
+        options
+    };
+    #[cfg(not(unix))]
+    let options = OpenOptions::new();
     let mut file: AtomicWriteFile = options.open(path)?;
     file.write_all(bytes)?;
     file.flush()?;
