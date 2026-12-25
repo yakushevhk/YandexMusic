@@ -7,3 +7,4 @@ Targeted regression proof on scoped working tree after 8768d6b:
 - scoped_plain_shortcut tests cover typing/overlay blocking and spatial-key ownership by focused controls.
 - audio_envelope_analysis test covers generated non-musical WAV envelope extraction.
 Native isolated-fixture evidence in this directory covers hover waveform, volume drag/mute, shuffle history, repeat states, crossfade PCM trace, shortcuts, EQ sheet, diagnostics review gate, mini-player geometry/playback/restore, 800x600/1280x800/1920x1080, dark/light, RU/EN.
+- Native right-seek restoration proof uses a 45-second generated non-musical fixture tone so the +15 second seek does not end the track.

@@ -251,7 +251,7 @@
 |---:|---|---|---|---|---|
 | 184 | Space/K play-pause | works when text input unfocused and does not trigger while typing | PASS — Space/K pause path verified in fixture outside text input | c754407/20261225T071747Z_1280x800_dark_ru_fixture-paused-keyboard.png | — |
 | 185 | N/P next-previous | works globally outside inputs | PASS — N/P letter transport drove native fixture shuffle next sequence and previous history without repetition | 8768d6b/026-shuffle-next-1.png; 8768d6b/029-shuffle-previous-history.png; 8768d6b/030-shuffle-previous-first-no-wrap.png | — |
-| 186 | Left/Right or J/L seek ±15 | works outside inputs | PASS — Left/Right ±15 seek verified | c754407/20261225T071748Z_1280x800_dark_ru_fixture-seek-forward-keyboard.png | — |
+| 186 | Left/Right or J/L seek ±15 | works outside inputs | PASS — Left/Right ±15 seek verified; after row activation root focus is restored and Right visibly moves the 45s non-musical fixture seek thumb forward | c754407/20261225T071748Z_1280x800_dark_ru_fixture-seek-forward-keyboard.png; 8768d6b/044-right-seek-after-row-click.png | — |
 | 187 | Up/Down volume | works outside inputs | PASS — root Down/Up changed volume 0.82→0.74→0.82 while focused-control spatial ownership regression is covered | 8768d6b/019-keyboard-volume-proof.txt; 8768d6b/049-targeted-regression-proof.txt | — |
 | 188 | M mute | works outside inputs | PASS — M mute verified | 28fd1e6/20261225T072645Z_1280x800_dark_ru_keyboard-mute-on.png | — |
 | 189 | F like / D dislike | mock-only/blocked; no real account write | BLOCKED — F/D like-dislike would write real account/rotor; forbidden in audit | — | внешнее ограничение; повтор невозможен без доступного региона/прав |
