@@ -279,12 +279,57 @@ pub struct WaveSettingsData {
     pub language: Option<WaveRestrictionGroup>,
 }
 
+#[derive(Clone, Debug)]
+pub enum HomeLandingEntity {
+    Playlist(Playlist),
+    Album(Album),
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct HomeNeuroItem {
+    pub station_id: String,
+    pub title: String,
+    pub background_color: String,
+    pub title_color: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct HomeLandingBlock {
+    pub id: String,
+    pub block_type: String,
+    pub title: String,
+    pub description: String,
+    pub view_all_link: String,
+    pub source_uri: String,
+    pub source_count_web: u64,
+    pub loaded: bool,
+    pub entities: Vec<HomeLandingEntity>,
+    pub playlist: Option<Playlist>,
+    pub tracks: Vec<Track>,
+    pub neuromusic: Vec<HomeNeuroItem>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct HomeLandingTab {
+    pub title: String,
+    pub subtitle: String,
+    pub covers: Vec<String>,
+    pub blocks: Vec<HomeLandingBlock>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct HomeLanding {
+    pub selected_tab_index: usize,
+    pub tabs: Vec<HomeLandingTab>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct HomeData {
     pub personal_playlists: Vec<Playlist>,
     pub new_albums: Vec<Album>,
     pub new_playlists: Vec<Playlist>,
     pub chart: Vec<Track>,
+    pub landing: Option<HomeLanding>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -344,6 +389,7 @@ pub struct NonMusicBlock {
     pub id: String,
     pub kind: String,
     pub title: String,
+    pub description: String,
     pub view_all_link: String,
     pub source_uri: String,
     pub loaded: bool,
@@ -1388,7 +1434,249 @@ impl YandexClient {
         Ok(tracks)
     }
 
+    fn home_block_from_skeleton(value: &Value) -> HomeLandingBlock {
+        let data = value.get("data").cloned().unwrap_or(Value::Null);
+        let source = data.get("source").cloned().unwrap_or(Value::Null);
+        let view_all = data.get("viewAllAction").cloned().unwrap_or(Value::Null);
+        HomeLandingBlock {
+            id: get_string(value, "id"),
+            block_type: get_string(value, "type"),
+            title: get_string(&data, "title"),
+            description: get_string(&data, "description"),
+            view_all_link: get_string(&view_all, "weblink"),
+            source_uri: get_string(&source, "uri"),
+            source_count_web: get_u64(&source, "countWeb"),
+            loaded: false,
+            entities: Vec::new(),
+            playlist: None,
+            tracks: Vec::new(),
+            neuromusic: Vec::new(),
+        }
+    }
+
+    fn fill_home_block(block: &mut HomeLandingBlock, payload: &Value) {
+        block.loaded = true;
+        match block.block_type.as_str() {
+            "EDITORIAL_COMPILATION"
+            | "RECOMMENDED_PLAYLISTS"
+            | "NEW_PLAYLISTS"
+            | "PERSONAL_PLAYLISTS" => {
+                for item in payload
+                    .get("items")
+                    .and_then(|items| items.as_array())
+                    .cloned()
+                    .unwrap_or_default()
+                {
+                    let item_type = get_string(&item, "type");
+                    let data = item.get("data").cloned().unwrap_or(Value::Null);
+                    if item_type.contains("album") {
+                        let album =
+                            parse_album(&data.get("album").cloned().unwrap_or(data.clone()));
+                        if !album.id.is_empty() {
+                            block.entities.push(HomeLandingEntity::Album(album));
+                        }
+                    } else {
+                        let playlist =
+                            parse_playlist(&data.get("playlist").cloned().unwrap_or(data.clone()));
+                        if playlist.kind != 0 || !playlist.title.is_empty() {
+                            block.entities.push(HomeLandingEntity::Playlist(playlist));
+                        }
+                    }
+                }
+            }
+            "OPEN_PLAYLIST" | "SMART_OPEN_PLAYLIST" => {
+                let playlist =
+                    parse_playlist(&payload.get("playlist").cloned().unwrap_or(Value::Null));
+                if playlist.kind != 0 || !playlist.title.is_empty() {
+                    block.playlist = Some(playlist);
+                }
+                block.tracks = payload
+                    .get("tracks")
+                    .and_then(|tracks| tracks.as_array())
+                    .cloned()
+                    .unwrap_or_default()
+                    .iter()
+                    .map(parse_track)
+                    .filter(|track| !track.id.is_empty())
+                    .collect();
+            }
+            "CHART_TRACKS" => {
+                let chart = payload.get("chart").cloned().unwrap_or(Value::Null);
+                let playlist = parse_playlist(&chart);
+                if playlist.kind != 0 || !playlist.title.is_empty() {
+                    block.playlist = Some(playlist);
+                }
+                block.tracks = chart
+                    .get("tracks")
+                    .and_then(|tracks| tracks.as_array())
+                    .cloned()
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|item| parse_track(&item.get("track").cloned().unwrap_or(item.clone())))
+                    .filter(|track| !track.id.is_empty())
+                    .collect();
+            }
+            "NEUROMUSIC" => {
+                block.neuromusic = payload
+                    .get("items")
+                    .and_then(|items| items.as_array())
+                    .cloned()
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|item| {
+                        let style = item.get("style").cloned().unwrap_or(Value::Null);
+                        HomeNeuroItem {
+                            station_id: get_string(item, "stationId"),
+                            title: get_string(item, "title"),
+                            background_color: get_string(&style, "backgroundColor"),
+                            title_color: get_string(&style, "titleColor"),
+                        }
+                    })
+                    .filter(|item| !item.station_id.is_empty())
+                    .collect();
+            }
+            "MIXES_MUSIC" | "MIXES" | "MIXES_GRID" => {
+                for item in payload
+                    .get("items")
+                    .and_then(|items| items.as_array())
+                    .cloned()
+                    .unwrap_or_default()
+                {
+                    let data = item.get("data").cloned().unwrap_or(item);
+                    let playlist = parse_playlist(&data.get("playlist").cloned().unwrap_or(data));
+                    if playlist.kind != 0 || !playlist.title.is_empty() {
+                        block.entities.push(HomeLandingEntity::Playlist(playlist));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn canonical_home_landing(&self) -> Result<HomeLanding> {
+        let skeleton = self.get("/landing/skeleton/main", &[])?;
+        let tabs_block = skeleton
+            .get("blocks")
+            .and_then(|blocks| blocks.as_array())
+            .and_then(|blocks| blocks.first())
+            .cloned()
+            .unwrap_or(Value::Null);
+        let tabs_data = tabs_block.get("data").cloned().unwrap_or(Value::Null);
+        let mut landing = HomeLanding {
+            selected_tab_index: get_u64(&tabs_data, "selectedTabIndex") as usize,
+            tabs: Vec::new(),
+        };
+        let metadata = self
+            .get("/landing/skeleton/main/tabs", &[])
+            .unwrap_or(Value::Null);
+        let metadata_tabs = metadata
+            .get("tabs")
+            .and_then(|tabs| tabs.as_array())
+            .cloned()
+            .unwrap_or_default();
+        for (tab_index, tab_value) in tabs_data
+            .get("tabs")
+            .and_then(|tabs| tabs.as_array())
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .enumerate()
+        {
+            let mut tab = HomeLandingTab {
+                title: get_string(&tab_value, "title"),
+                subtitle: String::new(),
+                covers: Vec::new(),
+                blocks: tab_value
+                    .get("blocks")
+                    .and_then(|blocks| blocks.as_array())
+                    .cloned()
+                    .unwrap_or_default()
+                    .iter()
+                    .map(Self::home_block_from_skeleton)
+                    .collect(),
+            };
+            if let Some(meta) = metadata_tabs.get(tab_index) {
+                tab.subtitle = get_string(meta, "subtitle");
+                tab.covers = meta
+                    .get("covers")
+                    .and_then(|covers| covers.as_array())
+                    .cloned()
+                    .unwrap_or_default()
+                    .iter()
+                    .map(val_string)
+                    .filter(|cover| !cover.is_empty())
+                    .collect();
+                if tab.title.is_empty() {
+                    tab.title = get_string(meta, "title");
+                }
+            }
+            landing.tabs.push(tab);
+        }
+        if landing.tabs.is_empty() {
+            return Err(anyhow!("Яндекс API: empty main landing skeleton"));
+        }
+        let mut requests = Vec::new();
+        for (tab_index, tab) in landing.tabs.iter().enumerate() {
+            for (block_index, block) in tab.blocks.iter().enumerate() {
+                if !block.source_uri.is_empty() {
+                    requests.push((
+                        tab_index,
+                        block_index,
+                        block.source_uri.clone(),
+                        block.block_type.clone(),
+                        block.source_count_web,
+                    ));
+                }
+            }
+        }
+        let responses = std::thread::scope(|scope| {
+            let workers: Vec<_> = requests
+                .iter()
+                .map(|(tab_index, block_index, uri, block_type, count_web)| {
+                    scope.spawn(move || {
+                        let result = if *count_web > 0 {
+                            let key = if block_type == "CHART_TRACKS" {
+                                "limit"
+                            } else {
+                                "count"
+                            };
+                            self.get(uri, &[(key, count_web.to_string())])
+                        } else {
+                            self.get(uri, &[])
+                        };
+                        (*tab_index, *block_index, result)
+                    })
+                })
+                .collect();
+            workers
+                .into_iter()
+                .map(|worker| worker.join().expect("home landing worker"))
+                .collect::<Vec<_>>()
+        });
+        for (tab_index, block_index, result) in responses {
+            if let Ok(payload) = result {
+                if let Some(block) = landing
+                    .tabs
+                    .get_mut(tab_index)
+                    .and_then(|tab| tab.blocks.get_mut(block_index))
+                {
+                    Self::fill_home_block(block, &payload);
+                }
+            }
+        }
+        if landing.selected_tab_index >= landing.tabs.len() {
+            landing.selected_tab_index = 0;
+        }
+        Ok(landing)
+    }
+
     pub fn home(&self) -> Result<HomeData> {
+        if let Ok(landing) = self.canonical_home_landing() {
+            return Ok(HomeData {
+                landing: Some(landing),
+                ..HomeData::default()
+            });
+        }
         let (landing_result, chart_result) = std::thread::scope(|scope| {
             let landing_handle = scope.spawn(|| {
                 self.get(
@@ -1682,6 +1970,10 @@ impl YandexClient {
                             title: raw_block
                                 .get("data")
                                 .map(|data| get_string(data, "title"))
+                                .unwrap_or_default(),
+                            description: raw_block
+                                .get("data")
+                                .map(|data| get_string(data, "description"))
                                 .unwrap_or_default(),
                             view_all_link: raw_block
                                 .get("data")
@@ -2997,6 +3289,73 @@ mod tests {
         );
         assert_eq!(last.album_duration_sec, 3600.0);
         assert_eq!(last.album_duration_left_sec, 1200.0);
+    }
+
+    #[test]
+    fn home_editorial_compilation_preserves_entity_order() {
+        let mut block = HomeLandingBlock {
+            block_type: "EDITORIAL_COMPILATION".into(),
+            ..HomeLandingBlock::default()
+        };
+        YandexClient::home_block_from_skeleton(&serde_json::json!({
+            "id": "x", "type": "EDITORIAL_COMPILATION", "data": {"source": {"uri": "/x"}}
+        }));
+        YandexClient::fill_home_block(
+            &mut block,
+            &serde_json::json!({
+                "items": [
+                    {"type": "liked_playlist_item", "data": {"playlist": {"uid": 1, "kind": 2, "title": "Плейлист"}}},
+                    {"type": "album_item", "data": {"album": {"id": 3, "title": "Альбом"}}}
+                ]
+            }),
+        );
+        assert!(matches!(
+            block.entities.first(),
+            Some(HomeLandingEntity::Playlist(_))
+        ));
+        assert!(matches!(
+            block.entities.get(1),
+            Some(HomeLandingEntity::Album(_))
+        ));
+    }
+
+    #[test]
+    fn home_open_playlist_and_chart_payloads_parse_tracks() {
+        let mut open = HomeLandingBlock {
+            block_type: "OPEN_PLAYLIST".into(),
+            ..HomeLandingBlock::default()
+        };
+        YandexClient::fill_home_block(
+            &mut open,
+            &serde_json::json!({
+                "playlist": {"uid": 10, "kind": 20, "title": "Громкие новинки", "cover": {"uri": "avatars.yandex.net/p/%%"}},
+                "tracks": [{"id": "1", "title": "Трек", "durationMs": 1000, "albums": [{"id": "2"}]}]
+            }),
+        );
+        assert_eq!(
+            open.playlist.as_ref().map(|playlist| playlist.kind),
+            Some(20)
+        );
+        assert_eq!(open.tracks.len(), 1);
+
+        let mut chart = HomeLandingBlock {
+            block_type: "CHART_TRACKS".into(),
+            ..HomeLandingBlock::default()
+        };
+        YandexClient::fill_home_block(
+            &mut chart,
+            &serde_json::json!({
+                "chart": {
+                    "uid": 10, "kind": 30, "title": "Чарт",
+                    "tracks": [{"track": {"id": "1", "title": "Чартовый", "durationMs": 1000}}]
+                }
+            }),
+        );
+        assert_eq!(
+            chart.playlist.as_ref().map(|playlist| playlist.kind),
+            Some(30)
+        );
+        assert_eq!(chart.tracks[0].title, "Чартовый");
     }
 
     #[test]

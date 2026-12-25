@@ -4088,6 +4088,7 @@ fn canonical_nonmusic_carousel_section(
     key: &str,
     title: impl Into<SharedString>,
     view_all_link: &str,
+    description: &str,
     cards: Vec<AnyElement>,
     show_controls: bool,
     cx: &mut Context<YandexFast>,
@@ -4107,12 +4108,28 @@ fn canonical_nonmusic_carousel_section(
                 .w_full()
                 .items_center()
                 .justify_between()
-                .child(linked_section_title(
-                    ElementId::Name(format!("{key}-title").into()),
-                    title,
-                    view_all_link,
-                    cx,
-                ))
+                .child(
+                    div()
+                        .v_flex()
+                        .min_w_0()
+                        .gap_1()
+                        .child(linked_section_title(
+                            ElementId::Name(format!("{key}-title").into()),
+                            title,
+                            view_all_link,
+                            cx,
+                        ))
+                        .when(!description.is_empty(), |this| {
+                            this.child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(15.))
+                                    .line_height(px(20.))
+                                    .text_color(color_muted())
+                                    .child(description.to_string()),
+                            )
+                        }),
+                )
                 .when(show_controls, |this| {
                     this.child(carousel_controls(scroll.clone(), &key, item_count))
                 }),
@@ -8623,9 +8640,12 @@ impl YandexFast {
         self.home_loading = true;
         self.home_failed = false;
         let token = self.token.clone();
+        let language = self.interface_language.code();
         cx.spawn(async move |this, cx| {
             let result = cx
-                .background_spawn(async move { YandexClient::new(token).home() })
+                .background_spawn(
+                    async move { YandexClient::new(token).with_language(language).home() },
+                )
                 .await;
             this.update(cx, |this, cx| {
                 this.home_loading = false;
@@ -8647,6 +8667,39 @@ impl YandexFast {
                                 .map(|a| crate::api::cover_url(&a.cover_uri, "400x400")),
                         );
                         urls.extend(cover_urls_for_tracks(&home.chart));
+                        if let Some(landing) = home.landing.as_ref() {
+                            for tab in &landing.tabs {
+                                urls.extend(
+                                    tab.covers
+                                        .iter()
+                                        .map(|uri| crate::api::cover_url(uri, "100x100")),
+                                );
+                                for block in &tab.blocks {
+                                    if let Some(playlist) = block.playlist.as_ref() {
+                                        urls.push(playlist.cover_url("100x100"));
+                                    }
+                                    urls.extend(cover_urls_for_tracks(&block.tracks));
+                                    for entity in &block.entities {
+                                        match entity {
+                                            HomeLandingEntity::Playlist(playlist) => {
+                                                urls.push(playlist.cover_url("100x100"));
+                                                urls.push(playlist.cover_url("400x400"));
+                                            }
+                                            HomeLandingEntity::Album(album) => {
+                                                urls.push(crate::api::cover_url(
+                                                    &album.cover_uri,
+                                                    "100x100",
+                                                ));
+                                                urls.push(crate::api::cover_url(
+                                                    &album.cover_uri,
+                                                    "400x400",
+                                                ));
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         urls.extend(
                             this.history
                                 .iter()
@@ -17899,6 +17952,256 @@ impl YandexFast {
             )
     }
 
+    fn home_landing_entity_card(
+        &mut self,
+        entity: &HomeLandingEntity,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        match entity {
+            HomeLandingEntity::Playlist(playlist) => self
+                .card(
+                    CardAction::Playlist(playlist.clone()),
+                    playlist.title.clone(),
+                    if playlist.description.is_empty() {
+                        playlist.owner.clone()
+                    } else {
+                        playlist.description.clone()
+                    },
+                    playlist.cover_url("400x400"),
+                    cx,
+                )
+                .into_any_element(),
+            HomeLandingEntity::Album(album) => self
+                .card(
+                    CardAction::Album(album.id.clone()),
+                    album.title.clone(),
+                    album_type_artist_subtitle(album, self.interface_language),
+                    crate::api::cover_url(&album.cover_uri, "400x400"),
+                    cx,
+                )
+                .into_any_element(),
+        }
+    }
+
+    fn home_landing_track_block(
+        &mut self,
+        block: &HomeLandingBlock,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if block.tracks.is_empty() {
+            return None;
+        }
+        let queue = Arc::new(block.tracks.clone());
+        let title: SharedString = block.title.clone().into();
+        let playlist_link = if block.view_all_link.is_empty() {
+            block
+                .playlist
+                .as_ref()
+                .filter(|playlist| playlist.uid != 0 && playlist.kind != 0)
+                .map(|playlist| format!("/users/{}/playlists/{}", playlist.uid, playlist.kind))
+                .unwrap_or_default()
+        } else {
+            block.view_all_link.clone()
+        };
+        let mut header =
+            div()
+                .h_flex()
+                .w_full()
+                .items_center()
+                .gap_3()
+                .child(linked_section_title(
+                    ElementId::Name(format!("home-block-title-{}", block.id).into()),
+                    title.clone(),
+                    &playlist_link,
+                    cx,
+                ));
+        if let Some(playlist) = &block.playlist {
+            header = div()
+                .h_flex()
+                .w_full()
+                .items_center()
+                .gap_3()
+                .child(cover(playlist.cover_url("100x100"), 58.0, false))
+                .child(
+                    div()
+                        .v_flex()
+                        .min_w_0()
+                        .flex_1()
+                        .child(linked_section_title(
+                            ElementId::Name(format!("home-block-cover-title-{}", block.id).into()),
+                            title.clone(),
+                            &playlist_link,
+                            cx,
+                        ))
+                        .child(muted(fmt_track_count(block.tracks.len()))),
+                );
+        }
+        if !block.description.is_empty() {
+            header = header.child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_sm()
+                    .text_color(color_muted())
+                    .child(block.description.clone()),
+            );
+        }
+        let column_count = if self.viewport_width < 900.0 { 1 } else { 2 };
+        let rows_per_column = 4;
+        let mut columns = div().h_flex().w_full().gap_4();
+        for column in 0..column_count {
+            let mut column_rows = div().v_flex().flex_1().min_w_0().gap_1();
+            for (row, track) in block
+                .tracks
+                .iter()
+                .skip(column * rows_per_column)
+                .take(rows_per_column)
+                .cloned()
+                .enumerate()
+            {
+                let index = column * rows_per_column + row;
+                column_rows = column_rows.child(self.track_row(
+                    track,
+                    index,
+                    TrackRowQueue::Snapshot(queue.clone()),
+                    false,
+                    None,
+                    false,
+                    false,
+                    false,
+                    "home-landing-track-block",
+                    cx,
+                ));
+            }
+            columns = columns.child(column_rows);
+        }
+        Some(
+            div()
+                .v_flex()
+                .w_full()
+                .gap_3()
+                .child(header)
+                .child(columns)
+                .into_any_element(),
+        )
+    }
+
+    fn render_home_landing_block(
+        &mut self,
+        block: &HomeLandingBlock,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if !block.loaded {
+            return None;
+        }
+        match block.block_type.as_str() {
+            "EDITORIAL_COMPILATION"
+            | "RECOMMENDED_PLAYLISTS"
+            | "NEW_PLAYLISTS"
+            | "PERSONAL_PLAYLISTS"
+            | "MIXES_MUSIC"
+            | "MIXES"
+            | "MIXES_GRID" => {
+                let cards: Vec<AnyElement> = block
+                    .entities
+                    .iter()
+                    .map(|entity| self.home_landing_entity_card(entity, cx))
+                    .collect();
+                if cards.is_empty() {
+                    return None;
+                }
+                Some(
+                    canonical_nonmusic_carousel_section(
+                        &format!("home-{}", block.id),
+                        block.title.clone(),
+                        &block.view_all_link,
+                        &block.description,
+                        cards,
+                        self.viewport_width >= 768.0,
+                        cx,
+                    )
+                    .into_any_element(),
+                )
+            }
+            "OPEN_PLAYLIST" | "SMART_OPEN_PLAYLIST" | "CHART_TRACKS" => {
+                self.home_landing_track_block(block, cx)
+            }
+            "NEUROMUSIC" => {
+                if block.neuromusic.is_empty() {
+                    return None;
+                }
+                let desktop = self.viewport_width >= 900.0;
+                let width = if desktop { 230.0 } else { 300.0 };
+                let mut row = div().h_flex().w_full().gap_4();
+                for (index, item) in block.neuromusic.iter().enumerate() {
+                    let background = hex_to_hsla(&item.background_color)
+                        .unwrap_or_else(|| color_fg().opacity(0.08));
+                    let foreground = hex_to_hsla(&item.title_color).unwrap_or_else(color_fg);
+                    row = row.child(
+                        div()
+                            .id(format!("home-neuromusic-{index}"))
+                            .h(px(64.))
+                            .when(desktop, |this| this.flex_1().min_w_0())
+                            .when(!desktop, |this| this.w(px(width)).flex_shrink_0())
+                            .rounded(px(16.))
+                            .border_1()
+                            .border_color(color_fg().opacity(0.08))
+                            .bg(background)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .child(
+                                div()
+                                    .h_flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .child(
+                                        Icon::new(IconName::Play)
+                                            .with_size(px(20.))
+                                            .text_color(foreground),
+                                    )
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .text_size(px(16.))
+                                            .line_height(px(20.))
+                                            .font_bold()
+                                            .text_color(foreground)
+                                            .child(item.title.clone()),
+                                    ),
+                            ),
+                    );
+                }
+                let mut header = div()
+                    .v_flex()
+                    .w_full()
+                    .gap_1()
+                    .child(section_title(block.title.clone()));
+                if !block.description.is_empty() {
+                    header = header.child(
+                        div()
+                            .text_size(px(15.))
+                            .line_height(px(20.))
+                            .text_color(color_muted())
+                            .child(block.description.clone()),
+                    );
+                }
+                Some(
+                    div()
+                        .v_flex()
+                        .w_full()
+                        .gap_3()
+                        .child(header)
+                        .child(row)
+                        .into_any_element(),
+                )
+            }
+            _ => None,
+        }
+    }
+
     fn render_home(&mut self, cx: &mut Context<Self>) -> Div {
         let dense_height = self.viewport_height < 620.0;
         let content_width = self.content_width_estimate();
@@ -17942,7 +18245,7 @@ impl YandexFast {
         }
         for_you_covers.retain(|url| !url.is_empty());
         for_you_covers.dedup();
-        let trend_covers: Vec<String> = self
+        let mut trend_covers: Vec<String> = self
             .home
             .as_ref()
             .map(|home| {
@@ -17966,6 +18269,30 @@ impl YandexFast {
             .and_then(|home| home.chart.first())
             .map(|track| track.artist_line())
             .unwrap_or_default();
+        let mut for_you_title = self.tr("Для вас", "For you").to_string();
+        let mut trend_title = self.tr("Тренды", "Trends").to_string();
+        let mut for_you_subtitle = for_you_subtitle;
+        let mut trend_subtitle = trend_subtitle;
+        if let Some(landing) = self.home.as_ref().and_then(|home| home.landing.as_ref()) {
+            if let Some(tab) = landing.tabs.first() {
+                for_you_title = tab.title.clone();
+                for_you_subtitle = tab.subtitle.clone();
+                for_you_covers = tab
+                    .covers
+                    .iter()
+                    .map(|uri| crate::api::cover_url(uri, "100x100"))
+                    .collect();
+            }
+            if let Some(tab) = landing.tabs.get(1) {
+                trend_title = tab.title.clone();
+                trend_subtitle = tab.subtitle.clone();
+                trend_covers = tab
+                    .covers
+                    .iter()
+                    .map(|uri| crate::api::cover_url(uri, "100x100"))
+                    .collect();
+            }
+        }
         let vivid = if light_theme() { SCRIM_BLACK } else { ON_VIVID };
         let mut content = div()
             .v_flex()
@@ -18082,7 +18409,7 @@ impl YandexFast {
         let home_tab = |id: &'static str,
                         active: bool,
                         cover_urls: Vec<String>,
-                        title: &'static str,
+                        title: String,
                         subtitle: String| {
             div()
                 .id(id)
@@ -18156,7 +18483,7 @@ impl YandexFast {
                         "home-for-you-tab",
                         for_you_active,
                         for_you_covers,
-                        self.tr("Для вас", "For you"),
+                        for_you_title,
                         for_you_subtitle,
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -18169,7 +18496,7 @@ impl YandexFast {
                         "home-trends-tab",
                         self.home_trends_tab,
                         trend_covers,
-                        self.tr("Тренды", "Trends"),
+                        trend_title,
                         trend_subtitle,
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -18179,17 +18506,25 @@ impl YandexFast {
                 ),
         );
 
-        let continue_entries: Vec<HistoryEntry> = self
-            .history
-            .iter()
-            .filter(|entry| {
-                !entry.completed
-                    && entry.position >= 8.0
-                    && entry.position + 10.0 < entry.track.duration_ms as f64 / 1000.0
-            })
-            .take(3)
-            .cloned()
-            .collect();
+        let canonical_home = self
+            .home
+            .as_ref()
+            .map(|home| home.landing.is_some())
+            .unwrap_or(true);
+        let continue_entries: Vec<HistoryEntry> = if canonical_home {
+            Vec::new()
+        } else {
+            self.history
+                .iter()
+                .filter(|entry| {
+                    !entry.completed
+                        && entry.position >= 8.0
+                        && entry.position + 10.0 < entry.track.duration_ms as f64 / 1000.0
+                })
+                .take(3)
+                .cloned()
+                .collect()
+        };
         if !continue_entries.is_empty() {
             content = content.child(
                 div()
@@ -18266,26 +18601,29 @@ impl YandexFast {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|duration| duration.as_secs())
             .unwrap_or_default();
-        let forgotten: Vec<Track> = self
-            .library
-            .as_ref()
-            .map(|library| {
-                library
-                    .liked_tracks
-                    .iter()
-                    .filter(|track| {
-                        self.history
-                            .iter()
-                            .find(|entry| entry.track.id == track.id)
-                            .is_none_or(|entry| {
-                                now_unix.saturating_sub(entry.played_at) > 7 * 24 * 3600
-                            })
-                    })
-                    .take(4)
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default();
+        let forgotten: Vec<Track> = if canonical_home {
+            Vec::new()
+        } else {
+            self.library
+                .as_ref()
+                .map(|library| {
+                    library
+                        .liked_tracks
+                        .iter()
+                        .filter(|track| {
+                            self.history
+                                .iter()
+                                .find(|entry| entry.track.id == track.id)
+                                .is_none_or(|entry| {
+                                    now_unix.saturating_sub(entry.played_at) > 7 * 24 * 3600
+                                })
+                        })
+                        .take(4)
+                        .cloned()
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
         if !forgotten.is_empty() {
             content = content.child(
                 div()
@@ -18355,6 +18693,17 @@ impl YandexFast {
                 .child(self.unstable_music_screen())
                 .child(div().pt_8().pb_8().child(self.render_footer(cx)));
         };
+        if let Some(landing) = home.landing.clone() {
+            let active_index = if self.home_trends_tab { 1 } else { 0 };
+            if let Some(tab) = landing.tabs.get(active_index) {
+                for block in tab.blocks.clone() {
+                    if let Some(element) = self.render_home_landing_block(&block, cx) {
+                        content = content.child(element);
+                    }
+                }
+            }
+            return content.child(div().pt_8().pb_8().child(self.render_footer(cx)));
+        }
         if self.home_trends_tab && !home.chart.is_empty() {
             content = content.child(
                 self.track_list(&home.chart.iter().take(10).cloned().collect::<Vec<_>>(), cx),
@@ -19170,6 +19519,7 @@ impl YandexFast {
                         &format!("{}-promotions", block.id),
                         title,
                         &block.view_all_link,
+                        &block.description,
                         cards,
                         self.viewport_width >= 768.0,
                         cx,
@@ -19255,6 +19605,7 @@ impl YandexFast {
                     &format!("{}-albums", block.id),
                     title,
                     &block.view_all_link,
+                    &block.description,
                     cards,
                     self.viewport_width >= 768.0,
                     cx,
