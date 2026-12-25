@@ -12,7 +12,10 @@ use sha2::Sha256;
 use std::{
     fs,
     path::PathBuf,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, Mutex,
+    },
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -3012,8 +3015,94 @@ impl YandexClient {
     }
 }
 
+pub trait DeviceAuthTransport: Send {
+    fn request_device_code(&mut self) -> Result<DeviceCode>;
+    fn poll_device_token(&mut self, device_code: &str) -> Result<Option<String>>;
+}
+
+pub struct LiveDeviceAuthTransport;
+
+impl DeviceAuthTransport for LiveDeviceAuthTransport {
+    fn request_device_code(&mut self) -> Result<DeviceCode> {
+        request_device_code()
+    }
+
+    fn poll_device_token(&mut self, device_code: &str) -> Result<Option<String>> {
+        poll_device_token(device_code)
+    }
+}
+
+struct ScriptedDeviceAuthTransport {
+    request_calls: usize,
+    poll_calls: usize,
+    pending_polls: usize,
+    fail_after_pending: bool,
+}
+
+impl ScriptedDeviceAuthTransport {
+    fn new(mode: &str) -> Self {
+        Self {
+            request_calls: 0,
+            poll_calls: 0,
+            pending_polls: match mode {
+                "fixture-success" => 2,
+                "fixture-error" => 1,
+                "fixture-expire" => usize::MAX,
+                _ => 0,
+            },
+            fail_after_pending: mode == "fixture-error",
+        }
+    }
+}
+
+impl DeviceAuthTransport for ScriptedDeviceAuthTransport {
+    fn request_device_code(&mut self) -> Result<DeviceCode> {
+        self.request_calls += 1;
+        Ok(DeviceCode {
+            device_code: "local-device-fixture".into(),
+            user_code: "LOCAL-TEST".into(),
+            verification_url: "fixture://device-sign-in".into(),
+            interval: 3,
+            expires_in: 12,
+        })
+    }
+
+    fn poll_device_token(&mut self, device_code: &str) -> Result<Option<String>> {
+        if device_code != "local-device-fixture" {
+            return Err(anyhow!("unexpected fixture device code"));
+        }
+        self.poll_calls += 1;
+        if self.poll_calls <= self.pending_polls {
+            return Ok(None);
+        }
+        if self.fail_after_pending {
+            return Err(anyhow!("scripted local device-auth failure"));
+        }
+        Ok(Some("local-device-fixture-token".into()))
+    }
+}
+
+pub fn device_auth_transport() -> Arc<Mutex<dyn DeviceAuthTransport>> {
+    match std::env::var("YANDEXFAST_DEVICE_AUTH_TRANSPORT")
+        .ok()
+        .as_deref()
+    {
+        Some(mode @ ("fixture-success" | "fixture-error" | "fixture-expire")) => {
+            Arc::new(Mutex::new(ScriptedDeviceAuthTransport::new(mode)))
+        }
+        _ => Arc::new(Mutex::new(LiveDeviceAuthTransport)),
+    }
+}
+
+fn device_auth_http() -> Result<reqwest::blocking::Client> {
+    reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .context("device auth client build failed")
+}
+
 pub fn request_device_code() -> Result<DeviceCode> {
-    let http = reqwest::blocking::Client::new();
+    let http = device_auth_http()?;
     let device_id = format!("yf{:08x}", rand::random::<u32>());
     let resp = http
         .post("https://oauth.yandex.ru/device/code")
@@ -3044,7 +3133,7 @@ pub fn request_device_code() -> Result<DeviceCode> {
 }
 
 pub fn poll_device_token(device_code: &str) -> Result<Option<String>> {
-    let http = reqwest::blocking::Client::new();
+    let http = device_auth_http()?;
     let resp = http
         .post("https://oauth.yandex.ru/token")
         .form(&[
@@ -3117,6 +3206,54 @@ pub fn save_token(token: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct FakeDeviceTransport {
+        request_calls: usize,
+        poll_calls: usize,
+        pending_polls: usize,
+    }
+
+    impl DeviceAuthTransport for FakeDeviceTransport {
+        fn request_device_code(&mut self) -> Result<DeviceCode> {
+            self.request_calls += 1;
+            Ok(DeviceCode {
+                device_code: "local-device".into(),
+                user_code: "LOCAL-1".into(),
+                verification_url: "fixture://device".into(),
+                interval: 3,
+                expires_in: 30,
+            })
+        }
+
+        fn poll_device_token(&mut self, device_code: &str) -> Result<Option<String>> {
+            assert_eq!(device_code, "local-device");
+            self.poll_calls += 1;
+            if self.poll_calls <= self.pending_polls {
+                Ok(None)
+            } else {
+                Ok(Some("local-fixture-token".into()))
+            }
+        }
+    }
+
+    #[test]
+    fn injected_fake_device_transport_is_deterministic_and_local() {
+        let mut fake = FakeDeviceTransport {
+            request_calls: 0,
+            poll_calls: 0,
+            pending_polls: 2,
+        };
+        let code = fake.request_device_code().unwrap();
+        assert_eq!(fake.request_calls, 1);
+        assert_eq!(code.verification_url, "fixture://device");
+        assert_eq!(fake.poll_device_token(&code.device_code).unwrap(), None);
+        assert_eq!(fake.poll_device_token(&code.device_code).unwrap(), None);
+        assert_eq!(
+            fake.poll_device_token(&code.device_code).unwrap(),
+            Some("local-fixture-token".into())
+        );
+        assert_eq!(fake.poll_calls, 3);
+    }
 
     #[test]
     fn cover_url_expands_yandex_placeholder() {

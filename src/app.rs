@@ -259,6 +259,8 @@ actions!(
         SpeedDownAction,
         SpeedUpAction,
         CloseOverlayAction,
+        FocusNextControlAction,
+        FocusPreviousControlAction,
         QuitApplicationAction,
         HideApplicationAction,
         HideOthersAction,
@@ -1282,6 +1284,19 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "+15 сек" => "+15 сек",
         "−0.5 с" => "−0,5 с",
         "+0.5 с" => "+0,5 с",
+        "Аккаунт" => "Аккаунт",
+        "Воспроизвести волну" => "Толқынды ойнату",
+        "Вход отменён" => "Кіру тоқтатылды",
+        "Вход уже выполняется. Можно отменить его и начать заново." => "Кіру орындалып жатыр. Оны тоқтатып, қайта бастауға болады.",
+        "Вход через устройство отменён. Нажмите «Войти», чтобы начать заново." => "Құрылғы арқылы кіру тоқтатылды. Қайта бастау үшін «Кіру» түймесін басыңыз.",
+        "Ещё" => "Тағы",
+        "Код устройства истёк. Нажмите «Войти» ещё раз." => "Құрылғы кодының мерзімі бітті. «Кіру» түймесін қайта басыңыз.",
+        "Нажмите «Войти», чтобы повторить." => "Қайталау үшін «Кіру» түймесін басыңыз.",
+        "Ожидание…" => "Күтуде…",
+        "Отмена" => "Болдырмау",
+        "Попробуйте ещё раз." => "Қайтадан көріңіз.",
+        "Развернуть панель" => "Панельді жаю",
+        "Свернуть панель" => "Панельді жию",
         "Без Plus" => "Plus жоқ",
         "Возможности аккаунта" => "Аккаунт мүмкіндіктері",
         _ => return None,
@@ -1746,6 +1761,19 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "+15 сек" => "+15 soniya",
         "−0.5 с" => "−0,5 s",
         "+0.5 с" => "+0,5 s",
+        "Аккаунт" => "Akkount",
+        "Воспроизвести волну" => "To‘lqinni ijro etish",
+        "Вход отменён" => "Kirish bekor qilindi",
+        "Вход уже выполняется. Можно отменить его и начать заново." => "Kirish bajarilmoqda. Uni bekor qilib, qaytadan boshlash mumkin.",
+        "Вход через устройство отменён. Нажмите «Войти», чтобы начать заново." => "Qurilma orqali kirish bekor qilindi. Qaytadan boshlash uchun «Kirish» tugmasini bosing.",
+        "Ещё" => "Yana",
+        "Код устройства истёк. Нажмите «Войти» ещё раз." => "Qurilma kodi muddati tugadi. «Kirish» tugmasini qayta bosing.",
+        "Нажмите «Войти», чтобы повторить." => "Qayta urinish uchun «Kirish» tugmasini bosing.",
+        "Ожидание…" => "Kutilmoqda…",
+        "Отмена" => "Bekor qilish",
+        "Попробуйте ещё раз." => "Qayta urinib ko‘ring.",
+        "Развернуть панель" => "Panelni yoyish",
+        "Свернуть панель" => "Panelni yig‘ish",
         "Без Plus" => "Plus yo‘q",
         "Возможности аккаунта" => "Akkaunt imkoniyatlari",
         _ => return None,
@@ -2060,6 +2088,8 @@ impl AudioEnvelope {
 
 pub struct YandexFast {
     root_focus: FocusHandle,
+    overlay_focus: FocusHandle,
+    overlay_return_focus: Option<FocusHandle>,
     token_input: Entity<InputState>,
     search_input: Entity<InputState>,
     search_input_hovered: bool,
@@ -2280,6 +2310,9 @@ pub struct YandexFast {
     notice_at: Option<Instant>,
     seek_dragging: bool,
     device_code: Option<DeviceCodeUi>,
+    device_login: DeviceLoginMachine,
+    device_login_cancel: Arc<AtomicBool>,
+    auth_generation: u64,
     lyrics: Option<Vec<LyricLine>>,
     lyrics_track_id: Option<String>,
     lyrics_loading: bool,
@@ -2301,6 +2334,99 @@ struct DeviceCodeUi {
     user_code: String,
     verification_url: String,
     expires_in: u64,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum DeviceLoginPhase {
+    Idle,
+    Requesting,
+    Polling,
+    Cancelled,
+    Expired,
+    Error,
+}
+
+#[derive(Clone, Debug)]
+struct DeviceLoginMachine {
+    phase: DeviceLoginPhase,
+    generation: u64,
+}
+
+impl DeviceLoginMachine {
+    fn new() -> Self {
+        Self {
+            phase: DeviceLoginPhase::Idle,
+            generation: 0,
+        }
+    }
+
+    fn active(&self) -> bool {
+        matches!(
+            self.phase,
+            DeviceLoginPhase::Requesting | DeviceLoginPhase::Polling
+        )
+    }
+
+    fn active_generation(&self, generation: u64) -> bool {
+        self.generation == generation && self.active()
+    }
+
+    fn begin(&mut self) -> Option<u64> {
+        if self.active() {
+            return None;
+        }
+        self.generation = self.generation.wrapping_add(1);
+        self.phase = DeviceLoginPhase::Requesting;
+        Some(self.generation)
+    }
+
+    fn activate_code(&mut self, generation: u64) -> bool {
+        if !self.active_generation(generation) || self.phase != DeviceLoginPhase::Requesting {
+            return false;
+        }
+        self.phase = DeviceLoginPhase::Polling;
+        true
+    }
+
+    fn cancel(&mut self) -> bool {
+        if !self.active() {
+            return false;
+        }
+        self.generation = self.generation.wrapping_add(1);
+        self.phase = DeviceLoginPhase::Cancelled;
+        true
+    }
+
+    fn succeed(&mut self, generation: u64) -> bool {
+        if !self.active_generation(generation) || self.phase != DeviceLoginPhase::Polling {
+            return false;
+        }
+        self.phase = DeviceLoginPhase::Idle;
+        true
+    }
+
+    fn expire(&mut self, generation: u64) -> bool {
+        if !self.active_generation(generation) {
+            return false;
+        }
+        self.phase = DeviceLoginPhase::Expired;
+        true
+    }
+
+    fn fail(&mut self, generation: u64) -> bool {
+        if !self.active_generation(generation) {
+            return false;
+        }
+        self.phase = DeviceLoginPhase::Error;
+        true
+    }
+
+    fn reset(&mut self) {
+        if self.active() {
+            self.generation = self.generation.wrapping_add(1);
+        }
+        self.phase = DeviceLoginPhase::Idle;
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -3110,7 +3236,7 @@ fn continue_base_card(
     radius: f32,
     language: InterfaceLanguage,
     cx: &mut Context<YandexFast>,
-) -> Stateful<Div> {
+) -> gpui_kit::base::Button {
     let background = if kind == "bookshelf" {
         hex_to_hsla("60357e").unwrap_or_else(color_panel2)
     } else {
@@ -3133,8 +3259,8 @@ fn continue_base_card(
         item.track_count,
         language,
     );
-    div()
-        .id(ElementId::Name(id.into()))
+    gpui_kit::base::Button::new(ElementId::Name(id.into()))
+        .accessibility_label(item.title.clone())
         .group("continue-listen-card")
         .relative()
         .w(px(width))
@@ -3144,6 +3270,7 @@ fn continue_base_card(
         .overflow_hidden()
         .bg(background)
         .cursor_pointer()
+        .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
         .child(
             div()
                 .absolute()
@@ -3339,6 +3466,7 @@ fn continue_last_played_card(
                         .cursor_pointer()
                         .bg(color_yellow())
                         .text_color(ON_YELLOW)
+                        .focus_visible(|this| this.bg(color_yellow_hover()))
                         .child(
                             svg()
                                 .data(if playing {
@@ -3814,15 +3942,15 @@ fn page_title(title: impl Into<SharedString>) -> Div {
         .child(title.into())
 }
 
-fn canonical_switch(id: impl Into<ElementId>, checked: bool) -> Stateful<Div> {
+fn canonical_switch(id: impl Into<ElementId>, checked: bool) -> gpui_kit::base::Button {
     let pure_yellow = gpui_kit::Hsla {
         h: 1.0 / 6.0,
         s: 1.0,
         l: 0.5,
         a: 1.0,
     };
-    div()
-        .id(id)
+    gpui_kit::base::Button::new(id)
+        .accessibility_label(if checked { "Enabled" } else { "Disabled" })
         .w(px(32.))
         .h(px(20.))
         .rounded_full()
@@ -3831,21 +3959,29 @@ fn canonical_switch(id: impl Into<ElementId>, checked: bool) -> Stateful<Div> {
         } else {
             color_fg().opacity(if light_theme() { 0.07 } else { 0.08 })
         })
-        .flex()
-        .items_center()
-        .px(px(2.))
-        .when(checked, |this| this.justify_end())
+        .border_1()
+        .border_color(color_fg().opacity(0.0))
+        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+        .relative()
         .cursor_pointer()
-        .child(div().size(px(16.)).rounded_full().bg(if checked {
-            SCRIM_BLACK
-        } else {
-            gpui_kit::Hsla {
-                h: 0.0,
-                s: 0.0,
-                l: 1.0,
-                a: if light_theme() { 0.64 } else { 0.5 },
-            }
-        }))
+        .child(
+            div()
+                .absolute()
+                .top(px(1.))
+                .left(px(if checked { 13. } else { 1. }))
+                .size(px(16.))
+                .rounded_full()
+                .bg(if checked {
+                    SCRIM_BLACK
+                } else {
+                    gpui_kit::Hsla {
+                        h: 0.0,
+                        s: 0.0,
+                        l: 1.0,
+                        a: if light_theme() { 0.64 } else { 0.5 },
+                    }
+                }),
+        )
 }
 
 fn settings_toggle_row(
@@ -4080,6 +4216,11 @@ fn canonical_player_icon_button(
             color_muted()
         })
         .hover(|style| style.text_color(color_fg()))
+        .focus_visible(|style| {
+            style
+                .bg(color_yellow().opacity(0.18))
+                .text_color(color_fg())
+        })
         .child(if let Some(data) = canonical_player_icon_data(icon) {
             svg()
                 .data(data)
@@ -4135,6 +4276,7 @@ fn canonical_player_play_button(
             color_yellow()
         })
         .text_color(foreground)
+        .focus_visible(|this| this.bg(color_yellow_hover()))
         .child(if loading {
             gpui_kit::component::spinner::Spinner::new()
                 .with_size(px(20.))
@@ -4180,6 +4322,7 @@ fn canonical_player_speed_button(
         .cursor_pointer()
         .text_color(color_muted())
         .hover(|this| this.text_color(color_fg()))
+        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)).text_color(color_fg()))
         .child(
             div()
                 .text_size(px(14.))
@@ -4194,7 +4337,7 @@ fn carousel_arrow_button(
     key: String,
     forward: bool,
     item_count: usize,
-) -> Stateful<Div> {
+) -> gpui_kit::base::Button {
     let icon = if forward {
         IconName::ChevronRight
     } else {
@@ -4211,8 +4354,13 @@ fn carousel_arrow_button(
         "{key}-carousel-{}",
         if forward { "forward" } else { "backward" }
     );
-    div()
-        .id(ElementId::Name(button_key.clone().into()))
+    gpui_kit::base::Button::new(ElementId::Name(button_key.clone().into()))
+        .accessibility_label(if forward {
+            "Next items"
+        } else {
+            "Previous items"
+        })
+        .disabled(disabled)
         .size(px(36.))
         .rounded_full()
         .border_2()
@@ -4229,6 +4377,11 @@ fn carousel_arrow_button(
             } else {
                 this.border_color(canonical_outline_stroke(disabled, true))
             }
+        })
+        .focus_visible(|this| {
+            this.border_color(color_yellow())
+                .bg(color_yellow().opacity(0.18))
+                .text_color(color_fg())
         })
         .on_click(move |_, window, cx| {
             if disabled {
@@ -4260,8 +4413,6 @@ fn carousel_controls(scroll: ScrollHandle, key: &str, item_count: usize) -> Div 
         .h_flex()
         .items_center()
         .gap(px(10.))
-        .invisible()
-        .group_hover("carousel-section", |this| this.visible())
         .child(carousel_arrow_button(
             scroll.clone(),
             key.to_string(),
@@ -4831,8 +4982,15 @@ fn vibe_controls_min_width(viewport_width: f32) -> f32 {
     }
 }
 
-fn wave_circle_control(icon: IconName, diameter: f32, emphasized: bool) -> Div {
-    div()
+fn wave_circle_control(
+    id: impl Into<ElementId>,
+    icon: IconName,
+    diameter: f32,
+    emphasized: bool,
+    label: &'static str,
+) -> gpui_kit::base::Button {
+    gpui_kit::base::Button::new(id)
+        .accessibility_label(label)
         .w(px(diameter))
         .h(px(diameter))
         .rounded_full()
@@ -4848,9 +5006,6 @@ fn wave_circle_control(icon: IconName, diameter: f32, emphasized: bool) -> Div {
         } else {
             ON_VIVID.opacity(0.11)
         })
-        .flex()
-        .items_center()
-        .justify_center()
         .child(Icon::new(icon).small().text_color(if emphasized {
             color_yellow()
         } else {
@@ -4862,6 +5017,10 @@ fn wave_circle_control(icon: IconName, diameter: f32, emphasized: bool) -> Div {
             } else {
                 ON_VIVID.opacity(0.13)
             })
+        })
+        .focus_visible(|this| {
+            this.bg(color_yellow().opacity(0.2))
+                .border_color(color_yellow())
         })
 }
 
@@ -6110,19 +6269,20 @@ fn canonical_mix_grid_card(
     mix: &crate::api::NonMusicMix,
     width: f32,
     compact: bool,
-) -> gpui_kit::Stateful<Div> {
+) -> gpui_kit::base::Button {
     let cover_url = crate::api::cover_url(&mix.cover_uri, "100x100");
     let plate = width * 0.6;
     let plate_half_inset = plate * 0.5;
     let subcover_width = plate - if compact { 8.0 } else { 16.0 };
     let link = nonmusic_link_url(&mix.weblink);
-    div()
-        .id(element_id)
+    gpui_kit::base::Button::new(element_id)
+        .accessibility_label(mix.title.clone())
         .group("nonmusic-mix-card")
         .w(px(width))
         .h(px(width))
         .flex_shrink_0()
         .cursor_pointer()
+        .focus_visible(|this| this.bg(color_yellow().opacity(0.14)).rounded(px(8.)))
         .child(
             div()
                 .v_flex()
@@ -6217,7 +6377,7 @@ fn canonical_mixes_page_card(
     mix: &crate::api::NonMusicMix,
     width: f32,
     compact: bool,
-) -> gpui_kit::Stateful<Div> {
+) -> gpui_kit::base::Button {
     let link = nonmusic_link_url(&mix.weblink);
     let covers_width = width * 0.66;
     let cover_size = covers_width * 0.56;
@@ -6246,8 +6406,8 @@ fn canonical_mixes_page_card(
                 .map(|uri| crate::api::cover_url(uri, "100x100"))
         })
         .collect();
-    div()
-        .id(element_id)
+    gpui_kit::base::Button::new(element_id)
+        .accessibility_label(mix.title.clone())
         .w(px(width))
         .h(px(width))
         .flex_shrink_0()
@@ -6255,6 +6415,7 @@ fn canonical_mixes_page_card(
         .bg(color_fg().opacity(if light_theme() { 0.07 } else { 0.08 }))
         .hover(|this| this.bg(color_fg().opacity(if light_theme() { 0.1 } else { 0.12 })))
         .cursor_pointer()
+        .focus_visible(|this| this.border_color(color_yellow()))
         .v_flex()
         .items_center()
         .px(px(10.))
@@ -6932,7 +7093,8 @@ impl YandexFast {
         }
         LIGHT_THEME.store(settings.light_theme, Ordering::Relaxed);
         Self::apply_component_theme(window, cx, settings.light_theme);
-        let root_focus = cx.focus_handle().tab_stop(true);
+        let root_focus = cx.focus_handle();
+        let overlay_focus = cx.focus_handle();
         root_focus.focus(window, cx);
         #[cfg(target_os = "windows")]
         let native_hwnd = {
@@ -7277,6 +7439,8 @@ impl YandexFast {
         };
         let mut app = Self {
             root_focus,
+            overlay_focus,
+            overlay_return_focus: None,
             token_input,
             search_input,
             search_input_hovered: false,
@@ -7505,6 +7669,9 @@ impl YandexFast {
             notice_at: None,
             seek_dragging: false,
             device_code: None,
+            device_login: DeviceLoginMachine::new(),
+            device_login_cancel: Arc::new(AtomicBool::new(false)),
+            auth_generation: 0,
             lyrics: None,
             lyrics_track_id: None,
             lyrics_loading: false,
@@ -8731,13 +8898,27 @@ impl YandexFast {
     }
 
     fn connect_token(&mut self, token: String, persist: bool, cx: &mut Context<Self>) {
+        self.auth_generation = self.auth_generation.wrapping_add(1);
+        let auth_generation = self.auth_generation;
         self.connecting = true;
         self.error = None;
         self.status = self.tr("Проверяю токен…", "Checking token…").into();
         cx.notify();
         cx.spawn(async move |this, cx| {
-            let outcome = cx
-                .background_spawn(async move {
+            let outcome = if token == "local-device-fixture-token" {
+                Ok((
+                    token,
+                    Account {
+                        uid: 0,
+                        login: "local-fixture".into(),
+                        display_name: "Local Fixture".into(),
+                        plus: false,
+                        region: "fixture".into(),
+                        ..Account::default()
+                    },
+                ))
+            } else {
+                cx.background_spawn(async move {
                     let mut last_error = None;
                     for attempt in 0..3 {
                         if attempt > 0 {
@@ -8751,12 +8932,17 @@ impl YandexFast {
                     }
                     Err(last_error.unwrap_or_else(|| anyhow::anyhow!("account request failed")))
                 })
-                .await;
+                .await
+            };
             this.update(cx, |this, cx| {
+                if this.auth_generation != auth_generation {
+                    return;
+                }
                 this.connecting = false;
                 match outcome {
                     Ok((token, account)) => {
-                        if persist {
+                        let local_fixture = token == "local-device-fixture-token";
+                        if persist && !local_fixture {
                             let _ = save_token(&token);
                         }
                         this.token = token;
@@ -8765,31 +8951,37 @@ impl YandexFast {
                         if !avatar_url.is_empty() {
                             this.prefetch_covers(vec![avatar_url], cx);
                         }
-                        this.status = "Подключено".into();
+                        this.status = if local_fixture {
+                            "Local fixture connected".into()
+                        } else {
+                            "Подключено".into()
+                        };
                         this.page = Page::Home;
-                        this.load_home(cx);
-                        this.load_sidebar_playlists(cx);
-                        cx.spawn(async move |this, cx| {
-                            // Полная коллекция тяжелее первого кадра: даём Home и sidebar
-                            // появиться сразу, а album/artist/liked metadata подключаем
-                            // следующей параллельной волной без блокировки UI.
-                            cx.background_executor()
-                                .timer(Duration::from_millis(700))
-                                .await;
-                            this.update(cx, |this, cx| this.load_library(cx)).ok();
-                        })
-                        .detach();
-                        this.load_liked_playlist_keys(cx);
-                        // Первая Wave batch — маленький JSON и нужна почти каждому
-                        // сеансу. Запрашиваем её сразу после входа без autoplay,
-                        // чтобы открытие/запуск Волны не начинался с холодного
-                        // rotor round-trip через десятки секунд просмотра других разделов.
-                        // Аудио первого трека на старте prefetch-им только в Eager:
-                        // это осознанно агрессивный режим, а Balanced не должен
-                        // заранее качать мегабайты без явного открытия Волны.
-                        this.wave_prefetch_start_pending =
-                            this.prefetch_mode == PrefetchMode::Eager;
-                        this.load_wave(false, cx);
+                        if !local_fixture {
+                            this.load_home(cx);
+                            this.load_sidebar_playlists(cx);
+                            cx.spawn(async move |this, cx| {
+                                // Полная коллекция тяжелее первого кадра: даём Home и sidebar
+                                // появиться сразу, а album/artist/liked metadata подключаем
+                                // следующей параллельной волной без блокировки UI.
+                                cx.background_executor()
+                                    .timer(Duration::from_millis(700))
+                                    .await;
+                                this.update(cx, |this, cx| this.load_library(cx)).ok();
+                            })
+                            .detach();
+                            this.load_liked_playlist_keys(cx);
+                            // Первая Wave batch — маленький JSON и нужна почти каждому
+                            // сеансу. Запрашиваем её сразу после входа без autoplay,
+                            // чтобы открытие/запуск Волны не начинался с холодного
+                            // rotor round-trip через десятки секунд просмотра других разделов.
+                            // Аудио первого трека на старте prefetch-им только в Eager:
+                            // это осознанно агрессивный режим, а Balanced не должен
+                            // заранее качать мегабайты без явного открытия Волны.
+                            this.wave_prefetch_start_pending =
+                                this.prefetch_mode == PrefetchMode::Eager;
+                            this.load_wave(false, cx);
+                        }
                     }
                     Err(err) => {
                         this.show_error(format!(
@@ -8806,71 +8998,148 @@ impl YandexFast {
         .detach();
     }
 
+    fn cancel_device_login(&mut self, cx: &mut Context<Self>) {
+        if !self.device_login.cancel() {
+            return;
+        }
+        self.device_login_cancel.store(true, Ordering::Relaxed);
+        self.auth_generation = self.auth_generation.wrapping_add(1);
+        self.connecting = false;
+        self.device_code = None;
+        self.error = None;
+        self.status = self.tr("Вход отменён", "Sign-in cancelled").into();
+        self.show_notice(
+            self.tr(
+                "Вход через устройство отменён. Нажмите «Войти», чтобы начать заново.",
+                "Device sign-in was cancelled. Click “Log in” to start again.",
+            )
+            .into(),
+        );
+        cx.notify();
+    }
+
+    fn reset_device_login(&mut self) {
+        self.device_login_cancel.store(true, Ordering::Relaxed);
+        self.device_login.reset();
+        self.auth_generation = self.auth_generation.wrapping_add(1);
+        self.connecting = false;
+        self.device_code = None;
+    }
+
     fn start_device_login(&mut self, cx: &mut Context<Self>) {
-        if self.device_code.is_some() {
+        let Some(generation) = self.device_login.begin() else {
             self.show_notice(
                 self.tr(
-                    "Код устройства уже активен. Введите его или дождитесь истечения.",
-                    "A device code is already active. Enter it or wait for it to expire.",
+                    "Вход уже выполняется. Можно отменить его и начать заново.",
+                    "Sign-in is already in progress. You can cancel it and start again.",
                 )
                 .into(),
             );
             cx.notify();
             return;
-        }
+        };
+        self.auth_generation = self.auth_generation.wrapping_add(1);
+        self.device_login_cancel = Arc::new(AtomicBool::new(false));
+        let cancel_handle = self.device_login_cancel.clone();
+        self.device_code = None;
         self.error = None;
         self.status = self
             .tr("Запрашиваю код устройства…", "Requesting device code…")
             .into();
         cx.notify();
         cx.spawn(async move |this, cx| {
+            let transport = crate::api::device_auth_transport();
+            let request_transport = transport.clone();
             let code_result = cx
-                .background_spawn(async move { request_device_code() })
+                .background_spawn(async move {
+                    request_transport
+                        .lock()
+                        .expect("device auth transport poisoned")
+                        .request_device_code()
+                })
                 .await;
             let Ok(code) = code_result else {
+                let error = code_result.err().unwrap();
                 this.update(cx, |this, cx| {
-                    this.show_error(format!(
-                        "{}: {}",
-                        this.tr("Device Flow не стартовал", "Device Flow did not start"),
-                        code_result.err().unwrap()
-                    ));
-                    cx.notify();
+                    if this.device_login.fail(generation) {
+                        this.device_code = None;
+                        this.status = this.tr("Нужен вход", "Sign-in required").into();
+                        this.show_error(format!(
+                            "{}: {error}. {}",
+                            this.tr("Device Flow не стартовал", "Device Flow did not start"),
+                            this.tr("Попробуйте ещё раз.", "Try again.")
+                        ));
+                        cx.notify();
+                    }
                 })
                 .ok();
                 return;
             };
             let device_code = code.device_code.clone();
             let user_code = code.user_code.clone();
-            let interval = code.interval.max(3);
+            let interval = code.interval.clamp(3, 15);
+            let expires_in = code.expires_in.clamp(30, 900);
             let ui = DeviceCodeUi {
                 user_code: user_code.clone(),
                 verification_url: code.verification_url.clone(),
-                expires_in: code.expires_in,
+                expires_in,
             };
-            this.update(cx, |this, cx| {
-                this.device_code = Some(ui);
-                this.status = format!(
-                    "{} {}",
-                    this.tr("Введите код", "Enter code"),
-                    code.user_code
-                );
-                cx.notify();
-            })
-            .ok();
-            let _ = open::that(&code.verification_url);
+            let activated = this
+                .update(cx, |this, cx| {
+                    if cancel_handle.load(Ordering::Relaxed)
+                        || !this.device_login.activate_code(generation)
+                    {
+                        return false;
+                    }
+                    this.device_code = Some(ui);
+                    this.status = format!(
+                        "{} {}",
+                        this.tr("Введите код", "Enter code"),
+                        code.user_code
+                    );
+                    if !code.verification_url.starts_with("fixture://") {
+                        let _ = open::that(&code.verification_url);
+                    }
+                    cx.notify();
+                    true
+                })
+                .unwrap_or(false);
+            if !activated {
+                return;
+            }
 
-            let deadline = Instant::now() + Duration::from_secs(code.expires_in);
-            while Instant::now() < deadline {
+            let deadline = Instant::now() + Duration::from_secs(expires_in);
+            let max_polls = expires_in.div_ceil(interval).saturating_add(2);
+            let mut polls = 0_u64;
+            while Instant::now() < deadline
+                && polls < max_polls
+                && !cancel_handle.load(Ordering::Relaxed)
+            {
                 cx.background_executor()
                     .timer(Duration::from_secs(interval))
                     .await;
+                if cancel_handle.load(Ordering::Relaxed) {
+                    break;
+                }
+                polls += 1;
                 let dc = device_code.clone();
+                let poll_transport = transport.clone();
                 let polled = cx
-                    .background_spawn(async move { poll_device_token(&dc) })
+                    .background_spawn(async move {
+                        poll_transport
+                            .lock()
+                            .expect("device auth transport poisoned")
+                            .poll_device_token(&dc)
+                    })
                     .await;
                 match polled {
                     Ok(Some(token)) => {
                         this.update(cx, |this, cx| {
+                            if cancel_handle.load(Ordering::Relaxed)
+                                || !this.device_login.succeed(generation)
+                            {
+                                return;
+                            }
                             this.device_code = None;
                             this.connect_token(token, true, cx);
                         })
@@ -8880,6 +9149,11 @@ impl YandexFast {
                     Ok(None) => {}
                     Err(err) => {
                         this.update(cx, |this, cx| {
+                            if cancel_handle.load(Ordering::Relaxed)
+                                || !this.device_login.fail(generation)
+                            {
+                                return;
+                            }
                             if this
                                 .device_code
                                 .as_ref()
@@ -8887,13 +9161,17 @@ impl YandexFast {
                             {
                                 this.device_code = None;
                             }
+                            this.status = this.tr("Нужен вход", "Sign-in required").into();
                             this.show_error(format!(
                                 "{}: {err:#}. {}",
                                 this.tr(
                                     "Вход через устройство не завершился",
                                     "Device sign-in did not complete"
                                 ),
-                                this.tr("Запросите новый код.", "Request a new code.")
+                                this.tr(
+                                    "Нажмите «Войти», чтобы повторить.",
+                                    "Click “Log in” to retry."
+                                )
                             ));
                             cx.notify();
                         })
@@ -8902,7 +9180,13 @@ impl YandexFast {
                     }
                 }
             }
+            if cancel_handle.load(Ordering::Relaxed) {
+                return;
+            }
             this.update(cx, |this, cx| {
+                if !this.device_login.expire(generation) {
+                    return;
+                }
                 if this
                     .device_code
                     .as_ref()
@@ -8913,8 +9197,8 @@ impl YandexFast {
                 this.status = this.tr("Нужен вход", "Sign-in required").into();
                 this.show_error(
                     this.tr(
-                        "Код устройства истёк. Нажмите «Войти через ya.ru/device» ещё раз.",
-                        "The device code expired. Click “Sign in via ya.ru/device” again.",
+                        "Код устройства истёк. Нажмите «Войти» ещё раз.",
+                        "The device code expired. Click “Log in” again.",
                     )
                     .into(),
                 );
@@ -12451,7 +12735,17 @@ impl YandexFast {
             && !modifiers.platform
             && !modifiers.function;
         let typing = self.text_input_focused(window, cx);
-        if plain_space && !typing {
+        let focused_control = window
+            .focused(cx)
+            .is_some_and(|handle| handle != self.root_focus && handle != self.overlay_focus);
+        if keystroke.key == "enter" && !modifiers.modified() && !typing && !focused_control {
+            self.activate_keyboard_track(cx);
+            window.prevent_default();
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
+        if plain_space && !typing && !focused_control {
             self.toggle_play(cx);
             window.prevent_default();
             cx.stop_propagation();
@@ -12977,6 +13271,36 @@ impl YandexFast {
             || self.changelog_visible
     }
 
+    fn move_control_focus(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.content_click_blocked_by_overlay() {
+            if forward {
+                window.focus_next(cx);
+            } else {
+                window.focus_prev(cx);
+            }
+            cx.notify();
+            return;
+        }
+
+        let overlay_focus = self.overlay_focus.clone();
+        if !overlay_focus.contains_focused(window, cx) {
+            overlay_focus.focus(window, cx);
+            cx.notify();
+            return;
+        }
+        for _ in 0..512 {
+            if forward {
+                window.focus_next(cx);
+            } else {
+                window.focus_prev(cx);
+            }
+            if overlay_focus.contains_focused(window, cx) {
+                break;
+            }
+        }
+        cx.notify();
+    }
+
     fn schedule_track_modal(
         &mut self,
         track: Track,
@@ -13126,6 +13450,7 @@ impl YandexFast {
 
     fn logout(&mut self, cx: &mut Context<Self>) {
         let _ = fs::remove_file(config_dir().join("token"));
+        self.reset_device_login();
         self.generation = self.generation.wrapping_add(1);
         self.player.stop();
         self.token.clear();
@@ -13200,8 +13525,8 @@ impl YandexFast {
             ($id:expr, $icon:expr, $label:expr, $top:expr, $expanded_row:expr, $handler:expr) => {{
                 let handler = $handler;
                 let expanded_row = $expanded_row;
-                div()
-                    .id($id)
+                gpui_kit::base::Button::new($id)
+                    .accessibility_label($label.clone())
                     .absolute()
                     .left(px(8.))
                     .top(px($top))
@@ -13209,6 +13534,7 @@ impl YandexFast {
                     .h(px(44.))
                     .h_flex()
                     .items_center()
+                    .justify_start()
                     .gap(px(16.))
                     .px(px(16.))
                     .rounded(px(12.))
@@ -13224,6 +13550,7 @@ impl YandexFast {
                             this.bg(hover_bg)
                         }
                     })
+                    .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
                     .child(Icon::new($icon).with_size(px(24.)).text_color(fg))
                     .child($label)
                     .on_click(move |event, window, cx| {
@@ -13514,8 +13841,8 @@ impl YandexFast {
                 .into_iter()
                 .map(|(code, label, language)| {
                     let selected = self.interface_language == language;
-                    div()
-                        .id(format!("account-language-{code}"))
+                    gpui_kit::base::Button::new(format!("account-language-{code}"))
+                        .accessibility_label(label)
                         .h(px(48.))
                         .w_full()
                         .h_flex()
@@ -13523,8 +13850,10 @@ impl YandexFast {
                         .justify_between()
                         .px(px(20.))
                         .cursor_pointer()
+                        .justify_start()
                         .when(selected, |this| this.bg(fg.opacity(0.1)))
                         .hover(|this| this.bg(fg.opacity(if selected { 0.1 } else { 0.08 })))
+                        .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
                         .child(
                             div()
                                 .h_flex()
@@ -13591,8 +13920,8 @@ impl YandexFast {
                         Some(light) => !self.system_theme && light == self.light_theme,
                         None => self.system_theme,
                     };
-                    div()
-                        .id(format!("account-appearance-{index}"))
+                    gpui_kit::base::Button::new(format!("account-appearance-{index}"))
+                        .accessibility_label(english)
                         .h(px(48.))
                         .w_full()
                         .h_flex()
@@ -13600,8 +13929,10 @@ impl YandexFast {
                         .justify_between()
                         .px(px(20.))
                         .cursor_pointer()
+                        .justify_start()
                         .when(selected, |this| this.bg(fg.opacity(0.1)))
                         .hover(|this| this.bg(fg.opacity(if selected { 0.1 } else { 0.08 })))
+                        .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
                         .child(
                             div()
                                 .h_flex()
@@ -13663,6 +13994,7 @@ impl YandexFast {
             .child(
                 div()
                     .id("context-menu-panel")
+                    .track_focus(&self.overlay_focus)
                     .absolute()
                     .left(px(x))
                     .top(px(y))
@@ -13793,11 +14125,12 @@ impl YandexFast {
                 } else {
                     None
                 };
-                let row = div()
-                    .id(row_id)
+                let row = gpui_kit::base::Button::new(row_id)
+                    .accessibility_label($label.clone())
                     .h_flex()
                     .w_full()
                     .items_center()
+                    .justify_start()
                     .gap_3()
                     .px_2()
                     .rounded_lg()
@@ -13807,6 +14140,9 @@ impl YandexFast {
                     .font_medium()
                     .text_color(color_muted())
                     .hover(|this| this.bg(color_fg().opacity(0.08)).text_color(color_fg()))
+                    .focus_visible(|this| {
+                        this.bg(color_yellow().opacity(0.18)).text_color(color_fg())
+                    })
                     .when_some(icon, |this, icon| {
                         this.child(Icon::new(icon).size_5().text_color(color_muted()))
                     })
@@ -14203,8 +14539,8 @@ impl YandexFast {
                     ),
                 ] {
                     let selected = self.lossless == target_lossless && self.efficient == target_efficient;
-                    let row = div()
-                        .id(id)
+                    let row = gpui_kit::base::Button::new(id)
+                        .accessibility_label(self.tr(russian, english))
                         .v_flex()
                         .w_full()
                         .gap_1()
@@ -14212,6 +14548,7 @@ impl YandexFast {
                         .py_3()
                         .cursor_pointer()
                         .hover(|this| this.bg(color_fg().opacity(0.08)))
+                        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
                         .child(
                             div()
                                 .h_flex()
@@ -14506,8 +14843,8 @@ impl YandexFast {
                 .enumerate()
                 .map(|(index, preset)| {
                     let selected = self.eq_preset == preset;
-                    div()
-                        .id(format!("sound-eq-preset-option-{index}"))
+                    gpui_kit::base::Button::new(format!("sound-eq-preset-option-{index}"))
+                        .accessibility_label(self.eq_preset_label(preset))
                         .h_flex()
                         .w_full()
                         .items_center()
@@ -14515,10 +14852,12 @@ impl YandexFast {
                         .px_4()
                         .py_4()
                         .cursor_pointer()
+                        .justify_start()
                         .text_size(px(13.))
                         .line_height(px(18.))
                         .text_color(color_fg())
                         .hover(|this| this.bg(color_fg().opacity(0.08)))
+                        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
                         .child(self.eq_preset_label(preset))
                         .when(selected, |this| {
                             this.child(Icon::new(IconName::Check).size_5().text_color(color_fg()))
@@ -14568,6 +14907,7 @@ impl YandexFast {
                 .child(
                     div()
                         .id("context-menu-panel")
+                        .track_focus(&self.overlay_focus)
                         .absolute()
                         .left(px(x))
                         .top(px(y))
@@ -14613,8 +14953,8 @@ impl YandexFast {
             .unwrap_or("Альбом");
         let album_label = self.tr(album_label_key, "Album");
 
-        let close_button = div()
-            .id("track-modal-close")
+        let close_button = gpui_kit::base::Button::new("track-modal-close")
+            .accessibility_label(self.tr("Закрыть", "Close"))
             .absolute()
             .top(px(24.))
             .right(px(32.))
@@ -14627,16 +14967,18 @@ impl YandexFast {
             .bg(color_fg().opacity(0.08))
             .text_color(color_fg())
             .hover(|this| this.bg(color_fg().opacity(0.12)).text_color(color_fg()))
+            .focus_visible(|this| this.bg(color_yellow().opacity(0.22)).text_color(color_fg()))
             .child(Icon::new(IconName::Close).size_5())
-            .on_click(cx.listener(|this, _, _, cx| {
+            .on_click(cx.listener(|this, _, window, cx| {
                 cx.stop_propagation();
                 this.track_modal = None;
+                this.root_focus.focus(window, cx);
                 cx.notify();
             }));
 
         let play_state = state.clone();
-        let listen_button = div()
-            .id("track-modal-listen")
+        let listen_button = gpui_kit::base::Button::new("track-modal-listen")
+            .accessibility_label(listen_label)
             .h(px(40.))
             .px_5()
             .rounded_full()
@@ -14650,6 +14992,7 @@ impl YandexFast {
             .line_height(px(20.))
             .font_medium()
             .hover(|this| this.bg(color_yellow_hover()))
+            .focus_visible(|this| this.bg(color_yellow_hover()))
             .child(
                 div()
                     .h_flex()
@@ -14670,8 +15013,8 @@ impl YandexFast {
             }));
 
         let like_track = track.clone();
-        let like_button = div()
-            .id("track-modal-like")
+        let like_button = gpui_kit::base::Button::new("track-modal-like")
+            .accessibility_label(self.tr("Лайк", "Like"))
             .size(px(40.))
             .rounded_full()
             .flex()
@@ -14681,6 +15024,7 @@ impl YandexFast {
             .bg(color_fg().opacity(0.08))
             .text_color(color_fg())
             .hover(|this| this.bg(color_fg().opacity(0.12)).text_color(color_fg()))
+            .focus_visible(|this| this.bg(color_yellow().opacity(0.22)).text_color(color_fg()))
             .child(Icon::new(IconName::Heart).size_5())
             .on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
@@ -14691,8 +15035,8 @@ impl YandexFast {
         let menu_tracks = state.tracks.clone();
         let menu_index = state.index;
         let menu_wave = state.wave;
-        let menu_button = div()
-            .id("track-modal-overflow")
+        let menu_button = gpui_kit::base::Button::new("track-modal-overflow")
+            .accessibility_label(self.tr("Ещё", "More"))
             .size(px(40.))
             .rounded_full()
             .flex()
@@ -14702,6 +15046,7 @@ impl YandexFast {
             .bg(color_fg().opacity(0.08))
             .text_color(color_fg())
             .hover(|this| this.bg(color_fg().opacity(0.12)).text_color(color_fg()))
+            .focus_visible(|this| this.bg(color_yellow().opacity(0.22)).text_color(color_fg()))
             .child(Icon::new(IconName::Ellipsis).size_5())
             .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 cx.stop_propagation();
@@ -14740,13 +15085,14 @@ impl YandexFast {
             None
         } else {
             Some(
-                div()
-                    .id("track-modal-album")
+                gpui_kit::base::Button::new("track-modal-album")
+                    .accessibility_label(album_title.clone())
                     .h_flex()
                     .w_full()
                     .items_center()
                     .gap_4()
                     .cursor_pointer()
+                    .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
                     .child(cover(album_cover_url, 58.0, false))
                     .child(
                         div()
@@ -15012,6 +15358,7 @@ impl YandexFast {
                     div().h_flex().size_full().justify_end().p_4().child(
                         div()
                             .id("track-modal-panel")
+                            .track_focus(&self.overlay_focus)
                             .w(px(430.))
                             .max_w(px(430.))
                             .h_full()
@@ -15850,6 +16197,7 @@ impl YandexFast {
             .child(
                 div()
                     .v_flex()
+                    .track_focus(&self.overlay_focus)
                     .w(px(560.))
                     .gap_4()
                     .p_6()
@@ -15895,6 +16243,7 @@ impl YandexFast {
             .child(
                 div()
                     .v_flex()
+                    .track_focus(&self.overlay_focus)
                     .w(px(changelog_width))
                     .max_h(px(changelog_height))
                     .gap_3()
@@ -15985,6 +16334,7 @@ impl YandexFast {
         div()
             .absolute()
             .occlude()
+            .track_focus(&self.overlay_focus)
             .top(px(86.))
             .left(relative(0.5))
             .ml(-px(palette_width / 2.0))
@@ -16011,8 +16361,8 @@ impl YandexFast {
             .children(items.into_iter().take(9).enumerate().map(|(index, item)| {
                 let command = item.command.clone();
                 let selected = index == self.command_index;
-                div()
-                    .id(format!("command-{}-{index}", item.command))
+                gpui_kit::base::Button::new(format!("command-{}-{index}", item.command))
+                    .accessibility_label(item.label.clone())
                     .h_flex()
                     .items_center()
                     .gap_3()
@@ -16025,6 +16375,8 @@ impl YandexFast {
                         color_fg().opacity(0.045)
                     })
                     .cursor_pointer()
+                    .justify_start()
+                    .focus_visible(|this| this.bg(color_yellow().opacity(0.2)))
                     .text_color(color_fg())
                     .child(
                         div()
@@ -16066,7 +16418,7 @@ impl YandexFast {
         icon: SidebarNavIcon,
         page: Page,
         cx: &mut Context<Self>,
-    ) -> ListItem {
+    ) -> gpui_kit::base::Button {
         let active = self.page == page;
         let shortcut = match page {
             Page::Home => Some("1"),
@@ -16080,8 +16432,14 @@ impl YandexFast {
         }
         .filter(|_| self.navigation_hints_visible());
         let collapsed = self.collapsed_sidebar();
-        let item = ListItem::new(id).rounded_3xl();
-        let item = item.py_3();
+        let item = gpui_kit::base::Button::new(id)
+            .accessibility_label(label)
+            .rounded_3xl()
+            .w_full()
+            .cursor_pointer()
+            .hover(|this| this.bg(color_fg().opacity(0.055)))
+            .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
+            .py_3();
         let item = if collapsed {
             item.px_3()
         } else if shortcut.is_some() {
@@ -16089,74 +16447,73 @@ impl YandexFast {
         } else {
             item.pl_2().pr_2()
         };
-        item.accessibility_label(label)
-            .child(
-                div()
-                    .relative()
-                    .h_flex()
-                    .w_full()
-                    .gap_3()
-                    .items_center()
-                    .when(collapsed, |this| this.justify_center())
-                    .text_color(color_fg())
-                    .child({
-                        let icon_data: &'static [u8] = match (icon, active) {
-                            (SidebarNavIcon::Search, _) => {
-                                include_bytes!("../assets/nav/search.svg").as_slice()
-                            }
-                            (SidebarNavIcon::Wave, _) => {
-                                include_bytes!("../assets/nav/my-vibe.svg").as_slice()
-                            }
-                            (SidebarNavIcon::ForYouTrends, _) => {
-                                include_bytes!("../assets/nav/for-you-trends.svg").as_slice()
-                            }
-                            (SidebarNavIcon::NonMusic, _) => {
-                                include_bytes!("../assets/nav/nonmusic.svg").as_slice()
-                            }
-                            (SidebarNavIcon::Collection, false) => {
-                                include_bytes!("../assets/nav/collection.svg").as_slice()
-                            }
-                            (SidebarNavIcon::Collection, true) => {
-                                include_bytes!("../assets/nav/collection-selected.svg").as_slice()
-                            }
-                        };
-                        svg()
-                            .data(icon_data)
-                            .size_6()
-                            .flex_shrink_0()
+        item.child(
+            div()
+                .relative()
+                .h_flex()
+                .w_full()
+                .gap_3()
+                .items_center()
+                .when(collapsed, |this| this.justify_center())
+                .text_color(color_fg())
+                .child({
+                    let icon_data: &'static [u8] = match (icon, active) {
+                        (SidebarNavIcon::Search, _) => {
+                            include_bytes!("../assets/nav/search.svg").as_slice()
+                        }
+                        (SidebarNavIcon::Wave, _) => {
+                            include_bytes!("../assets/nav/my-vibe.svg").as_slice()
+                        }
+                        (SidebarNavIcon::ForYouTrends, _) => {
+                            include_bytes!("../assets/nav/for-you-trends.svg").as_slice()
+                        }
+                        (SidebarNavIcon::NonMusic, _) => {
+                            include_bytes!("../assets/nav/nonmusic.svg").as_slice()
+                        }
+                        (SidebarNavIcon::Collection, false) => {
+                            include_bytes!("../assets/nav/collection.svg").as_slice()
+                        }
+                        (SidebarNavIcon::Collection, true) => {
+                            include_bytes!("../assets/nav/collection-selected.svg").as_slice()
+                        }
+                    };
+                    svg()
+                        .data(icon_data)
+                        .size_6()
+                        .flex_shrink_0()
+                        .text_color(if active { color_fg() } else { color_muted() })
+                })
+                .when(!collapsed, |this| {
+                    this.child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_sm()
+                            .font_medium()
                             .text_color(if active { color_fg() } else { color_muted() })
-                    })
-                    .when(!collapsed, |this| {
-                        this.child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .text_sm()
-                                .font_medium()
-                                .text_color(if active { color_fg() } else { color_muted() })
-                                .child(label),
-                        )
-                    })
-                    .when_some(shortcut.filter(|_| !collapsed), |this, shortcut| {
-                        this.child(inline_shortcut_badge(shortcut))
-                    })
-                    .when_some(shortcut.filter(|_| collapsed), |this, shortcut| {
-                        this.child(overlay_shortcut_badge(shortcut))
-                    }),
-            )
-            .on_click(cx.listener(move |this, _, window, cx| {
-                if id == "nav-nonmusic" {
-                    this.library_tab = LibraryTab::Podcasts;
-                }
-                this.open_main_page(page, cx);
-                if page == Page::Search {
-                    let handle = this.search_input.read(cx).focus_handle(cx);
-                    handle.focus(window, cx);
-                } else {
-                    this.root_focus.focus(window, cx);
-                }
-            }))
+                            .child(label),
+                    )
+                })
+                .when_some(shortcut.filter(|_| !collapsed), |this, shortcut| {
+                    this.child(inline_shortcut_badge(shortcut))
+                })
+                .when_some(shortcut.filter(|_| collapsed), |this, shortcut| {
+                    this.child(overlay_shortcut_badge(shortcut))
+                }),
+        )
+        .on_click(cx.listener(move |this, _, window, cx| {
+            if id == "nav-nonmusic" {
+                this.library_tab = LibraryTab::Podcasts;
+            }
+            this.open_main_page(page, cx);
+            if page == Page::Search {
+                let handle = this.search_input.read(cx).focus_handle(cx);
+                handle.focus(window, cx);
+            } else {
+                this.root_focus.focus(window, cx);
+            }
+        }))
     }
 
     fn smart_home_collections(&self) -> Vec<(&'static str, String, String, Vec<Track>)> {
@@ -16310,16 +16667,17 @@ impl YandexFast {
         subtitle: String,
         tracks: Vec<Track>,
         cx: &mut Context<Self>,
-    ) -> ListItem {
+    ) -> gpui_kit::base::Button {
         let cover_url = tracks
             .first()
             .map(|track| track.cover_url("400x400"))
             .unwrap_or_default();
         let play_tracks = tracks.clone();
-        ListItem::new(key)
+        gpui_kit::base::Button::new(key)
             .w(px(172.))
             .flex_shrink_0()
             .accessibility_label(format!("{title}, {subtitle}"))
+            .focus_visible(|this| this.bg(color_yellow().opacity(0.14)).rounded(px(8.)))
             .child(
                 div()
                     .v_flex()
@@ -16354,7 +16712,7 @@ impl YandexFast {
         subtitle: String,
         cover_url: String,
         cx: &mut Context<Self>,
-    ) -> ListItem {
+    ) -> gpui_kit::base::Button {
         self.card_with_chart(action, title, subtitle, cover_url, 0, "", 0, cx)
     }
 
@@ -16369,7 +16727,7 @@ impl YandexFast {
         chart_progress: &str,
         likes_count: u64,
         cx: &mut Context<Self>,
-    ) -> ListItem {
+    ) -> gpui_kit::base::Button {
         self.card_with_chart_sized(
             action,
             title,
@@ -16395,7 +16753,7 @@ impl YandexFast {
         likes_count: u64,
         card_width_override: Option<f32>,
         cx: &mut Context<Self>,
-    ) -> ListItem {
+    ) -> gpui_kit::base::Button {
         let id = match &action {
             CardAction::Album(id) => format!("album-card-{id}"),
             CardAction::Artist(a) => format!("artist-card-{}", a.id),
@@ -16721,10 +17079,11 @@ impl YandexFast {
         } else {
             text_lines
         };
-        ListItem::new(id)
+        gpui_kit::base::Button::new(id)
             .w(px(card_width))
             .flex_shrink_0()
             .accessibility_label(accessibility_label)
+            .focus_visible(|this| this.bg(color_yellow().opacity(0.14)).rounded(px(8.)))
             .child(
                 div()
                     .v_flex()
@@ -17736,18 +18095,23 @@ impl YandexFast {
         (self.viewport_width - sidebar_width - 96.0).max(220.0)
     }
 
-    fn sidebar_playlist_item(&self, playlist: Playlist, cx: &mut Context<Self>) -> ListItem {
+    fn sidebar_playlist_item(
+        &self,
+        playlist: Playlist,
+        cx: &mut Context<Self>,
+    ) -> gpui_kit::base::Button {
         let context_playlist = playlist.clone();
         let compact = self.compact_sidebar;
-        let item = ListItem::new(format!(
+        let item = gpui_kit::base::Button::new(format!(
             "sidebar-playlist-{}-{}",
             playlist.uid, playlist.kind
         ))
         .pl(px(10.))
         .pr(px(12.))
         .rounded_lg();
-        let item = item.py_2();
+        let item = item.py_2().w_full().justify_start();
         item.accessibility_label(format!("Плейлист {}", playlist.title))
+            .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
             .child(
                 div()
                     .h_flex()
@@ -17794,15 +18158,22 @@ impl YandexFast {
             }))
     }
 
-    fn sidebar_album_pin_item(&self, album: Album, cx: &mut Context<Self>) -> ListItem {
+    fn sidebar_album_pin_item(
+        &self,
+        album: Album,
+        cx: &mut Context<Self>,
+    ) -> gpui_kit::base::Button {
         let context_album = album.id.clone();
         let open_album_id = album.id.clone();
-        ListItem::new(format!("sidebar-album-pin-{}", album.id))
+        gpui_kit::base::Button::new(format!("sidebar-album-pin-{}", album.id))
             .pl(px(10.))
             .pr(px(12.))
             .py_2()
             .rounded_lg()
+            .w_full()
+            .justify_start()
             .accessibility_label(format!("Альбом {}", album.title))
+            .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
             .child(
                 div()
                     .h_flex()
@@ -17851,15 +18222,22 @@ impl YandexFast {
             }))
     }
 
-    fn sidebar_artist_pin_item(&self, artist: Artist, cx: &mut Context<Self>) -> ListItem {
+    fn sidebar_artist_pin_item(
+        &self,
+        artist: Artist,
+        cx: &mut Context<Self>,
+    ) -> gpui_kit::base::Button {
         let context_artist = artist.clone();
         let open_artist = artist.clone();
-        ListItem::new(format!("sidebar-artist-pin-{}", artist.id))
+        gpui_kit::base::Button::new(format!("sidebar-artist-pin-{}", artist.id))
             .pl(px(10.))
             .pr(px(12.))
             .py_2()
             .rounded_lg()
+            .w_full()
+            .justify_start()
             .accessibility_label(format!("Артист {}", artist.name))
+            .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
             .child(
                 div()
                     .h_flex()
@@ -17984,8 +18362,8 @@ impl YandexFast {
             .and_then(|library| library.liked_tracks.first())
             .map(|track| track.cover_url("100x100"))
             .unwrap_or_default();
-        let liked_pin = div()
-            .id("sidebar-liked-pin")
+        let liked_pin = gpui_kit::base::Button::new("sidebar-liked-pin")
+            .accessibility_label(self.tr("Мне нравится", "My Favorites"))
             .h_flex()
             .items_center()
             .when(collapsed, |this| this.justify_center())
@@ -17995,6 +18373,7 @@ impl YandexFast {
             .rounded_lg()
             .cursor_pointer()
             .hover(|this| this.bg(color_fg().opacity(0.055)))
+            .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
             .child(cover(liked_cover_url, 40.0, false))
             .when(!collapsed, |this| {
                 this.child(
@@ -18129,8 +18508,8 @@ impl YandexFast {
                     .when(!collapsed, |this| this.child(div().flex_1()))
                     .when(!collapsed, |this| {
                         this.child(
-                            div()
-                                .id("sidebar-collapse-toggle")
+                            gpui_kit::base::Button::new("sidebar-collapse-toggle")
+                                .accessibility_label(self.tr("Свернуть панель", "Collapse sidebar"))
                                 .w(px(16.))
                                 .h(px(28.))
                                 .mr(-px(8.))
@@ -18141,6 +18520,9 @@ impl YandexFast {
                                 .justify_center()
                                 .cursor_pointer()
                                 .opacity(if self.sidebar_hovered { 1.0 } else { 0.0 })
+                                .focus_visible(|this| {
+                                    this.opacity(1.0).bg(color_yellow().opacity(0.22))
+                                })
                                 .child(
                                     Icon::new(if collapsed {
                                         IconName::ChevronRight
@@ -18160,8 +18542,8 @@ impl YandexFast {
             )
             .when(collapsed, |this| {
                 this.child(
-                    div()
-                        .id("sidebar-expand-toggle")
+                    gpui_kit::base::Button::new("sidebar-expand-toggle")
+                        .accessibility_label(self.tr("Развернуть панель", "Expand sidebar"))
                         .absolute()
                         .right(px(2.))
                         .top(px(22.))
@@ -18174,6 +18556,7 @@ impl YandexFast {
                         .justify_center()
                         .cursor_pointer()
                         .opacity(if self.sidebar_hovered { 1.0 } else { 0.0 })
+                        .focus_visible(|this| this.opacity(1.0).bg(color_yellow().opacity(0.22)))
                         .child(
                             Icon::new(IconName::ChevronRight)
                                 .with_size(px(14.))
@@ -18277,8 +18660,8 @@ impl YandexFast {
                 let subscription_summary =
                     localized_account_subscription_summary(&account, self.interface_language);
                 this.child(
-                    div()
-                        .id("sidebar-account")
+                    gpui_kit::base::Button::new("sidebar-account")
+                        .accessibility_label(self.tr("Аккаунт", "Account"))
                         .h_flex()
                         .flex_shrink_0()
                         .items_center()
@@ -18288,8 +18671,11 @@ impl YandexFast {
                         .pl(px(7.))
                         .pr_3()
                         .cursor_pointer()
+                        .justify_start()
                         .hover(|this| this.bg(color_fg().opacity(0.055)))
-                        .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
+                        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+                        .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                            this.overlay_return_focus = window.focused(cx);
                             this.open_context_menu(
                                 ContextMenuTarget::Account,
                                 event.position(),
@@ -18769,12 +19155,13 @@ impl YandexFast {
         if !concert.content_rating.is_empty() {
             info_parts.push(concert.content_rating.clone());
         }
-        div()
-            .id(format!("home-concert-{index}"))
+        gpui_kit::base::Button::new(format!("home-concert-{index}"))
+            .accessibility_label(concert.title.clone())
             .v_flex()
             .w(px(card_width))
             .flex_shrink_0()
             .cursor_pointer()
+            .focus_visible(|this| this.bg(color_yellow().opacity(0.14)).rounded(px(8.)))
             .child(
                 div()
                     .relative()
@@ -19066,8 +19453,8 @@ impl YandexFast {
         }
         let dense_height = self.viewport_height < 620.0;
         let sticky_tab = |id: &'static str, active: bool, title: String| {
-            div()
-                .id(id)
+            gpui_kit::base::Button::new(id)
+                .accessibility_label(title.clone())
                 .h_flex()
                 .h(px(40.))
                 .flex_shrink_0()
@@ -19078,6 +19465,7 @@ impl YandexFast {
                 .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
                 .cursor_pointer()
                 .hover(|this| this.bg(color_fg().opacity(0.12)))
+                .focus_visible(|this| this.bg(color_yellow().opacity(0.2)))
                 .child(
                     div()
                         .truncate()
@@ -19264,14 +19652,18 @@ impl YandexFast {
                             .items_center()
                             .justify_center()
                             .child(
-                                div()
-                                    .id("home-wave-toggle")
+                                gpui_kit::base::Button::new("home-wave-toggle")
+                                    .accessibility_label(self.tr("Моя волна", "My Vibe"))
                                     .h_flex()
                                     .items_center()
                                     .justify_center()
                                     .min_w(px(vibe_controls_min_width(self.viewport_width)))
                                     .gap_2()
                                     .cursor_pointer()
+                                    .rounded_full()
+                                    .px_3()
+                                    .py_1()
+                                    .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
                                     .child(
                                         svg()
                                             .data(if hero_wave_active {
@@ -19305,8 +19697,8 @@ impl YandexFast {
                             .flex()
                             .justify_center()
                             .child(
-                                div()
-                                    .id("home-wave-settings")
+                                gpui_kit::base::Button::new("home-wave-settings")
+                                    .accessibility_label(self.tr("Настроить", "Customize"))
                                     .h_flex()
                                     .items_center()
                                     .gap_2()
@@ -19316,6 +19708,7 @@ impl YandexFast {
                                     .bg(color_fg().opacity(0.08))
                                     .cursor_pointer()
                                     .hover(|this| this.bg(color_fg().opacity(0.12)))
+                                    .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
                                     .child(Icon::new(IconName::ListFilter).size_4().text_color(
                                         vivid.opacity(if light_theme() { 0.9 } else { 0.86 }),
                                     ))
@@ -19344,8 +19737,8 @@ impl YandexFast {
                         cover_urls: Vec<String>,
                         title: String,
                         subtitle: String| {
-            div()
-                .id(id)
+            gpui_kit::base::Button::new(id)
+                .accessibility_label(title.clone())
                 .h_flex()
                 .h(px(58.))
                 .flex_shrink_0()
@@ -19358,6 +19751,7 @@ impl YandexFast {
                 .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
                 .cursor_pointer()
                 .hover(|this| this.bg(color_fg().opacity(0.08)))
+                .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
                 .when(!cover_urls.is_empty(), |this| {
                     this.child(
                         div().h_flex().flex_shrink_0().children(
@@ -19474,8 +19868,12 @@ impl YandexFast {
                                 .into_iter()
                                 .enumerate()
                                 .map(|(index, entry)| {
-                                    div()
-                                        .id(format!("home-continue-{index}"))
+                                    gpui_kit::base::Button::new(format!("home-continue-{index}"))
+                                        .accessibility_label(format!(
+                                            "{} — {}",
+                                            entry.track.artist_line(),
+                                            entry.track.title
+                                        ))
                                         .h_flex()
                                         .w(px(continue_card_width))
                                         .items_center()
@@ -19484,6 +19882,7 @@ impl YandexFast {
                                         .rounded_xl()
                                         .bg(color_fg().opacity(0.07))
                                         .cursor_pointer()
+                                        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
                                         .child(cover(entry.track.cover_url("120x120"), 54.0, false))
                                         .child(
                                             div()
@@ -19570,8 +19969,8 @@ impl YandexFast {
                     .child(div().h_flex().gap_3().flex_wrap().children(
                         forgotten.into_iter().enumerate().map(|(index, track)| {
                             let playable = vec![track.clone()];
-                            div()
-                                .id(format!("forgotten-track-{index}"))
+                            gpui_kit::base::Button::new(format!("forgotten-track-{index}"))
+                                .accessibility_label(track.title.clone())
                                 .h_flex()
                                 .w(px(285.))
                                 .items_center()
@@ -19580,6 +19979,7 @@ impl YandexFast {
                                 .rounded_xl()
                                 .bg(color_fg().opacity(0.07))
                                 .cursor_pointer()
+                                .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
                                 .child(cover(track.cover_url("160x160"), 54.0, false))
                                 .child(
                                     div()
@@ -19790,42 +20190,46 @@ impl YandexFast {
                     a: 1.0,
                 }
             };
-            div()
-                .id(match filter {
-                    SearchFilter::All => "search-filter-all",
-                    SearchFilter::Tracks => "search-filter-tracks",
-                    SearchFilter::Albums => "search-filter-albums",
-                    SearchFilter::Artists => "search-filter-artists",
-                    SearchFilter::Playlists => "search-filter-playlists",
-                    SearchFilter::Books => "search-filter-books",
-                })
-                .h(px(36.))
-                .max_w(px(200.))
-                .px_4()
-                .rounded_full()
-                .border_2()
-                .border_color(if active { selected_outline } else { outline })
-                .bg(outline)
-                .flex()
-                .items_center()
-                .flex_shrink_0()
-                .cursor_pointer()
-                .text_size(px(14.))
-                .line_height(px(20.))
-                .font_bold()
-                .text_color(color_fg())
-                .hover(move |this| {
-                    if active {
-                        this
-                    } else {
-                        this.bg(outline_hover).border_color(outline_hover)
-                    }
-                })
-                .child(label)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.search_filter = filter;
-                    cx.notify();
-                }))
+            gpui_kit::base::Button::new(match filter {
+                SearchFilter::All => "search-filter-all",
+                SearchFilter::Tracks => "search-filter-tracks",
+                SearchFilter::Albums => "search-filter-albums",
+                SearchFilter::Artists => "search-filter-artists",
+                SearchFilter::Playlists => "search-filter-playlists",
+                SearchFilter::Books => "search-filter-books",
+            })
+            .accessibility_label(label)
+            .h(px(36.))
+            .max_w(px(200.))
+            .px_4()
+            .rounded_full()
+            .border_2()
+            .border_color(if active { selected_outline } else { outline })
+            .bg(outline)
+            .flex()
+            .items_center()
+            .flex_shrink_0()
+            .cursor_pointer()
+            .text_size(px(14.))
+            .line_height(px(20.))
+            .font_bold()
+            .text_color(color_fg())
+            .hover(move |this| {
+                if active {
+                    this
+                } else {
+                    this.bg(outline_hover).border_color(outline_hover)
+                }
+            })
+            .focus_visible(|this| {
+                this.bg(color_yellow().opacity(0.2))
+                    .border_color(color_yellow())
+            })
+            .child(label)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.search_filter = filter;
+                cx.notify();
+            }))
         };
         div()
             .id("search-filter-tabs")
@@ -19977,14 +20381,15 @@ impl YandexFast {
                 .when(!recent.is_empty(), |this| {
                     this.child(section_title(self.tr("Недавние запросы", "Recent searches"))).child(
                         div().h_flex().gap_2().flex_wrap().children(recent.into_iter().map(|query| {
-                            div()
-                                .id(format!("recent-search-{}", query))
+                            gpui_kit::base::Button::new(format!("recent-search-{}", query))
+                                .accessibility_label(query.clone())
                                 .px_3()
                                 .py_2()
                                 .rounded_full()
                                 .bg(color_fg().opacity(0.07))
                                 .cursor_pointer()
                                 .text_color(color_fg())
+                                .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
                                 .child(query.clone())
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.search_input.update(cx, |input, cx| input.set_value(query.clone(), window, cx));
@@ -20005,23 +20410,28 @@ impl YandexFast {
                             div().h_flex().gap_2().flex_wrap().children(
                                 self.search_suggestions.clone().into_iter().take(8).map(
                                     |suggestion| {
-                                        div()
-                                            .id(format!("search-suggestion-{suggestion}"))
-                                            .px_3()
-                                            .py_2()
-                                            .rounded_full()
-                                            .bg(color_fg().opacity(0.07))
-                                            .cursor_pointer()
-                                            .text_sm()
-                                            .text_color(color_fg())
-                                            .hover(|this| this.bg(color_fg().opacity(0.11)))
-                                            .child(suggestion.clone())
-                                            .on_click(cx.listener(move |this, _, window, cx| {
+                                        gpui_kit::base::Button::new(format!(
+                                            "search-suggestion-{suggestion}"
+                                        ))
+                                        .accessibility_label(suggestion.clone())
+                                        .px_3()
+                                        .py_2()
+                                        .rounded_full()
+                                        .bg(color_fg().opacity(0.07))
+                                        .cursor_pointer()
+                                        .text_sm()
+                                        .text_color(color_fg())
+                                        .hover(|this| this.bg(color_fg().opacity(0.11)))
+                                        .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
+                                        .child(suggestion.clone())
+                                        .on_click(
+                                            cx.listener(move |this, _, window, cx| {
                                                 this.search_input.update(cx, |input, cx| {
                                                     input.set_value(suggestion.clone(), window, cx)
                                                 });
                                                 this.perform_search(cx);
-                                            }))
+                                            }),
+                                        )
                                     },
                                 ),
                             ),
@@ -20382,8 +20792,8 @@ impl YandexFast {
             let active = index == selected;
             let tab_title: SharedString = tab.title.clone().into();
             tabs_row = tabs_row.child(
-                div()
-                    .id(format!("nonmusic-tab-{}", tab.id))
+                gpui_kit::base::Button::new(format!("nonmusic-tab-{}", tab.id))
+                    .accessibility_label(tab.title.clone())
                     .h_flex()
                     .flex_shrink_0()
                     .items_center()
@@ -20393,6 +20803,7 @@ impl YandexFast {
                     .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
                     .cursor_pointer()
                     .hover(|this| this.bg(color_fg().opacity(0.12)))
+                    .focus_visible(|this| this.bg(color_yellow().opacity(0.2)))
                     .child(
                         div()
                             .truncate()
@@ -20990,8 +21401,8 @@ impl YandexFast {
                     })
                     .unwrap_or_default();
                 content = content.child(
-                    div()
-                        .id("collection-overview-liked-hero")
+                    gpui_kit::base::Button::new("collection-overview-liked-hero")
+                        .accessibility_label(self.tr("Мне нравится", "Liked"))
                         .h_flex()
                         .w_full()
                         .items_center()
@@ -21000,6 +21411,7 @@ impl YandexFast {
                         .rounded_xl()
                         .cursor_pointer()
                         .hover(|this| this.bg(color_fg().opacity(0.06)))
+                        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
                         .child(cover(liked_hero_cover, 72.0, false))
                         .child(
                             div()
@@ -21213,8 +21625,8 @@ impl YandexFast {
                     })
                     .unwrap_or_default();
                 content = content.child(
-                    div()
-                        .id("collection-liked-hero")
+                    gpui_kit::base::Button::new("collection-liked-hero")
+                        .accessibility_label(self.tr("Мне нравится", "Liked"))
                         .h_flex()
                         .w_full()
                         .items_center()
@@ -21223,6 +21635,7 @@ impl YandexFast {
                         .rounded_xl()
                         .cursor_pointer()
                         .hover(|this| this.bg(color_fg().opacity(0.06)))
+                        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
                         .child(cover(liked_hero_cover, 72.0, false))
                         .child(
                             div()
@@ -22120,11 +22533,11 @@ impl YandexFast {
         title: String,
         _image_url: String,
         cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
+    ) -> gpui_kit::base::Button {
         let selected = self.wave_seed.as_deref() == Some(seed.as_str());
         let label = self.localized_wave_value(&seed, &title);
-        div()
-            .id(format!("wave-setting-pill-{seed}"))
+        gpui_kit::base::Button::new(format!("wave-setting-pill-{seed}"))
+            .accessibility_label(label.clone())
             .h_flex()
             .items_center()
             .gap_2()
@@ -22143,6 +22556,7 @@ impl YandexFast {
             } else {
                 color_fg().opacity(0.0)
             })
+            .focus_visible(|this| this.border_color(color_yellow()))
             .child(
                 div()
                     .text_size(px(14.))
@@ -22161,11 +22575,11 @@ impl YandexFast {
         &self,
         value: WaveRestrictionValue,
         cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
+    ) -> gpui_kit::base::Button {
         let selected = self.wave_seed.as_deref() == Some(value.seed.as_str());
         let label = self.localized_wave_value(&value.seed, &value.title);
-        div()
-            .id(format!("wave-diversity-{}", value.value))
+        gpui_kit::base::Button::new(format!("wave-diversity-{}", value.value))
+            .accessibility_label(label.clone())
             .v_flex()
             .flex_1()
             .min_w_0()
@@ -22187,6 +22601,7 @@ impl YandexFast {
             } else {
                 color_fg().opacity(0.0)
             })
+            .focus_visible(|this| this.border_color(color_yellow()))
             .child(if value.image_url.is_empty() {
                 div()
                     .size_10()
@@ -22498,20 +22913,34 @@ impl YandexFast {
                             .items_center()
                             .gap(px(10.))
                             .child(
-                                wave_circle_control(IconName::RotateCcw, 30.0, false)
-                                    .id("wave-settings-reset")
-                                    .on_click(cx.listener(|this, _, _, cx| {
+                                wave_circle_control(
+                                    "wave-settings-reset",
+                                    IconName::RotateCcw,
+                                    30.0,
+                                    false,
+                                    "Reset wave settings",
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
                                         this.wave_settings_open = false;
                                         this.load_wave_with_seed(None, true, cx)
-                                    })),
+                                    },
+                                )),
                             )
                             .child(
-                                wave_circle_control(IconName::X, 30.0, false)
-                                    .id("wave-settings-close")
-                                    .on_click(cx.listener(|this, _, _, cx| {
+                                wave_circle_control(
+                                    "wave-settings-close",
+                                    IconName::X,
+                                    30.0,
+                                    false,
+                                    "Close wave settings",
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
                                         this.wave_settings_open = false;
                                         cx.notify();
-                                    })),
+                                    },
+                                )),
                             ),
                     ),
             )
@@ -22532,8 +22961,13 @@ impl YandexFast {
                     .id("wave-settings-outside")
                     .absolute()
                     .inset_0()
-                    .on_click(cx.listener(|this, _, _, cx| {
+                    .on_click(cx.listener(|this, _, window, cx| {
                         this.wave_settings_open = false;
+                        if let Some(handle) = this.overlay_return_focus.take() {
+                            handle.focus(window, cx);
+                        } else {
+                            this.root_focus.focus(window, cx);
+                        }
                         cx.notify();
                     })),
             )
@@ -22856,8 +23290,8 @@ impl YandexFast {
             Some("genre:electronic") => self.tr("Электронная волна", "Electronic Vibe"),
             _ => self.tr("Моя волна", "My Vibe"),
         };
-        let mood_selector = div()
-            .id("wave-open-settings")
+        let mood_selector = gpui_kit::base::Button::new("wave-open-settings")
+            .accessibility_label(self.tr("Настроить Мою волну", "Customize My Vibe"))
             .h_flex()
             .items_center()
             .gap_2()
@@ -22881,7 +23315,9 @@ impl YandexFast {
                     .child(self.tr("Настроить Мою волну", "Customize My Vibe")),
             )
             .hover(|this| this.bg(ON_VIVID.opacity(0.12)))
-            .on_click(cx.listener(|this, _, _, cx| {
+            .focus_visible(|this| this.border_color(color_yellow()))
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.overlay_return_focus = window.focused(cx);
                 this.wave_settings_open = true;
                 if this.wave_settings.is_none() {
                     this.load_wave_settings(cx);
@@ -22896,33 +23332,52 @@ impl YandexFast {
             .h_flex()
             .gap_2()
             .child(
-                wave_circle_control(IconName::Settings, 34.0, false)
-                    .id("wave-utility-settings")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.wave_settings_open = !this.wave_settings_open;
-                        if this.wave_settings_open && this.wave_settings.is_none() {
-                            this.load_wave_settings(cx);
-                        }
-                        cx.notify();
-                    })),
-            )
-            .child(
-                wave_circle_control(IconName::ListMusic, 34.0, false)
-                    .id("wave-utility-queue")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.open_main_page(Page::Queue, cx);
-                    })),
-            )
-            .child(
-                wave_circle_control(IconName::AudioWaveform, 34.0, false)
-                    .id("wave-utility-refresh")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        let seed = this.wave_seed.clone();
-                        this.load_wave_with_seed(seed, true, cx)
-                    })),
+                wave_circle_control(
+                    "wave-utility-settings",
+                    IconName::Settings,
+                    34.0,
+                    false,
+                    "Wave settings",
+                )
+                .on_click(cx.listener(|this, _, window, cx| {
+                    if !this.wave_settings_open {
+                        this.overlay_return_focus = window.focused(cx);
+                    }
+                    this.wave_settings_open = !this.wave_settings_open;
+                    if this.wave_settings_open && this.wave_settings.is_none() {
+                        this.load_wave_settings(cx);
+                    }
+                    cx.notify();
+                })),
             )
             .child(
                 wave_circle_control(
+                    "wave-utility-queue",
+                    IconName::ListMusic,
+                    34.0,
+                    false,
+                    "Wave queue",
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.open_main_page(Page::Queue, cx);
+                })),
+            )
+            .child(
+                wave_circle_control(
+                    "wave-utility-refresh",
+                    IconName::AudioWaveform,
+                    34.0,
+                    false,
+                    "Refresh wave",
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    let seed = this.wave_seed.clone();
+                    this.load_wave_with_seed(seed, true, cx)
+                })),
+            )
+            .child(
+                wave_circle_control(
+                    "wave-utility-focus",
                     if self.wave_focus_mode {
                         IconName::Minimize
                     } else {
@@ -22930,15 +23385,15 @@ impl YandexFast {
                     },
                     34.0,
                     self.wave_focus_mode,
+                    "Toggle wave focus mode",
                 )
-                .id("wave-utility-focus")
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_wave_focus_mode(cx))),
             )
             .into_any_element();
 
         if current.is_none() {
-            let title_control = div()
-                .id("wave-title-control")
+            let title_control = gpui_kit::base::Button::new("wave-title-control")
+                .accessibility_label(wave_heading)
                 .h_flex()
                 .items_center()
                 .justify_center()
@@ -22954,6 +23409,7 @@ impl YandexFast {
                     .with_size(px(if viewport_width >= 1920.0 { 40.0 } else { 24.0 }))
                     .text_color(ON_VIVID.opacity(0.72)),
                 )
+                .focus_visible(|this| this.bg(ON_VIVID.opacity(0.1)))
                 .child(gradient_vibe_title(wave_heading, viewport_width, ON_VIVID))
                 .on_click(cx.listener(|this, _, _, cx| this.start_wave(cx)));
             let settings_control = div()
@@ -22965,8 +23421,8 @@ impl YandexFast {
                 .flex()
                 .justify_center()
                 .child(
-                    div()
-                        .id("wave-customize-button")
+                    gpui_kit::base::Button::new("wave-customize-button")
+                        .accessibility_label(self.tr("Настроить Мою волну", "Customize My Vibe"))
                         .h_flex()
                         .items_center()
                         .gap_2()
@@ -22976,6 +23432,7 @@ impl YandexFast {
                         .bg(color_fg().opacity(0.08))
                         .cursor_pointer()
                         .hover(|this| this.bg(color_fg().opacity(0.12)))
+                        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
                         .child(
                             Icon::new(IconName::ListFilter)
                                 .size_4()
@@ -22989,7 +23446,8 @@ impl YandexFast {
                                 .text_color(ON_VIVID)
                                 .child(self.tr("Настроить", "Customize")),
                         )
-                        .on_click(cx.listener(|this, _, _, cx| {
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.overlay_return_focus = window.focused(cx);
                             this.wave_settings_open = true;
                             if this.wave_settings.is_none() {
                                 this.load_wave_settings(cx);
@@ -23342,27 +23800,39 @@ impl YandexFast {
             .when(!split_layout, |this| this.justify_center())
             .gap_3()
             .child(
-                wave_circle_control(IconName::ThumbsDown, 42.0, false)
-                    .id("wave-dislike-current")
-                    .on_click(cx.listener(|this, _, _, cx| this.dislike_current(cx))),
+                wave_circle_control(
+                    "wave-dislike-current",
+                    IconName::ThumbsDown,
+                    42.0,
+                    false,
+                    "Dislike wave track",
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.dislike_current(cx))),
             )
             .child(
-                wave_circle_control(IconName::SkipBack, 40.0, false)
-                    .id("wave-prev-main")
-                    .on_click(cx.listener(|this, _, _, cx| this.previous_track(cx))),
+                wave_circle_control(
+                    "wave-prev-main",
+                    IconName::SkipBack,
+                    40.0,
+                    false,
+                    "Previous wave track",
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.previous_track(cx))),
             )
             .child(
-                div()
-                    .id("wave-play-main")
+                gpui_kit::base::Button::new("wave-play-main")
+                    .accessibility_label(self.tr("Воспроизвести волну", "Play wave"))
                     .w(px(if short_layout { 56.0 } else { 64.0 }))
                     .h(px(if short_layout { 56.0 } else { 64.0 }))
                     .rounded_full()
                     .cursor_pointer()
                     .bg(color_yellow())
                     .shadow_lg()
-                    .flex()
-                    .items_center()
-                    .justify_center()
+                    .focus_visible(|this| {
+                        this.bg(color_yellow_hover())
+                            .border_1()
+                            .border_color(color_fg())
+                    })
                     .child(
                         Icon::new(if self.paused || self.player_empty {
                             IconName::Play
@@ -23375,14 +23845,24 @@ impl YandexFast {
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_play(cx))),
             )
             .child(
-                wave_circle_control(IconName::SkipForward, 40.0, false)
-                    .id("wave-next-main")
-                    .on_click(cx.listener(|this, _, _, cx| this.next_track(true, cx))),
+                wave_circle_control(
+                    "wave-next-main",
+                    IconName::SkipForward,
+                    40.0,
+                    false,
+                    "Next wave track",
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.next_track(true, cx))),
             )
             .child(
-                wave_circle_control(IconName::Heart, 42.0, current_liked)
-                    .id("wave-like-current")
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_like_current(cx))),
+                wave_circle_control(
+                    "wave-like-current",
+                    IconName::Heart,
+                    42.0,
+                    current_liked,
+                    "Like wave track",
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_like_current(cx))),
             )
             .into_any_element();
 
@@ -26115,31 +26595,37 @@ impl YandexFast {
         let viewport_height = self.viewport_height;
         macro_rules! settings_row {
             ($id:expr, $title:expr, $description:expr, $handler:expr) => {
-                div()
-                    .id($id)
+                gpui_kit::base::Button::new($id)
+                    .accessibility_label($title.clone())
                     .group("settings-row")
-                    .h_flex()
                     .w_full()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
                     .py_1()
                     .cursor_pointer()
+                    .hover(|this| this.bg(color_fg().opacity(0.045)))
+                    .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
                     .child(
                         div()
-                            .v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .gap_1()
-                            .child(settings_item_title($title))
-                            .when_some($description, |this, description| {
-                                this.child(settings_item_description(description))
-                            }),
-                    )
-                    .child(
-                        Icon::new(IconName::ChevronRight)
-                            .size_5()
-                            .text_color(color_muted()),
+                            .h_flex()
+                            .w_full()
+                            .items_center()
+                            .justify_between()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .v_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .gap_1()
+                                    .child(settings_item_title($title))
+                                    .when_some($description, |this, description| {
+                                        this.child(settings_item_description(description))
+                                    }),
+                            )
+                            .child(
+                                Icon::new(IconName::ChevronRight)
+                                    .size_5()
+                                    .text_color(color_muted()),
+                            ),
                     )
                     .on_click($handler)
             };
@@ -26160,7 +26646,8 @@ impl YandexFast {
             "settings-shortcuts-row",
             SharedString::from(self.tr("Горячие клавиши", "Hot keys")),
             Option::<SharedString>::None,
-            cx.listener(|this, _, _, cx| {
+            cx.listener(|this, _, window, cx| {
+                this.overlay_return_focus = window.focused(cx);
                 this.settings_dialog = Some(SettingsDialog::Shortcuts);
                 cx.notify();
             })
@@ -26173,7 +26660,8 @@ impl YandexFast {
                 self.tr("Версия", "Version"),
                 env!("CARGO_PKG_VERSION")
             ))),
-            cx.listener(|this, _, _, cx| {
+            cx.listener(|this, _, window, cx| {
+                this.overlay_return_focus = window.focused(cx);
                 this.settings_dialog = Some(SettingsDialog::About);
                 cx.notify();
             })
@@ -26849,8 +27337,8 @@ impl YandexFast {
             SettingsDialog::Shortcuts => self.tr("Горячие клавиши", "Hot keys"),
             SettingsDialog::About => self.tr("О приложении", "About the app"),
         };
-        let close_button = div()
-            .id("settings-dialog-close")
+        let close_button = gpui_kit::base::Button::new("settings-dialog-close")
+            .accessibility_label(self.tr("Закрыть", "Close"))
             .size(px(32.))
             .flex()
             .items_center()
@@ -26858,13 +27346,19 @@ impl YandexFast {
             .rounded_full()
             .cursor_pointer()
             .hover(|this| this.bg(color_fg().opacity(0.08)))
+            .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
             .child(
                 Icon::new(IconName::Close)
                     .with_size(px(20.))
                     .text_color(color_muted()),
             )
-            .on_click(cx.listener(|this, _, _, cx| {
+            .on_click(cx.listener(|this, _, window, cx| {
                 this.settings_dialog = None;
+                if let Some(handle) = this.overlay_return_focus.take() {
+                    handle.focus(window, cx);
+                } else {
+                    this.root_focus.focus(window, cx);
+                }
                 cx.notify();
             }));
         let body = match dialog {
@@ -26993,8 +27487,9 @@ impl YandexFast {
                     .pb_3()
                     .overflow_y_scrollbar()
                     .children(links.into_iter().map(|(label, url)| {
-                        div()
-                            .id(format!("settings-about-link-{url}"))
+                        gpui_kit::base::Button::new(format!("settings-about-link-{url}"))
+                            .accessibility_label(label)
+                            .justify_start()
                             .py_2()
                             .cursor_pointer()
                             .text_size(px(16.))
@@ -27002,6 +27497,10 @@ impl YandexFast {
                             .font_medium()
                             .text_color(color_fg())
                             .hover(|this| this.text_color(color_yellow()))
+                            .focus_visible(|this| {
+                                this.bg(color_yellow().opacity(0.16))
+                                    .text_color(color_yellow())
+                            })
                             .child(label)
                             .on_click(cx.listener(move |_, _, _, _| {
                                 let _ = open::that(url);
@@ -27056,6 +27555,8 @@ impl YandexFast {
                 .child(
                     div()
                         .v_flex()
+                        .track_focus(&self.overlay_focus)
+                        .tab_group()
                         .w(px(430.))
                         .max_w(px(430.))
                         .max_h(px(570.))
@@ -27202,18 +27703,51 @@ impl YandexFast {
                                         "Only users with a Plus multi-subscription have access to Yandex Music",
                                     )),
                             )
-                            .child(
-                                Button::new("device-login")
-                                    .primary()
-                                    .large()
-                                    .w(px(120.))
-                                    .rounded_full()
-                                    .label(self.tr("Войти", "Log in"))
-                                    .loading(self.connecting)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.start_device_login(cx)
-                                    })),
-                            )
+                            .child({
+                                let device_login_active = self.device_login.active();
+                                let retrying = matches!(
+                                    self.device_login.phase,
+                                    DeviceLoginPhase::Cancelled
+                                        | DeviceLoginPhase::Expired
+                                        | DeviceLoginPhase::Error
+                                );
+                                div()
+                                    .h_flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .gap_2()
+                                    .child(
+                                        Button::new("device-login")
+                                            .primary()
+                                            .large()
+                                            .w(px(132.))
+                                            .rounded_full()
+                                            .label(if device_login_active {
+                                                self.tr("Ожидание…", "Waiting…")
+                                            } else if retrying {
+                                                self.tr("Повторить", "Retry")
+                                            } else {
+                                                self.tr("Войти", "Log in")
+                                            })
+                                            .loading(self.connecting)
+                                            .disabled(device_login_active)
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.start_device_login(cx)
+                                            })),
+                                    )
+                                    .when(device_login_active, |this| {
+                                        this.child(
+                                            Button::new("device-login-cancel")
+                                                .ghost()
+                                                .large()
+                                                .rounded_full()
+                                                .label(self.tr("Отмена", "Cancel"))
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.cancel_device_login(cx)
+                                                })),
+                                        )
+                                    })
+                            })
                             .when_some(self.device_code.clone(), |this, code| {
                                 this.child(
                                     div()
@@ -28130,9 +28664,23 @@ impl Render for YandexFast {
         if self.account.is_none() {
             return div()
                 .v_flex()
+                .id("yandexfast-auth-root")
+                .track_focus(&self.root_focus)
+                .key_context("YandexFast")
                 .size_full()
                 .bg(color_black())
                 .text_color(color_fg())
+                .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                    this.handle_root_key_down(event, window, cx);
+                }))
+                .on_action(cx.listener(|this, _: &FocusNextControlAction, window, cx| {
+                    this.move_control_focus(true, window, cx);
+                }))
+                .on_action(
+                    cx.listener(|this, _: &FocusPreviousControlAction, window, cx| {
+                        this.move_control_focus(false, window, cx);
+                    }),
+                )
                 .child(title_bar)
                 .child(div().flex_1().min_h_0().child(self.render_auth(cx)))
                 .into_any_element();
@@ -28420,8 +28968,20 @@ impl Render for YandexFast {
             }))
             .on_action(cx.listener(|this, _: &CloseOverlayAction, window, cx| {
                 this.close_overlay(cx);
-                this.root_focus.focus(window, cx);
+                if let Some(handle) = this.overlay_return_focus.take() {
+                    handle.focus(window, cx);
+                } else {
+                    this.root_focus.focus(window, cx);
+                }
             }))
+            .on_action(cx.listener(|this, _: &FocusNextControlAction, window, cx| {
+                this.move_control_focus(true, window, cx);
+            }))
+            .on_action(
+                cx.listener(|this, _: &FocusPreviousControlAction, window, cx| {
+                    this.move_control_focus(false, window, cx);
+                }),
+            )
             .child(title_bar)
             .child(
                 div()
@@ -28992,11 +29552,12 @@ pub fn run() {
             KeyBinding::new("ctrl-p", CommandPalettePreviousAction, Some("YandexFast")),
             KeyBinding::new("up", ListUpAction, Some("YandexFast")),
             KeyBinding::new("down", ListDownAction, Some("YandexFast")),
-            KeyBinding::new("enter", ListActivateAction, Some("YandexFast")),
             KeyBinding::new("ctrl-enter", ListPlayNextAction, Some("YandexFast")),
             KeyBinding::new("shift-enter", ListQueueEndAction, Some("YandexFast")),
             KeyBinding::new("ctrl-shift-l", ListLikeAction, Some("YandexFast")),
             KeyBinding::new("escape", CloseOverlayAction, Some("YandexFast")),
+            KeyBinding::new("tab", FocusNextControlAction, Some("YandexFast")),
+            KeyBinding::new("shift-tab", FocusPreviousControlAction, Some("YandexFast")),
         ]);
         #[cfg(target_os = "macos")]
         configure_macos_menus(cx);
@@ -29011,9 +29572,68 @@ mod tests {
         parse_csv_line, parse_yandex_music_link, playback_quality_badge, playlist_csv,
         rate_limited, remapped_queue_index_after_move, seed_hue, stream_quality_key,
         track_from_csv_cells, uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics,
-        wave_aura_svg, wave_dark_chrome, AnimationQuality, InterfaceLanguage, Page, WaveAuraLayer,
-        YandexLink,
+        wave_aura_svg, wave_dark_chrome, AnimationQuality, DeviceLoginMachine, DeviceLoginPhase,
+        InterfaceLanguage, Page, WaveAuraLayer, YandexLink,
     };
+
+    #[test]
+    fn device_login_double_start_before_code_is_single_flight() {
+        let mut flow = DeviceLoginMachine::new();
+        let first = flow.begin().expect("first flow starts");
+        assert_eq!(flow.phase, DeviceLoginPhase::Requesting);
+        assert_eq!(
+            flow.begin(),
+            None,
+            "second click must not start another flow"
+        );
+        assert!(flow.activate_code(first));
+        assert_eq!(flow.phase, DeviceLoginPhase::Polling);
+    }
+
+    #[test]
+    fn device_login_cancel_invalidates_late_success_error_and_expiry() {
+        let mut flow = DeviceLoginMachine::new();
+        let generation = flow.begin().unwrap();
+        assert!(flow.activate_code(generation));
+        assert!(flow.cancel());
+        assert_eq!(flow.phase, DeviceLoginPhase::Cancelled);
+        assert!(!flow.succeed(generation));
+        assert!(!flow.fail(generation));
+        assert!(!flow.expire(generation));
+    }
+
+    #[test]
+    fn device_login_restart_after_cancel_ignores_first_flow_late_results() {
+        let mut flow = DeviceLoginMachine::new();
+        let first = flow.begin().unwrap();
+        assert!(flow.activate_code(first));
+        assert!(flow.cancel());
+        let second = flow.begin().expect("retry starts after cancel");
+        assert_ne!(first, second);
+        assert!(flow.activate_code(second));
+        assert!(!flow.succeed(first), "late success from A must not win");
+        assert!(!flow.fail(first), "late error from A must not win");
+        assert!(!flow.expire(first), "late expiry from A must not win");
+        assert!(flow.succeed(second), "current B flow still succeeds");
+        assert_eq!(flow.phase, DeviceLoginPhase::Idle);
+    }
+
+    #[test]
+    fn device_login_expiration_and_logout_reset_are_terminal_and_retryable() {
+        let mut flow = DeviceLoginMachine::new();
+        let expired_generation = flow.begin().unwrap();
+        assert!(flow.activate_code(expired_generation));
+        assert!(flow.expire(expired_generation));
+        assert_eq!(flow.phase, DeviceLoginPhase::Expired);
+        assert!(!flow.succeed(expired_generation));
+
+        let logout_generation = flow.begin().expect("expired flow can retry");
+        assert!(flow.activate_code(logout_generation));
+        flow.reset();
+        assert_eq!(flow.phase, DeviceLoginPhase::Idle);
+        assert!(!flow.succeed(logout_generation));
+        assert!(flow.begin().is_some());
+    }
 
     #[test]
     fn interface_language_resolves_new_and_legacy_settings() {
