@@ -18950,13 +18950,13 @@ impl YandexFast {
                 .w_full()
                 .items_center()
                 .justify_between()
-                .px_8()
-                .pt_8()
+                .px_6()
+                .pt_6()
                 .pb_4()
                 .child(page_title(title)),
         );
         if self.nonmusic_loading && self.nonmusic.is_none() {
-            return root.child(div().px_8().pb_8().child(skeleton_page(
+            return root.child(div().px_6().pb_8().child(skeleton_page(
                 self.tr("Загружаю книги и подкасты…", "Loading books and podcasts…"),
                 false,
             )));
@@ -18964,18 +18964,32 @@ impl YandexFast {
         let Some(landing) = self.nonmusic.clone() else {
             return root
                 .child(div().mt_10().child(self.unstable_music_screen()))
-                .child(div().px_8().pt_8().pb_6().child(self.render_footer(cx)));
+                .child(
+                    div()
+                        .pl_6()
+                        .pr(px(10.))
+                        .pt_8()
+                        .pb_6()
+                        .child(self.render_footer(cx)),
+                );
         };
         if landing.tabs.is_empty() {
             return root
                 .child(div().mt_10().child(self.unstable_music_screen()))
-                .child(div().px_8().pt_8().pb_6().child(self.render_footer(cx)));
+                .child(
+                    div()
+                        .pl_6()
+                        .pr(px(10.))
+                        .pt_8()
+                        .pb_6()
+                        .child(self.render_footer(cx)),
+                );
         }
         let selected = self.nonmusic_tab.min(landing.tabs.len() - 1);
         if let Some(continue_listen) = landing.continue_listen.clone() {
             root = root.child(
                 div()
-                    .px_8()
+                    .px_6()
                     .pb_4()
                     .child(self.render_continue_listen(&continue_listen, cx)),
             );
@@ -18986,8 +19000,8 @@ impl YandexFast {
             .w_full()
             .gap_2()
             .overflow_x_scroll()
-            .pl_8()
-            .pr_4()
+            .pl_6()
+            .pr_6()
             .pb_4();
         for (index, tab) in landing.tabs.iter().enumerate() {
             let active = index == selected;
@@ -18996,19 +19010,19 @@ impl YandexFast {
                 div()
                     .id(format!("nonmusic-tab-{}", tab.id))
                     .h_flex()
-                    .h(px(58.))
                     .flex_shrink_0()
                     .items_center()
-                    .px_6()
+                    .px_4()
+                    .py_2()
                     .rounded_full()
                     .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
                     .cursor_pointer()
-                    .hover(|this| this.bg(color_fg().opacity(0.08)))
+                    .hover(|this| this.bg(color_fg().opacity(0.12)))
                     .child(
                         div()
                             .truncate()
-                            .text_size(px(20.))
-                            .line_height(px(22.))
+                            .text_size(px(14.))
+                            .line_height(px(20.))
                             .font_bold()
                             .text_color(color_fg())
                             .child(tab_title),
@@ -19023,7 +19037,7 @@ impl YandexFast {
         root = root.child(tabs_row);
 
         let tab = landing.tabs[selected].clone();
-        let mut content = div().v_flex().w_full().px_8().pb_8().gap_6();
+        let mut content = div().v_flex().w_full().px_6().pb_8().gap_6();
         for block in &tab.blocks {
             if !block.loaded {
                 content = content.child(nonmusic_block_skeleton(
