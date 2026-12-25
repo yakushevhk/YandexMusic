@@ -3225,6 +3225,16 @@ pub fn load_token() -> Option<String> {
 }
 
 pub fn save_token(token: &str) -> Result<()> {
+    let token = token.trim();
+    if token.is_empty() {
+        return Err(anyhow!("token is empty"));
+    }
+    if token.len() > MAX_TOKEN_BYTES {
+        return Err(anyhow!(
+            "token exceeds local storage safety limit ({len} > {MAX_TOKEN_BYTES} bytes)",
+            len = token.len()
+        ));
+    }
     let dir = config_dir();
     fs::create_dir_all(&dir)?;
     #[cfg(unix)]
@@ -3233,7 +3243,7 @@ pub fn save_token(token: &str) -> Result<()> {
         fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?;
     }
     let path = dir.join("token");
-    atomic_write_private(&path, token.trim().as_bytes())?;
+    atomic_write_private(&path, token.as_bytes())?;
     Ok(())
 }
 
