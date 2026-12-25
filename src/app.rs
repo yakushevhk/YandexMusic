@@ -2285,6 +2285,7 @@ enum YandexLink {
     Artist(String),
     Playlist(u64, u64),
     BlockEntities(String),
+    NonMusicEditorialPlaylist(String),
 }
 
 fn numeric_segment(value: &str) -> Option<&str> {
@@ -2322,7 +2323,7 @@ fn parse_yandex_music_link(input: &str) -> Option<YandexLink> {
                 (!id.is_empty()).then(|| YandexLink::BlockEntities(id.into_owned()))
             }),
         ["non-music", "editorial", "playlist", id] => {
-            (!id.is_empty()).then(|| YandexLink::BlockEntities((*id).to_string()))
+            (!id.is_empty()).then(|| YandexLink::NonMusicEditorialPlaylist((*id).to_string()))
         }
         ["users", uid, "playlists", kind] => {
             Some(YandexLink::Playlist(uid.parse().ok()?, kind.parse().ok()?))
@@ -9991,7 +9992,12 @@ impl YandexFast {
                 None,
                 cx,
             ),
-            YandexLink::BlockEntities(block_id) => self.open_block_entities(block_id, None, cx),
+            YandexLink::BlockEntities(block_id) => {
+                self.open_block_entities(block_id, false, None, cx)
+            }
+            YandexLink::NonMusicEditorialPlaylist(category_id) => {
+                self.open_block_entities(category_id, true, None, cx)
+            }
         }
     }
 
@@ -10129,6 +10135,7 @@ impl YandexFast {
     fn open_block_entities(
         &mut self,
         block_id: String,
+        editorial_playlist_catalogue: bool,
         window: Option<&mut Window>,
         cx: &mut Context<Self>,
     ) {
@@ -10146,7 +10153,11 @@ impl YandexFast {
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
-                    YandexClient::new(token).nonmusic_block_entities(&block_id)
+                    if editorial_playlist_catalogue {
+                        YandexClient::new(token).nonmusic_editorial_playlist_catalogue(&block_id)
+                    } else {
+                        YandexClient::new(token).nonmusic_block_entities(&block_id)
+                    }
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -27100,7 +27111,9 @@ mod tests {
             parse_yandex_music_link(
                 "https://music.yandex.ru/non-music/editorial/playlist/catalogue_main_editorial"
             ),
-            Some(YandexLink::BlockEntities("catalogue_main_editorial".into()))
+            Some(YandexLink::NonMusicEditorialPlaylist(
+                "catalogue_main_editorial".into()
+            ))
         );
         assert_eq!(
             parse_yandex_music_link("https://music.yandex.ru/entities/mixes-music/main_mixes"),

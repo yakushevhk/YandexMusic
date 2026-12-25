@@ -1485,6 +1485,73 @@ impl YandexClient {
         result
     }
 
+    pub fn nonmusic_editorial_playlist_catalogue(
+        &self,
+        category_id: &str,
+    ) -> Result<(String, NonMusicBlock)> {
+        let payload = self.get(&format!("/non-music/editorial/playlist/{category_id}"), &[])?;
+        let payload = payload.get("result").unwrap_or(&payload);
+        let title = get_string(payload, "title");
+        let ids: Vec<(u64, u64)> = payload
+            .get("entities")
+            .and_then(|items| items.as_array())
+            .into_iter()
+            .flatten()
+            .map(|item| (get_u64(item, "uid"), get_u64(item, "kind")))
+            .filter(|(uid, kind)| *uid != 0 && *kind != 0)
+            .collect();
+        if ids.is_empty() {
+            return Err(anyhow!("Яндекс API: empty editorial playlist catalogue"));
+        }
+
+        let mut playlists = Vec::new();
+        let mut batch_error = None;
+        for chunk in ids.chunks(20) {
+            let mut query = vec![("resumeStream", "false".to_string())];
+            for (uid, kind) in chunk {
+                query.push(("playlistIds", format!("{uid}:{kind}")));
+            }
+            match self.get("/playlists", &query) {
+                Ok(payload) => {
+                    let result = payload.get("result").unwrap_or(&payload);
+                    let values = result
+                        .get("playlists")
+                        .and_then(|items| items.as_array())
+                        .or_else(|| result.as_array());
+                    if let Some(values) = values {
+                        playlists.extend(
+                            values
+                                .iter()
+                                .map(parse_playlist)
+                                .filter(|playlist| playlist.uid != 0 && playlist.kind != 0),
+                        );
+                    }
+                }
+                Err(err) => {
+                    batch_error = Some(err);
+                    break;
+                }
+            }
+        }
+        if playlists.is_empty() {
+            if batch_error.is_some() {
+                return self.nonmusic_block_entities(category_id);
+            }
+            return Err(anyhow!("Яндекс API: empty editorial playlist batch"));
+        }
+
+        Ok((
+            title,
+            NonMusicBlock {
+                id: category_id.into(),
+                kind: "EDITORIAL_PLAYLIST_CATALOGUE".into(),
+                loaded: true,
+                playlists,
+                ..NonMusicBlock::default()
+            },
+        ))
+    }
+
     pub fn nonmusic_block_entities(&self, block_id: &str) -> Result<(String, NonMusicBlock)> {
         let payload = self.get(
             &format!("/landing/block/{block_id}/entities"),
