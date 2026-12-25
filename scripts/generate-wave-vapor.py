@@ -22,12 +22,14 @@ SIZE = 512
 # The offline flame rasterizer is deterministic: angular LUT time positions and
 # simplex grid coordinates are fixed rather than wall-clock random. The baked
 # window/envelope below was selected by comparing color, centroid, spread,
-# contour overlap and horizontal spark direction against the official
-# four-second fallback media; worker time itself starts at a random hour, so
-# these are representative measured values, not extra canonical shader constants.
-FLAME_TIME_START = 835.0
+# contour overlap, boundary containment and horizontal spark direction against
+# the official four-second fallback media; worker time itself starts at a
+# random hour, so these are representative measured values, not extra canonical
+# shader constants. Time 50 avoids the broad saturated angular-noise plateaus
+# that otherwise clip into rectangular artifacts at sprite boundaries.
+FLAME_TIME_START = 50.0
 FLAME_TIME_STEP = 0.5
-FLAME_HORIZONTAL_FIT = 0.82
+FLAME_HORIZONTAL_FIT = 1.25
 BAKED_AUDIO = (0.05, 0.06, 0.02)
 
 
@@ -564,7 +566,11 @@ def canonical_flame_rgba(light: bool, variant: int = 0) -> np.ndarray:
     # to straight-alpha before cropping: after interpolation and compositing this
     # reconstructs the same final RGB instead of darkening the wide low-alpha haze
     # a second time. This inversion is the reason the sprite keeps both RGB and A.
-    alpha = np.where(alpha < 0.004, 0.0, alpha)
+    # WebP lossless treats RGB in exactly-transparent pixels as undefined and
+    # may replace it with large saturated runs. Those values can bleed back in
+    # when the runtime scales the sprite. Keep an imperceptible alpha floor so
+    # the encoder preserves the computed black transparent color instead.
+    alpha = np.where(alpha < 0.004, 1.0 / 255.0, alpha)
     safe_alpha = np.maximum(alpha, 1e-3)
     straight_rgb = (np.clip(rgb, 0, 1) - background_value * (1.0 - alpha[..., None])) / safe_alpha[..., None]
     straight_rgb = np.clip(straight_rgb, 0, 1)
