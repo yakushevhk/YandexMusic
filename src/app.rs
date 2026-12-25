@@ -2490,56 +2490,208 @@ fn continue_listen_count_text(
 }
 
 fn format_continue_remaining(seconds: f64, language: InterfaceLanguage) -> String {
-    let seconds = seconds.max(0.0).floor() as u64;
+    let seconds_left = seconds.max(0.0).floor() as u64;
+    if seconds_left < 1 {
+        return match language {
+            InterfaceLanguage::Russian => "Прослушано".into(),
+            InterfaceLanguage::English => "Played".into(),
+            InterfaceLanguage::Kazakh => "Тыңдалғаны".into(),
+            InterfaceLanguage::Uzbek => "Tinglangan".into(),
+        };
+    }
+    let second_unit = |n: u64| match language {
+        InterfaceLanguage::Russian => fmt_plural_count(n as usize, "секунда", "секунды", "секунд"),
+        InterfaceLanguage::English => {
+            if n == 1 {
+                "1 second".into()
+            } else {
+                format!("{n} seconds")
+            }
+        }
+        InterfaceLanguage::Kazakh => format!("{n} секунд"),
+        InterfaceLanguage::Uzbek => format!("{n} soniya"),
+    };
+    let minute_unit = |n: u64| match language {
+        InterfaceLanguage::Russian => fmt_plural_count(n as usize, "минута", "минуты", "минут"),
+        InterfaceLanguage::English => {
+            if n == 1 {
+                "1 minute".into()
+            } else {
+                format!("{n} minutes")
+            }
+        }
+        InterfaceLanguage::Kazakh => format!("{n} минут"),
+        InterfaceLanguage::Uzbek => format!("{n} daqiqa"),
+    };
+    if seconds_left < 60 {
+        return second_unit(seconds_left);
+    }
+    let minutes_left = seconds_left / 60;
+    if minutes_left < 60 {
+        return minute_unit(minutes_left);
+    }
+    let hours = minutes_left / 60;
+    let minutes = minutes_left % 60;
+    let hours_text = match language {
+        InterfaceLanguage::Russian => fmt_plural_count(hours as usize, "час", "часа", "часов"),
+        InterfaceLanguage::English => {
+            if hours == 1 {
+                "1 hour".into()
+            } else {
+                format!("{hours} hours")
+            }
+        }
+        InterfaceLanguage::Kazakh => format!("{hours} сағат"),
+        InterfaceLanguage::Uzbek => format!("{hours} soat"),
+    };
+    if minutes == 0 {
+        hours_text
+    } else {
+        format!(
+            "{} {}",
+            hours_text,
+            format_track_time_left((minutes * 60) as f64, language)
+        )
+    }
+}
+
+fn format_track_time_left(seconds: f64, language: InterfaceLanguage) -> String {
+    let seconds_left = seconds.max(0.0).floor() as u64;
     let finished = match language {
         InterfaceLanguage::Russian => "Прослушано",
         InterfaceLanguage::English => "Played",
         InterfaceLanguage::Kazakh => "Тыңдалғаны",
         InterfaceLanguage::Uzbek => "Tinglangan",
     };
-    if seconds < 1 {
+    if seconds_left < 1 {
         return finished.into();
     }
-    let unit = |n: u64, kind: &str| -> String {
-        match language {
-            InterfaceLanguage::Russian => match kind {
-                "second" => fmt_plural_count(n as usize, "секунда", "секунды", "секунд"),
-                "minute" => fmt_plural_count(n as usize, "минута", "минуты", "минут"),
-                _ => fmt_plural_count(n as usize, "час", "часа", "часов"),
-            },
-            InterfaceLanguage::English => match (kind, n) {
-                ("second", 1) => "1 second".into(),
-                ("second", _) => format!("{n} seconds"),
-                ("minute", 1) => "1 minute".into(),
-                ("minute", _) => format!("{n} minutes"),
-                (_, 1) => "1 hour".into(),
-                _ => format!("{n} hours"),
-            },
-            InterfaceLanguage::Kazakh => match kind {
-                "second" => format!("{n} секунд"),
-                "minute" => format!("{n} минут"),
-                _ => format!("{n} сағат"),
-            },
-            InterfaceLanguage::Uzbek => match kind {
-                "second" => format!("{n} soniya"),
-                "minute" => format!("{n} daqiqa"),
-                _ => format!("{n} soat"),
-            },
+    let prefix = |count: u64| match language {
+        InterfaceLanguage::Russian => {
+            if count % 10 == 1 && count % 100 != 11 {
+                "Осталась"
+            } else {
+                "Осталось"
+            }
         }
+        InterfaceLanguage::English => "Time left:",
+        InterfaceLanguage::Kazakh => "қалды",
+        InterfaceLanguage::Uzbek => "ta qoldi",
     };
-    if seconds < 60 {
-        return unit(seconds, "second");
+    let second_unit = |n: u64| match language {
+        InterfaceLanguage::Russian => fmt_plural_count(n as usize, "секунда", "секунды", "секунд"),
+        InterfaceLanguage::English => {
+            if n == 1 {
+                "1 second".into()
+            } else {
+                format!("{n} seconds")
+            }
+        }
+        InterfaceLanguage::Kazakh => format!("{n} секунд"),
+        InterfaceLanguage::Uzbek => format!("{n} soniya"),
+    };
+    let minute_unit = |n: u64| match language {
+        InterfaceLanguage::Russian => fmt_plural_count(n as usize, "минута", "минуты", "минут"),
+        InterfaceLanguage::English => {
+            if n == 1 {
+                "1 minute".into()
+            } else {
+                format!("{n} minutes")
+            }
+        }
+        InterfaceLanguage::Kazakh => format!("{n} минут"),
+        InterfaceLanguage::Uzbek => format!("{n} daqiqa"),
+    };
+    if seconds_left < 60 {
+        return format!("{} {}", prefix(seconds_left), second_unit(seconds_left));
     }
-    if seconds < 3600 {
-        return unit(seconds / 60, "minute");
+    let minutes_left = seconds_left / 60;
+    if minutes_left < 60 {
+        return format!("{} {}", prefix(minutes_left), minute_unit(minutes_left));
     }
-    let hours = seconds / 3600;
-    let minutes = (seconds % 3600) / 60;
+    let hours = minutes_left / 60;
+    let minutes = minutes_left % 60;
+    let hours_text = match language {
+        InterfaceLanguage::Russian => format!(
+            "{} {}",
+            if hours == 1 {
+                "Остался"
+            } else {
+                "Осталось"
+            },
+            fmt_plural_count(hours as usize, "час", "часа", "часов")
+        ),
+        InterfaceLanguage::English => format!(
+            "{} left",
+            if hours == 1 {
+                "1 hour".into()
+            } else {
+                format!("{hours} hours")
+            }
+        ),
+        InterfaceLanguage::Kazakh => format!("{hours} сағат қалды"),
+        InterfaceLanguage::Uzbek => format!("{hours} soat qoldi"),
+    };
     if minutes == 0 {
-        unit(hours, "hour")
+        hours_text
     } else {
-        format!("{} {}", unit(hours, "hour"), unit(minutes, "minute"))
+        format!(
+            "{} {} {}",
+            hours_text,
+            prefix(minutes),
+            minute_unit(minutes)
+        )
     }
+}
+
+fn track_progress_circle(value: f64, max: f64) -> gpui_kit::Img {
+    let progress = if max > 0.0 {
+        (value / max).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let percent = (progress * 100.0).round() as u32;
+    let theme = if light_theme() { "light" } else { "dark" };
+    let directory = cache_dir().join("track-progress");
+    let path = directory.join(format!("{theme}-{percent}.png"));
+    if !path.exists() {
+        let _ = fs::create_dir_all(&directory);
+        let size = 28_i32;
+        let center = 13.5_f32;
+        let radius = 11.0_f32;
+        let stroke = 4.0_f32;
+        let active = if light_theme() {
+            image::Rgba([26, 26, 26, 255])
+        } else {
+            image::Rgba([230, 230, 230, 255])
+        };
+        let inactive = if light_theme() {
+            image::Rgba([0, 0, 0, 61])
+        } else {
+            image::Rgba([77, 77, 77, 255])
+        };
+        let mut image = image::RgbaImage::new(size as u32, size as u32);
+        for y in 0..size {
+            for x in 0..size {
+                let dx = x as f32 - center;
+                let dy = y as f32 - center;
+                let distance = (dx * dx + dy * dy).sqrt();
+                if (distance - radius).abs() > stroke / 2.0 {
+                    continue;
+                }
+                let angle = dy.atan2(dx).to_degrees();
+                let clockwise_from_top = (angle + 90.0).rem_euclid(360.0);
+                let pixel = if clockwise_from_top <= progress as f32 * 360.0 {
+                    active
+                } else {
+                    inactive
+                };
+                image.put_pixel(x as u32, y as u32, pixel);
+            }
+        }
+        let _ = image.save(&path);
+    }
+    img(path).size(px(14.))
 }
 
 fn continue_title_row(title: String, hover_shift: f32, compact: bool) -> Div {
@@ -15350,10 +15502,11 @@ impl YandexFast {
             || (editable_row && self.detail_selected.contains(&index));
         let liked = self.liked_ids.contains(&track.id);
         let duration = track.duration_ms as f64 / 1000.0;
-        let subtitle = if track.content_type.is_empty() {
-            track.artist_line()
-        } else {
+        let is_nonmusic = !track.content_type.is_empty();
+        let subtitle = if is_nonmusic {
             nonmusic_track_subtitle(&track, self.interface_language)
+        } else {
+            track.artist_line()
         };
         let unavailable = !track.available || track.duration_ms == 0;
         let progress_position = if track.remember_position && !track.stream_finished {
@@ -15373,10 +15526,22 @@ impl YandexFast {
         let very_narrow_row = row_width < 400.0;
         let compact_row = self.compact_tracklist || very_narrow_row;
         let album_position_row = self.page == Page::AlbumDetail;
+        let nonmusic_progress = if is_nonmusic && track.remember_position {
+            let finished = track.stream_finished
+                || progress_position
+                    .is_some_and(|position| position + 1.0 >= duration && duration > 0.0);
+            if finished {
+                Some((0.0, duration, true))
+            } else {
+                progress_position.map(|position| (position, duration, false))
+            }
+        } else {
+            None
+        };
         let item = ListItem::new(format!("track-{row_salt}-{}-{}", track.id, index))
             .w_full()
             .px_2()
-            .rounded_lg();
+            .rounded(px(6.));
         let item = if compact_row {
             item.py_1()
         } else {
@@ -15642,13 +15807,6 @@ impl YandexFast {
                                                     .text_color(color_muted())
                                                     .child("E"),
                                             )
-                                        })
-                                        .when(track.stream_finished, |this| {
-                                            this.child(
-                                                Icon::new(IconName::CircleCheck)
-                                                    .small()
-                                                    .text_color(color_fg()),
-                                            )
                                         }),
                                 )
                                 .when(!compact_row, |this| {
@@ -15667,29 +15825,37 @@ impl YandexFast {
                                                 subtitle
                                             }),
                                     )
-                                })
-                                .when_some(progress_position, |this, position| {
-                                    let fraction =
-                                        (position / duration.max(1.0)).clamp(0.015, 1.0) as f32;
-                                    this.child(
-                                        div().pt_1().child(
-                                            div()
-                                                .h(px(3.))
-                                                .w_full()
-                                                .max_w(px(220.))
-                                                .rounded_full()
-                                                .bg(color_panel2())
-                                                .child(
-                                                    div()
-                                                        .h_full()
-                                                        .w(relative(fraction))
-                                                        .rounded_full()
-                                                        .bg(color_yellow().opacity(0.86)),
-                                                ),
-                                        ),
-                                    )
                                 }),
                         )
+                        .when_some(nonmusic_progress, |this, (position, total, finished)| {
+                            this.child(
+                                div()
+                                    .h_flex()
+                                    .flex_shrink_0()
+                                    .items_center()
+                                    .gap_2()
+                                    .mr_9()
+                                    .child(
+                                        div()
+                                            .text_size(px(14.))
+                                            .line_height(px(20.))
+                                            .font_medium()
+                                            .text_color(color_fg())
+                                            .child(format_track_time_left(
+                                                if finished { 0.0 } else { total - position },
+                                                self.interface_language,
+                                            )),
+                                    )
+                                    .child(if finished {
+                                        Icon::new(IconName::CircleCheck)
+                                            .small()
+                                            .text_color(color_fg())
+                                            .into_any_element()
+                                    } else {
+                                        track_progress_circle(position, total).into_any_element()
+                                    }),
+                            )
+                        })
                         .on_click(cx.listener({
                             let track = track.clone();
                             let tracks = tracks.clone();
@@ -26225,10 +26391,11 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        account_subscription_summary, analyze_cover_palette, kazakh_text, parse_csv_line,
-        playback_quality_badge, playlist_csv, rate_limited, seed_hue, stream_quality_key,
-        track_from_csv_cells, uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics,
-        wave_aura_svg, wave_dark_chrome, AnimationQuality, InterfaceLanguage, Page, WaveAuraLayer,
+        account_subscription_summary, analyze_cover_palette, format_continue_remaining,
+        format_track_time_left, kazakh_text, parse_csv_line, playback_quality_badge, playlist_csv,
+        rate_limited, seed_hue, stream_quality_key, track_from_csv_cells, uzbek_text,
+        wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg, wave_dark_chrome,
+        AnimationQuality, InterfaceLanguage, Page, WaveAuraLayer,
     };
 
     #[test]
@@ -26267,6 +26434,30 @@ mod tests {
         }
         assert_eq!(kazakh_text("Настройки"), Some("Баптаулар"));
         assert_eq!(uzbek_text("Настройки"), Some("Sozlamalar"));
+    }
+
+    #[test]
+    fn nonmusic_time_strings_follow_official_desktop_formatting() {
+        assert_eq!(
+            format_continue_remaining(31.0 * 60.0, InterfaceLanguage::Russian),
+            "31 минута"
+        );
+        assert_eq!(
+            format_continue_remaining(90.0 * 60.0, InterfaceLanguage::Russian),
+            "1 час Осталось 30 минут"
+        );
+        assert_eq!(
+            format_track_time_left(31.0 * 60.0, InterfaceLanguage::Russian),
+            "Осталась 31 минута"
+        );
+        assert_eq!(
+            format_track_time_left(23.0 * 60.0, InterfaceLanguage::Russian),
+            "Осталось 23 минуты"
+        );
+        assert_eq!(
+            format_track_time_left(31.0 * 60.0, InterfaceLanguage::English),
+            "Time left: 31 minutes"
+        );
     }
 
     #[test]
