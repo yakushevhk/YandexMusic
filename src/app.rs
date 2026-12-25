@@ -2115,6 +2115,7 @@ pub struct YandexFast {
     nonmusic_lazy_loading: HashSet<String>,
     nonmusic_generation: u64,
     nonmusic_scroll: ScrollHandle,
+    detail_scroll: ScrollHandle,
     nonmusic_tab: usize,
     search_results: Option<SearchResults>,
     search_filter: SearchFilter,
@@ -6810,6 +6811,7 @@ impl YandexFast {
             nonmusic_lazy_loading: HashSet::new(),
             nonmusic_generation: 0,
             nonmusic_scroll: ScrollHandle::new(),
+            detail_scroll: ScrollHandle::new(),
             nonmusic_tab: 0,
             search_results: None,
             search_filter: SearchFilter::All,
@@ -10114,6 +10116,7 @@ impl YandexFast {
             self.detail_filter_input
                 .update(cx, |input, cx| input.clean(window, cx));
         }
+        self.detail_scroll.set_offset(point(px(0.), px(0.)));
         self.push_detail_page(Page::BlockEntities);
         self.detail = None;
         self.detail_loading = true;
@@ -21979,6 +21982,68 @@ impl YandexFast {
 
     fn render_detail(&mut self, cx: &mut Context<Self>) -> Div {
         let body = self.render_detail_body(cx);
+        if self.page == Page::BlockEntities {
+            let title = match &self.detail {
+                Some(DetailData::BlockEntities { title, .. }) => title.clone(),
+                _ => String::new(),
+            };
+            let scroll_y: f32 = self.detail_scroll.offset().y.into();
+            let scrolled = scroll_y > 1.0;
+            let compact = self.viewport_width < 768.0;
+            let scroll_handle = self.detail_scroll.clone();
+            let header = div()
+                .id("block-entities-header")
+                .absolute()
+                .top(px(0.))
+                .left(px(0.))
+                .right(px(0.))
+                .h(px(60.))
+                .px(if compact { px(16.) } else { px(24.) })
+                .flex()
+                .items_center()
+                .gap(if compact { px(12.) } else { px(16.) })
+                .when(scrolled, |this| {
+                    this.bg(color_panel2().opacity(0.92)).cursor_pointer()
+                })
+                .when(!self.nav_history.is_empty(), |this| {
+                    this.child(
+                        Button::new("block-entities-back")
+                            .ghost()
+                            .icon(IconName::ChevronLeft)
+                            .accessibility_label(self.tr("Назад", "Back"))
+                            .on_click(cx.listener(|this, _, _, cx| this.go_back(cx))),
+                    )
+                })
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(px(if scrolled { 22.0 } else { 32.0 }))
+                        .line_height(px(if scrolled { 26.0 } else { 32.0 }))
+                        .font_bold()
+                        .text_color(color_fg())
+                        .child(title),
+                )
+                .on_click(move |_, _, _| {
+                    scroll_handle.set_offset(point(px(0.), px(0.)));
+                });
+            return div()
+                .relative()
+                .size_full()
+                .child(
+                    div()
+                        .size_full()
+                        .pt(px(if compact { 80.0 } else { 96.0 }))
+                        .child(
+                            div()
+                                .id("block-entities-scroll")
+                                .size_full()
+                                .track_scroll(&self.detail_scroll)
+                                .overflow_y_scroll()
+                                .child(body),
+                        ),
+                )
+                .child(header);
+        }
         let mut content = div().v_flex().w_full();
         if !self.nav_history.is_empty() || !self.nav_forward.is_empty() {
             content = content.child(div().px_6().pt_4().child(self.navigation_controls(cx)));
@@ -22888,7 +22953,7 @@ impl YandexFast {
                         self.track_list(&visible_tracks, cx)
                     })
             }
-            DetailData::BlockEntities { title, block } => {
+            DetailData::BlockEntities { block, .. } => {
                 let compact_entities = self.viewport_width < 768.0;
                 let grid_width = self.content_width_estimate();
                 let grid_gap = if self.viewport_width >= 960.0 {
@@ -22974,18 +23039,10 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .w_full()
-                    .px_6()
-                    .py_6()
+                    .when(compact_entities, |this| this.px_4())
+                    .when(!compact_entities, |this| this.px_6())
+                    .pb_6()
                     .gap_6()
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(px(if compact_entities { 26. } else { 32. }))
-                            .line_height(px(if compact_entities { 28. } else { 32. }))
-                            .font_bold()
-                            .text_color(color_fg())
-                            .child(title.clone()),
-                    )
                     .child(
                         div()
                             .h_flex()
@@ -26291,7 +26348,9 @@ impl Render for YandexFast {
                                                         !virtual_library_tracks
                                                             && !matches!(
                                                                 self.page,
-                                                                Page::Search | Page::Settings
+                                                                Page::Search
+                                                                    | Page::Settings
+                                                                    | Page::BlockEntities
                                                             ),
                                                         |this| this.overflow_y_scroll(),
                                                     )

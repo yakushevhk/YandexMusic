@@ -1499,7 +1499,8 @@ impl YandexClient {
         };
         fill_nonmusic_block(&mut block, payload);
         let title = get_string(payload, "title");
-        if block.albums.is_empty()
+        if title.is_empty()
+            && block.albums.is_empty()
             && block.mixes.is_empty()
             && block.promotions.is_empty()
             && block.tracks.is_empty()

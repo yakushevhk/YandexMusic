@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Добавлено
+- Canonical BlockEntities sticky header: `/entities` больше не прокручивает заголовок вместе с grid. Извлечённая official TextHeader модель перенесена в Rust: fixed header `--header-height=60px`, desktop content inset `96px`/mobile `80px`, back control + h1 `32/32` наверху, compact sticky h2 `22/26` после scroll, click по sticky header возвращает к началу; пустые server entity pages с title больше не показывают ложную ошибку.
 - Canonical BlockEntities generalized: внутренние `/entities` теперь поддерживают editorial compilations, chart albums, podcast mixes route и server playlist catalogues; playlist/artist entities парсятся без внешнего fallback, covers prefetch общий для всех supported types, likes/track counts берутся из outer item payload. Entity grid приведён к extracted official layout: container breakpoints `618/815/1010/1206px` → `3/4/5/6` columns и exact `7` columns на viewport `>=1920px`, gap `24px` desktop/`12px` compact.
 - Выбор языка интерфейса появился уже на экране входа, поэтому казахский/узбекский можно включить до авторизации.
 - CI теперь проверяет, что каждая строка, проведённая через UI translator, имеет казахский и узбекский перевод (`scripts/check_i18n.py`).
