@@ -12604,6 +12604,16 @@ impl YandexFast {
     }
 
     fn show_queue_focus_current(&mut self, cx: &mut Context<Self>) {
+        if self.page == Page::NowPlaying && self.now_playing_play_queue {
+            self.now_playing_play_queue = false;
+            if let Some((page, detail)) = self.queue_return.take() {
+                self.page = page;
+                self.detail = detail;
+            }
+            self.focused_track_index = None;
+            cx.notify();
+            return;
+        }
         if self.page == Page::Queue {
             if let Some((page, detail)) = self.queue_return.take() {
                 self.page = page;
@@ -12614,7 +12624,12 @@ impl YandexFast {
             return;
         }
         self.queue_return = Some((self.page, self.detail.clone()));
-        self.open_main_page(Page::Queue, cx);
+        if self.current_track.is_some() {
+            self.open_now_playing(cx);
+            self.now_playing_play_queue = true;
+        } else {
+            self.open_main_page(Page::Queue, cx);
+        }
         self.focused_track_index = self.queue_index;
     }
 
@@ -17598,7 +17613,7 @@ impl YandexFast {
             wave,
             None,
             true,
-            self.viewport_width >= 1120.0,
+            false,
             self.focused_track_index == Some(index),
             "queue",
             cx,
@@ -25574,9 +25589,7 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .when(!compact_now_playing && now_playing_additional, |this| {
-                        this.w(relative(0.5))
-                            .h_full()
-                            .ml(-px(additional_content_indent))
+                        this.flex_1().h_full().ml(-px(additional_content_indent))
                     })
                     .when(!now_playing_additional, |this| {
                         this.w(px(0.)).h(px(0.)).invisible()
@@ -25636,7 +25649,15 @@ impl YandexFast {
         if embedded {
             let scroll_inset = (self.viewport_height * 0.5 - self.viewport_height * 0.09 - 255.0)
                 .max(self.viewport_height * 0.09);
-            content = content.pt(px(scroll_inset)).pb(px(scroll_inset));
+            let content_indent = if self.viewport_width < 1060.0 {
+                20.0
+            } else {
+                44.0
+            };
+            content = content
+                .pt(px(scroll_inset))
+                .pb(px(scroll_inset))
+                .pl(px(content_indent));
         } else {
             content = content
                 .min_h(px((self.viewport_height - 164.0).max(420.0)))
