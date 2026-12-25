@@ -405,6 +405,7 @@ struct TrackModalState {
 struct NavEntry {
     page: Page,
     detail: Option<DetailData>,
+    detail_scroll: Point<Pixels>,
 }
 
 #[derive(Clone)]
@@ -2137,6 +2138,7 @@ pub struct YandexFast {
     nonmusic_scroll: ScrollHandle,
     home_scroll: ScrollHandle,
     detail_scroll: ScrollHandle,
+    nav_restore_generation: u64,
     nonmusic_tab: usize,
     search_results: Option<SearchResults>,
     search_error: Option<String>,
@@ -7348,6 +7350,7 @@ impl YandexFast {
             nonmusic_scroll: ScrollHandle::new(),
             home_scroll: ScrollHandle::new(),
             detail_scroll: ScrollHandle::new(),
+            nav_restore_generation: 0,
             nonmusic_tab: 0,
             search_results: None,
             search_error: None,
@@ -10795,14 +10798,33 @@ impl YandexFast {
     }
 
     fn push_detail_page(&mut self, page: Page) {
-        if self.page != page {
-            self.nav_history.push(NavEntry {
-                page: self.page,
-                detail: self.detail.clone(),
-            });
-            self.nav_forward.clear();
-            self.page = page;
-        }
+        self.nav_history.push(NavEntry {
+            page: self.page,
+            detail: self.detail.clone(),
+            detail_scroll: self.detail_scroll.offset(),
+        });
+        self.nav_forward.clear();
+        self.page = page;
+        self.detail_scroll.set_offset(point(px(0.), px(0.)));
+    }
+
+    fn restore_detail_scroll_deferred(&mut self, offset: Point<Pixels>, cx: &mut Context<Self>) {
+        self.nav_restore_generation = self.nav_restore_generation.wrapping_add(1);
+        let generation = self.nav_restore_generation;
+        cx.spawn(async move |this, cx| {
+            cx.background_spawn(async move {
+                std::thread::sleep(std::time::Duration::from_millis(80));
+            })
+            .await;
+            this.update(cx, |this, cx| {
+                if this.nav_restore_generation == generation {
+                    this.detail_scroll.set_offset(offset);
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn go_back(&mut self, cx: &mut Context<Self>) {
@@ -10812,10 +10834,13 @@ impl YandexFast {
             self.nav_forward.push(NavEntry {
                 page: self.page,
                 detail: self.detail.clone(),
+                detail_scroll: self.detail_scroll.offset(),
             });
             self.page = entry.page;
             self.detail = entry.detail;
+            let restore_offset = entry.detail_scroll;
             cx.notify();
+            self.restore_detail_scroll_deferred(restore_offset, cx);
         }
     }
 
@@ -10826,10 +10851,13 @@ impl YandexFast {
             self.nav_history.push(NavEntry {
                 page: self.page,
                 detail: self.detail.clone(),
+                detail_scroll: self.detail_scroll.offset(),
             });
             self.page = entry.page;
             self.detail = entry.detail;
+            let restore_offset = entry.detail_scroll;
             cx.notify();
+            self.restore_detail_scroll_deferred(restore_offset, cx);
         }
     }
 
@@ -10844,7 +10872,6 @@ impl YandexFast {
             self.detail_filter_input
                 .update(cx, |input, cx| input.clean(window, cx));
         }
-        self.detail_scroll.set_offset(point(px(0.), px(0.)));
         self.push_detail_page(Page::BlockEntities);
         self.detail = None;
         self.detail_loading = true;
@@ -10914,7 +10941,6 @@ impl YandexFast {
     }
 
     fn open_concert(&mut self, concert_id: String, cx: &mut Context<Self>) {
-        self.detail_scroll.set_offset(point(px(0.), px(0.)));
         self.push_detail_page(Page::ConcertDetail);
         self.detail = None;
         self.detail_loading = true;
@@ -28417,6 +28443,18 @@ impl Render for YandexFast {
                                                     .when(self.page == Page::Home, |this| {
                                                         this.track_scroll(&self.home_scroll)
                                                     })
+                                                    .when(
+                                                        matches!(
+                                                            self.page,
+                                                            Page::AlbumDetail
+                                                                | Page::ArtistDetail
+                                                                | Page::PlaylistDetail
+                                                                | Page::ConcertDetail
+                                                        ),
+                                                        |this| {
+                                                            this.track_scroll(&self.detail_scroll)
+                                                        },
+                                                    )
                                                     .when(
                                                         !virtual_library_tracks
                                                             && !matches!(
