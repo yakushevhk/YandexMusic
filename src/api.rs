@@ -294,6 +294,19 @@ pub struct HomeNeuroItem {
 }
 
 #[derive(Clone, Debug, Default)]
+pub struct HomeConcert {
+    pub id: String,
+    pub title: String,
+    pub city: String,
+    pub place: String,
+    pub datetime: String,
+    pub cover_uri: String,
+    pub cover_color: String,
+    pub content_rating: String,
+    pub rank: u64,
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct HomeLandingBlock {
     pub id: String,
     pub block_type: String,
@@ -302,11 +315,13 @@ pub struct HomeLandingBlock {
     pub view_all_link: String,
     pub source_uri: String,
     pub source_count_web: u64,
+    pub show_policy: String,
     pub loaded: bool,
     pub entities: Vec<HomeLandingEntity>,
     pub playlist: Option<Playlist>,
     pub tracks: Vec<Track>,
     pub neuromusic: Vec<HomeNeuroItem>,
+    pub concerts: Vec<HomeConcert>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1446,11 +1461,13 @@ impl YandexClient {
             view_all_link: get_string(&view_all, "weblink"),
             source_uri: get_string(&source, "uri"),
             source_count_web: get_u64(&source, "countWeb"),
+            show_policy: get_string(&data, "showPolicy"),
             loaded: false,
             entities: Vec::new(),
             playlist: None,
             tracks: Vec::new(),
             neuromusic: Vec::new(),
+            concerts: Vec::new(),
         }
     }
 
@@ -1470,8 +1487,21 @@ impl YandexClient {
                     let item_type = get_string(&item, "type");
                     let data = item.get("data").cloned().unwrap_or(Value::Null);
                     if item_type.contains("album") {
-                        let album =
+                        let mut album =
                             parse_album(&data.get("album").cloned().unwrap_or(data.clone()));
+                        if album.artists.is_empty() {
+                            album.artists = data
+                                .get("artists")
+                                .and_then(|artists| artists.as_array())
+                                .map(|artists| {
+                                    artists
+                                        .iter()
+                                        .map(|artist| get_string(artist, "name"))
+                                        .filter(|name| !name.is_empty())
+                                        .collect()
+                                })
+                                .unwrap_or_default();
+                        }
                         if !album.id.is_empty() {
                             block.entities.push(HomeLandingEntity::Album(album));
                         }
@@ -1514,6 +1544,37 @@ impl YandexClient {
                     .iter()
                     .map(|item| parse_track(&item.get("track").cloned().unwrap_or(item.clone())))
                     .filter(|track| !track.id.is_empty())
+                    .collect();
+            }
+            "CONCERTS_PERSONAL" | "CONCERTS_TOP" | "EDITORIAL_CONCERTS" | "VIEWED_CONCERTS" => {
+                block.concerts = payload
+                    .get("concerts")
+                    .and_then(|items| items.as_array())
+                    .cloned()
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|item| {
+                        let cover = item.get("cover").cloned().unwrap_or(Value::Null);
+                        HomeConcert {
+                            id: get_string(item, "id"),
+                            title: get_string(item, "concertTitle"),
+                            city: get_string(item, "city"),
+                            place: get_string(item, "place"),
+                            datetime: get_string(item, "datetime"),
+                            cover_uri: {
+                                let uri = get_string(&cover, "uri");
+                                if uri.ends_with("/orig") {
+                                    uri.replace("/orig", "/400x400")
+                                } else {
+                                    uri
+                                }
+                            },
+                            cover_color: get_string(&cover, "color"),
+                            content_rating: get_string(item, "contentRating"),
+                            rank: get_u64(item, "rank"),
+                        }
+                    })
+                    .filter(|item| !item.id.is_empty())
                     .collect();
             }
             "NEUROMUSIC" => {
@@ -1615,59 +1676,35 @@ impl YandexClient {
         if landing.tabs.is_empty() {
             return Err(anyhow!("Яндекс API: empty main landing skeleton"));
         }
-        let mut requests = Vec::new();
-        for (tab_index, tab) in landing.tabs.iter().enumerate() {
-            for (block_index, block) in tab.blocks.iter().enumerate() {
-                if !block.source_uri.is_empty() {
-                    requests.push((
-                        tab_index,
-                        block_index,
-                        block.source_uri.clone(),
-                        block.block_type.clone(),
-                        block.source_count_web,
-                    ));
-                }
-            }
-        }
-        let responses = std::thread::scope(|scope| {
-            let workers: Vec<_> = requests
-                .iter()
-                .map(|(tab_index, block_index, uri, block_type, count_web)| {
-                    scope.spawn(move || {
-                        let result = if *count_web > 0 {
-                            let key = if block_type == "CHART_TRACKS" {
-                                "limit"
-                            } else {
-                                "count"
-                            };
-                            self.get(uri, &[(key, count_web.to_string())])
-                        } else {
-                            self.get(uri, &[])
-                        };
-                        (*tab_index, *block_index, result)
-                    })
-                })
-                .collect();
-            workers
-                .into_iter()
-                .map(|worker| worker.join().expect("home landing worker"))
-                .collect::<Vec<_>>()
-        });
-        for (tab_index, block_index, result) in responses {
-            if let Ok(payload) = result {
-                if let Some(block) = landing
-                    .tabs
-                    .get_mut(tab_index)
-                    .and_then(|tab| tab.blocks.get_mut(block_index))
-                {
-                    Self::fill_home_block(block, &payload);
-                }
-            }
-        }
         if landing.selected_tab_index >= landing.tabs.len() {
             landing.selected_tab_index = 0;
         }
         Ok(landing)
+    }
+
+    pub fn load_home_block(&self, block: &mut HomeLandingBlock) -> Result<()> {
+        let result = (|| {
+            if block.source_uri.is_empty() {
+                return Ok(());
+            }
+            let payload = if block.source_count_web > 0 {
+                let key = if block.block_type == "CHART_TRACKS" {
+                    "limit"
+                } else {
+                    "count"
+                };
+                self.get(
+                    &block.source_uri,
+                    &[(key, block.source_count_web.to_string())],
+                )?
+            } else {
+                self.get(&block.source_uri, &[])?
+            };
+            Self::fill_home_block(block, &payload);
+            Ok(())
+        })();
+        block.loaded = true;
+        result
     }
 
     pub fn home(&self) -> Result<HomeData> {
@@ -3356,6 +3393,28 @@ mod tests {
             Some(30)
         );
         assert_eq!(chart.tracks[0].title, "Чартовый");
+    }
+
+    #[test]
+    fn home_concerts_parse_poster_and_metadata() {
+        let mut block = HomeLandingBlock {
+            block_type: "CONCERTS_TOP".into(),
+            ..HomeLandingBlock::default()
+        };
+        YandexClient::fill_home_block(
+            &mut block,
+            &serde_json::json!({
+                "concerts": [{
+                    "id": "c1", "concertTitle": "Macan", "city": "Москва",
+                    "place": "Арена", "datetime": "2026-12-27T20:00:00+03:00",
+                    "cover": {"uri": "https://avatars.mds.yandex.net/get-afishanew/1/x/orig", "color": "#222222"},
+                    "contentRating": "16+", "rank": 1
+                }]
+            }),
+        );
+        assert_eq!(block.concerts.len(), 1);
+        assert!(block.concerts[0].cover_uri.ends_with("/400x400"));
+        assert_eq!(block.concerts[0].rank, 1);
     }
 
     #[test]

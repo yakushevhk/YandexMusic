@@ -2119,8 +2119,11 @@ pub struct YandexFast {
     nonmusic_loading: bool,
     nonmusic_failed: bool,
     nonmusic_lazy_loading: HashSet<String>,
+    home_lazy_loading: HashSet<String>,
     nonmusic_generation: u64,
+    home_generation: u64,
     nonmusic_scroll: ScrollHandle,
+    home_scroll: ScrollHandle,
     detail_scroll: ScrollHandle,
     nonmusic_tab: usize,
     search_results: Option<SearchResults>,
@@ -2442,6 +2445,63 @@ fn format_genres(genres: &[String]) -> String {
 
 // В русском нельзя подставлять одну форму существительного для всех чисел:
 // 1 трек/глава, 2–4 трека/главы, всё остальное — треков/глав.
+fn concert_date_parts(datetime: &str, language: InterfaceLanguage) -> (String, String) {
+    let Ok(date) = chrono::DateTime::parse_from_rfc3339(datetime) else {
+        return (String::new(), String::new());
+    };
+    let month = match (language, date.month()) {
+        (InterfaceLanguage::Russian, 1) => "янв.",
+        (InterfaceLanguage::Russian, 2) => "февр.",
+        (InterfaceLanguage::Russian, 3) => "мар.",
+        (InterfaceLanguage::Russian, 4) => "апр.",
+        (InterfaceLanguage::Russian, 5) => "мая",
+        (InterfaceLanguage::Russian, 6) => "июн.",
+        (InterfaceLanguage::Russian, 7) => "июл.",
+        (InterfaceLanguage::Russian, 8) => "авг.",
+        (InterfaceLanguage::Russian, 9) => "сент.",
+        (InterfaceLanguage::Russian, 10) => "окт.",
+        (InterfaceLanguage::Russian, 11) => "нояб.",
+        (InterfaceLanguage::Russian, 12) => "дек.",
+        (InterfaceLanguage::Kazakh, 1) => "қаң.",
+        (InterfaceLanguage::Kazakh, 2) => "ақп.",
+        (InterfaceLanguage::Kazakh, 3) => "нау.",
+        (InterfaceLanguage::Kazakh, 4) => "сәу.",
+        (InterfaceLanguage::Kazakh, 5) => "мам.",
+        (InterfaceLanguage::Kazakh, 6) => "мау.",
+        (InterfaceLanguage::Kazakh, 7) => "шіл.",
+        (InterfaceLanguage::Kazakh, 8) => "там.",
+        (InterfaceLanguage::Kazakh, 9) => "қыр.",
+        (InterfaceLanguage::Kazakh, 10) => "қаз.",
+        (InterfaceLanguage::Kazakh, 11) => "қар.",
+        (InterfaceLanguage::Kazakh, 12) => "жел.",
+        (InterfaceLanguage::Uzbek, 1) => "yan.",
+        (InterfaceLanguage::Uzbek, 2) => "fev.",
+        (InterfaceLanguage::Uzbek, 3) => "mar.",
+        (InterfaceLanguage::Uzbek, 4) => "apr.",
+        (InterfaceLanguage::Uzbek, 5) => "may",
+        (InterfaceLanguage::Uzbek, 6) => "iyun",
+        (InterfaceLanguage::Uzbek, 7) => "iyul",
+        (InterfaceLanguage::Uzbek, 8) => "avg.",
+        (InterfaceLanguage::Uzbek, 9) => "sen.",
+        (InterfaceLanguage::Uzbek, 10) => "okt.",
+        (InterfaceLanguage::Uzbek, 11) => "noy.",
+        (InterfaceLanguage::Uzbek, 12) => "dek.",
+        (_, 1) => "Jan",
+        (_, 2) => "Feb",
+        (_, 3) => "Mar",
+        (_, 4) => "Apr",
+        (_, 5) => "May",
+        (_, 6) => "Jun",
+        (_, 7) => "Jul",
+        (_, 8) => "Aug",
+        (_, 9) => "Sep",
+        (_, 10) => "Oct",
+        (_, 11) => "Nov",
+        _ => "Dec",
+    };
+    (date.day().to_string(), month.into())
+}
+
 fn fmt_plural_count(count: usize, one: &str, few: &str, many: &str) -> String {
     let tens = count % 100;
     let ones = count % 10;
@@ -3320,6 +3380,8 @@ fn nonmusic_block_estimated_height(kind: &str) -> f32 {
         "CHART_ALBUMS" | "PODCASTS_CHART_ALBUMS" => 322.0,
         "NON_MUSIC_EDITORIAL_COMPILATION" | "EDITORIAL_COMPILATION" => 316.0,
         "CONTINUE_LISTEN" => 138.0,
+        "NEUROMUSIC" => 132.0,
+        "CONCERTS_PERSONAL" | "CONCERTS_TOP" | "EDITORIAL_CONCERTS" | "VIEWED_CONCERTS" => 400.0,
         _ => 316.0,
     }
 }
@@ -7071,8 +7133,11 @@ impl YandexFast {
             nonmusic_loading: false,
             nonmusic_failed: false,
             nonmusic_lazy_loading: HashSet::new(),
+            home_lazy_loading: HashSet::new(),
             nonmusic_generation: 0,
+            home_generation: 0,
             nonmusic_scroll: ScrollHandle::new(),
+            home_scroll: ScrollHandle::new(),
             detail_scroll: ScrollHandle::new(),
             nonmusic_tab: 0,
             search_results: None,
@@ -8674,30 +8739,6 @@ impl YandexFast {
                                         .iter()
                                         .map(|uri| crate::api::cover_url(uri, "100x100")),
                                 );
-                                for block in &tab.blocks {
-                                    if let Some(playlist) = block.playlist.as_ref() {
-                                        urls.push(playlist.cover_url("100x100"));
-                                    }
-                                    urls.extend(cover_urls_for_tracks(&block.tracks));
-                                    for entity in &block.entities {
-                                        match entity {
-                                            HomeLandingEntity::Playlist(playlist) => {
-                                                urls.push(playlist.cover_url("100x100"));
-                                                urls.push(playlist.cover_url("400x400"));
-                                            }
-                                            HomeLandingEntity::Album(album) => {
-                                                urls.push(crate::api::cover_url(
-                                                    &album.cover_uri,
-                                                    "100x100",
-                                                ));
-                                                urls.push(crate::api::cover_url(
-                                                    &album.cover_uri,
-                                                    "400x400",
-                                                ));
-                                            }
-                                        }
-                                    }
-                                }
                             }
                         }
                         urls.extend(
@@ -8708,6 +8749,33 @@ impl YandexFast {
                         );
                         this.prefetch_covers(urls, cx);
                         this.home = Some(home);
+                        this.home_generation = this.home_generation.wrapping_add(1);
+                        for tab_index in 0..1 {
+                            let mut preloaded = 0usize;
+                            let block_count = this
+                                .home
+                                .as_ref()
+                                .and_then(|home| home.landing.as_ref())
+                                .and_then(|landing| landing.tabs.get(tab_index))
+                                .map(|tab| tab.blocks.len())
+                                .unwrap_or_default();
+                            for block_index in 0..block_count {
+                                if preloaded >= 2 {
+                                    break;
+                                }
+                                let has_source = this
+                                    .home
+                                    .as_ref()
+                                    .and_then(|home| home.landing.as_ref())
+                                    .and_then(|landing| landing.tabs.get(tab_index))
+                                    .and_then(|tab| tab.blocks.get(block_index))
+                                    .is_some_and(|block| !block.source_uri.is_empty());
+                                if has_source {
+                                    this.load_next_home_block(tab_index, block_index, cx);
+                                    preloaded += 1;
+                                }
+                            }
+                        }
                     }
                     Err(_err) => {
                         // The canonical landing already exposes the unstable-music state;
@@ -8855,6 +8923,135 @@ impl YandexFast {
             .ok();
         })
         .detach();
+    }
+
+    fn load_next_home_block(
+        &mut self,
+        tab_index: usize,
+        block_index: usize,
+        cx: &mut Context<Self>,
+    ) {
+        if self.token.is_empty() {
+            return;
+        }
+        let Some(block) = self
+            .home
+            .as_ref()
+            .and_then(|home| home.landing.as_ref())
+            .and_then(|landing| landing.tabs.get(tab_index))
+            .and_then(|tab| tab.blocks.get(block_index))
+            .cloned()
+        else {
+            return;
+        };
+        if block.loaded || block.source_uri.is_empty() {
+            return;
+        }
+        let loading_key = format!("{tab_index}:{}", block.id);
+        if !self.home_lazy_loading.insert(loading_key.clone()) {
+            return;
+        }
+        let generation = self.home_generation;
+        let token = self.token.clone();
+        let language = self.interface_language.code();
+        let block_id = block.id.clone();
+        cx.spawn(async move |this, cx| {
+            let (loaded_block, _result) = cx
+                .background_spawn(async move {
+                    let client = YandexClient::new(token).with_language(language);
+                    let mut block = block;
+                    let result = client.load_home_block(&mut block);
+                    (block, result)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.home_lazy_loading.remove(&loading_key);
+                if this.home_generation != generation {
+                    return;
+                }
+                let mut urls = Vec::new();
+                if let Some(playlist) = loaded_block.playlist.as_ref() {
+                    urls.push(playlist.cover_url("100x100"));
+                }
+                urls.extend(cover_urls_for_tracks(&loaded_block.tracks));
+                urls.extend(
+                    loaded_block
+                        .concerts
+                        .iter()
+                        .map(|concert| crate::api::cover_url(&concert.cover_uri, "400x400")),
+                );
+                for entity in &loaded_block.entities {
+                    match entity {
+                        HomeLandingEntity::Playlist(playlist) => {
+                            urls.push(playlist.cover_url("100x100"));
+                            urls.push(playlist.cover_url("400x400"));
+                        }
+                        HomeLandingEntity::Album(album) => {
+                            urls.push(crate::api::cover_url(&album.cover_uri, "100x100"));
+                            urls.push(crate::api::cover_url(&album.cover_uri, "400x400"));
+                        }
+                    }
+                }
+                this.prefetch_covers(urls, cx);
+                if let Some(home) = this.home.as_mut() {
+                    if let Some(landing) = home.landing.as_mut() {
+                        if let Some(tab) = landing.tabs.get_mut(tab_index) {
+                            if let Some(existing) = tab
+                                .blocks
+                                .iter_mut()
+                                .find(|existing| existing.id == block_id)
+                            {
+                                *existing = loaded_block;
+                            }
+                            tab.blocks.retain(|block| {
+                                !block.loaded
+                                    || !block.entities.is_empty()
+                                    || !block.tracks.is_empty()
+                                    || !block.neuromusic.is_empty()
+                                    || !block.concerts.is_empty()
+                            });
+                        }
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn maybe_load_next_home_block(&mut self, cx: &mut Context<Self>) {
+        let Some(landing) = self.home.as_ref().and_then(|home| home.landing.as_ref()) else {
+            return;
+        };
+        if landing.tabs.is_empty() {
+            return;
+        }
+        let selected = if self.home_trends_tab { 1 } else { 0 }.min(landing.tabs.len() - 1);
+        let blocks = &landing.tabs[selected].blocks;
+        let hero_height = (self.viewport_height * 0.56).max(500.0);
+        let base_y = hero_height + 116.0;
+        let scroll_y: f32 = self.home_scroll.offset().y.into();
+        let viewport = self.viewport_height.max(1.0);
+        let visible_bottom = -scroll_y + viewport;
+        let mut block_top = base_y;
+        let mut to_load = Vec::new();
+        for (index, block) in blocks.iter().enumerate() {
+            let always_load_hidden = block.show_policy == "LOAD_AND_SHOW";
+            if !block.loaded
+                && !block.source_uri.is_empty()
+                && (always_load_hidden || block_top < visible_bottom)
+                && !self
+                    .home_lazy_loading
+                    .contains(&format!("{selected}:{}", block.id))
+            {
+                to_load.push(index);
+            }
+            block_top += nonmusic_block_estimated_height(&block.block_type) + 24.0;
+        }
+        for block_index in to_load {
+            self.load_next_home_block(selected, block_index, cx);
+        }
     }
 
     fn load_next_nonmusic_block(
@@ -17975,7 +18172,7 @@ impl YandexFast {
                 .card(
                     CardAction::Album(album.id.clone()),
                     album.title.clone(),
-                    album_type_artist_subtitle(album, self.interface_language),
+                    album.artists.join(", "),
                     crate::api::cover_url(&album.cover_uri, "400x400"),
                     cx,
                 )
@@ -18087,6 +18284,160 @@ impl YandexFast {
         )
     }
 
+    fn home_concert_card(
+        &self,
+        concert: &HomeConcert,
+        index: usize,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let viewport_width = self.viewport_width;
+        let content_width = self.content_width_estimate();
+        let card_width = if (1240.0..1400.0).contains(&viewport_width) {
+            (content_width - 48.0) / 4.0
+        } else if (1400.0..1690.0).contains(&viewport_width) {
+            (content_width - 64.0) / 5.0
+        } else if (1690.0..=1920.0).contains(&viewport_width) {
+            (content_width - 80.0) / 6.0
+        } else {
+            content_width.clamp(210.0, 260.0)
+        };
+        let card_height = card_width / 0.8;
+        let (day, month) = concert_date_parts(&concert.datetime, self.interface_language);
+        let url = crate::api::cover_url(&concert.cover_uri, "400x400");
+        let link = format!("https://music.yandex.ru/concert/{}", concert.id);
+        let image = if let Some(path) = cached_cover_variant(&url) {
+            img(path)
+        } else {
+            img(url)
+        };
+        let details = [concert.place.clone(), concert.content_rating.clone()]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" • ");
+        div()
+            .id(format!("home-concert-{index}"))
+            .relative()
+            .w(px(card_width))
+            .h(px(card_height))
+            .flex_shrink_0()
+            .rounded(px(12.))
+            .overflow_hidden()
+            .bg(hex_to_hsla(&concert.cover_color).unwrap_or_else(color_panel2))
+            .cursor_pointer()
+            .child(
+                image
+                    .object_fit(ObjectFit::Cover)
+                    .rounded(px(12.))
+                    .w_full()
+                    .h_full(),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(px(12.))
+                    .bg(linear_gradient(
+                        180.0,
+                        linear_color_stop(color_black().opacity(0.0), 0.35),
+                        linear_color_stop(color_black().opacity(0.72), 1.0),
+                    )),
+            )
+            .when(concert.rank > 0, |this| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top(px(8.))
+                        .left(px(8.))
+                        .text_size(px(20.))
+                        .line_height(px(24.))
+                        .font_bold()
+                        .text_color(color_fg())
+                        .child(concert.rank.to_string()),
+                )
+            })
+            .child(
+                div()
+                    .absolute()
+                    .bottom(px(8.))
+                    .left(px(8.))
+                    .right(px(8.))
+                    .v_flex()
+                    .gap_2()
+                    .child(
+                        div()
+                            .line_clamp(3)
+                            .text_size(px(15.))
+                            .line_height(px(20.))
+                            .font_bold()
+                            .text_color(color_fg())
+                            .child(concert.title.clone()),
+                    )
+                    .child(
+                        div()
+                            .h_flex()
+                            .w_full()
+                            .items_center()
+                            .gap(px(10.))
+                            .child(
+                                div()
+                                    .w(px(56.))
+                                    .h(px(68.))
+                                    .flex_shrink_0()
+                                    .rounded(px(6.))
+                                    .bg(color_fg().opacity(0.08))
+                                    .v_flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(
+                                        div()
+                                            .text_size(px(20.))
+                                            .line_height(px(24.))
+                                            .font_bold()
+                                            .text_color(color_fg())
+                                            .child(day),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(13.))
+                                            .line_height(px(16.))
+                                            .font_medium()
+                                            .text_color(color_muted())
+                                            .child(month),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .v_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .text_size(px(14.))
+                                            .line_height(px(20.))
+                                            .font_medium()
+                                            .text_color(color_fg())
+                                            .child(concert.city.clone()),
+                                    )
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .text_size(px(14.))
+                                            .line_height(px(20.))
+                                            .font_medium()
+                                            .text_color(color_muted())
+                                            .child(details),
+                                    ),
+                            ),
+                    ),
+            )
+            .on_click(cx.listener(move |_, _, _, _| {
+                let _ = open::that(&link);
+            }))
+            .into_any_element()
+    }
+
     fn render_home_landing_block(
         &mut self,
         block: &HomeLandingBlock,
@@ -18126,6 +18477,29 @@ impl YandexFast {
             }
             "OPEN_PLAYLIST" | "SMART_OPEN_PLAYLIST" | "CHART_TRACKS" => {
                 self.home_landing_track_block(block, cx)
+            }
+            "CONCERTS_PERSONAL" | "CONCERTS_TOP" | "EDITORIAL_CONCERTS" | "VIEWED_CONCERTS" => {
+                let cards: Vec<AnyElement> = block
+                    .concerts
+                    .iter()
+                    .enumerate()
+                    .map(|(index, concert)| self.home_concert_card(concert, index, cx))
+                    .collect();
+                if cards.is_empty() {
+                    return None;
+                }
+                Some(
+                    canonical_nonmusic_carousel_section(
+                        &format!("home-{}", block.id),
+                        block.title.clone(),
+                        &block.view_all_link,
+                        &block.description,
+                        cards,
+                        self.viewport_width >= 768.0,
+                        cx,
+                    )
+                    .into_any_element(),
+                )
             }
             "NEUROMUSIC" => {
                 if block.neuromusic.is_empty() {
@@ -18210,7 +18584,7 @@ impl YandexFast {
         } else {
             ((content_width - 20.0) / 2.0).min(360.0)
         };
-        let home_padding = if dense_height { 16.0 } else { 32.0 };
+        let home_padding = if dense_height { 16.0 } else { 24.0 };
         let hero_height = (self.viewport_height * 0.56).max(500.0);
         let hero_width =
             (self.viewport_width - self.sidebar_width_for_viewport(self.viewport_width) - 24.0)
@@ -18298,7 +18672,7 @@ impl YandexFast {
             .v_flex()
             .w_full()
             .when(dense_height, |this| this.gap(px(16.)).p_4())
-            .when(!dense_height, |this| this.gap(px(24.)).p_8())
+            .when(!dense_height, |this| this.gap(px(24.)).p_6())
             .child(
                 div()
                     .relative()
@@ -18488,6 +18862,7 @@ impl YandexFast {
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.home_trends_tab = false;
+                        this.home_scroll.set_offset(point(px(0.), px(0.)));
                         cx.notify();
                     })),
                 )
@@ -18501,6 +18876,7 @@ impl YandexFast {
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.home_trends_tab = true;
+                        this.home_scroll.set_offset(point(px(0.), px(0.)));
                         cx.notify();
                     })),
                 ),
@@ -18697,11 +19073,21 @@ impl YandexFast {
             let active_index = if self.home_trends_tab { 1 } else { 0 };
             if let Some(tab) = landing.tabs.get(active_index) {
                 for block in tab.blocks.clone() {
+                    if !block.loaded {
+                        if block.show_policy != "LOAD_AND_SHOW" {
+                            content = content.child(nonmusic_block_skeleton(
+                                &block.block_type,
+                                nonmusic_block_estimated_height(&block.block_type),
+                            ));
+                        }
+                        continue;
+                    }
                     if let Some(element) = self.render_home_landing_block(&block, cx) {
                         content = content.child(element);
                     }
                 }
             }
+            self.maybe_load_next_home_block(cx);
             return content.child(div().pt_8().pb_8().child(self.render_footer(cx)));
         }
         if self.home_trends_tab && !home.chart.is_empty() {
@@ -26879,6 +27265,9 @@ impl Render for YandexFast {
                 if this.page == Page::NonMusic {
                     this.maybe_load_next_nonmusic_block(cx);
                 }
+                if this.page == Page::Home {
+                    this.maybe_load_next_home_block(cx);
+                }
             }))
             .bg(app_background())
             .text_color(color_fg())
@@ -27058,6 +27447,9 @@ impl Render for YandexFast {
                                                     .size_full()
                                                     .when(self.page == Page::NonMusic, |this| {
                                                         this.track_scroll(&self.nonmusic_scroll)
+                                                    })
+                                                    .when(self.page == Page::Home, |this| {
+                                                        this.track_scroll(&self.home_scroll)
                                                     })
                                                     .when(
                                                         !virtual_library_tracks
