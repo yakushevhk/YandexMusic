@@ -762,7 +762,7 @@ fn fill_nonmusic_block(block: &mut NonMusicBlock, payload: &Value) {
                     color: get_string(first_cover, "color"),
                 })
             })
-            .take(14)
+            .take(100)
             .collect();
     }
     if let Some(items) = payload.get("items").and_then(|x| x.as_array()) {

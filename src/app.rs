@@ -2312,12 +2312,15 @@ fn parse_yandex_music_link(input: &str) -> Option<YandexLink> {
             numeric_segment(id).map(|id| YandexLink::Track(id.to_string()))
         }
         ["artist", id] => numeric_segment(id).map(|id| YandexLink::Artist(id.to_string())),
-        ["entities", "editorial-compilation", id]
-        | ["entities", "non-music-editorial-compilation", id]
-        | ["entities", "mixes-grid", id]
-        | ["entities", "chart-albums", id] => {
+        ["entities", _, id] => {
             (!id.is_empty()).then(|| YandexLink::BlockEntities((*id).to_string()))
         }
+        ["entities"] => url
+            .query_pairs()
+            .find(|(key, _)| key == "blockId")
+            .and_then(|(_, id)| {
+                (!id.is_empty()).then(|| YandexLink::BlockEntities(id.into_owned()))
+            }),
         ["non-music", "editorial", "playlist", id] => {
             (!id.is_empty()).then(|| YandexLink::BlockEntities((*id).to_string()))
         }
@@ -5789,6 +5792,23 @@ fn cover_with_radius(url: String, size: f32, radius: f32) -> Div {
                     .h_full(),
             )
         })
+}
+
+fn canonical_entity_cover_shadow() -> Vec<gpui_kit::BoxShadow> {
+    let strong = if light_theme() {
+        rgb_to_hsla(0.0, 0.0, 0.0, 0.48)
+    } else {
+        rgb_to_hsla(1.0, 1.0, 1.0, 0.48)
+    };
+    let soft = if light_theme() {
+        rgb_to_hsla(0.0, 0.0, 0.0, 0.24)
+    } else {
+        rgb_to_hsla(1.0, 1.0, 1.0, 0.24)
+    };
+    vec![
+        gpui_kit::BoxShadow::new(px(0.), px(1.), strong).blur_radius(px(4.)),
+        gpui_kit::BoxShadow::new(px(0.), px(-1.), soft).blur_radius(px(4.)),
+    ]
 }
 
 fn mix_cover_image(url: &str, size: f32) -> gpui_kit::Div {
@@ -10157,7 +10177,7 @@ impl YandexFast {
                             block
                                 .mixes
                                 .iter()
-                                .map(|mix| crate::api::cover_url(&mix.cover_uri, "400x400")),
+                                .map(|mix| crate::api::cover_url(&mix.cover_uri, "100x100")),
                         );
                         this.prefetch_covers(urls, cx);
                         this.detail = Some(DetailData::BlockEntities {
@@ -15489,6 +15509,7 @@ impl YandexFast {
         let cover_with_controls = div()
             .relative()
             .group("entity-card")
+            .shadow(canonical_entity_cover_shadow())
             .size(px(card_width))
             .child(cover_with_radius(
                 cover_url.clone(),
@@ -15646,26 +15667,30 @@ impl YandexFast {
             .min_w_0()
             .min_h(px(60.))
             .gap_1()
+            .when(artist_card, |this| this.items_center())
             .child(
                 div()
                     .w_full()
-                    .truncate()
+                    .when(!artist_card, |this| this.truncate())
+                    .when(artist_card, |this| this.line_clamp(2).text_center())
                     .text_size(px(13.))
                     .line_height(px(18.))
                     .font_medium()
                     .text_color(color_fg())
                     .child(title),
             )
-            .child(
-                div()
-                    .w_full()
-                    .truncate()
-                    .text_size(px(13.))
-                    .line_height(px(18.))
-                    .font_medium()
-                    .text_color(color_muted())
-                    .child(subtitle),
-            )
+            .when(!artist_card, |this| {
+                this.child(
+                    div()
+                        .w_full()
+                        .truncate()
+                        .text_size(px(13.))
+                        .line_height(px(18.))
+                        .font_medium()
+                        .text_color(color_muted())
+                        .child(subtitle),
+                )
+            })
             .when(likes_count > 0, |this| {
                 this.child(
                     div()
@@ -23008,6 +23033,60 @@ impl YandexFast {
                         .into_any_element()
                     })
                     .collect();
+                cards.extend(block.mixes.iter().map(|mix| {
+                    let cover_url = crate::api::cover_url(&mix.cover_uri, "100x100");
+                    let link = nonmusic_link_url(&mix.weblink);
+                    div()
+                        .id(format!("block-entity-mix-{}-{}", block.id, mix.id))
+                        .w(px(entity_card_width))
+                        .h(px(entity_card_width))
+                        .flex_shrink_0()
+                        .rounded(px(8.))
+                        .bg(color_fg().opacity(if light_theme() { 0.07 } else { 0.08 }))
+                        .hover(|this| {
+                            this.bg(color_fg().opacity(if light_theme() { 0.1 } else { 0.12 }))
+                        })
+                        .cursor_pointer()
+                        .v_flex()
+                        .items_center()
+                        .justify_between()
+                        .px(px(10.))
+                        .py(px(entity_card_width * 0.1))
+                        .child(
+                            div()
+                                .h(px(entity_card_width * 0.6))
+                                .w_full()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(mix_cover_image(&cover_url, entity_card_width * 0.56)),
+                        )
+                        .child(
+                            div()
+                                .h(px(40.))
+                                .w_full()
+                                .mb_4()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(
+                                    div()
+                                        .text_center()
+                                        .text_size(px(if compact_entities { 14.0 } else { 20.0 }))
+                                        .line_height(px(20.))
+                                        .line_clamp(2)
+                                        .font_bold()
+                                        .text_color(color_fg())
+                                        .child(mix.title.clone()),
+                                ),
+                        )
+                        .on_click(move |_, _, _| {
+                            if !link.is_empty() {
+                                let _ = open::that(&link);
+                            }
+                        })
+                        .into_any_element()
+                }));
                 cards.extend(block.playlists.iter().map(|playlist| {
                     self.card_with_chart_sized(
                         CardAction::Playlist(playlist.clone()),
@@ -26946,6 +27025,16 @@ mod tests {
                 "https://music.yandex.ru/non-music/editorial/playlist/catalogue_main_editorial"
             ),
             Some(YandexLink::BlockEntities("catalogue_main_editorial".into()))
+        );
+        assert_eq!(
+            parse_yandex_music_link("https://music.yandex.ru/entities/mixes-music/main_mixes"),
+            Some(YandexLink::BlockEntities("main_mixes".into()))
+        );
+        assert_eq!(
+            parse_yandex_music_link(
+                "https://music.yandex.ru/entities?blockType=new-playlists&blockId=editorial_playlists"
+            ),
+            Some(YandexLink::BlockEntities("editorial_playlists".into()))
         );
     }
 
