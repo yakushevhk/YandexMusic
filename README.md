@@ -4,249 +4,103 @@
 
 **Неофициальный нативный десктоп-клиент Яндекс Музыки на Rust + GPUI**
 
-> **Правовой статус:** YandexFast — публичная независимая open-source сборка для энтузиастов. Проект **не является продуктом Яндекса, не аффилирован с Яндексом, не поддержан и не одобрен им**. «Яндекс Музыка», сервис, товарные знаки и контент принадлежат их правообладателям. Код распространяется по MIT **as-is**; вопросы и ошибки направляйте владельцу репозитория через [GitHub Issues](../../issues).
-
-Экспериментальный проект: проверить, насколько быстрым, лёгким и приятным может быть музыкальный клиент без Electron и Chromium.
-
-[![CI](https://github.com/yakushevhk/YandexMusic/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/yakushevhk/YandexMusic?display_name=tag)](../../releases)
+[![CI](https://github.com/yakushevhk/YandexMusic/actions/workflows/ci.yml/badge.svg)](https://github.com/yakushevhk/YandexMusic/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yakushevhk/YandexMusic?display_name=tag)](https://github.com/yakushevhk/YandexMusic/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 </div>
 
-## Возможности
+> **Правовой статус.** YandexFast — независимый open-source проект, не продукт Яндекса, не аффилирован с Яндексом и не одобрен им. «Яндекс Музыка», сервис, товарные знаки и контент принадлежат правообладателям. Код распространяется по MIT **as-is**. Проект не обходит DRM, региональные или сервисные ограничения и не предоставляет доступ к защищённой музыке без прав сервиса.
 
-- Progressive streaming HQ / Lossless: воспроизведение начинается по мере поступления аудиобайт без лишнего probing к концу потока, seekable decoder с HTTP Range пересобирается лениво при фактической перемотке, а resume/главы при необходимости надёжно буферизуются только в память; waveform-подсказка показывает характер трека на прогресс-баре; поток не сохраняется в файлы. Smart prefetch заранее готовит следующий трек в `Балансе` или два следующих трека в `Быстром` только в памяти, отменяет устаревшие ветки очереди и не использует аудио-кэш на диске.
-- «Моя волна» повторяет актуальный fixed-brand flame официального клиента: четыре deterministic keyframes генерируются offline clean-room rasterizer'ом по извлечённой shader-модели — три noise-displaced radial layers, angular triangular-noise spark LUT, canonical radii/widths/strengths/offsets/rotations и moderate baked audio envelope; triangular crossfade работает на `25fps`, активный цикл длится `4s`, idle/paused ambient — `5s`. Dark/light variants используют единый warm layer palette — yellow/white hot mass, orange/red body, magenta upper/right wing и organic horizontal sparks — а canonical scalar backgrounds `.0705/.9607` меняют мягкость краёв. Палитра обложки или настроения не tintирует фирменное пламя. `Эконом`, software-rendering `Авто` и системное Reduce Motion остаются статичными; остальные GPU modes продолжают медленное ambient-движение даже на паузе. Live PCM low/mid/high/onset analysis по-прежнему управляет реакцией alternative visual modes `Vapor`/`Neon`/`Cinema`/`Mist`/`Halo`; Rotor-рекомендации, feedback лайк/пропуск, догрузка очереди, радио по текущему треку, Focus mode, click/drag seek, preview следующего трека и compact karaoke сохранены.
-- Второй проход официального desktop-канона: экран входа стал полноэкранным welcome-экраном с концертной сценой, официальными пропорциями логотипа/типографики `48/48` и одной жёлтой кнопкой входа шириной минимум `120px`; «Коллекция» открывается overview с hero «Мне нравится», двухколоночным preview треков и canonical-полками любимых исполнителей, плейлистов, альбомов, подкастов и книг, а полный виртуализированный список остаётся drill-in вкладкой «Треки». Настройки Волны перенесены в правый floating popover `430×670` и заполняются серверным `/rotor/wave/settings`: характер, настроение/энергия, язык и activity contexts приходят с canonical serialized seeds и изображениями, а нижний плеер использует canonical full-width background progress wash и скрывает buffer/waveform/seek-strip до hover по всей player-capsule. Сгенерированная welcome-сцена является оригинальным ассетом приложения, а не скопированным изображением Яндекса. Третий polish-проход дополнительно исправил desktop grid: нижний плеер занимает всю ширину под sidebar, навигация использует горизонтальный generated yellow SVG wordmark и строки `48px` с canonical radius `24px`, а плеер — sonata order controls, average-cover HSL background, hover-only top-edge seek strip, vertical volume popover и sound settings popup с canonical right offset `32px` и качеством `Превосходное → Оптимальное → Экономичное`, canonical enable toggle, preamp, dropdown со всеми 19 official presets, true ten-band DSP и десятью frequency sliders canonical height `9rem` `60/170/310/600/1k/3k/6k/12k/14k/16k`; welcome/sidebar используют generated русские и английские brand assets с canonical center/left компоновкой логотипа.
-- API-backed раздел «Станции» на `/rotor/stations/list`: реальные станции Яндекса по настроению, жанру и активности показаны визуальными карточками с живыми обложками, цветовым акцентом, типом станции и крупной play-кнопкой; выбор карточки сразу запускает её в Волну.
-- Главная с персональными подборками, каруселью «Продолжить прослушивание», блоками «Давно не слушали» и «Новое у любимых артистов», а также Discovery mix из серверного `similar-tracks` API; Чарт, Поиск с live autocomplete, фильтрами/недавними запросами/keyboard jump/открытием ссылок `music.yandex.*`, Моя музыка: треки, плейлисты, альбомы, артисты, подкасты, фильтр, сортировки, закрепление объектов, умные коллекции, локальная история с временной лентой и расширенная статистика.
-- Локальная статистика с daily chart за 14 дней, сравнением недель, топом артистов и топом треков; sidebar показывает все плейлисты аккаунта в прокрутке и умеет закреплять важные вверху.
-- Карточка аккаунта внизу sidebar показывает имя и статус Plus/тип подписки, не рисует фальшивую аватарку, если API её не отдал, и скрывает синтетический fallback-срок, который неофициальный API иногда возвращает вместо реальной даты окончания. Она открывает быстрое меню с настройками, диагностикой без токена, профилем в браузере и выходом.
-- Аудиокниги и подкасты: цветные hero-карточки «Продолжить», «Моя полка» и «Новое для вас», отдельная полка любимых книг/подкастов с фильтрами «Все/Подкасты/Аудиокниги», рекомендации недели, главы/выпуски, агрегированный прогресс коллекции и кнопка «Продолжить с N», скорость `0.75×–2×`, кнопки ±15 секунд, локальные закладки позиции и продолжение с позиции, синхронизированной с Яндексом.
-- Лайки треков, альбомов и плейлистов с оптимистичным UI и откатом при ошибке API; дизлайк трека виден в плеере и может быть снят. Правая кнопка мыши на треках, карточках и плейлистах открывает контекстное меню: запуск, «играть следующим»/в конец очереди, лайк, открытие альбома/исполнителя/плейлиста, закрепление, добавление в пользовательский плейлист, запуск радио по треку/исполнителю, копирование названия/исполнителя, share-ссылки или переход в браузер.
-- Очередь, shuffle, repeat off/all/one, ручное изменение порядка стрелками или drag-and-drop за `⋮⋮`, Ctrl/Cmd/Shift multi-select и массовое удаление; `Ctrl+Q` фокусирует играющий трек. Prefetch следующего трека откладывается и отменяется при быстром переключении, чтобы не тратить трафик.
-- Плейлисты пользователя: создание public/private, удаление, переименование, описание, PNG/JPEG обложка, добавление/удаление треков, локально отзывчивый drag reorder с server commit/rollback, multi-select и JSON/CSV/TXT export/import metadata без аудиофайлов. Sidebar показывает все плейлисты, закрепляет важные и позволяет переставлять основные разделы из настроек.
-- Синхронизированные LRC и обычные тексты песен с ручным offset `±0.5с` и крупным karaoke-режимом; opt-in режим точной подсветки слов использует открытый каталог LRCLIB с fallback на построчный LRC Яндекса; cinematic «Сейчас играет» использует крупную обложку, accent halo/ring и dynamic background по цветам трека, сохраняет похожие треки и адаптивную вертикальную прокрутку на узком окне.
-- Динамическая command palette по `Ctrl/Cmd+K` ищет действия, треки, альбомы, артистов и плейлисты, включая запуск Волны без мыши, компактный/расширенный мини-плеер по `Ctrl+Shift+M` с большой обложкой, seek slider, dislike/shuffle/repeat/lyrics и сохранением состояния, tray/menubar controls там, где система поддерживает tray, keyboard navigation по спискам, focused-row badges и действия `Enter`/`Ctrl+Enter`/`Shift+Enter`/`Ctrl+Shift+L`, browser-like история назад/вперёд и mouse Navigate buttons, горизонтальные trackpad gestures, fade-переходы страниц, skeleton screens и inline key-badges прямо на элементах при удержании `Ctrl`/`Cmd`. Поддерживаются ссылки `yandexfast://track/<id>`, `album`, `artist`, `playlist` и `open?url=` для интеграции с браузером/скриптами.
-- Настоящий DSP EQ (`Ровный/Бас/Вокал/Верх`), настраиваемый crossfade `0.7–6с`, режимы prefetch `Выкл/Баланс/Быстрый` (в `Быстром` первый трек Волны готовится уже после входа), немедленное переключение аудиоустройства с возвратом на текущую позицию, переподключение оборванного потока/устройства и живой индикатор progressive buffer.
-- Глобальные горячие клавиши `Ctrl/Cmd+Alt+Space/←/→` для свернутого окна (на Linux — в X11-сессии); системное «Сейчас играет» и media keys через macOS MediaPlayer, Windows SMTC и Linux MPRIS там, где платформа/session bus это поддерживают; отдельно доступны отключаемые уведомления о смене трека с обложкой, Linux actions Like/Dislike и debounce быстрых переключений; tray получил Like/Dislike, а Linux MPRIS — Volume/OpenUri/Raise/Quit.
-- Таймер сна `15/30/60` минут или «после текущего трека» с плавным затуханием звука за последние 15 секунд, реальные `quality · codec · bitrate` текущего потока и компактный бейдж `FLAC`/`HQ`/`NQ`/`LQ` в нижнем плеере и Волне, режимы анимации, интенсивность фона Волны и интерфейс на русском, английском, казахском или узбекском языке. Язык можно выбрать уже на экране входа; переведены навигация, команды, onboarding, основные настройки, контекстные меню, tray, placeholders и accessibility-подсказки, а часть detail-страниц, серверные данные и технические сообщения безопасно используют русский fallback. Обычный `Space` ставит воспроизведение на паузу/возобновляет его вне полей ввода, а внутри полей продолжает вставлять пробел. Настройки интерфейса включают сохраняемую светлую тему, компактную панель, компактный список треков, отключение key-badges и waveform-полосы плеера.
-- Единая типографика на всех платформах: интерфейс использует встроенный Inter 4.1 с кириллицей и SIL OFL license, поэтому Linux не зависит от широкого DejaVu Sans, а Windows/macOS не подставляют разные fallback fonts.
-- Адаптивная навигация и плеер: ниже 768 px sidebar автоматически становится компактным icon rail с номерами горячих клавиш, а нижний плеер сохраняет основные controls и широкую перемотку. Скрытые shuffle/repeat, timestamps, ±15 секунд, мини-плеер, «Сейчас играет», текст песни, дизлайк и громкость остаются доступны мышью через overflow-меню; длинные контекстные меню компактизируются и прокручиваются в низких окнах. На очень низком окне Волны inline karaoke сокращается до одной активной строки без контекста и прогресс-полоски, поэтому play/pause и перемотка не обрезаются. Основные страницы дополнительно используют плотные отступы на низких окнах, responsive-сетку карточек Home, компактные строки треков/очереди и масштабируемые detail-заголовки.
-- Умная загрузка обложек: дисковый кэш, приоритет видимых элементов, fallback между размерами изображения и повторные попытки при временных ошибках CDN. Окно запоминает размер, а diagnostics panel и opt-in debug overlay показывают FPS/CPU/RSS/renderer/network/audio output/stream/buffer/prefetch/cache для диагностики производительности.
-- Автообновление из GitHub Releases с проверкой SHA-256, отключаемой автоматической проверкой, changelog в статусе обновления и перезапуском после установки; после новой версии приложение показывает встроенное «Что нового», а в настройках есть копируемый диагностический отчёт без токена и персональных данных. Раздел «Хранение и приватность» показывает размер visual cache и позволяет очистить обложки/фоновые текстуры или локальную историю/статистику/поиски без удаления токена, настроек, закладок и прогресса глав.
-- Нативное меню macOS и единый кроссплатформенный интерфейс на Linux/Windows.
+## Текущая версия
 
-> Скачивание треков и офлайн-файлы намеренно отсутствуют. Аудиопоток используется только в памяти; клиент предназначен исключительно для потокового прослушивания.
+`v1.0.0` — этап точного UI-соответствия официальному desktop-канону без произвольного редизайна. Насыщенный жёлто-красно-пурпурный фон «Моей волны» является intentional reference appearance и не затемняется.
 
-## Скриншоты
+## Скачать
 
-Актуальные скриншоты интерфейса `0.9.x`, снятые на Linux. Визуальная схема на macOS/Windows та же, кроме платформенного меню и оконного декора.
+Актуальные сборки публикуются на странице [GitHub Releases](https://github.com/yakushevhk/YandexMusic/releases):
 
-| Главная | Моя волна |
-| --- | --- |
-| ![Главная](docs/screenshots/linux-home.png) | ![Моя волна](docs/screenshots/linux-wave.png) |
+| Платформа | Артефакт | Проверка публикации |
+|---|---|---|
+| Linux x86_64 | `yandexfast-linux-x86_64.tar.gz` | архив распаковывается, binary запускается на isolated synthetic fixture |
+| macOS universal | `yandexfast-macos-universal.zip` / `.dmg` | universal binary, plist, ad-hoc signature, ZIP/DMG structure проверяются в release workflow |
+| Windows x86_64 | `yandexfast-windows-x86_64.zip` | архив и manifest проверяются в release workflow |
+| Контрольные суммы | `SHA256SUMS.txt` | обязательный artifact, сверяется перед публикацией |
 
-| Режимы Mist / Halo / Minimal | Проверка движения vapor-ауры |
-| --- | --- |
-| ![Режимы Mist, Halo и Minimal](docs/screenshots/linux-wave-styles.png) | ![Проверка движения](docs/screenshots/wave-animation-proof.png) |
+Release workflow публикует ровно четыре platform-архива и `SHA256SUMS.txt`; временные manifest-файлы не входят в release. macOS-сборка **ad-hoc signed, но не notarized**. Полная интерактивная проверка macOS/Windows не заявляется без нативных машин; CI собирает и проверяет артефакты на всех трёх ОС.
 
-| Станции | Чарт | Моя музыка |
-| --- | --- | --- |
-| ![Станции](docs/screenshots/linux-stations.png) | ![Чарт](docs/screenshots/linux-chart.png) | ![Моя музыка](docs/screenshots/linux-library.png) |
+## Что реализовано и проверено
 
-| Поиск | Очередь с multi-select |
-| --- | --- |
-| ![Поиск](docs/screenshots/linux-search.png) | ![Очередь](docs/screenshots/linux-queue.png) |
+| Область | Статус v1.0.0 |
+|---|---|
+| Desktop shell | нижний плеер занимает всю ширину под sidebar/content; canonical `204/72px` sidebar |
+| Навигация | пять canonical пунктов, exact `192px` item geometry, `48px` rows, overlay shortcut badges без layout jumps |
+| Player | один canonical timeline/seek: subtle full-height progress wash, hidden `4px` hover/focus strip, yellow progress, `12px` thumb, elapsed/duration popovers, mouse и keyboard seek |
+| Queue | fullscreen очередь `Сейчас играет` / `Далее в очереди` на synthetic fixture |
+| Fullscreen player | poster-centered layout; hover показывает canonical overlay controls |
+| Home / «Моя волна» | hero `56vh` min `500px`, saturated flame, tabs «Для вас»/«Тренды», Wave settings sheet |
+| Sound settings / EQ | right sheet `430px`, качество, collapsible EQ, 10 canonical frequency sliders |
+| Collection | overview, liked tracks, drill-in tabs и synthetic local playback |
+| Mini player | compact floating player с restore/focus behavior |
+| Hotkeys/accessibility | canonical media/navigation keys, Ctrl hints, typing/focus/overlay guards, keyboard subset regression coverage |
+| Локализация | RU/EN/KK/UZ UI chrome; `scripts/check_i18n.py` проверяет полноту таблиц |
+| Темы и адаптивность | dark/light; captures `560×420` … `1920×1080`, `1x` и `2x` spot checks |
 
-| Управление плейлистом | Крупный karaoke-режим |
-| --- | --- |
-| ![Управление плейлистом](docs/screenshots/linux-playlist-management.png) | ![Крупный karaoke-режим](docs/screenshots/linux-lyrics-large.png) |
+Свежая подробная матрица: [docs/UI_PARITY_AUDIT.md](docs/UI_PARITY_AUDIT.md). В ней `49 PASS / 9 BLOCKED / 2 UNSUPPORTED` из 60 проверенных UI-parity строк. Общая engineering-матрица проекта остаётся в [docs/READY_MATRIX.md](docs/READY_MATRIX.md): `164 PASS / 36 BLOCKED / 19 UNSUPPORTED / 0 FAIL` из 219 строк; внешние ограничения не превращаются в PASS.
 
-| Расширенный мини-плеер | Skeleton станций |
-| --- | --- |
-| ![Расширенный мини-плеер](docs/screenshots/linux-mini-expanded.png) | ![Skeleton станций](docs/screenshots/linux-stations-skeleton.png) |
+## Честные ограничения
 
-| Shortcut-badges по удержанию Ctrl/Cmd | Контекстное меню трека |
-| --- | --- |
-| ![Shortcut-badges](docs/screenshots/linux-shortcut-hints.png) | ![Контекстное меню](docs/screenshots/linux-context-menu.png) |
+- Synthetic non-musical fixtures доказывают только local UI/transport/storage/error handling. Они **не доказывают** сервисный playback Яндекса.
+- Live original comparison на текущей VM region-blocked. Сверка выполнялась по легально доступным static resources/documentation и clean-room extraction; proprietary code/assets/lyrics/audio не копировались.
+- Catalog/search/Rotor/service playback/lyrics могут быть недоступны из-за внешних `451` и `403 no-rights`; эти области отмечены `BLOCKED`, а не выдаются за реализованные.
+- Real account mutations, protected audio, DRM bypass, geo bypass и приватные account details не используются.
+- Offline downloads не поддерживаются и не планируются как скрытая функция: streaming bytes остаются memory-only; `~/.cache/yandexfast/audio` должен оставаться пустым.
+- Полная AT-SPI/Narrator/VoiceOver проверка не заявлена: keyboard/focus subset покрыт, но native assistive-technology stacks не проверялись.
 
-| Светлая тема: Главная | Светлая тема: Моя волна |
-| --- | --- |
-| ![Светлая тема на главной](docs/screenshots/linux-light-home.png) | ![Светлая тема в Моей Волне](docs/screenshots/linux-light-wave.png) |
+## UI evidence
 
-| Светлая тема: настройки | Светлая тема: мини-плеер |
-| --- | --- |
-| ![Светлая тема в настройках](docs/screenshots/linux-light-settings.png) | ![Светлая тема в мини-плеере](docs/screenshots/linux-light-mini.png) |
+![Home / Моя волна](docs/screenshots/v1/11-home-for-you-1280x800.png)
+![Before/after canonical seek](docs/screenshots/v1/before-after-seek-comparison.png)
+![Canonical hover seek](docs/screenshots/v1/04-player-hover-timecodes-1280x800.png)
+![Queue](docs/screenshots/v1/08-queue-overlay-1280x800.png)
+![Wave settings](docs/screenshots/v1/10-wave-settings-panel-1280x800.png)
+![Equalizer](docs/screenshots/v1/15-sound-settings-eq-1280x800.png)
+![Responsive small viewport](docs/screenshots/v1/20-560x420-library-playing-nohover.png)
 
-| Настройки | Адаптивный icon rail | Wide-short Волна |
-| --- | --- | --- |
-| ![Настройки](docs/screenshots/linux-settings.png) | ![Адаптивный icon rail](docs/screenshots/linux-adaptive-rail.png) | ![Wide-short Волна](docs/screenshots/linux-wave-wide-short.png) |
-
-| Компактная Волна на низком окне | Книги и подкасты | Аудиокнига |
-| --- | --- | --- |
-| ![Компактная Волна](docs/screenshots/linux-wave-compact.png) | ![Книги и подкасты](docs/screenshots/linux-podcasts.png) | ![Аудиокнига](docs/screenshots/linux-audiobook-detail.png) |
-
-| «Сейчас играет» на среднем окне | «Сейчас играет» на узком и низком окне |
-| --- | --- |
-| ![Сейчас играет](docs/screenshots/linux-now-playing.png) | ![Компактный экран «Сейчас играет»](docs/screenshots/linux-now-playing-compact.png) |
-
-| Умные коллекции | История прослушивания |
-| --- | --- |
-| ![Умные коллекции](docs/screenshots/linux-smart-collections.png) | ![История прослушивания](docs/screenshots/linux-history.png) |
-
-| Локальная статистика | Command palette |
-| --- | --- |
-| ![Локальная статистика](docs/screenshots/linux-stats.png) | ![Command palette](docs/screenshots/linux-command-palette.png) |
-
-| Подписка и диагностика | Настройки анимаций и уведомлений | Встроенное «Что нового» |
-| --- | --- | --- |
-| ![Аккаунт и диагностика](docs/screenshots/linux-account.png) | ![Настройки анимаций](docs/screenshots/linux-settings.png) | ![Что нового в 0.9.2](docs/screenshots/linux-changelog.png) |
-
-| Языки интерфейса |
-| --- |
-| ![Русский, English, Қазақша и O‘zbekcha](docs/screenshots/linux-languages.png) |
-
-## Установка
-
-Скачайте сборку для своей платформы из [последнего релиза](../../releases/latest):
-
-| Платформа | Артефакт | Примечание |
-| --- | --- | --- |
-| macOS (Apple Silicon + Intel) | `yandexfast-macos-universal.dmg` | DMG с универсальным `YandexFast.app`, macOS 11.0+; ZIP также доступен |
-| Linux (`x86_64`) | `yandexfast-linux-x86_64.tar.gz` | Один бинарник `yandexfast`; нужны стандартные ALSA/X11-библиотеки desktop Linux |
-| Windows (`x86_64`) | `yandexfast-windows-x86_64.zip` | `yandexfast.exe` |
-
-Подробная инструкция, в том числе про Gatekeeper/quarantine на macOS: [docs/installation.md](docs/installation.md).
-
-## Быстрый старт
-
-1. Запустите приложение и нажмите «Войти через ya.ru/device».
-2. Откройте `https://ya.ru/device` на любом устройстве и введите показанный код.
-3. После подтверждения приложение само получит OAuth-токен и загрузит главную.
-4. Основные разделы всегда доступны слева: **Поиск**, **Моя волна**, **Для вас и Тренды**, **Коллекция**, **Станции**, **Чарт**, **Настройки**.
-5. Для книг введите в поиске название книги, автора или `аудиокнига`: коллекции появятся в **Книги и подкасты**, а отдельные части — в **Главы и выпуски**.
-
-## Что поддерживается в каталоге
-
-| Контент | Поиск | Открытие страницы | Воспроизведение | Лайк |
-| --- | --- | --- | --- | --- |
-| Треки | Да | Через альбом/артиста | Да | Да |
-| Альбомы и синглы | Да | Да | Да | Да |
-| Аудиокниги | Да, как коллекции и главы | Да | Да, главы стримингом | Да |
-| Подкасты | Да, как коллекции и выпуски | Да | Да, выпуски стримингом | Да |
-| Клипы | API возвращает секцию, но видео в приложении нет | Нет | Нет | Нет |
-
-Для глав аудиокниг и выпусков подкастов приложение запоминает позицию, если Яндекс помечает элемент `rememberPosition`: прогресс периодически отправляется в `streams/progress/sync`, поэтому он также доступен официальным клиентам, а локальный `positions.json` остаётся offline-fallback. В списках такие элементы показывают тонкую жёлтую полосу прогресса; завершённые главы отмечаются отдельно. Обычная перемотка progressive stream использует HTTP Range. Если трек стартует с сохранённой позиции или относится к главам `rememberPosition`, клиент deliberately держит буфер только в памяти: это надёжнее для compressed AAC/MP4 seek, но по-прежнему не создаёт offline-файл. Заметок внутри книг пока нет, но локальные закладки позиции уже доступны из экрана «Сейчас играет».
-
-## Поддержка и обратная связь
-
-YandexFast — независимый проект с открытым исходным кодом. Это не коммерческая поддержка и не официальный канал Яндекса. Если что-то не работает, есть вопрос или предложение, откройте issue у владельца репозитория: [github.com/yakushevhk/YandexMusic/issues](../../issues). Ошибки безопасности лучше отправлять приватно по инструкции из [SECURITY.md](SECURITY.md).
-
-## Автообновления
-
-Начиная с `0.3.0`, приложение при запуске проверяет GitHub Releases, скачивает подходящий архив, сверяет SHA-256 с `SHA256SUMS.txt` и устанавливает обновление в фоне. В **Настройки → Обновления** есть статус, ручная проверка и кнопка перезапуска после установки.
-
-- macOS обновляет целый `YandexFast.app` bundle.
-- Linux и Windows заменяют текущий исполняемый файл, если он доступен для записи.
-- Токен Яндекса, лайки, кэш обложек и настройки не передаются в GitHub и не входят в обновление.
-
-## Горячие клавиши
-
-| Действие | Сочетание |
-| --- | --- |
-| Пауза / продолжить | `Space` или `Ctrl+Space` |
-| Следующий / предыдущий трек | `Ctrl+→` / `Ctrl+←` |
-| Перемотка ±15 секунд | `Ctrl+Shift+→` / `Ctrl+Shift+←` |
-| Громкость | `Ctrl+↑` / `Ctrl+↓` |
-| Mute / unmute | `Ctrl+M` |
-| Shuffle | `Ctrl+Shift+S` |
-| Repeat off → all → one | `Ctrl+Shift+R` |
-| Главная / Волна / Коллекция / Чарт / Настройки / Станции | `Ctrl+1…6` |
-| Лайк текущего трека | `Ctrl+L` |
-| Радио по текущему треку | `Ctrl+T` |
-| Поиск | `Ctrl+F` |
-| Очередь | `Ctrl+Q` |
-| Закладка позиции книги/выпуска | `Ctrl+B` |
-| Скорость воспроизведения −/+ | `Ctrl+[` / `Ctrl+]` |
-| Command palette | `Ctrl+K` |
-| Следующий/предыдущий пункт command palette | `Ctrl+N` / `Ctrl+P` |
-| Выбор трека в списке и запуск | `↑/↓`, затем `Enter` |
-| Трек следующим / в конец очереди из списка | `Ctrl+Enter` / `Shift+Enter` |
-| Мини-плеер | `Ctrl+Shift+M` |
-| Закрыть overlay | `Esc` |
-
-Глобальные горячие клавиши `Ctrl+Alt+Space`, `Ctrl+Alt+→` и `Ctrl+Alt+←` работают даже когда окно не в фокусе; на macOS используется `Cmd` вместо `Ctrl`.
-
-На macOS дополнительно работают нативные `Cmd+Q`, `Cmd+W`, `Cmd+M`, `Cmd+H`, `Ctrl+Cmd+F` и стандартные команды редактирования. Навигация, поиск, лайк и радио доступны и через `Cmd+1…6`, `Cmd+F`, `Cmd+L`, `Cmd+T`; удержание `Cmd` на macOS или `Ctrl` на Linux/Windows подсвечивает доступные клавиши прямо на кнопках и разделах без всплывающего окна. `Cmd+Space` намеренно не используется, чтобы не конфликтовать со Spotlight.
-
-## Бенчмарк и сравнение с официальным клиентом
-
-Краткая сводка из [docs/benchmarks.md](docs/benchmarks.md), Linux VM без GPU/software rendering, не macOS runtime. Полная история по версиям, методика и размеры дистрибутивов остаются в отдельном документе, чтобы README не превращался в таблицу на сотню строк:
-
-| Клиент / сценарий | RSS | CPU одного ядра |
-| --- | ---: | ---: |
-| Официальный клиент 5.131.0, окно входа | ~880.8 МиБ, 9 процессов | ~1.2–1.5% |
-| YandexFast `0.9.0`, свежая авторизованная Home idle после стабилизации, окно 1320×860 | ~291.3 МиБ, 1 процесс | ~0.7% |
-| YandexFast `0.9.2`, Волна открыта и FLAC-трек играет, `Авто`→`Эконом`, окно 1320×860 | ~398.8 МиБ | ~18.36% |
-| YandexFast `0.9.2`, Волна на паузе после стабилизации, `Авто`→`Эконом` | ~398.8 МиБ | ~2.39% |
-| YandexFast `0.9.1`, Волна играет, ручной `Баланс` (pessimistic llvmpipe upper bound) | ~321.6 МиБ | ~472.5% |
-| Для сравнения: YandexFast `0.4.4`, Волна играет progressive stream, `Авто`→`Эконом` | ~324 МиБ | ~8.8% |
-
-Официальный клиент `5.131.0` построен на Electron `38.2.2` / Chromium `140.0.7339.133` / Node.js `22.19.0` / V8 `14.0.365.4`. YandexFast использует Rust + GPUI и не несёт Chromium в дистрибутиве.
-
-## Данные, кэш и приватность
-
-- OAuth-токен хранится локально в `~/.config/yandexfast/token` через atomic write с правами `600` на Linux/macOS; config directory дополнительно приводится к `700`.
-- Настройки хранятся локально в `settings.json` рядом с конфигурацией; offline-копия позиций глав/выпусков — в `positions.json`, а локальные история/статистика/недавние поиски/закладки — в `history.json`, `stats.json`, `recent-searches.json` и `bookmarks.json`. Эти stores записываются атомарно в schema1 envelope с правами `600`, читаются с лимитом размера и при повреждении сохраняют private `.corrupt` backup и показывают explicit repair warning вместо молчаливой потери данных. Они не отправляются в GitHub; основной прогресс `rememberPosition` синхронизируется с аккаунтом Яндекса.
-- Обложки кэшируются в `~/.cache/yandexfast/covers`, а лёгкие фоновые текстуры — в `~/.cache/yandexfast/wave`; оба каталога автоматически очищаются по лимиту размера. Это только изображения интерфейса.
-- Аудиофайлы на диск не записываются: поток декодируется из памяти, поэтому `~/.cache/yandexfast/audio` должен оставаться пустым.
-- Обновления скачиваются только из GitHub Releases этого репозитория и проверяются по SHA-256.
-- Никакой телеметрии, аналитики или отправки данных третьим сервисам, кроме необходимых запросов к API Яндекс Музыки и GitHub Releases, нет. Отдельный выключенный по умолчанию режим точной подсветки слов явно предупреждает в настройках, что при открытии текста отправляет в открытый каталог LRCLIB только название трека, исполнителя, альбом и длительность; токен и аккаунт туда не передаются.
+Короткий synthetic walkthrough: [walkthrough.mp4](docs/screenshots/v1/walkthrough.mp4). Дополнительные captures: [docs/screenshots/v1/](docs/screenshots/v1/) — все шесть viewport sizes, nohover/hover/Ctrl, mini player, fullscreen hover, RU/EN/KK/UZ, dark/light и scale-2.
 
 ## Сборка из исходников
 
-Требования: stable Rust 1.100+, системные библиотеки ALSA на Linux, Xcode Command Line Tools на macOS или MSVC Build Tools на Windows.
+Требуется актуальный stable Rust toolchain. Linux дополнительно использует системные зависимости GPUI/audio development packages; в CI это `libasound2-dev`, `libxkbcommon-dev`, `libxkbcommon-x11-dev`, `libxcb1-dev`, `libwayland-dev` и `libfontconfig1-dev`.
 
 ```bash
 git clone https://github.com/yakushevhk/YandexMusic.git
 cd YandexMusic
-cargo build --release
-./target/release/yandexfast   # Linux/macOS
-```
-
-Проверки перед отправкой изменений:
-
-```bash
-cargo fmt --check
-cargo clippy --all-targets --locked -- -D warnings
-cargo test --locked
 cargo build --release --locked
 ```
 
-## Документация
+Debug run:
 
-| Документ | Содержание |
-| --- | --- |
-| [docs/installation.md](docs/installation.md) | Установка релизов, macOS Gatekeeper, сборка |
-| [docs/authentication.md](docs/authentication.md) | OAuth Device Flow и хранение токена |
-| [docs/architecture.md](docs/architecture.md) | Модули, аудио, UI, потоки и зависимости |
-| [docs/benchmarks.md](docs/benchmarks.md) | Методика и детальные замеры памяти/CPU/размера |
-| [docs/verification.md](docs/verification.md) | Что проверено на каждой платформе, ограничения |
-| [docs/troubleshooting.md](docs/troubleshooting.md) | Частые проблемы, диагностика, кэш и сетевые обрывы |
-| [docs/en/README.md](docs/en/README.md) | Дополнительный краткий English overview; основная документация остаётся русской |
-| [CHANGELOG.md](CHANGELOG.md) | История версий |
-| [SECURITY.md](SECURITY.md) | Политика безопасности |
+```bash
+cargo run --locked
+```
 
-## Статус проекта и ограничения
+## Проверки
 
-- Проект неофициальный и не связан с Яндексом.
-- API может измениться в любой момент; воспроизведение и рекомендации зависят от доступности Яндекс Музыки в регионе аккаунта.
-- Из функционала официального клиента пока не реализованы серверные заметки/highlights внутри аудиокниг, редакционные recap-карточки и полный набор editorial/AI-set фильтров; в Волне уже есть базовые станции настроения и жанра. Самая большая лента лайков уже использует настоящий lazy uniform list, а более редкие editorial-списки остаются обычными.
-- Windows-сборка проверяется CI, но интерактивный UI там пока не проходил полную ручную регрессию; Windows SMTC подключён через native HWND, если платформа его корректно отдаёт.
-- В VM без физического аудиовыхода можно проверить плеерную логику, но нельзя физически услышать звук.
+```bash
+cargo fmt --check
+python3 scripts/check_i18n.py
+cargo test --locked
+cargo clippy --all-targets --locked -- -D warnings
+cargo build --release --locked
+```
 
-## Вклад и лицензия
+Локальные regression tests используют synthetic non-musical/generated bytes и isolated config/cache. Они не требуют реального аккаунта и не воспроизводят защищённую музыку.
 
-Правила участия: [CONTRIBUTING.md](CONTRIBUTING.md). Код распространяется под [MIT License](LICENSE). Встроенные шрифты Inter распространяются по [SIL Open Font License](assets/fonts/Inter-LICENSE.txt).
+## Репозиторий документации
+
+- [UI parity audit v1.0.0](docs/UI_PARITY_AUDIT.md)
+- [Ready matrix](docs/READY_MATRIX.md)
+- [Verification notes](docs/verification.md)
+- [Changelog](CHANGELOG.md)
+- [English documentation](docs/en/README.md)

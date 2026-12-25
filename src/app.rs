@@ -73,6 +73,21 @@ const ON_VIVID: gpui_kit::Hsla = gpui_kit::Hsla {
     l: 0.97,
     a: 1.0,
 };
+const CANONICAL_PLAYER_SEEK_TRACK_HEIGHT: f32 = 4.0;
+const CANONICAL_PLAYER_SEEK_THUMB_SIZE: f32 = 12.0;
+const CANONICAL_PLAYER_SEEK_HIT_HEIGHT: f32 = 16.0;
+const CANONICAL_PLAYER_SEEK_HIT_OVERHANG: f32 = 6.0;
+const CANONICAL_PLAYER_SEEK_TIMECODE_GAP: f32 = 4.0;
+const CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT: f32 = 24.0;
+
+fn seek_timecode_width(label: &str) -> f32 {
+    (label.chars().count() as f32 * 7.0 + 12.0).max(34.0)
+}
+
+fn seek_timecode_x(progress_fraction: f32, player_width: f32, label_width: f32) -> f32 {
+    (progress_fraction.clamp(0.0, 1.0) * player_width - label_width / 2.0)
+        .clamp(0.0, (player_width - label_width).max(0.0))
+}
 
 static LIGHT_THEME: AtomicBool = AtomicBool::new(false);
 
@@ -918,14 +933,6 @@ impl EqPreset {
     }
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum PlayerBarVisual {
-    #[default]
-    Waveform,
-    Off,
-}
-
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum PodcastShelfFilter {
     #[default]
@@ -1094,7 +1101,6 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Компактная панель" => "Ықшам панель",
         "Компактные треки" => "Ықшам тректер",
         "Подсказки клавиш" => "Жылдам пернелер",
-        "Волна в плеере" => "Плеердегі толқын",
         "Настройки звука" => "Дыбыс баптаулары",
         "Оптимальное использует сбалансированный поток; Превосходное — FLAC/FLAC-MP4, когда Яндекс его отдаёт." => "Оңтайлы режим теңдестірілген ағынды қолданады; Керемет режим Яндекс берсе FLAC/FLAC-MP4 пайдаланады.",
         "уровень" => "деңгей",
@@ -1576,7 +1582,6 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Компактная панель" => "Ixcham panel",
         "Компактные треки" => "Ixcham treklar",
         "Подсказки клавиш" => "Klavish ko‘rsatmalari",
-        "Волна в плеере" => "Pleyer to‘lqini",
         "Настройки звука" => "Ovoz sozlamalari",
         "Оптимальное использует сбалансированный поток; Превосходное — FLAC/FLAC-MP4, когда Яндекс его отдаёт." => "Optimal rejim muvozanatli oqimdan foydalanadi; Ajoyib rejim Yandex taqdim etsa FLAC/FLAC-MP4 ishlatadi.",
         "уровень" => "daraja",
@@ -2018,8 +2023,6 @@ struct AppSettings {
     #[serde(default = "default_true")]
     shortcut_hints: bool,
     #[serde(default)]
-    player_bar_visual: PlayerBarVisual,
-    #[serde(default)]
     lyrics_large_mode: bool,
     #[serde(default)]
     word_synced_lyrics: bool,
@@ -2133,7 +2136,6 @@ impl Default for AppSettings {
             sidebar_collapsed: false,
             compact_tracklist: false,
             shortcut_hints: true,
-            player_bar_visual: PlayerBarVisual::Off,
             lyrics_large_mode: false,
             word_synced_lyrics: false,
             lyrics_offsets: HashMap::new(),
@@ -2440,7 +2442,6 @@ pub struct YandexFast {
     sidebar_hovered: bool,
     compact_tracklist: bool,
     shortcut_hints: bool,
-    player_bar_visual: PlayerBarVisual,
     auto_update: bool,
     shuffle: bool,
     repeat: RepeatMode,
@@ -5270,40 +5271,6 @@ fn player_bar_background(cover_palette: Option<gpui_kit::Hsla>) -> gpui_kit::Hsl
     }
 }
 
-fn waveform_strip(envelope: Option<&AudioEnvelope>, progress: f32) -> Option<Div> {
-    let envelope = envelope?;
-    if envelope.low.len() < 24 {
-        return None;
-    }
-    let bars = 72_usize;
-    let len = envelope.low.len();
-    Some(
-        div()
-            .h_flex()
-            .w_full()
-            .max_w(px(680.))
-            .h(px(13.))
-            .items_end()
-            .gap(px(2.))
-            .children((0..bars).map(|index| {
-                let at = index * len / bars;
-                let low = envelope.low.get(at).copied().unwrap_or(0.2);
-                let mid = envelope.mid.get(at).copied().unwrap_or(0.2);
-                let level = (low * 0.62 + mid * 0.38).clamp(0.08, 1.0);
-                let played = index as f32 / bars as f32 <= progress;
-                div()
-                    .flex_1()
-                    .h(px(3.0 + level * 10.0))
-                    .rounded_full()
-                    .bg(if played {
-                        color_yellow().opacity(0.7)
-                    } else {
-                        color_fg().opacity(0.16 + level * 0.12)
-                    })
-            })),
-    )
-}
-
 fn shift_hue(mut color: gpui_kit::Hsla, amount: f32) -> gpui_kit::Hsla {
     color.h = (color.h + amount).rem_euclid(1.0);
     color
@@ -5976,10 +5943,10 @@ fn wave_particles(
     let width = viewport_width.max(1.0);
     let height = viewport_height.max(1.0);
     let estimated_sidebar = if immersive_layout {
-        if width < 900.0 {
-            84.0
+        if width < 768.0 {
+            72.0
         } else {
-            252.0
+            204.0
         }
     } else {
         0.0
@@ -7785,9 +7752,10 @@ impl YandexFast {
                 }),
             );
         }
-        subscriptions.push(cx.subscribe(
+        subscriptions.push(cx.subscribe_in(
             &seek_slider,
-            |this, _, event: &SliderEvent, cx| match event {
+            window,
+            |this, _, event: &SliderEvent, window, cx| match event {
                 SliderEvent::Change(_) => {
                     this.seek_dragging = true;
                     cx.notify();
@@ -7798,6 +7766,7 @@ impl YandexFast {
                         this.player
                             .seek((value.start() as f64 / 1000.0) * this.duration);
                     }
+                    this.root_focus.focus(window, cx);
                     cx.notify();
                 }
             },
@@ -8030,7 +7999,6 @@ impl YandexFast {
             sidebar_hovered: false,
             compact_tracklist: settings.compact_tracklist,
             shortcut_hints: settings.shortcut_hints,
-            player_bar_visual: settings.player_bar_visual,
             auto_update: settings.auto_update,
             shuffle: false,
             repeat: RepeatMode::Off,
@@ -8252,7 +8220,6 @@ impl YandexFast {
             sidebar_collapsed: self.sidebar_collapsed,
             compact_tracklist: self.compact_tracklist,
             shortcut_hints: self.shortcut_hints,
-            player_bar_visual: self.player_bar_visual,
             lyrics_large_mode: self.lyrics_large_mode,
             word_synced_lyrics: self.word_synced_lyrics,
             lyrics_offsets: self.lyrics_offsets.clone(),
@@ -12926,9 +12893,7 @@ impl YandexFast {
                                 this.player.seek(position);
                                 this.show_notice(format!("Продолжаю с {}", fmt_secs(position)));
                             }
-                            if this.effective_animation_quality() != AnimationQuality::Eco
-                                || this.player_bar_visual == PlayerBarVisual::Waveform
-                            {
+                            if this.effective_animation_quality() != AnimationQuality::Eco {
                                 if let Some(analysis_data) = analysis_data {
                                     this.start_audio_analysis(analysis_data, generation, cx);
                                 }
@@ -14079,6 +14044,7 @@ impl YandexFast {
 
     fn content_click_blocked_by_overlay(&self) -> bool {
         self.context_menu.is_some()
+            || self.wave_settings_open
             || self.track_modal.is_some()
             || self.settings_dialog.is_some()
             || self.command_palette_visible
@@ -16318,6 +16284,11 @@ impl YandexFast {
     }
 
     fn close_overlay(&mut self, cx: &mut Context<Self>) {
+        if self.wave_settings_open {
+            self.wave_settings_open = false;
+            cx.notify();
+            return;
+        }
         if self.settings_dialog.is_some() {
             self.settings_dialog = None;
             cx.notify();
@@ -17360,20 +17331,27 @@ impl YandexFast {
         }
         .filter(|_| self.navigation_hints_visible());
         let collapsed = self.collapsed_sidebar();
+        let dense_nav = self.viewport_height < 620.0;
+        let very_short_nav = self.viewport_height < 480.0;
         let item = gpui_kit::base::Button::new(id)
             .accessibility_label(label)
             .rounded_3xl()
-            .w_full()
             .cursor_pointer()
-            .hover(|this| this.bg(color_fg().opacity(0.055)))
-            .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
-            .py_3();
-        let item = if collapsed {
-            item.px_3()
-        } else if shortcut.is_some() {
-            item.pl_2().pr_8()
+            .hover(|this| this.bg(color_fg().opacity(0.08)))
+            .focus_visible(|this| this.bg(color_fg().opacity(0.08)));
+        let item = if very_short_nav {
+            item.py(px(6.))
+        } else if dense_nav {
+            item.py_2()
         } else {
-            item.pl_2().pr_2()
+            item.py_3()
+        };
+        let item = if collapsed {
+            item.w_full()
+                .pl(px(if very_short_nav { 6.0 } else { 12.0 }))
+                .pr(px(if very_short_nav { 6.0 } else { 12.0 }))
+        } else {
+            item.w_full().pl_3().pr_6()
         };
         item.child(
             div()
@@ -17407,7 +17385,13 @@ impl YandexFast {
                     };
                     svg()
                         .data(icon_data)
-                        .size_6()
+                        .size(px(if very_short_nav {
+                            18.0
+                        } else if dense_nav {
+                            20.0
+                        } else {
+                            24.0
+                        }))
                         .flex_shrink_0()
                         .text_color(if active { color_fg() } else { color_muted() })
                 })
@@ -17423,10 +17407,7 @@ impl YandexFast {
                             .child(label),
                     )
                 })
-                .when_some(shortcut.filter(|_| !collapsed), |this, shortcut| {
-                    this.child(inline_shortcut_badge(shortcut))
-                })
-                .when_some(shortcut.filter(|_| collapsed), |this, shortcut| {
+                .when_some(shortcut, |this, shortcut| {
                     this.child(overlay_shortcut_badge(shortcut))
                 }),
         )
@@ -19307,7 +19288,11 @@ impl YandexFast {
             .cursor_pointer()
             .hover(|this| this.bg(color_fg().opacity(0.055)))
             .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
-            .child(cover(liked_cover_url, 40.0, false))
+            .child(cover(
+                liked_cover_url,
+                if dense_sidebar { 32.0 } else { 40.0 },
+                false,
+            ))
             .when(!collapsed, |this| {
                 this.child(
                     div()
@@ -19336,21 +19321,21 @@ impl YandexFast {
                 this.library_tab = LibraryTab::Tracks;
                 this.open_main_page(Page::Library, cx);
             }));
+        let very_short_sidebar = self.viewport_height < 480.0;
         let sidebar = if collapsed {
-            sidebar.p_3().gap_4()
+            if very_short_sidebar {
+                sidebar.p_2().gap_2()
+            } else if dense_sidebar {
+                sidebar.p_2().gap_3()
+            } else {
+                sidebar.p_3().gap_4()
+            }
         } else if dense_sidebar {
-            sidebar.p_3().gap_3()
+            sidebar.p_2().gap_3()
         } else {
             sidebar.px_3().pb_3().pt_3().gap_5()
         };
         sidebar
-            .bg(
-                if self.page == Page::Wave && self.queue_is_wave && self.current_track.is_some() {
-                    color_black().opacity(if light_theme() { 0.52 } else { 0.32 })
-                } else {
-                    color_black()
-                },
-            )
             .id("sidebar-root")
             .relative()
             .on_hover(cx.listener(|this, hovered, _, cx| {
@@ -19367,9 +19352,16 @@ impl YandexFast {
                     .when(collapsed, |this| this.justify_center())
                     .when(!collapsed, |this| this.ml(-px(4.)))
                     .child(if collapsed {
+                        let logo_size = if very_short_sidebar {
+                            32.0
+                        } else if dense_sidebar {
+                            40.0
+                        } else {
+                            48.0
+                        };
                         div()
                             .relative()
-                            .size(px(48.))
+                            .size(px(logo_size))
                             .when(light_theme(), |this| {
                                 this.child(
                                     div().absolute().inset_0().rounded_full().bg(SCRIM_BLACK),
@@ -19378,7 +19370,7 @@ impl YandexFast {
                             .child(
                                 svg()
                                     .data(include_bytes!("../assets/brand/logo-mark.svg"))
-                                    .size(px(48.))
+                                    .size(px(logo_size))
                                     .text_color(color_brand()),
                             )
                             .into_any_element()
@@ -19542,9 +19534,17 @@ impl YandexFast {
                         Some(self.nav_item(id, label, icon, page, cx).into_any_element())
                     })
                     .collect();
-                div().v_flex().gap_1().children(nav_rows)
+                div()
+                    .v_flex()
+                    .w(px(if collapsed {
+                        48.0
+                    } else {
+                        sidebar_width - 12.0
+                    }))
+                    .gap_1()
+                    .children(nav_rows)
             })
-            .child(liked_pin)
+            .when(!very_short_sidebar, |this| this.child(liked_pin))
             .when(show_playlists, |this| {
                 this.child(
                     div()
@@ -19599,9 +19599,9 @@ impl YandexFast {
                         .flex_shrink_0()
                         .items_center()
                         .when(collapsed, |this| this.justify_center())
-                        .h(px(80.))
-                        .gap_4()
-                        .pl(px(7.))
+                        .h(px(if dense_sidebar { 48.0 } else { 80.0 }))
+                        .gap(px(if dense_sidebar { 8.0 } else { 16.0 }))
+                        .pl(px(if dense_sidebar { 4.0 } else { 7.0 }))
                         .pr_3()
                         .cursor_pointer()
                         .justify_start()
@@ -19629,7 +19629,12 @@ impl YandexFast {
                                 .items_center()
                                 .justify_center()
                                 .child(if !account.avatar_url.is_empty() {
-                                    cover(account.avatar_url.clone(), 34.0, true).into_any_element()
+                                    cover(
+                                        account.avatar_url.clone(),
+                                        if dense_sidebar { 28.0 } else { 34.0 },
+                                        true,
+                                    )
+                                    .into_any_element()
                                 } else if account.plus {
                                     Icon::new(IconName::BadgeCheck)
                                         .with_size(px(18.))
@@ -27845,22 +27850,6 @@ impl YandexFast {
                                     },
                                 )),
                             ))
-                            .child(settings_toggle_row(
-                                self.tr("Волна в плеере", "Player waveform"),
-                                None,
-                                canonical_switch(
-                                    "player-waveform-toggle",
-                                    self.player_bar_visual == PlayerBarVisual::Waveform,
-                                )
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.player_bar_visual = match this.player_bar_visual {
-                                        PlayerBarVisual::Waveform => PlayerBarVisual::Off,
-                                        PlayerBarVisual::Off => PlayerBarVisual::Waveform,
-                                    };
-                                    this.persist_settings();
-                                    cx.notify();
-                                })),
-                            )),
 
                     )
             )
@@ -28863,8 +28852,14 @@ impl YandexFast {
         let compact_player = viewport_width < 1080.0;
         let tiny_player = viewport_width < 900.0;
         let micro_player = viewport_width < 768.0;
-        let nano_player = viewport_width < 560.0;
-        let controls_gap = if viewport_width <= 1280.0 { 16.0 } else { 32.0 };
+        let nano_player = viewport_width <= 560.0;
+        let controls_gap = if viewport_width < 768.0 {
+            8.0
+        } else if viewport_width <= 1280.0 {
+            16.0
+        } else {
+            32.0
+        };
         let canonical_desktop_player = !compact_player;
         let left_width = if nano_player {
             44.0
@@ -28916,9 +28911,6 @@ impl YandexFast {
         } else {
             0.0
         } as f32;
-        let buffer_progress = self.audio_buffer_fraction().clamp(0.0, 1.0);
-        let buffer_visible =
-            self.current_track.is_some() && (self.audio_loading || buffer_progress < 0.995);
         let current_slider_value = self.seek_slider.read(cx).value().start();
         if !self.seek_dragging && (current_slider_value - seek_value).abs() > 1.0 {
             self.seek_slider
@@ -28929,6 +28921,24 @@ impl YandexFast {
         } else {
             None
         });
+        let seek_slider_focus = window
+            .use_keyed_state(
+                ("slider-focus", self.seek_slider.entity_id()),
+                cx,
+                |_, cx| cx.focus_handle(),
+            )
+            .read(cx)
+            .clone();
+        let seek_overlay_active = self.seek_dragging || seek_slider_focus.is_focused(window);
+        let seek_fraction = (seek_value / 1000.0).clamp(0.0, 1.0);
+        let seek_player_width = (self.viewport_width - 48.0).max(220.0);
+        let seek_elapsed_label = fmt_secs(self.position.max(0.0));
+        let seek_duration_label = fmt_secs(self.duration.max(0.0));
+        let seek_elapsed_width = seek_timecode_width(&seek_elapsed_label);
+        let seek_duration_width = seek_timecode_width(&seek_duration_label);
+        let seek_elapsed_x = seek_timecode_x(seek_fraction, seek_player_width, seek_elapsed_width);
+        let seek_end_overlap = seek_fraction * seek_player_width
+            > seek_player_width - seek_duration_width - seek_elapsed_width / 2.0;
         div()
             .h_flex()
             .group("desktop-player")
@@ -28946,16 +28956,22 @@ impl YandexFast {
             .child(
                 div()
                     .absolute()
-                    .left_0()
-                    .top_0()
-                    .bottom_0()
-                    .w(relative((seek_value / 1000.0).clamp(0.0, 1.0)))
-                    .rounded_lg()
-                    .bg(color_fg().opacity(if self.current_track.is_some() {
-                        0.051
-                    } else {
-                        0.0
-                    })),
+                    .inset_0()
+                    .rounded_xl()
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .top_0()
+                            .bottom_0()
+                            .w(relative(seek_fraction))
+                            .bg(color_fg().opacity(if self.current_track.is_some() {
+                                0.051
+                            } else {
+                                0.0
+                            })),
+                    ),
             )
             .child(
                 div()
@@ -29334,68 +29350,112 @@ impl YandexFast {
                             )
                     }),
             )
-            .child(
-                div()
+            .child({
+                let overlay = div()
                     .absolute()
                     .left_0()
                     .right_0()
                     .top_0()
-                    .h(px(20.))
-                    .invisible()
-                    .group_hover("desktop-player", |style| style.visible())
+                    .h(px(CANONICAL_PLAYER_SEEK_HIT_HEIGHT))
                     .child(
                         div()
                             .absolute()
-                            .left(px(1.))
-                            .right(px(1.))
-                            .top(px(1.))
-                            .h(px(4.))
-                            .rounded_full()
-                            .bg(color_fg().opacity(if buffer_visible { 0.12 } else { 0.08 }))
+                            .inset_0()
+                            .rounded_xl()
+                            .overflow_hidden()
                             .child(
                                 div()
-                                    .h_full()
-                                    .w(relative(buffer_progress))
+                                    .absolute()
+                                    .left_0()
+                                    .right_0()
+                                    .top_0()
+                                    .h(px(CANONICAL_PLAYER_SEEK_TRACK_HEIGHT))
+                                    .bg(color_fg().opacity(0.12))
+                                    .child(
+                                        div()
+                                            .absolute()
+                                            .left_0()
+                                            .top_0()
+                                            .bottom_0()
+                                            .w(relative(seek_fraction))
+                                            .bg(color_yellow()),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .absolute()
+                                    .left(relative(seek_fraction))
+                                    .top(px(-(CANONICAL_PLAYER_SEEK_THUMB_SIZE
+                                        - CANONICAL_PLAYER_SEEK_TRACK_HEIGHT)
+                                        / 2.0))
+                                    .ml(-px(CANONICAL_PLAYER_SEEK_THUMB_SIZE / 2.0))
+                                    .size(px(CANONICAL_PLAYER_SEEK_THUMB_SIZE))
                                     .rounded_full()
-                                    .bg(color_fg().opacity(if buffer_visible {
-                                        0.16
-                                    } else {
-                                        0.0
-                                    })),
+                                    .bg(color_yellow()),
                             ),
                     )
+                    .when(self.duration > 0.0, |this| {
+                        this.child(
+                            div()
+                                .absolute()
+                                .left(px(seek_elapsed_x))
+                                .top(-px(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT
+                                    + CANONICAL_PLAYER_SEEK_TIMECODE_GAP))
+                                .h(px(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT))
+                                .px_2()
+                                .flex()
+                                .items_center()
+                                .rounded_xl()
+                                .bg(color_panel2())
+                                .border_1()
+                                .border_color(color_border())
+                                .text_xs()
+                                .text_color(color_fg())
+                                .child(seek_elapsed_label.clone()),
+                        )
+                        .when(!seek_end_overlap, |this| {
+                            this.child(
+                                div()
+                                    .absolute()
+                                    .right_0()
+                                    .top(-px(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT
+                                        + CANONICAL_PLAYER_SEEK_TIMECODE_GAP))
+                                    .h(px(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT))
+                                    .px_2()
+                                    .flex()
+                                    .items_center()
+                                    .rounded_xl()
+                                    .bg(color_panel2())
+                                    .border_1()
+                                    .border_color(color_border())
+                                    .text_xs()
+                                    .text_color(color_fg())
+                                    .child(seek_duration_label.clone()),
+                            )
+                        })
+                    })
                     .child(
                         div()
                             .absolute()
-                            .left(px(-6.))
-                            .right(px(-6.))
-                            .top(px(-8.))
-                            .h(px(24.))
-                            .child(Slider::new(&self.seek_slider)),
-                    ),
-            )
-            .when_some(
-                waveform_strip(
-                    if self.player_bar_visual == PlayerBarVisual::Waveform {
-                        self.audio_envelope.as_ref()
-                    } else {
-                        None
-                    },
-                    (seek_value / 1000.0).clamp(0.0, 1.0),
-                ),
-                |this, waveform| {
-                    this.child(
-                        div()
-                            .absolute()
-                            .left(px(10.))
-                            .right(px(10.))
-                            .bottom(px(2.))
-                            .invisible()
-                            .group_hover("desktop-player", |style| style.visible())
-                            .child(waveform),
-                    )
-                },
-            )
+                            .left(-px(CANONICAL_PLAYER_SEEK_HIT_OVERHANG))
+                            .right(-px(CANONICAL_PLAYER_SEEK_HIT_OVERHANG))
+                            .top(-px(CANONICAL_PLAYER_SEEK_TRACK_HEIGHT))
+                            .h(px(CANONICAL_PLAYER_SEEK_HIT_HEIGHT))
+                            .child(
+                                Slider::new(&self.seek_slider)
+                                    .bg(color_black().opacity(0.0))
+                                    .text_color(color_black().opacity(0.0))
+                                    .accessibility_label(self.tr("Перемотка трека", "Track seek")),
+                            ),
+                    );
+                if seek_overlay_active {
+                    overlay
+                } else {
+                    overlay
+                        .invisible()
+                        .group_hover("desktop-player", |style| style.visible())
+                }
+            })
             .child(
                 div()
                     .h_flex()
@@ -29506,7 +29566,7 @@ impl YandexFast {
                             )),
                         )
                     })
-                    .when(!compact_player, |this| {
+                    .when(!micro_player, |this| {
                         this.child(
                             div()
                                 .group("volume-control")
@@ -30592,12 +30652,14 @@ mod tests {
         playback_quality_badge, playlist_csv, prefetch_fence_state_matches,
         prefetch_key_completion_owns_generation, prepare_audio, publish_transport_truth,
         rate_limited, redacted_output_device_label, remapped_queue_index_after_move,
-        remove_token_file_at, scoped_plain_shortcut_allowed, seed_hue, stream_quality_key,
-        toggled_mute_volume, token_removal_warning, track_from_csv_cells, uzbek_text,
-        wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg, wave_dark_chrome,
-        AnimationQuality, DeviceLoginMachine, DeviceLoginPhase, InterfaceLanguage,
-        IssueDraftDecision, MediaTransportSink, Page, PrefetchFence, PrefetchMode, RepeatMode,
-        ShufflePlayPlan, WaveAuraLayer, YandexLink,
+        remove_token_file_at, scoped_plain_shortcut_allowed, seed_hue, seek_timecode_width,
+        seek_timecode_x, stream_quality_key, toggled_mute_volume, token_removal_warning,
+        track_from_csv_cells, uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics,
+        wave_aura_svg, wave_dark_chrome, AnimationQuality, DeviceLoginMachine, DeviceLoginPhase,
+        InterfaceLanguage, IssueDraftDecision, MediaTransportSink, Page, PrefetchFence,
+        PrefetchMode, RepeatMode, ShufflePlayPlan, WaveAuraLayer, YandexLink,
+        CANONICAL_PLAYER_SEEK_HIT_HEIGHT, CANONICAL_PLAYER_SEEK_HIT_OVERHANG,
+        CANONICAL_PLAYER_SEEK_THUMB_SIZE, CANONICAL_PLAYER_SEEK_TRACK_HEIGHT,
     };
 
     #[test]
@@ -31528,5 +31590,22 @@ cache: path redacted";
             "successful retry clears the persistent warning state"
         );
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn canonical_seek_timecode_stays_inside_player_bounds() {
+        let width = seek_timecode_width("0:45");
+        assert_eq!(seek_timecode_x(0.0, 1232.0, width), 0.0);
+        assert_eq!(seek_timecode_x(0.5, 1232.0, width), 616.0 - width / 2.0);
+        assert_eq!(seek_timecode_x(1.0, 1232.0, width), 1232.0 - width);
+        assert_eq!(seek_timecode_x(1.4, 1232.0, width), 1232.0 - width);
+    }
+
+    #[test]
+    fn canonical_seek_hit_geometry_matches_extracted_player_css() {
+        assert_eq!(CANONICAL_PLAYER_SEEK_TRACK_HEIGHT, 4.0);
+        assert_eq!(CANONICAL_PLAYER_SEEK_THUMB_SIZE, 12.0);
+        assert_eq!(CANONICAL_PLAYER_SEEK_HIT_HEIGHT, 16.0);
+        assert_eq!(CANONICAL_PLAYER_SEEK_HIT_OVERHANG, 6.0);
     }
 }

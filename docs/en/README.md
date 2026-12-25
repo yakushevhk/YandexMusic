@@ -1,35 +1,41 @@
 # YandexFast — English overview
 
-> The primary project documentation is Russian and lives in the repository root. This English document is a supplementary summary for contributors and users who do not read Russian.
+YandexFast is an unofficial, independent, open-source desktop client for Yandex Music written in Rust + GPUI. It is **not affiliated with, endorsed by, or supported by Yandex**. Yandex Music, the service, trademarks and content belong to their respective owners. The project is distributed as-is under the MIT license.
 
-YandexFast is an unofficial, independent, open-source desktop client for Yandex Music written in Rust + GPUI. It is **not affiliated with, endorsed by, or supported by Yandex**. The project is distributed as-is under the MIT license; questions and bugs should be reported through the repository owner's GitHub Issues.
+The primary documentation is the Russian root `README.md`. This page is a concise English summary for contributors.
 
-## Main features
+## v1.0.0 scope
 
-- Progressive HQ/Lossless streaming. Playback starts without end-of-stream MP3 probing, while a seekable HTTP Range decoder is rebuilt lazily only when the user actually seeks. The first My Vibe batch is prepared after login. Smart prefetch prepares the next track in Balanced mode or two upcoming tracks in Eager mode only in memory, invalidates stale queue branches and still never writes audio files, and track downloading/offline audio files are intentionally not implemented.
-- My Vibe follows the current official fixed-brand flame: four deterministic keyframes are generated offline by a clean-room rasterizer from the extracted shader model — three noise-displaced radial layers, an angular triangular-noise spark LUT, canonical radii/widths/strengths/offsets/rotations and a moderate baked audio envelope. Triangular crossfading runs at the canonical `25fps`, with a `4s` active cycle and the fallback-equivalent `5s` idle/paused ambient cycle. Dark and light variants share one warm layer palette — yellow/white hot mass, orange/red body, magenta upper/right wing and organic horizontal sparks — while canonical scalar backgrounds `.0705/.9607` change their perceived softness. Artwork and mood palettes never tint the brand flame. Eco, software-rendering Auto and system Reduce Motion remain static, while the other GPU quality modes keep slow ambient motion even when paused. Live PCM low/mid/high/onset analysis still drives the alternative `Vapor`/`Neon`/`Cinema`/`Mist`/`Halo` visual modes, while Rotor recommendations, like/skip feedback, queue refill, track radio, Focus mode, click/drag seek, next-track preview and compact karaoke remain available.
-- Second-pass official desktop canon: the login screen is now a full-screen welcome page with an original generated concert-stage backdrop, official logo/typography proportions (`48/48` heading) and one yellow sign-in pill with a `120px` minimum width; Collection opens as an overview with the “Liked” hero, a two-column track preview and canonical shelves for favorite artists, playlists, albums, podcasts and books, while the full virtualized list remains the drill-in Tracks tab. Vibe settings moved into the canonical right-side `430×670` floating popover and are populated from `/rotor/wave/settings`: character, mood/energy, language and activity contexts use server serialized seeds and images, and the bottom player uses the full-width background progress wash while hiding buffer/waveform/seek controls until the player capsule is hovered. The third polish pass corrected the desktop grid so the player spans the full width beneath the sidebar, added the generated horizontal yellow SVG wordmark/compact mark, canonical 48px navigation rows, sonata-ordered player controls, average-cover HSL player background, a hover-only top-edge seek strip, a vertical volume popover, canonical three-mode quality ordering in Sound settings, a canonical enable toggle, preamp slider, an upward dropdown with all 19 official presets, true ten-band DSP plus ten canonical frequency sliders at the canonical `9rem` height, and generated Russian/English center/left brand assets for the welcome screen and sidebar.
-- Stations use the server Rotor API and are presented as expressive cards with live artwork, seed-derived accent colors, type chips and a large play affordance; selecting a card starts that station in My Vibe. The interface can be switched between Russian, English, Kazakh and Uzbek already on the sign-in screen. Navigation, commands, onboarding, core settings, context menus, tray labels, input placeholders and accessibility hints are translated, while some detail pages, server data and technical strings safely fall back to Russian.
-- Audiobooks and podcasts: chapters/episodes, wrapped long collection titles, collection progress, continue buttons, playback speed, ±15 second controls and local bookmarks.
-- Player controls: DSP EQ, configurable crossfade, sleep timer with final-15-second fade-out, prefetch modes, output-device selection, stream recovery, live quality/codec/bitrate indicator, compact FLAC/HQ/NQ/LQ playback-quality badge and progressive buffering display. Plain Space toggles playback outside text inputs without swallowing spaces typed into those inputs. Lyrics support manual ±0.5 second offset, a large karaoke mode and an opt-in precise word-sync mode using the public LRCLIB catalog with fallback to Yandex line-level LRC.
-- Desktop integration where supported: media keys/Now Playing metadata, tray progress, global hotkeys, compact/expanded persistent mini-player with seek/dislike/shuffle/repeat/lyrics, debounced track-change notifications with covers and Linux Like/Dislike actions, tray Like/Dislike, Linux MPRIS Volume/OpenUri/Raise/Quit, browser-like back/forward navigation, trackpad gestures, dynamic command palette for actions and local tracks/albums/artists/playlists including mouse-free Wave start, focused-row shortcuts and `yandexfast://` deep links on macOS/Linux.
-- Persistent light and dark interface themes. Light mode re-themes the whole app, keeps vivid Yandex-yellow primary controls/progress, and uses darker accent text where small yellow labels would otherwise be hard to read on white surfaces.
-- Consistent cross-platform typography through bundled subsetted Inter 4.1 fonts with Cyrillic coverage and the SIL OFL license included in release artifacts, instead of relying on platform fallback fonts.
-- GitHub Releases auto-update with SHA-256 verification and an optional automatic check toggle, in-app changelog after updating, diagnostics copy/GitHub issue draft, compact interface modes, an automatic icon-rail sidebar below 768 px, adaptive narrow-window player controls with an overflow menu for hidden actions, an adaptive Now Playing layout, compact scrollable context menus, opaque menus, player waveform/shortcut-hint toggles, visual-cache/local-activity management and an opt-in performance overlay plus a diagnostics panel for FPS/CPU/RSS/renderer/network/audio output/stream/buffer/prefetch/cache. On very low Wave windows inline karaoke collapses to one active line without context rows or the line-progress strip so transport controls remain visible; recent-search chips execute the search they insert. Major pages now use dense low-height spacing, responsive Home cards, narrower adaptive track/queue rows and scaling album/artist/playlist detail headers. Idle/player polling is adaptive, duplicate paused position events are suppressed, volume drags persist once on release, and resolved cover paths are memoized to reduce background work.
+Version 1.0.0 is a strict desktop UI-parity milestone: it follows the legal clean-room desktop reference without an arbitrary redesign. The saturated yellow/red/magenta My Vibe flame is intentional reference appearance and is not dimmed or palette-shifted.
 
-## Privacy and safety boundaries
+Implemented and locally verified areas include:
 
-- The OAuth token is stored locally in the user configuration directory and is never included in diagnostics.
-- No telemetry or analytics are sent to third parties. Precise word-synced lyrics are disabled by default; if explicitly enabled, opening lyrics may send only track title, artist, album and duration to the public LRCLIB catalog — never the token or account data.
-- Cover and waveform caches are images/visual assets only; the audio cache directory should remain empty.
-- Streaming bytes may exist in memory for playback and prefetching, but persistent track downloads are out of scope by design.
+- canonical `204/72px` sidebar and five-item desktop navigation;
+- full-width bottom player with a single canonical timeline/seek — no duplicate waveform progress;
+- subtle full-height progress wash, hidden `4px` hover/focus seek strip, yellow played fill, `12px` thumb and elapsed/duration popovers;
+- mouse and keyboard seek, transport controls, queue, volume and sound settings;
+- canonical right-side Wave settings and sound/EQ sheets;
+- Home/My Vibe hero, Collection overview, fullscreen player, mini player and empty/error surfaces;
+- RU/EN/KK/UZ UI chrome, dark/light themes, responsive layouts and high-DPI spot checks.
 
-## Documentation map
+Fresh evidence and strict status rows are in [`docs/UI_PARITY_AUDIT.md`](../UI_PARITY_AUDIT.md). Current UI parity count: **49 PASS / 9 BLOCKED / 2 UNSUPPORTED** across 60 rows. The broader engineering matrix remains in [`docs/READY_MATRIX.md`](../READY_MATRIX.md).
 
-- `README.md` — primary Russian documentation.
-- `docs/installation.md` — installation and platform notes.
-- `docs/authentication.md` — OAuth Device Flow.
-- `docs/architecture.md` — implementation architecture.
-- `docs/verification.md` — platform verification status and known limits.
-- `docs/troubleshooting.md` — diagnostics and common failures.
-- `CHANGELOG.md` — release history.
+## Important limitations
+
+- Synthetic non-musical fixtures prove only local UI/transport/storage/error handling. They do **not** prove service playback.
+- Catalog/search/Rotor/service playback/lyrics may be externally unavailable because of region or rights errors; those rows are documented as `BLOCKED`, not claimed as working.
+- Protected audio, DRM or geo bypass, real account mutations and private account details are out of scope.
+- Track downloading/offline audio copies are intentionally unsupported. Streaming bytes are memory-only; the audio cache directory should remain empty.
+- macOS artifacts are universal and ad-hoc signed but not notarized. Full interactive macOS/Windows runtime claims require native machines.
+
+## Build and verify
+
+```bash
+cargo fmt --check
+python3 scripts/check_i18n.py
+cargo test --locked
+cargo clippy --all-targets --locked -- -D warnings
+cargo build --release --locked
+```
+
+See the root `README.md` for downloads, install notes and the complete verification instructions.
