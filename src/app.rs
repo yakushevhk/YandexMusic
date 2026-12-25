@@ -15179,8 +15179,13 @@ impl YandexFast {
                                     this.bg(color_fg().opacity(0.075)).text_color(color_fg())
                                 })
                                 .child(Icon::new(IconName::Close).size_5())
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.close_context_menu_deferred(cx)
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.close_context_menu_deferred(cx);
+                                    if let Some(handle) = this.overlay_return_focus.take() {
+                                        handle.focus(window, cx);
+                                    } else {
+                                        this.root_focus.focus(window, cx);
+                                    }
                                 })),
                         )
                         .into_any_element(),
@@ -15577,7 +15582,14 @@ impl YandexFast {
                 .id("context-menu-backdrop")
                 .absolute()
                 .inset_0()
-                .on_click(cx.listener(|this, _, _, cx| this.close_context_menu_deferred(cx)))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.close_context_menu_deferred(cx);
+                    if let Some(handle) = this.overlay_return_focus.take() {
+                        handle.focus(window, cx);
+                    } else {
+                        this.root_focus.focus(window, cx);
+                    }
+                }))
                 .child(
                     div()
                         .id("context-menu-panel")
