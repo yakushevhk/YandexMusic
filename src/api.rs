@@ -303,6 +303,38 @@ pub struct NonMusicMix {
 }
 
 #[derive(Clone, Debug, Default)]
+pub struct ContinueListenCover {
+    pub uri: String,
+    pub color: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ContinueListenBaseItem {
+    pub title: String,
+    pub covers: Vec<ContinueListenCover>,
+    pub book_count: u64,
+    pub podcast_count: u64,
+    pub track_count: u64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ContinueListenLastPlayed {
+    pub kind: String,
+    pub track: Track,
+    pub album: Option<Album>,
+    pub playlist: Option<Playlist>,
+    pub album_duration_sec: f64,
+    pub album_duration_left_sec: f64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ContinueListenData {
+    pub last_played: Option<ContinueListenLastPlayed>,
+    pub bookshelf: ContinueListenBaseItem,
+    pub new_episodes: ContinueListenBaseItem,
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct NonMusicBlock {
     pub id: String,
     pub kind: String,
@@ -327,6 +359,7 @@ pub struct NonMusicLanding {
     pub title: String,
     pub tabs: Vec<NonMusicTab>,
     pub selected_tab_index: usize,
+    pub continue_listen: Option<ContinueListenData>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -611,6 +644,74 @@ fn parse_album(v: &Value) -> Album {
         chart_progress: String::new(),
         likes_count: 0,
     }
+}
+
+fn parse_continue_listen_cover(value: &Value) -> ContinueListenCover {
+    ContinueListenCover {
+        uri: get_string(value, "uri"),
+        color: get_string(value, "color"),
+    }
+}
+
+fn parse_continue_listen_base(value: &Value) -> ContinueListenBaseItem {
+    ContinueListenBaseItem {
+        title: get_string(value, "title"),
+        covers: value
+            .get("covers")
+            .and_then(|covers| covers.as_array())
+            .map(|covers| {
+                covers
+                    .iter()
+                    .take(2)
+                    .map(parse_continue_listen_cover)
+                    .collect()
+            })
+            .unwrap_or_default(),
+        book_count: get_u64(value, "bookCount"),
+        podcast_count: get_u64(value, "podcastCount"),
+        track_count: get_u64(value, "trackCount"),
+    }
+}
+
+fn parse_continue_listen(payload: &Value) -> Option<ContinueListenData> {
+    let bookshelf = payload.get("bookshelf")?;
+    let new_episodes = payload.get("newEpisodes")?;
+    let last_played = payload.get("lastPlayed").and_then(|item| {
+        let data = item.get("data")?;
+        let kind = get_string(item, "type");
+        let track = parse_track(data.get("track")?);
+        if track.id.is_empty() {
+            return None;
+        }
+        let album = data
+            .get("album")
+            .map(parse_album)
+            .filter(|album| !album.id.is_empty());
+        let playlist = data
+            .get("playlist")
+            .map(parse_playlist)
+            .filter(|playlist| playlist.uid != 0 && playlist.kind != 0);
+        Some(ContinueListenLastPlayed {
+            kind,
+            track,
+            album,
+            playlist,
+            album_duration_sec: data
+                .get("durationTotal")
+                .and_then(|duration| duration.as_f64())
+                .unwrap_or_default(),
+            album_duration_left_sec: data
+                .get("durationLeft")
+                .and_then(|duration| duration.as_f64())
+                .unwrap_or_default(),
+        })
+    });
+    let data = ContinueListenData {
+        last_played,
+        bookshelf: parse_continue_listen_base(bookshelf),
+        new_episodes: parse_continue_listen_base(new_episodes),
+    };
+    (!data.bookshelf.title.is_empty() || !data.new_episodes.title.is_empty()).then_some(data)
 }
 
 fn fill_nonmusic_block(block: &mut NonMusicBlock, payload: &Value) {
@@ -1344,6 +1445,19 @@ impl YandexClient {
         };
         let mut requests = Vec::new();
         for root_block in root_blocks {
+            if get_string(root_block, "type") == "CONTINUE_LISTEN" {
+                let uri = root_block
+                    .get("data")
+                    .and_then(|data| data.get("source"))
+                    .map(|source| get_string(source, "uri"))
+                    .unwrap_or_default();
+                if !uri.is_empty() {
+                    if let Ok(payload) = self.get(&uri, &[]) {
+                        let payload = payload.get("result").unwrap_or(&payload);
+                        landing.continue_listen = parse_continue_listen(payload);
+                    }
+                }
+            }
             if get_string(root_block, "type") != "TABS" {
                 continue;
             }
@@ -2555,6 +2669,61 @@ mod tests {
         assert_eq!(block.mixes[0].weblink, "/tag/humor");
         assert_eq!(block.mixes[0].cover_uri, "avatars.yandex.net/mix/%%");
         assert_eq!(block.mixes[0].color, "#123456");
+    }
+
+    #[test]
+    fn continue_listen_parses_canonical_landing_payload() {
+        let data = parse_continue_listen(&serde_json::json!({
+            "bookshelf": {
+                "title": "Полка",
+                "bookCount": 3,
+                "podcastCount": 2,
+                "covers": [
+                    {"uri": "avatars.yandex.net/book/%%", "color": "#111111"},
+                    {"uri": "avatars.yandex.net/podcast/%%", "color": "#222222"}
+                ]
+            },
+            "newEpisodes": {
+                "title": "Новые эпизоды",
+                "trackCount": 7,
+                "covers": [{"uri": "avatars.yandex.net/new/%%", "color": "#333333"}]
+            },
+            "lastPlayed": {
+                "type": "audiobook",
+                "data": {
+                    "durationTotal": 3600.0,
+                    "durationLeft": 1200.0,
+                    "track": {
+                        "id": "10",
+                        "title": "Глава 4",
+                        "type": "audiobook",
+                        "durationMs": 600000,
+                        "coverUri": "avatars.yandex.net/track/%%",
+                        "streamProgress": {"endPositionSec": 120.0, "everFinished": false},
+                        "albums": [{"id": "20", "title": "Книга"}]
+                    },
+                    "album": {
+                        "id": "20",
+                        "title": "Книга",
+                        "type": "audiobook",
+                        "coverUri": "avatars.yandex.net/album/%%",
+                        "averageColor": "#445566"
+                    }
+                }
+            }
+        }))
+        .expect("continue listen payload");
+        assert_eq!(data.bookshelf.title, "Полка");
+        assert_eq!(data.bookshelf.covers.len(), 2);
+        assert_eq!(data.new_episodes.track_count, 7);
+        let last = data.last_played.expect("last played");
+        assert_eq!(last.track.id, "10");
+        assert_eq!(
+            last.album.as_ref().map(|album| album.title.as_str()),
+            Some("Книга")
+        );
+        assert_eq!(last.album_duration_sec, 3600.0);
+        assert_eq!(last.album_duration_left_sec, 1200.0);
     }
 
     #[test]

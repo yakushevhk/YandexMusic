@@ -2442,6 +2442,508 @@ fn fmt_collection_item_count(content_type: &str, count: usize) -> String {
     }
 }
 
+fn continue_listen_count_text(
+    book_count: u64,
+    podcast_count: u64,
+    track_count: u64,
+    language: InterfaceLanguage,
+) -> String {
+    let count = |n: u64, kind: &str| -> String {
+        match language {
+            InterfaceLanguage::Russian => match kind {
+                "book" => fmt_plural_count(n as usize, "книга", "книги", "книг"),
+                "podcast" => fmt_plural_count(n as usize, "подкаст", "подкаста", "подкастов"),
+                _ => fmt_plural_count(n as usize, "выпуск", "выпуска", "выпусков"),
+            },
+            InterfaceLanguage::English => match (kind, n) {
+                ("book", 1) => "1 book".into(),
+                ("book", _) => format!("{n} books"),
+                ("podcast", 1) => "1 podcast".into(),
+                ("podcast", _) => format!("{n} podcasts"),
+                (_, 1) => "1 episode".into(),
+                _ => format!("{n} episodes"),
+            },
+            InterfaceLanguage::Kazakh => match kind {
+                "book" => format!("{n} кітап"),
+                "podcast" => format!("{n} подкаст"),
+                _ => format!("{n} шығарылым"),
+            },
+            InterfaceLanguage::Uzbek => match kind {
+                "book" => format!("{n} ta kitob"),
+                "podcast" => format!("{n} ta podkast"),
+                _ => format!("{n} ta reliz"),
+            },
+        }
+    };
+    let mut parts = Vec::new();
+    if book_count > 0 {
+        parts.push(count(book_count, "book"));
+    }
+    if podcast_count > 0 {
+        parts.push(count(podcast_count, "podcast"));
+    }
+    if track_count > 0 {
+        parts.push(count(track_count, "episode"));
+    }
+    parts.join(",\n")
+}
+
+fn format_continue_remaining(seconds: f64, language: InterfaceLanguage) -> String {
+    let seconds = seconds.max(0.0).floor() as u64;
+    let finished = match language {
+        InterfaceLanguage::Russian => "Прослушано",
+        InterfaceLanguage::English => "Played",
+        InterfaceLanguage::Kazakh => "Тыңдалғаны",
+        InterfaceLanguage::Uzbek => "Tinglangan",
+    };
+    if seconds < 1 {
+        return finished.into();
+    }
+    let unit = |n: u64, kind: &str| -> String {
+        match language {
+            InterfaceLanguage::Russian => match kind {
+                "second" => fmt_plural_count(n as usize, "секунда", "секунды", "секунд"),
+                "minute" => fmt_plural_count(n as usize, "минута", "минуты", "минут"),
+                _ => fmt_plural_count(n as usize, "час", "часа", "часов"),
+            },
+            InterfaceLanguage::English => match (kind, n) {
+                ("second", 1) => "1 second".into(),
+                ("second", _) => format!("{n} seconds"),
+                ("minute", 1) => "1 minute".into(),
+                ("minute", _) => format!("{n} minutes"),
+                (_, 1) => "1 hour".into(),
+                _ => format!("{n} hours"),
+            },
+            InterfaceLanguage::Kazakh => match kind {
+                "second" => format!("{n} секунд"),
+                "minute" => format!("{n} минут"),
+                _ => format!("{n} сағат"),
+            },
+            InterfaceLanguage::Uzbek => match kind {
+                "second" => format!("{n} soniya"),
+                "minute" => format!("{n} daqiqa"),
+                _ => format!("{n} soat"),
+            },
+        }
+    };
+    if seconds < 60 {
+        return unit(seconds, "second");
+    }
+    if seconds < 3600 {
+        return unit(seconds / 60, "minute");
+    }
+    let hours = seconds / 3600;
+    let minutes = (seconds % 3600) / 60;
+    if minutes == 0 {
+        unit(hours, "hour")
+    } else {
+        format!("{} {}", unit(hours, "hour"), unit(minutes, "minute"))
+    }
+}
+
+fn continue_title_row(title: String, hover_shift: f32, compact: bool) -> Div {
+    div()
+        .h_flex()
+        .min_w_0()
+        .items_center()
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .text_size(px(if compact { 16. } else { 24. }))
+                .line_height(px(if compact { 24. } else { 26. }))
+                .font_bold()
+                .text_color(rgb_to_hsla(1.0, 1.0, 1.0, 1.0))
+                .child(title),
+        )
+        .child(
+            div()
+                .relative()
+                .ml_1()
+                .size(px(24.))
+                .flex_shrink_0()
+                .child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top_0()
+                        .group_hover("continue-listen-card", |this| this.invisible())
+                        .child(
+                            Icon::new(IconName::ChevronRight)
+                                .with_size(px(24.))
+                                .text_color(rgb_to_hsla(1.0, 1.0, 1.0, 0.5)),
+                        ),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(hover_shift))
+                        .top_0()
+                        .invisible()
+                        .group_hover("continue-listen-card", |this| this.visible())
+                        .child(
+                            Icon::new(IconName::ChevronRight)
+                                .with_size(px(24.))
+                                .text_color(rgb_to_hsla(1.0, 1.0, 1.0, 0.5)),
+                        ),
+                ),
+        )
+}
+
+fn continue_cover_with_color(cover: &crate::api::ContinueListenCover, size: f32) -> Div {
+    div()
+        .size(px(size))
+        .rounded(px(4.))
+        .overflow_hidden()
+        .bg(hex_to_hsla(&cover.color).unwrap_or_else(color_panel2))
+        .child(cover_with_radius(
+            crate::api::cover_url(&cover.uri, "100x100"),
+            size,
+            4.0,
+        ))
+}
+
+fn continue_cover_stack(covers: &[crate::api::ContinueListenCover]) -> Div {
+    let valid: Vec<_> = covers
+        .iter()
+        .filter(|cover| !cover.uri.is_empty())
+        .collect();
+    let mut stack = div().relative().size(px(58.)).flex_shrink_0();
+    if valid.len() == 1 {
+        stack = stack.child(div().absolute().left_0().top_0().child(cover_with_radius(
+            crate::api::cover_url(&valid[0].uri, "100x100"),
+            58.0,
+            4.0,
+        )));
+    } else if valid.len() >= 2 {
+        stack = stack
+            .child(
+                div()
+                    .absolute()
+                    .left(px(10.))
+                    .bottom(px(0.))
+                    .opacity(0.5)
+                    .child(continue_cover_with_color(valid[1], 48.0)),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top(px(10.))
+                    .child(cover_with_radius(
+                        crate::api::cover_url(&valid[0].uri, "100x100"),
+                        48.0,
+                        4.0,
+                    )),
+            );
+    }
+    stack
+}
+
+fn continue_progress_circle(value: f64, max: f64) -> gpui_kit::Img {
+    let progress = if max > 0.0 {
+        (value / max).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let percent = (progress * 100.0).round() as u32;
+    let directory = cache_dir().join("continue-progress");
+    let path = directory.join(format!("{percent}.png"));
+    if !path.exists() {
+        let _ = fs::create_dir_all(&directory);
+        // Render at 2x and let GPUI downscale to the exact 14px control. The arc
+        // starts at twelve o'clock, matching the dashoffset quarter-circle in the
+        // official SVG implementation.
+        let size = 28_i32;
+        let center = 13.5_f32;
+        let radius = 11.0_f32;
+        let stroke = 4.0_f32;
+        let mut image = image::RgbaImage::new(size as u32, size as u32);
+        for y in 0..size {
+            for x in 0..size {
+                let dx = x as f32 - center;
+                let dy = y as f32 - center;
+                let distance = (dx * dx + dy * dy).sqrt();
+                if (distance - radius).abs() > stroke / 2.0 {
+                    continue;
+                }
+                let angle = dy.atan2(dx).to_degrees();
+                let clockwise_from_top = (angle + 90.0).rem_euclid(360.0);
+                let in_progress = clockwise_from_top <= progress as f32 * 360.0;
+                let pixel = if in_progress {
+                    image::Rgba([255, 255, 0, 255])
+                } else {
+                    image::Rgba([255, 255, 255, 61])
+                };
+                image.put_pixel(x as u32, y as u32, pixel);
+            }
+        }
+        let _ = image.save(&path);
+    }
+    img(path).size(px(14.))
+}
+
+fn continue_base_card(
+    id: String,
+    kind: &str,
+    item: &crate::api::ContinueListenBaseItem,
+    width: f32,
+    compact: bool,
+    language: InterfaceLanguage,
+    cx: &mut Context<YandexFast>,
+) -> Stateful<Div> {
+    let background = if kind == "bookshelf" {
+        hex_to_hsla("60357e").unwrap_or_else(color_panel2)
+    } else {
+        hex_to_hsla("912061").unwrap_or_else(color_panel2)
+    };
+    let (illustration, illustration_id) = if kind == "bookshelf" {
+        (
+            include_bytes!("../assets/nonmusic/continue-bookshelf.png").as_slice(),
+            83101,
+        )
+    } else {
+        (
+            include_bytes!("../assets/nonmusic/continue-new-episodes.png").as_slice(),
+            83102,
+        )
+    };
+    let subtitle = continue_listen_count_text(
+        item.book_count,
+        item.podcast_count,
+        item.track_count,
+        language,
+    );
+    div()
+        .id(ElementId::Name(id.into()))
+        .group("continue-listen-card")
+        .relative()
+        .w(px(width))
+        .h(px(84.))
+        .flex_shrink_0()
+        .rounded(px(12.))
+        .overflow_hidden()
+        .bg(background)
+        .cursor_pointer()
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .top(px(1.))
+                .w(px(83.))
+                .h(px(82.))
+                .child(
+                    img(ImageSource::Image(Arc::new(Image {
+                        format: ImageFormat::Png,
+                        bytes: illustration.to_vec(),
+                        id: illustration_id,
+                    })))
+                    .w(px(83.))
+                    .h(px(82.)),
+                ),
+        )
+        .child(
+            div()
+                .h_flex()
+                .w_full()
+                .h_full()
+                .items_center()
+                .justify_between()
+                .gap_3()
+                .py_3()
+                .pr_3()
+                .pl(px(82.))
+                .child(
+                    div()
+                        .v_flex()
+                        .min_w_0()
+                        .flex_1()
+                        .justify_center()
+                        .child(continue_title_row(item.title.clone(), 8.0, compact))
+                        .when(!subtitle.is_empty(), |this| {
+                            this.child(
+                                div()
+                                    .min_w_0()
+                                    .line_clamp(2)
+                                    .text_size(px(14.))
+                                    .line_height(px(20.))
+                                    .text_color(rgb_to_hsla(1.0, 1.0, 1.0, 0.5))
+                                    .child(subtitle),
+                            )
+                        }),
+                )
+                .child(continue_cover_stack(&item.covers)),
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.library_tab = LibraryTab::Podcasts;
+            this.podcast_filter = PodcastShelfFilter::All;
+            this.open_main_page(Page::Library, cx);
+        }))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn continue_last_played_card(
+    item: &crate::api::ContinueListenLastPlayed,
+    width: f32,
+    compact: bool,
+    language: InterfaceLanguage,
+    current_track_id: Option<&str>,
+    current_position: f64,
+    current_is_playing: bool,
+    cx: &mut Context<YandexFast>,
+) -> Stateful<Div> {
+    let audiobook = item.kind == "audiobook" || item.track.content_type == "audiobook";
+    let title = if audiobook {
+        item.album
+            .as_ref()
+            .map(|album| album.title.clone())
+            .filter(|title| !title.is_empty())
+            .unwrap_or_else(|| item.track.title.clone())
+    } else {
+        item.track.title.clone()
+    };
+    let cover_uri = if audiobook {
+        item.album
+            .as_ref()
+            .map(|album| album.cover_uri.clone())
+            .filter(|uri| !uri.is_empty())
+            .unwrap_or_else(|| item.track.cover_uri.clone())
+    } else {
+        item.track.cover_uri.clone()
+    };
+    let average_color = if audiobook {
+        item.album.as_ref().map(|album| album.average_color.clone())
+    } else {
+        item.playlist
+            .as_ref()
+            .map(|playlist| playlist.average_color.clone())
+    }
+    .unwrap_or_default();
+    let background = hex_to_hsla(&average_color).unwrap_or_else(|| {
+        hex_to_hsla(if light_theme() { "e6e6e6" } else { "141414" }).unwrap_or_else(color_panel2)
+    });
+    let is_current = current_track_id == Some(item.track.id.as_str());
+    let mut total = if audiobook && item.album_duration_sec > 0.0 {
+        item.album_duration_sec
+    } else {
+        item.track.duration_ms as f64 / 1000.0
+    };
+    let mut played = if audiobook && item.album_duration_sec > 0.0 {
+        (item.album_duration_sec - item.album_duration_left_sec).max(0.0)
+    } else {
+        item.track.stream_position_sec.unwrap_or(0.0)
+    };
+    if is_current {
+        if current_position > 0.0 {
+            played = current_position;
+        }
+        if !audiobook && total <= 0.0 {
+            total = played;
+        }
+    }
+    let remaining = if total > 0.0 {
+        (total - played).max(0.0)
+    } else {
+        0.0
+    };
+    let playing = is_current && current_is_playing;
+    let track = item.track.clone();
+    div()
+        .id(ElementId::Name(
+            format!("continue-listen-last-played-{}", item.track.id).into(),
+        ))
+        .group("continue-listen-card")
+        .relative()
+        .w(px(width))
+        .h(px(84.))
+        .flex_shrink_0()
+        .rounded(px(12.))
+        .overflow_hidden()
+        .bg(background)
+        .child(
+            div()
+                .h_flex()
+                .w_full()
+                .h_full()
+                .items_center()
+                .justify_between()
+                .gap_3()
+                .p_3()
+                .child(
+                    div()
+                        .h_flex()
+                        .min_w_0()
+                        .flex_1()
+                        .items_center()
+                        .gap_3()
+                        .child(cover_with_radius(
+                            crate::api::cover_url(&cover_uri, "100x100"),
+                            58.0,
+                            4.0,
+                        ))
+                        .child(
+                            div()
+                                .v_flex()
+                                .min_w_0()
+                                .flex_1()
+                                .justify_center()
+                                .child(continue_title_row(title, 6.0, compact))
+                                .when(total > 0.0, |this| {
+                                    this.child(
+                                        div()
+                                            .h_flex()
+                                            .h(px(20.))
+                                            .items_center()
+                                            .gap(px(6.))
+                                            .child(continue_progress_circle(played, total))
+                                            .child(
+                                                div()
+                                                    .truncate()
+                                                    .text_size(px(14.))
+                                                    .line_height(px(20.))
+                                                    .text_color(rgb_to_hsla(1.0, 1.0, 1.0, 0.5))
+                                                    .child(format_continue_remaining(
+                                                        remaining, language,
+                                                    )),
+                                            ),
+                                    )
+                                }),
+                        ),
+                )
+                .child(
+                    gpui_kit::base::Button::new("continue-listen-play")
+                        .accessibility_label(if playing { "Pause" } else { "Play" })
+                        .size(px(32.))
+                        .flex_shrink_0()
+                        .rounded_full()
+                        .cursor_pointer()
+                        .bg(color_yellow())
+                        .text_color(ON_YELLOW)
+                        .child(
+                            svg()
+                                .data(if playing {
+                                    include_bytes!("../assets/player/pause.svg").as_slice()
+                                } else {
+                                    include_bytes!("../assets/player/play.svg").as_slice()
+                                })
+                                .size(px(16.))
+                                .text_color(ON_YELLOW),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if this
+                                .current_track
+                                .as_ref()
+                                .is_some_and(|current| current.id == track.id)
+                            {
+                                this.toggle_play(cx);
+                            } else {
+                                this.play_tracks(vec![track.clone()], 0, cx);
+                            }
+                        })),
+                ),
+        )
+}
+
 fn format_nonmusic_pub_date(pub_date: &str, language: InterfaceLanguage) -> String {
     let Ok(date) = chrono::NaiveDate::parse_from_str(pub_date, "%Y-%m-%d") else {
         return String::new();
@@ -5258,6 +5760,33 @@ fn prefetch_cover_urls(urls: Vec<String>) -> bool {
     retry_scheduled
 }
 
+fn cover_urls_for_continue_listen(data: &crate::api::ContinueListenData) -> Vec<String> {
+    let mut urls: Vec<String> = data
+        .bookshelf
+        .covers
+        .iter()
+        .chain(data.new_episodes.covers.iter())
+        .map(|cover| crate::api::cover_url(&cover.uri, "100x100"))
+        .collect();
+    if let Some(last_played) = &data.last_played {
+        let audiobook =
+            last_played.kind == "audiobook" || last_played.track.content_type == "audiobook";
+        let cover_uri = if audiobook {
+            last_played
+                .album
+                .as_ref()
+                .map(|album| album.cover_uri.clone())
+                .filter(|uri| !uri.is_empty())
+                .unwrap_or_else(|| last_played.track.cover_uri.clone())
+        } else {
+            last_played.track.cover_uri.clone()
+        };
+        urls.push(crate::api::cover_url(&cover_uri, "100x100"));
+    }
+    urls.retain(|url| !url.is_empty());
+    urls
+}
+
 fn cover_urls_for_tracks(tracks: &[Track]) -> Vec<String> {
     // Для строк списка достаточно 100x100. Большая 400x400 обложка нужна только
     // текущему треку/detail-hero и загружается точечно, чтобы не удваивать трафик
@@ -7610,6 +8139,9 @@ impl YandexFast {
                 match result {
                     Ok(landing) => {
                         let mut urls = Vec::new();
+                        if let Some(continue_listen) = &landing.continue_listen {
+                            urls.extend(cover_urls_for_continue_listen(continue_listen));
+                        }
                         for tab in &landing.tabs {
                             for block in &tab.blocks {
                                 urls.extend(block.albums.iter().take(12).map(|album| {
@@ -7674,6 +8206,9 @@ impl YandexFast {
                 }
                 if let Ok(landing) = result {
                     let mut urls = Vec::new();
+                    if let Some(continue_listen) = &landing.continue_listen {
+                        urls.extend(cover_urls_for_continue_listen(continue_listen));
+                    }
                     for tab in &landing.tabs {
                         for block in &tab.blocks {
                             urls.extend(
@@ -17513,6 +18048,67 @@ impl YandexFast {
         content
     }
 
+    fn render_continue_listen(
+        &mut self,
+        data: &crate::api::ContinueListenData,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let available_width = self.content_width_estimate();
+        let narrow = self.viewport_width <= 1060.0;
+        let compact_text = self.viewport_width <= 1440.0;
+        let gap = if narrow { 8.0 } else { 16.0 };
+        let item_width = if narrow {
+            (available_width - gap) / 2.0
+        } else {
+            (available_width - gap * 2.0) / 3.0
+        }
+        .clamp(220.0, 548.0);
+        let last_width = if narrow { available_width } else { item_width };
+        let mut row = div().h_flex().w_full().flex_wrap().gap(px(gap));
+        if let Some(last_played) = &data.last_played {
+            row = row.child(continue_last_played_card(
+                last_played,
+                last_width,
+                compact_text,
+                self.interface_language,
+                self.current_track.as_ref().map(|track| track.id.as_str()),
+                self.position,
+                !self.playback_intent_paused,
+                cx,
+            ));
+        }
+        row = row
+            .child(continue_base_card(
+                "continue-listen-bookshelf".into(),
+                "bookshelf",
+                &data.bookshelf,
+                item_width,
+                compact_text,
+                self.interface_language,
+                cx,
+            ))
+            .child(continue_base_card(
+                "continue-listen-new-episodes".into(),
+                "newEpisodes",
+                &data.new_episodes,
+                item_width,
+                compact_text,
+                self.interface_language,
+                cx,
+            ));
+        div()
+            .v_flex()
+            .w_full()
+            .gap_3()
+            .child(section_title(match self.interface_language {
+                InterfaceLanguage::Russian => "Продолжить слушать",
+                InterfaceLanguage::English => "Keep listening",
+                InterfaceLanguage::Kazakh => "Тыңдауды жалғастыру",
+                InterfaceLanguage::Uzbek => "Tinglashda davom etish",
+            }))
+            .child(row)
+    }
+
     fn render_nonmusic(&mut self, cx: &mut Context<Self>) -> Div {
         let fallback_title = self.tr("Книги и подкасты", "Books & Podcasts");
         let title: SharedString = self
@@ -17549,6 +18145,14 @@ impl YandexFast {
                 .child(div().px_8().pt_8().pb_6().child(self.render_footer(cx)));
         }
         let selected = self.nonmusic_tab.min(landing.tabs.len() - 1);
+        if let Some(continue_listen) = landing.continue_listen.clone() {
+            root = root.child(
+                div()
+                    .px_8()
+                    .pb_4()
+                    .child(self.render_continue_listen(&continue_listen, cx)),
+            );
+        }
         let mut tabs_row = div()
             .id("nonmusic-landing-tabs")
             .h_flex()
