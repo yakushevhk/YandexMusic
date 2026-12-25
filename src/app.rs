@@ -2774,7 +2774,7 @@ fn continue_cover_stack(covers: &[crate::api::ContinueListenCover]) -> Div {
                 div()
                     .absolute()
                     .left(px(10.))
-                    .bottom(px(0.))
+                    .bottom(px(10.))
                     .opacity(0.5)
                     .child(continue_cover_with_color(valid[1], 48.0)),
             )
@@ -2836,12 +2836,14 @@ fn continue_progress_circle(value: f64, max: f64) -> gpui_kit::Img {
     img(path).size(px(14.))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn continue_base_card(
     id: String,
     kind: &str,
     item: &crate::api::ContinueListenBaseItem,
     width: f32,
     compact: bool,
+    radius: f32,
     language: InterfaceLanguage,
     cx: &mut Context<YandexFast>,
 ) -> Stateful<Div> {
@@ -2874,25 +2876,25 @@ fn continue_base_card(
         .w(px(width))
         .h(px(84.))
         .flex_shrink_0()
-        .rounded(px(12.))
+        .rounded(px(radius))
         .overflow_hidden()
         .bg(background)
         .cursor_pointer()
         .child(
             div()
                 .absolute()
-                .left_0()
-                .top(px(1.))
-                .w(px(83.))
-                .h(px(82.))
+                .left(px(12.))
+                .top(px(12.))
+                .w(px(60.))
+                .h(px(59.))
                 .child(
                     img(ImageSource::Image(Arc::new(Image {
                         format: ImageFormat::Png,
                         bytes: illustration.to_vec(),
                         id: illustration_id,
                     })))
-                    .w(px(83.))
-                    .h(px(82.)),
+                    .w(px(60.))
+                    .h(px(59.)),
                 ),
         )
         .child(
@@ -2943,6 +2945,7 @@ fn continue_last_played_card(
     current_track_id: Option<&str>,
     current_position: f64,
     current_is_playing: bool,
+    radius: f32,
     cx: &mut Context<YandexFast>,
 ) -> Stateful<Div> {
     let audiobook = item.kind == "audiobook" || item.track.content_type == "audiobook";
@@ -3010,7 +3013,7 @@ fn continue_last_played_card(
         .w(px(width))
         .h(px(84.))
         .flex_shrink_0()
-        .rounded(px(12.))
+        .rounded(px(radius))
         .overflow_hidden()
         .bg(background)
         .child(
@@ -18309,6 +18312,11 @@ impl YandexFast {
         let available_width = self.content_width_estimate();
         let narrow = self.viewport_width <= 1060.0;
         let compact_text = self.viewport_width <= 1440.0;
+        let card_radius = if self.viewport_width <= 768.0 {
+            8.0
+        } else {
+            12.0
+        };
         let gap = if narrow { 8.0 } else { 16.0 };
         let item_width = if narrow {
             (available_width - gap) / 2.0
@@ -18327,6 +18335,7 @@ impl YandexFast {
                 self.current_track.as_ref().map(|track| track.id.as_str()),
                 self.position,
                 !self.playback_intent_paused,
+                card_radius,
                 cx,
             ));
         }
@@ -18337,6 +18346,7 @@ impl YandexFast {
                 &data.bookshelf,
                 item_width,
                 compact_text,
+                card_radius,
                 self.interface_language,
                 cx,
             ))
@@ -18346,6 +18356,7 @@ impl YandexFast {
                 &data.new_episodes,
                 item_width,
                 compact_text,
+                card_radius,
                 self.interface_language,
                 cx,
             ));
