@@ -134,6 +134,18 @@ impl From<serde_json::Error> for StoreError {
 
 pub type StoreResult<T> = Result<T, StoreError>;
 
+thread_local! {
+    static LOAD_NOTICES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn record_load_notice(name: &str, message: String) {
+    LOAD_NOTICES.with(|notices| notices.borrow_mut().push(format!("{name}: {message}")));
+}
+
+pub fn take_load_notices() -> Vec<String> {
+    LOAD_NOTICES.with(|notices| std::mem::take(&mut *notices.borrow_mut()))
+}
+
 #[derive(Debug)]
 struct LoadReport<T> {
     value: T,
@@ -203,14 +215,31 @@ fn backup_invalid_file(path: &Path) {
     ));
     let _ = fs::remove_file(&backup);
     if fs::hard_link(path, &backup).is_ok() {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(&backup, fs::Permissions::from_mode(0o600));
+        }
         return;
     }
     // Fallback for filesystems without hard links. The copy is deliberately bounded;
     // on normal local stores it is complete, while a hostile oversized file cannot
     // turn repair into an unbounded read/copy operation.
-    if let (Ok(input), Ok(mut output)) = (fs::File::open(path), fs::File::create(&backup)) {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    if let (Ok(input), Ok(mut output)) = (fs::File::open(path), options.open(&backup)) {
         let mut limited = input.take(MAX_STORE_BYTES as u64);
         let _ = io::copy(&mut limited, &mut output);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&backup, fs::Permissions::from_mode(0o600));
     }
 }
 
@@ -259,8 +288,14 @@ where
                 status: LoadStatus::Missing,
             };
         }
-        Err(_) => {
+        Err(err) => {
             backup_invalid_file(&path);
+            record_load_notice(
+                name,
+                format!(
+                    "unreadable or over the safety limit ({err}); original preserved as .corrupt, journal restarted empty"
+                ),
+            );
             return LoadReport {
                 value: T::default(),
                 status: LoadStatus::RecoveredInvalid,
@@ -276,15 +311,27 @@ where
                 LoadStatus::Loaded
             },
         },
-        Err(StoreError::UnsupportedSchema { .. }) => {
+        Err(StoreError::UnsupportedSchema { schema, .. }) => {
             backup_invalid_file(&path);
+            record_load_notice(
+                name,
+                format!(
+                    "uses newer schema {schema}; original preserved untouched, journal restarted empty"
+                ),
+            );
             LoadReport {
                 value: T::default(),
                 status: LoadStatus::UnsupportedSchema,
             }
         }
-        Err(_) => {
+        Err(err) => {
             backup_invalid_file(&path);
+            record_load_notice(
+                name,
+                format!(
+                    "corrupt or truncated ({err}); original preserved as .corrupt, journal restarted empty"
+                ),
+            );
             LoadReport {
                 value: T::default(),
                 status: LoadStatus::RecoveredInvalid,
@@ -749,8 +796,31 @@ mod tests {
         let report = load_json_report_in::<Vec<String>>(&root, "recent-searches.json");
         assert_eq!(report.status, LoadStatus::RecoveredInvalid);
         assert!(report.value.is_empty());
-        assert!(root.join("recent-searches.json.corrupt").is_file());
+        let corrupt = root.join("recent-searches.json.corrupt");
+        assert!(corrupt.is_file());
         assert_eq!(fs::read(&path).unwrap(), b"[\"valid");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                fs::metadata(&corrupt).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+        }
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn corrupt_store_records_explicit_repair_notice() {
+        let root = fixture_root("notice");
+        fs::write(root.join("history.json"), b"[\"truncated").unwrap();
+        let _ = take_load_notices();
+        let report = load_json_report_in::<Vec<HistoryEntry>>(&root, "history.json");
+        assert_eq!(report.status, LoadStatus::RecoveredInvalid);
+        let notices = take_load_notices();
+        assert_eq!(notices.len(), 1);
+        assert!(notices[0].contains("history.json"));
+        assert!(notices[0].contains("corrupt"));
         let _ = fs::remove_dir_all(root);
     }
 

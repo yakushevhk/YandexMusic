@@ -7699,6 +7699,14 @@ impl YandexFast {
             app.token = token.clone();
             app.connect_token(token, false, cx);
         }
+        let storage_notices = local::take_load_notices();
+        if !storage_notices.is_empty() {
+            app.show_error(format!(
+                "Локальное хранилище восстановлено частично: {}. Исходные файлы сохранены; более новая схема не перезаписывается.",
+                storage_notices.join("; ")
+            ));
+            cx.notify();
+        }
         app
     }
 
