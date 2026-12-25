@@ -4,11 +4,27 @@
 //! только локально на устройстве и хранится в ~/.config/yandexfast.
 
 use crate::api::{config_dir, Track};
+use atomic_write_file::{AtomicWriteFile, OpenOptions};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::fmt;
 use std::fs;
-use std::path::PathBuf;
+use std::io::{self, Read, Write};
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+use unicode_normalization::UnicodeNormalization;
+
+const STORE_SCHEMA_VERSION: u32 = 1;
+const MAX_STORE_BYTES: usize = 2 * 1024 * 1024;
+const HISTORY_LIMIT: usize = 300;
+const POSITIONS_LIMIT: usize = 500;
+const BOOKMARK_TRACK_LIMIT: usize = 500;
+const BOOKMARKS_PER_TRACK: usize = 12;
+const RECENT_SEARCH_LIMIT: usize = 12;
+const MAX_SEARCH_CHARS: usize = 200;
+const MAX_POSITION_SECONDS: f64 = 14.0 * 24.0 * 60.0 * 60.0;
+const STATS_MAP_LIMIT: usize = 2_000;
+const STATS_DAY_LIMIT: usize = 1_096;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct HistoryEntry {
@@ -32,13 +48,16 @@ pub struct ListeningStats {
 
 impl ListeningStats {
     pub fn add_listen(&mut self, track: &Track, seconds: f64, completed: bool, skipped: bool) {
-        let seconds = seconds.max(0.0).round() as u64;
+        if !seconds.is_finite() {
+            return;
+        }
+        let seconds = seconds.clamp(0.0, MAX_POSITION_SECONDS).round() as u64;
         if seconds > 0 {
             self.total_seconds = self.total_seconds.saturating_add(seconds);
             let day = chrono::Local::now().format("%Y-%m-%d").to_string();
             let day_seconds = self.seconds_by_day.entry(day).or_default();
             *day_seconds = day_seconds.saturating_add(seconds);
-            let track_seconds = self.seconds_by_track.entry(track.id.clone()).or_default();
+            let track_seconds = self.seconds_by_track.entry(media_key(track)).or_default();
             *track_seconds = track_seconds.saturating_add(seconds);
             for artist in &track.artists {
                 let artist_seconds = self.seconds_by_artist.entry(artist.clone()).or_default();
@@ -47,13 +66,93 @@ impl ListeningStats {
         }
         if completed {
             self.completed_plays = self.completed_plays.saturating_add(1);
-            let plays = self.plays_by_track.entry(track.id.clone()).or_default();
+            let plays = self.plays_by_track.entry(media_key(track)).or_default();
             *plays = plays.saturating_add(1);
         }
         if skipped {
             self.skips = self.skips.saturating_add(1);
         }
     }
+}
+
+#[derive(Debug)]
+pub enum StoreError {
+    Io(io::Error),
+    Serialize(String),
+    Oversize {
+        path: PathBuf,
+        bytes: usize,
+        max: usize,
+    },
+    UnsupportedSchema {
+        path: PathBuf,
+        schema: u32,
+    },
+    InvalidInput(String),
+}
+
+impl fmt::Display for StoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(err) => write!(f, "{err}"),
+            Self::Serialize(err) => write!(f, "JSON serialization failed: {err}"),
+            Self::Oversize { path, bytes, max } => write!(
+                f,
+                "{} is too large for bounded local storage ({bytes} > {max} bytes)",
+                path.display()
+            ),
+            Self::UnsupportedSchema { path, schema } => write!(
+                f,
+                "{} uses newer unsupported local storage schema {schema}",
+                path.display()
+            ),
+            Self::InvalidInput(message) => write!(f, "invalid local storage input: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for StoreError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(err) => Some(err),
+            _ => None,
+        }
+    }
+}
+
+impl From<io::Error> for StoreError {
+    fn from(value: io::Error) -> Self {
+        Self::Io(value)
+    }
+}
+
+impl From<serde_json::Error> for StoreError {
+    fn from(value: serde_json::Error) -> Self {
+        Self::Serialize(value.to_string())
+    }
+}
+
+pub type StoreResult<T> = Result<T, StoreError>;
+
+#[derive(Debug)]
+struct LoadReport<T> {
+    value: T,
+    status: LoadStatus,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LoadStatus {
+    Missing,
+    Loaded,
+    MigratedLegacy,
+    RecoveredInvalid,
+    UnsupportedSchema,
+}
+
+#[derive(Serialize)]
+struct StoreEnvelopeRef<'a, T: Serialize> {
+    schema: u32,
+    data: &'a T,
 }
 
 fn now_unix() -> u64 {
@@ -63,29 +162,256 @@ fn now_unix() -> u64 {
         .as_secs()
 }
 
-fn data_path(name: &str) -> PathBuf {
-    config_dir().join(name)
+fn data_path_in(root: &Path, name: &str) -> PathBuf {
+    root.join(name)
 }
 
-fn load_json<T>(name: &str) -> T
-where
-    T: for<'de> Deserialize<'de> + Default,
-{
-    fs::read_to_string(data_path(name))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+fn ensure_private_dir(root: &Path) -> io::Result<()> {
+    fs::create_dir_all(root)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(root, fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
 }
 
-fn save_json<T: Serialize>(name: &str, value: &T) {
-    let _ = fs::create_dir_all(config_dir());
-    if let Ok(text) = serde_json::to_string_pretty(value) {
-        let _ = fs::write(data_path(name), text);
+fn read_limited(path: &Path, max_bytes: usize) -> StoreResult<Vec<u8>> {
+    let file = fs::File::open(path)?;
+    let mut limited = file.take(max_bytes as u64 + 1);
+    let mut bytes = Vec::with_capacity(max_bytes.min(64 * 1024));
+    limited.read_to_end(&mut bytes)?;
+    if bytes.len() > max_bytes {
+        return Err(StoreError::Oversize {
+            path: path.to_path_buf(),
+            bytes: bytes.len(),
+            max: max_bytes,
+        });
+    }
+    Ok(bytes)
+}
+
+fn backup_invalid_file(path: &Path) {
+    if !path.is_file() {
+        return;
+    }
+    let backup = path.with_file_name(format!(
+        "{}.corrupt",
+        path.file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("local-store")
+    ));
+    let _ = fs::remove_file(&backup);
+    if fs::hard_link(path, &backup).is_ok() {
+        return;
+    }
+    // Fallback for filesystems without hard links. The copy is deliberately bounded;
+    // on normal local stores it is complete, while a hostile oversized file cannot
+    // turn repair into an unbounded read/copy operation.
+    if let (Ok(input), Ok(mut output)) = (fs::File::open(path), fs::File::create(&backup)) {
+        let mut limited = input.take(MAX_STORE_BYTES as u64);
+        let _ = io::copy(&mut limited, &mut output);
     }
 }
 
+fn parse_store<T>(path: &Path, bytes: &[u8]) -> StoreResult<(T, bool)>
+where
+    T: for<'de> Deserialize<'de>,
+{
+    let value: serde_json::Value = serde_json::from_slice(bytes)?;
+    if let Some(schema_value) = value.get("schema") {
+        let Some(schema) = schema_value.as_u64() else {
+            return Err(StoreError::InvalidInput(format!(
+                "{} has non-numeric schema",
+                path.display()
+            )));
+        };
+        if schema > u64::from(STORE_SCHEMA_VERSION) {
+            return Err(StoreError::UnsupportedSchema {
+                path: path.to_path_buf(),
+                schema: schema as u32,
+            });
+        }
+        let data = value.get("data").cloned().ok_or_else(|| {
+            StoreError::InvalidInput(format!("{} schema envelope has no data", path.display()))
+        })?;
+        // Schema 0 is the migration representation of the original unversioned files.
+        // Schema 1 is the current typed payload; both deserialize through the same shape.
+        return serde_json::from_value(data)
+            .map(|value| (value, schema == 0))
+            .map_err(StoreError::from);
+    }
+    serde_json::from_value(value)
+        .map(|value| (value, true))
+        .map_err(StoreError::from)
+}
+
+fn load_json_report_in<T>(root: &Path, name: &str) -> LoadReport<T>
+where
+    T: for<'de> Deserialize<'de> + Default,
+{
+    let path = data_path_in(root, name);
+    let bytes = match read_limited(&path, MAX_STORE_BYTES) {
+        Ok(bytes) => bytes,
+        Err(StoreError::Io(err)) if err.kind() == io::ErrorKind::NotFound => {
+            return LoadReport {
+                value: T::default(),
+                status: LoadStatus::Missing,
+            };
+        }
+        Err(_) => {
+            backup_invalid_file(&path);
+            return LoadReport {
+                value: T::default(),
+                status: LoadStatus::RecoveredInvalid,
+            };
+        }
+    };
+    match parse_store::<T>(&path, &bytes) {
+        Ok((value, migrated)) => LoadReport {
+            value,
+            status: if migrated {
+                LoadStatus::MigratedLegacy
+            } else {
+                LoadStatus::Loaded
+            },
+        },
+        Err(StoreError::UnsupportedSchema { .. }) => {
+            backup_invalid_file(&path);
+            LoadReport {
+                value: T::default(),
+                status: LoadStatus::UnsupportedSchema,
+            }
+        }
+        Err(_) => {
+            backup_invalid_file(&path);
+            LoadReport {
+                value: T::default(),
+                status: LoadStatus::RecoveredInvalid,
+            }
+        }
+    }
+}
+
+fn newer_schema_error(path: &Path) -> Option<StoreError> {
+    let bytes = read_limited(path, MAX_STORE_BYTES).ok()?;
+    let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    let schema = value.get("schema")?.as_u64()?;
+    (schema > u64::from(STORE_SCHEMA_VERSION)).then(|| StoreError::UnsupportedSchema {
+        path: path.to_path_buf(),
+        schema: schema as u32,
+    })
+}
+
+fn atomic_write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut options = OpenOptions::new();
+    #[cfg(unix)]
+    {
+        use atomic_write_file::unix::OpenOptionsExt as AtomicOpenOptionsExt;
+        use std::os::unix::fs::OpenOptionsExt as StdOpenOptionsExt;
+        AtomicOpenOptionsExt::preserve_mode(&mut options, false);
+        StdOpenOptionsExt::mode(&mut options, 0o600);
+    }
+    let mut file: AtomicWriteFile = options.open(path)?;
+    file.write_all(bytes)?;
+    file.flush()?;
+    file.commit()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(())
+}
+
+pub(crate) fn save_json_in<T: Serialize>(root: &Path, name: &str, value: &T) -> StoreResult<()> {
+    ensure_private_dir(root)?;
+    let path = data_path_in(root, name);
+    if let Some(error) = newer_schema_error(&path) {
+        return Err(error);
+    }
+    let envelope = StoreEnvelopeRef {
+        schema: STORE_SCHEMA_VERSION,
+        data: value,
+    };
+    let bytes = serde_json::to_vec_pretty(&envelope)?;
+    if bytes.len() > MAX_STORE_BYTES {
+        return Err(StoreError::Oversize {
+            path,
+            bytes: bytes.len(),
+            max: MAX_STORE_BYTES,
+        });
+    }
+    atomic_write_private(&path, &bytes)?;
+    Ok(())
+}
+
+pub(crate) fn load_json_in<T>(root: &Path, name: &str) -> T
+where
+    T: for<'de> Deserialize<'de> + Default,
+{
+    let report = load_json_report_in(root, name);
+    let _ = report.status;
+    report.value
+}
+
+pub(crate) fn load_json<T>(name: &str) -> T
+where
+    T: for<'de> Deserialize<'de> + Default,
+{
+    load_json_in(&config_dir(), name)
+}
+
+pub(crate) fn save_json<T: Serialize>(name: &str, value: &T) -> StoreResult<()> {
+    save_json_in(&config_dir(), name, value)
+}
+
+pub fn media_key(track: &Track) -> String {
+    let kind = if track.remember_position
+        || matches!(track.content_type.as_str(), "podcast" | "audiobook")
+    {
+        "longform"
+    } else {
+        "music"
+    };
+    format!("{kind}:{}", track.id)
+}
+
+fn sanitize_position(position: f64, duration_ms: u64) -> Option<f64> {
+    if !position.is_finite() {
+        return None;
+    }
+    let duration_limit = if duration_ms > 0 {
+        duration_ms as f64 / 1000.0 + 2.0
+    } else {
+        MAX_POSITION_SECONDS
+    };
+    Some(position.clamp(0.0, duration_limit.min(MAX_POSITION_SECONDS)))
+}
+
+fn sanitize_history(entries: &mut Vec<HistoryEntry>) {
+    let mut seen = HashSet::new();
+    entries.retain_mut(|entry| {
+        if entry.track.id.is_empty() {
+            return false;
+        }
+        let Some(position) = sanitize_position(entry.position, entry.track.duration_ms) else {
+            return false;
+        };
+        entry.position = position;
+        seen.insert(media_key(&entry.track))
+    });
+    entries.truncate(HISTORY_LIMIT);
+}
+
 pub fn load_history() -> Vec<HistoryEntry> {
-    load_json("history.json")
+    load_history_in(&config_dir())
+}
+
+fn load_history_in(root: &Path) -> Vec<HistoryEntry> {
+    let mut history: Vec<HistoryEntry> = load_json_in(root, "history.json");
+    sanitize_history(&mut history);
+    history
 }
 
 pub fn push_history(
@@ -93,11 +419,27 @@ pub fn push_history(
     track: &Track,
     position: f64,
     completed: bool,
-) {
+) -> StoreResult<()> {
+    push_history_in(&config_dir(), history, track, position, completed)
+}
+
+fn push_history_in(
+    root: &Path,
+    history: &mut Vec<HistoryEntry>,
+    track: &Track,
+    position: f64,
+    completed: bool,
+) -> StoreResult<()> {
     if track.id.is_empty() {
-        return;
+        return Ok(());
     }
-    history.retain(|entry| entry.track.id != track.id);
+    let Some(position) = sanitize_position(position, track.duration_ms) else {
+        return Err(StoreError::InvalidInput(
+            "history position must be finite".into(),
+        ));
+    };
+    let key = media_key(track);
+    history.retain(|entry| media_key(&entry.track) != key);
     history.insert(
         0,
         HistoryEntry {
@@ -107,50 +449,435 @@ pub fn push_history(
             completed,
         },
     );
-    history.truncate(300);
-    save_json("history.json", history);
+    sanitize_history(history);
+    save_json_in(root, "history.json", history)
+}
+
+fn cap_u64_map(map: &mut HashMap<String, u64>, limit: usize) {
+    if map.len() <= limit {
+        return;
+    }
+    let mut entries: Vec<(String, u64)> = map.drain().collect();
+    entries.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    entries.truncate(limit);
+    map.extend(entries);
+}
+
+fn sanitize_stats(stats: &mut ListeningStats) {
+    cap_u64_map(&mut stats.seconds_by_artist, STATS_MAP_LIMIT);
+    cap_u64_map(&mut stats.seconds_by_day, STATS_DAY_LIMIT);
+    cap_u64_map(&mut stats.seconds_by_track, STATS_MAP_LIMIT);
+    cap_u64_map(&mut stats.plays_by_track, STATS_MAP_LIMIT);
 }
 
 pub fn load_stats() -> ListeningStats {
-    load_json("stats.json")
+    let mut stats: ListeningStats = load_json("stats.json");
+    sanitize_stats(&mut stats);
+    stats
 }
 
-pub fn save_stats(stats: &ListeningStats) {
-    save_json("stats.json", stats);
+pub fn save_stats(stats: &ListeningStats) -> StoreResult<()> {
+    let mut stats = stats.clone();
+    sanitize_stats(&mut stats);
+    save_json("stats.json", &stats)
+}
+
+fn normalized_search_key(query: &str) -> String {
+    let normalized: String = query.nfkc().collect();
+    normalized
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+fn bounded_search_display(query: &str) -> String {
+    let normalized: String = query.nfkc().collect();
+    let collapsed = normalized.split_whitespace().collect::<Vec<_>>().join(" ");
+    collapsed.chars().take(MAX_SEARCH_CHARS).collect()
 }
 
 pub fn load_recent_searches() -> Vec<String> {
-    load_json("recent-searches.json")
+    let mut searches: Vec<String> = load_json("recent-searches.json");
+    let mut seen = HashSet::new();
+    searches.retain(|query| {
+        let display = bounded_search_display(query);
+        display.chars().count() >= 2 && seen.insert(normalized_search_key(&display))
+    });
+    searches.truncate(RECENT_SEARCH_LIMIT);
+    searches
 }
 
-pub fn push_recent_search(searches: &mut Vec<String>, query: &str) {
-    let query = query.trim();
-    if query.len() < 2 {
+pub fn push_recent_search(searches: &mut Vec<String>, query: &str) -> StoreResult<()> {
+    push_recent_search_in(&config_dir(), searches, query)
+}
+
+fn push_recent_search_in(root: &Path, searches: &mut Vec<String>, query: &str) -> StoreResult<()> {
+    let query = bounded_search_display(query);
+    if query.chars().count() < 2 {
+        return Ok(());
+    }
+    let key = normalized_search_key(&query);
+    searches.retain(|item| normalized_search_key(item) != key);
+    searches.insert(0, query);
+    searches.truncate(RECENT_SEARCH_LIMIT);
+    save_json_in(root, "recent-searches.json", searches)
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ClearActivityReport {
+    pub cleared: Vec<&'static str>,
+    pub errors: Vec<(String, String)>,
+}
+
+impl ClearActivityReport {
+    pub fn success(&self) -> bool {
+        self.errors.is_empty()
+    }
+}
+
+pub fn clear_activity() -> ClearActivityReport {
+    clear_activity_in(&config_dir())
+}
+
+fn clear_activity_in(root: &Path) -> ClearActivityReport {
+    let mut report = ClearActivityReport::default();
+    for (name, result) in [
+        (
+            "history.json",
+            save_json_in(root, "history.json", &Vec::<HistoryEntry>::new()),
+        ),
+        (
+            "stats.json",
+            save_json_in(root, "stats.json", &ListeningStats::default()),
+        ),
+        (
+            "recent-searches.json",
+            save_json_in(root, "recent-searches.json", &Vec::<String>::new()),
+        ),
+    ] {
+        match result {
+            Ok(()) => report
+                .cleared
+                .push(name.strip_suffix(".json").unwrap_or(name)),
+            Err(err) => report.errors.push((name.into(), err.to_string())),
+        }
+    }
+    report
+}
+
+fn migrate_longform_key(key: &str) -> String {
+    if key.starts_with("longform:") || key.starts_with("music:") {
+        key.to_string()
+    } else {
+        format!("longform:{key}")
+    }
+}
+
+fn cap_string_keyed_map<V>(map: &mut HashMap<String, V>, limit: usize) {
+    if map.len() <= limit {
         return;
     }
-    searches.retain(|item| !item.eq_ignore_ascii_case(query));
-    searches.insert(0, query.to_string());
-    searches.truncate(12);
-    save_json("recent-searches.json", searches);
+    let mut entries: Vec<(String, V)> = map.drain().collect();
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    entries.truncate(limit);
+    map.extend(entries);
 }
 
-pub fn clear_activity() {
-    save_json("history.json", &Vec::<HistoryEntry>::new());
-    save_json("stats.json", &ListeningStats::default());
-    save_json("recent-searches.json", &Vec::<String>::new());
+fn sanitize_positions(positions: &mut HashMap<String, f64>) {
+    let migrated: HashMap<String, f64> = positions
+        .drain()
+        .filter(|(_, position)| position.is_finite())
+        .map(|(key, position)| {
+            (
+                migrate_longform_key(&key),
+                position.clamp(0.0, MAX_POSITION_SECONDS),
+            )
+        })
+        .collect();
+    positions.extend(migrated);
+    cap_string_keyed_map(positions, POSITIONS_LIMIT);
+}
+
+pub fn load_playback_positions() -> HashMap<String, f64> {
+    load_playback_positions_in(&config_dir())
+}
+
+fn load_playback_positions_in(root: &Path) -> HashMap<String, f64> {
+    let mut positions: HashMap<String, f64> = load_json_in(root, "positions.json");
+    sanitize_positions(&mut positions);
+    positions
+}
+
+pub fn save_playback_positions(positions: &HashMap<String, f64>) -> StoreResult<()> {
+    save_playback_positions_in(&config_dir(), positions)
+}
+
+fn save_playback_positions_in(root: &Path, positions: &HashMap<String, f64>) -> StoreResult<()> {
+    let mut positions = positions.clone();
+    sanitize_positions(&mut positions);
+    save_json_in(root, "positions.json", &positions)
+}
+
+fn sanitize_bookmarks(bookmarks: &mut HashMap<String, Vec<f64>>) {
+    let migrated: HashMap<String, Vec<f64>> = bookmarks
+        .drain()
+        .map(|(key, mut entries)| {
+            entries.retain(|position| position.is_finite() && *position >= 0.0);
+            for position in &mut entries {
+                *position = position.clamp(0.0, MAX_POSITION_SECONDS);
+            }
+            entries.sort_by(|a, b| a.total_cmp(b));
+            entries.dedup_by(|a, b| (*a - *b).abs() < 0.001);
+            entries.truncate(BOOKMARKS_PER_TRACK);
+            (migrate_longform_key(&key), entries)
+        })
+        .filter(|(_, entries)| !entries.is_empty())
+        .collect();
+    bookmarks.extend(migrated);
+    cap_string_keyed_map(bookmarks, BOOKMARK_TRACK_LIMIT);
 }
 
 pub fn load_bookmarks() -> HashMap<String, Vec<f64>> {
-    load_json("bookmarks.json")
+    let mut bookmarks: HashMap<String, Vec<f64>> = load_json("bookmarks.json");
+    sanitize_bookmarks(&mut bookmarks);
+    bookmarks
 }
 
-pub fn save_bookmarks(bookmarks: &HashMap<String, Vec<f64>>) {
-    save_json("bookmarks.json", bookmarks);
+pub fn save_bookmarks(bookmarks: &HashMap<String, Vec<f64>>) -> StoreResult<()> {
+    save_bookmarks_in(&config_dir(), bookmarks)
+}
+
+fn save_bookmarks_in(root: &Path, bookmarks: &HashMap<String, Vec<f64>>) -> StoreResult<()> {
+    let mut bookmarks = bookmarks.clone();
+    sanitize_bookmarks(&mut bookmarks);
+    save_json_in(root, "bookmarks.json", &bookmarks)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fixture_root(name: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "yandexfast-local-test-{}-{}-{}",
+            name,
+            std::process::id(),
+            now_unix()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    #[test]
+    fn unicode_case_and_normalization_variants_deduplicate() {
+        let root = fixture_root("unicode");
+        let mut searches = Vec::new();
+        push_recent_search_in(&root, &mut searches, "КинО").unwrap();
+        push_recent_search_in(&root, &mut searches, "кино").unwrap();
+        push_recent_search_in(&root, &mut searches, "  кино   ").unwrap();
+        assert_eq!(searches.len(), 1);
+        assert_eq!(searches[0], "кино");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn nonfinite_history_position_is_rejected() {
+        let root = fixture_root("nonfinite");
+        let track = Track {
+            id: "fixture-long".into(),
+            duration_ms: 60_000,
+            remember_position: true,
+            ..Default::default()
+        };
+        let mut history = Vec::new();
+        let error = push_history_in(&root, &mut history, &track, f64::NAN, false)
+            .expect_err("NaN position must be rejected");
+        assert!(error.to_string().contains("finite"));
+        assert!(history.is_empty());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn track_and_longform_fixture_ids_are_separate() {
+        let music = Track {
+            id: "same-id".into(),
+            duration_ms: 60_000,
+            ..Default::default()
+        };
+        let episode = Track {
+            id: "same-id".into(),
+            duration_ms: 3_600_000,
+            remember_position: true,
+            content_type: "podcast".into(),
+            ..Default::default()
+        };
+        assert_eq!(media_key(&music), "music:same-id");
+        assert_eq!(media_key(&episode), "longform:same-id");
+        let root = fixture_root("media-keys");
+        let mut history = Vec::new();
+        push_history_in(&root, &mut history, &music, 5.0, false).unwrap();
+        push_history_in(&root, &mut history, &episode, 20.0, false).unwrap();
+        assert_eq!(history.len(), 2);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn legacy_unversioned_store_migrates_to_versioned_envelope() {
+        let root = fixture_root("migration");
+        fs::write(root.join("recent-searches.json"), "[\"Кино\"]").unwrap();
+        let report = load_json_report_in::<Vec<String>>(&root, "recent-searches.json");
+        assert_eq!(report.status, LoadStatus::MigratedLegacy);
+        assert_eq!(report.value, vec!["Кино"]);
+        save_json_in(&root, "recent-searches.json", &report.value).unwrap();
+        let bytes = fs::read(root.join("recent-searches.json")).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(json["schema"], 1);
+        assert_eq!(json["data"], serde_json::json!(["Кино"]));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn truncated_store_recovers_default_and_preserves_corrupt_copy() {
+        let root = fixture_root("truncated");
+        let path = root.join("recent-searches.json");
+        fs::write(&path, b"[\"valid").unwrap();
+        let report = load_json_report_in::<Vec<String>>(&root, "recent-searches.json");
+        assert_eq!(report.status, LoadStatus::RecoveredInvalid);
+        assert!(report.value.is_empty());
+        assert!(root.join("recent-searches.json.corrupt").is_file());
+        assert_eq!(fs::read(&path).unwrap(), b"[\"valid");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn oversized_store_is_not_loaded_and_is_backed_up() {
+        let root = fixture_root("oversize");
+        let path = root.join("history.json");
+        fs::write(&path, vec![b'x'; MAX_STORE_BYTES + 10]).unwrap();
+        let report = load_json_report_in::<Vec<HistoryEntry>>(&root, "history.json");
+        assert_eq!(report.status, LoadStatus::RecoveredInvalid);
+        assert!(report.value.is_empty());
+        assert!(root.join("history.json.corrupt").is_file());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn uncommitted_crash_simulation_preserves_previous_file() {
+        let root = fixture_root("crash");
+        let path = root.join("recent-searches.json");
+        save_json_in(&root, "recent-searches.json", &vec!["stable".to_string()]).unwrap();
+        let before = fs::read(&path).unwrap();
+        {
+            let mut file = AtomicWriteFile::open(&path).unwrap();
+            file.write_all(b"{\"partial").unwrap();
+            file.flush().unwrap();
+            // Dropping without commit simulates interruption before the atomic rename.
+        }
+        assert_eq!(fs::read(&path).unwrap(), before);
+        let loaded: Vec<String> = load_json_in(&root, "recent-searches.json");
+        assert_eq!(loaded, vec!["stable"]);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn write_failure_preserves_existing_target() {
+        let root = fixture_root("write-failure");
+        let path = root.join("recent-searches.json");
+        fs::create_dir(&path).unwrap();
+        let result = save_json_in(&root, "recent-searches.json", &vec!["broken".to_string()]);
+        assert!(result.is_err());
+        assert!(
+            path.is_dir(),
+            "failed atomic replace must not remove the existing target"
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unwritable_location_reports_permission_error() {
+        let result = save_json_in(
+            Path::new("/proc/yandexfast-local-test"),
+            "recent-searches.json",
+            &vec!["broken".to_string()],
+        );
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn parallel_atomic_writes_leave_valid_versioned_store() {
+        let root = fixture_root("parallel");
+        let path = root.join("recent-searches.json");
+        let mut handles = Vec::new();
+        for index in 0..8 {
+            let root = root.clone();
+            handles.push(std::thread::spawn(move || {
+                let value = vec![format!("query-{index}")];
+                save_json_in(&root, "recent-searches.json", &value)
+            }));
+        }
+        let results: Vec<_> = handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap())
+            .collect();
+        assert!(results.iter().all(|result| result.is_ok()));
+        let bytes = fs::read(&path).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(json["schema"], 1);
+        let data = json["data"].as_array().unwrap();
+        assert_eq!(data.len(), 1);
+        assert!(data[0].as_str().unwrap().starts_with("query-"));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn clear_activity_reports_partial_failure_and_leaves_unrelated_stores() {
+        let root = fixture_root("clear-partial");
+        fs::create_dir(root.join("history.json")).unwrap();
+        save_json_in(
+            &root,
+            "bookmarks.json",
+            &HashMap::from([("longform:episode".to_string(), vec![42.0])]),
+        )
+        .unwrap();
+        fs::write(root.join("settings.json"), b"settings-fixture").unwrap();
+        fs::write(root.join("token"), b"token-fixture").unwrap();
+        let report = clear_activity_in(&root);
+        assert!(!report.success());
+        assert_eq!(report.errors.len(), 1);
+        assert!(report.cleared.contains(&"stats"));
+        assert!(report.cleared.contains(&"recent-searches"));
+        assert_eq!(
+            fs::read(root.join("settings.json")).unwrap(),
+            b"settings-fixture"
+        );
+        assert_eq!(fs::read(root.join("token")).unwrap(), b"token-fixture");
+        assert!(root.join("bookmarks.json").is_file());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn positions_and_bookmarks_are_bounded_and_migrate_to_longform_keys() {
+        let root = fixture_root("positions");
+        let mut positions = HashMap::new();
+        positions.insert("episode".to_string(), f64::INFINITY);
+        positions.insert("episode-2".to_string(), 42.0);
+        save_playback_positions_in(&root, &positions).unwrap();
+        let loaded = load_playback_positions_in(&root);
+        assert_eq!(loaded.get("longform:episode-2"), Some(&42.0));
+        assert!(!loaded.contains_key("longform:episode"));
+
+        let mut bookmarks = HashMap::new();
+        bookmarks.insert("episode".to_string(), vec![5.0, f64::NAN, 7.0, 7.0, -1.0]);
+        save_bookmarks_in(&root, &bookmarks).unwrap();
+        let loaded: HashMap<String, Vec<f64>> = load_json_in(&root, "bookmarks.json");
+        let mut loaded = loaded;
+        sanitize_bookmarks(&mut loaded);
+        assert_eq!(loaded.get("longform:episode"), Some(&vec![5.0, 7.0]));
+        let _ = fs::remove_dir_all(root);
+    }
 
     #[test]
     fn stats_accumulate_without_negative_values() {

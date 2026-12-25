@@ -32,6 +32,7 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::io::Read as _;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -1982,40 +1983,20 @@ fn software_rendering() -> bool {
     cfg!(target_os = "linux") && !std::path::Path::new("/dev/dri").exists()
 }
 
-fn settings_path() -> PathBuf {
-    config_dir().join("settings.json")
-}
-
-fn playback_positions_path() -> PathBuf {
-    config_dir().join("positions.json")
-}
-
 fn load_playback_positions() -> HashMap<String, f64> {
-    fs::read_to_string(playback_positions_path())
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+    local::load_playback_positions()
 }
 
-fn save_playback_positions(positions: &HashMap<String, f64>) {
-    let _ = fs::create_dir_all(config_dir());
-    if let Ok(text) = serde_json::to_string_pretty(positions) {
-        let _ = fs::write(playback_positions_path(), text);
-    }
+fn save_playback_positions(positions: &HashMap<String, f64>) -> local::StoreResult<()> {
+    local::save_playback_positions(positions)
 }
 
 fn load_settings() -> AppSettings {
-    fs::read_to_string(settings_path())
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+    local::load_json("settings.json")
 }
 
-fn save_settings(settings: AppSettings) {
-    let _ = fs::create_dir_all(config_dir());
-    if let Ok(text) = serde_json::to_string_pretty(&settings) {
-        let _ = fs::write(settings_path(), text);
-    }
+fn save_settings(settings: &AppSettings) -> local::StoreResult<()> {
+    local::save_json("settings.json", settings)
 }
 
 fn latest_changelog() -> (String, Vec<String>) {
@@ -6853,6 +6834,21 @@ struct PreparedAudio {
     stream_finished: bool,
 }
 
+fn fixture_tracks_if_configured() -> Option<Vec<Track>> {
+    let path = std::env::var_os("YANDEXFAST_TEST_QUEUE_FIXTURE").map(std::path::PathBuf::from)?;
+    let file = std::fs::File::open(path).ok()?;
+    let mut bytes = Vec::new();
+    std::io::Read::take(file, 256 * 1024)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    let mut tracks: Vec<Track> = serde_json::from_slice(&bytes).ok()?;
+    tracks.retain(|track| {
+        !track.id.is_empty() && track.duration_ms > 0 && track.duration_ms <= 14 * 24 * 3600 * 1000
+    });
+    tracks.truncate(32);
+    (!tracks.is_empty()).then_some(tracks)
+}
+
 fn fixture_audio_if_configured(
     path: Option<&std::path::Path>,
     track: &Track,
@@ -7822,8 +7818,8 @@ impl YandexFast {
             .unwrap_or(if self.audio_loading { 0.0 } else { 1.0 })
     }
 
-    fn persist_settings(&self) {
-        save_settings(AppSettings {
+    fn persist_settings(&mut self) {
+        let settings = AppSettings {
             lossless: self.lossless,
             efficient: self.efficient,
             volume: self.volume,
@@ -7867,7 +7863,10 @@ impl YandexFast {
             auto_update: self.auto_update,
             window_width: self.window_width,
             window_height: self.window_height,
-        });
+        };
+        if let Err(err) = save_settings(&settings) {
+            self.status = format!("Настройки не сохранены локально: {err}");
+        }
     }
 
     fn set_animation_quality(&mut self, quality: AnimationQuality, cx: &mut Context<Self>) {
@@ -8292,11 +8291,29 @@ impl YandexFast {
     }
 
     fn clear_local_activity(&mut self, cx: &mut Context<Self>) {
-        self.history.clear();
-        self.stats = ListeningStats::default();
-        self.recent_searches.clear();
-        local::clear_activity();
-        self.show_notice("Локальная история, статистика и поиски очищены".into());
+        let report = local::clear_activity();
+        if report.cleared.contains(&"history") {
+            self.history.clear();
+        }
+        if report.cleared.contains(&"stats") {
+            self.stats = ListeningStats::default();
+        }
+        if report.cleared.contains(&"recent-searches") {
+            self.recent_searches.clear();
+        }
+        if report.success() {
+            self.show_notice("Локальная история, статистика и поиски очищены".into());
+        } else {
+            let failed = report
+                .errors
+                .iter()
+                .map(|(name, _)| name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ");
+            self.show_error(format!(
+                "Локальная очистка выполнена частично; не удалось перезаписать: {failed}. Токен, настройки, закладки и прогресс не затронуты."
+            ));
+        }
         cx.notify();
     }
 
@@ -8959,6 +8976,53 @@ impl YandexFast {
                             "Подключено".into()
                         };
                         this.page = Page::Home;
+                        if local_fixture {
+                            if let Some(tracks) = fixture_tracks_if_configured() {
+                                let liked_track_ids = tracks
+                                    .iter()
+                                    .map(|track| track.id.clone())
+                                    .collect::<Vec<_>>();
+                                let liked_tracks_cursor = liked_track_ids.len();
+                                this.library = Some(Arc::new(LibraryData {
+                                    liked_tracks: tracks,
+                                    liked_track_ids,
+                                    liked_tracks_cursor,
+                                    playlists: vec![Playlist {
+                                        uid: 1,
+                                        kind: 1,
+                                        title: "Synthetic Fixture Playlist".into(),
+                                        owner: "local-fixture".into(),
+                                        track_count: 4,
+                                        revision: 1,
+                                        ..Default::default()
+                                    }],
+                                    albums: vec![Album {
+                                        id: "fixture-album".into(),
+                                        title: "Synthetic Fixture Album".into(),
+                                        artists: vec!["Synthetic Fixture".into()],
+                                        year: "2026".into(),
+                                        track_count: 4,
+                                        ..Default::default()
+                                    }],
+                                    artists: vec![Artist {
+                                        id: "fixture-artist".into(),
+                                        name: "Synthetic Fixture".into(),
+                                        ..Default::default()
+                                    }],
+                                    podcasts: vec![Album {
+                                        id: "fixture-podcast".into(),
+                                        title: "Synthetic Podcast".into(),
+                                        artists: vec!["Synthetic Fixture".into()],
+                                        year: "2026".into(),
+                                        track_count: 2,
+                                        content_type: "podcast".into(),
+                                        ..Default::default()
+                                    }],
+                                }));
+                                this.library_loading = false;
+                                this.library_failed = false;
+                            }
+                        }
                         if !local_fixture {
                             this.load_home(cx);
                             this.load_sidebar_playlists(cx);
@@ -11018,7 +11082,9 @@ impl YandexFast {
             self.open_yandex_link(link, cx);
             return;
         }
-        local::push_recent_search(&mut self.recent_searches, &query);
+        if let Err(err) = local::push_recent_search(&mut self.recent_searches, &query) {
+            self.show_notice(format!("Недавний поиск не сохранён локально: {err}"));
+        }
         self.page = Page::Search;
         self.search_loading = true;
         self.search_error = None;
@@ -12093,8 +12159,14 @@ impl YandexFast {
         let seconds = self.position.clamp(0.0, self.duration.max(self.position));
         if seconds >= 3.0 || completed || skipped {
             self.stats.add_listen(&track, seconds, completed, skipped);
-            local::save_stats(&self.stats);
-            local::push_history(&mut self.history, &track, self.position, completed);
+            if let Err(err) = local::save_stats(&self.stats) {
+                self.status = format!("Локальная статистика не сохранена: {err}");
+            }
+            if let Err(err) =
+                local::push_history(&mut self.history, &track, self.position, completed)
+            {
+                self.status = format!("Локальная история не сохранена: {err}");
+            }
         }
     }
 
@@ -12110,25 +12182,33 @@ impl YandexFast {
         let position = self.position;
         let duration = track.duration_ms as f64 / 1000.0;
         let worth_saving = position >= 10.0 && position + 10.0 < duration;
-        let existing = self.playback_positions.get(&track.id).copied();
+        let position_key = local::media_key(&track);
+        let existing = self.playback_positions.get(&position_key).copied();
         let changed = existing.is_none_or(|old| (old - position).abs() >= 2.0);
         if worth_saving && (force || changed) {
-            self.playback_positions.insert(track.id.clone(), position);
+            self.playback_positions
+                .insert(position_key.clone(), position);
             self.position_save_last = position;
-            save_playback_positions(&self.playback_positions);
+            if let Err(err) = save_playback_positions(&self.playback_positions) {
+                self.status = format!("Позиция главы не сохранена локально: {err}");
+            }
             if force || (position - self.position_sync_last).abs() >= 30.0 {
                 self.position_sync_last = position;
                 self.send_stream_position(&track, position, false);
             }
         } else if !worth_saving && position < 10.0 {
-            self.clear_playback_position(&track.id);
+            self.clear_playback_position(&local::media_key(&track));
         }
     }
 
     // Синхронизация идёт через тот же streams/progress/sync endpoint, что использует
     // официальный клиент. Ошибки фоновой синхронизации не должны прерывать прослушивание.
     fn send_stream_position(&self, track: &Track, position: f64, finished: bool) {
-        if !track.remember_position || self.token.is_empty() || track.duration_ms == 0 {
+        if !track.remember_position
+            || self.token.is_empty()
+            || self.token == "local-device-fixture-token"
+            || track.duration_ms == 0
+        {
             return;
         }
         let token = self.token.clone();
@@ -12144,9 +12224,11 @@ impl YandexFast {
         });
     }
 
-    fn clear_playback_position(&mut self, track_id: &str) {
-        if self.playback_positions.remove(track_id).is_some() {
-            save_playback_positions(&self.playback_positions);
+    fn clear_playback_position(&mut self, position_key: &str) {
+        if self.playback_positions.remove(position_key).is_some() {
+            if let Err(err) = save_playback_positions(&self.playback_positions) {
+                self.status = format!("Локальная позиция не обновлена: {err}");
+            }
         }
     }
 
@@ -12163,7 +12245,10 @@ impl YandexFast {
         let Some(track) = self.queue.get(index).cloned() else {
             return;
         };
-        let local_position = self.playback_positions.get(&track.id).copied();
+        let local_position = self
+            .playback_positions
+            .get(&local::media_key(&track))
+            .copied();
         let server_position = (!track.stream_finished)
             .then_some(track.stream_position_sec)
             .flatten();
@@ -12665,7 +12750,7 @@ impl YandexFast {
     fn finish_current_listen(&mut self) {
         self.record_current_listen(true, false);
         if let Some(track) = self.current_track.clone() {
-            self.clear_playback_position(&track.id);
+            self.clear_playback_position(&local::media_key(&track));
             self.send_stream_position(&track, self.duration, true);
             self.send_wave_feedback(
                 "trackFinished",
@@ -12886,15 +12971,18 @@ impl YandexFast {
             return;
         }
         let position = self.position.max(0.0);
-        let entries = self.bookmarks.entry(track.id.clone()).or_default();
+        let entries = self.bookmarks.entry(local::media_key(&track)).or_default();
         if entries.iter().any(|old| (*old - position).abs() < 10.0) {
             self.show_notice("Такая закладка уже есть".into());
         } else {
             entries.push(position);
             entries.sort_by(|a, b| a.total_cmp(b));
             entries.truncate(12);
-            local::save_bookmarks(&self.bookmarks);
-            self.show_notice(format!("Закладка добавлена на {}", fmt_secs(position)));
+            if let Err(err) = local::save_bookmarks(&self.bookmarks) {
+                self.show_error(format!("Закладка не сохранена локально: {err}"));
+            } else {
+                self.show_notice(format!("Закладка добавлена на {}", fmt_secs(position)));
+            }
         }
         cx.notify();
     }
@@ -17187,9 +17275,11 @@ impl YandexFast {
             if current {
                 Some(self.position)
             } else {
-                track
-                    .stream_position_sec
-                    .or_else(|| self.playback_positions.get(&track.id).copied())
+                track.stream_position_sec.or_else(|| {
+                    self.playback_positions
+                        .get(&local::media_key(&track))
+                        .copied()
+                })
             }
         } else {
             None
@@ -21393,7 +21483,8 @@ impl YandexFast {
                     .child(
                         Input::new(&self.library_filter_input)
                             .w(px(230.))
-                            .rounded_xl(),
+                            .rounded_xl()
+                            .cleanable(true),
                     )
                     .children(
                         [
@@ -24691,7 +24782,11 @@ impl YandexFast {
                         && !track.stream_finished
                         && track
                             .stream_position_sec
-                            .or_else(|| self.playback_positions.get(&track.id).copied())
+                            .or_else(|| {
+                                self.playback_positions
+                                    .get(&local::media_key(track))
+                                    .copied()
+                            })
                             .is_some_and(|position| position >= 8.0)
                 });
                 let collection_progress = if progress_total > 0 {
@@ -24813,7 +24908,7 @@ impl YandexFast {
                                                             if let Some(track) = queue.get(index) {
                                                                 this.pending_resume_position = track
                                                                     .stream_position_sec
-                                                                    .or_else(|| this.playback_positions.get(&track.id).copied());
+                                                                    .or_else(|| this.playback_positions.get(&local::media_key(track)).copied());
                                                             }
                                                             this.play_tracks(queue.clone(), index, cx);
                                                         })),
@@ -26040,7 +26135,11 @@ impl YandexFast {
                             ),
                     )
                     .when(track.remember_position, |this| {
-                        let marks = self.bookmarks.get(&track.id).cloned().unwrap_or_default();
+                        let marks = self
+                            .bookmarks
+                            .get(&local::media_key(&track))
+                            .cloned()
+                            .unwrap_or_default();
                         this.child(
                             div()
                                 .v_flex()
@@ -29020,6 +29119,18 @@ impl Render for YandexFast {
                 this.set_playback_speed(speed, cx)
             }))
             .on_action(cx.listener(|this, _: &CloseOverlayAction, window, cx| {
+                let library_filter_active = this
+                    .library_filter_input
+                    .read(cx)
+                    .focus_handle(cx)
+                    .contains_focused(window, cx)
+                    && !this.library_filter_input.read(cx).value().trim().is_empty();
+                if library_filter_active {
+                    this.library_filter_input
+                        .update(cx, |input, cx| input.clean(window, cx));
+                    cx.notify();
+                    return;
+                }
                 this.close_overlay(cx);
                 if let Some(handle) = this.overlay_return_focus.take() {
                     handle.focus(window, cx);

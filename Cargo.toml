@@ -30,6 +30,8 @@ global-hotkey = "0.11.0"
 tray-icon = { version = "0.28.0", default-features = false, features = ["ksni"] }
 notify-rust = "4.19"
 raw-window-handle = "0.6"
+atomic-write-file = "0.3.1"
+unicode-normalization = "0.1"
 
 [profile.release]
 strip = "symbols"
