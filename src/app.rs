@@ -16084,8 +16084,10 @@ impl YandexFast {
         let item = item.py_3();
         let item = if collapsed {
             item.px_3()
+        } else if shortcut.is_some() {
+            item.pl_2().pr_8()
         } else {
-            item.pl_3().pr_8()
+            item.pl_2().pr_2()
         };
         item.accessibility_label(label)
             .child(
@@ -16093,7 +16095,7 @@ impl YandexFast {
                     .relative()
                     .h_flex()
                     .w_full()
-                    .gap_4()
+                    .gap_3()
                     .items_center()
                     .when(collapsed, |this| this.justify_center())
                     .text_color(color_fg())
