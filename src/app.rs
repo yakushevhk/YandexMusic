@@ -27789,6 +27789,9 @@ impl YandexFast {
                                                 .ghost()
                                                 .large()
                                                 .rounded_full()
+                                                .focus_visible(|this| {
+                                                    this.bg(color_yellow().opacity(0.22))
+                                                })
                                                 .label(self.tr("Отмена", "Cancel"))
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.cancel_device_login(cx)
