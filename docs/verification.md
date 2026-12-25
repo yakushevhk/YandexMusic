@@ -420,6 +420,13 @@ Release workflow собирает Linux `x86_64`, macOS Universal (`arm64` + `x8
 - Progressive Range seek: failed factory/repeated same offset возвращает explicit `Range seek failed` вместо бесконечного ожидания; другой offset может инициировать recovery без stale bytes. HTTP `206` теперь принимается только с exact requested `Content-Range` start/valid length; `200` и `416` остаются explicit errors.
 - Synthetic negative regressions: `progressive_range_failure_is_explicit_and_different_offset_can_recover`, `content_range_validation_requires_exact_requested_start`, `range_endpoint_rejects_wrong_206_200_and_416`, `synthetic_delayed_a_logout_b_epoch_fence_rejects_reordered_completion`, `token_removal_failure_is_truthful_and_env_behavior_is_explicit`. Никакие реальные account credentials/catalog/audio/lyrics не использовались.
 
+
+### Progressive restart residual hardening — 2026-12-25
+
+- Independent-review residual defects reproduced and fixed only with synthetic non-musical byte fixtures/local HTTP servers: failed Range factory now discards the invalid generation buffer and parks the old source until a new generation/cancel, so old sentinel bytes cannot be appended or served after a failed restart; source `read` errors park a restart-capable worker instead of killing it; truncated EOF is an explicit terminal error; repeated failed offsets remain errors while a different offset can recover.
+- HTTP Range validation now uses the parsed range length and known total: exact start is still required, known total mismatch and `Content-Length` mismatch are rejected before streaming, and close-delimited short 206 bodies become explicit `UnexpectedEof` through `ExactLengthRead`. `200/416` remain explicit errors; no protected audio/catalog/DRM/geo bypass or real service mutation was used.
+- Focused regressions: `progressive_failed_restart_does_not_append_stale_source_bytes`, `progressive_source_error_parks_worker_and_restart_can_recover`, `progressive_truncated_eof_is_explicit_terminal_error`, `progressive_empty_range_eof_is_terminal_error_not_infinite_wait`, `range_endpoint_validates_total_content_length_and_body_completeness`. Full local suite after the fix: `96/96` passed; clippy/fmt green.
+
 ### Fresh native UI parity audit — 2026-12-25
 
 - Fresh manual GPUI click-through used only the isolated synthetic non-musical fixture at real `1280×800`, `1920×1080` and `800×600`, dark/light, RU, mouse and keyboard. Numbered element-by-element evidence matrix: [UI_PARITY_AUDIT.md](UI_PARITY_AUDIT.md); screenshots/contact sheet: `docs/audit-evidence/ui-parity-20261225/`.

@@ -1072,7 +1072,16 @@ fn shared_http_client() -> reqwest::blocking::Client {
         .clone()
 }
 
-pub fn parse_validated_content_range(value: Option<&str>, requested_start: u64) -> Result<u64> {
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ValidatedContentRange {
+    pub length: u64,
+    pub total: Option<u64>,
+}
+
+pub fn parse_validated_content_range(
+    value: Option<&str>,
+    requested_start: u64,
+) -> Result<ValidatedContentRange> {
     let value = value
         .map(str::trim)
         .filter(|value| !value.is_empty())
@@ -1097,15 +1106,58 @@ pub fn parse_validated_content_range(value: Option<&str>, requested_start: u64) 
             "HTTP Range mismatch: requested bytes={requested_start}-, got {value}"
         ));
     }
-    if total != "*" {
+    let total = if total == "*" {
+        None
+    } else {
         let total = total
             .parse::<u64>()
             .map_err(|_| anyhow!("некорректный Content-Range total: {value}"))?;
         if end >= total {
             return Err(anyhow!("некорректный Content-Range length: {value}"));
         }
+        Some(total)
+    };
+    Ok(ValidatedContentRange {
+        length: end - start + 1,
+        total,
+    })
+}
+
+struct ExactLengthRead<R> {
+    inner: R,
+    remaining: u64,
+}
+
+impl<R: Read> ExactLengthRead<R> {
+    fn new(inner: R, length: u64) -> Self {
+        Self {
+            inner,
+            remaining: length,
+        }
     }
-    Ok(end - start + 1)
+}
+
+impl<R: Read> Read for ExactLengthRead<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.remaining == 0 || buf.is_empty() {
+            return Ok(0);
+        }
+        let wanted = buf
+            .len()
+            .min(self.remaining.min(usize::MAX as u64) as usize);
+        let read = self.inner.read(&mut buf[..wanted])?;
+        if read == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                format!(
+                    "HTTP Range body ended early: {} bytes missing",
+                    self.remaining
+                ),
+            ));
+        }
+        self.remaining = self.remaining.saturating_sub(read as u64);
+        Ok(read)
+    }
 }
 
 impl YandexClient {
@@ -2695,7 +2747,12 @@ impl YandexClient {
         Ok(resp)
     }
 
-    pub fn open_stream_range(&self, url: &str, start: u64) -> Result<reqwest::blocking::Response> {
+    pub fn open_stream_range(
+        &self,
+        url: &str,
+        start: u64,
+        expected_total: Option<u64>,
+    ) -> Result<Box<dyn Read + Send>> {
         let resp = self
             .http
             .get(url)
@@ -2708,8 +2765,27 @@ impl YandexClient {
                 .get(reqwest::header::CONTENT_RANGE)
                 .and_then(|value| value.to_str().ok())
                 .map(str::to_string);
-            parse_validated_content_range(content_range.as_deref(), start)?;
-            return Ok(resp);
+            let validated = parse_validated_content_range(content_range.as_deref(), start)?;
+            if let Some(expected_total) = expected_total {
+                if validated.total != Some(expected_total) {
+                    return Err(anyhow!(
+                        "HTTP Range total mismatch: expected {expected_total}, got {}",
+                        validated
+                            .total
+                            .map(|total| total.to_string())
+                            .unwrap_or_else(|| "unknown".into())
+                    ));
+                }
+            }
+            if let Some(content_length) = resp.content_length() {
+                if content_length != validated.length {
+                    return Err(anyhow!(
+                        "HTTP Range Content-Length mismatch: body {content_length}, range {}",
+                        validated.length
+                    ));
+                }
+            }
+            return Ok(Box::new(ExactLengthRead::new(resp, validated.length)));
         }
         if resp.status().is_success() {
             return Err(anyhow!("сервер не поддержал HTTP Range seek"));
@@ -3749,7 +3825,9 @@ mod tests {
     #[test]
     fn content_range_validation_requires_exact_requested_start() {
         assert_eq!(
-            parse_validated_content_range(Some("bytes 100-199/1000"), 100).unwrap(),
+            parse_validated_content_range(Some("bytes 100-199/1000"), 100)
+                .unwrap()
+                .length,
             100
         );
         assert!(parse_validated_content_range(Some("bytes 99-199/1000"), 100).is_err());
@@ -3758,7 +3836,12 @@ mod tests {
         assert!(parse_validated_content_range(Some("bytes 100-1000/1000"), 100).is_err());
     }
 
-    fn serve_once(status_line: &'static str, headers: &'static str, body: &'static [u8]) -> String {
+    fn serve_once_with_length(
+        status_line: &'static str,
+        headers: &'static str,
+        body: &'static [u8],
+        content_length: Option<usize>,
+    ) -> String {
         use std::io::Write;
         use std::net::TcpListener;
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -3767,14 +3850,20 @@ mod tests {
             let (mut stream, _) = listener.accept().unwrap();
             let mut buf = [0_u8; 4096];
             let _ = std::io::Read::read(&mut stream, &mut buf);
+            let length_header = content_length
+                .map(|length| format!("content-length: {length}\r\n"))
+                .unwrap_or_default();
             let response = format!(
-                "HTTP/1.1 {status_line}\r\n{headers}content-length: {}\r\nconnection: close\r\n\r\n",
-                body.len()
+                "HTTP/1.1 {status_line}\r\n{headers}{length_header}connection: close\r\n\r\n"
             );
             stream.write_all(response.as_bytes()).unwrap();
             stream.write_all(body).unwrap();
         });
         base
+    }
+
+    fn serve_once(status_line: &'static str, headers: &'static str, body: &'static [u8]) -> String {
+        serve_once_with_length(status_line, headers, body, Some(body.len()))
     }
 
     #[test]
@@ -3786,16 +3875,74 @@ mod tests {
         );
         let client = YandexClient::new("synthetic");
         let err = client
-            .open_stream_range(&wrong, 10)
-            .expect_err("wrong content-range start must be rejected");
+            .open_stream_range(&wrong, 10, Some(100))
+            .err()
+            .expect("wrong content-range start must be rejected");
         assert!(
             err.to_string().contains("Range mismatch")
                 || err.to_string().contains("HTTP Range mismatch")
         );
 
         let full = serve_once("200 OK", "", b"0123456789");
-        assert!(client.open_stream_range(&full, 10).is_err());
+        assert!(client.open_stream_range(&full, 10, Some(100)).is_err());
         let unsatisfiable = serve_once("416 Range Not Satisfiable", "", b"");
-        assert!(client.open_stream_range(&unsatisfiable, 10).is_err());
+        assert!(client
+            .open_stream_range(&unsatisfiable, 10, Some(100))
+            .is_err());
+    }
+
+    #[test]
+    fn range_endpoint_validates_total_content_length_and_body_completeness() {
+        let client = YandexClient::new("synthetic");
+
+        let length_mismatch = serve_once_with_length(
+            "206 Partial Content",
+            "content-range: bytes 10-19/100\r\n",
+            b"012345678",
+            Some(9),
+        );
+        let err = client
+            .open_stream_range(&length_mismatch, 10, Some(100))
+            .err()
+            .expect("Content-Length smaller than Content-Range must be rejected");
+        assert!(err.to_string().contains("Content-Length mismatch"));
+
+        let wrong_total = serve_once(
+            "206 Partial Content",
+            "content-range: bytes 10-19/99\r\n",
+            b"0123456789",
+        );
+        let err = client
+            .open_stream_range(&wrong_total, 10, Some(100))
+            .err()
+            .expect("known total mismatch must be rejected");
+        assert!(err.to_string().contains("Range total mismatch"));
+
+        let short_body = serve_once_with_length(
+            "206 Partial Content",
+            "content-range: bytes 10-19/100\r\n",
+            b"012345678",
+            None,
+        );
+        let mut response = client
+            .open_stream_range(&short_body, 10, Some(100))
+            .expect("headers alone describe a valid range");
+        let mut body = Vec::new();
+        let err = response
+            .read_to_end(&mut body)
+            .expect_err("short 206 body must become an explicit EOF error");
+        assert_eq!(err.kind(), io::ErrorKind::UnexpectedEof);
+
+        let exact = serve_once(
+            "206 Partial Content",
+            "content-range: bytes 10-19/100\r\n",
+            b"0123456789",
+        );
+        let mut response = client
+            .open_stream_range(&exact, 10, Some(100))
+            .expect("exact synthetic range must be accepted");
+        let mut body = Vec::new();
+        response.read_to_end(&mut body).unwrap();
+        assert_eq!(body, b"0123456789");
     }
 }

@@ -38,6 +38,18 @@ struct ProgressiveInner {
     generation: u64,
 }
 
+fn wait_for_restart_or_cancel(state: &ProgressiveState, generation: u64) -> bool {
+    loop {
+        if state.cancel.load(Ordering::Relaxed) {
+            return false;
+        }
+        if state.restart_generation.load(Ordering::Relaxed) != generation {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
 pub struct ProgressiveReader {
     state: Arc<ProgressiveState>,
     position: u64,
@@ -77,6 +89,7 @@ impl ProgressiveReader {
             restart_generation: std::sync::atomic::AtomicU64::new(0),
         });
         let worker_state = Arc::clone(&state);
+        let can_restart = restart.is_some();
         let mut source: Box<dyn Read + Send> = Box::new(source);
         thread::Builder::new()
             .name("yf-progressive".into())
@@ -121,12 +134,19 @@ impl ProgressiveReader {
                                         .lock()
                                         .unwrap_or_else(|e| e.into_inner());
                                     if inner.generation <= requested_generation {
+                                        inner.base = start;
+                                        inner.bytes.clear();
                                         inner.done = true;
                                         inner.error = Some(format!("Range seek failed: {err}"));
                                         inner.generation = requested_generation;
                                     }
                                     worker_state.available.notify_all();
                                     generation = requested_generation;
+                                    drop(inner);
+                                    if !wait_for_restart_or_cancel(&worker_state, generation) {
+                                        break 'worker;
+                                    }
+                                    continue 'worker;
                                 }
                             }
                         } else {
@@ -142,6 +162,15 @@ impl ProgressiveReader {
                                     worker_state.inner.lock().unwrap_or_else(|e| e.into_inner());
                                 if inner.generation == generation {
                                     inner.done = true;
+                                    let buffered_end =
+                                        inner.base.saturating_add(inner.bytes.len() as u64);
+                                    if let Some(len) = byte_len {
+                                        if buffered_end < len {
+                                            inner.error = Some(format!(
+                                                "progressive stream truncated at {buffered_end} of {len} bytes"
+                                            ));
+                                        }
+                                    }
                                 }
                                 drop(inner);
                                 worker_state.available.notify_all();
@@ -182,6 +211,13 @@ impl ProgressiveReader {
                                     inner.error = Some(err.to_string());
                                 }
                                 worker_state.available.notify_all();
+                                drop(inner);
+                                if restart.is_some() {
+                                    if !wait_for_restart_or_cancel(&worker_state, generation) {
+                                        break 'worker;
+                                    }
+                                    continue 'worker;
+                                }
                                 break;
                             }
                         }
@@ -194,7 +230,7 @@ impl ProgressiveReader {
             position: 0,
             byte_len,
             primary: true,
-            can_restart: true,
+            can_restart,
         }
     }
 
@@ -281,13 +317,23 @@ impl Read for ProgressiveReader {
                 }
                 self.request_restart(self.position);
             }
-            let current_restart_generation = self.state.restart_generation.load(Ordering::Relaxed);
+            let mut current_restart_generation =
+                self.state.restart_generation.load(Ordering::Relaxed);
+            if inner.error.is_some()
+                && inner.generation == current_restart_generation
+                && self.can_restart
+                && self.position != self.state.restart_at.load(Ordering::Relaxed)
+            {
+                self.request_restart(self.position);
+                current_restart_generation = self.state.restart_generation.load(Ordering::Relaxed);
+            }
             if let Some(error) = inner.error.clone() {
                 if inner.generation == current_restart_generation {
                     return Err(io::Error::other(error));
                 }
             }
-            if !restart_requested && inner.done && self.position >= end {
+            if inner.done && self.position >= end && inner.generation == current_restart_generation
+            {
                 return Ok(0);
             }
             if self.state.cancel.load(Ordering::Relaxed) {
@@ -1880,5 +1926,129 @@ mod tests {
             .expect("a different offset may retry and recover");
         assert_eq!(out, bytes[410_000..410_004]);
         assert_eq!(calls.load(AtomicOrdering::Relaxed), 2);
+    }
+
+    struct AlwaysFailingReader;
+
+    impl Read for AlwaysFailingReader {
+        fn read(&mut self, _buf: &mut [u8]) -> io::Result<usize> {
+            Err(io::Error::other("synthetic source failure"))
+        }
+    }
+
+    #[test]
+    fn progressive_failed_restart_does_not_append_stale_source_bytes() {
+        use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
+
+        let bytes: Arc<Vec<u8>> = Arc::new((0..=255_u8).cycle().take(600_000).collect());
+        let calls = Arc::new(AtomicUsize::new(0));
+        let factory_bytes = Arc::clone(&bytes);
+        let factory_calls = Arc::clone(&calls);
+        let restart: Arc<RestartFactory> = Arc::new(move |offset| {
+            let call = factory_calls.fetch_add(1, AtomicOrdering::Relaxed);
+            if call == 0 {
+                return Err(io::Error::other("synthetic failed restart"));
+            }
+            Ok(
+                Box::new(Cursor::new(factory_bytes[offset as usize..].to_vec()))
+                    as Box<dyn Read + Send>,
+            )
+        });
+        let (tx, rx) = channel();
+        let mut reader = ProgressiveReader::with_restart(
+            ChunkedReader {
+                rx,
+                current: Default::default(),
+            },
+            Some(bytes.len() as u64),
+            Some(restart),
+        );
+
+        tx.send(vec![0xaa]).unwrap();
+        wait_until(|| {
+            !reader
+                .state
+                .inner
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .bytes
+                .is_empty()
+        });
+        reader.seek(SeekFrom::Start(400_000)).unwrap();
+        tx.send(vec![0xaa]).unwrap();
+        let mut out = [0_u8; 4];
+        let err = reader
+            .read_exact(&mut out)
+            .expect_err("failed restart must surface explicitly");
+        assert!(err.to_string().contains("Range seek failed"));
+
+        tx.send(vec![0xee; 16]).unwrap();
+        thread::sleep(Duration::from_millis(80));
+        {
+            let inner = reader.state.inner.lock().unwrap_or_else(|e| e.into_inner());
+            assert!(
+                inner.bytes.is_empty(),
+                "failed restart must discard stale bytes and park the old source"
+            );
+        }
+
+        reader.seek(SeekFrom::Start(410_000)).unwrap();
+        reader
+            .read_exact(&mut out)
+            .expect("a later valid restart generation must recover");
+        assert_eq!(out, bytes[410_000..410_004]);
+    }
+
+    #[test]
+    fn progressive_source_error_parks_worker_and_restart_can_recover() {
+        let bytes: Arc<Vec<u8>> = Arc::new((0..=255_u8).cycle().take(600_000).collect());
+        let factory_bytes = Arc::clone(&bytes);
+        let restart: Arc<RestartFactory> = Arc::new(move |offset| {
+            Ok(
+                Box::new(Cursor::new(factory_bytes[offset as usize..].to_vec()))
+                    as Box<dyn Read + Send>,
+            )
+        });
+        let mut reader = ProgressiveReader::with_restart(
+            AlwaysFailingReader,
+            Some(bytes.len() as u64),
+            Some(restart),
+        );
+        let mut out = [0_u8; 4];
+        let err = reader
+            .read_exact(&mut out)
+            .expect_err("initial synthetic source failure must surface");
+        assert!(err.to_string().contains("synthetic source failure"));
+
+        reader.seek(SeekFrom::Start(400_000)).unwrap();
+        reader
+            .read_exact(&mut out)
+            .expect("worker must remain parked rather than dead so a later restart can recover");
+        assert_eq!(out, bytes[400_000..400_004]);
+    }
+
+    #[test]
+    fn progressive_truncated_eof_is_explicit_terminal_error() {
+        let mut reader = ProgressiveReader::new(Cursor::new(vec![1, 2, 3, 4, 5]), Some(10));
+        let mut out = Vec::new();
+        let err = reader
+            .read_to_end(&mut out)
+            .expect_err("truncated EOF must not look like a complete stream");
+        assert!(err.to_string().contains("progressive stream truncated"));
+        assert_eq!(out, vec![1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn progressive_empty_range_eof_is_terminal_error_not_infinite_wait() {
+        let restart: Arc<RestartFactory> =
+            Arc::new(move |_offset| Ok(Box::new(Cursor::new(Vec::new())) as Box<dyn Read + Send>));
+        let mut reader =
+            ProgressiveReader::with_restart(Cursor::new(Vec::new()), Some(600_000), Some(restart));
+        reader.seek(SeekFrom::Start(400_000)).unwrap();
+        let mut out = [0_u8; 4];
+        let err = reader
+            .read_exact(&mut out)
+            .expect_err("empty truncated range must fail explicitly instead of waiting forever");
+        assert!(err.to_string().contains("progressive stream truncated"));
     }
 }

@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-25
+
+### Исправлено
+- Progressive restart больше не смешивает bytes из старого source с новым поколением Range stream: failed factory discard-ит invalid generation buffer и паркует старый source до новой generation/cancel; source `read` error больше не убивает restart-capable worker навсегда, а truncated/empty EOF завершается explicit terminal error вместо бесконечного ожидания.
+- HTTP `206` Range validation дополнена known total/`Content-Length`/body-completeness проверками: short close-delimited body становится explicit `UnexpectedEof`, total mismatch и length mismatch отклоняются до streaming, а valid exact synthetic range продолжает работать.
+
+### Ограничения проверки
+- Этот patch supersedes tagged но не опубликованный `v0.9.3`: release workflow для `v0.9.3` был отменён до создания GitHub Release, потому что независимый review нашёл residual progressive-range defects во время сборки artifacts.
+- Проверки используют только synthetic non-musical bytes/local HTTP fixtures; они не доказывают service playback Яндекса и не используют protected catalog/audio/lyrics, DRM/geo bypass, real auth или account mutations. Внешние `403/451` ограничения остаются задокументированы в `docs/READY_MATRIX.md`.
+
 ## [0.9.3] - 2026-12-25
 
 ### Добавлено

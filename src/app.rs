@@ -7087,8 +7087,7 @@ fn prepare_audio(
         let restart_url = info.url.clone();
         let restart: Arc<crate::player::RestartFactory> = Arc::new(move |offset| {
             restart_client
-                .open_stream_range(&restart_url, offset)
-                .map(|response| Box::new(response) as Box<dyn std::io::Read + Send>)
+                .open_stream_range(&restart_url, offset, byte_len)
                 .map_err(|err| std::io::Error::other(err.to_string()))
         });
         AudioData::progressive_with_restart(response, byte_len, restart)
