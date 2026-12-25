@@ -15898,7 +15898,7 @@ impl YandexFast {
             .child(
                 div()
                     .w_full()
-                    .when(!artist_card, |this| this.truncate())
+                    .when(!artist_card, |this| this.line_clamp(2))
                     .when(artist_card, |this| this.line_clamp(2).text_center())
                     .text_size(px(13.))
                     .line_height(px(18.))
