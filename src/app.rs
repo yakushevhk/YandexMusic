@@ -4156,13 +4156,14 @@ fn canonical_carousel_section(
         .group("carousel-section")
         .v_flex()
         .w_full()
-        .gap_3()
         .child(
             div()
                 .h_flex()
                 .w_full()
                 .items_center()
                 .justify_between()
+                .pt_3()
+                .pb_4()
                 .child(section_title(title))
                 .when(show_controls, |this| {
                     this.child(carousel_controls(scroll.clone(), &key, item_count))
@@ -4188,13 +4189,14 @@ fn canonical_nonmusic_carousel_section(
         .group("carousel-section")
         .v_flex()
         .w_full()
-        .gap_3()
         .child(
             div()
                 .h_flex()
                 .w_full()
                 .items_center()
                 .justify_between()
+                .pt_3()
+                .pb_4()
                 .child(
                     div()
                         .v_flex()
@@ -18277,7 +18279,7 @@ impl YandexFast {
         }
         let column_count = if self.viewport_width < 900.0 { 1 } else { 2 };
         let rows_per_column = 4;
-        let mut columns = div().h_flex().w_full().gap_4();
+        let mut columns = div().h_flex().w_full().gap_4().ml(-px(8.));
         for column in 0..column_count {
             let mut column_rows = div().v_flex().flex_1().min_w_0().gap_1();
             for (row, track) in block
@@ -18308,8 +18310,7 @@ impl YandexFast {
             div()
                 .v_flex()
                 .w_full()
-                .gap_3()
-                .child(header)
+                .child(div().w_full().pt_3().pb_4().child(header))
                 .child(columns)
                 .into_any_element(),
         )
