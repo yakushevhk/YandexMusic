@@ -3531,7 +3531,7 @@ fn linked_section_title(
                             .child(
                                 Icon::new(IconName::ChevronRight)
                                     .with_size(px(24.))
-                                    .text_color(color_fg()),
+                                    .text_color(color_muted()),
                             ),
                     )
                     .child(
@@ -3544,7 +3544,7 @@ fn linked_section_title(
                             .child(
                                 Icon::new(IconName::ChevronRight)
                                     .with_size(px(24.))
-                                    .text_color(color_fg()),
+                                    .text_color(color_muted()),
                             ),
                     ),
             )
@@ -18986,6 +18986,7 @@ impl YandexFast {
                 );
         }
         let selected = self.nonmusic_tab.min(landing.tabs.len() - 1);
+        root = root.child(div().h_6());
         if let Some(continue_listen) = landing.continue_listen.clone() {
             root = root.child(
                 div()
