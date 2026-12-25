@@ -309,7 +309,6 @@ pub struct HomeConcert {
 pub struct ConcertDetails {
     pub concert: HomeConcert,
     pub description: String,
-    pub description_source: String,
     pub min_price_value: u64,
     pub currency_symbol: String,
     pub lead_artist_id: u64,
@@ -1639,7 +1638,6 @@ impl YandexClient {
         Ok(ConcertDetails {
             concert: parse_home_concert(&concert_value),
             description: get_string(&description, "text"),
-            description_source: get_string(&description, "source"),
             min_price_value: get_u64(&min_price, "value"),
             currency_symbol: get_string(&min_price, "currencySymbol"),
             lead_artist_id: get_u64(&payload, "leadArtistId"),
