@@ -2521,8 +2521,8 @@ fn concert_weekday(datetime: &str, language: InterfaceLanguage) -> String {
     let names = match language {
         InterfaceLanguage::Russian => ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
         InterfaceLanguage::English => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-        InterfaceLanguage::Kazakh => ["жс", "дс", "сс", "ср", "бс", "жм", "сн"],
-        InterfaceLanguage::Uzbek => ["yak", "du", "se", "cho", "pa", "ju", "sha"],
+        InterfaceLanguage::Kazakh => ["жс", "дс", "сс", "ср", "бс", "жм", "сб"],
+        InterfaceLanguage::Uzbek => ["yak", "dush", "sesh", "chor", "pay", "jum", "shan"],
     };
     names[index].into()
 }
@@ -18367,12 +18367,12 @@ impl YandexFast {
                 InterfaceLanguage::Uzbek => "Konsert",
                 InterfaceLanguage::English => "Concert",
             },
-        };
-        let mut info_parts = vec![event_kind.to_string()];
+        }
+        .to_string();
+        let mut info_parts = vec![event_kind.clone()];
         if !concert.content_rating.is_empty() {
             info_parts.push(concert.content_rating.clone());
         }
-        let info = info_parts.join(" • ");
         div()
             .id(format!("home-concert-{index}"))
             .v_flex()
@@ -18422,12 +18422,15 @@ impl YandexFast {
                                     .v_flex()
                                     .items_center()
                                     .justify_center()
+                                    .pt(px(6.))
+                                    .pb(px(4.))
+                                    .px(px(4.))
                                     .child(
                                         div()
                                             .text_size(px(12.))
                                             .line_height(px(16.))
                                             .font_bold()
-                                            .text_color(color_black().opacity(0.72))
+                                            .text_color(color_black().opacity(0.5))
                                             .child(month.to_uppercase()),
                                     )
                                     .child(
@@ -18443,7 +18446,7 @@ impl YandexFast {
                                             .text_size(px(12.))
                                             .line_height(px(16.))
                                             .font_bold()
-                                            .text_color(color_black().opacity(0.72))
+                                            .text_color(color_black().opacity(0.5))
                                             .child(weekday.to_uppercase()),
                                     ),
                             ),
@@ -18466,12 +18469,37 @@ impl YandexFast {
                     )
                     .child(
                         div()
-                            .truncate()
-                            .text_size(px(14.))
-                            .line_height(px(20.))
-                            .font_medium()
+                            .h_flex()
+                            .w_full()
+                            .min_w_0()
+                            .gap_1()
+                            .items_center()
                             .text_color(color_muted())
-                            .child(info),
+                            .child(
+                                div()
+                                    .flex_shrink_0()
+                                    .text_size(px(14.))
+                                    .line_height(px(20.))
+                                    .font_medium()
+                                    .child(event_kind),
+                            )
+                            .when(info_parts.len() > 1, |this| {
+                                this.child(
+                                    div()
+                                        .flex_shrink_0()
+                                        .text_size(px(13.))
+                                        .line_height(px(20.))
+                                        .child("•"),
+                                )
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .text_size(px(14.))
+                                        .line_height(px(20.))
+                                        .font_medium()
+                                        .child(concert.content_rating.clone()),
+                                )
+                            }),
                     )
                     .child(
                         div()
