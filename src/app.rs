@@ -6821,6 +6821,13 @@ fn localized_interface_text<'a>(
     }
 }
 
+fn home_sticky_tabs_visible(scrolled_distance: f32, viewport_height: f32) -> bool {
+    let dense_height = viewport_height < 620.0;
+    let home_padding = if dense_height { 16.0 } else { 24.0 };
+    let hero_height = (viewport_height * 0.56).max(500.0);
+    scrolled_distance > hero_height + home_padding
+}
+
 impl YandexFast {
     fn apply_component_theme(window: &mut Window, cx: &mut Context<Self>, light: bool) {
         Theme::change(
@@ -18873,6 +18880,89 @@ impl YandexFast {
         }
     }
 
+    fn render_home_sticky_tabs_overlay(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        if self.page != Page::Home {
+            return None;
+        }
+        let landing = self.home.as_ref()?.landing.as_ref()?;
+        if landing.tabs.len() < 2 {
+            return None;
+        }
+        let home_scroll_y: f32 = self.home_scroll.offset().y.into();
+        if !home_sticky_tabs_visible(-home_scroll_y, self.viewport_height) {
+            return None;
+        }
+        let dense_height = self.viewport_height < 620.0;
+        let sticky_tab = |id: &'static str, active: bool, title: String| {
+            div()
+                .id(id)
+                .h_flex()
+                .h(px(40.))
+                .flex_shrink_0()
+                .items_center()
+                .pl(px(10.))
+                .pr_6()
+                .rounded_full()
+                .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
+                .cursor_pointer()
+                .hover(|this| this.bg(color_fg().opacity(0.12)))
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(px(14.))
+                        .line_height(px(20.))
+                        .font_bold()
+                        .text_color(color_fg())
+                        .child(title),
+                )
+        };
+        Some(
+            div()
+                .id("home-sticky-tabs-overlay")
+                .absolute()
+                .occlude()
+                .top_0()
+                .left_0()
+                .right_0()
+                .h(px(56.))
+                .px(if dense_height { px(16.) } else { px(24.) })
+                .py_2()
+                .bg(color_panel2())
+                .border_b_1()
+                .border_color(color_border())
+                .child(
+                    div()
+                        .h_flex()
+                        .w_full()
+                        .gap_2()
+                        .child(
+                            sticky_tab(
+                                "home-sticky-for-you-tab",
+                                !self.home_trends_tab,
+                                landing.tabs[0].title.clone(),
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.home_trends_tab = false;
+                                this.home_scroll.set_offset(point(px(0.), px(0.)));
+                                cx.notify();
+                            })),
+                        )
+                        .child(
+                            sticky_tab(
+                                "home-sticky-trends-tab",
+                                self.home_trends_tab,
+                                landing.tabs[1].title.clone(),
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.home_trends_tab = true;
+                                this.home_scroll.set_offset(point(px(0.), px(0.)));
+                                cx.notify();
+                            })),
+                        ),
+                ),
+        )
+    }
+
     fn render_home(&mut self, cx: &mut Context<Self>) -> Div {
         let dense_height = self.viewport_height < 620.0;
         let content_width = self.content_width_estimate();
@@ -19383,78 +19473,6 @@ impl YandexFast {
                         content = content.child(element);
                     }
                 }
-            }
-            let home_scroll_y: f32 = self.home_scroll.offset().y.into();
-            let scrolled_distance = -home_scroll_y;
-            if scrolled_distance > hero_height + home_padding {
-                let sticky_tab = |id: &'static str, active: bool, title: String| {
-                    div()
-                        .id(id)
-                        .h_flex()
-                        .h(px(40.))
-                        .flex_shrink_0()
-                        .items_center()
-                        .pl(px(10.))
-                        .pr_6()
-                        .rounded_full()
-                        .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
-                        .cursor_pointer()
-                        .hover(|this| this.bg(color_fg().opacity(0.12)))
-                        .child(
-                            div()
-                                .truncate()
-                                .text_size(px(14.))
-                                .line_height(px(20.))
-                                .font_bold()
-                                .text_color(color_fg())
-                                .child(title),
-                        )
-                };
-                content = content.child(
-                    div()
-                        .absolute()
-                        .top(px(scrolled_distance))
-                        .left_0()
-                        .right_0()
-                        .h(px(56.))
-                        .px(if dense_height { px(16.) } else { px(24.) })
-                        .py_2()
-                        .bg(color_panel2().opacity(0.96))
-                        .child(
-                            div()
-                                .h_flex()
-                                .w_full()
-                                .gap_2()
-                                .child(
-                                    sticky_tab(
-                                        "home-sticky-for-you-tab",
-                                        !self.home_trends_tab,
-                                        for_you_title.clone(),
-                                    )
-                                    .on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            this.home_trends_tab = false;
-                                            this.home_scroll.set_offset(point(px(0.), px(0.)));
-                                            cx.notify();
-                                        },
-                                    )),
-                                )
-                                .child(
-                                    sticky_tab(
-                                        "home-sticky-trends-tab",
-                                        self.home_trends_tab,
-                                        trend_title.clone(),
-                                    )
-                                    .on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            this.home_trends_tab = true;
-                                            this.home_scroll.set_offset(point(px(0.), px(0.)));
-                                            cx.notify();
-                                        },
-                                    )),
-                                ),
-                        ),
-                );
             }
             self.maybe_load_next_home_block(cx);
             return content.child(div().pt_8().pb_8().child(self.render_footer(cx)));
@@ -28263,7 +28281,11 @@ impl Render for YandexFast {
                                                             |content, delta| content.opacity(delta),
                                                         ),
                                                     )
-                                            }),
+                                            })
+                                            .when_some(
+                                                self.render_home_sticky_tabs_overlay(cx),
+                                                |this, overlay| this.child(overlay),
+                                            ),
                                     ),
                             )
                             .when_some(track_modal, |this, modal| this.child(modal))
@@ -28741,11 +28763,11 @@ pub fn run() {
 mod tests {
     use super::{
         account_subscription_summary, analyze_cover_palette, format_continue_remaining,
-        format_track_time_left, kazakh_text, parse_csv_line, parse_yandex_music_link,
-        playback_quality_badge, playlist_csv, rate_limited, seed_hue, stream_quality_key,
-        track_from_csv_cells, uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics,
-        wave_aura_svg, wave_dark_chrome, AnimationQuality, InterfaceLanguage, Page, WaveAuraLayer,
-        YandexLink,
+        format_track_time_left, home_sticky_tabs_visible, kazakh_text, parse_csv_line,
+        parse_yandex_music_link, playback_quality_badge, playlist_csv, rate_limited, seed_hue,
+        stream_quality_key, track_from_csv_cells, uzbek_text, wave_aura_animation_enabled,
+        wave_aura_dynamics, wave_aura_svg, wave_dark_chrome, AnimationQuality, InterfaceLanguage,
+        Page, WaveAuraLayer, YandexLink,
     };
 
     #[test]
@@ -28848,6 +28870,9 @@ mod tests {
                 "5fc0e80d-d27f-4f8f-909b-a128c39cb806".into()
             ))
         );
+        assert!(home_sticky_tabs_visible(525.0, 800.0));
+        assert!(!home_sticky_tabs_visible(524.0, 800.0));
+        assert!(home_sticky_tabs_visible(517.0, 600.0));
         assert_eq!(
             parse_yandex_music_link("https://music.yandex.ru/mixes"),
             Some(YandexLink::Mixes)
