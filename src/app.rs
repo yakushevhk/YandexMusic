@@ -12,6 +12,7 @@ use crate::text::{
 use crate::tray::{TrayAction, TrayIntegration};
 use crate::updater::{spawn_update_check, UpdateEvent};
 use anyhow::Result;
+use chrono::Datelike;
 use gpui_kit::actions;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::Selectable;
@@ -561,6 +562,7 @@ fn track_from_csv_cells(cells: &[String]) -> Option<Track> {
         remember_position: false,
         stream_position_sec: None,
         stream_finished: false,
+        pub_date: String::new(),
     })
 }
 
@@ -2440,11 +2442,102 @@ fn fmt_collection_item_count(content_type: &str, count: usize) -> String {
     }
 }
 
-fn track_content_label(content_type: &str) -> Option<&'static str> {
-    match content_type {
-        "audiobook" => Some("Книга"),
-        "podcast" => Some("Подкаст"),
-        _ => None,
+fn format_nonmusic_pub_date(pub_date: &str, language: InterfaceLanguage) -> String {
+    let Ok(date) = chrono::NaiveDate::parse_from_str(pub_date, "%Y-%m-%d") else {
+        return String::new();
+    };
+    let today = chrono::Local::now().date_naive();
+    if date == today {
+        return match language {
+            InterfaceLanguage::English => "Today".into(),
+            InterfaceLanguage::Kazakh => "Бүгін".into(),
+            InterfaceLanguage::Uzbek => "Bugun".into(),
+            InterfaceLanguage::Russian => "Сегодня".into(),
+        };
+    }
+    if date + chrono::Duration::days(1) == today {
+        return match language {
+            InterfaceLanguage::English => "Yesterday".into(),
+            InterfaceLanguage::Kazakh => "Кеше".into(),
+            InterfaceLanguage::Uzbek => "Kecha".into(),
+            InterfaceLanguage::Russian => "Вчера".into(),
+        };
+    }
+    let months: [&str; 12] = match language {
+        InterfaceLanguage::Russian => [
+            "января",
+            "февраля",
+            "марта",
+            "апреля",
+            "мая",
+            "июня",
+            "июля",
+            "августа",
+            "сентября",
+            "октября",
+            "ноября",
+            "декабря",
+        ],
+        InterfaceLanguage::English => [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ],
+        InterfaceLanguage::Kazakh => [
+            "қаңтар",
+            "ақпан",
+            "наурыз",
+            "сәуір",
+            "мамыр",
+            "маусым",
+            "шілде",
+            "тамыз",
+            "қыркүйек",
+            "қазан",
+            "қараша",
+            "желтоқсан",
+        ],
+        InterfaceLanguage::Uzbek => [
+            "yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr",
+            "oktabr", "noyabr", "dekabr",
+        ],
+    };
+    let month = months[(date.month0()) as usize];
+    let with_year = if date.year() == today.year() {
+        String::new()
+    } else {
+        format!(" {}", date.year())
+    };
+    match language {
+        InterfaceLanguage::English => format!("{} {}{}", month, date.day(), with_year),
+        _ => format!("{} {}{}", date.day(), month, with_year),
+    }
+}
+
+fn nonmusic_track_subtitle(track: &crate::api::Track, language: InterfaceLanguage) -> String {
+    let mut parts = Vec::new();
+    if track.content_type == "podcast" && !track.album_title.is_empty() {
+        parts.push(track.album_title.clone());
+    } else if !track.artists.is_empty() {
+        parts.push(track.artist_line());
+    }
+    let date = format_nonmusic_pub_date(&track.pub_date, language);
+    if !date.is_empty() {
+        parts.push(date);
+    }
+    if parts.is_empty() {
+        track.artist_line()
+    } else {
+        parts.join(" • ")
     }
 }
 
@@ -7405,6 +7498,13 @@ impl YandexFast {
                                 urls.extend(block.promotions.iter().take(6).map(|promotion| {
                                     crate::api::cover_url(&promotion.image_url, "400x400")
                                 }));
+                                urls.extend(
+                                    block
+                                        .tracks
+                                        .iter()
+                                        .take(12)
+                                        .map(|track| track.cover_url("100x100")),
+                                );
                                 if let Some(playlist) = &block.playlist {
                                     urls.push(playlist.cover_url("400x400"));
                                 }
@@ -7459,6 +7559,13 @@ impl YandexFast {
                             urls.extend(block.promotions.iter().take(6).map(|promotion| {
                                 crate::api::cover_url(&promotion.image_url, "400x400")
                             }));
+                            urls.extend(
+                                block
+                                    .tracks
+                                    .iter()
+                                    .take(12)
+                                    .map(|track| track.cover_url("100x100")),
+                            );
                             if let Some(playlist) = &block.playlist {
                                 urls.push(playlist.cover_url("400x400"));
                             }
@@ -14489,6 +14596,11 @@ impl YandexFast {
             || (editable_row && self.detail_selected.contains(&index));
         let liked = self.liked_ids.contains(&track.id);
         let duration = track.duration_ms as f64 / 1000.0;
+        let subtitle = if track.content_type.is_empty() {
+            track.artist_line()
+        } else {
+            nonmusic_track_subtitle(&track, self.interface_language)
+        };
         let unavailable = !track.available || track.duration_ms == 0;
         let progress_position = if track.remember_position && !track.stream_finished {
             if current {
@@ -14656,22 +14768,20 @@ impl YandexFast {
                                                         })
                                                 })
                                                 .child(
-                                                    div()
+                                                    svg()
+                                                        .data(if current && !self.paused {
+                                                            include_bytes!(
+                                                                "../assets/player/pause.svg"
+                                                            )
+                                                            .as_slice()
+                                                        } else {
+                                                            include_bytes!(
+                                                                "../assets/player/play.svg"
+                                                            )
+                                                            .as_slice()
+                                                        })
                                                         .size(px(24.))
-                                                        .rounded_full()
-                                                        .bg(color_fg())
-                                                        .flex()
-                                                        .items_center()
-                                                        .justify_center()
-                                                        .child(
-                                                            Icon::new(if current && !self.paused {
-                                                                IconName::Pause
-                                                            } else {
-                                                                IconName::Play
-                                                            })
-                                                            .size_3()
-                                                            .text_color(color_black()),
-                                                        ),
+                                                        .text_color(ON_VIVID),
                                                 ),
                                         ),
                                 )
@@ -14680,10 +14790,11 @@ impl YandexFast {
                                     div()
                                         .relative()
                                         .size(px(40.))
-                                        .child(
-                                            cover(track.cover_url("100x100"), 40.0, false)
-                                                .rounded(px(4.)),
-                                        )
+                                        .child(cover_with_radius(
+                                            track.cover_url("100x100"),
+                                            40.0,
+                                            4.0,
+                                        ))
                                         .child(
                                             div()
                                                 .id(format!(
@@ -14693,7 +14804,7 @@ impl YandexFast {
                                                 .absolute()
                                                 .inset_0()
                                                 .rounded(px(4.))
-                                                .bg(color_black().opacity(0.48))
+                                                .bg(color_fg().opacity(0.08))
                                                 .cursor_pointer()
                                                 .flex()
                                                 .items_center()
@@ -14715,22 +14826,20 @@ impl YandexFast {
                                                         })
                                                 })
                                                 .child(
-                                                    div()
+                                                    svg()
+                                                        .data(if current && !self.paused {
+                                                            include_bytes!(
+                                                                "../assets/player/pause.svg"
+                                                            )
+                                                            .as_slice()
+                                                        } else {
+                                                            include_bytes!(
+                                                                "../assets/player/play.svg"
+                                                            )
+                                                            .as_slice()
+                                                        })
                                                         .size(px(24.))
-                                                        .rounded_full()
-                                                        .bg(color_fg())
-                                                        .flex()
-                                                        .items_center()
-                                                        .justify_center()
-                                                        .child(
-                                                            Icon::new(if current && !self.paused {
-                                                                IconName::Pause
-                                                            } else {
-                                                                IconName::Play
-                                                            })
-                                                            .size_3()
-                                                            .text_color(color_black()),
-                                                        ),
+                                                        .text_color(ON_VIVID),
                                                 ),
                                         ),
                                 )
@@ -14763,7 +14872,7 @@ impl YandexFast {
                                                     format!(
                                                         "{} — {}",
                                                         track.title,
-                                                        track.artist_line()
+                                                        subtitle.clone()
                                                     )
                                                 } else {
                                                     track.title.clone()
@@ -14780,20 +14889,6 @@ impl YandexFast {
                                                     .child("E"),
                                             )
                                         })
-                                        .when_some(
-                                            track_content_label(&track.content_type),
-                                            |this, label| {
-                                                this.child(
-                                                    div()
-                                                        .text_xs()
-                                                        .px_1()
-                                                        .rounded(px(3.))
-                                                        .bg(color_fg().opacity(0.08))
-                                                        .text_color(color_muted())
-                                                        .child(label),
-                                                )
-                                            },
-                                        )
                                         .when(track.stream_finished, |this| {
                                             this.child(
                                                 Icon::new(IconName::CircleCheck)
@@ -14813,9 +14908,9 @@ impl YandexFast {
                                             .font_medium()
                                             .text_color(color_muted())
                                             .child(if unavailable {
-                                                format!("{} · недоступен", track.artist_line())
+                                                format!("{} · недоступен", subtitle)
                                             } else {
-                                                track.artist_line()
+                                                subtitle
                                             }),
                                     )
                                 })
@@ -22429,6 +22524,7 @@ impl YandexFast {
                                     "wave" => self.tr("Моя волна", "My Vibe").into(),
                                     "stations" => self.tr("Станции", "Stations").into(),
                                     "home" => self.tr("Для вас и Тренды", "For you and Trends").into(),
+                                    "nonmusic" => self.tr("Книги и подкасты", "Books & Podcasts").into(),
                                     "library" => self.tr("Коллекция", "Collection").into(),
                                     "chart" => self.tr("Чарт", "Chart").into(),
                                     "settings" => self.tr("Настройки", "Settings").into(),
@@ -22439,6 +22535,7 @@ impl YandexFast {
                                     "wave" => "wave",
                                     "stations" => "stations",
                                     "home" => "home",
+                                    "nonmusic" => "nonmusic",
                                     "library" => "library",
                                     "chart" => "chart",
                                     _ => "settings",
@@ -25292,6 +25389,7 @@ mod tests {
             remember_position: false,
             stream_position_sec: None,
             stream_finished: false,
+            pub_date: String::new(),
         };
         let csv = playlist_csv(&[track]);
         let cells = parse_csv_line(csv.lines().nth(1).unwrap());

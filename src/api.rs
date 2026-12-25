@@ -162,6 +162,8 @@ pub struct Track {
     pub stream_position_sec: Option<f64>,
     #[serde(default)]
     pub stream_finished: bool,
+    #[serde(default)]
+    pub pub_date: String,
 }
 
 impl Track {
@@ -551,6 +553,7 @@ fn parse_track(v: &Value) -> Track {
             .and_then(|progress| progress.get("everFinished"))
             .and_then(|finished| finished.as_bool())
             .unwrap_or(false),
+        pub_date: get_string(v, "pubDate"),
     }
 }
 
