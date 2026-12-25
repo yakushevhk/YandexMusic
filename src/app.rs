@@ -18156,7 +18156,7 @@ impl YandexFast {
     ) -> AnyElement {
         match entity {
             HomeLandingEntity::Playlist(playlist) => self
-                .card(
+                .card_with_chart(
                     CardAction::Playlist(playlist.clone()),
                     playlist.title.clone(),
                     if playlist.description.is_empty() {
@@ -18165,6 +18165,9 @@ impl YandexFast {
                         playlist.description.clone()
                     },
                     playlist.cover_url("400x400"),
+                    0,
+                    "",
+                    playlist.likes_count,
                     cx,
                 )
                 .into_any_element(),

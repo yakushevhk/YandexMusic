@@ -1506,8 +1506,11 @@ impl YandexClient {
                             block.entities.push(HomeLandingEntity::Album(album));
                         }
                     } else {
-                        let playlist =
+                        let mut playlist =
                             parse_playlist(&data.get("playlist").cloned().unwrap_or(data.clone()));
+                        if playlist.likes_count == 0 {
+                            playlist.likes_count = get_u64(&data, "likesCount");
+                        }
                         if playlist.kind != 0 || !playlist.title.is_empty() {
                             block.entities.push(HomeLandingEntity::Playlist(playlist));
                         }

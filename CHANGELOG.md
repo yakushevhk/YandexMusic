@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Добавлено
+- Music playlist cards на Home теперь показывают canonical likes counter из outer `liked_playlist_item.data.likesCount`: heart `xxs` + entity-s medium count под двухстрочным title, как `CardLikes` официального `PlaylistCard`; больше не отбрасывается серверное число лайков у editorial/personal playlist entities.
 - Home получил canonical composite sticky tabs из official Landing: после ухода полных tabs с covers/subtitle за viewport поверх лендинга появляются title-only controls (`40px`, padding `10/24`, controls-m bold `14/20`, active `.08`/hover `.12`), а click по любому sticky/static tab по-прежнему reset-ит scroll к началу как в оригинале.
 - Internal `/mixes` теперь canonical server-driven страница подборок: `/landing/block/mixes?fullList=true`, localized title RU/EN/KK/UZ, responsive 2–7 column grid, square secondary cards radius `l=12px`, top header и exact 3-cover STACK collage. Попутно исправлен `/entities` MixCard: он не secondary-card, а transparent square с plate `60%`, subcover `8px`, radius `s=6px`, hover scale `1.05` и title `20/24` (`14/20` mobile).
 - `/non-music/editorial/playlist/<id>` теперь использует canonical resource chain оригинала: сначала `non-music/editorial/playlist/<id>` для title+uid/kind entities, затем batch `/playlists` страницами по `20` с `resumeStream=false`; при региональном `451` batch endpoint автоматически fallback-ится на доступный block-entities payload, поэтому страница остаётся рабочей.
