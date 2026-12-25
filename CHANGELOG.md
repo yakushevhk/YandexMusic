@@ -106,6 +106,13 @@
 - Пустой ответ Rotor для «Моей Волны» теперь показывает понятную локализованную ошибку вместо визуально неработающей кнопки; Chart и Library различают загрузку, ошибку и действительно пустое состояние.
 - Исправлена неточная казахская строка точной подсветки слов и орфография узбекского предупреждения о сроке device-кода.
 
+
+### Ограничения проверки
+- Релиз собран только из open-source кода/сгенерированных clean-room assets: protected audio, lyrics, branding/assets и download artifacts Яндекса не включены.
+- Fixture/regression playback использует synthetic non-musical local media и доказывает локальный transport/UI/storage pipeline, но не сервисный playback Яндекса.
+- Catalog/search/Rotor/lyrics/service playback и live authorized comparison оригинального клиента зависят от региона, прав аккаунта и внешних `403/451`; эти внешние ограничения остаются задокументированными blockers в `docs/READY_MATRIX.md` и `docs/UI_PARITY_AUDIT.md`.
+- Не выполнялись real account mutations для likes/playlists/Rotor feedback; auth проверялся только через user-authorized UI/device flow без публикации токенов или персональных данных.
+
 ## [0.9.2] - 2026-12-22
 
 ### Добавлено
