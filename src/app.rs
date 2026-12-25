@@ -6049,7 +6049,7 @@ fn wide_cover(url: String, width: f32, height: f32) -> Div {
         .flex_shrink_0()
         .group("promotion-card")
         .relative()
-        .rounded_lg()
+        .rounded(px(8.))
         .overflow_hidden()
         .bg(color_panel2())
         .shadow(vec![
@@ -6057,9 +6057,9 @@ fn wide_cover(url: String, width: f32, height: f32) -> Div {
                 px(0.),
                 px(1.),
                 if light_theme() {
-                    rgb_to_hsla(0.0, 0.0, 0.0, 0.24)
+                    rgb_to_hsla(0.0, 0.0, 0.0, 0.48)
                 } else {
-                    rgb_to_hsla(1.0, 1.0, 1.0, 0.24)
+                    rgb_to_hsla(1.0, 1.0, 1.0, 0.48)
                 },
             )
             .blur_radius(px(4.)),
@@ -6083,7 +6083,7 @@ fn wide_cover(url: String, width: f32, height: f32) -> Div {
             this.child(
                 image
                     .object_fit(ObjectFit::Cover)
-                    .rounded_lg()
+                    .rounded(px(8.))
                     .w_full()
                     .h_full(),
             )
@@ -6092,7 +6092,7 @@ fn wide_cover(url: String, width: f32, height: f32) -> Div {
             div()
                 .absolute()
                 .inset_0()
-                .rounded_lg()
+                .rounded(px(8.))
                 .bg(gpui_kit::Hsla {
                     h: 0.0,
                     s: 0.0,
@@ -19026,6 +19026,15 @@ impl YandexFast {
                 continue;
             }
             if !block.promotions.is_empty() {
+                let content_width = self.content_width_estimate();
+                let promotion_width = if self.viewport_width >= 1240.0 {
+                    ((content_width - 32.0) / 3.0).clamp(356.0, 436.0)
+                } else if self.viewport_width < 768.0 {
+                    300.0
+                } else {
+                    340.0
+                };
+                let promotion_height = promotion_width / 1.5;
                 let cards: Vec<AnyElement> = block
                     .promotions
                     .iter()
@@ -19036,7 +19045,7 @@ impl YandexFast {
                             "nonmusic-promotion-{}-{}-{index}",
                             block.kind, block.id
                         ))
-                        .w(px(320.))
+                        .w(px(promotion_width))
                         .flex_shrink_0()
                         .accessibility_label(format!("{}, {}", promotion.title, promotion.subtitle))
                         .child(
@@ -19045,8 +19054,8 @@ impl YandexFast {
                                 .gap_2()
                                 .child(wide_cover(
                                     crate::api::cover_url(&promotion.image_url, "400x400"),
-                                    320.0,
-                                    213.0,
+                                    promotion_width,
+                                    promotion_height,
                                 ))
                                 .child(
                                     div()
