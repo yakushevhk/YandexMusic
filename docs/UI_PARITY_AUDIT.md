@@ -18,7 +18,7 @@ Evidence directory: `docs/audit-evidence/ui-parity-20261225/`; contact sheet: `c
 |---:|---|---|---|---|
 | 1 | Sidebar order, logo, nav labels/icons at 1280×800 dark RU | `022-home-vibe-dark-ru-final-1280x800.png` | PASS | Canonical two-line yellow logo, fixture nav order, empty player metadata. |
 | 2 | Home/Vibe hero composition and central control, dark | `022-home-vibe-dark-ru-final-1280x800.png` | PASS | Minimal centered play glyph + title + customize control; no extra utility cluster. |
-| 3 | Procedural dark flame contour versus authorized fallback reference | `022-home-vibe-dark-ru-final-1280x800.png` | FAIL P3 | Shape/color language is close, but upper magenta contour still shows harder polygonal patches versus the soft authorized reference. Non-blocking cosmetic gap. |
+| 3 | Procedural dark flame contour versus authorized fallback reference | before `022-home-vibe-dark-ru-final-1280x800.png`; after `024-final-dark-flame-softened.png` | FIXED P3 | Upper magenta contour was softened with deterministic post-resize blur while preserving the measured angular contour, horizontal sparks and warm fallback palette. Fresh native 1280×800 evidence no longer shows the hard polygonal patch boundary. |
 | 4 | Home/Vibe hero composition and flame, light | `014-home-vibe-light-ru-1280x800.png`, `021-after-light-player-fallback-canonical.png` | PASS | Light fallback is soft and close to the authorized light reference; no rectangular bright artifacts observed in this frame. |
 | 5 | Bottom player empty state, dark | `022-home-vibe-dark-ru-final-1280x800.png` | PASS | No placeholder cover/title when no entity; transport controls remain visible/disabled as in the desktop composition. |
 | 6 | Bottom player fallback color, light | before `011-library-playing-light-ru-1280x800.png`; after `021-after-light-player-fallback-canonical.png` | FIXED P2 | Fresh gap: fallback was mid-grey. Corrected to canonical near-white `#f5f5f7`-equivalent when no cover average exists. |
@@ -68,8 +68,8 @@ Evidence directory: `docs/audit-evidence/ui-parity-20261225/`; contact sheet: `c
 ## Fresh totals
 
 - PASS: 32
-- FIXED: 4 (`#6`, `#13`, `#19`, `#24`; counted separately from PASS because they were defects before this pass)
-- FAIL: 1 non-blocking cosmetic (`#3`)
+- FIXED: 5 (`#3`, `#6`, `#13`, `#19`, `#24`; counted separately from PASS because they were defects before this pass)
+- FAIL: 0
 - BLOCKED: 8
 - UNSUPPORTED: 3
 
@@ -79,7 +79,16 @@ Evidence directory: `docs/audit-evidence/ui-parity-20261225/`; contact sheet: `c
 2. Corrected light-theme player fallback surface to the canonical near-white fallback instead of mid-grey.
 3. Applied the entity-card radius to the outer shadow container so circular artist cards no longer cast a rectangular shadow.
 4. Removed duplicate transient toast when Search already presents a dedicated page-level API error.
+5. Softened the deterministic dark-flame raster contour after resize so the upper magenta boundary no longer reads as hard polygonal patches on the dark canvas.
+
+## Final scoped release-candidate regression evidence
+
+- `024-final-dark-flame-softened.png`: fresh native dark RU 1280×800 flame after the deterministic contour-softening fix.
+- `025-final-token-removal-warning-retry.png` and `026-final-token-removal-retry-cleared.png`: synthetic token-path failure (`token` is a directory) keeps a visible warning plus safe local Retry; after the path is fixed, Retry clears the warning without relogin or network/account mutation.
+- `027-final-settings-updates-check-install.png`: updater copy now separates manual Check from explicit Install and states that disabling auto-update does not cancel an installation already in progress.
+- `028-final-queue-playing-ru.png` and `029-final-seek-transport-ru.png`: fixture playback, queue/Now Playing transport and seek area regression on synthetic non-musical WAVs.
+- `030-final-light-en-compact-keyboard.png`: English light compact 800×600 keyboard focus regression.
 
 ## Remaining honest limitations
 
-The only new local FAIL is the non-blocking procedural dark-flame contour. It does not affect controls, playback, navigation, or release safety. All catalog/search/Rotor/service playback comparisons remain external BLOCKED/UNSUPPORTED and are not evidence of service playback. No protected audio/assets/lyrics were fetched or copied.
+The final local cosmetic dark-flame gap was fixed and reverified natively. All catalog/search/Rotor/service playback comparisons remain external BLOCKED/UNSUPPORTED and are not evidence of service playback. No protected audio/assets/lyrics were fetched or copied.

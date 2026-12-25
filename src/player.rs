@@ -22,8 +22,14 @@ use std::time::{Duration, Instant};
 // иначе перемотка на середину часового выпуска потребовала бы скачать весь префикс.
 pub type RestartFactory = dyn Fn(u64) -> io::Result<Box<dyn Read + Send>> + Send + Sync;
 
+// Progressive streams are memory-only by design, but memory-only must not mean
+// unbounded. 256 MiB covers normal tracks and long compressed talk formats while
+// turning pathological/lossless endless streams into an explicit terminal error.
+const MAX_PROGRESSIVE_BUFFER_BYTES: usize = 256 * 1024 * 1024;
+
 struct ProgressiveState {
     inner: Mutex<ProgressiveInner>,
+    memory_limit: usize,
     available: Condvar,
     cancel: AtomicBool,
     restart_at: std::sync::atomic::AtomicU64,
@@ -35,6 +41,7 @@ struct ProgressiveInner {
     bytes: Vec<u8>,
     done: bool,
     error: Option<String>,
+    error_restartable: bool,
     generation: u64,
 }
 
@@ -75,12 +82,26 @@ impl ProgressiveReader {
     where
         R: Read + Send + 'static,
     {
+        Self::with_restart_memory_limit(source, byte_len, restart, MAX_PROGRESSIVE_BUFFER_BYTES)
+    }
+
+    fn with_restart_memory_limit<R>(
+        source: R,
+        byte_len: Option<u64>,
+        restart: Option<Arc<RestartFactory>>,
+        memory_limit: usize,
+    ) -> Self
+    where
+        R: Read + Send + 'static,
+    {
         let state = Arc::new(ProgressiveState {
+            memory_limit,
             inner: Mutex::new(ProgressiveInner {
                 base: 0,
                 bytes: Vec::with_capacity(byte_len.unwrap_or(0).min(1024 * 1024) as usize),
                 done: false,
                 error: None,
+                error_restartable: false,
                 generation: 0,
             }),
             available: Condvar::new(),
@@ -123,6 +144,7 @@ impl ProgressiveReader {
                                         inner.bytes = Vec::new();
                                         inner.done = false;
                                         inner.error = None;
+                                        inner.error_restartable = false;
                                         inner.generation = generation;
                                     }
                                     worker_state.available.notify_all();
@@ -138,6 +160,7 @@ impl ProgressiveReader {
                                         inner.bytes.clear();
                                         inner.done = true;
                                         inner.error = Some(format!("Range seek failed: {err}"));
+                                        inner.error_restartable = true;
                                         inner.generation = requested_generation;
                                     }
                                     worker_state.available.notify_all();
@@ -165,7 +188,7 @@ impl ProgressiveReader {
                                     let buffered_end =
                                         inner.base.saturating_add(inner.bytes.len() as u64);
                                     if let Some(len) = byte_len {
-                                        if buffered_end < len {
+                                        if buffered_end < len && inner.error.is_none() {
                                             inner.error = Some(format!(
                                                 "progressive stream truncated at {buffered_end} of {len} bytes"
                                             ));
@@ -196,7 +219,17 @@ impl ProgressiveReader {
                                 let mut inner =
                                     worker_state.inner.lock().unwrap_or_else(|e| e.into_inner());
                                 if inner.generation == generation {
-                                    inner.bytes.extend_from_slice(&chunk[..read]);
+                                    let len = inner.bytes.len();
+                                    let allowed = read.min(worker_state.memory_limit.saturating_sub(len));
+                                    inner.bytes.extend_from_slice(&chunk[..allowed]);
+                                    if allowed < read {
+                                        inner.done = true;
+                                        inner.error = Some(format!(
+                                            "progressive memory limit {} bytes exceeded",
+                                            worker_state.memory_limit
+                                        ));
+                                        inner.error_restartable = false;
+                                    }
                                 }
                                 worker_state.available.notify_all();
                             }
@@ -209,6 +242,7 @@ impl ProgressiveReader {
                                 if inner.generation == generation {
                                     inner.done = true;
                                     inner.error = Some(err.to_string());
+                                    inner.error_restartable = true;
                                 }
                                 worker_state.available.notify_all();
                                 drop(inner);
@@ -320,6 +354,7 @@ impl Read for ProgressiveReader {
             let mut current_restart_generation =
                 self.state.restart_generation.load(Ordering::Relaxed);
             if inner.error.is_some()
+                && inner.error_restartable
                 && inner.generation == current_restart_generation
                 && self.can_restart
                 && self.position != self.state.restart_at.load(Ordering::Relaxed)
@@ -2050,5 +2085,26 @@ mod tests {
             .read_exact(&mut out)
             .expect_err("empty truncated range must fail explicitly instead of waiting forever");
         assert!(err.to_string().contains("progressive stream truncated"));
+    }
+
+    #[test]
+    fn progressive_memory_limit_is_bounded_and_explicit() {
+        let restart: Arc<RestartFactory> = Arc::new(|offset| {
+            let mut data = vec![7_u8; 64];
+            data[0] = offset as u8;
+            Ok(Box::new(Cursor::new(data)) as Box<dyn Read + Send>)
+        });
+        let mut reader = ProgressiveReader::with_restart_memory_limit(
+            Cursor::new(vec![7_u8; 64]),
+            Some(64),
+            Some(restart),
+            16,
+        );
+        let mut out = Vec::new();
+        let err = reader
+            .read_to_end(&mut out)
+            .expect_err("crossing the synthetic memory cap must be explicit");
+        assert!(err.to_string().contains("progressive memory limit"));
+        assert_eq!(out, vec![7_u8; 16]);
     }
 }

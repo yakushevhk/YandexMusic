@@ -29,6 +29,10 @@ pub enum UpdateEvent {
     UpToDate {
         version: String,
     },
+    Available {
+        version: String,
+        notes: Option<String>,
+    },
     Installed {
         version: String,
         notes: Option<String>,
@@ -41,13 +45,17 @@ enum UpdateOutcome {
     UpToDate {
         version: String,
     },
+    Available {
+        version: String,
+        notes: Option<String>,
+    },
     Installed {
         version: String,
         notes: Option<String>,
     },
 }
 
-pub fn spawn_update_check() -> mpsc::Receiver<UpdateEvent> {
+pub fn spawn_update_check(install: bool) -> mpsc::Receiver<UpdateEvent> {
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         if !updates_enabled() {
@@ -55,12 +63,15 @@ pub fn spawn_update_check() -> mpsc::Receiver<UpdateEvent> {
             return;
         }
         let _ = tx.send(UpdateEvent::Checking);
-        match perform_update(tx.clone()) {
+        match perform_update(tx.clone(), install) {
             Ok(UpdateOutcome::UnsupportedPlatform) => {
                 let _ = tx.send(UpdateEvent::UnsupportedPlatform);
             }
             Ok(UpdateOutcome::UpToDate { version }) => {
                 let _ = tx.send(UpdateEvent::UpToDate { version });
+            }
+            Ok(UpdateOutcome::Available { version, notes }) => {
+                let _ = tx.send(UpdateEvent::Available { version, notes });
             }
             Ok(UpdateOutcome::Installed { version, notes }) => {
                 let _ = tx.send(UpdateEvent::Installed { version, notes });
@@ -126,10 +137,26 @@ fn update_error_message(error: &anyhow::Error) -> String {
     if lower.contains("dns") || lower.contains("connect") || lower.contains("network") {
         return "Не удалось подключиться к GitHub Releases. Проверьте сеть, прокси или VPN.".into();
     }
+    if lower.contains("checksum") || lower.contains("sha256") {
+        return "Контрольная сумма обновления не совпала. Установка отменена, файл не применён."
+            .into();
+    }
+    if lower.contains("missing asset")
+        || lower.contains("no asset")
+        || lower.contains("asset not found")
+    {
+        return "В релизе нет сборки для этой платформы. Установка не начиналась.".into();
+    }
+    if lower.contains("permission denied")
+        || lower.contains("read-only")
+        || lower.contains("unwritable")
+    {
+        return "Нет прав на запись в путь установки. Обновление не установлено.".into();
+    }
     format!("Не удалось установить обновление: {raw}")
 }
 
-fn perform_update(tx: mpsc::Sender<UpdateEvent>) -> Result<UpdateOutcome> {
+fn perform_update(tx: mpsc::Sender<UpdateEvent>, install: bool) -> Result<UpdateOutcome> {
     let Some(target) = release_target() else {
         return Ok(UpdateOutcome::UnsupportedPlatform);
     };
@@ -147,6 +174,7 @@ fn perform_update(tx: mpsc::Sender<UpdateEvent>) -> Result<UpdateOutcome> {
         .timeout(Duration::from_secs(300))
         .max_download_size(MAX_DOWNLOAD_SIZE)
         .checksum_from_asset(CHECKSUM_ASSET)
+        .check_install_path_writable(true)
         .asset_matcher(move |assets| {
             // DMG предназначен только для ручной установки macOS. Автообновлению нужен
             // zip/tar-архив с предсказуемым путём к исполняемому файлу внутри.
@@ -188,6 +216,16 @@ fn perform_update(tx: mpsc::Sender<UpdateEvent>) -> Result<UpdateOutcome> {
     }
 
     let updater = builder.build()?;
+    if !install {
+        let releases = updater.get_newer_releases()?;
+        return Ok(match releases.latest() {
+            Some(release) => UpdateOutcome::Available {
+                version: release.version().to_string(),
+                notes: release.body().map(|body| body.chars().take(1600).collect()),
+            },
+            None => UpdateOutcome::UpToDate { version },
+        });
+    }
     match updater.update_extended()? {
         ReleaseStatus::UpToDate => Ok(UpdateOutcome::UpToDate { version }),
         ReleaseStatus::Updated(release) => Ok(UpdateOutcome::Installed {
@@ -259,6 +297,19 @@ mod tests {
                 target,
                 "linux-x86_64" | "macos-universal" | "windows-x86_64"
             ));
+        }
+    }
+
+    #[test]
+    fn synthetic_update_failures_are_explicit_and_not_successes() {
+        for (raw, expected) in [
+            ("sha256 checksum mismatch", "Контрольная сумма"),
+            ("missing asset for target", "нет сборки"),
+            ("install path is unwritable", "Нет прав на запись"),
+            ("operation timed out", "не ответил вовремя"),
+        ] {
+            let message = update_error_message(&anyhow::anyhow!(raw));
+            assert!(message.contains(expected), "{raw}: {message}");
         }
     }
 }

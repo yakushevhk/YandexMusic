@@ -37,6 +37,12 @@ lipo -create \
     dist/yandexfast-x86_64 \
     -output "$APP_DIR/Contents/MacOS/yandexfast"
 chmod 755 "$APP_DIR/Contents/MacOS/yandexfast"
+ARCH_INFO="$(lipo -info "$APP_DIR/Contents/MacOS/yandexfast")"
+echo "$ARCH_INFO"
+if [[ "$ARCH_INFO" != *arm64* || "$ARCH_INFO" != *x86_64* ]]; then
+    echo "Universal binary must contain both arm64 and x86_64" >&2
+    exit 1
+fi
 
 # После локальной universal-сборки target/ больше не нужен. В CI финальный
 # package-job получает готовые per-arch binaries и поэтому не компилирует
@@ -89,6 +95,7 @@ PLIST
 
 cp README.md LICENSE "$APP_DIR/Contents/Resources/"
 cp assets/fonts/Inter-LICENSE.txt "$APP_DIR/Contents/Resources/Inter-LICENSE.txt"
+plutil -lint "$APP_DIR/Contents/Info.plist"
 
 if command -v qlmanage >/dev/null 2>&1 && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
     ICON_BUILD="dist/iconbuild"
@@ -117,7 +124,17 @@ if command -v qlmanage >/dev/null 2>&1 && command -v sips >/dev/null 2>&1 && com
     fi
 fi
 
-codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
+# Ad-hoc signing is intentionally unsigned by an Apple Developer identity, but a
+# signing failure is still a packaging failure: never silently publish an
+# unsigned or malformed bundle.
+codesign --force --deep --sign - "$APP_DIR"
+codesign --verify --deep --strict --verbose=2 "$APP_DIR"
+SIGNING_INFO="$(codesign -dv --verbose=2 "$APP_DIR" 2>&1)"
+echo "$SIGNING_INFO"
+if ! grep -q 'Signature=adhoc' <<<"$SIGNING_INFO"; then
+    echo "Expected an ad-hoc signed bundle; notarization is intentionally not claimed" >&2
+    exit 1
+fi
 
 cat > "$ZIP_ROOT/INSTALL.txt" <<'INSTALL'
 YandexFast для macOS (неофициальный клиент на Rust + GPUI)
@@ -142,6 +159,7 @@ rm -f "$OUTPUT_PATH"
     cd "$ZIP_ROOT"
     zip -q -r -y "$OUTPUT_PATH" YandexFast.app INSTALL.txt
 )
+unzip -t "$OUTPUT_PATH" >/dev/null
 
 cp -R "$APP_DIR" "$DMG_ROOT/"
 ln -s /Applications "$DMG_ROOT/Applications"
@@ -168,7 +186,13 @@ hdiutil create \
     -imagekey zlib-level=9 \
     -size "${DMG_SIZE_MB}m" \
     "$DMG_OUTPUT_PATH" >/dev/null
+hdiutil verify "$DMG_OUTPUT_PATH" >/dev/null
 
+if [[ ! -s "$OUTPUT_PATH" || ! -s "$DMG_OUTPUT_PATH" ]]; then
+    echo "ZIP/DMG output missing or empty" >&2
+    exit 1
+fi
+echo "Note: package is ad-hoc signed and not notarized; INSTALL.txt discloses the manual first-open step."
 echo "Packaged $OUTPUT_PATH"
 echo "Packaged $DMG_OUTPUT_PATH"
 shasum -a 256 "$OUTPUT_PATH" "$DMG_OUTPUT_PATH"

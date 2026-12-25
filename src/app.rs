@@ -174,7 +174,12 @@ fn color_link_hover() -> gpui_kit::Hsla {
     hex_to_hsla(if light_theme() { "0449c8" } else { "dada0b" }).unwrap_or_else(color_yellow)
 }
 
-fn stream_quality_key(track_id: &str, lossless: bool, efficient: bool) -> String {
+fn stream_quality_key(
+    track_id: &str,
+    account_epoch: u64,
+    lossless: bool,
+    efficient: bool,
+) -> String {
     let quality = if lossless {
         "lossless"
     } else if efficient {
@@ -182,7 +187,7 @@ fn stream_quality_key(track_id: &str, lossless: bool, efficient: bool) -> String
     } else {
         "nq"
     };
-    format!("{}:{}", track_id, quality)
+    format!("account:{account_epoch}:{}:{}", track_id, quality)
 }
 
 fn playback_quality_badge(stream_quality_label: &str) -> Option<(&'static str, bool)> {
@@ -1453,6 +1458,9 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Возможности аккаунта" => "Аккаунт мүмкіндіктері",
         "пользовательское (скрыто)" => "пайдаланушыныңқы (жасырылған)",
         "системное" => "жүйелік",
+        "Установить" => "Орнату",
+        "выключение останавливает будущие проверки, но не отменяет уже начатую загрузку или установку" => "өшіру болашақ тексерулерді тоқтатады, бірақ уже басталған жүктеуді немесе орнатуды тоқтатпайды",
+        "Ручная кнопка «Проверить» только показывает доступную версию; скачивание и установка начинаются после отдельной кнопки «Установить». Автообновление выполняет эти шаги само и проверяет SHA-256." => "«Тексеру» түймесі тек қолжетімді нұсқаны көрсетеді; жүктеу мен орнату жеке «Орнату» түймесінен кейін басталады. Автоөңдеу бұл қадамдарды өзі орындап, SHA-256 тексереді.",
         _ => return None,
     })
 }
@@ -1932,6 +1940,9 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Возможности аккаунта" => "Akkaunt imkoniyatlari",
         "пользовательское (скрыто)" => "foydalanuvchiniki (yashirilgan)",
         "системное" => "tizimli",
+        "Установить" => "O‘rnatish",
+        "выключение останавливает будущие проверки, но не отменяет уже начатую загрузку или установку" => "o‘chirish kelajakdagi tekshiruvlarni to‘xtatadi, lekin allaqachon boshlangan yuklash yoki o‘rnatishni bekor qilmaydi",
+        "Ручная кнопка «Проверить» только показывает доступную версию; скачивание и установка начинаются после отдельной кнопки «Установить». Автообновление выполняет эти шаги само и проверяет SHA-256." => "«Tekshirish» tugmasi faqat mavjud versiyani ko‘rsatadi; yuklash va o‘rnatish alohida «O‘rnatish» tugmasidan keyin boshlanadi. Avtoyangilash bu qadamlarni o‘zi bajarib, SHA-256 ni tekshiradi.",
         _ => return None,
     })
 }
@@ -2450,6 +2461,7 @@ pub struct YandexFast {
     status: String,
     error: Option<String>,
     error_at: Option<Instant>,
+    token_removal_failure: Option<String>,
     notice: Option<String>,
     notice_at: Option<Instant>,
     seek_dragging: bool,
@@ -7220,6 +7232,7 @@ fn home_sticky_tabs_visible(scrolled_distance: f32, viewport_height: f32) -> boo
 struct PrefetchFence {
     playback_generation: u64,
     prefetch_generation: u64,
+    account_epoch: u64,
     track_id: String,
     lossless: bool,
     efficient: bool,
@@ -7230,16 +7243,25 @@ fn prefetch_fence_state_matches(
     fence: &PrefetchFence,
     playback_generation: u64,
     prefetch_generation: u64,
+    account_epoch: u64,
     lossless: bool,
     efficient: bool,
     mode: PrefetchMode,
 ) -> bool {
     fence.playback_generation == playback_generation
         && fence.prefetch_generation == prefetch_generation
+        && fence.account_epoch == account_epoch
         && fence.lossless == lossless
         && fence.efficient == efficient
         && fence.mode == mode
         && mode != PrefetchMode::Off
+}
+
+fn prefetch_key_completion_owns_generation(
+    current_prefetch_generation: u64,
+    fence: &PrefetchFence,
+) -> bool {
+    current_prefetch_generation == fence.prefetch_generation
 }
 
 fn global_plain_shortcut_allowed(
@@ -7783,7 +7805,7 @@ impl YandexFast {
 
         spawn_cache_maintenance();
         let update_rx = if settings.auto_update {
-            spawn_update_check()
+            spawn_update_check(true)
         } else {
             mpsc::channel().1
         };
@@ -8029,6 +8051,7 @@ impl YandexFast {
             status: localized_interface_text(interface_language, "Готов", "Ready").into(),
             error: None,
             error_at: None,
+            token_removal_failure: None,
             notice: None,
             notice_at: None,
             seek_dragging: false,
@@ -8249,14 +8272,14 @@ impl YandexFast {
         cx.notify();
     }
 
-    fn start_update_check(&mut self, cx: &mut Context<Self>) {
+    fn start_update_check(&mut self, install: bool, cx: &mut Context<Self>) {
         if matches!(
             self.update_status,
             UpdateEvent::Checking | UpdateEvent::Downloading { .. }
         ) {
             return;
         }
-        self.update_rx = spawn_update_check();
+        self.update_rx = spawn_update_check(install);
         self.update_status = UpdateEvent::Checking;
         cx.notify();
     }
@@ -8289,6 +8312,20 @@ impl YandexFast {
                 None => "Скачивание и установка обновления…".into(),
             },
             UpdateEvent::UpToDate { version } => format!("Установлена актуальная версия {version}"),
+            UpdateEvent::Available { version, notes } => {
+                let notes = notes
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|notes| !notes.is_empty())
+                    .map(|notes| {
+                        format!(
+                            "\n\nЧто нового:\n{}",
+                            notes.lines().take(8).collect::<Vec<_>>().join("\n")
+                        )
+                    })
+                    .unwrap_or_default();
+                format!("Доступна версия {version}. Нажмите «Установить» — скачивание начнётся только после этого.{notes}")
+            }
             UpdateEvent::Installed { version, notes } => {
                 let notes = notes
                     .as_deref()
@@ -12821,7 +12858,8 @@ impl YandexFast {
             track.artist_line(),
             track.title
         );
-        let audio_key = stream_quality_key(&track.id, self.lossless, self.efficient);
+        let audio_key =
+            stream_quality_key(&track.id, self.account_epoch, self.lossless, self.efficient);
         let cached_audio = self.audio_prefetch_cache.remove(&audio_key);
         // Держим только ближайшие один-два потока и только в памяти. При переходе
         // второй prefetch остаётся полезным, а устаревшие ветки очереди сразу evict-ятся.
@@ -12980,6 +13018,7 @@ impl YandexFast {
             fence,
             self.generation,
             self.audio_prefetch_generation,
+            self.account_epoch,
             self.lossless,
             self.efficient,
             self.prefetch_mode,
@@ -13014,7 +13053,7 @@ impl YandexFast {
         if track.duration_ms > 6 * 60 * 1000 {
             return;
         }
-        let key = stream_quality_key(&track.id, self.lossless, self.efficient);
+        let key = stream_quality_key(&track.id, self.account_epoch, self.lossless, self.efficient);
         if self.audio_prefetch_cache.contains_key(&key)
             || !self.audio_prefetch_keys.insert(key.clone())
         {
@@ -13027,6 +13066,7 @@ impl YandexFast {
         let fence = PrefetchFence {
             playback_generation: self.generation,
             prefetch_generation: self.audio_prefetch_generation,
+            account_epoch: self.account_epoch,
             track_id: track.id.clone(),
             lossless,
             efficient,
@@ -13044,7 +13084,12 @@ impl YandexFast {
             let still_needed = this
                 .update(cx, |this, _| {
                     let valid = this.prefetch_fence_valid(&fence, true);
-                    if !valid {
+                    if !valid
+                        && prefetch_key_completion_owns_generation(
+                            this.audio_prefetch_generation,
+                            &fence,
+                        )
+                    {
                         this.audio_prefetch_keys.remove(&key);
                     }
                     valid
@@ -13059,7 +13104,9 @@ impl YandexFast {
                 )
                 .await;
             this.update(cx, |this, _| {
-                this.audio_prefetch_keys.remove(&key);
+                if prefetch_key_completion_owns_generation(this.audio_prefetch_generation, &fence) {
+                    this.audio_prefetch_keys.remove(&key);
+                }
                 let still_valid = this.prefetch_fence_valid(&fence, true);
                 if !still_valid {
                     return;
@@ -13141,7 +13188,9 @@ impl YandexFast {
             .into_iter()
             .filter_map(|index| self.queue.get(index))
             .filter(|track| track.duration_ms <= 6 * 60 * 1000)
-            .map(|track| stream_quality_key(&track.id, self.lossless, self.efficient))
+            .map(|track| {
+                stream_quality_key(&track.id, self.account_epoch, self.lossless, self.efficient)
+            })
             .collect()
     }
 
@@ -13162,7 +13211,8 @@ impl YandexFast {
             if track.duration_ms > 6 * 60 * 1000 {
                 continue;
             }
-            let key = stream_quality_key(&track.id, self.lossless, self.efficient);
+            let key =
+                stream_quality_key(&track.id, self.account_epoch, self.lossless, self.efficient);
             if self.audio_prefetch_cache.contains_key(&key)
                 || !self.audio_prefetch_keys.insert(key.clone())
             {
@@ -13175,6 +13225,7 @@ impl YandexFast {
             let fence = PrefetchFence {
                 playback_generation: self.generation,
                 prefetch_generation: self.audio_prefetch_generation,
+                account_epoch: self.account_epoch,
                 track_id: track.id.clone(),
                 lossless,
                 efficient,
@@ -13195,7 +13246,12 @@ impl YandexFast {
                 let still_needed = this
                     .update(cx, |this, _| {
                         let valid = this.prefetch_fence_valid(&fence, false);
-                        if !valid {
+                        if !valid
+                            && prefetch_key_completion_owns_generation(
+                                this.audio_prefetch_generation,
+                                &fence,
+                            )
+                        {
                             this.audio_prefetch_keys.remove(&key);
                         }
                         valid
@@ -13210,7 +13266,12 @@ impl YandexFast {
                     })
                     .await;
                 this.update(cx, |this, _| {
-                    this.audio_prefetch_keys.remove(&key);
+                    if prefetch_key_completion_owns_generation(
+                        this.audio_prefetch_generation,
+                        &fence,
+                    ) {
+                        this.audio_prefetch_keys.remove(&key);
+                    }
                     let wanted = this.upcoming_audio_keys();
                     this.audio_prefetch_cache
                         .retain(|cached_key, _| wanted.contains(cached_key));
@@ -14255,9 +14316,51 @@ impl YandexFast {
         self.queue_index = None;
         self.queue_is_wave = false;
         self.current_track = None;
+        self.lyrics = None;
+        self.lyrics_track_id = None;
+        self.lyrics_loading = false;
+        self.now_playing_sync_lyrics = false;
+        self.now_playing_play_queue = false;
+        self.queue_selected.clear();
+        self.queue_selection_anchor = None;
+        self.queue_dragging = None;
+        self.generation = self.generation.wrapping_add(1);
         self.position = 0.0;
+        self.position_save_last = 0.0;
+        self.position_sync_last = 0.0;
+        self.pending_resume_position = None;
         self.duration = 0.0;
+        self.paused = false;
+        self.player_empty = true;
+        self.playback_intent_paused = false;
+        self.audio_output_failed = false;
         self.audio_loading = false;
+        self.stream_quality_label.clear();
+        self.audio_envelope = None;
+        self.audio_buffer_probe = None;
+        self.last_buffer_percent = 0;
+        self.media_track_id = None;
+        self.cover_palette = None;
+        self.cover_palette_track_id = None;
+        self.stream_recovery_attempts.clear();
+        self.crossfade_triggered_generation = 0;
+        self.invalidate_audio_prefetch();
+    }
+
+    fn retry_token_removal(&mut self, cx: &mut Context<Self>) {
+        let env_token_active = std::env::var("YANDEX_MUSIC_TOKEN")
+            .ok()
+            .is_some_and(|token| !token.trim().is_empty());
+        let warning = token_removal_warning(
+            remove_token_file_at(&config_dir().join("token")),
+            env_token_active,
+        );
+        self.token_removal_failure = warning;
+        if self.token_removal_failure.is_none() {
+            self.error = None;
+            self.error_at = None;
+        }
+        cx.notify();
     }
 
     fn logout(&mut self, cx: &mut Context<Self>) {
@@ -14265,17 +14368,15 @@ impl YandexFast {
         let env_token_active = std::env::var("YANDEX_MUSIC_TOKEN")
             .ok()
             .is_some_and(|token| !token.trim().is_empty());
-        if let Some(warning) = token_removal_warning(removal, env_token_active) {
-            self.show_error(warning);
-        }
+        let removal_warning = token_removal_warning(removal, env_token_active);
         self.reset_device_login();
-        self.generation = self.generation.wrapping_add(1);
         self.player.stop();
         self.reset_account_scoped_state();
         self.token.clear();
         self.account = None;
         self.error = None;
         self.error_at = None;
+        self.token_removal_failure = removal_warning;
         self.status = self.tr("Готов", "Ready").into();
         if env_token_active {
             self.show_notice(
@@ -28030,13 +28131,16 @@ impl YandexFast {
                             .gap_4()
                             .child(settings_toggle_row(
                                 self.tr("Автообновление", "Auto-update"),
-                                None,
+                                Some(self.tr(
+                                    "выключение останавливает будущие проверки, но не отменяет уже начатую загрузку или установку",
+                                    "turning it off stops future checks but does not cancel a download or installation already in progress",
+                                ).into()),
                                 canonical_switch("auto-update-toggle", self.auto_update).on_click(cx.listener(
                                     |this, _, _, cx| {
                                         this.auto_update = !this.auto_update;
                                         this.persist_settings();
                                         if this.auto_update {
-                                            this.start_update_check(cx);
+                                            this.start_update_check(true, cx);
                                         } else {
                                             cx.notify();
                                         }
@@ -28045,13 +28149,16 @@ impl YandexFast {
                             ))
                             .child(
                                 div().h_flex().gap_2()
-                                    .child(Button::new("check-updates").ghost().label(self.tr("Проверить", "Check")).on_click(cx.listener(|this, _, _, cx| this.start_update_check(cx))))
+                                    .child(Button::new("check-updates").ghost().label(self.tr("Проверить", "Check")).on_click(cx.listener(|this, _, _, cx| this.start_update_check(false, cx))))
+                                    .when(matches!(&self.update_status, UpdateEvent::Available { .. }), |this| {
+                                        this.child(Button::new("install-update").primary().label(self.tr("Установить", "Install")).on_click(cx.listener(|this, _, _, cx| this.start_update_check(true, cx))))
+                                    })
                                     .when(matches!(&self.update_status, UpdateEvent::Installed { .. }), |this| {
                                         this.child(Button::new("restart-after-update").primary().label(self.tr("Перезапустить", "Restart")).on_click(cx.listener(|this, _, _, cx| this.restart_after_update(cx))))
                                     }),
                             )
                     )
-                    .child(settings_item_description(self.tr("При включённом автообновлении приложение само проверяет GitHub Releases, скачивает сборку для текущей платформы, проверяет SHA-256 и устанавливает обновление.", "When auto-update is enabled, the app checks GitHub Releases itself, downloads the build for the current platform, verifies SHA-256, and installs the update.")))
+                    .child(settings_item_description(self.tr("Ручная кнопка «Проверить» только показывает доступную версию; скачивание и установка начинаются после отдельной кнопки «Установить». Автообновление выполняет эти шаги само и проверяет SHA-256.", "The manual “Check” button only shows an available version; download and installation start only after the separate “Install” button. Auto-update performs these steps itself and verifies SHA-256.")))
             )
             .child(
                 div().v_flex().gap_3()
@@ -28611,6 +28718,33 @@ impl YandexFast {
                                                 })),
                                         )
                                     })
+                            })
+                            .when_some(self.token_removal_failure.clone(), |this, warning| {
+                                this.child(
+                                    div()
+                                        .v_flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .max_w(px(420.))
+                                        .mt_3()
+                                        .child(
+                                            div()
+                                                .text_sm()
+                                                .whitespace_normal()
+                                                .text_center()
+                                                .text_color(color_yellow())
+                                                .child(warning),
+                                        )
+                                        .child(
+                                            Button::new("token-delete-retry")
+                                                .ghost()
+                                                .rounded_full()
+                                                .label(self.tr("Повторить", "Retry"))
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.retry_token_removal(cx)
+                                                })),
+                                        ),
+                                )
                             })
                             .when_some(self.device_code.clone(), |this, code| {
                                 this.child(
@@ -30455,14 +30589,15 @@ mod tests {
         analyze_cover_palette, fixture_audio_if_configured, format_continue_remaining,
         format_track_time_left, global_plain_shortcut_allowed, home_sticky_tabs_visible,
         issue_draft_decision, kazakh_text, open_url_with, parse_csv_line, parse_yandex_music_link,
-        playback_quality_badge, playlist_csv, prefetch_fence_state_matches, prepare_audio,
-        publish_transport_truth, rate_limited, redacted_output_device_label,
-        remapped_queue_index_after_move, remove_token_file_at, scoped_plain_shortcut_allowed,
-        seed_hue, stream_quality_key, toggled_mute_volume, token_removal_warning,
-        track_from_csv_cells, uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics,
-        wave_aura_svg, wave_dark_chrome, AnimationQuality, DeviceLoginMachine, DeviceLoginPhase,
-        InterfaceLanguage, IssueDraftDecision, MediaTransportSink, Page, PrefetchFence,
-        PrefetchMode, RepeatMode, ShufflePlayPlan, WaveAuraLayer, YandexLink,
+        playback_quality_badge, playlist_csv, prefetch_fence_state_matches,
+        prefetch_key_completion_owns_generation, prepare_audio, publish_transport_truth,
+        rate_limited, redacted_output_device_label, remapped_queue_index_after_move,
+        remove_token_file_at, scoped_plain_shortcut_allowed, seed_hue, stream_quality_key,
+        toggled_mute_volume, token_removal_warning, track_from_csv_cells, uzbek_text,
+        wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg, wave_dark_chrome,
+        AnimationQuality, DeviceLoginMachine, DeviceLoginPhase, InterfaceLanguage,
+        IssueDraftDecision, MediaTransportSink, Page, PrefetchFence, PrefetchMode, RepeatMode,
+        ShufflePlayPlan, WaveAuraLayer, YandexLink,
     };
 
     #[test]
@@ -30645,9 +30780,17 @@ mod tests {
 
     #[test]
     fn stream_quality_key_distinguishes_all_three_modes() {
-        assert_eq!(stream_quality_key("42", true, false), "42:lossless");
-        assert_eq!(stream_quality_key("42", false, false), "42:nq");
-        assert_eq!(stream_quality_key("42", false, true), "42:lq");
+        assert_eq!(
+            stream_quality_key("42", 7, true, false),
+            "account:7:42:lossless"
+        );
+        assert_eq!(stream_quality_key("42", 7, false, false), "account:7:42:nq");
+        assert_eq!(stream_quality_key("42", 7, false, true), "account:7:42:lq");
+        assert_ne!(
+            stream_quality_key("42", 1, false, false),
+            stream_quality_key("42", 2, false, false),
+            "same track id in accounts A/B must not share prepared audio"
+        );
     }
 
     #[test]
@@ -30933,6 +31076,55 @@ mod tests {
     }
 
     #[test]
+    fn prefetch_completion_from_invalidated_generation_cannot_remove_new_inflight_key() {
+        let fence = PrefetchFence {
+            playback_generation: 8,
+            prefetch_generation: 3,
+            account_epoch: 4,
+            track_id: "same-track".into(),
+            lossless: false,
+            efficient: false,
+            mode: PrefetchMode::Balanced,
+        };
+        assert!(prefetch_key_completion_owns_generation(3, &fence));
+        assert!(
+            !prefetch_key_completion_owns_generation(4, &fence),
+            "completion after account/logout invalidation must not remove B's reinserted key"
+        );
+    }
+
+    #[test]
+    fn prefetch_fence_rejects_account_epoch_mismatch_for_same_track_id() {
+        let fence = PrefetchFence {
+            playback_generation: 8,
+            prefetch_generation: 3,
+            account_epoch: 4,
+            track_id: "same-track".into(),
+            lossless: true,
+            efficient: false,
+            mode: PrefetchMode::Balanced,
+        };
+        assert!(prefetch_fence_state_matches(
+            &fence,
+            8,
+            3,
+            4,
+            true,
+            false,
+            PrefetchMode::Balanced
+        ));
+        assert!(!prefetch_fence_state_matches(
+            &fence,
+            8,
+            3,
+            5,
+            true,
+            false,
+            PrefetchMode::Balanced
+        ));
+    }
+
+    #[test]
     fn audio_envelope_analysis_produces_bars_for_nonmusical_wav() {
         let sample_rate = 22_050_u32;
         let samples = sample_rate as usize * 3;
@@ -31032,6 +31224,7 @@ mod tests {
         let fence = PrefetchFence {
             playback_generation: 8,
             prefetch_generation: 3,
+            account_epoch: 4,
             track_id: "track".into(),
             lossless: true,
             efficient: false,
@@ -31041,6 +31234,7 @@ mod tests {
             &fence,
             8,
             3,
+            4,
             true,
             false,
             PrefetchMode::Balanced
@@ -31049,6 +31243,7 @@ mod tests {
             &fence,
             9,
             3,
+            4,
             true,
             false,
             PrefetchMode::Balanced
@@ -31056,6 +31251,7 @@ mod tests {
         assert!(!prefetch_fence_state_matches(
             &fence,
             8,
+            4,
             4,
             true,
             false,
@@ -31065,6 +31261,7 @@ mod tests {
             &fence,
             8,
             3,
+            4,
             false,
             false,
             PrefetchMode::Balanced
@@ -31073,6 +31270,7 @@ mod tests {
             &fence,
             8,
             3,
+            4,
             true,
             true,
             PrefetchMode::Balanced
@@ -31081,6 +31279,7 @@ mod tests {
             &fence,
             8,
             3,
+            4,
             true,
             false,
             PrefetchMode::Eager
@@ -31089,6 +31288,7 @@ mod tests {
             &fence,
             8,
             3,
+            4,
             true,
             false,
             PrefetchMode::Off
@@ -31316,6 +31516,16 @@ cache: path redacted";
         assert!(warning.contains("YANDEX_MUSIC_TOKEN"));
         assert!(
             token_removal_warning(remove_token_file_at(&root.join("missing")), false).is_none()
+        );
+        let retry_warning =
+            token_removal_warning(remove_token_file_at(&directory_instead_of_file), true).expect(
+                "safe retry must report the same filesystem failure instead of disappearing",
+            );
+        assert!(retry_warning.contains("Не удалось удалить сохранённый токен"));
+        fs::remove_dir(&directory_instead_of_file).unwrap();
+        assert!(
+            token_removal_warning(remove_token_file_at(&directory_instead_of_file), true).is_none(),
+            "successful retry clears the persistent warning state"
         );
         let _ = fs::remove_dir_all(root);
     }

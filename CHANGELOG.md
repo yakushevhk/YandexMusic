@@ -4,6 +4,22 @@
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-25
+
+### Исправлено
+- Account reset при logout/смене аккаунта теперь инвалидирует playback generation и очищает account-scoped prefetch cache/keys, envelope, buffer probe, pending resume, lyrics/queue selection, media/cover-track state и stream recovery markers. Prepared-audio cache keys и prefetch fences включают `account_epoch`, а completion из старой prefetch generation больше не может удалить новую in-flight запись после logout/login B даже при одинаковом track ID.
+- Ошибка удаления локального token file больше не исчезает после logout reset: login screen показывает persistent warning и safe local Retry. Retry повторяет только удаление локального файла, не делает сетевых/account mutations и исчезает после успеха; поведение `YANDEX_MUSIC_TOKEN` остаётся явно описанным.
+- HTTP Content-Range length теперь вычисляется checked arithmetic с отказом от malformed/overflow значений. Progressive memory-only buffering получил explicit cap 256 MiB: превышение завершает поток понятной terminal error вместо бесконтрольного роста или restart-loop, а scoped synthetic regression доказывает bounded prefix + explicit failure.
+- Updater разделён семантически: ручной «Проверить» только запрашивает metadata и показывает доступную версию, а download/install начинается только после отдельной кнопки «Установить»; auto-update по-прежнему выполняет установку сам. Переключатель честно сообщает, что выключение не отменяет уже начатую загрузку/установку. Install path preflight включён, а checksum/missing asset/timeout/unwritable-path failures переведены в explicit Russian errors без ложного успеха.
+- Release workflow теперь fail-closed проверяет exact `vX.Y.Z` tag ↔ commit SHA ↔ Cargo version, отсутствие уже опубликованного release для этого tag, зелёный exact-SHA CI на Ubuntu/macOS/Windows, ожидаемый набор из четырёх архивов, структуру Linux/Windows/macOS archives и SHA256 перед публикацией. Это не меняет опубликованные tags и не разрешает retag existing release.
+- macOS packaging стал fail-closed: universal binary обязан содержать `arm64` и `x86_64`, `Info.plist` lint-ится, ad-hoc `codesign` и `codesign --verify --deep --strict` обязаны завершиться успешно, ZIP проходит `unzip -t`, DMG — `hdiutil verify`; отсутствие notarization явно остаётся documented limitation.
+- Тёмная procedural Wave flame получила deterministic post-resize soft blur only for dark sprites: upper magenta contour больше не читается как hard polygonal patches на near-black canvas, а measured angular contour, horizontal sparks и warm fallback palette сохранены. Proprietary shader/video/raster assets не копировались.
+
+### Проверка и ограничения
+- Local gates перед публикацией: `cargo fmt --check`, `python3 scripts/check_i18n.py`, `bash -n scripts/package-macos.sh`, YAML parse release workflow, `cargo test --locked` 100/100, `cargo clippy --all-targets --locked -- -D warnings`, `cargo build --release --locked`.
+- Fresh native fixture regression использовал isolated synthetic non-musical WAV queue без protected catalog/audio/lyrics, real auth или account mutations: dark RU flame 1280×800, queue/Now Playing/seek transport, settings updater copy, English light compact 800×600 keyboard focus, synthetic token deletion failure + safe retry.
+- Как и раньше, fixture доказывает только local transport/UI/storage/error handling, не сервисный playback Яндекса. External catalog/search/Rotor/service playback/lyrics blockers (`451`, `403 no-rights`, live original region block) остаются BLOCKED/UNSUPPORTED и не превращаются в PASS. macOS/Windows full runtime не заявляется: они проверяются CI/artifact structure до появления native devices.
+
 ## [0.9.4] - 2026-12-25
 
 ### Исправлено

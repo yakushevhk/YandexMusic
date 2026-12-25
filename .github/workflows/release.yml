@@ -6,9 +6,65 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
+  validate-release:
+    name: Validate tag/version/CI inputs
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Verify exact tag, Cargo version, unpublished release and green CI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release tag must be an exact vX.Y.Z version: $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          TAG_COMMIT="$(git rev-list -n 1 "$GITHUB_REF_NAME")"
+          if [[ "$TAG_COMMIT" != "$GITHUB_SHA" ]]; then
+            echo "Tag $GITHUB_REF_NAME points at $TAG_COMMIT, not workflow SHA $GITHUB_SHA" >&2
+            exit 1
+          fi
+          CARGO_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          if [[ "$CARGO_VERSION" != "$VERSION" ]]; then
+            echo "Tag version $VERSION does not match Cargo.toml version $CARGO_VERSION" >&2
+            exit 1
+          fi
+          RELEASE_STATUS="$(gh api -i "repos/${{ github.repository }}/releases/tags/$GITHUB_REF_NAME" 2>/dev/null | sed -n '1s/^HTTP[^ ]* //p' | awk '{print $1}' || true)"
+          if [[ "$RELEASE_STATUS" == "200" ]]; then
+            echo "A GitHub Release already exists for $GITHUB_REF_NAME; published versions must not be retagged" >&2
+            exit 1
+          elif [[ "$RELEASE_STATUS" != "404" ]]; then
+            echo "Could not verify release uniqueness (HTTP '$RELEASE_STATUS')" >&2
+            exit 1
+          fi
+          RUN_ID="$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0].id // empty')"
+          if [[ -z "$RUN_ID" ]]; then
+            echo "No CI workflow run found for exact SHA $GITHUB_SHA" >&2
+            exit 1
+          fi
+          CONCLUSION="$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID" --jq '.conclusion // empty')"
+          if [[ "$CONCLUSION" != "success" ]]; then
+            echo "CI run $RUN_ID for $GITHUB_SHA is '$CONCLUSION', not success" >&2
+            exit 1
+          fi
+          gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/jobs?per_page=100" --jq -r '.jobs[] | [.name,.conclusion] | @tsv' > ci-jobs.txt
+          cat ci-jobs.txt
+          for job in ubuntu-latest macos-15-intel windows-latest; do
+            if ! awk -F '\t' -v job="$job" '$1 == job && $2 == "success" { found=1 } END { exit !found }' ci-jobs.txt; then
+              echo "Required CI job $job is missing or not green for exact SHA $GITHUB_SHA" >&2
+              exit 1
+            fi
+          done
+          echo "Validated tag $GITHUB_REF_NAME at exact SHA $GITHUB_SHA with green three-platform CI run $RUN_ID"
   build:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -112,7 +168,7 @@ jobs:
 
   publish:
     name: Publish GitHub Release
-    needs: [build, build-macos, package-macos]
+    needs: [validate-release, build, build-macos, package-macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -122,10 +178,52 @@ jobs:
           pattern: yandexfast-*
           path: release-assets
           merge-multiple: true
-      - name: Generate SHA256SUMS
+      - name: Validate expected artifact set and archive structure
         run: |
+          set -euo pipefail
           cd release-assets
-          sha256sum * > SHA256SUMS.txt
+          expected=(
+            yandexfast-linux-x86_64.tar.gz
+            yandexfast-macos-universal.dmg
+            yandexfast-macos-universal.zip
+            yandexfast-windows-x86_64.zip
+          )
+          actual=(*)
+          if (( ${#actual[@]} != ${#expected[@]} )); then
+            echo "Expected exactly ${#expected[@]} release archives before checksums, got ${#actual[@]}: ${actual[*]}" >&2
+            exit 1
+          fi
+          for file in "${expected[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "Missing or empty release asset: $file" >&2
+              exit 1
+            fi
+          done
+          tar -tzf yandexfast-linux-x86_64.tar.gz > linux.list
+          grep -Fx './yandexfast' linux.list >/dev/null
+          grep -Fx './README.md' linux.list >/dev/null
+          grep -Fx './LICENSE' linux.list >/dev/null
+          grep -Fx './Inter-LICENSE.txt' linux.list >/dev/null
+          unzip -Z1 yandexfast-windows-x86_64.zip > windows.list
+          grep -Fx 'yandexfast.exe' windows.list >/dev/null
+          grep -Fx 'README.md' windows.list >/dev/null
+          grep -Fx 'LICENSE' windows.list >/dev/null
+          grep -Fx 'Inter-LICENSE.txt' windows.list >/dev/null
+          unzip -Z1 yandexfast-macos-universal.zip > macos.list
+          grep -Fx 'YandexFast.app/Contents/MacOS/yandexfast' macos.list >/dev/null
+          grep -Fx 'YandexFast.app/Contents/Info.plist' macos.list >/dev/null
+          grep -Fx 'YandexFast.app/Contents/Resources/README.md' macos.list >/dev/null
+          grep -Fx 'YandexFast.app/Contents/Resources/LICENSE' macos.list >/dev/null
+          grep -Fx 'INSTALL.txt' macos.list >/dev/null
+          unzip -t yandexfast-windows-x86_64.zip >/dev/null
+          unzip -t yandexfast-macos-universal.zip >/dev/null
+          echo "Archive structure validation passed"
+      - name: Generate and verify SHA256SUMS
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum yandexfast-* > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Extract release notes
         run: |

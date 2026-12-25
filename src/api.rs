@@ -1117,10 +1117,11 @@ pub fn parse_validated_content_range(
         }
         Some(total)
     };
-    Ok(ValidatedContentRange {
-        length: end - start + 1,
-        total,
-    })
+    let length = end
+        .checked_sub(start)
+        .and_then(|distance| distance.checked_add(1))
+        .ok_or_else(|| anyhow!("переполнение Content-Range length: {value}"))?;
+    Ok(ValidatedContentRange { length, total })
 }
 
 struct ExactLengthRead<R> {
@@ -3834,6 +3835,7 @@ mod tests {
         assert!(parse_validated_content_range(None, 100).is_err());
         assert!(parse_validated_content_range(Some("bytes 100-99/1000"), 100).is_err());
         assert!(parse_validated_content_range(Some("bytes 100-1000/1000"), 100).is_err());
+        assert!(parse_validated_content_range(Some("bytes 0-18446744073709551615/*"), 0).is_err());
     }
 
     fn serve_once_with_length(

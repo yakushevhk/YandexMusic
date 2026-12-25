@@ -585,6 +585,17 @@ def canonical_flame_rgba(light: bool, variant: int = 0) -> np.ndarray:
     image = Image.fromarray(pixels, "RGBA").crop((offset, offset, offset + crop, offset + crop))
     image = image.resize((SIZE, SIZE), Image.Resampling.BILINEAR)
     framed = np.asarray(image).astype(np.float32) / 255.0
+    # On the near-black desktop canvas even a mathematically smooth magenta ramp
+    # reads as polygonal because adjacent saturated steps have high contrast.
+    # Apply a deterministic soft blur only to the dark sprite after resizing:
+    # it preserves the measured angular contour and horizontal sparks while
+    # removing the visible hard upper-magenta patch boundaries. The light sprite
+    # already sits on a high-luminance background and does not need this pass.
+    if not light:
+        for channel in range(4):
+            framed[:, :, channel] = gaussian_filter(
+                framed[:, :, channel], sigma=1.6, mode="nearest"
+            )
     edge_distance = 1 - np.maximum(np.abs(tx * 2 - 1), np.abs(ty * 2 - 1))
     framed[:, :, 3] *= np.clip(edge_distance / 0.055, 0, 1) ** 0.85
     return (framed * 255).astype(np.uint8)
