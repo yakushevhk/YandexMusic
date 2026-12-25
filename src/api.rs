@@ -301,7 +301,9 @@ pub struct NonMusicMix {
     pub title: String,
     pub weblink: String,
     pub cover_uri: String,
+    pub cover_uris: Vec<String>,
     pub color: String,
+    pub images_layout_type: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -746,20 +748,42 @@ fn fill_nonmusic_block(block: &mut NonMusicBlock, payload: &Value) {
             .filter_map(|item| {
                 let data = item.get("data").unwrap_or(item);
                 let covers = data.get("covers").and_then(|covers| covers.as_array())?;
+                let cover_uris: Vec<String> = covers
+                    .iter()
+                    .filter_map(|cover| {
+                        cover.as_str().map(str::to_string).or_else(|| {
+                            let uri = get_string(cover, "uri")
+                                .or_if_empty(|| get_string(cover, "coverUri"))
+                                .or_if_empty(|| get_string(cover, "ogImage"));
+                            (!uri.is_empty()).then_some(uri)
+                        })
+                    })
+                    .collect();
+                let Some(cover_uri) = cover_uris.first().cloned() else {
+                    return None;
+                };
                 let first_cover = covers.first()?;
-                let cover_uri = get_string(first_cover, "uri")
-                    .or_if_empty(|| get_string(first_cover, "coverUri"))
-                    .or_if_empty(|| get_string(first_cover, "ogImage"));
                 let title = get_string(data, "title");
-                if cover_uri.is_empty() || title.is_empty() {
+                if title.is_empty() {
                     return None;
                 }
                 Some(NonMusicMix {
                     id: get_string(data, "id").or_if_empty(|| get_string(item, "id")),
                     title,
-                    weblink: get_string(data, "weblink").or_if_empty(|| get_string(data, "url")),
+                    weblink: get_string(data, "weblink")
+                        .or_if_empty(|| get_string(data, "url"))
+                        .or_if_empty(|| {
+                            data.get("action")
+                                .map(|action| get_string(action, "weblink"))
+                                .unwrap_or_default()
+                        }),
                     cover_uri,
+                    cover_uris,
                     color: get_string(first_cover, "color"),
+                    images_layout_type: data
+                        .get("style")
+                        .map(|style| get_string(style, "imagesLayoutType"))
+                        .unwrap_or_default(),
                 })
             })
             .take(100)
@@ -1483,6 +1507,22 @@ impl YandexClient {
         })();
         block.loaded = true;
         result
+    }
+
+    pub fn mixes_page(&self) -> Result<NonMusicBlock> {
+        let payload = self.get("/landing/block/mixes", &[("fullList", "true".into())])?;
+        let payload = payload.get("result").unwrap_or(&payload);
+        let mut block = NonMusicBlock {
+            id: "mixes".into(),
+            kind: "MIXES_PAGE".into(),
+            loaded: true,
+            ..NonMusicBlock::default()
+        };
+        fill_nonmusic_block(&mut block, payload);
+        if block.mixes.is_empty() {
+            return Err(anyhow!("Яндекс API: empty mixes page"));
+        }
+        Ok(block)
     }
 
     pub fn nonmusic_editorial_playlist_catalogue(
@@ -2819,6 +2859,34 @@ mod tests {
         assert_eq!(block.mixes[0].weblink, "/tag/humor");
         assert_eq!(block.mixes[0].cover_uri, "avatars.yandex.net/mix/%%");
         assert_eq!(block.mixes[0].color, "#123456");
+    }
+
+    #[test]
+    fn mixes_page_parses_string_cover_collage() {
+        let mut block = NonMusicBlock::default();
+        fill_nonmusic_block(
+            &mut block,
+            &serde_json::json!({
+                "items": [{
+                    "type": "mix",
+                    "data": {
+                        "id": "activities",
+                        "title": "Занятия",
+                        "action": { "weblink": "/landing/music_activities" },
+                        "style": { "imagesLayoutType": "STACK" },
+                        "covers": [
+                            "avatars.yandex.net/mix-one/%%",
+                            "avatars.yandex.net/mix-two/%%",
+                            "avatars.yandex.net/mix-three/%%"
+                        ]
+                    }
+                }]
+            }),
+        );
+        assert_eq!(block.mixes.len(), 1);
+        assert_eq!(block.mixes[0].weblink, "/landing/music_activities");
+        assert_eq!(block.mixes[0].cover_uris.len(), 3);
+        assert_eq!(block.mixes[0].images_layout_type, "STACK");
     }
 
     #[test]

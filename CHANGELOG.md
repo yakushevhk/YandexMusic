@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Добавлено
+- Internal `/mixes` теперь canonical server-driven страница подборок: `/landing/block/mixes?fullList=true`, localized title RU/EN/KK/UZ, responsive 2–7 column grid, square secondary cards radius `l=12px`, top header и exact 3-cover STACK collage. Попутно исправлен `/entities` MixCard: он не secondary-card, а transparent square с plate `60%`, subcover `8px`, radius `s=6px`, hover scale `1.05` и title `20/24` (`14/20` mobile).
 - `/non-music/editorial/playlist/<id>` теперь использует canonical resource chain оригинала: сначала `non-music/editorial/playlist/<id>` для title+uid/kind entities, затем batch `/playlists` страницами по `20` с `resumeStream=false`; при региональном `451` batch endpoint автоматически fallback-ится на доступный block-entities payload, поэтому страница остаётся рабочей.
 - `/entities` loading state заменён на extracted EntityCardShimmer grid: default count `10`, responsive same entity grid columns, cover aspect-square radius `l=12px`, root gap `8px`, info reserve `3×20px`, single title shimmer `75%×18px` radius `20px` и pulse sync с canonical non-music shimmer.
 - BlockEntities container дополнен canonical bottom-pinned footer: как в official flex-column `height:100%; justify-content:space-between`, пустые entity pages держат footer внизу, а populated grid при этом сохраняет normal scroll через `min-height` вместо фиксированной высоты.
