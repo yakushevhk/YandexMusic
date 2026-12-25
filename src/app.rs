@@ -18857,7 +18857,7 @@ impl YandexFast {
                         "home-for-you-tab",
                         for_you_active,
                         for_you_covers,
-                        for_you_title,
+                        for_you_title.clone(),
                         for_you_subtitle,
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -18871,7 +18871,7 @@ impl YandexFast {
                         "home-trends-tab",
                         self.home_trends_tab,
                         trend_covers,
-                        trend_title,
+                        trend_title.clone(),
                         trend_subtitle,
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -19086,6 +19086,78 @@ impl YandexFast {
                         content = content.child(element);
                     }
                 }
+            }
+            let home_scroll_y: f32 = self.home_scroll.offset().y.into();
+            let scrolled_distance = -home_scroll_y;
+            if scrolled_distance > hero_height + home_padding {
+                let sticky_tab = |id: &'static str, active: bool, title: String| {
+                    div()
+                        .id(id)
+                        .h_flex()
+                        .h(px(40.))
+                        .flex_shrink_0()
+                        .items_center()
+                        .pl(px(10.))
+                        .pr_6()
+                        .rounded_full()
+                        .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
+                        .cursor_pointer()
+                        .hover(|this| this.bg(color_fg().opacity(0.12)))
+                        .child(
+                            div()
+                                .truncate()
+                                .text_size(px(14.))
+                                .line_height(px(20.))
+                                .font_bold()
+                                .text_color(color_fg())
+                                .child(title),
+                        )
+                };
+                content = content.child(
+                    div()
+                        .absolute()
+                        .top(px(scrolled_distance))
+                        .left_0()
+                        .right_0()
+                        .h(px(56.))
+                        .px(if dense_height { px(16.) } else { px(24.) })
+                        .py_2()
+                        .bg(color_panel2().opacity(0.96))
+                        .child(
+                            div()
+                                .h_flex()
+                                .w_full()
+                                .gap_2()
+                                .child(
+                                    sticky_tab(
+                                        "home-sticky-for-you-tab",
+                                        !self.home_trends_tab,
+                                        for_you_title.clone(),
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.home_trends_tab = false;
+                                            this.home_scroll.set_offset(point(px(0.), px(0.)));
+                                            cx.notify();
+                                        },
+                                    )),
+                                )
+                                .child(
+                                    sticky_tab(
+                                        "home-sticky-trends-tab",
+                                        self.home_trends_tab,
+                                        trend_title.clone(),
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.home_trends_tab = true;
+                                            this.home_scroll.set_offset(point(px(0.), px(0.)));
+                                            cx.notify();
+                                        },
+                                    )),
+                                ),
+                        ),
+                );
             }
             self.maybe_load_next_home_block(cx);
             return content.child(div().pt_8().pb_8().child(self.render_footer(cx)));
@@ -27267,6 +27339,7 @@ impl Render for YandexFast {
                 }
                 if this.page == Page::Home {
                     this.maybe_load_next_home_block(cx);
+                    cx.notify();
                 }
             }))
             .bg(app_background())
