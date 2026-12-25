@@ -759,9 +759,7 @@ fn fill_nonmusic_block(block: &mut NonMusicBlock, payload: &Value) {
                         })
                     })
                     .collect();
-                let Some(cover_uri) = cover_uris.first().cloned() else {
-                    return None;
-                };
+                let cover_uri = cover_uris.first().cloned()?;
                 let first_cover = covers.first()?;
                 let title = get_string(data, "title");
                 if title.is_empty() {
