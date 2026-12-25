@@ -5972,15 +5972,16 @@ fn canonical_mixes_page_card(
             (0.0, 16.0),
         ]
     };
-    let cover_urls: Vec<String> = (0..3)
+    // Official MixCard passes `covers[2]`, `covers[1]`, `covers[0]` in DOM
+    // order. Missing entries are not backfilled: each one becomes the ordinary
+    // image fallback with a note glyph.
+    let cover_urls: Vec<Option<String>> = [2, 1, 0]
+        .into_iter()
         .map(|index| {
-            let uri = mix
-                .cover_uris
+            mix.cover_uris
                 .get(index)
-                .or_else(|| mix.cover_uris.last())
-                .map(String::as_str)
-                .unwrap_or(&mix.cover_uri);
-            crate::api::cover_url(uri, "100x100")
+                .filter(|uri| !uri.is_empty())
+                .map(|uri| crate::api::cover_url(uri, "100x100"))
         })
         .collect();
     div()
@@ -6025,7 +6026,22 @@ fn canonical_mixes_page_card(
                         .absolute()
                         .left(px(x))
                         .top(px(y))
-                        .child(mix_cover_image(&cover_urls[index], cover_size))
+                        .child(match &cover_urls[index] {
+                            Some(url) => mix_cover_image(url, cover_size),
+                            None => div()
+                                .w(px(cover_size))
+                                .h(px(cover_size))
+                                .rounded(px(6.))
+                                .bg(color_fg().opacity(if light_theme() { 0.04 } else { 0.05 }))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(
+                                    Icon::new(IconName::Music)
+                                        .with_size(px(cover_size * 0.75))
+                                        .text_color(color_muted()),
+                                ),
+                        })
                 })),
         )
         .on_click(move |_, _, _| {
