@@ -5252,7 +5252,7 @@ fn player_bar_background(cover_palette: Option<gpui_kit::Hsla>) -> gpui_kit::Hsl
         gpui_kit::Hsla {
             h: 0.0,
             s: 0.0,
-            l: if light_theme() { 0.6 } else { 0.0784 },
+            l: if light_theme() { 0.961 } else { 0.0784 },
             a: 1.0,
         }
     }
@@ -11580,7 +11580,6 @@ impl YandexFast {
                         let message = format!("{err:#}");
                         this.search_results = None;
                         this.search_error = Some(message.clone());
-                        this.show_error(format!("{}: {message}", this.tr("Поиск", "Search")));
                     }
                 }
                 cx.notify();
@@ -17640,6 +17639,7 @@ impl YandexFast {
         let cover_with_controls = div()
             .relative()
             .group("entity-card")
+            .rounded(px(cover_radius))
             .shadow(canonical_entity_cover_shadow())
             .size(px(card_width))
             .child(cover_with_radius(
@@ -26572,7 +26572,8 @@ impl YandexFast {
         } else {
             44.0
         };
-        let now_playing_additional = self.now_playing_sync_lyrics || self.now_playing_play_queue;
+        let sync_lyrics_open = self.now_playing_sync_lyrics && track.lyrics_available;
+        let now_playing_additional = sync_lyrics_open || self.now_playing_play_queue;
         let queue_panel = self
             .now_playing_play_queue
             .then(|| self.render_queue_embedded(cx));
@@ -26762,26 +26763,26 @@ impl YandexFast {
                                             .bottom(px(16.))
                                             .flex()
                                             .justify_center()
-                                            .child(
-                                                Button::new("now-playing-sync-lyrics")
-                                                    .ghost()
-                                                    .icon(IconName::MicVocal)
-                                                    .selected(self.now_playing_sync_lyrics)
-                                                    .accessibility_label(
-                                                        self.tr(
+                                            .when(track.lyrics_available, |this| {
+                                                this.child(
+                                                    Button::new("now-playing-sync-lyrics")
+                                                        .ghost()
+                                                        .icon(IconName::MicVocal)
+                                                        .selected(sync_lyrics_open)
+                                                        .accessibility_label(self.tr(
                                                             "Синхронный текст",
                                                             "Synced lyrics",
-                                                        ),
-                                                    )
-                                                    .on_click(cx.listener(|this, _, _, cx| {
-                                                        this.now_playing_sync_lyrics =
-                                                            !this.now_playing_sync_lyrics;
-                                                        if this.now_playing_sync_lyrics {
-                                                            this.now_playing_play_queue = false;
-                                                        }
-                                                        cx.notify();
-                                                    })),
-                                            ),
+                                                        ))
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.now_playing_sync_lyrics =
+                                                                !this.now_playing_sync_lyrics;
+                                                            if this.now_playing_sync_lyrics {
+                                                                this.now_playing_play_queue = false;
+                                                            }
+                                                            cx.notify();
+                                                        })),
+                                                )
+                                            }),
                                     )
                                     .child(
                                         div().absolute().right(px(16.)).bottom(px(16.)).child(

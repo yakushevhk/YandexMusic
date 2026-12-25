@@ -1,6 +1,6 @@
 # YandexFast READY_MATRIX — полный функциональный и design-parity аудит
 
-Базовый SHA инвентаризации: `de2e89d`; финальный audited code-line включает исправления через `cd2a0ef`; матрица повторена после keyboard/device исправлений через `7fcb2e0`; scoped local-storage/queue fixture verification добавлен после `68efcb0`; scoped transport/keyboard verification добавлен после `8768d6b`; точный SHA публикации матрицы указан в финальном report/commit. Матрица заполнена после фактических native GPUI прогонов; PASS выставлен только при прямом наблюдении или targeted regression test. Evidence paths указаны относительно `docs/audit-evidence/`.
+Базовый SHA инвентаризации: `de2e89d`; финальный audited code-line включает исправления через `cd2a0ef`; матрица повторена после keyboard/device исправлений через `7fcb2e0`; scoped local-storage/queue fixture verification добавлен после `68efcb0`; scoped transport/keyboard verification добавлен после `8768d6b`; точный SHA публикации матрицы указан в финальном report/commit. Матрица заполнена после фактических native GPUI прогонов; PASS выставлен только при прямом наблюдении или targeted regression test. Evidence paths указаны относительно `docs/audit-evidence/`. Свежий строгий visual/element parity pass 2026-12-25 вынесен в [UI_PARITY_AUDIT.md](UI_PARITY_AUDIT.md): там `32 PASS / 4 FIXED / 8 BLOCKED / 3 UNSUPPORTED / 1 FAIL`, единственный FAIL — non-blocking cosmetic dark-flame contour fidelity; он не отменяет функциональные статусы этой матрицы.
 
 ## Правила доказательности
 
