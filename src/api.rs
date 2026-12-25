@@ -733,7 +733,7 @@ fn fill_nonmusic_block(block: &mut NonMusicBlock, payload: &Value) {
                 album.likes_count = get_u64(data, "likesCount");
                 Some(album)
             })
-            .take(18)
+            .take(100)
             .collect();
     }
     if let Some(items) = payload.get("items").and_then(|x| x.as_array()) {
@@ -1447,6 +1447,30 @@ impl YandexClient {
         })();
         block.loaded = true;
         result
+    }
+
+    pub fn nonmusic_block_entities(&self, block_id: &str) -> Result<(String, NonMusicBlock)> {
+        let payload = self.get(
+            &format!("/landing/block/{block_id}/entities"),
+            &[("page", "0".into()), ("pageSize", "100".into())],
+        )?;
+        let payload = payload.get("result").unwrap_or(&payload);
+        let mut block = NonMusicBlock {
+            id: block_id.into(),
+            kind: "EDITORIAL_COMPILATION".into(),
+            loaded: true,
+            ..NonMusicBlock::default()
+        };
+        fill_nonmusic_block(&mut block, payload);
+        let title = get_string(payload, "title");
+        if block.albums.is_empty()
+            && block.mixes.is_empty()
+            && block.promotions.is_empty()
+            && block.tracks.is_empty()
+        {
+            return Err(anyhow!("Яндекс API: empty landing block entities"));
+        }
+        Ok((title, block))
     }
 
     pub fn nonmusic_landing(&self, preload_blocks: usize) -> Result<NonMusicLanding> {
@@ -2689,6 +2713,28 @@ mod tests {
         assert_eq!(block.mixes[0].weblink, "/tag/humor");
         assert_eq!(block.mixes[0].cover_uri, "avatars.yandex.net/mix/%%");
         assert_eq!(block.mixes[0].color, "#123456");
+    }
+
+    #[test]
+    fn nonmusic_entities_keep_full_official_page_size() {
+        let items: Vec<_> = (0..50)
+            .map(|index| {
+                serde_json::json!({
+                    "type": "non_music_album_item",
+                    "data": {
+                        "album": {
+                            "id": index + 1,
+                            "title": format!("Книга {index}"),
+                            "type": "audiobook",
+                            "coverUri": "avatars.yandex.net/album/%%"
+                        }
+                    }
+                })
+            })
+            .collect();
+        let mut block = NonMusicBlock::default();
+        fill_nonmusic_block(&mut block, &serde_json::json!({ "items": items }));
+        assert_eq!(block.albums.len(), 50);
     }
 
     #[test]

@@ -278,6 +278,7 @@ enum Page {
     AlbumDetail,
     ArtistDetail,
     PlaylistDetail,
+    BlockEntities,
     Queue,
     Lyrics,
     NowPlaying,
@@ -333,6 +334,10 @@ enum DetailData {
     Playlist {
         playlist: Playlist,
         tracks: Vec<Track>,
+    },
+    BlockEntities {
+        title: String,
+        block: Box<NonMusicBlock>,
     },
 }
 
@@ -2278,6 +2283,7 @@ enum YandexLink {
     Album(String),
     Artist(String),
     Playlist(u64, u64),
+    EditorialCompilation(String),
 }
 
 fn numeric_segment(value: &str) -> Option<&str> {
@@ -2305,6 +2311,10 @@ fn parse_yandex_music_link(input: &str) -> Option<YandexLink> {
             numeric_segment(id).map(|id| YandexLink::Track(id.to_string()))
         }
         ["artist", id] => numeric_segment(id).map(|id| YandexLink::Artist(id.to_string())),
+        ["entities", "editorial-compilation", id]
+        | ["entities", "non-music-editorial-compilation", id] => {
+            (!id.is_empty()).then(|| YandexLink::EditorialCompilation((*id).to_string()))
+        }
         ["users", uid, "playlists", kind] => {
             Some(YandexLink::Playlist(uid.parse().ok()?, kind.parse().ok()?))
         }
@@ -3458,6 +3468,8 @@ fn nonmusic_block_skeleton(kind: &str, height: f32) -> AnyElement {
 fn nonmusic_link_url(link: &str) -> String {
     if link.starts_with('/') {
         format!("https://music.yandex.ru{link}")
+    } else if let Some(path) = link.strip_prefix("yandexmusic://") {
+        format!("https://music.yandex.ru/{path}")
     } else {
         link.to_string()
     }
@@ -9952,6 +9964,9 @@ impl YandexFast {
                 None,
                 cx,
             ),
+            YandexLink::EditorialCompilation(block_id) => {
+                self.open_block_entities(block_id, None, cx)
+            }
         }
     }
 
@@ -10084,6 +10099,55 @@ impl YandexFast {
             self.detail = entry.detail;
             cx.notify();
         }
+    }
+
+    fn open_block_entities(
+        &mut self,
+        block_id: String,
+        window: Option<&mut Window>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(window) = window {
+            self.detail_filter_input
+                .update(cx, |input, cx| input.clean(window, cx));
+        }
+        self.push_detail_page(Page::BlockEntities);
+        self.detail = None;
+        self.detail_loading = true;
+        let request_generation = self.invalidate_detail_requests();
+        cx.notify();
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    YandexClient::new(token).nonmusic_block_entities(&block_id)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                if this.detail_generation != request_generation {
+                    return;
+                }
+                this.detail_loading = false;
+                match result {
+                    Ok((title, block)) => {
+                        let urls = block
+                            .albums
+                            .iter()
+                            .map(|album| crate::api::cover_url(&album.cover_uri, "400x400"))
+                            .collect();
+                        this.prefetch_covers(urls, cx);
+                        this.detail = Some(DetailData::BlockEntities {
+                            title,
+                            block: Box::new(block),
+                        });
+                    }
+                    Err(err) => this.show_error(format!("Подборка: {err:#}")),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn open_album(
@@ -10684,12 +10748,12 @@ impl YandexFast {
                     _ => (Vec::new(), false),
                 }
             }
-            Page::AlbumDetail | Page::ArtistDetail | Page::PlaylistDetail => {
+            Page::AlbumDetail | Page::ArtistDetail | Page::PlaylistDetail | Page::BlockEntities => {
                 let tracks = match self.detail.as_ref() {
                     Some(DetailData::Album { tracks, .. })
                     | Some(DetailData::Artist { tracks, .. })
                     | Some(DetailData::Playlist { tracks, .. }) => tracks.clone(),
-                    None => Vec::new(),
+                    Some(DetailData::BlockEntities { .. }) | None => Vec::new(),
                 };
                 (self.filtered_detail_tracks(&tracks, cx), false)
             }
@@ -18955,7 +19019,7 @@ impl YandexFast {
                         .w_full()
                         .items_center()
                         .gap_3()
-                        .child(cover(playlist.cover_url("400x400"), 64.0, false))
+                        .child(cover(playlist.cover_url("80x80"), 58.0, false))
                         .child(
                             div()
                                 .v_flex()
@@ -21890,6 +21954,7 @@ impl YandexFast {
             DetailData::Album { album, .. } => hex_to_hsla(&album.average_color),
             DetailData::Artist { artist, .. } => hex_to_hsla(&artist.average_color),
             DetailData::Playlist { playlist, .. } => hex_to_hsla(&playlist.average_color),
+            DetailData::BlockEntities { .. } => None,
         };
         match detail {
             DetailData::Album { album, tracks } => {
@@ -22774,6 +22839,60 @@ impl YandexFast {
                     } else {
                         self.track_list(&visible_tracks, cx)
                     })
+            }
+            DetailData::BlockEntities { title, block } => {
+                let cards: Vec<AnyElement> = block
+                    .albums
+                    .iter()
+                    .map(|album| {
+                        if album.chart_position > 0 {
+                            self.card_with_chart(
+                                CardAction::Album(album.id.clone()),
+                                album.title.clone(),
+                                album_type_artist_subtitle(album, self.interface_language),
+                                crate::api::cover_url(&album.cover_uri, "400x400"),
+                                album.chart_position,
+                                &album.chart_progress,
+                                album.likes_count,
+                                cx,
+                            )
+                        } else {
+                            self.card(
+                                CardAction::Album(album.id.clone()),
+                                album.title.clone(),
+                                album_type_artist_subtitle(album, self.interface_language),
+                                crate::api::cover_url(&album.cover_uri, "400x400"),
+                                cx,
+                            )
+                        }
+                        .into_any_element()
+                    })
+                    .collect();
+                let compact_entities = self.viewport_width < 768.0;
+                div()
+                    .v_flex()
+                    .w_full()
+                    .px_6()
+                    .py_6()
+                    .gap_6()
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(if compact_entities { 26. } else { 32. }))
+                            .line_height(px(if compact_entities { 28. } else { 32. }))
+                            .font_bold()
+                            .text_color(color_fg())
+                            .child(title.clone()),
+                    )
+                    .child(
+                        div()
+                            .h_flex()
+                            .w_full()
+                            .flex_wrap()
+                            .gap(if compact_entities { px(12.) } else { px(24.) })
+                            .children(cards),
+                    )
+                    .child(div().pt_6().child(self.render_footer(cx)))
             }
         }
     }
@@ -25656,6 +25775,12 @@ impl YandexFast {
                 }
                 _ => "playlist-detail".into(),
             },
+            Page::BlockEntities => match &self.detail {
+                Some(DetailData::BlockEntities { block, .. }) => {
+                    format!("block-entities-{}", block.id)
+                }
+                _ => "block-entities".into(),
+            },
         }
     }
 
@@ -25679,7 +25804,9 @@ impl YandexFast {
             Page::Lyrics => self.render_lyrics(cx),
             Page::NowPlaying => self.render_now_playing(cx),
             Page::Settings => self.render_settings(cx),
-            Page::AlbumDetail | Page::ArtistDetail | Page::PlaylistDetail => self.render_detail(cx),
+            Page::AlbumDetail | Page::ArtistDetail | Page::PlaylistDetail | Page::BlockEntities => {
+                self.render_detail(cx)
+            }
         }
     }
 }
@@ -26562,10 +26689,11 @@ pub fn run() {
 mod tests {
     use super::{
         account_subscription_summary, analyze_cover_palette, format_continue_remaining,
-        format_track_time_left, kazakh_text, parse_csv_line, playback_quality_badge, playlist_csv,
-        rate_limited, seed_hue, stream_quality_key, track_from_csv_cells, uzbek_text,
-        wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg, wave_dark_chrome,
-        AnimationQuality, InterfaceLanguage, Page, WaveAuraLayer,
+        format_track_time_left, kazakh_text, parse_csv_line, parse_yandex_music_link,
+        playback_quality_badge, playlist_csv, rate_limited, seed_hue, stream_quality_key,
+        track_from_csv_cells, uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics,
+        wave_aura_svg, wave_dark_chrome, AnimationQuality, InterfaceLanguage, Page, WaveAuraLayer,
+        YandexLink,
     };
 
     #[test]
@@ -26627,6 +26755,26 @@ mod tests {
         assert_eq!(
             format_track_time_left(31.0 * 60.0, InterfaceLanguage::English),
             "Time left: 31 minutes"
+        );
+    }
+
+    #[test]
+    fn editorial_compilation_links_parse_as_internal_entities() {
+        assert_eq!(
+            parse_yandex_music_link(
+                "https://music.yandex.ru/entities/editorial-compilation/2026_editors_audiobooks_choice"
+            ),
+            Some(YandexLink::EditorialCompilation(
+                "2026_editors_audiobooks_choice".into()
+            ))
+        );
+        assert_eq!(
+            parse_yandex_music_link(
+                "https://music.yandex.ru/entities/non-music-editorial-compilation/podcastsplaylists_winter"
+            ),
+            Some(YandexLink::EditorialCompilation(
+                "podcastsplaylists_winter".into()
+            ))
         );
     }
 
