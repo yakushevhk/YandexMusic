@@ -12492,7 +12492,7 @@ impl YandexFast {
                 true
             } else if key.eq_ignore_ascii_case("w") {
                 if self.page == Page::NowPlaying {
-                    self.go_back(cx);
+                    self.page = self.return_page;
                 } else {
                     self.open_now_playing(cx);
                 }
