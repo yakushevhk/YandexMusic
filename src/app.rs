@@ -22361,17 +22361,20 @@ impl YandexFast {
                 .relative()
                 .size_full()
                 .child(
-                    div()
-                        .size_full()
-                        .pt(px(if compact { 80.0 } else { 96.0 }))
-                        .child(
-                            div()
-                                .id("block-entities-scroll")
-                                .size_full()
-                                .track_scroll(&self.detail_scroll)
-                                .overflow_y_scroll()
-                                .child(body),
-                        ),
+                    div().size_full().child(
+                        div()
+                            .id("block-entities-scroll")
+                            .v_flex()
+                            .size_full()
+                            .track_scroll(&self.detail_scroll)
+                            .overflow_y_scroll()
+                            .child(
+                                div()
+                                    .h(px(if compact { 80.0 } else { 96.0 }))
+                                    .flex_shrink_0(),
+                            )
+                            .child(body),
+                    ),
                 )
                 .when(!scrolled, |this| this.child(static_header))
                 .child(sticky_header);
@@ -23393,6 +23396,7 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .w_full()
+                    .pt(px(if compact_entities { 80.0 } else { 96.0 }))
                     .min_h(px((self.viewport_height
                         - if compact_entities { 220.0 } else { 236.0 })
                     .max(320.0)))
