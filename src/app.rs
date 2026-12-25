@@ -168,6 +168,10 @@ fn color_muted() -> gpui_kit::Hsla {
     }
 }
 
+fn color_link_hover() -> gpui_kit::Hsla {
+    hex_to_hsla(if light_theme() { "0449c8" } else { "dada0b" }).unwrap_or_else(color_yellow)
+}
+
 fn stream_quality_key(track_id: &str, lossless: bool, efficient: bool) -> String {
     let quality = if lossless {
         "lossless"
@@ -17755,7 +17759,7 @@ impl YandexFast {
                     .font_medium()
                     .text_color(color_fg())
                     .whitespace_nowrap()
-                    .hover(|this| this.text_color(color_muted()))
+                    .hover(|this| this.text_color(color_link_hover()))
                     .child(label)
                     .on_click(cx.listener(move |_, _, _, _| {
                         let _ = open::that(&url);
@@ -17787,6 +17791,9 @@ impl YandexFast {
                     )
                     .child(
                         div()
+                            .when(self.viewport_width >= 768.0, |this| {
+                                this.max_w(px(self.content_width_estimate() * 0.7))
+                            })
                             .text_size(px(14.))
                             .line_height(px(20.))
                             .font_medium()
@@ -17813,11 +17820,11 @@ impl YandexFast {
                         div()
                             .id("footer-yandex-music-link")
                             .cursor_pointer()
-                            .text_size(px(13.))
-                            .line_height(px(18.))
+                            .text_size(px(14.))
+                            .line_height(px(20.))
                             .font_medium()
                             .text_color(color_fg())
-                            .hover(|this| this.text_color(color_muted()))
+                            .hover(|this| this.text_color(color_link_hover()))
                             .child(self.tr("Яндекс Музыка", "Yandex Music"))
                             .on_click(cx.listener(|_, _, _, _| {
                                 let _ = open::that("https://music.yandex.ru");
@@ -17835,11 +17842,11 @@ impl YandexFast {
                         div()
                             .id("footer-yandex-project-link")
                             .cursor_pointer()
-                            .text_size(px(13.))
-                            .line_height(px(18.))
+                            .text_size(px(14.))
+                            .line_height(px(20.))
                             .font_medium()
                             .text_color(color_fg())
-                            .hover(|this| this.text_color(color_muted()))
+                            .hover(|this| this.text_color(color_link_hover()))
                             .child(self.tr("Проект компании Яндекс", "A Yandex project"))
                             .on_click(cx.listener(move |_, _, _, _| {
                                 let _ =
@@ -22163,7 +22170,7 @@ impl YandexFast {
             .v_flex()
             .w_full()
             .when(compact, |this| this.px_4())
-            .when(!compact, |this| this.px_6())
+            .when(!compact, |this| this.pl_6().pr(px(10.)))
             .pb_6()
             .child(
                 div()
@@ -23292,7 +23299,7 @@ impl YandexFast {
                     .max(320.0)))
                     .justify_between()
                     .when(compact_entities, |this| this.px_4())
-                    .when(!compact_entities, |this| this.px_6())
+                    .when(!compact_entities, |this| this.pl_6().pr(px(10.)))
                     .pb_6()
                     .gap_6()
                     .child(
