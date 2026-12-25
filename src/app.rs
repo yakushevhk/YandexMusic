@@ -2090,6 +2090,7 @@ pub struct YandexFast {
     root_focus: FocusHandle,
     overlay_focus: FocusHandle,
     overlay_return_focus: Option<FocusHandle>,
+    device_cancel_focus: FocusHandle,
     token_input: Entity<InputState>,
     search_input: Entity<InputState>,
     search_input_hovered: bool,
@@ -7441,6 +7442,7 @@ impl YandexFast {
             root_focus,
             overlay_focus,
             overlay_return_focus: None,
+            device_cancel_focus: cx.focus_handle(),
             token_input,
             search_input,
             search_input_hovered: false,
@@ -27770,13 +27772,17 @@ impl YandexFast {
                                             })
                                             .loading(self.connecting)
                                             .disabled(device_login_active)
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.start_device_login(cx)
+                                            .on_click(cx.listener(|this, _, window, cx| {
+                                                this.start_device_login(cx);
+                                                if this.device_login.active() {
+                                                    this.device_cancel_focus.focus(window, cx);
+                                                }
                                             })),
                                     )
                                     .when(device_login_active, |this| {
                                         this.child(
                                             Button::new("device-login-cancel")
+                                                .track_focus(&self.device_cancel_focus)
                                                 .ghost()
                                                 .large()
                                                 .rounded_full()
