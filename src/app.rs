@@ -2107,8 +2107,9 @@ pub struct YandexFast {
     nonmusic: Option<Arc<NonMusicLanding>>,
     nonmusic_loading: bool,
     nonmusic_failed: bool,
-    nonmusic_full_loading: bool,
+    nonmusic_lazy_loading: HashSet<String>,
     nonmusic_generation: u64,
+    nonmusic_scroll: ScrollHandle,
     nonmusic_tab: usize,
     search_results: Option<SearchResults>,
     search_filter: SearchFilter,
@@ -3118,6 +3119,18 @@ fn section_title(title: impl Into<SharedString>) -> Div {
         .font_bold()
         .text_color(color_fg())
         .child(title.into())
+}
+
+fn nonmusic_block_estimated_height(kind: &str) -> f32 {
+    match kind {
+        "NON_MUSIC_OPEN_PLAYLIST" | "OPEN_PLAYLIST" | "SMART_OPEN_PLAYLIST" => 310.0,
+        "MIXES_GRID" => 240.0,
+        "EDITORIAL_PROMOTIONS" | "NON_MUSIC_PROMOTIONS" | "PROMOTIONS" => 342.0,
+        "CHART_ALBUMS" | "PODCASTS_CHART_ALBUMS" => 322.0,
+        "NON_MUSIC_EDITORIAL_COMPILATION" | "EDITORIAL_COMPILATION" => 316.0,
+        "CONTINUE_LISTEN" => 138.0,
+        _ => 316.0,
+    }
 }
 
 fn nonmusic_link_url(link: &str) -> String {
@@ -6433,8 +6446,9 @@ impl YandexFast {
             nonmusic: None,
             nonmusic_loading: false,
             nonmusic_failed: false,
-            nonmusic_full_loading: false,
+            nonmusic_lazy_loading: HashSet::new(),
             nonmusic_generation: 0,
+            nonmusic_scroll: ScrollHandle::new(),
             nonmusic_tab: 0,
             search_results: None,
             search_filter: SearchFilter::All,
@@ -8128,7 +8142,7 @@ impl YandexFast {
                 .background_spawn(async move {
                     YandexClient::new(token)
                         .with_language(language)
-                        .nonmusic_landing(5)
+                        .nonmusic_landing(1)
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -8170,7 +8184,6 @@ impl YandexFast {
                         this.prefetch_covers(urls, cx);
                         this.nonmusic_tab = landing.selected_tab_index;
                         this.nonmusic = Some(Arc::new(landing));
-                        this.load_nonmusic_full(cx);
                     }
                     Err(_err) => {
                         this.nonmusic_failed = true;
@@ -8183,71 +8196,145 @@ impl YandexFast {
         .detach();
     }
 
-    fn load_nonmusic_full(&mut self, cx: &mut Context<Self>) {
-        if self.token.is_empty() || self.nonmusic_full_loading || self.nonmusic.is_none() {
+    fn load_next_nonmusic_block(
+        &mut self,
+        tab_index: usize,
+        block_index: usize,
+        cx: &mut Context<Self>,
+    ) {
+        if self.token.is_empty() {
             return;
         }
-        self.nonmusic_full_loading = true;
+        let Some(landing) = self.nonmusic.clone() else {
+            return;
+        };
+        let Some(block) = landing
+            .tabs
+            .get(tab_index)
+            .and_then(|tab| tab.blocks.get(block_index))
+            .cloned()
+        else {
+            return;
+        };
+        if block.loaded || block.source_uri.is_empty() {
+            return;
+        }
+        let loading_key = format!("{tab_index}:{}", block.id);
+        if !self.nonmusic_lazy_loading.insert(loading_key.clone()) {
+            return;
+        }
         let generation = self.nonmusic_generation;
         let token = self.token.clone();
         let language = self.interface_language.code();
+        let block_id = block.id.clone();
         cx.spawn(async move |this, cx| {
-            let result = cx
+            let (loaded_block, _result) = cx
                 .background_spawn(async move {
-                    YandexClient::new(token)
-                        .with_language(language)
-                        .nonmusic_landing(usize::MAX)
+                    let client = YandexClient::new(token).with_language(language);
+                    let mut block = block;
+                    let result = client.load_nonmusic_block(&mut block);
+                    (block, result)
                 })
                 .await;
             this.update(cx, |this, cx| {
-                this.nonmusic_full_loading = false;
+                this.nonmusic_lazy_loading.remove(&loading_key);
                 if this.nonmusic_generation != generation {
                     return;
                 }
-                if let Ok(landing) = result {
-                    let mut urls = Vec::new();
-                    if let Some(continue_listen) = &landing.continue_listen {
-                        urls.extend(cover_urls_for_continue_listen(continue_listen));
-                    }
-                    for tab in &landing.tabs {
-                        for block in &tab.blocks {
-                            urls.extend(
-                                block.albums.iter().take(12).map(|album| {
-                                    crate::api::cover_url(&album.cover_uri, "400x400")
-                                }),
-                            );
-                            urls.extend(block.promotions.iter().take(6).map(|promotion| {
-                                crate::api::cover_url(&promotion.image_url, "400x400")
-                            }));
-                            urls.extend(
-                                block
-                                    .tracks
-                                    .iter()
-                                    .take(12)
-                                    .map(|track| track.cover_url("100x100")),
-                            );
-                            urls.extend(
-                                block
-                                    .mixes
-                                    .iter()
-                                    .take(14)
-                                    .map(|mix| crate::api::cover_url(&mix.cover_uri, "100x100")),
-                            );
-                            if let Some(playlist) = &block.playlist {
-                                urls.push(playlist.cover_url("400x400"));
-                            }
+                let mut urls = Vec::new();
+                urls.extend(
+                    loaded_block
+                        .albums
+                        .iter()
+                        .take(12)
+                        .map(|album| crate::api::cover_url(&album.cover_uri, "400x400")),
+                );
+                urls.extend(
+                    loaded_block
+                        .promotions
+                        .iter()
+                        .take(6)
+                        .map(|promotion| crate::api::cover_url(&promotion.image_url, "400x400")),
+                );
+                urls.extend(
+                    loaded_block
+                        .tracks
+                        .iter()
+                        .take(12)
+                        .map(|track| track.cover_url("100x100")),
+                );
+                urls.extend(
+                    loaded_block
+                        .mixes
+                        .iter()
+                        .take(14)
+                        .map(|mix| crate::api::cover_url(&mix.cover_uri, "100x100")),
+                );
+                if let Some(playlist) = &loaded_block.playlist {
+                    urls.push(playlist.cover_url("400x400"));
+                }
+                this.prefetch_covers(urls, cx);
+                if let Some(current) = this.nonmusic.clone() {
+                    let mut next = (*current).clone();
+                    if let Some(tab) = next.tabs.get_mut(tab_index) {
+                        if let Some(existing) = tab
+                            .blocks
+                            .iter_mut()
+                            .find(|existing| existing.id == block_id)
+                        {
+                            *existing = loaded_block;
                         }
+                        tab.blocks.retain(|block| {
+                            !block.loaded
+                                || !block.albums.is_empty()
+                                || !block.promotions.is_empty()
+                                || !block.tracks.is_empty()
+                                || !block.mixes.is_empty()
+                        });
                     }
-                    this.prefetch_covers(urls, cx);
-                    // Keep the user's current tab selection: this is a progressive completion
-                    // of the same skeleton, not a fresh landing navigation.
-                    this.nonmusic = Some(Arc::new(landing));
+                    this.nonmusic = Some(Arc::new(next));
                     cx.notify();
                 }
             })
             .ok();
         })
         .detach();
+    }
+
+    fn maybe_load_next_nonmusic_block(&mut self, cx: &mut Context<Self>) {
+        let Some(landing) = self.nonmusic.clone() else {
+            return;
+        };
+        if landing.tabs.is_empty() {
+            return;
+        }
+        let selected = self.nonmusic_tab.min(landing.tabs.len() - 1);
+        let blocks = &landing.tabs[selected].blocks;
+        let base_y = if landing.continue_listen.is_some() {
+            292.0
+        } else {
+            154.0
+        };
+        let scroll_y: f32 = self.nonmusic_scroll.offset().y.into();
+        let viewport = self.viewport_height.max(1.0);
+        let visible_bottom = -scroll_y + viewport;
+        let mut block_top = base_y;
+        let mut to_load = Vec::new();
+        for (index, block) in blocks.iter().enumerate() {
+            if !block.loaded
+                && !block.source_uri.is_empty()
+                && block_top < visible_bottom
+                && !self
+                    .nonmusic_lazy_loading
+                    .contains(&format!("{selected}:{}", block.id))
+            {
+                to_load.push(index);
+            }
+            block_top += nonmusic_block_estimated_height(&block.kind) + 24.0;
+        }
+        for block_index in to_load {
+            self.load_next_nonmusic_block(selected, block_index, cx);
+        }
     }
 
     fn load_library(&mut self, cx: &mut Context<Self>) {
@@ -18188,6 +18275,7 @@ impl YandexFast {
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.nonmusic_tab = index;
+                        this.nonmusic_scroll.set_offset(point(px(0.), px(0.)));
                         cx.notify();
                     })),
             );
@@ -18197,6 +18285,43 @@ impl YandexFast {
         let tab = landing.tabs[selected].clone();
         let mut content = div().v_flex().w_full().px_8().pb_8().gap_6();
         for block in &tab.blocks {
+            if !block.loaded {
+                let height = nonmusic_block_estimated_height(&block.kind);
+                content = content.child(
+                    div()
+                        .v_flex()
+                        .w_full()
+                        .h(px(height))
+                        .gap_4()
+                        .child(
+                            div()
+                                .w(px(180.))
+                                .h(px(26.))
+                                .rounded(px(6.))
+                                .bg(color_fg().opacity(0.06)),
+                        )
+                        .child(div().h_flex().w_full().gap_4().children((0..5).map(|_| {
+                            div()
+                                .v_flex()
+                                .w(px(170.))
+                                .gap_2()
+                                .child(
+                                    div()
+                                        .size(px(170.))
+                                        .rounded(px(6.))
+                                        .bg(color_fg().opacity(0.04)),
+                                )
+                                .child(
+                                    div()
+                                        .w(px(130.))
+                                        .h(px(18.))
+                                        .rounded(px(4.))
+                                        .bg(color_fg().opacity(0.04)),
+                                )
+                        }))),
+                );
+                continue;
+            }
             if !block.promotions.is_empty() {
                 let cards: Vec<AnyElement> = block
                     .promotions
@@ -18548,6 +18673,7 @@ impl YandexFast {
                     content.child(div().v_flex().w_full().gap_3().child(header).child(columns));
             }
         }
+        self.maybe_load_next_nonmusic_block(cx);
         root.child(content).child(
             div()
                 .pl_8()
@@ -25412,7 +25538,10 @@ impl Render for YandexFast {
                 }
             }))
             .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
-                this.handle_horizontal_swipe(event, window, cx)
+                this.handle_horizontal_swipe(event, window, cx);
+                if this.page == Page::NonMusic {
+                    this.maybe_load_next_nonmusic_block(cx);
+                }
             }))
             .bg(app_background())
             .text_color(color_fg())
@@ -25590,6 +25719,9 @@ impl Render for YandexFast {
                                                 div()
                                                     .id(self.content_scroll_id())
                                                     .size_full()
+                                                    .when(self.page == Page::NonMusic, |this| {
+                                                        this.track_scroll(&self.nonmusic_scroll)
+                                                    })
                                                     .when(
                                                         !virtual_library_tracks
                                                             && !matches!(

@@ -340,6 +340,8 @@ pub struct NonMusicBlock {
     pub kind: String,
     pub title: String,
     pub view_all_link: String,
+    pub source_uri: String,
+    pub loaded: bool,
     pub albums: Vec<Album>,
     pub promotions: Vec<NonMusicPromotion>,
     pub playlist: Option<Playlist>,
@@ -1433,6 +1435,20 @@ impl YandexClient {
             .collect())
     }
 
+    pub fn load_nonmusic_block(&self, block: &mut NonMusicBlock) -> Result<()> {
+        let result = (|| {
+            if block.source_uri.is_empty() {
+                return Ok(());
+            }
+            let payload = self.get(&block.source_uri, &[])?;
+            let payload = payload.get("result").unwrap_or(&payload);
+            fill_nonmusic_block(block, payload);
+            Ok(())
+        })();
+        block.loaded = true;
+        result
+    }
+
     pub fn nonmusic_landing(&self, preload_blocks: usize) -> Result<NonMusicLanding> {
         let json = self.get("/landing/skeleton/non_music", &[])?;
         let root = json.get("result").unwrap_or(&json);
@@ -1479,7 +1495,12 @@ impl YandexClient {
                     // rest lazily during scroll. Keep the same bounded shape, but resolve those
                     // small independent editorial payloads concurrently rather than hiding the
                     // page behind ten sequential round-trips.
-                    for (block_index, raw_block) in blocks.iter().take(preload_blocks).enumerate() {
+                    for (block_index, raw_block) in blocks.iter().enumerate() {
+                        let uri = raw_block
+                            .get("data")
+                            .and_then(|data| data.get("source"))
+                            .map(|source| get_string(source, "uri"))
+                            .unwrap_or_default();
                         let block = NonMusicBlock {
                             id: get_string(raw_block, "id"),
                             kind: get_string(raw_block, "type"),
@@ -1495,14 +1516,11 @@ impl YandexClient {
                                         .or_if_empty(|| get_string(action, "deeplink"))
                                 })
                                 .unwrap_or_default(),
+                            loaded: uri.is_empty(),
+                            source_uri: uri.clone(),
                             ..NonMusicBlock::default()
                         };
-                        let uri = raw_block
-                            .get("data")
-                            .and_then(|data| data.get("source"))
-                            .map(|source| get_string(source, "uri"))
-                            .unwrap_or_default();
-                        if !uri.is_empty() {
+                        if block_index < preload_blocks && !uri.is_empty() {
                             requests.push((landing.tabs.len(), block_index, uri));
                         }
                         out_tab.blocks.push(block);
@@ -1524,22 +1542,24 @@ impl YandexClient {
                     .collect();
                 for handle in handles {
                     let (tab_index, block_index, result) = handle.join().expect("nonmusic worker");
-                    if let Ok(payload) = result {
-                        let payload = payload.get("result").unwrap_or(&payload);
-                        if let Some(block) = landing
-                            .tabs
-                            .get_mut(tab_index)
-                            .and_then(|tab| tab.blocks.get_mut(block_index))
-                        {
+                    if let Some(block) = landing
+                        .tabs
+                        .get_mut(tab_index)
+                        .and_then(|tab| tab.blocks.get_mut(block_index))
+                    {
+                        if let Ok(payload) = result {
+                            let payload = payload.get("result").unwrap_or(&payload);
                             fill_nonmusic_block(block, payload);
                         }
+                        block.loaded = true;
                     }
                 }
             });
         }
         for tab in &mut landing.tabs {
             tab.blocks.retain(|block| {
-                !block.albums.is_empty()
+                !block.loaded
+                    || !block.albums.is_empty()
                     || !block.promotions.is_empty()
                     || !block.tracks.is_empty()
                     || !block.mixes.is_empty()
