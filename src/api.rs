@@ -4,6 +4,7 @@
 //! с Яндексом, не поддержан Яндексом и не предоставляет никаких прав на контент сервиса.
 
 use anyhow::{anyhow, Context as _, Result};
+use atomic_write_file::{AtomicWriteFile, OpenOptions};
 use base64::Engine;
 use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
@@ -11,6 +12,7 @@ use serde_json::Value;
 use sha2::Sha256;
 use std::{
     fs,
+    io::{self, Read, Write},
     path::PathBuf,
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -3175,6 +3177,32 @@ pub fn cache_dir() -> PathBuf {
         .join("yandexfast")
 }
 
+const MAX_TOKEN_BYTES: usize = 8 * 1024;
+
+fn atomic_write_private(path: &std::path::Path, bytes: &[u8]) -> io::Result<()> {
+    #[cfg(unix)]
+    let options = {
+        let mut options = OpenOptions::new();
+        use atomic_write_file::unix::OpenOptionsExt as AtomicOpenOptionsExt;
+        use std::os::unix::fs::OpenOptionsExt as StdOpenOptionsExt;
+        AtomicOpenOptionsExt::preserve_mode(&mut options, false);
+        StdOpenOptionsExt::mode(&mut options, 0o600);
+        options
+    };
+    #[cfg(not(unix))]
+    let options = OpenOptions::new();
+    let mut file: AtomicWriteFile = options.open(path)?;
+    file.write_all(bytes)?;
+    file.flush()?;
+    file.commit()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(())
+}
+
 pub fn load_token() -> Option<String> {
     if let Ok(t) = std::env::var("YANDEX_MUSIC_TOKEN") {
         if !t.trim().is_empty() {
@@ -3182,7 +3210,15 @@ pub fn load_token() -> Option<String> {
         }
     }
     let path = config_dir().join("token");
-    fs::read_to_string(path)
+    let file = fs::File::open(path).ok()?;
+    let mut bytes = Vec::new();
+    file.take(MAX_TOKEN_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() > MAX_TOKEN_BYTES {
+        return None;
+    }
+    String::from_utf8(bytes)
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
@@ -3191,21 +3227,42 @@ pub fn load_token() -> Option<String> {
 pub fn save_token(token: &str) -> Result<()> {
     let dir = config_dir();
     fs::create_dir_all(&dir)?;
-    let path = dir.join("token");
-    fs::write(&path, token.trim())?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mut p = fs::metadata(&path)?.permissions();
-        p.set_mode(0o600);
-        fs::set_permissions(&path, p)?;
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?;
     }
+    let path = dir.join("token");
+    atomic_write_private(&path, token.trim().as_bytes())?;
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn token_atomic_write_starts_private_and_preserves_previous_on_drop() {
+        let root =
+            std::env::temp_dir().join(format!("yandexfast-token-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("token");
+        atomic_write_private(&path, b"stable").unwrap();
+        {
+            let mut file = AtomicWriteFile::open(&path).unwrap();
+            file.write_all(b"partial").unwrap();
+            file.flush().unwrap();
+        }
+        assert_eq!(fs::read(&path).unwrap(), b"stable");
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        let _ = fs::remove_dir_all(root);
+    }
 
     struct FakeDeviceTransport {
         request_calls: usize,

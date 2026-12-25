@@ -6,7 +6,7 @@ YandexFast создан как эксперимент по тестирован�
 
 - `src/main.rs` — минимальная точка входа, запускающая `app::run()`.
 - `src/api.rs` — клиент неофициального HTTP API Яндекс Музыки (`reqwest` + `rustls-tls`, без системного OpenSSL):
-  - OAuth Device Flow (`oauth.yandex.ru/device/code`, `/token`) и локальное хранение токена (`0600` на Unix);
+  - OAuth Device Flow (`oauth.yandex.ru/device/code`, `/token`) и bounded atomic локальное хранение токена в private config dir (`0700`, файл `0600` на Unix);
   - главная страница, чарт, поиск и `/search/suggest` autocomplete, медиатека, альбомы, исполнители, плейлисты, лайки;
   - аудиокниги и подкасты как `podcast`/`audiobook` album/track payloads: коллекции открываются через `/albums/{id}/with-tracks`, а главы используют обычный потоковый `get-file-info`;
   - «Моя волна», радио по треку и полный список серверных Rotor-станций `/rotor/stations/list` (`mood:*`, `genre:*`, `activity:*`), очередь рекомендаций, similar-tracks/artists для API-backed discovery и обратная связь по трекам;

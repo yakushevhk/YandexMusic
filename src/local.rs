@@ -548,11 +548,19 @@ fn bounded_search_display(query: &str) -> String {
 }
 
 pub fn load_recent_searches() -> Vec<String> {
-    let mut searches: Vec<String> = load_json("recent-searches.json");
+    load_recent_searches_in(&config_dir())
+}
+
+fn load_recent_searches_in(root: &Path) -> Vec<String> {
+    let mut searches: Vec<String> = load_json_in(root, "recent-searches.json");
     let mut seen = HashSet::new();
-    searches.retain(|query| {
+    searches.retain_mut(|query| {
         let display = bounded_search_display(query);
-        display.chars().count() >= 2 && seen.insert(normalized_search_key(&display))
+        let keep = display.chars().count() >= 2 && seen.insert(normalized_search_key(&display));
+        if keep {
+            *query = display;
+        }
+        keep
     });
     searches.truncate(RECENT_SEARCH_LIMIT);
     searches
@@ -729,6 +737,18 @@ mod tests {
         push_recent_search_in(&root, &mut searches, "  кино   ").unwrap();
         assert_eq!(searches.len(), 1);
         assert_eq!(searches[0], "кино");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn loaded_recent_searches_are_normalized_and_bounded() {
+        let root = fixture_root("search-load-bounds");
+        let long = format!("  {}  ", "К".repeat(MAX_SEARCH_CHARS + 80));
+        save_json_in(&root, "recent-searches.json", &vec![long]).unwrap();
+        let loaded = load_recent_searches_in(&root);
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].chars().count(), MAX_SEARCH_CHARS);
+        assert!(!loaded[0].starts_with(' '));
         let _ = fs::remove_dir_all(root);
     }
 

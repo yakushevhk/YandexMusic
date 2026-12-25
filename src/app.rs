@@ -8970,7 +8970,11 @@ impl YandexFast {
                     Ok((token, account)) => {
                         let local_fixture = token == "local-device-fixture-token";
                         if persist && !local_fixture {
-                            let _ = save_token(&token);
+                            if let Err(err) = save_token(&token) {
+                                this.show_error(format!(
+                                    "Токен не сохранён локально: {err:#}. Вход работает только до перезапуска."
+                                ));
+                            }
                         }
                         this.token = token;
                         let avatar_url = account.avatar_url.clone();
