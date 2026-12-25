@@ -1,3 +1,4 @@
+- canonical generalized BlockEntities regression 25.12.2026: internal `/non-music/editorial/playlist/catalogue_main_editorial` открылся внутри приложения и показал server title `Плейлисты с выпусками подкастов` + 49 playlist cards; covers prefetch подтверждён визуально после догрузки. Internal `/entities/editorial-compilation/podkst_chart_web` показал 50 chart podcasts с positions/progress/likes. После extraction grid уточнён до official `7` columns на desktop viewport `>=1920px` и container breakpoints `618/815/1010/1206px`; visual grid больше не использует arbitrary 8-column wrap.
 # Матрица проверок и известные ограничения
 
 Документ разделяет автоматические проверки, живую регрессию текущей версии и платформенные ограничения. Формулировки намеренно консервативные: сборка на ОС не приравнивается к полной ручной проверке UI на этой ОС.

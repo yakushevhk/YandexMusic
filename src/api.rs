@@ -224,6 +224,8 @@ pub struct Playlist {
     pub revision: u64,
     #[serde(default)]
     pub visibility: String,
+    #[serde(default)]
+    pub likes_count: u64,
 }
 
 impl Playlist {
@@ -347,6 +349,8 @@ pub struct NonMusicBlock {
     pub playlist: Option<Playlist>,
     pub tracks: Vec<Track>,
     pub mixes: Vec<NonMusicMix>,
+    pub artists: Vec<Artist>,
+    pub playlists: Vec<Playlist>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -761,6 +765,37 @@ fn fill_nonmusic_block(block: &mut NonMusicBlock, payload: &Value) {
             .take(14)
             .collect();
     }
+    if let Some(items) = payload.get("items").and_then(|x| x.as_array()) {
+        block.artists = items
+            .iter()
+            .filter_map(|item| {
+                let data = item.get("data")?;
+                let artist = data.get("artist")?;
+                let artist = parse_artist(artist);
+                (!artist.id.is_empty()).then_some(artist)
+            })
+            .take(100)
+            .collect();
+        block.playlists = items
+            .iter()
+            .filter_map(|item| {
+                let data = item.get("data")?;
+                let playlist_value = data.get("playlist")?;
+                let mut playlist = parse_playlist(playlist_value);
+                if playlist.uid == 0 || playlist.kind == 0 {
+                    return None;
+                }
+                if playlist.track_count == 0 {
+                    playlist.track_count = get_u64(data, "trackCount") as u32;
+                }
+                if playlist.likes_count == 0 {
+                    playlist.likes_count = get_u64(data, "likesCount");
+                }
+                Some(playlist)
+            })
+            .take(100)
+            .collect();
+    }
     if let Some(promotions) = payload.get("promotions").and_then(|x| x.as_array()) {
         block.promotions = promotions
             .iter()
@@ -857,6 +892,7 @@ fn parse_playlist(v: &Value) -> Playlist {
             .or_if_empty(|| get_string(data, "type")),
         revision: get_u64(data, "revision"),
         visibility: get_string(data, "visibility").or_if_empty(|| "private".into()),
+        likes_count: get_u64(data, "likesCount"),
     }
 }
 
@@ -1467,6 +1503,8 @@ impl YandexClient {
             && block.mixes.is_empty()
             && block.promotions.is_empty()
             && block.tracks.is_empty()
+            && block.artists.is_empty()
+            && block.playlists.is_empty()
         {
             return Err(anyhow!("Яндекс API: empty landing block entities"));
         }
@@ -2735,6 +2773,34 @@ mod tests {
         let mut block = NonMusicBlock::default();
         fill_nonmusic_block(&mut block, &serde_json::json!({ "items": items }));
         assert_eq!(block.albums.len(), 50);
+    }
+
+    #[test]
+    fn nonmusic_entities_parse_liked_playlist_items() {
+        let mut block = NonMusicBlock::default();
+        fill_nonmusic_block(
+            &mut block,
+            &serde_json::json!({
+                "items": [{
+                    "type": "liked_playlist_item",
+                    "data": {
+                        "playlist": {
+                            "uid": 970829816,
+                            "kind": 1019,
+                            "title": "Подкасты: громкие новинки",
+                            "cover": {"uri": "avatars.yandex.net/playlist/%%"}
+                        },
+                        "likesCount": 29213,
+                        "trackCount": 55
+                    }
+                }]
+            }),
+        );
+        assert_eq!(block.playlists.len(), 1);
+        assert_eq!(block.playlists[0].uid, 970829816);
+        assert_eq!(block.playlists[0].kind, 1019);
+        assert_eq!(block.playlists[0].track_count, 55);
+        assert_eq!(block.playlists[0].likes_count, 29213);
     }
 
     #[test]

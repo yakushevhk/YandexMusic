@@ -2283,7 +2283,7 @@ enum YandexLink {
     Album(String),
     Artist(String),
     Playlist(u64, u64),
-    EditorialCompilation(String),
+    BlockEntities(String),
 }
 
 fn numeric_segment(value: &str) -> Option<&str> {
@@ -2312,8 +2312,13 @@ fn parse_yandex_music_link(input: &str) -> Option<YandexLink> {
         }
         ["artist", id] => numeric_segment(id).map(|id| YandexLink::Artist(id.to_string())),
         ["entities", "editorial-compilation", id]
-        | ["entities", "non-music-editorial-compilation", id] => {
-            (!id.is_empty()).then(|| YandexLink::EditorialCompilation((*id).to_string()))
+        | ["entities", "non-music-editorial-compilation", id]
+        | ["entities", "mixes-grid", id]
+        | ["entities", "chart-albums", id] => {
+            (!id.is_empty()).then(|| YandexLink::BlockEntities((*id).to_string()))
+        }
+        ["non-music", "editorial", "playlist", id] => {
+            (!id.is_empty()).then(|| YandexLink::BlockEntities((*id).to_string()))
         }
         ["users", uid, "playlists", kind] => {
             Some(YandexLink::Playlist(uid.parse().ok()?, kind.parse().ok()?))
@@ -9964,9 +9969,7 @@ impl YandexFast {
                 None,
                 cx,
             ),
-            YandexLink::EditorialCompilation(block_id) => {
-                self.open_block_entities(block_id, None, cx)
-            }
+            YandexLink::BlockEntities(block_id) => self.open_block_entities(block_id, None, cx),
         }
     }
 
@@ -10130,11 +10133,29 @@ impl YandexFast {
                 this.detail_loading = false;
                 match result {
                     Ok((title, block)) => {
-                        let urls = block
+                        let mut urls: Vec<String> = block
                             .albums
                             .iter()
                             .map(|album| crate::api::cover_url(&album.cover_uri, "400x400"))
                             .collect();
+                        urls.extend(
+                            block
+                                .playlists
+                                .iter()
+                                .map(|playlist| playlist.cover_url("400x400")),
+                        );
+                        urls.extend(
+                            block
+                                .artists
+                                .iter()
+                                .map(|artist| crate::api::cover_url(&artist.cover_uri, "400x400")),
+                        );
+                        urls.extend(
+                            block
+                                .mixes
+                                .iter()
+                                .map(|mix| crate::api::cover_url(&mix.cover_uri, "400x400")),
+                        );
                         this.prefetch_covers(urls, cx);
                         this.detail = Some(DetailData::BlockEntities {
                             title,
@@ -15382,6 +15403,32 @@ impl YandexFast {
         likes_count: u64,
         cx: &mut Context<Self>,
     ) -> ListItem {
+        self.card_with_chart_sized(
+            action,
+            title,
+            subtitle,
+            cover_url,
+            chart_position,
+            chart_progress,
+            likes_count,
+            None,
+            cx,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn card_with_chart_sized(
+        &self,
+        action: CardAction,
+        title: String,
+        subtitle: String,
+        cover_url: String,
+        chart_position: u32,
+        chart_progress: &str,
+        likes_count: u64,
+        card_width_override: Option<f32>,
+        cx: &mut Context<Self>,
+    ) -> ListItem {
         let id = match &action {
             CardAction::Album(id) => format!("album-card-{id}"),
             CardAction::Artist(a) => format!("artist-card-{}", a.id),
@@ -15431,7 +15478,8 @@ impl YandexFast {
         } else {
             carousel_width
         };
-        let card_width = carousel_card_width.clamp(170.0, 210.0);
+        let card_width =
+            card_width_override.unwrap_or_else(|| carousel_card_width.clamp(170.0, 210.0));
         let cover_radius = if artist_card { card_width / 2.0 } else { 6.0 };
         let card_controls_enabled = self.viewport_width >= 768.0;
         let show_card_like = self.viewport_width > 1150.0 && card_width >= 172.0;
@@ -22841,12 +22889,34 @@ impl YandexFast {
                     })
             }
             DetailData::BlockEntities { title, block } => {
-                let cards: Vec<AnyElement> = block
+                let compact_entities = self.viewport_width < 768.0;
+                let grid_width = self.content_width_estimate();
+                let grid_gap = if self.viewport_width >= 960.0 {
+                    24.0
+                } else {
+                    12.0
+                };
+                let grid_columns = if self.viewport_width >= 1920.0 {
+                    7.0
+                } else if grid_width >= 1206.0 {
+                    6.0
+                } else if grid_width >= 1010.0 {
+                    5.0
+                } else if grid_width >= 815.0 {
+                    4.0
+                } else if grid_width >= 618.0 {
+                    3.0
+                } else {
+                    2.0
+                };
+                let entity_card_width =
+                    ((grid_width - grid_gap * (grid_columns - 1.0)) / grid_columns).max(120.0);
+                let mut cards: Vec<AnyElement> = block
                     .albums
                     .iter()
                     .map(|album| {
                         if album.chart_position > 0 {
-                            self.card_with_chart(
+                            self.card_with_chart_sized(
                                 CardAction::Album(album.id.clone()),
                                 album.title.clone(),
                                 album_type_artist_subtitle(album, self.interface_language),
@@ -22854,21 +22924,53 @@ impl YandexFast {
                                 album.chart_position,
                                 &album.chart_progress,
                                 album.likes_count,
+                                Some(entity_card_width),
                                 cx,
                             )
                         } else {
-                            self.card(
+                            self.card_with_chart_sized(
                                 CardAction::Album(album.id.clone()),
                                 album.title.clone(),
                                 album_type_artist_subtitle(album, self.interface_language),
                                 crate::api::cover_url(&album.cover_uri, "400x400"),
+                                0,
+                                "",
+                                0,
+                                Some(entity_card_width),
                                 cx,
                             )
                         }
                         .into_any_element()
                     })
                     .collect();
-                let compact_entities = self.viewport_width < 768.0;
+                cards.extend(block.playlists.iter().map(|playlist| {
+                    self.card_with_chart_sized(
+                        CardAction::Playlist(playlist.clone()),
+                        playlist.title.clone(),
+                        String::new(),
+                        playlist.cover_url("400x400"),
+                        0,
+                        "",
+                        playlist.likes_count,
+                        Some(entity_card_width),
+                        cx,
+                    )
+                    .into_any_element()
+                }));
+                cards.extend(block.artists.iter().map(|artist| {
+                    self.card_with_chart_sized(
+                        CardAction::Artist(artist.clone()),
+                        artist.name.clone(),
+                        format_genres(&artist.genres),
+                        crate::api::cover_url(&artist.cover_uri, "400x400"),
+                        0,
+                        "",
+                        0,
+                        Some(entity_card_width),
+                        cx,
+                    )
+                    .into_any_element()
+                }));
                 div()
                     .v_flex()
                     .w_full()
@@ -26759,12 +26861,12 @@ mod tests {
     }
 
     #[test]
-    fn editorial_compilation_links_parse_as_internal_entities() {
+    fn block_entity_links_parse_as_internal_routes() {
         assert_eq!(
             parse_yandex_music_link(
                 "https://music.yandex.ru/entities/editorial-compilation/2026_editors_audiobooks_choice"
             ),
-            Some(YandexLink::EditorialCompilation(
+            Some(YandexLink::BlockEntities(
                 "2026_editors_audiobooks_choice".into()
             ))
         );
@@ -26772,9 +26874,19 @@ mod tests {
             parse_yandex_music_link(
                 "https://music.yandex.ru/entities/non-music-editorial-compilation/podcastsplaylists_winter"
             ),
-            Some(YandexLink::EditorialCompilation(
+            Some(YandexLink::BlockEntities(
                 "podcastsplaylists_winter".into()
             ))
+        );
+        assert_eq!(
+            parse_yandex_music_link("https://music.yandex.ru/entities/mixes-grid/podcasts_mixes"),
+            Some(YandexLink::BlockEntities("podcasts_mixes".into()))
+        );
+        assert_eq!(
+            parse_yandex_music_link(
+                "https://music.yandex.ru/non-music/editorial/playlist/catalogue_main_editorial"
+            ),
+            Some(YandexLink::BlockEntities("catalogue_main_editorial".into()))
         );
     }
 

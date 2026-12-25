@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Добавлено
+- Canonical BlockEntities generalized: внутренние `/entities` теперь поддерживают editorial compilations, chart albums, podcast mixes route и server playlist catalogues; playlist/artist entities парсятся без внешнего fallback, covers prefetch общий для всех supported types, likes/track counts берутся из outer item payload. Entity grid приведён к extracted official layout: container breakpoints `618/815/1010/1206px` → `3/4/5/6` columns и exact `7` columns на viewport `>=1920px`, gap `24px` desktop/`12px` compact.
 - Выбор языка интерфейса появился уже на экране входа, поэтому казахский/узбекский можно включить до авторизации.
 - CI теперь проверяет, что каждая строка, проведённая через UI translator, имеет казахский и узбекский перевод (`scripts/check_i18n.py`).
 
