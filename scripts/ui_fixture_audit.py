@@ -261,7 +261,7 @@ def make_fixture(root: Path, cover_port: int, width: int, height: int, theme: st
             "available": True,
             "lyrics_available": False,
             "explicit": False,
-            "content_type": kind,
+            "content_type": "" if kind == "music" else kind,
             "remember_position": kind in ("podcast", "audiobook"),
             "stream_position_sec": None,
             "stream_finished": False,
@@ -286,6 +286,9 @@ def make_fixture(root: Path, cover_port: int, width: int, height: int, theme: st
             "window_height": float(height),
             "interface_language": language,
             "light_theme": theme == "light",
+            "pinned_playlists": ["0:1"],
+            "pinned_albums": ["fixture-album"],
+            "pinned_artists": ["fixture-artist"],
         },
     }
     write_private(config / "settings.json", json.dumps(settings, ensure_ascii=False, indent=2))
@@ -472,6 +475,16 @@ class A11yDriver:
         except Exception:
             return []
 
+    def extents_of(self, name: str, occurrence: int = 0) -> tuple[int, int, int, int] | None:
+        try:
+            obj = self._find_live(name, occurrence=occurrence)
+            if obj is None:
+                return None
+            box = obj.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+            return (int(box.x), int(box.y), int(box.width), int(box.height))
+        except Exception:
+            return None
+
     def wait_name(self, name: str, timeout: float = 3.0, role: str | None = None) -> bool:
         deadline = time.time() + timeout
         while time.time() < deadline:
@@ -532,6 +545,17 @@ class A11yDriver:
         for _ in range(3):
             try:
                 entry = self.first_entry()
+                if entry is None:
+                    return False
+                return bool(entry.queryEditableText().setTextContents(text))
+            except Exception:
+                time.sleep(0.2)
+        return False
+
+    def set_entry_text(self, name: str, text: str) -> bool:
+        for _ in range(3):
+            try:
+                entry = self._find_live(name, role="entry")
                 if entry is None:
                     return False
                 return bool(entry.queryEditableText().setTextContents(text))
@@ -676,7 +700,7 @@ class AppHarness:
         time.sleep(settle)
 
     def capture(self, label: str) -> Path:
-        safe = re.sub(r"[^A-Za-z0-9_.-]+", "-", label).strip("-") or "capture"
+        safe = re.sub(r"[^\w().-]+", "-", label, flags=re.UNICODE).strip("-") or "capture"
         path = self.output / f"{safe}.png"
         wid = self.wait_window()
         proc = run_quiet(["import", "-window", str(wid), str(path)], timeout=8)
@@ -718,6 +742,76 @@ class AppHarness:
         self.log("action", f"mousemove fraction={x_fraction},{y_fraction}")
         time.sleep(settle)
 
+    def window_origin(self) -> tuple[int, int]:
+        try:
+            wid = self.wait_window()
+            proc = xdotool(["getwindowgeometry", "--shell", str(wid)], timeout=2)
+            values: dict[str, int] = {}
+            for line in proc.stdout.splitlines():
+                if "=" in line:
+                    key, value = line.split("=", 1)
+                    if key in ("X", "Y") and value.lstrip("-").isdigit():
+                        values[key] = int(value)
+            return (values.get("X", 0), values.get("Y", 0))
+        except Exception:
+            return (0, 0)
+
+    def object_extents(self, name: str, occurrence: int = 0) -> tuple[int, int, int, int] | None:
+        assert self.a11y is not None
+        extents = self.a11y.extents_of(name, occurrence=occurrence)
+        if extents is None:
+            return None
+        # accesskit_unix currently reports AT-SPI extents relative to the client
+        # window even when DESKTOP_COORDS is requested, so physical xdotool input
+        # must add the X11 window origin explicitly.
+        origin_x, origin_y = self.window_origin()
+        x, y, width, height = extents
+        return (x + origin_x, y + origin_y, width, height)
+
+    def mouse_click_object(self, name: str, occurrence: int = 0, button: int = 1, settle: float = 0.7) -> bool:
+        extents = self.object_extents(name, occurrence=occurrence)
+        if extents is None:
+            self.log("action", f"mouse-click {name!r} occurrence={occurrence} -> missing")
+            return False
+        x, y, width, height = extents
+        if width <= 0 or height <= 0:
+            self.log("action", f"mouse-click {name!r} occurrence={occurrence} -> empty extents")
+            return False
+        cx = x + width // 2
+        cy = y + height // 2
+        self.activate()
+        xdotool(["mousemove", str(cx), str(cy)], timeout=2)
+        xdotool(["click", str(button)], timeout=2)
+        self.log("action", f"mouse-click {name!r} occurrence={occurrence} button={button} at={cx},{cy}")
+        time.sleep(settle)
+        return True
+
+    def drag_object_horizontal(self, name: str, start_fraction: float, end_fraction: float, settle: float = 0.7) -> bool:
+        extents = self.object_extents(name)
+        if extents is None:
+            self.log("action", f"drag {name!r} -> missing")
+            return False
+        x, y, width, height = extents
+        if width <= 4 or height <= 0:
+            self.log("action", f"drag {name!r} -> bad extents {extents}")
+            return False
+        cy = y + height // 2
+        start_x = x + max(1, min(width - 1, int(width * start_fraction)))
+        end_x = x + max(1, min(width - 1, int(width * end_fraction)))
+        self.activate()
+        xdotool(["mousemove", str(start_x), str(cy)], timeout=2)
+        xdotool(["mousedown", "1"], timeout=2)
+        time.sleep(0.12)
+        midpoint = int((start_x + end_x) / 2)
+        xdotool(["mousemove", str(midpoint), str(cy)], timeout=2)
+        time.sleep(0.12)
+        xdotool(["mousemove", str(end_x), str(cy)], timeout=2)
+        time.sleep(0.12)
+        xdotool(["mouseup", "1"], timeout=2)
+        self.log("action", f"drag {name!r} {start_fraction}->{end_fraction} x={start_x}->{end_x}")
+        time.sleep(settle)
+        return True
+
     def click(self, name: str, occurrence: int = 0, role: str | None = None, settle: float = 0.7) -> bool:
         assert self.a11y is not None
         ok = self.a11y.click(name, occurrence=occurrence, role=role)
@@ -739,6 +833,20 @@ class AppHarness:
             xdotool(["type", "--delay", "12", text], timeout=5)
         self.log("action", f"type {text!r}")
         time.sleep(settle)
+
+    def type_entry(self, name: str, text: str, settle: float = 0.7) -> bool:
+        assert self.a11y is not None
+        ok = self.a11y.set_entry_text(name, text)
+        self.log("action", f"type-entry {name!r} {text!r} -> {ok}")
+        time.sleep(settle)
+        return ok
+
+    def find_name_containing(self, fragment: str) -> str | None:
+        assert self.a11y is not None
+        for name in self.a11y.names():
+            if fragment in name:
+                return name
+        return None
 
     def expect(self, name: str, present: bool = True, timeout: float = 2.0) -> bool:
         assert self.a11y is not None
@@ -1022,14 +1130,32 @@ def run_responsive_flow(harness: AppHarness) -> None:
     assert harness.a11y is not None
     pos = harness.wait_seek_position_above(1.0, timeout=4.0)
     harness.check("responsive fixture playback starts", pos is not None and pos > 1.0, f"position={pos}")
+    nonmusic_label = "Книги и подкасты" if harness.language == "ru" else "Books and podcasts"
+    playlists_label = "Плейлисты" if harness.language == "ru" else "Playlists"
+    back_label = "Назад" if harness.language == "ru" else "Back"
     for width in widths:
         harness.resize_to(width, 800)
         harness.key("ctrl+1", settle=0.45)
         harness.capture(f"responsive-{width}-home-player")
+        harness.key("ctrl+2", settle=0.55)
+        harness.capture(f"responsive-{width}-wave-player")
         harness.key("ctrl+f", settle=0.45)
         harness.capture(f"responsive-{width}-search")
         harness.key("ctrl+3", settle=0.45)
         harness.capture(f"responsive-{width}-library-player")
+        harness.key("ctrl+4", settle=0.55)
+        harness.capture(f"responsive-{width}-chart")
+        harness.key("ctrl+6", settle=0.55)
+        harness.capture(f"responsive-{width}-stations")
+        harness.mouse_click_object(nonmusic_label, settle=0.55)
+        harness.capture(f"responsive-{width}-nonmusic")
+        harness.key("ctrl+3", settle=0.45)
+        harness.mouse_click_object(playlists_label, settle=0.45)
+        playlist_name = harness.find_name_containing("Synthetic Fixture Playlist")
+        if playlist_name:
+            harness.mouse_click_object(playlist_name, settle=0.65)
+            harness.capture(f"responsive-{width}-playlist-detail")
+            harness.mouse_click_object(back_label, settle=0.4)
         harness.key("ctrl+q", settle=0.7)
         harness.capture(f"responsive-{width}-queue-player")
         harness.key("escape", settle=0.35)

@@ -10,6 +10,11 @@
 - Fullscreen now-playing queue/lyrics layout сохраняет fixed half-width primary pane: poster не наезжает на queue rows при длинных synthetic titles.
 - Linux AT-SPI accessibility: track rows exposed as actionable `list item`; settings and transport toggles publish descriptive localized names plus toggled/pressed state; playback activation restores root focus so Space/arrows control player transport/seek instead of reactivating hero or row.
 - Test isolation: tests overriding process-wide mock API base now share one cfg(test)-mutex, eliminating parallel cargo-test races.
+- Second polish: выбор темы «Как в системе» корректно следует текущей system light/dark appearance; appearance/search-filter rows expose localized accessible names and toggled state.
+- Second polish: после deferred-close context-menu action root keyboard focus восстанавливается, поэтому последующие hotkeys не теряются в удалённом menu control.
+- Second polish: nested album/queue/playlist row controls останавливают propagation и больше не открывают accidental track modal; synthetic playlist detail поддерживает deterministic local rename/reorder/remove без обращения к real account mutation APIs.
+- Second polish: sleep timer 15/30/60/after-track хранит точный selected mode вместо approximate remaining-time inference; track rows, library/podcast filters, player/detail/settings choices expose selected/toggled accessibility state.
+- Second polish: library back/forward controls остаются доступны после возврата из detail route; hotkey dialog rows exposed as named Linux AT-SPI list items.
 
 ### Доказательства
 - Fresh synthetic-fixture closure audit: core `17/17` checks PASS, auth `4/4` PASS, responsive dark/light at `900/1120/1440×800` PASS; evidence in `docs/screenshots/parity-closure-20261226/` and `docs/audit-evidence/parity-closure-20261226/`.

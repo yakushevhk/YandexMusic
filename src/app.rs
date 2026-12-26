@@ -2462,6 +2462,7 @@ pub struct YandexFast {
     command_palette_visible: bool,
     command_index: usize,
     context_menu: Option<ContextMenuState>,
+    restore_focus_after_context_menu: bool,
     settings_dialog: Option<SettingsDialog>,
     track_modal: Option<TrackModalState>,
     track_modal_generation: u64,
@@ -2626,6 +2627,7 @@ pub struct YandexFast {
     background_intensity: f32,
     crossfade_triggered_generation: u64,
     sleep_timer: Option<SleepTimer>,
+    sleep_timer_minutes: Option<u64>,
     sleep_fade_active: bool,
     history: Vec<HistoryEntry>,
     stats: ListeningStats,
@@ -4332,6 +4334,10 @@ fn accesskit_toggled(enabled: bool) -> gpui_kit::accesskit::Toggled {
     } else {
         gpui_kit::accesskit::Toggled::False
     }
+}
+
+fn appearance_light_for_target(system_dark: bool, target: Option<bool>) -> bool {
+    target.unwrap_or(!system_dark)
 }
 
 fn canonical_switch(
@@ -7230,6 +7236,82 @@ fn fixture_tracks_if_configured() -> Option<Vec<Track>> {
     (!tracks.is_empty()).then_some(tracks)
 }
 
+fn fixture_detail_cover(tracks: &[Track]) -> String {
+    tracks
+        .first()
+        .map(|track| track.cover_uri.clone())
+        .unwrap_or_default()
+}
+
+fn fixture_album_detail(album_id: &str, tracks: &[Track]) -> Option<(Album, Vec<Track>)> {
+    let podcast = album_id == "fixture-podcast";
+    if album_id != "fixture-album" && !podcast {
+        return None;
+    }
+    let detail_tracks: Vec<Track> = tracks
+        .iter()
+        .filter(|track| {
+            if podcast {
+                !track.content_type.is_empty()
+            } else {
+                track.content_type.is_empty()
+            }
+        })
+        .cloned()
+        .collect();
+    if detail_tracks.is_empty() {
+        return None;
+    }
+    Some((
+        Album {
+            id: album_id.into(),
+            title: if podcast {
+                "Synthetic Podcast".into()
+            } else {
+                "Synthetic Fixture Album".into()
+            },
+            artists: vec!["Synthetic Fixture".into()],
+            year: "2026".into(),
+            cover_uri: fixture_detail_cover(&detail_tracks),
+            track_count: detail_tracks.len() as u32,
+            content_type: if podcast {
+                "podcast".into()
+            } else {
+                String::new()
+            },
+            ..Default::default()
+        },
+        detail_tracks,
+    ))
+}
+
+fn fixture_playlist_detail(playlist: &Playlist, tracks: &[Track]) -> (Playlist, Vec<Track>) {
+    let detail_tracks = tracks.to_vec();
+    (
+        Playlist {
+            cover_uri: fixture_detail_cover(&detail_tracks),
+            track_count: detail_tracks.len() as u32,
+            ..playlist.clone()
+        },
+        detail_tracks,
+    )
+}
+
+fn fixture_artist_detail(artist: &Artist, tracks: &[Track]) -> (Artist, Vec<Track>, Vec<Album>) {
+    let detail_tracks = tracks.to_vec();
+    let album = fixture_album_detail("fixture-album", tracks)
+        .map(|(album, _)| album)
+        .unwrap_or_default();
+    (
+        Artist {
+            cover_uri: fixture_detail_cover(&detail_tracks),
+            ..artist.clone()
+        },
+        detail_tracks,
+        vec![album],
+    )
+}
+
 fn fixture_audio_if_configured(
     path: Option<&std::path::Path>,
     track: &Track,
@@ -8039,6 +8121,7 @@ impl YandexFast {
             command_palette_visible: false,
             command_index: 0,
             context_menu: None,
+            restore_focus_after_context_menu: false,
             settings_dialog: None,
             track_modal: None,
             track_modal_generation: 0,
@@ -8211,6 +8294,7 @@ impl YandexFast {
             background_intensity: settings.background_intensity.clamp(0.35, 1.35),
             crossfade_triggered_generation: 0,
             sleep_timer: None,
+            sleep_timer_minutes: None,
             sleep_fade_active: false,
             history: local::load_history(),
             stats: local::load_stats(),
@@ -8576,9 +8660,15 @@ impl YandexFast {
     fn set_sleep_timer(&mut self, minutes: Option<u64>, cx: &mut Context<Self>) {
         self.sleep_timer = minutes
             .map(|minutes| SleepTimer::At(Instant::now() + Duration::from_secs(minutes * 60)));
+        self.sleep_timer_minutes = minutes;
         self.sleep_fade_active = false;
         self.player.cancel_sleep_fade();
         cx.notify();
+    }
+
+    fn sleep_timer_minutes_selected(&self, minutes: u64) -> bool {
+        matches!(self.sleep_timer, Some(SleepTimer::At(_)))
+            && self.sleep_timer_minutes == Some(minutes)
     }
 
     fn set_output_device(&mut self, device: Option<String>, cx: &mut Context<Self>) {
@@ -9321,6 +9411,7 @@ impl YandexFast {
         }
         if matches!(self.sleep_timer, Some(SleepTimer::At(at)) if at <= Instant::now()) {
             self.sleep_timer = None;
+            self.sleep_timer_minutes = None;
             self.sleep_fade_active = false;
             self.player.cancel_sleep_fade();
             self.playback_intent_paused = true;
@@ -9658,15 +9749,16 @@ impl YandexFast {
                                     .collect::<Vec<_>>();
                                 let liked_tracks_cursor = liked_track_ids.len();
                                 this.library = Some(Arc::new(LibraryData {
-                                    liked_tracks: tracks,
+                                    liked_tracks: tracks.clone(),
                                     liked_track_ids,
                                     liked_tracks_cursor,
                                     playlists: vec![Playlist {
-                                        uid: 1,
+                                        uid: 0,
                                         kind: 1,
                                         title: "Synthetic Fixture Playlist".into(),
                                         owner: "local-fixture".into(),
-                                        track_count: 4,
+                                        track_count: tracks.len() as u32,
+                                        cover_uri: fixture_detail_cover(&tracks),
                                         revision: 1,
                                         ..Default::default()
                                     }],
@@ -9675,12 +9767,18 @@ impl YandexFast {
                                         title: "Synthetic Fixture Album".into(),
                                         artists: vec!["Synthetic Fixture".into()],
                                         year: "2026".into(),
-                                        track_count: 4,
+                                        cover_uri: fixture_detail_cover(&tracks),
+                                        track_count: tracks
+                                            .iter()
+                                            .filter(|track| track.content_type.is_empty())
+                                            .count()
+                                            as u32,
                                         ..Default::default()
                                     }],
                                     artists: vec![Artist {
                                         id: "fixture-artist".into(),
                                         name: "Synthetic Fixture".into(),
+                                        cover_uri: fixture_detail_cover(&tracks),
                                         ..Default::default()
                                     }],
                                     podcasts: vec![Album {
@@ -9688,11 +9786,17 @@ impl YandexFast {
                                         title: "Synthetic Podcast".into(),
                                         artists: vec!["Synthetic Fixture".into()],
                                         year: "2026".into(),
-                                        track_count: 2,
+                                        cover_uri: fixture_detail_cover(&tracks),
+                                        track_count: tracks
+                                            .iter()
+                                            .filter(|track| !track.content_type.is_empty())
+                                            .count()
+                                            as u32,
                                         content_type: "podcast".into(),
                                         ..Default::default()
                                     }],
                                 }));
+                                this.liked_ids = tracks.iter().map(|track| track.id.clone()).collect();
                                 this.library_loading = false;
                                 this.library_failed = false;
                             }
@@ -11145,6 +11249,26 @@ impl YandexFast {
             return;
         }
         let token = self.token.clone();
+        if token == "local-device-fixture-token" {
+            if let Some(DetailData::Playlist { playlist, .. }) = &mut self.detail {
+                playlist.title = title.clone();
+                playlist.revision = playlist.revision.saturating_add(1);
+            }
+            if let Some(library) = &mut self.library {
+                let library = Arc::make_mut(library);
+                if let Some(item) = library
+                    .playlists
+                    .iter_mut()
+                    .find(|item| item.uid == playlist.uid && item.kind == playlist.kind)
+                {
+                    item.title = title.clone();
+                    item.revision = item.revision.saturating_add(1);
+                }
+            }
+            self.show_notice(format!("Плейлист переименован в «{}»", title));
+            cx.notify();
+            return;
+        }
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
@@ -11528,6 +11652,19 @@ impl YandexFast {
         let playlist_uid = playlist.uid;
         let playlist_kind = playlist.kind;
         let token = self.token.clone();
+        if token == "local-device-fixture-token" {
+            if let Some(DetailData::Playlist { playlist, tracks }) = &mut self.detail {
+                if tracks.get(from).is_some_and(|item| item.id == track.id) && to < tracks.len() {
+                    let item = tracks.remove(from);
+                    tracks.insert(to, item);
+                    playlist.revision = playlist.revision.saturating_add(1);
+                }
+            }
+            self.bump_library_playlist_revision(playlist_uid, playlist_kind);
+            self.show_notice("Порядок треков обновлён".into());
+            cx.notify();
+            return;
+        }
         cx.spawn(async move |this, cx| {
             let moved_track = track.clone();
             let result = cx
@@ -11639,6 +11776,29 @@ impl YandexFast {
             return;
         };
         let token = self.token.clone();
+        if token == "local-device-fixture-token" {
+            if let Some(DetailData::Playlist { playlist, tracks }) = &mut self.detail {
+                if tracks.get(position).is_some_and(|item| item.id == track.id) {
+                    tracks.remove(position);
+                    playlist.revision = playlist.revision.saturating_add(1);
+                    playlist.track_count = tracks.len() as u32;
+                }
+            }
+            if let Some(library) = &mut self.library {
+                let library = Arc::make_mut(library);
+                if let Some(item) = library
+                    .playlists
+                    .iter_mut()
+                    .find(|item| item.kind == playlist.kind && item.uid == playlist.uid)
+                {
+                    item.revision = item.revision.saturating_add(1);
+                    item.track_count = item.track_count.saturating_sub(1);
+                }
+            }
+            self.show_notice(format!("«{}» убран из плейлиста", track.title));
+            cx.notify();
+            return;
+        }
         cx.spawn(async move |this, cx| {
             let moved_track = track.clone();
             let result = cx
@@ -12105,6 +12265,19 @@ impl YandexFast {
         self.detail_loading = true;
         let request_generation = self.invalidate_detail_requests();
         cx.notify();
+        if self.token == "local-device-fixture-token" {
+            if let Some(fixture_tracks) = fixture_tracks_if_configured() {
+                if let Some((album, tracks)) = fixture_album_detail(&album_id, &fixture_tracks) {
+                    let mut urls = cover_urls_for_tracks(&tracks);
+                    urls.insert(0, crate::api::cover_url(&album.cover_uri, "400x400"));
+                    self.prefetch_covers(urls, cx);
+                    self.detail_loading = false;
+                    self.detail = Some(DetailData::Album { album, tracks });
+                    cx.notify();
+                    return;
+                }
+            }
+        }
         let token = self.token.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
@@ -12141,6 +12314,28 @@ impl YandexFast {
         self.detail_loading = true;
         let request_generation = self.invalidate_detail_requests();
         cx.notify();
+        if self.token == "local-device-fixture-token" && artist.id == "fixture-artist" {
+            if let Some(fixture_tracks) = fixture_tracks_if_configured() {
+                let (artist, tracks, albums) = fixture_artist_detail(&artist, &fixture_tracks);
+                let mut urls = cover_urls_for_tracks(&tracks);
+                urls.extend(
+                    albums
+                        .iter()
+                        .map(|album| crate::api::cover_url(&album.cover_uri, "400x400")),
+                );
+                urls.insert(0, crate::api::cover_url(&artist.cover_uri, "400x400"));
+                self.prefetch_covers(urls, cx);
+                self.detail_loading = false;
+                self.detail = Some(DetailData::Artist {
+                    artist,
+                    tracks,
+                    albums,
+                    similar_artists: Vec::new(),
+                });
+                cx.notify();
+                return;
+            }
+        }
         let token = self.token.clone();
         cx.spawn(async move |this, cx| {
             let artist_id = artist.id.clone();
@@ -12202,6 +12397,18 @@ impl YandexFast {
         self.detail_loading = true;
         let request_generation = self.invalidate_detail_requests();
         cx.notify();
+        if self.token == "local-device-fixture-token" {
+            if let Some(fixture_tracks) = fixture_tracks_if_configured() {
+                let (playlist, tracks) = fixture_playlist_detail(&playlist, &fixture_tracks);
+                let mut urls = cover_urls_for_tracks(&tracks);
+                urls.insert(0, playlist.cover_url("400x400"));
+                self.prefetch_covers(urls, cx);
+                self.detail_loading = false;
+                self.detail = Some(DetailData::Playlist { playlist, tracks });
+                cx.notify();
+                return;
+            }
+        }
         let token = self.token.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
@@ -14216,32 +14423,34 @@ impl YandexFast {
         }
         cx.notify();
         let token = self.token.clone();
-        let request_track_id = track_id.clone();
-        cx.spawn(async move |this, cx| {
-            let result = cx
-                .background_spawn(async move {
-                    let client = YandexClient::new(token);
-                    if undoing {
-                        client.undislike_track(account.uid, &request_track_id)
-                    } else {
-                        client.dislike_track(account.uid, &request_track_id)
+        if token != "local-device-fixture-token" {
+            let request_track_id = track_id.clone();
+            cx.spawn(async move |this, cx| {
+                let result = cx
+                    .background_spawn(async move {
+                        let client = YandexClient::new(token);
+                        if undoing {
+                            client.undislike_track(account.uid, &request_track_id)
+                        } else {
+                            client.dislike_track(account.uid, &request_track_id)
+                        }
+                    })
+                    .await;
+                this.update(cx, |this, cx| {
+                    if let Err(err) = result {
+                        if undoing {
+                            this.disliked_ids.insert(track_id.clone());
+                        } else {
+                            this.disliked_ids.remove(&track_id);
+                        }
+                        this.show_error(format!("Дизлайк: {err:#}"));
                     }
+                    cx.notify();
                 })
-                .await;
-            this.update(cx, |this, cx| {
-                if let Err(err) = result {
-                    if undoing {
-                        this.disliked_ids.insert(track_id.clone());
-                    } else {
-                        this.disliked_ids.remove(&track_id);
-                    }
-                    this.show_error(format!("Дизлайк: {err:#}"));
-                }
-                cx.notify();
+                .ok();
             })
-            .ok();
-        })
-        .detach();
+            .detach();
+        }
         if !undoing {
             self.next_track(true, cx);
         }
@@ -14323,6 +14532,9 @@ impl YandexFast {
         self.apply_like_state(track.clone(), !liked, None);
         cx.notify();
         let token = self.token.clone();
+        if token == "local-device-fixture-token" {
+            return;
+        }
         let track_id = track.id.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
@@ -14623,6 +14835,7 @@ impl YandexFast {
     }
 
     fn close_context_menu_deferred(&mut self, cx: &mut Context<Self>) {
+        self.restore_focus_after_context_menu = true;
         cx.spawn(async move |this, cx| {
             cx.background_spawn(async move {
                 std::thread::sleep(Duration::from_millis(OVERLAY_CLICK_GRACE_MS));
@@ -15217,7 +15430,8 @@ impl YandexFast {
                         None => self.system_theme,
                     };
                     gpui_kit::base::Button::new(format!("account-appearance-{index}"))
-                        .accessibility_label(english)
+                        .accessibility_label(self.tr(russian, english))
+                        .aria_toggled(accesskit_toggled(selected))
                         .h(px(48.))
                         .w_full()
                         .h_flex()
@@ -15249,12 +15463,13 @@ impl YandexFast {
                         .on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
                             this.system_theme = target.is_none();
-                            let light = target.unwrap_or(system_dark);
+                            let light = appearance_light_for_target(system_dark, target);
                             this.light_theme = light;
                             LIGHT_THEME.store(light, Ordering::Relaxed);
                             Self::apply_component_theme(window, cx, light);
                             this.persist_settings();
                             this.close_context_menu_deferred(cx);
+                            this.root_focus.focus(window, cx);
                             cx.notify();
                         }))
                         .into_any_element()
@@ -15842,6 +16057,7 @@ impl YandexFast {
                     let selected = self.lossless == target_lossless && self.efficient == target_efficient;
                     let row = gpui_kit::base::Button::new(id)
                         .accessibility_label(self.tr(russian, english))
+                        .aria_toggled(accesskit_toggled(selected))
                         .v_flex()
                         .w_full()
                         .gap_1()
@@ -17291,6 +17507,7 @@ impl YandexFast {
                                         .icon(IconName::Heart)
                                         .accessibility_label(self.tr("Лайк", "Like"))
                                         .selected(self.liked_ids.contains(&track.id))
+                                        .toggled(self.liked_ids.contains(&track.id))
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.toggle_like_current(cx)
                                         })),
@@ -17303,6 +17520,7 @@ impl YandexFast {
                                             .icon(IconName::ThumbsDown)
                                             .accessibility_label(self.tr("Не нравится", "Dislike"))
                                             .selected(self.disliked_ids.contains(&track.id))
+                                            .toggled(self.disliked_ids.contains(&track.id))
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.dislike_current(cx)
                                             })),
@@ -17314,6 +17532,7 @@ impl YandexFast {
                                             .icon(IconName::Shuffle)
                                             .accessibility_label(self.tr("Перемешать", "Shuffle"))
                                             .selected(self.shuffle)
+                                            .toggled(self.shuffle)
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.toggle_shuffle(cx)
                                             })),
@@ -17329,6 +17548,7 @@ impl YandexFast {
                                             })
                                             .accessibility_label(self.tr("Повтор", "Repeat"))
                                             .selected(self.repeat != RepeatMode::Off)
+                                            .toggled(self.repeat != RepeatMode::Off)
                                             .on_click(
                                                 cx.listener(|this, _, _, cx| this.cycle_repeat(cx)),
                                             ),
@@ -18189,6 +18409,7 @@ impl YandexFast {
                                 IconName::Bookmark
                             })
                             .selected(pinned)
+                            .toggled(pinned)
                             .accessibility_label(if pinned {
                                 self.tr("Открепить", "Unpin")
                             } else {
@@ -18277,6 +18498,7 @@ impl YandexFast {
                                                     },
                                                 ))
                                                 .selected(liked)
+                                                .toggled(liked)
                                                 .accessibility_label(if liked {
                                                     self.tr("В избранном", "Liked")
                                                 } else {
@@ -18539,6 +18761,7 @@ impl YandexFast {
             color_black().opacity(0.0)
         })
         .accessibility_label(format!("{} — {}", track.artist_line(), track.title))
+        .aria_selected(keyboard_selected || multi_selected)
         .role(Role::ListItem)
         .on_click(cx.listener({
             let track = track.clone();
@@ -18901,6 +19124,7 @@ impl YandexFast {
                             .on_click(cx.listener({
                                 let album_id = track.album_id.clone();
                                 move |this, _, window, cx| {
+                                    cx.stop_propagation();
                                     this.open_album(album_id.clone(), Some(window), cx)
                                 }
                             })),
@@ -18918,6 +19142,7 @@ impl YandexFast {
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(move |this, _, _, cx| {
+                                    cx.stop_propagation();
                                     this.queue_dragging = Some(index);
                                     cx.notify();
                                 }),
@@ -18933,6 +19158,7 @@ impl YandexFast {
                                     self.tr("Переместить в очереди выше", "Move up in queue"),
                                 )
                                 .on_click(cx.listener(move |this, _, _, cx| {
+                                    cx.stop_propagation();
                                     if index > 0 {
                                         this.move_queue_track(index, index - 1, cx);
                                     }
@@ -18947,6 +19173,7 @@ impl YandexFast {
                                     self.tr("Переместить в очереди ниже", "Move down in queue"),
                                 )
                                 .on_click(cx.listener(move |this, _, _, cx| {
+                                    cx.stop_propagation();
                                     this.move_queue_track(index, index + 1, cx);
                                 })),
                         )
@@ -18967,6 +19194,7 @@ impl YandexFast {
                                     cx.listener({
                                         let playlist = playlist.clone();
                                         move |this, _, _, cx| {
+                                            cx.stop_propagation();
                                             if let Some(DetailData::Playlist { tracks, .. }) =
                                                 &this.detail
                                             {
@@ -18990,6 +19218,7 @@ impl YandexFast {
                             .on_click(cx.listener({
                                 let playlist = playlist.clone();
                                 move |this, _, _, cx| {
+                                    cx.stop_propagation();
                                     if index > 0 {
                                         this.move_playlist_track(
                                             playlist.clone(),
@@ -19010,6 +19239,7 @@ impl YandexFast {
                             .on_click(cx.listener({
                                 let playlist = playlist.clone();
                                 move |this, _, _, cx| {
+                                    cx.stop_propagation();
                                     this.move_playlist_track(
                                         playlist.clone(),
                                         index,
@@ -19029,6 +19259,7 @@ impl YandexFast {
                             .on_click(cx.listener({
                                 let track = track.clone();
                                 move |this, _, _, cx| {
+                                    cx.stop_propagation();
                                     this.remove_playlist_track(
                                         playlist.clone(),
                                         index,
@@ -21544,6 +21775,7 @@ impl YandexFast {
                 SearchFilter::Books => "search-filter-books",
             })
             .accessibility_label(label)
+            .aria_toggled(accesskit_toggled(active))
             .h(px(36.))
             .max_w(px(200.))
             .px_4()
@@ -22517,6 +22749,12 @@ impl YandexFast {
                 });
         };
 
+        if self.page == Page::Library
+            && (!self.nav_history.is_empty() || !self.nav_forward.is_empty())
+        {
+            content = content.child(self.navigation_controls(cx));
+        }
+
         let tab_button = |id: &'static str,
                           tab: LibraryTab,
                           label: &'static str,
@@ -22528,6 +22766,7 @@ impl YandexFast {
                 .ghost()
                 .xsmall()
                 .selected(active)
+                .toggled(active)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.library_tab = tab;
                     if matches!(
@@ -22714,13 +22953,16 @@ impl YandexFast {
                         ]
                         .into_iter()
                         .map(|(sort, id, label)| {
-                            let button = Button::new(id).ghost().xsmall().label(label).on_click(
-                                cx.listener(move |this, _, _, cx| {
+                            let button = Button::new(id)
+                                .ghost()
+                                .xsmall()
+                                .label(label)
+                                .toggled(self.library_sort == sort)
+                                .on_click(cx.listener(move |this, _, _, cx| {
                                     this.library_sort = sort;
                                     this.persist_settings();
                                     cx.notify();
-                                }),
-                            );
+                                }));
                             if self.library_sort == sort {
                                 button.primary()
                             } else {
@@ -23034,6 +23276,7 @@ impl YandexFast {
                                         self.tr("Приватный", "Private")
                                     })
                                     .selected(self.create_playlist_public)
+                                    .toggled(self.create_playlist_public)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.create_playlist_public = !this.create_playlist_public;
                                         cx.notify();
@@ -23449,6 +23692,7 @@ impl YandexFast {
                         .child({
                             let button = Button::new("podcast-filter-all")
                                 .label(self.tr("Все", "All"))
+                                .toggled(self.podcast_filter == PodcastShelfFilter::All)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.podcast_filter = PodcastShelfFilter::All;
                                     cx.notify();
@@ -23462,6 +23706,7 @@ impl YandexFast {
                         .child({
                             let button = Button::new("podcast-filter-podcasts")
                                 .label(self.tr("Подкасты", "Podcasts"))
+                                .toggled(self.podcast_filter == PodcastShelfFilter::Podcasts)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.podcast_filter = PodcastShelfFilter::Podcasts;
                                     cx.notify();
@@ -23475,6 +23720,7 @@ impl YandexFast {
                         .child({
                             let button = Button::new("podcast-filter-audiobooks")
                                 .label(self.tr("Аудиокниги", "Audiobooks"))
+                                .toggled(self.podcast_filter == PodcastShelfFilter::Audiobooks)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.podcast_filter = PodcastShelfFilter::Audiobooks;
                                     cx.notify();
@@ -26117,7 +26363,7 @@ impl YandexFast {
                                                     } else {
                                                         IconName::Bookmark
                                                     })
-                                                    .selected(pinned)
+                                                    .selected(pinned).toggled(pinned)
                                                     .accessibility_label(if pinned {
                                                         self.tr("Открепить", "Unpin")
                                                     } else {
@@ -26330,6 +26576,7 @@ impl YandexFast {
                                                         IconName::Bookmark
                                                     })
                                                     .selected(pinned)
+                                                    .toggled(pinned)
                                                     .accessibility_label(if pinned {
                                                         self.tr("Открепить", "Unpin")
                                                     } else {
@@ -26546,6 +26793,7 @@ impl YandexFast {
                                                         IconName::Bookmark
                                                     })
                                                     .selected(pinned)
+                                                    .toggled(pinned)
                                                     .on_click(cx.listener({
                                                         let playlist = playlist.clone();
                                                         move |this, _, _, cx| {
@@ -26714,6 +26962,7 @@ impl YandexFast {
                                                                 self.tr("Приватный", "Private")
                                                             })
                                                             .selected(public)
+                                                            .toggled(public)
                                                             .on_click(cx.listener({
                                                                 let playlist = playlist.clone();
                                                                 move |this, _, _, cx| {
@@ -27088,6 +27337,7 @@ impl YandexFast {
                                                             .ghost()
                                                             .icon(IconName::Shuffle)
                                                             .selected(self.shuffle)
+                                                            .toggled(self.shuffle)
                                                             .accessibility_label(
                                                                 self.tr("Перемешать", "Shuffle"),
                                                             )
@@ -27163,6 +27413,7 @@ impl YandexFast {
                                                             .selected(
                                                                 self.repeat != RepeatMode::Off,
                                                             )
+                                                            .toggled(self.repeat != RepeatMode::Off)
                                                             .accessibility_label(
                                                                 self.tr("Повтор", "Repeat"),
                                                             )
@@ -27202,6 +27453,7 @@ impl YandexFast {
                                                 .icon(IconName::ListMusic)
                                                 .accessibility_label(self.tr("Очередь", "Queue"))
                                                 .selected(self.now_playing_play_queue)
+                                                .toggled(self.now_playing_play_queue)
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.now_playing_play_queue =
                                                         !this.now_playing_play_queue;
@@ -27226,6 +27478,7 @@ impl YandexFast {
                                                         .ghost()
                                                         .icon(IconName::MicVocal)
                                                         .selected(sync_lyrics_open)
+                                                        .toggled(sync_lyrics_open)
                                                         .accessibility_label(self.tr(
                                                             "Синхронный текст",
                                                             "Synced lyrics",
@@ -27247,6 +27500,7 @@ impl YandexFast {
                                                 .ghost()
                                                 .icon(IconName::Heart)
                                                 .selected(self.liked_ids.contains(&track.id))
+                                                .toggled(self.liked_ids.contains(&track.id))
                                                 .accessibility_label(self.tr("Лайк", "Like"))
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.toggle_like_current(cx)
@@ -28092,7 +28346,7 @@ impl YandexFast {
                                         this.set_interface_language(language, window, cx);
                                     },
                                 ));
-                                button.ghost().selected(active)
+                                button.ghost().selected(active).toggled(active)
                             }),
                         ),
                     )
@@ -28226,15 +28480,15 @@ impl YandexFast {
                         div().h_flex().gap_2()
                             .child({
                                 let button = Button::new("quality-lossless").label(self.tr("Превосходное", "Superb")).on_click(cx.listener(|this, _, _, cx| { this.set_stream_quality(true, false, cx); cx.notify(); }));
-                                button.ghost().selected(self.lossless)
+                                button.ghost().selected(self.lossless).toggled(self.lossless)
                             })
                             .child({
                                 let button = Button::new("quality-hq").label(self.tr("Оптимальное", "Balanced")).on_click(cx.listener(|this, _, _, cx| { this.set_stream_quality(false, false, cx); cx.notify(); }));
-                                button.ghost().selected(!self.lossless && !self.efficient)
+                                button.ghost().selected(!self.lossless && !self.efficient).toggled(!self.lossless && !self.efficient)
                             })
                             .child({
                                 let button = Button::new("quality-efficient").label(self.tr("Экономичное", "Efficient")).on_click(cx.listener(|this, _, _, cx| { this.set_stream_quality(false, true, cx); cx.notify(); }));
-                                button.ghost().selected(self.efficient)
+                                button.ghost().selected(self.efficient).toggled(self.efficient)
                             })
                     )
             )
@@ -28256,7 +28510,7 @@ impl YandexFast {
                                 let button = Button::new(id).label(label).on_click(cx.listener(move |this, _, _, cx| {
                                     this.set_animation_quality(quality, cx);
                                 }));
-                                button.ghost().selected(self.animation_quality == quality)
+                                button.ghost().selected(self.animation_quality == quality).toggled(self.animation_quality == quality)
                             }),
                         )
                     )
@@ -28277,7 +28531,7 @@ impl YandexFast {
                                     this.persist_settings();
                                     cx.notify();
                                 }));
-                                button.ghost().selected(self.animation_style == style)
+                                button.ghost().selected(self.animation_style == style).toggled(self.animation_style == style)
                             }),
                         )
                     )
@@ -28292,7 +28546,7 @@ impl YandexFast {
                                 .into_iter()
                                 .map(|(speed, id, label)| {
                                     let button = Button::new(id).label(label).on_click(cx.listener(move |this, _, _, cx| this.set_playback_speed(speed, cx)));
-                                    button.ghost().selected((self.playback_speed - speed).abs() < 0.01)
+                                    button.ghost().selected((self.playback_speed - speed).abs() < 0.01).toggled((self.playback_speed - speed).abs() < 0.01)
                                 }),
                         )
                     )
@@ -28312,7 +28566,7 @@ impl YandexFast {
                                                 .on_click(cx.listener(move |this, _, window, cx| {
                                                     this.set_eq_preset(preset, window, cx)
                                                 }));
-                                            button.ghost().selected(self.eq_preset == preset)
+                                            button.ghost().selected(self.eq_preset == preset).toggled(self.eq_preset == preset)
                                         }),
                                 )
                             )
@@ -28342,7 +28596,7 @@ impl YandexFast {
                                     let button = Button::new(id).label(label).on_click(cx.listener(move |this, _, _, cx| {
                                         this.set_crossfade_seconds(seconds, cx)
                                     }));
-                                    button.ghost().selected((self.crossfade_seconds - seconds).abs() < 0.05 && self.crossfade_enabled)
+                                    button.ghost().selected((self.crossfade_seconds - seconds).abs() < 0.05 && self.crossfade_enabled).toggled((self.crossfade_seconds - seconds).abs() < 0.05 && self.crossfade_enabled)
                                 }),
                             )
                     )
@@ -28363,7 +28617,7 @@ impl YandexFast {
                                     let button = Button::new(id).label(label).on_click(cx.listener(move |this, _, _, cx| {
                                         this.set_prefetch_mode(mode, cx)
                                     }));
-                                    button.ghost().selected(self.prefetch_mode == mode)
+                                    button.ghost().selected(self.prefetch_mode == mode).toggled(self.prefetch_mode == mode)
                                 }),
                             )
                     )
@@ -28380,7 +28634,7 @@ impl YandexFast {
                                     let button = Button::new(id).label(label).on_click(cx.listener(move |this, _, _, cx| {
                                         this.set_background_intensity(intensity, cx)
                                     }));
-                                    button.ghost().selected((self.background_intensity - intensity).abs() < 0.04)
+                                    button.ghost().selected((self.background_intensity - intensity).abs() < 0.04).toggled((self.background_intensity - intensity).abs() < 0.04)
                                 }),
                             )
                     )
@@ -28425,7 +28679,7 @@ impl YandexFast {
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.set_output_device(None, cx)
                                             }));
-                                        button.ghost().selected(self.output_device.is_none())
+                                        button.ghost().selected(self.output_device.is_none()).toggled(self.output_device.is_none())
                                     })
                                     .children(self.output_devices.clone().into_iter().take(4).map(|(name, is_default)| {
                                         let selected = self.output_device.as_deref() == Some(name.as_str());
@@ -28438,25 +28692,46 @@ impl YandexFast {
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 this.set_output_device(Some(name.clone()), cx)
                                             }));
-                                        button.ghost().selected(selected)
+                                        button.ghost().selected(selected).toggled(selected)
                                     })),
                             )
                             .child(settings_item_description(self.tr("При выборе текущий трек перезапускается с той же позиции. Если устройство пропадает во время воспроизведения, плеер сначала сам пробует fallback на другое доступное устройство.", "When selected, the current track restarts from the same position. If the device disappears during playback, the player first tries to fall back to another available device."))),
                     )
                     .child(
                         div().h_flex().gap_2().flex_wrap()
-                            .child(Button::new("sleep-off").label(self.tr("Без таймера", "No timer")).on_click(cx.listener(|this, _, _, cx| this.set_sleep_timer(None, cx))))
-                            .child(Button::new("sleep-15").label(self.tr("15 мин", "15 min")).on_click(cx.listener(|this, _, _, cx| this.set_sleep_timer(Some(15), cx))))
-                            .child(Button::new("sleep-30").label(self.tr("30 мин", "30 min")).on_click(cx.listener(|this, _, _, cx| this.set_sleep_timer(Some(30), cx))))
-                            .child(Button::new("sleep-60").label(self.tr("60 мин", "60 min")).on_click(cx.listener(|this, _, _, cx| this.set_sleep_timer(Some(60), cx))))
+                            .child({
+                                let button = Button::new("sleep-off").label(self.tr("Без таймера", "No timer")).on_click(cx.listener(|this, _, _, cx| this.set_sleep_timer(None, cx)));
+                                button.ghost().selected(self.sleep_timer.is_none()).toggled(self.sleep_timer.is_none())
+                            })
+                            .children([15_u64, 30, 60].into_iter().map(|minutes| {
+                                let selected = self.sleep_timer_minutes_selected(minutes);
+                                let button = Button::new(format!("sleep-{minutes}"))
+                                    .label(self.tr(
+                                        match minutes {
+                                            15 => "15 мин",
+                                            30 => "30 мин",
+                                            _ => "60 мин",
+                                        },
+                                        match minutes {
+                                            15 => "15 min",
+                                            30 => "30 min",
+                                            _ => "60 min",
+                                        },
+                                    ))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.set_sleep_timer(Some(minutes), cx)
+                                    }));
+                                button.ghost().selected(selected).toggled(selected).into_any_element()
+                            }))
                             .child({
                                 let button = Button::new("sleep-track").label(self.tr("После трека", "After track")).on_click(cx.listener(|this, _, _, cx| {
                                     this.sleep_timer = Some(SleepTimer::EndOfTrack);
+                                    this.sleep_timer_minutes = None;
                                     this.sleep_fade_active = false;
                                     this.player.cancel_sleep_fade();
                                     cx.notify();
                                 }));
-                                button.ghost().selected(self.sleep_timer == Some(SleepTimer::EndOfTrack))
+                                button.ghost().selected(self.sleep_timer == Some(SleepTimer::EndOfTrack)).toggled(self.sleep_timer == Some(SleepTimer::EndOfTrack))
                             })
                     )
                     .child(settings_item_description(self.tr("За последние 15 секунд громкость плавно уходит в ноль; режим «После трека» специально отключает crossfade-переход на следующий трек.", "During the final 15 seconds the volume fades smoothly to zero; “After track” mode intentionally disables the crossfade transition to the next track.")))
@@ -28574,7 +28849,7 @@ impl YandexFast {
                                     this.persist_settings();
                                     cx.notify();
                                 }));
-                                button.ghost().selected(self.debug_overlay)
+                                button.ghost().selected(self.debug_overlay).toggled(self.debug_overlay)
                             })
                     )
                     .child(settings_item_description(self.tr("Отчёт содержит только версию, ОС, аудио-backend, размер кеша и состояние обновлений — токен и личные данные в него не попадают.", "The report contains only the version, OS, audio backend, cache size and update state — no token or personal data is included.")))
@@ -28681,7 +28956,7 @@ impl YandexFast {
                 let rows: Vec<(&str, Vec<&str>)> = vec![
                     (
                         self.tr("Включить музыку/поставить на паузу", "Play/pause music"),
-                        vec!["K"],
+                        vec!["K", "or", "Space"],
                     ),
                     (self.tr("Отключить/включить звук", "Mute/unmute"), vec!["M"]),
                     (
@@ -28727,8 +29002,10 @@ impl YandexFast {
                     .px_4()
                     .pb_6()
                     .overflow_y_scrollbar()
-                    .children(rows.into_iter().map(|(label, keys)| {
-                        div()
+                    .children(rows.into_iter().enumerate().map(|(index, (label, keys))| {
+                        ListItem::new(format!("hotkey-row-{index}"))
+                            .accessibility_label(label)
+                            .role(Role::ListItem)
                             .h_flex()
                             .w_full()
                             .items_center()
@@ -30083,6 +30360,10 @@ fn wave_dark_chrome(page: Page, mini_player: bool) -> bool {
 
 impl Render for YandexFast {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.restore_focus_after_context_menu && self.context_menu.is_none() {
+            self.restore_focus_after_context_menu = false;
+            self.root_focus.focus(window, cx);
+        }
         self.debug_frame_count = self.debug_frame_count.saturating_add(1);
         let wave_dark_scene = wave_dark_chrome(self.page, self.mini_player);
         let title_bar = TitleBar::new()
@@ -31036,12 +31317,12 @@ pub fn run() {
 mod tests {
     use super::{
         account_epoch_valid, account_subscription_summary, analyze_audio_envelope,
-        analyze_cover_palette, canonical_seek_player_width, crossfade_gate_open,
-        discard_seek_after_prepare_error, fixture_audio_if_configured, format_continue_remaining,
-        format_track_time_left, global_plain_shortcut_allowed, home_sticky_tabs_visible,
-        issue_draft_decision, kazakh_text, latest_changelog, now_playing_primary_width,
-        open_url_with, parse_csv_line, parse_yandex_music_link, playback_quality_badge,
-        player_end_event_current, playlist_csv, post_load_seek_target,
+        analyze_cover_palette, appearance_light_for_target, canonical_seek_player_width,
+        crossfade_gate_open, discard_seek_after_prepare_error, fixture_audio_if_configured,
+        format_continue_remaining, format_track_time_left, global_plain_shortcut_allowed,
+        home_sticky_tabs_visible, issue_draft_decision, kazakh_text, latest_changelog,
+        now_playing_primary_width, open_url_with, parse_csv_line, parse_yandex_music_link,
+        playback_quality_badge, player_end_event_current, playlist_csv, post_load_seek_target,
         prefetch_fence_state_matches, prefetch_key_completion_owns_generation, prepare_audio,
         publish_transport_truth, rate_limited, redacted_output_device_label,
         remapped_queue_index_after_move, remove_token_file_at, scoped_plain_shortcut_allowed,
@@ -31663,6 +31944,14 @@ mod tests {
         fn drain_events(&self) -> Vec<souvlaki::MediaControlEvent> {
             Vec::new()
         }
+    }
+
+    #[test]
+    fn system_appearance_choice_follows_system_darkness() {
+        assert!(!appearance_light_for_target(true, None));
+        assert!(appearance_light_for_target(false, None));
+        assert!(appearance_light_for_target(true, Some(true)));
+        assert!(!appearance_light_for_target(false, Some(false)));
     }
 
     #[test]
