@@ -135,6 +135,7 @@ Linux package/build check passed locally: release binary built with `cargo build
 | `cargo clippy --all-targets --locked -- -D warnings` | PASS |
 | `cargo build --release --locked --bin yandexfast` | PASS |
 | `git diff --check` | PASS |
+| `bash -n scripts/*.sh` | PASS |
 | Synthetic core UI/AT-SPI E2E | PASS — `17/17` checks, 39 captures |
 | Synthetic auth UI E2E | PASS — `4/4` checks, redacted fixture-only device-code captures |
 | Responsive dark/light UI E2E | PASS — both playback/resize checks pass at `900/1120/1440×800`, 20 captures per theme |
