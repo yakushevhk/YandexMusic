@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-26
+
+### Исправлено
+- Rapid transport regression: pause или resume во время delayed backend load больше не проходит через restart path только потому, что player ещё пустой. Последний user pause intent применяется после `Load` в channel order, поэтому immediate pause не приводит к повторному открытию/запуску трека.
+- Seek во время delayed backend load больше не теряется и не перетирается saved resume position: последний user target сохраняется одним pending value, применяется ровно один раз после подготовки player и имеет приоритет над automatic resume.
+- Committed drag/keyboard/media seek preview теперь остаётся единым position source на desktop, fullscreen, expanded mini и collapsed mini до тех пор, пока backend position не достигнет цели; stale position events не возвращают thumb/timecode назад. Preview очищается по backend catch-up или bounded timeout, а generation/track/account reset по-прежнему отменяет stale interaction. Internal shared slider state синхронизируется с committed target без emission нового seek event, поэтому не появляется duplicate seek.
+- Direct user seek paths (`previous restart`, OS media `SetPosition`, bookmark click) используют тот же queued generation-aware path, а zero/missing duration остаётся disabled/no-op.
+
+### Доказательства
+- Synthetic non-musical delayed-large-file regression на v1.0.1 воспроизвёл два fixture open и playing state после immediate pause; после исправления fixture открывается один раз и player остаётся paused. FIFO delayed-backend regression на v1.0.1 терял 80% seek (`0:00/0:12` до и после backend); после исправления preview/position остаётся около `0:09/0:12` до и после backend.
+- Добавлены captures `60`–`70` в `docs/screenshots/v1`: fail/pass loading pause/seek, fullscreen shared preview, mini shared state, generation next во время pending drag, narrow `560×420`/`960×600` dark/light RU/EN keyboard matrix.
+
 ## [1.0.1] - 2026-12-26
 
 ### Исправлено

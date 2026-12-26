@@ -4,16 +4,16 @@ YandexFast is an unofficial, independent, open-source desktop client for Yandex 
 
 The primary documentation is the Russian root `README.md`. This page is a concise English summary for contributors.
 
-## v1.0.1 scope
+## v1.0.2 scope
 
-Version 1.0.1 is a scoped canonical seek-drag patch on the strict v1.0.0 desktop UI-parity milestone. The project follows the legal clean-room desktop reference without an arbitrary redesign. The saturated yellow/red/magenta My Vibe flame is intentional reference appearance and is not dimmed or palette-shifted.
+Version 1.0.2 is a transport/queue correctness patch on the strict v1.0.x desktop UI-parity milestone. Pause and seek actions during delayed backend loading now preserve the latest user intent instead of restarting the track or dropping the target; the committed seek preview remains the shared position source until playback catches up. The project follows the legal clean-room desktop reference without an arbitrary redesign. The saturated yellow/red/magenta My Vibe flame is intentional reference appearance and is not dimmed or palette-shifted.
 
 Implemented and locally verified areas include:
 
 - canonical `204/72px` sidebar and five-item desktop navigation;
 - full-width bottom player with a single canonical timeline/seek — no duplicate waveform progress;
 - subtle full-height progress wash, hidden `4px` hover/focus seek strip, yellow played fill, `12px` thumb and elapsed/duration popovers;
-- mouse and keyboard seek, transport controls, queue, volume and sound settings;
+- mouse and keyboard seek, transport controls, queue, volume and sound settings, including rapid pause/seek during loading;
 - canonical right-side Wave settings and sound/EQ sheets;
 - Home/My Vibe hero, Collection overview, fullscreen player, mini player and empty/error surfaces;
 - RU/EN/KK/UZ UI chrome, dark/light themes, responsive layouts and high-DPI spot checks.

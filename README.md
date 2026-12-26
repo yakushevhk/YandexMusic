@@ -14,7 +14,7 @@
 
 ## Текущая версия
 
-`v1.0.1` — scoped patch поверх strict v1.0.0 UI-parity этапа: canonical drag preview/seek без изменения утверждённого desktop-дизайна. Насыщенный жёлто-красно-пурпурный фон «Моей волны» является intentional reference appearance и не затемняется.
+`v1.0.2` — transport/queue correctness patch поверх strict v1.0.x UI-parity этапа: pause/seek во время delayed backend load не перезапускают трек и не теряются, committed preview остаётся единым источником позиции до backend catch-up. Утверждённый desktop-дизайн и палитра не менялись. Насыщенный жёлто-красно-пурпурный фон «Моей волны» является intentional reference appearance и не затемняется.
 
 ## Скачать
 
@@ -31,11 +31,11 @@ Release workflow публикует ровно четыре platform-архив�
 
 ## Что реализовано и проверено
 
-| Область | Статус v1.0.1 |
+| Область | Статус v1.0.2 |
 |---|---|
 | Desktop shell | нижний плеер занимает всю ширину под sidebar/content; canonical `204/72px` sidebar |
 | Навигация | пять canonical пунктов, exact `192px` item geometry, `48px` rows, overlay shortcut badges без layout jumps |
-| Player | один canonical timeline/seek: subtle full-height progress wash, hidden `4px` hover/focus strip, yellow progress, `12px` thumb, elapsed/duration popovers, mouse и keyboard seek |
+| Player | один canonical timeline/seek: subtle full-height progress wash, hidden `4px` hover/focus strip, yellow progress, `12px` thumb, elapsed/duration popovers, mouse и keyboard seek; rapid pause/seek during loading сохраняет последнее user intent без restart |
 | Queue | fullscreen очередь `Сейчас играет` / `Далее в очереди` на synthetic fixture |
 | Fullscreen player | poster-centered layout; hover показывает canonical overlay controls |
 | Home / «Моя волна» | hero `56vh` min `500px`, saturated flame, tabs «Для вас»/«Тренды», Wave settings sheet |
@@ -66,6 +66,8 @@ Release workflow публикует ровно четыре platform-архив�
 ![Wave settings](docs/screenshots/v1/10-wave-settings-panel-1280x800.png)
 ![Equalizer](docs/screenshots/v1/15-sound-settings-eq-1280x800.png)
 ![Responsive small viewport](docs/screenshots/v1/20-560x420-library-playing-nohover.png)
+![Loading pause fix](docs/screenshots/v1/61-transport-loading-pause-after-v102.png)
+![Loading seek fix](docs/screenshots/v1/63-transport-loading-seek-after-v102.png)
 
 Короткий synthetic walkthrough: [walkthrough.mp4](docs/screenshots/v1/walkthrough.mp4). Дополнительные captures: [docs/screenshots/v1/](docs/screenshots/v1/) — все шесть viewport sizes, nohover/hover/Ctrl, mini player, fullscreen hover, RU/EN/KK/UZ, dark/light и scale-2.
 
