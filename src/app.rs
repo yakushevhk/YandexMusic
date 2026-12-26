@@ -29401,11 +29401,31 @@ impl YandexFast {
                                     .bg(color_yellow()),
                             ),
                     )
-                    .when(self.duration > 0.0, |this| {
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(seek_elapsed_x))
+                            .top(-px(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT
+                                + CANONICAL_PLAYER_SEEK_TIMECODE_GAP))
+                            .h(px(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT))
+                            .px(px(10.))
+                            .flex()
+                            .items_center()
+                            .rounded_xl()
+                            .bg(color_panel2())
+                            .border_1()
+                            .border_color(color_border())
+                            .text_size(px(13.))
+                            .line_height(px(18.))
+                            .font_medium()
+                            .text_color(color_fg())
+                            .child(seek_elapsed_label.clone()),
+                    )
+                    .when(!seek_end_overlap, |this| {
                         this.child(
                             div()
                                 .absolute()
-                                .left(px(seek_elapsed_x))
+                                .right_0()
                                 .top(-px(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT
                                     + CANONICAL_PLAYER_SEEK_TIMECODE_GAP))
                                 .h(px(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT))
@@ -29420,30 +29440,8 @@ impl YandexFast {
                                 .line_height(px(18.))
                                 .font_medium()
                                 .text_color(color_fg())
-                                .child(seek_elapsed_label.clone()),
+                                .child(seek_duration_label.clone()),
                         )
-                        .when(!seek_end_overlap, |this| {
-                            this.child(
-                                div()
-                                    .absolute()
-                                    .right_0()
-                                    .top(-px(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT
-                                        + CANONICAL_PLAYER_SEEK_TIMECODE_GAP))
-                                    .h(px(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT))
-                                    .px(px(10.))
-                                    .flex()
-                                    .items_center()
-                                    .rounded_xl()
-                                    .bg(color_panel2())
-                                    .border_1()
-                                    .border_color(color_border())
-                                    .text_size(px(13.))
-                                    .line_height(px(18.))
-                                    .font_medium()
-                                    .text_color(color_fg())
-                                    .child(seek_duration_label.clone()),
-                            )
-                        })
                     })
                     .child(
                         div()
