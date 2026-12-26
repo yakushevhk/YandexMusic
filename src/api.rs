@@ -1877,8 +1877,10 @@ impl YandexClient {
 
     pub fn home(&self) -> Result<HomeData> {
         if let Ok(landing) = self.canonical_home_landing() {
+            let chart = self.chart().unwrap_or_default();
             return Ok(HomeData {
                 landing: Some(landing),
+                chart,
                 ..HomeData::default()
             });
         }
@@ -3946,5 +3948,54 @@ mod tests {
         let mut body = Vec::new();
         response.read_to_end(&mut body).unwrap();
         assert_eq!(body, b"0123456789");
+    }
+    #[test]
+    fn canonical_home_keeps_chart_tracks() {
+        use std::io::{Read as _, Write as _};
+        use std::net::TcpListener;
+
+        static HOME_API_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _serial = HOME_API_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(3) {
+                let mut stream = stream.unwrap();
+                let mut buf = [0_u8; 8192];
+                let read = stream.read(&mut buf).unwrap();
+                let request = String::from_utf8_lossy(&buf[..read]);
+                let path = request
+                    .lines()
+                    .next()
+                    .and_then(|line| line.split_whitespace().nth(1))
+                    .unwrap_or("/");
+                let body = if path.starts_with("/landing/skeleton/main/tabs") {
+                    r#"{"tabs":[{"title":"Synthetic tab","subtitle":"","covers":[]}]}"#
+                } else if path.starts_with("/landing/skeleton/main") {
+                    r#"{"blocks":[{"type":"TABS","data":{"selectedTabIndex":0,"tabs":[{"title":"Synthetic tab","blocks":[]}]}}]}"#
+                } else if path.starts_with("/landing3/chart") {
+                    r#"{"result":{"chart":{"tracks":[{"track":{"id":"1","realId":"1","title":"Synthetic chart tone","durationMs":1000,"available":true,"artists":[],"albums":[]}}]}}}"#
+                } else {
+                    r#"{}"#
+                };
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                stream.write_all(response.as_bytes()).unwrap();
+            }
+        });
+
+        set_test_api_base(Some(base));
+        let home = YandexClient::new("synthetic")
+            .home()
+            .expect("synthetic canonical home");
+        set_test_api_base(None);
+        assert!(home.landing.is_some());
+        assert_eq!(home.chart.len(), 1);
+        assert_eq!(home.chart[0].id, "1");
     }
 }

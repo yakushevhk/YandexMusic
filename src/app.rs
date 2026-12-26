@@ -2390,39 +2390,33 @@ fn save_settings(settings: &AppSettings) -> local::StoreResult<()> {
 
 fn latest_changelog() -> (String, Vec<String>) {
     let text = include_str!("../CHANGELOG.md");
-    let Some(start) = text
-        .find(
-            "
-## [",
-        )
-        .map(|index| index + 1)
-        .or_else(|| text.find("## ["))
-    else {
-        return (String::new(), vec!["Changelog пока пуст".into()]);
-    };
-    let rest = &text[start..];
-    let end = rest[3..]
-        .find(
-            "
-## [",
-        )
-        .map(|offset| offset + 3)
-        .unwrap_or(rest.len());
-    let section = &rest[..end];
-    let version = section
-        .strip_prefix("## [")
-        .and_then(|line| line.split(']').next())
-        .unwrap_or_default()
-        .to_string();
-    let lines = section
-        .lines()
-        .skip(1)
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .take(28)
-        .map(str::to_string)
-        .collect();
-    (version, lines)
+    let lines: Vec<&str> = text.lines().collect();
+    for (start, heading) in lines.iter().enumerate() {
+        if !heading.starts_with("## [") {
+            continue;
+        }
+        let version = heading
+            .strip_prefix("## [")
+            .and_then(|line| line.split(']').next())
+            .unwrap_or_default()
+            .to_string();
+        if version.is_empty() || version.eq_ignore_ascii_case("unreleased") {
+            continue;
+        }
+        let mut end = start + 1;
+        while end < lines.len() && !lines[end].starts_with("## [") {
+            end += 1;
+        }
+        let notes = lines[start + 1..end]
+            .iter()
+            .map(|line| line.trim())
+            .filter(|line| !line.is_empty())
+            .take(28)
+            .map(str::to_string)
+            .collect();
+        return (version, notes);
+    }
+    (String::new(), vec!["Changelog пока пуст".into()])
 }
 
 #[derive(Clone)]
@@ -3955,6 +3949,14 @@ fn format_nonmusic_pub_date(pub_date: &str, language: InterfaceLanguage) -> Stri
     }
 }
 
+fn now_playing_primary_width(viewport_width: f32, compact: bool, additional: bool) -> f32 {
+    if compact || !additional {
+        viewport_width
+    } else {
+        viewport_width * 0.5
+    }
+}
+
 fn remapped_queue_index_after_move(current: usize, from: usize, to: usize) -> usize {
     if current == from {
         to
@@ -4324,7 +4326,19 @@ fn page_title(title: impl Into<SharedString>) -> Div {
         .child(title.into())
 }
 
-fn canonical_switch(id: impl Into<ElementId>, checked: bool) -> gpui_kit::base::Button {
+fn accesskit_toggled(enabled: bool) -> gpui_kit::accesskit::Toggled {
+    if enabled {
+        gpui_kit::accesskit::Toggled::True
+    } else {
+        gpui_kit::accesskit::Toggled::False
+    }
+}
+
+fn canonical_switch(
+    id: impl Into<ElementId>,
+    checked: bool,
+    label: impl Into<SharedString>,
+) -> gpui_kit::base::Button {
     let pure_yellow = gpui_kit::Hsla {
         h: 1.0 / 6.0,
         s: 1.0,
@@ -4332,7 +4346,8 @@ fn canonical_switch(id: impl Into<ElementId>, checked: bool) -> gpui_kit::base::
         a: 1.0,
     };
     gpui_kit::base::Button::new(id)
-        .accessibility_label(if checked { "Enabled" } else { "Disabled" })
+        .accessibility_label(label)
+        .aria_toggled(accesskit_toggled(checked))
         .w(px(32.))
         .h(px(20.))
         .rounded_full()
@@ -12937,6 +12952,79 @@ impl YandexFast {
         self.play_tracks_with_mode(queue, index, wave, cx);
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn activate_track_row_click(
+        &mut self,
+        track: &Track,
+        tracks: &TrackRowQueue,
+        index: usize,
+        wave: bool,
+        queue_reorder: bool,
+        editable_row: bool,
+        click_count: usize,
+        modifiers: Modifiers,
+        cx: &mut Context<Self>,
+    ) {
+        if self.content_click_blocked_by_overlay() {
+            return;
+        }
+        if (queue_reorder || editable_row) && (modifiers.control || modifiers.platform) {
+            if editable_row {
+                if !self.detail_selected.insert(index) {
+                    self.detail_selected.remove(&index);
+                }
+                self.detail_selection_anchor = Some(index);
+            } else {
+                if !self.queue_selected.insert(index) {
+                    self.queue_selected.remove(&index);
+                }
+                self.queue_selection_anchor = Some(index);
+            }
+            cx.notify();
+            return;
+        }
+        if (queue_reorder || editable_row) && modifiers.shift {
+            let (anchor, selected) = if editable_row {
+                (
+                    self.detail_selection_anchor.unwrap_or(index),
+                    &mut self.detail_selected,
+                )
+            } else {
+                (
+                    self.queue_selection_anchor.unwrap_or(index),
+                    &mut self.queue_selected,
+                )
+            };
+            let (start, end) = if anchor <= index {
+                (anchor, index)
+            } else {
+                (index, anchor)
+            };
+            selected.extend(start..=end);
+            cx.notify();
+            return;
+        }
+        if !track.available || track.duration_ms == 0 {
+            self.show_notice("Трек недоступен в Яндекс Музыке".into());
+            cx.notify();
+            return;
+        }
+        if click_count >= 2 {
+            self.track_modal_generation = self.track_modal_generation.wrapping_add(1);
+            let queue = match tracks {
+                TrackRowQueue::Snapshot(tracks) => tracks.as_ref().clone(),
+                TrackRowQueue::LikedLibrary => self
+                    .library
+                    .as_ref()
+                    .map(|library| library.liked_tracks.clone())
+                    .unwrap_or_default(),
+            };
+            self.play_tracks_with_mode(queue, index, wave, cx);
+        } else {
+            self.schedule_track_modal(track.clone(), tracks.clone(), index, wave, cx);
+        }
+    }
+
     fn play_tracks_with_mode(
         &mut self,
         tracks: Vec<Track>,
@@ -15812,11 +15900,18 @@ impl YandexFast {
                                 .text_color(color_fg())
                                 .child(self.tr("Эквалайзер", "Equalizer")),
                         )
-                        .child(canonical_switch("sound-eq-toggle", eq_enabled).on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                this.set_eq_enabled(!this.eq_enabled, cx);
-                            }),
-                        ))
+                        .child(
+                            canonical_switch(
+                                "sound-eq-toggle",
+                                eq_enabled,
+                                self.tr("Эквалайзер", "Equalizer"),
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.set_eq_enabled(!this.eq_enabled, cx);
+                                },
+                            )),
+                        )
                         .into_any_element(),
                 );
                 let frequency_sliders = self
@@ -18444,6 +18539,28 @@ impl YandexFast {
             color_black().opacity(0.0)
         })
         .accessibility_label(format!("{} — {}", track.artist_line(), track.title))
+        .role(Role::ListItem)
+        .on_click(cx.listener({
+            let track = track.clone();
+            let tracks = tracks.clone();
+            move |this, event: &ClickEvent, window, cx| {
+                let click_count = event.click_count();
+                this.activate_track_row_click(
+                    &track,
+                    &tracks,
+                    index,
+                    wave,
+                    queue_reorder,
+                    editable_row,
+                    click_count,
+                    event.modifiers(),
+                    cx,
+                );
+                if click_count >= 2 {
+                    this.root_focus.focus(window, cx);
+                }
+            }
+        }))
         .opacity(if unavailable { 0.56 } else { 1.0 })
         .on_mouse_down(
             MouseButton::Right,
@@ -18750,74 +18867,22 @@ impl YandexFast {
                         .on_click(cx.listener({
                             let track = track.clone();
                             let tracks = tracks.clone();
-                            move |this, event: &ClickEvent, _, cx| {
-                                if this.content_click_blocked_by_overlay() {
-                                    return;
-                                }
-                                let modifiers = event.modifiers();
-                                if (queue_reorder || editable_row)
-                                    && (modifiers.control || modifiers.platform)
-                                {
-                                    if editable_row {
-                                        if !this.detail_selected.insert(index) {
-                                            this.detail_selected.remove(&index);
-                                        }
-                                        this.detail_selection_anchor = Some(index);
-                                    } else {
-                                        if !this.queue_selected.insert(index) {
-                                            this.queue_selected.remove(&index);
-                                        }
-                                        this.queue_selection_anchor = Some(index);
-                                    }
-                                    cx.notify();
-                                    return;
-                                }
-                                if (queue_reorder || editable_row) && modifiers.shift {
-                                    let (anchor, selected) = if editable_row {
-                                        (
-                                            this.detail_selection_anchor.unwrap_or(index),
-                                            &mut this.detail_selected,
-                                        )
-                                    } else {
-                                        (
-                                            this.queue_selection_anchor.unwrap_or(index),
-                                            &mut this.queue_selected,
-                                        )
-                                    };
-                                    let (start, end) = if anchor <= index {
-                                        (anchor, index)
-                                    } else {
-                                        (index, anchor)
-                                    };
-                                    selected.extend(start..=end);
-                                    cx.notify();
-                                    return;
-                                }
-                                if unavailable {
-                                    this.show_notice("Трек недоступен в Яндекс Музыке".into());
-                                    cx.notify();
-                                    return;
-                                }
-                                if event.click_count() >= 2 {
-                                    this.track_modal_generation =
-                                        this.track_modal_generation.wrapping_add(1);
-                                    let queue = match &tracks {
-                                        TrackRowQueue::Snapshot(tracks) => tracks.as_ref().clone(),
-                                        TrackRowQueue::LikedLibrary => this
-                                            .library
-                                            .as_ref()
-                                            .map(|library| library.liked_tracks.clone())
-                                            .unwrap_or_default(),
-                                    };
-                                    this.play_tracks_with_mode(queue, index, wave, cx);
-                                } else {
-                                    this.schedule_track_modal(
-                                        track.clone(),
-                                        tracks.clone(),
-                                        index,
-                                        wave,
-                                        cx,
-                                    );
+                            move |this, event: &ClickEvent, window, cx| {
+                                cx.stop_propagation();
+                                let click_count = event.click_count();
+                                this.activate_track_row_click(
+                                    &track,
+                                    &tracks,
+                                    index,
+                                    wave,
+                                    queue_reorder,
+                                    editable_row,
+                                    click_count,
+                                    event.modifiers(),
+                                    cx,
+                                );
+                                if click_count >= 2 {
+                                    this.root_focus.focus(window, cx);
                                 }
                             }
                         })),
@@ -22937,7 +23002,10 @@ impl YandexFast {
                                 .size_5()
                                 .text_color(color_dim()),
                         )
-                        .on_click(cx.listener(|this, _, _, cx| this.play_liked_collection(cx))),
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.play_liked_collection(cx);
+                            this.root_focus.focus(window, cx);
+                        })),
                 );
                 if self.liked_tracks_loading {
                     content = content.child(div().px_1().child(muted(self.tr(
@@ -26963,6 +27031,11 @@ impl YandexFast {
         };
         let sync_lyrics_open = self.now_playing_sync_lyrics && track.lyrics_available;
         let now_playing_additional = sync_lyrics_open || self.now_playing_play_queue;
+        let now_playing_primary_width = now_playing_primary_width(
+            self.viewport_width,
+            compact_now_playing,
+            now_playing_additional,
+        );
         let queue_panel = self
             .now_playing_play_queue
             .then(|| self.render_queue_embedded(cx));
@@ -26977,13 +27050,8 @@ impl YandexFast {
             .child(
                 div()
                     .v_flex()
-                    .when(!compact_now_playing && now_playing_additional, |this| {
-                        this.w(relative(0.5))
-                    })
-                    .when(compact_now_playing || !now_playing_additional, |this| {
-                        this.w_full()
-                    })
-                    .min_w_0()
+                    .w(px(now_playing_primary_width))
+                    .flex_shrink_0()
                     .items_center()
                     .justify_center()
                     .when(short_now_playing, |this| this.gap_1())
@@ -27334,6 +27402,7 @@ impl YandexFast {
                         this.w(px(0.)).h(px(0.)).invisible()
                     })
                     .when(compact_now_playing, |this| this.w_full().max_h(px(560.)))
+                    .min_w_0()
                     .min_h_0()
                     .overflow_y_scrollbar()
                     .flex_shrink_0()
@@ -27948,6 +28017,7 @@ impl YandexFast {
                 canonical_switch(
                     "settings-lite-version-toggle",
                     self.animation_quality == AnimationQuality::Eco,
+                    self.tr("Включить lite-версию", "Turn on the lite version"),
                 )
                 .on_click(cx.listener(|this, _, _, cx| {
                     let quality = if this.animation_quality == AnimationQuality::Eco {
@@ -27962,12 +28032,15 @@ impl YandexFast {
             .child(settings_toggle_row(
                 self.tr("Плавные переходы между треками", "Crossfade between tracks"),
                 None,
-                canonical_switch("settings-crossfade-toggle", self.crossfade_enabled).on_click(
-                    cx.listener(|this, _, _, cx| {
-                        let enabled = !this.crossfade_enabled;
-                        this.set_crossfade_enabled(enabled, cx)
-                    }),
-                ),
+                canonical_switch(
+                    "settings-crossfade-toggle",
+                    self.crossfade_enabled,
+                    self.tr("Плавные переходы между треками", "Crossfade between tracks"),
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    let enabled = !this.crossfade_enabled;
+                    this.set_crossfade_enabled(enabled, cx)
+                })),
             ))
             .child(shortcuts_row)
             .child(about_row)
@@ -28098,7 +28171,7 @@ impl YandexFast {
                             .child(settings_toggle_row(
                                 self.tr("Светлая тема", "Light theme"),
                                 None,
-                                canonical_switch("light-theme-toggle", self.light_theme).on_click(cx.listener(
+                                canonical_switch("light-theme-toggle", self.light_theme, self.tr("Светлая тема", "Light theme")).on_click(cx.listener(
                                     |this, _, window, cx| {
                                         this.system_theme = false;
                                         this.light_theme = !this.light_theme;
@@ -28112,7 +28185,7 @@ impl YandexFast {
                             .child(settings_toggle_row(
                                 self.tr("Компактная панель", "Compact sidebar"),
                                 None,
-                                canonical_switch("compact-sidebar-toggle", self.compact_sidebar).on_click(cx.listener(
+                                canonical_switch("compact-sidebar-toggle", self.compact_sidebar, self.tr("Компактная панель", "Compact sidebar")).on_click(cx.listener(
                                     |this, _, _, cx| {
                                         this.compact_sidebar = !this.compact_sidebar;
                                         this.persist_settings();
@@ -28123,7 +28196,7 @@ impl YandexFast {
                             .child(settings_toggle_row(
                                 self.tr("Компактные треки", "Compact tracks"),
                                 None,
-                                canonical_switch("compact-tracklist-toggle", self.compact_tracklist).on_click(cx.listener(
+                                canonical_switch("compact-tracklist-toggle", self.compact_tracklist, self.tr("Компактные треки", "Compact tracks")).on_click(cx.listener(
                                     |this, _, _, cx| {
                                         this.compact_tracklist = !this.compact_tracklist;
                                         this.persist_settings();
@@ -28134,7 +28207,7 @@ impl YandexFast {
                             .child(settings_toggle_row(
                                 self.tr("Подсказки клавиш", "Shortcut hints"),
                                 None,
-                                canonical_switch("shortcut-hints-toggle", self.shortcut_hints).on_click(cx.listener(
+                                canonical_switch("shortcut-hints-toggle", self.shortcut_hints, self.tr("Подсказки клавиш", "Shortcut hints")).on_click(cx.listener(
                                     |this, _, _, cx| {
                                         this.shortcut_hints = !this.shortcut_hints;
                                         this.persist_settings();
@@ -28248,7 +28321,7 @@ impl YandexFast {
                         settings_toggle_row(
                             self.tr("Плавный переход", "Crossfade"),
                             Some(self.tr("короткое overlap-смешивание при смене треков", "short overlap when tracks change").into()),
-                            canonical_switch("crossfade-toggle", self.crossfade_enabled).on_click(cx.listener(
+                            canonical_switch("crossfade-toggle", self.crossfade_enabled, self.tr("Плавные переходы между треками", "Crossfade between tracks")).on_click(cx.listener(
                                 |this, _, _, cx| {
                                     let enabled = !this.crossfade_enabled;
                                     this.set_crossfade_enabled(enabled, cx)
@@ -28315,7 +28388,7 @@ impl YandexFast {
                         settings_toggle_row(
                             self.tr("Уведомления смены трека", "Track change notifications"),
                             Some(self.tr("native notification при переходе на новый трек", "native notification when a new track starts").into()),
-                            canonical_switch("track-notifications-toggle", self.track_notifications).on_click(cx.listener(
+                            canonical_switch("track-notifications-toggle", self.track_notifications, self.tr("Уведомления смены трека", "Track change notifications")).on_click(cx.listener(
                                 |this, _, _, cx| {
                                     this.track_notifications = !this.track_notifications;
                                     this.persist_settings();
@@ -28331,7 +28404,7 @@ impl YandexFast {
                                 "opt-in LRCLIB: отправляет название, исполнителя, альбом и длительность трека",
                                 "opt-in LRCLIB: sends track title, artist, album and duration",
                             ).into()),
-                            canonical_switch("word-sync-toggle", self.word_synced_lyrics).on_click(cx.listener(
+                            canonical_switch("word-sync-toggle", self.word_synced_lyrics, self.tr("Точная подсветка слов", "Precise word lyrics")).on_click(cx.listener(
                                 |this, _, _, cx| this.toggle_word_synced_lyrics(cx),
                             )),
                         ),
@@ -28416,7 +28489,7 @@ impl YandexFast {
                                     "выключение останавливает будущие проверки, но не отменяет уже начатую загрузку или установку",
                                     "turning it off stops future checks but does not cancel a download or installation already in progress",
                                 ).into()),
-                                canonical_switch("auto-update-toggle", self.auto_update).on_click(cx.listener(
+                                canonical_switch("auto-update-toggle", self.auto_update, self.tr("Автообновление", "Auto-update")).on_click(cx.listener(
                                     |this, _, _, cx| {
                                         this.auto_update = !this.auto_update;
                                         this.persist_settings();
@@ -29474,6 +29547,7 @@ impl YandexFast {
                                         "Не нравится"
                                     },
                                 )
+                                .aria_toggled(accesskit_toggled(disliked))
                                 .disabled(self.current_track.is_none())
                                 .on_click(cx.listener(|this, _, _, cx| this.dislike_current(cx))),
                             )
@@ -29492,6 +29566,7 @@ impl YandexFast {
                                             self.current_track.is_none(),
                                             self.tr("Перемешать", "Shuffle"),
                                         )
+                                        .aria_toggled(accesskit_toggled(self.shuffle))
                                         .disabled(self.current_track.is_none())
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.toggle_shuffle(cx)),
@@ -29630,6 +29705,9 @@ impl YandexFast {
                                             self.current_track.is_none(),
                                             self.tr("Повтор", "Repeat"),
                                         )
+                                        .aria_toggled(accesskit_toggled(
+                                            self.repeat != RepeatMode::Off,
+                                        ))
                                         .disabled(self.current_track.is_none())
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.cycle_repeat(cx)),
@@ -29646,6 +29724,7 @@ impl YandexFast {
                                     self.current_track.is_none(),
                                     self.tr("Лайк текущего трека", "Like current track"),
                                 )
+                                .aria_toggled(accesskit_toggled(liked))
                                 .disabled(self.current_track.is_none())
                                 .on_click(
                                     cx.listener(|this, _, _, cx| this.toggle_like_current(cx)),
@@ -29882,6 +29961,7 @@ impl YandexFast {
                                             self.tr("Выключить звук", "Mute")
                                         },
                                     )
+                                    .aria_toggled(accesskit_toggled(self.muted_volume.is_some()))
                                     .on_click(cx.listener(
                                         |this, _, window, cx| this.toggle_mute(window, cx),
                                     )),
@@ -30959,8 +31039,9 @@ mod tests {
         analyze_cover_palette, canonical_seek_player_width, crossfade_gate_open,
         discard_seek_after_prepare_error, fixture_audio_if_configured, format_continue_remaining,
         format_track_time_left, global_plain_shortcut_allowed, home_sticky_tabs_visible,
-        issue_draft_decision, kazakh_text, open_url_with, parse_csv_line, parse_yandex_music_link,
-        playback_quality_badge, player_end_event_current, playlist_csv, post_load_seek_target,
+        issue_draft_decision, kazakh_text, latest_changelog, now_playing_primary_width,
+        open_url_with, parse_csv_line, parse_yandex_music_link, playback_quality_badge,
+        player_end_event_current, playlist_csv, post_load_seek_target,
         prefetch_fence_state_matches, prefetch_key_completion_owns_generation, prepare_audio,
         publish_transport_truth, rate_limited, redacted_output_device_label,
         remapped_queue_index_after_move, remove_token_file_at, scoped_plain_shortcut_allowed,
@@ -31379,6 +31460,13 @@ mod tests {
         assert_eq!(prepared.info.quality, "fixture");
         assert_eq!(prepared.info.bitrate, 0);
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn now_playing_additional_panel_keeps_primary_half_width() {
+        assert_eq!(now_playing_primary_width(1280.0, false, true), 640.0);
+        assert_eq!(now_playing_primary_width(1280.0, false, false), 1280.0);
+        assert_eq!(now_playing_primary_width(900.0, true, true), 900.0);
     }
 
     #[test]
@@ -32191,5 +32279,12 @@ cache: path redacted";
         assert_eq!(CANONICAL_PLAYER_SEEK_HIT_OVERHANG, 6.0);
         assert_eq!(CANONICAL_PLAYER_SEEK_TIMECODE_GAP, 8.0);
         assert_eq!(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT, 38.0);
+    }
+    #[test]
+    fn latest_changelog_skips_unreleased_section() {
+        let (version, lines) = latest_changelog();
+        assert_eq!(version, env!("CARGO_PKG_VERSION"));
+        assert!(!version.eq_ignore_ascii_case("unreleased"));
+        assert!(!lines.is_empty());
     }
 }
