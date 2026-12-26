@@ -14,64 +14,124 @@
 
 ## Текущая версия
 
-`v1.0.3` — transport correctness patch поверх strict v1.0.x UI-parity этапа: duplicate/stale seek release не создаёт второй backend seek, pending seek не имеет timeout до реальной backend dispatch, monotonic seek revisions защищают latest target/crossfade/end-of-track от stale events, prepare error очищает stale target перед retry. Утверждённый desktop-дизайн и палитра не менялись. Насыщенный жёлто-красно-пурпурный фон «Моей волны» является intentional reference appearance и не затемняется.
+Актуальный релиз: **`v1.0.3`**. Текущий source tree дополнительно содержит post-release parity-closure исправления: Chart не теряет треки при успешном canonical landing, встроенные release notes пропускают `Unreleased`, fullscreen queue не наезжает на обложку, Linux AT-SPI видит track rows как clickable list items, settings и transport switches публикуют descriptive names/`pressed` state, а keyboard focus после запуска playback возвращается в root для seek shortcuts.
 
-## Скачать
+Насыщенный жёлто-красно-пурпурный фон «Моей волны» — intentional reference appearance; он не затемняется и не перекрашивается cover/mood palette.
+
+## Скачать и установить
 
 Актуальные сборки публикуются на странице [GitHub Releases](https://github.com/yakushevhk/YandexMusic/releases):
 
-| Платформа | Артефакт | Проверка публикации |
+| Платформа | Артефакт | Статус публикации |
 |---|---|---|
-| Linux x86_64 | `yandexfast-linux-x86_64.tar.gz` | архив распаковывается, binary запускается на isolated synthetic fixture |
-| macOS universal | `yandexfast-macos-universal.zip` / `.dmg` | universal binary, plist, ad-hoc signature, ZIP/DMG structure проверяются в release workflow |
-| Windows x86_64 | `yandexfast-windows-x86_64.zip` | архив и manifest проверяются в release workflow |
+| Linux x86_64 | `yandexfast-linux-x86_64.tar.gz` | binary + README/LICENSE/Inter license; локально проверяется tar structure и SHA256 |
+| macOS universal | `yandexfast-macos-universal.zip` / `.dmg` | universal binary, plist и ad-hoc signature проверяются в release workflow; **notarization отсутствует** |
+| Windows x86_64 | `yandexfast-windows-x86_64.zip` | archive/manifest проверяются в release workflow; commercial signature отсутствует |
 | Контрольные суммы | `SHA256SUMS.txt` | обязательный artifact, сверяется перед публикацией |
 
-Release workflow публикует ровно четыре platform-архива и `SHA256SUMS.txt`; временные manifest-файлы не входят в release. macOS-сборка **ad-hoc signed, но не notarized**. Полная интерактивная проверка macOS/Windows не заявляется без нативных машин; CI собирает и проверяет артефакты на всех трёх ОС.
+Короткая установка:
+
+```bash
+# Linux
+tar -xzf yandexfast-linux-x86_64.tar.gz
+sha256sum -c --ignore-missing SHA256SUMS.txt
+./yandexfast
+```
+
+Подробные инструкции, первый запуск macOS/Windows и сборка из исходников: [docs/installation.md](docs/installation.md). Release workflow публикует ровно четыре platform-архива и `SHA256SUMS.txt`; временные manifest-файлы в release не входят. Полная интерактивная проверка macOS/Windows не заявляется без нативных машин.
+
+## Вход в аккаунт и приватность
+
+Рекомендуемый вход — OAuth Device Flow: нажмите **Войти**, откройте `https://ya.ru/device` на любом своём устройстве и введите одноразовый код из приложения. Не публикуйте этот код и никому не передавайте OAuth-токен.
+
+- Токен хранится только локально: Linux `~/.config/yandexfast/token` с правами `0600`; пути macOS/Windows описаны в [docs/authentication.md](docs/authentication.md).
+- Токен не записывается в `settings.json`, diagnostics, screenshots или логи приложения.
+- Аудиопоток не сохраняется как offline download: streaming bytes остаются memory-only, а `~/.cache/yandexfast/audio` должен оставаться пустым.
+- Локальные JSON stores bounded/private/atomic; corrupt files сохраняются в private backup вместо silent overwrite.
+- Диагностический отчёт не содержит токен, историю, треки или персональные данные аккаунта.
 
 ## Что реализовано и проверено
 
-| Область | Статус v1.0.3 |
+| Область | Текущий статус |
 |---|---|
 | Desktop shell | нижний плеер занимает всю ширину под sidebar/content; canonical `204/72px` sidebar |
 | Навигация | пять canonical пунктов, exact `192px` item geometry, `48px` rows, overlay shortcut badges без layout jumps |
-| Player | один canonical timeline/seek: subtle full-height progress wash, hidden `4px` hover/focus strip, yellow progress, `12px` thumb, elapsed/duration popovers, mouse и keyboard seek; rapid pause/seek during loading сохраняет последнее user intent без restart; delayed pending seek не snapback-ится, duplicate release игнорируется, prepare retry не получает stale target |
-| Queue | fullscreen очередь `Сейчас играет` / `Далее в очереди` на synthetic fixture |
+| Player | один canonical timeline/seek: subtle full-height progress wash, hidden `4px` hover/focus strip, yellow progress, `12px` thumb, elapsed/duration popovers, mouse и keyboard seek; rapid pause/seek during loading сохраняет последнее user intent без restart |
+| Queue | fullscreen очередь `Сейчас играет` / `Далее в очереди`; post-closure layout разделяет poster и queue panel |
 | Fullscreen player | poster-centered layout; hover показывает canonical overlay controls |
-| Home / «Моя волна» | hero `56vh` min `500px`, saturated flame, tabs «Для вас»/«Тренды», Wave settings sheet |
+| Home / «Моя волна» | hero `56vh` min `500px`, saturated flame, tabs «Для вас»/«Тренды», Wave settings sheet; canonical landing больше не отключает Chart fallback data |
 | Sound settings / EQ | right sheet `430px`, качество, collapsible EQ, 10 canonical frequency sliders |
-| Collection | overview, liked tracks, drill-in tabs и synthetic local playback |
+| Collection | overview, liked tracks, drill-in tabs, filter/sort controls и synthetic local playback |
+| Catalog/detail read-only | owner-authorized read-only probe подтвердил search submit/filter/results modal, chart rows, playlist/album/artist detail navigation и library tabs по aggregate accessibility counts; protected playback исключён |
 | Mini player | compact/expanded floating player; shared paused position/time совпадает с desktop/Wave на synthetic proof |
-| Hotkeys/accessibility | canonical media/navigation keys, Ctrl hints, typing/focus/overlay guards, keyboard subset regression coverage |
+| Hotkeys/accessibility | canonical media/navigation keys, Ctrl hints, typing/focus/overlay guards; Linux AT-SPI exposes clickable track rows plus descriptive settings/transport toggle states |
 | Локализация | RU/EN/KK/UZ UI chrome; `scripts/check_i18n.py` проверяет полноту таблиц |
-| Темы и адаптивность | dark/light; captures `560×420` … `1920×1080`, `1x` и `2x` spot checks |
+| Темы и адаптивность | dark/light; fresh closure captures at `900/1120/1440×800`, plus legacy `560×420` … `1920×1080` и scale-2 spot checks |
 
-Свежая подробная матрица: [docs/UI_PARITY_AUDIT.md](docs/UI_PARITY_AUDIT.md). В ней `49 PASS / 9 BLOCKED / 2 UNSUPPORTED` из 60 проверенных UI-parity строк. Общая engineering-матрица проекта остаётся в [docs/READY_MATRIX.md](docs/READY_MATRIX.md): `164 PASS / 36 BLOCKED / 19 UNSUPPORTED / 0 FAIL` из 219 строк; внешние ограничения не превращаются в PASS.
+Свежая подробная матрица: [docs/UI_PARITY_AUDIT.md](docs/UI_PARITY_AUDIT.md) — `53 PASS / 3 BLOCKED / 2 UNSUPPORTED / 2 PARTIAL` из 60 strict UI-parity строк. Общая engineering-матрица: [docs/READY_MATRIX.md](docs/READY_MATRIX.md) — `174 PASS / 19 BLOCKED / 19 UNSUPPORTED / 7 PARTIAL / 0 FAIL` из 219 строк. `PARTIAL`, `BLOCKED` и `UNSUPPORTED` не считаются parity.
+
+Полный closure report с дефектами, повторными проверками, real read-only aggregate counts и evidence inventory: [docs/PARITY_CLOSURE_2026-12-26.md](docs/PARITY_CLOSURE_2026-12-26.md).
 
 ## Честные ограничения
 
 - Synthetic non-musical fixtures доказывают только local UI/transport/storage/error handling. Они **не доказывают** сервисный playback Яндекса.
-- Live original comparison на текущей VM region-blocked. Сверка выполнялась по легально доступным static resources/documentation и clean-room extraction; proprietary code/assets/lyrics/audio не копировались.
-- Catalog/search/Rotor/service playback/lyrics могут быть недоступны из-за внешних `451` и `403 no-rights`; эти области отмечены `BLOCKED`, а не выдаются за реализованные.
-- Real account mutations, protected audio, DRM bypass, geo bypass и приватные account details не используются.
-- Offline downloads не поддерживаются и не планируются как скрытая функция: streaming bytes остаются memory-only; `~/.cache/yandexfast/audio` должен оставаться пустым.
-- Полная AT-SPI/Narrator/VoiceOver проверка не заявлена: keyboard/focus subset покрыт, но native assistive-technology stacks не проверялись.
+- Protected music, DRM, token extraction, geo bypass, account mutations и private account details не используются и не публикуются.
+- Live authorized comparison официального клиента на текущей VM region-blocked; официальный клиент показывает regional unavailability. Поэтому visual comparison опирается на легально доступные static resources/documentation/clean-room observations, а не на живой authorized playback.
+- Catalog/search/Rotor metadata был доступен read-only в конкретном closure probe, но доступность зависит от аккаунта, региона и прав; service playback/lyrics/downloads остаются `BLOCKED`/`UNSUPPORTED` там, где это явно указано.
+- Offline downloads не поддерживаются и не планируются как скрытая функция.
+- Linux AT-SPI subset проверен pyatspi/xdotool; полная Narrator/VoiceOver/physical screen-reader проверка не заявлена.
+- Energy measurement на этой VM не поддерживается; никакие macOS/GPU numbers не экстраполируются из Linux software rendering.
 
 ## UI evidence
 
-![Home / Моя волна](docs/screenshots/v1/11-home-for-you-1280x800.png)
-![Before/after canonical seek](docs/screenshots/v1/before-after-seek-comparison.png)
-![Canonical hover seek](docs/screenshots/v1/04-player-hover-timecodes-1280x800.png)
-![Queue](docs/screenshots/v1/08-queue-overlay-1280x800.png)
-![Wave settings](docs/screenshots/v1/10-wave-settings-panel-1280x800.png)
-![Equalizer](docs/screenshots/v1/15-sound-settings-eq-1280x800.png)
-![Responsive small viewport](docs/screenshots/v1/20-560x420-library-playing-nohover.png)
-![Loading pause fix](docs/screenshots/v1/61-transport-loading-pause-after-v102.png)
-![Loading seek fix](docs/screenshots/v1/63-transport-loading-seek-after-v102.png)
-![Delayed pending seek survives timeout](docs/screenshots/v1/78-delayed-load-still-36-after-timeout-v103.png)
-![Shared paused state in expanded mini](docs/screenshots/v1/88-mini-expanded-shared-paused-v103.png)
+Все изображения ниже — fresh captures реального запущенного приложения на synthetic fixtures, без protected audio/artwork/account identifiers.
 
-Короткий synthetic walkthrough: [walkthrough.mp4](docs/screenshots/v1/walkthrough.mp4). Дополнительные captures: [docs/screenshots/v1/](docs/screenshots/v1/) — все шесть viewport sizes, nohover/hover/Ctrl, mini player, fullscreen hover, RU/EN/KK/UZ, dark/light и scale-2.
+![Home / Моя волна](docs/screenshots/parity-closure-20261226/core/01-home-initial.png)
+![Library tracks](docs/screenshots/parity-closure-20261226/core/10b-library-tracks.png)
+![Track modal](docs/screenshots/parity-closure-20261226/core/10c-track-modal.png)
+![Fixture playback](docs/screenshots/parity-closure-20261226/core/11-fixture-playing.png)
+![Seek forward](docs/screenshots/parity-closure-20261226/core/13-fixture-seek-forward.png)
+![Queue overlay](docs/screenshots/parity-closure-20261226/core/19-queue-overlay.png)
+![Fullscreen player hover controls](docs/screenshots/parity-closure-20261226/core/20a-now-playing-hover-controls.png)
+![Mini player](docs/screenshots/parity-closure-20261226/core/21-mini-player.png)
+![Wave settings](docs/screenshots/parity-closure-20261226/core/23-wave-settings.png)
+![Player more menu](docs/screenshots/parity-closure-20261226/core/24-player-more.png)
+![Settings](docs/screenshots/parity-closure-20261226/core/25-settings.png)
+![Equalizer](docs/screenshots/parity-closure-20261226/core/25a2-settings-eq-sliders.png)
+![Light theme advanced settings](docs/screenshots/parity-closure-20261226/core/25e-settings-theme-toggled.png)
+![Hotkeys dialog](docs/screenshots/parity-closure-20261226/core/26-hotkeys-dialog.png)
+![Responsive 900 light](docs/screenshots/parity-closure-20261226/responsive-light/responsive-900-library-player.png)
+![Responsive 1120 dark](docs/screenshots/parity-closure-20261226/responsive-dark/responsive-1120-library-player.png)
+![Responsive 1440 dark queue](docs/screenshots/parity-closure-20261226/responsive-dark/responsive-1440-queue-player.png)
+![Redacted device sign-in](docs/screenshots/parity-closure-20261226/auth/auth-02-device-code-redacted.png)
+![Release notes before/after](docs/screenshots/parity-closure-20261226/before-after-release-notes.png)
+![Queue layout before/after](docs/screenshots/parity-closure-20261226/before-after-queue-layout.png)
+
+Полный набор captures и machine-readable manifests: [docs/screenshots/parity-closure-20261226/](docs/screenshots/parity-closure-20261226/) и [docs/audit-evidence/parity-closure-20261226/](docs/audit-evidence/parity-closure-20261226/). Legacy v1 walkthrough/seek captures сохранены в [docs/screenshots/v1/](docs/screenshots/v1/) для transport history, но не являются current-state evidence.
+
+## Архитектура
+
+- Rust + GPUI/gpui-kit native desktop UI, без Electron/Chromium.
+- `rodio`/`cpal` audio backend; progressive network stream читается в memory-only buffer и поддерживает lazy seek/HTTP Range без файлового аудио-кэша.
+- `reqwest` + `rustls` HTTP client с shared connection pool; OAuth Device Flow и bounded private token persistence.
+- Linux MPRIS, macOS Now Playing/media keys, Windows SMTC, tray controls и global hotkeys — с platform capability guards.
+- Локальные bounded private stores для settings/history/statistics/positions/bookmarks/recent searches.
+- Synthetic UI harness использует X11/xdotool и Linux AT-SPI (`pyatspi`) для фактических click/keyboard assertions.
+
+Подробнее: [docs/architecture.md](docs/architecture.md).
+
+## Benchmark methodology
+
+Методика текущего closure probe:
+
+1. Linux X11 software-rendering VM, один и тот же synthetic non-musical queue/artwork fixture.
+2. Window mapping измеряется от spawn до появления X11 window; RSS/PSS читаются из `/proc`; CPU указан как **percent of one logical core**.
+3. Scroll latency — upper bound input-to-first-changed X11 capture, потому что сам capture входит в measurement.
+4. Нагрузки: Home idle, library scroll, fixture playing, fixture paused.
+5. Официальный Electron client измерялся только в region-blocked unauthenticated idle состоянии; это **не** startup/playback parity и используется только как coarse resource reference.
+6. Нативные macOS/Windows/GPU/energy numbers не выводятся из Linux VM.
+
+Свежий closure release probe: startup-to-window `1.249s`; Home idle `205.9 MiB RSS / 158.9 MiB PSS / 0.79%` одного ядра; fixture playing `216.5/167.7 MiB / 4.97%`; paused `1.19%`; scroll first-change upper bound `223 ms`. Официальный client reference ограничен region-blocked idle и не является same-workload playback comparison. Свежие и исторические numbers: [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Сборка из исходников
 
@@ -96,15 +156,26 @@ cargo fmt --check
 python3 scripts/check_i18n.py
 cargo test --locked
 cargo clippy --all-targets --locked -- -D warnings
-cargo build --release --locked
+cargo build --release --locked --bin yandexfast
+python3 scripts/ui_fixture_audit.py --scenario core --out /tmp/yf-ui-audit
+python3 scripts/ui_fixture_audit.py --scenario auth --out /tmp/yf-auth-audit
+python3 scripts/ui_fixture_audit.py --scenario responsive --theme dark --out /tmp/yf-responsive-dark
+python3 scripts/ui_fixture_audit.py --scenario responsive --theme light --out /tmp/yf-responsive-light
+python3 scripts/fixture_performance_probe.py --binary target/release/yandexfast --out /tmp/yf-performance
 ```
 
-Локальные regression tests используют synthetic non-musical/generated bytes и isolated config/cache. Они не требуют реального аккаунта и не воспроизводят защищённую музыку.
+UI harness использует generated non-musical tones/artwork и isolated config/cache. Он не требует реального аккаунта и не воспроизводит защищённую музыку. `scripts/real_readonly_probe.py` предназначен только для owner-authorized read-only metadata/navigation verification и по умолчанию blocked без явного `YANDEXFAST_ALLOW_REAL_READONLY_PROBE=1`.
 
-## Репозиторий документации
+## Документация
 
+- [Parity closure report](docs/PARITY_CLOSURE_2026-12-26.md)
 - [UI parity audit v1.x](docs/UI_PARITY_AUDIT.md)
 - [Ready matrix](docs/READY_MATRIX.md)
 - [Verification notes](docs/verification.md)
+- [Benchmarks](docs/benchmarks.md)
+- [Architecture](docs/architecture.md)
+- [Authentication/privacy](docs/authentication.md)
+- [Installation](docs/installation.md)
+- [Troubleshooting](docs/troubleshooting.md)
 - [Changelog](CHANGELOG.md)
 - [English documentation](docs/en/README.md)

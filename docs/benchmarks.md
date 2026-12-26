@@ -4,17 +4,17 @@
 
 ## Среда измерения
 
-- Дата контрольных замеров: 21–22 декабря 2026; исторические строки измерены 17–20 декабря 2026.
-- ОС: Linux `x86_64`, X11, VM без `/dev/dri`; рендеринг идёт через программный `llvmpipe`.
+- Дата свежего closure-замера: 26 декабря 2026; исторические строки измерены 17–22 декабря 2026.
+- ОС: Linux `x86_64`, X11 `2560×1920`, VM без `/dev/dri`; рендеринг идёт через программный `llvmpipe`.
 - CPU/RAM: 8 логических ядер, 32 ГиБ RAM.
-- Версия YandexFast: `0.9.2`, release build для контрольных smoke-замеров UI; исторические строки `0.4.x`–`0.9.1` оставлены для сравнения.
-- Версия официального клиента: `5.131.0` (`ru.yandex.desktop.music`).
+- Версия YandexFast: `1.0.3` + parity-closure patch, exact release build из audited source tree; исторические строки `0.4.x`–`1.0.x` оставлены для сравнения.
+- Версия официального клиента: `5.133.2`, публичный `Yandex_Music_amd64_5.133.2.deb`, SHA256 `5e26fe32548eb3f111fffe52b5612bf72cfab42b79eaec5988c8298bbe7e77af`.
 - CPU указан в процентах одного логического ядра: `100%` означает один полностью занятый поток/ядро, а не всю систему. Для строк `0.4.4` используется instantaneous sampling по `/proc/<pid>/stat`; простой `ps %cpu` показывает cumulative average за всю жизнь процесса и после скролла/загрузки обманчиво завышен.
 - RSS — суммарный resident memory всего дерева процессов; интервал замера — 5–8 секунд после стабилизации экрана.
 
 Важно: это Linux-замер в software rendering. Он не является замером официального macOS-клиента на реальном Mac и не должен переноситься на GPU-системы напрямую.
 
-## Стек официального клиента 5.131.0
+## Стек официального клиента 5.133.2
 
 Стек определён статически по официальным macOS/Linux артефактам без входа в аккаунт:
 
@@ -34,11 +34,25 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 
 | Клиент | Артефакт | Скачиваемый размер | Установленный / распакованный размер |
 | --- | --- | ---: | ---: |
-| YandexFast `0.9.1` | Linux tar.gz | ~24.2 МиБ | extracted release binary ~64.1 МиБ |
-| YandexFast `0.9.1` | macOS universal dmg | ~31.8 МиБ | universal binary ~74.5 МиБ; `.app` дополнительно содержит README/LICENSE/иконку |
-| YandexFast `0.9.1` | Windows zip | ~16.5 МиБ | exe ~45.2 МиБ |
-| Официальный клиент `5.131.0` | Linux amd64 deb | ~91.0 МиБ | ~339 МиБ |
-| Официальный клиент `5.131.0` | macOS universal dmg | ~189.2 МиБ | ~311 МиБ `.app` |
+| YandexFast `1.0.3` closure build | Linux tar.gz | `26,386,171` bytes / ~25.2 МиБ | extracted release binary `68,988,400` bytes / ~65.8 МиБ |
+| Официальный клиент `5.133.2` | Linux amd64 deb | `93,919,270` bytes / ~89.6 МиБ | extracted `/opt/Яндекс Музыка` `352,626,653` bytes / ~336.3 МиБ |
+| Официальный клиент `5.133.2` | macOS universal dmg | не измерялся на этой Linux VM | не измерялся на этой Linux VM |
+
+Локальный Linux archive structure check прошёл: tar содержит нужные `./yandexfast`, `./README.md`, `./LICENSE`, `./Inter-LICENSE.txt`; SHA256 локального проверочного архива `362b021e4d59b6fcb262e4e8e0e4cb9df63abbf28a0b10ef1ad77f860c089cf6`. Это не published-release hash, потому что audited source tree ещё не является release tag.
+
+## Свежий closure-замер YandexFast 1.0.3 + parity patch
+
+Метод: exact release binary, synthetic non-musical fixture, isolated config/cache, X11 `1280×800`; RSS/PSS читаются из `/proc` по дереву процессов, CPU — percent of one logical core. Полный machine-readable manifest: `docs/audit-evidence/parity-closure-20261226/performance-manifest.json`.
+
+| Сценарий | Процессы | RSS | PSS | CPU | Дополнительно |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Startup to mapped X11 window | 1 | — | — | — | `1.249` секунды |
+| Home idle, 5 секунд | 1 | `205.9` МиБ | `158.9` МиБ | `0.79%` одного ядра | synthetic local fixture shell |
+| Library scroll burst | 1 | `207.4` МиБ | `160.4` МиБ | `39.16%` одного ядра | input-to-first-changed capture upper bound `223 ms`; capture cost включён |
+| Fixture playing, 5 секунд | 1 | `216.5` МиБ | `167.7` МиБ | `4.97%` одного ядра | generated non-musical WAV only |
+| Fixture paused, 5 секунд | 1 | `216.5` МиБ | `167.8` МиБ | `1.19%` одного ядра | generated non-musical WAV only |
+
+Reference comparison: официальный Electron client `5.133.2` на той же VM в unauthenticated regional-unavailability idle состоянии занимал 8 процессов, `802.2` МиБ RSS, `346.7` МиБ PSS и `2.6%` одного ядра за 5 секунд. Это только coarse idle resource reference: официальный клиент не дошёл до authorized service UI из-за regional block, поэтому startup/playback/resource parity по одинаковому контенту честно `BLOCKED`, а не экстраполируется. Machine-readable reference: `docs/audit-evidence/parity-closure-20261226/official-region-blocked-reference.json`.
 
 ## Потребление ресурсов в Linux VM
 

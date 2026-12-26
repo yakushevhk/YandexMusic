@@ -1,0 +1,12 @@
+{
+  "official_version": "5.133.2",
+  "deb_sha256": "5e26fe32548eb3f111fffe52b5612bf72cfab42b79eaec5988c8298bbe7e77af",
+  "state": "unauthenticated regional unavailability screen; no sign-in; no playback; no protected media",
+  "platform": "linux-x11-software-vm",
+  "processes": 8,
+  "rss_mib": 802.2,
+  "pss_mib": 346.7,
+  "cpu_percent_one_core": 2.6,
+  "seconds": 5,
+  "comparability": "coarse idle resource reference only; not comparable with YandexFast synthetic fixture playback/startup because official client could not reach the authorized service UI in this VM region"
+}

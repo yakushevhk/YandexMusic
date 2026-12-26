@@ -1,0 +1,502 @@
+[
+  {
+    "path": "0",
+    "role": "push button",
+    "name": "Свернуть панель",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "1",
+    "role": "push button",
+    "name": "Поиск",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "2",
+    "role": "push button",
+    "name": "Моя волна",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "3",
+    "role": "push button",
+    "name": "Для вас и Тренды",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "4",
+    "role": "push button",
+    "name": "Книги и подкасты",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "5",
+    "role": "push button",
+    "name": "Коллекция",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "6",
+    "role": "push button",
+    "name": "Мне нравится",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "7",
+    "role": "push button",
+    "name": "Аккаунт",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "8",
+    "role": "toggle button",
+    "name": "Включить lite-версию",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "9",
+    "role": "push button",
+    "name": "Эквалайзер",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "10",
+    "role": "toggle button",
+    "name": "Плавные переходы между треками",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "pressed",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "11",
+    "role": "push button",
+    "name": "Горячие клавиши",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "12",
+    "role": "push button",
+    "name": "О приложении",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "13",
+    "role": "push button",
+    "name": "Дополнительные настройки",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "14",
+    "role": "push button",
+    "name": "Действия с треком",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "15",
+    "role": "toggle button",
+    "name": "Не нравится",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "16",
+    "role": "toggle button",
+    "name": "Перемешать",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "pressed",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "17",
+    "role": "push button",
+    "name": "Предыдущий трек",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "18",
+    "role": "push button",
+    "name": "Пауза или воспроизведение",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "19",
+    "role": "push button",
+    "name": "Следующий трек",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "20",
+    "role": "toggle button",
+    "name": "Повтор",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "pressed",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "21",
+    "role": "toggle button",
+    "name": "Лайк текущего трека",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "22",
+    "role": "push button",
+    "name": "Текст песни",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "23",
+    "role": "push button",
+    "name": "Очередь",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "24",
+    "role": "push button",
+    "name": "Дополнительные кнопки плеера",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "25",
+    "role": "toggle button",
+    "name": "Выключить звук",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "26",
+    "role": "slider",
+    "name": "",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": 82.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ]
+  },
+  {
+    "path": "27",
+    "role": "slider",
+    "name": "Перемотка трека",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": 313.5555419921875,
+    "states": [
+      "enabled",
+      "focusable",
+      "horizontal",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  }
+]

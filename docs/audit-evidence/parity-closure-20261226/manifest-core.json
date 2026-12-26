@@ -1,0 +1,750 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/debug/yandexfast",
+  "viewport": [
+    1280,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.4513554573059082,
+  "checks": [
+    {
+      "name": "accessibility has 'Поиск'",
+      "status": "PASS",
+      "detail": "found=True"
+    },
+    {
+      "name": "accessibility has 'Аккаунт'",
+      "status": "PASS",
+      "detail": "found=True"
+    },
+    {
+      "name": "accessibility has 'Synthetic Fixture — Synthetic Tone Alpha'",
+      "status": "PASS",
+      "detail": "found=True"
+    },
+    {
+      "name": "fixture playback position advances",
+      "status": "PASS",
+      "detail": "position=4.0"
+    },
+    {
+      "name": "pause freezes fixture position",
+      "status": "PASS",
+      "detail": "14.11111068725586->14.11111068725586"
+    },
+    {
+      "name": "forward seek moves fixture position",
+      "status": "PASS",
+      "detail": "14.11111068725586->360.0"
+    },
+    {
+      "name": "shuffle exposes pressed toggle state",
+      "status": "PASS",
+      "detail": "states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']"
+    },
+    {
+      "name": "repeat exposes pressed toggle state",
+      "status": "PASS",
+      "detail": "states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']"
+    },
+    {
+      "name": "mute exposes pressed toggle state",
+      "status": "PASS",
+      "detail": "states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']"
+    },
+    {
+      "name": "volume up increases volume slider",
+      "status": "PASS",
+      "detail": "82.0->90.0"
+    },
+    {
+      "name": "volume down decreases volume slider",
+      "status": "PASS",
+      "detail": "90.0->82.0"
+    },
+    {
+      "name": "accessibility lacks 'Enabled'",
+      "status": "PASS",
+      "detail": "found=False"
+    },
+    {
+      "name": "accessibility lacks 'Disabled'",
+      "status": "PASS",
+      "detail": "found=False"
+    },
+    {
+      "name": "lite switch exposes accessible toggle state",
+      "status": "PASS",
+      "detail": "states=['enabled', 'focusable', 'sensitive', 'showing', 'visible']"
+    },
+    {
+      "name": "lite switch toggled state changes",
+      "status": "PASS",
+      "detail": "False->True"
+    },
+    {
+      "name": "crossfade switch toggled state changes",
+      "status": "PASS",
+      "detail": "True->False"
+    },
+    {
+      "name": "light-theme switch toggled state changes",
+      "status": "PASS",
+      "detail": "False->True"
+    }
+  ],
+  "records": [
+    {
+      "time": 1.452,
+      "kind": "launch",
+      "message": "pid=62626 viewport=1280x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.42,
+      "kind": "capture",
+      "message": "01-home-initial",
+      "file": "01-home-initial.png"
+    },
+    {
+      "time": 6.507,
+      "kind": "tree",
+      "message": "01-home-initial",
+      "file": "01-home-initial-tree.json",
+      "nodes": 25
+    },
+    {
+      "time": 6.544,
+      "kind": "check",
+      "message": "PASS accessibility has 'Поиск'",
+      "detail": "found=True"
+    },
+    {
+      "time": 6.594,
+      "kind": "check",
+      "message": "PASS accessibility has 'Аккаунт'",
+      "detail": "found=True"
+    },
+    {
+      "time": 6.629,
+      "kind": "action",
+      "message": "click 'Поиск' occurrence=0 -> True"
+    },
+    {
+      "time": 7.412,
+      "kind": "capture",
+      "message": "02-search",
+      "file": "02-search.png"
+    },
+    {
+      "time": 7.442,
+      "kind": "action",
+      "message": "click 'Коллекция' occurrence=0 -> True"
+    },
+    {
+      "time": 8.236,
+      "kind": "capture",
+      "message": "03-library",
+      "file": "03-library.png"
+    },
+    {
+      "time": 8.377,
+      "kind": "action",
+      "message": "click 'Книги и подкасты' occurrence=0 -> True"
+    },
+    {
+      "time": 9.166,
+      "kind": "capture",
+      "message": "04-nonmusic",
+      "file": "04-nonmusic.png"
+    },
+    {
+      "time": 9.212,
+      "kind": "action",
+      "message": "click 'Моя волна' occurrence=0 -> True"
+    },
+    {
+      "time": 10.383,
+      "kind": "capture",
+      "message": "05-wave",
+      "file": "05-wave.png"
+    },
+    {
+      "time": 10.422,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 10.998,
+      "kind": "capture",
+      "message": "06-search-empty",
+      "file": "06-search-empty.png"
+    },
+    {
+      "time": 11.012,
+      "kind": "action",
+      "message": "type 'synthetic fixture long query with an intentionally extended regression tail that must remain inside the search field zzz'"
+    },
+    {
+      "time": 11.798,
+      "kind": "capture",
+      "message": "07-search-query",
+      "file": "07-search-query.png"
+    },
+    {
+      "time": 11.834,
+      "kind": "action",
+      "message": "key ctrl+tab"
+    },
+    {
+      "time": 12.418,
+      "kind": "capture",
+      "message": "08-search-filter-cycled",
+      "file": "08-search-filter-cycled.png"
+    },
+    {
+      "time": 12.441,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 13.021,
+      "kind": "capture",
+      "message": "09-search-after-escape",
+      "file": "09-search-after-escape.png"
+    },
+    {
+      "time": 13.091,
+      "kind": "action",
+      "message": "click 'Повторить' occurrence=0 -> True"
+    },
+    {
+      "time": 13.975,
+      "kind": "capture",
+      "message": "09b-search-retry-loading-or-error",
+      "file": "09b-search-retry-loading-or-error.png"
+    },
+    {
+      "time": 14.011,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 14.638,
+      "kind": "capture",
+      "message": "10-library-overview",
+      "file": "10-library-overview.png"
+    },
+    {
+      "time": 14.761,
+      "kind": "tree",
+      "message": "10-library-overview",
+      "file": "10-library-overview-tree.json",
+      "nodes": 41
+    },
+    {
+      "time": 14.822,
+      "kind": "action",
+      "message": "click 'Треки' occurrence=0 -> True"
+    },
+    {
+      "time": 15.612,
+      "kind": "capture",
+      "message": "10b-library-tracks",
+      "file": "10b-library-tracks.png"
+    },
+    {
+      "time": 15.722,
+      "kind": "tree",
+      "message": "10b-library-tracks",
+      "file": "10b-library-tracks-tree.json",
+      "nodes": 37
+    },
+    {
+      "time": 15.784,
+      "kind": "check",
+      "message": "PASS accessibility has 'Synthetic Fixture — Synthetic Tone Alpha'",
+      "detail": "found=True"
+    },
+    {
+      "time": 15.847,
+      "kind": "action",
+      "message": "click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 -> True"
+    },
+    {
+      "time": 16.944,
+      "kind": "capture",
+      "message": "10c-track-modal",
+      "file": "10c-track-modal.png"
+    },
+    {
+      "time": 16.967,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 17.541,
+      "kind": "action",
+      "message": "click 'Мне нравится' occurrence=1 -> True"
+    },
+    {
+      "time": 19.645,
+      "kind": "capture",
+      "message": "11-fixture-playing",
+      "file": "11-fixture-playing.png"
+    },
+    {
+      "time": 19.767,
+      "kind": "check",
+      "message": "PASS fixture playback position advances",
+      "detail": "position=4.0"
+    },
+    {
+      "time": 19.791,
+      "kind": "action",
+      "message": "key k"
+    },
+    {
+      "time": 20.597,
+      "kind": "capture",
+      "message": "12-fixture-paused",
+      "file": "12-fixture-paused.png"
+    },
+    {
+      "time": 21.321,
+      "kind": "check",
+      "message": "PASS pause freezes fixture position",
+      "detail": "14.11111068725586->14.11111068725586"
+    },
+    {
+      "time": 21.346,
+      "kind": "action",
+      "message": "key space"
+    },
+    {
+      "time": 21.878,
+      "kind": "action",
+      "message": "key right"
+    },
+    {
+      "time": 22.468,
+      "kind": "capture",
+      "message": "13-fixture-seek-forward",
+      "file": "13-fixture-seek-forward.png"
+    },
+    {
+      "time": 22.526,
+      "kind": "check",
+      "message": "PASS forward seek moves fixture position",
+      "detail": "14.11111068725586->360.0"
+    },
+    {
+      "time": 22.549,
+      "kind": "action",
+      "message": "key n"
+    },
+    {
+      "time": 23.434,
+      "kind": "capture",
+      "message": "14-fixture-next",
+      "file": "14-fixture-next.png"
+    },
+    {
+      "time": 23.457,
+      "kind": "action",
+      "message": "key p"
+    },
+    {
+      "time": 24.355,
+      "kind": "capture",
+      "message": "15-fixture-previous",
+      "file": "15-fixture-previous.png"
+    },
+    {
+      "time": 24.379,
+      "kind": "action",
+      "message": "key s"
+    },
+    {
+      "time": 24.92,
+      "kind": "capture",
+      "message": "16-shuffle-enabled",
+      "file": "16-shuffle-enabled.png"
+    },
+    {
+      "time": 25.01,
+      "kind": "check",
+      "message": "PASS shuffle exposes pressed toggle state",
+      "detail": "states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']"
+    },
+    {
+      "time": 25.042,
+      "kind": "action",
+      "message": "key r"
+    },
+    {
+      "time": 25.543,
+      "kind": "capture",
+      "message": "17-repeat-cycled",
+      "file": "17-repeat-cycled.png"
+    },
+    {
+      "time": 25.591,
+      "kind": "check",
+      "message": "PASS repeat exposes pressed toggle state",
+      "detail": "states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']"
+    },
+    {
+      "time": 25.619,
+      "kind": "action",
+      "message": "key m"
+    },
+    {
+      "time": 26.107,
+      "kind": "capture",
+      "message": "18-muted",
+      "file": "18-muted.png"
+    },
+    {
+      "time": 26.174,
+      "kind": "check",
+      "message": "PASS mute exposes pressed toggle state",
+      "detail": "states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']"
+    },
+    {
+      "time": 26.197,
+      "kind": "action",
+      "message": "key m"
+    },
+    {
+      "time": 26.743,
+      "kind": "action",
+      "message": "key up"
+    },
+    {
+      "time": 27.296,
+      "kind": "capture",
+      "message": "18a-volume-up",
+      "file": "18a-volume-up.png"
+    },
+    {
+      "time": 27.296,
+      "kind": "check",
+      "message": "PASS volume up increases volume slider",
+      "detail": "82.0->90.0"
+    },
+    {
+      "time": 27.323,
+      "kind": "action",
+      "message": "key down"
+    },
+    {
+      "time": 27.813,
+      "kind": "check",
+      "message": "PASS volume down decreases volume slider",
+      "detail": "90.0->82.0"
+    },
+    {
+      "time": 27.858,
+      "kind": "action",
+      "message": "key ctrl+q"
+    },
+    {
+      "time": 28.767,
+      "kind": "capture",
+      "message": "19-queue-overlay",
+      "file": "19-queue-overlay.png"
+    },
+    {
+      "time": 28.79,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 29.318,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 30.233,
+      "kind": "capture",
+      "message": "20-now-playing",
+      "file": "20-now-playing.png"
+    },
+    {
+      "time": 30.243,
+      "kind": "action",
+      "message": "mousemove fraction=0.5,0.46"
+    },
+    {
+      "time": 30.856,
+      "kind": "capture",
+      "message": "20a-now-playing-hover-controls",
+      "file": "20a-now-playing-hover-controls.png"
+    },
+    {
+      "time": 30.879,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 31.438,
+      "kind": "action",
+      "message": "key ctrl+shift+m"
+    },
+    {
+      "time": 32.266,
+      "kind": "capture",
+      "message": "21-mini-player",
+      "file": "21-mini-player.png"
+    },
+    {
+      "time": 32.319,
+      "kind": "action",
+      "message": "key ctrl+shift+m"
+    },
+    {
+      "time": 33.216,
+      "kind": "capture",
+      "message": "22-main-restored",
+      "file": "22-main-restored.png"
+    },
+    {
+      "time": 33.253,
+      "kind": "action",
+      "message": "key ctrl+2"
+    },
+    {
+      "time": 33.805,
+      "kind": "action",
+      "message": "click 'Настроить Мою волну' occurrence=0 -> True"
+    },
+    {
+      "time": 34.853,
+      "kind": "capture",
+      "message": "23-wave-settings",
+      "file": "23-wave-settings.png"
+    },
+    {
+      "time": 34.878,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 35.336,
+      "kind": "action",
+      "message": "click 'Дополнительные кнопки плеера' occurrence=0 -> True"
+    },
+    {
+      "time": 36.208,
+      "kind": "capture",
+      "message": "24-player-more",
+      "file": "24-player-more.png"
+    },
+    {
+      "time": 36.233,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 36.681,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 37.581,
+      "kind": "capture",
+      "message": "25-settings",
+      "file": "25-settings.png"
+    },
+    {
+      "time": 37.687,
+      "kind": "tree",
+      "message": "25-settings",
+      "file": "25-settings-tree.json",
+      "nodes": 28
+    },
+    {
+      "time": 38.127,
+      "kind": "check",
+      "message": "PASS accessibility lacks 'Enabled'",
+      "detail": "found=False"
+    },
+    {
+      "time": 38.538,
+      "kind": "check",
+      "message": "PASS accessibility lacks 'Disabled'",
+      "detail": "found=False"
+    },
+    {
+      "time": 38.587,
+      "kind": "action",
+      "message": "click 'Эквалайзер' occurrence=0 -> True"
+    },
+    {
+      "time": 39.287,
+      "kind": "capture",
+      "message": "25a-settings-eq-sheet",
+      "file": "25a-settings-eq-sheet.png"
+    },
+    {
+      "time": 39.348,
+      "kind": "action",
+      "message": "click 'Эквалайзер' occurrence=1 -> True"
+    },
+    {
+      "time": 39.901,
+      "kind": "capture",
+      "message": "25a2-settings-eq-sliders",
+      "file": "25a2-settings-eq-sliders.png"
+    },
+    {
+      "time": 39.925,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 40.413,
+      "kind": "check",
+      "message": "PASS lite switch exposes accessible toggle state",
+      "detail": "states=['enabled', 'focusable', 'sensitive', 'showing', 'visible']"
+    },
+    {
+      "time": 40.452,
+      "kind": "action",
+      "message": "click 'Включить lite-версию' occurrence=0 -> True"
+    },
+    {
+      "time": 40.961,
+      "kind": "check",
+      "message": "PASS lite switch toggled state changes",
+      "detail": "False->True"
+    },
+    {
+      "time": 41.047,
+      "kind": "capture",
+      "message": "25b-settings-lite-toggled",
+      "file": "25b-settings-lite-toggled.png"
+    },
+    {
+      "time": 41.093,
+      "kind": "action",
+      "message": "click 'Включить lite-версию' occurrence=0 -> True"
+    },
+    {
+      "time": 41.547,
+      "kind": "action",
+      "message": "click 'Плавные переходы между треками' occurrence=0 -> True"
+    },
+    {
+      "time": 42.044,
+      "kind": "check",
+      "message": "PASS crossfade switch toggled state changes",
+      "detail": "True->False"
+    },
+    {
+      "time": 42.127,
+      "kind": "capture",
+      "message": "25c-settings-crossfade-toggled",
+      "file": "25c-settings-crossfade-toggled.png"
+    },
+    {
+      "time": 42.192,
+      "kind": "action",
+      "message": "click 'Плавные переходы между треками' occurrence=0 -> True"
+    },
+    {
+      "time": 42.55,
+      "kind": "action",
+      "message": "click 'Дополнительные настройки' occurrence=0 -> True"
+    },
+    {
+      "time": 43.248,
+      "kind": "capture",
+      "message": "25d-settings-advanced",
+      "file": "25d-settings-advanced.png"
+    },
+    {
+      "time": 43.63,
+      "kind": "tree",
+      "message": "25d-settings-advanced",
+      "file": "25d-settings-advanced-tree.json",
+      "nodes": 116
+    },
+    {
+      "time": 44.732,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=7"
+    },
+    {
+      "time": 45.423,
+      "kind": "capture",
+      "message": "25d2-settings-advanced-scrolled",
+      "file": "25d2-settings-advanced-scrolled.png"
+    },
+    {
+      "time": 46.214,
+      "kind": "action",
+      "message": "click 'Светлая тема' occurrence=0 -> True"
+    },
+    {
+      "time": 47.279,
+      "kind": "check",
+      "message": "PASS light-theme switch toggled state changes",
+      "detail": "False->True"
+    },
+    {
+      "time": 47.403,
+      "kind": "capture",
+      "message": "25e-settings-theme-toggled",
+      "file": "25e-settings-theme-toggled.png"
+    },
+    {
+      "time": 47.717,
+      "kind": "action",
+      "message": "click 'Светлая тема' occurrence=0 -> True"
+    },
+    {
+      "time": 49.253,
+      "kind": "action",
+      "message": "scroll direction=4 clicks=7"
+    },
+    {
+      "time": 50.034,
+      "kind": "action",
+      "message": "click 'Горячие клавиши' occurrence=0 -> True"
+    },
+    {
+      "time": 50.642,
+      "kind": "capture",
+      "message": "26-hotkeys-dialog",
+      "file": "26-hotkeys-dialog.png"
+    },
+    {
+      "time": 50.665,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 51.219,
+      "kind": "action",
+      "message": "click 'О приложении' occurrence=0 -> True"
+    },
+    {
+      "time": 51.819,
+      "kind": "capture",
+      "message": "27-about-dialog",
+      "file": "27-about-dialog.png"
+    },
+    {
+      "time": 51.843,
+      "kind": "action",
+      "message": "key escape"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": ""
+}

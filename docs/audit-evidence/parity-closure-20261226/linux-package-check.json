@@ -1,0 +1,15 @@
+{
+  "artifact": "yandexfast-linux-x86_64.tar.gz",
+  "status": "PASS",
+  "archive_size_bytes": 26386171,
+  "binary_size_bytes": 68988400,
+  "archive_sha256": "362b021e4d59b6fcb262e4e8e0e4cb9df63abbf28a0b10ef1ad77f860c089cf6",
+  "required_entries": [
+    "./yandexfast",
+    "./README.md",
+    "./LICENSE",
+    "./Inter-LICENSE.txt"
+  ],
+  "sha256sum_check": "PASS",
+  "note": "local validation package only; not a published release artifact"
+}

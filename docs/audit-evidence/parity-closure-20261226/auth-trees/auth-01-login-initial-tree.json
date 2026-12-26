@@ -1,0 +1,147 @@
+[
+  {
+    "path": "0",
+    "role": "push button",
+    "name": "Войти",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "1",
+    "role": "push button",
+    "name": "Русский",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "2",
+    "role": "push button",
+    "name": "English",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "3",
+    "role": "push button",
+    "name": "Қазақша",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "4",
+    "role": "push button",
+    "name": "O‘zbekcha",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "5",
+    "role": "password text",
+    "name": "OAuth-токен Яндекс Музыки",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "editable",
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "single_line",
+      "visible",
+      "selectable_text"
+    ]
+  },
+  {
+    "path": "6",
+    "role": "push button",
+    "name": "Show password",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "7",
+    "role": "push button",
+    "name": "Подключить token",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  }
+]

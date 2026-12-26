@@ -38,6 +38,10 @@ YandexFast создан как эксперимент по тестирован�
   - `local.rs` — bounded private local stores для истории, статистики, недавних поисков, audiobook bookmarks, positions и settings. Каждый JSON читается с лимитом размера, записывается атомарно через schema1 envelope с Unix permissions `600` и migration legacy/unversioned данных; corrupt input сохраняется в private mode-600 `.corrupt` backup вместо silent overwrite, startup показывает explicit repair warning, а partial clear возвращает explicit per-store errors. History/positions/bookmarks ограничены и используют `music:`/`longform:` media keys; recent-search dedup использует Unicode NFKC/case folding. Это device-only данные, не серверная аналитика Яндекса;
   - нативное системное меню macOS (`YandexFast`, `File`, `Edit`, `Playback`, `Window`), обработка оконных действий с отложенным `cx.defer` (обход временного изъятия окна в `gpui`) и переоткрытие окна при клике на Dock (`on_reopen`).
 
+## UI regression и accessibility harness
+
+`scripts/ui_fixture_audit.py` поднимает приложение с изолированными XDG config/cache, генерирует только synthetic non-musical WAV/PNG fixtures, управляет окном через X11/xdotool и читает Linux AT-SPI tree через `pyatspi`. Track rows обязаны быть доступными `list item` с click action, settings/transport toggle controls — descriptive `toggle button`/`push button` с состоянием `pressed`, а seek slider публикует raw permille `0..1000`. `scripts/real_readonly_probe.py` дополнительно выполняет read-only authorized navigation/metadata probe и публикует только aggregate counts: без токенов, cookies, account identifiers, названий каталога, cover URLs или protected audio.
+
 ## Зависимости
 
 Все зависимости в `Cargo.toml` и `Cargo.lock` — публичные крейты с `crates.io` (без локальных path-зависимостей и закрытых git-репозиториев). Скачивание треков в локальные файлы и запись ID3/FLAC-тегов (`lofty`) полностью исключены из проекта.

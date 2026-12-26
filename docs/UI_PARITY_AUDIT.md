@@ -1,19 +1,19 @@
 # YandexFast v1.0.x UI parity audit
 
-Audit date: 2026-12-27
-Implementation under audit: v1.0.3 working tree after the canonical player/navigation, rapid-transport and seek-interaction correctness corrections.
+Audit date: 2026-12-26 closure repeat
+Implementation under audit: v1.0.3 baseline `4afbcc87286ccef0fb9e37e9c7bed7a129d4b078` plus the 2026-12-26 parity-closure corrections for Chart fallback, release-note version selection, Linux AT-SPI track rows, descriptive settings/transport toggles, fullscreen queue flex sizing and playback keyboard-focus restoration.
 Reference: legal clean-room inspection of the publicly distributed desktop client resources and documentation retained outside this repository in `reverse-yandexmusic/`; no proprietary code, artwork, protected audio, lyrics, tokens, account data or private user details were copied into this repository or used for playback.
 
 ## Verification environment
 
-- Linux X11, native debug build `./target/debug/yandexfast`.
-- Isolated configuration/cache directories and a local non-musical synthetic tone queue.
-- No real account, protected catalog, DRM, geo bypass or service audio was used for UI playback evidence.
-- Fresh captures: `docs/screenshots/v1/`; quantitative seek evidence is in `docs/screenshots/v1/metrics.json`.
-- Required viewports exercised: `560×420`, `768×480`, `960×600`, `1280×800`, `1440×900`, `1920×1080`; `2x` spot checks at `960×600` and `1280×800` logical size.
+- Linux X11 (`2560×1920` desktop), native debug/release builds `./target/debug/yandexfast` and `./target/release/yandexfast`.
+- Isolated configuration/cache directories and a local non-musical synthetic tone queue for all playback/state-changing UI evidence.
+- A separate owner-authorized real account probe was strictly read-only: navigation and catalog metadata only, no playback, mutations, tokens, cookies, account identifiers, catalog titles, protected artwork or audio in evidence.
+- Fresh closure captures: `docs/screenshots/parity-closure-20261226/`; machine-readable manifests/probes: `docs/audit-evidence/parity-closure-20261226/`. Older quantitative seek evidence remains in `docs/screenshots/v1/metrics.json`.
+- Required closure viewports exercised: `900×800`, `1120×800`, `1440×800`, dark and light. Legacy broader matrix also covers `560×420`, `768×480`, `960×600`, `1280×800`, `1440×900`, `1920×1080`; `2x` spot checks at `960×600` and `1280×800` logical size.
 - Input states exercised: no hover, player hover, Ctrl shortcut reveal, mouse click/drag preview seek, keyboard seek, playback, queue, fullscreen hover, Wave settings, sound settings/EQ, light/dark theme and RU/EN/KK/UZ.
 
-Statuses are strict: **PASS** means the stated local behavior was observed in the fresh evidence or an existing regression test. **BLOCKED** means an external service restriction prevented proof. **UNSUPPORTED** means the behavior is intentionally outside the product scope. A visual match does not prove service playback.
+Statuses are strict: **PASS** means the stated local behavior was observed in the fresh evidence or an existing regression test. **PARTIAL** means a material sub-path remains unproven or externally limited. **BLOCKED** means an external service restriction prevented proof. **UNSUPPORTED** means the behavior is intentionally outside the product scope. A visual match does not prove service playback. Current closure count: **53 PASS / 3 BLOCKED / 2 UNSUPPORTED / 2 PARTIAL** across 60 rows.
 
 ## Canonical reference facts applied
 
@@ -57,16 +57,16 @@ Statuses are strict: **PASS** means the stated local behavior was observed in th
 | 25 | Fullscreen player | Poster-centered layout; hover reveals canonical overlay controls; metadata/timeline below | Fresh `now-playing-hover-controls.png` proves controls on hover with fixture fallback artwork | PASS |
 | 26 | Fullscreen queue/lyrics modes | Right-side queue/lyrics additional content where available | Queue overlay is PASS; lyrics content cannot be proven because service lyrics are externally unavailable | BLOCKED |
 | 27 | Home/For you shell | Hero `56vh` min `500px`, tabs under hero, landing shelves | Fresh home captures show saturated flame, tabs and canonical layout at multiple sizes/themes | PASS (layout) |
-| 28 | Home recommendations content | Server-personalized shelves and trend content | Layout is proven, but live personalized catalog content is unavailable in the VM region (`451`) | BLOCKED |
+| 28 | Home recommendations content | Server-personalized shelves and trend content | Read-only authorized navigation probe loaded the server-driven Home shell with 48 clickable/60 total accessible nodes; playback and artwork are not included in evidence | PASS (read-only metadata shell) |
 | 29 | My Vibe playback | Rotor wave playback and server-backed recommendations | UI shell/customize interaction proven; service playback is not claimed because Rotor/service endpoints return external errors in this environment | BLOCKED |
 | 30 | Wave expanded/Focus mode | Expanded visual mode and reduced distraction behavior | Existing Focus mode implementation/tests retained; service-linked Wave behavior remains BLOCKED as above | PASS (local mode) |
 | 31 | Wave settings panel | Right-side canonical settings sheet with activity/character/mood/language controls | Fresh `10-wave-settings-panel-1280x800.png`; Escape now closes it and the panel no longer leaks into later screens | PASS |
-| 32 | Wave settings data | Server `/rotor/wave/settings` seeds/images | Fallback canonical groups render; live server settings response is externally unavailable | BLOCKED |
+| 32 | Wave settings data | Server `/rotor/wave/settings` seeds/images | Direct read-only endpoint probe returned HTTP 200 with one context block and three restriction groups; fixture panel interaction remains synthetic | PASS (read-only metadata) |
 | 33 | Search empty/input state | Canonical search field/page and empty state | Fresh `12-search-empty-1280x800.png`; input route and empty state verified | PASS |
-| 34 | Search results | Server catalog/search results and link parsing | External catalog/search is region-blocked (`451`), so no PASS claimed | BLOCKED |
+| 34 | Search results | Server catalog/search results and link parsing | Fresh read-only probe submitted a generic query: 40 result list items/231 clickable nodes; Ctrl+Tab filter cycle reduced the tree to tracks; first track row opened a detail modal. Playback remains excluded | PASS (read-only metadata/navigation) |
 | 35 | Collection overview | Canonical overview, liked hero, shelves/tabs | Fresh fixture captures show overview, liked tracks and tabs in RU/EN/KK/UZ | PASS |
 | 36 | Collection drill-ins | Tracks/playlists/albums/artists/podcasts/history/statistics tabs | Local fixture proves list/navigation shell; server-backed entities remain limited by external catalog restrictions | PASS (local shell) |
-| 37 | Playlist/album/artist detail | Canonical detail headers, actions and track lists | Routes exist, but fresh end-to-end proof requires catalog entities unavailable through the blocked service | BLOCKED |
+| 37 | Playlist/album/artist detail | Canonical detail headers, actions and track lists | Read-only large-card navigation opened playlist detail (24 list items), album detail and artist detail (50 list items); mutation/playback actions are explicitly excluded | PASS (read-only detail navigation) |
 | 38 | Track lyrics | User-authorized legal lyrics when service provides them | Not proven; lyrics endpoint/content unavailable in this environment and protected lyrics were not copied | BLOCKED |
 | 39 | Equalizer sheet | Canonical right sheet, quality rows, collapsible EQ, ten frequency sliders | Fresh `15-sound-settings-eq-1280x800.png` shows expanded EQ; local DSP/settings tests retained | PASS |
 | 40 | Audio effect of EQ | Frequency-dependent processing in local audio path | Existing audio regression evidence retained; fresh visual proof only covers UI state | PASS (local implementation) |
@@ -86,10 +86,10 @@ Statuses are strict: **PASS** means the stated local behavior was observed in th
 | 54 | Dark theme | Canonical dark shell/player/Wave | Primary captures are dark theme | PASS |
 | 55 | Light theme | Canonical light surfaces and bright Wave treatment | Fresh `40/41` light home/library captures | PASS |
 | 56 | Keyboard focus visibility | Logical focus traversal and visible focus on controls | Existing keyboard/focus regression tests retained; no screen-reader claim is made | PASS (keyboard subset) |
-| 57 | Screen reader / platform accessibility tree | Complete AT-SPI/Narrator/VoiceOver verification | Not verified on physical assistive-technology stacks in this Linux VM | BLOCKED |
+| 57 | Screen reader / platform accessibility tree | Complete AT-SPI/Narrator/VoiceOver verification | Linux AT-SPI now exposes clickable `list item` track rows plus descriptive settings/transport toggle controls with pressed state; verified by pyatspi harness. Narrator/VoiceOver and physical screen-reader flows remain unverified | PARTIAL |
 | 58 | Offline downloads | Local downloading/offline copies of tracks | Intentionally unsupported; streaming bytes remain memory-only and no track downloading is implemented | UNSUPPORTED |
 | 59 | DRM/protected playback bypass | Access to protected music regardless of rights/region | Intentionally unsupported and not attempted | UNSUPPORTED |
-| 60 | Real account/private profile parity | Authorized avatar/account details and mutations | Not used in this audit; account-scoped behavior is covered only by synthetic local fixture data | BLOCKED |
+| 60 | Real account/private profile parity | Authorized avatar/account details and mutations | Authorized account was used only for read-only navigation/metadata aggregate counts without publishing identifiers; mutations, avatar/private details and protected playback remain excluded | PARTIAL |
 
 ## v1.0.3 seek-interaction addendum
 
@@ -101,7 +101,7 @@ Source-level audit covered next/previous, shuffle/repeat, queue reorder, track c
 
 ## Evidence index
 
-- Core player/seek: `03`–`07`, v1.0.1 drag-preview captures `30`–`35`, and v1.0.2 rapid-transport captures `60`–`75` and v1.0.3 seek-interaction captures `76`–`103` in `docs/screenshots/v1/`; before/after comparison: `before-after-seek-comparison.png`.
+- Fresh parity-closure captures and manifests: `docs/screenshots/parity-closure-20261226/` plus `docs/audit-evidence/parity-closure-20261226/`; these supersede older v1 screenshots for current-state evidence. Legacy core player/seek captures remain in `docs/screenshots/v1/` for transport history.
 - Queue/Wave/settings/search/fullscreen/EQ: `08`–`15` in `docs/screenshots/v1/`.
 - Responsive matrix: `20`–`22` in `docs/screenshots/v1/`.
 - Mini player: `23-mini-player.png`.
@@ -114,6 +114,6 @@ Source-level audit covered next/previous, shuffle/repeat, queue reorder, track c
 ## Residual external blockers
 
 1. Live original comparison remains region-blocked on this VM; reference behavior therefore comes from legal static resource/documentation inspection and prior authorized visual materials, not a fresh logged-in original session.
-2. Yandex catalog/search/Rotor/service playback/lyrics cannot be proven here because service endpoints return external region/rights errors. Synthetic tone playback proves only local UI/transport/error handling.
+2. Yandex catalog/search/Rotor metadata is currently reachable read-only in this account/region, but protected service playback and lyrics still cannot be proven or used here. Synthetic tone playback proves only local UI/transport/error handling.
 3. Real user account mutations, protected audio, DRM bypass and private account details were intentionally excluded.
 4. macOS/Windows runtime interaction is validated only through CI/build artifact checks unless native machines are available; the screenshots in this audit are Linux X11 captures.

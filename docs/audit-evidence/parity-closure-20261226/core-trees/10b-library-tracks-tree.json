@@ -1,0 +1,611 @@
+[
+  {
+    "path": "0",
+    "role": "push button",
+    "name": "Свернуть панель",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "1",
+    "role": "push button",
+    "name": "Поиск",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "2",
+    "role": "push button",
+    "name": "Моя волна",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "3",
+    "role": "push button",
+    "name": "Для вас и Тренды",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "4",
+    "role": "push button",
+    "name": "Книги и подкасты",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "5",
+    "role": "push button",
+    "name": "Коллекция",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "6",
+    "role": "push button",
+    "name": "Мне нравится",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "7",
+    "role": "push button",
+    "name": "Аккаунт",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "8",
+    "role": "push button",
+    "name": "Обзор",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "9",
+    "role": "push button",
+    "name": "Треки",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "10",
+    "role": "push button",
+    "name": "Плейлисты",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "11",
+    "role": "push button",
+    "name": "Альбомы",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "12",
+    "role": "push button",
+    "name": "Артисты",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "13",
+    "role": "push button",
+    "name": "Подкасты",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "14",
+    "role": "push button",
+    "name": "История",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "15",
+    "role": "push button",
+    "name": "Статистика",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "16",
+    "role": "push button",
+    "name": "Мне нравится",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "17",
+    "role": "list item",
+    "name": "Synthetic Fixture — Synthetic Tone Alpha",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "18",
+    "role": "list item",
+    "name": "Synthetic Fixture — Synthetic Tone Beta",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "19",
+    "role": "list item",
+    "name": "Synthetic Fixture — Synthetic Tone Gamma",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "20",
+    "role": "list item",
+    "name": "Synthetic Fixture — Synthetic Tone Delta",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "21",
+    "role": "list item",
+    "name": "Synthetic Fixture — Synthetic Tone With An Extremely Long Regression Title That Must Ellipsize Cleanly In Narrow Player And List Layouts",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "22",
+    "role": "list item",
+    "name": "Synthetic Fixture — Synthetic Episode Alpha",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "23",
+    "role": "list item",
+    "name": "Synthetic Fixture — Synthetic Book Chapter",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "24",
+    "role": "toggle button",
+    "name": "Не нравится",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "25",
+    "role": "toggle button",
+    "name": "Перемешать",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "26",
+    "role": "push button",
+    "name": "Предыдущий трек",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "27",
+    "role": "push button",
+    "name": "Пауза или воспроизведение",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "28",
+    "role": "push button",
+    "name": "Следующий трек",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "29",
+    "role": "toggle button",
+    "name": "Повтор",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "30",
+    "role": "toggle button",
+    "name": "Лайк текущего трека",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "31",
+    "role": "push button",
+    "name": "Текст песни",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "32",
+    "role": "push button",
+    "name": "Очередь",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "33",
+    "role": "push button",
+    "name": "Дополнительные кнопки плеера",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "34",
+    "role": "toggle button",
+    "name": "Выключить звук",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "35",
+    "role": "slider",
+    "name": "",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": 82.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ]
+  },
+  {
+    "path": "36",
+    "role": "slider",
+    "name": "Перемотка трека",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": 0.0,
+    "states": [
+      "horizontal",
+      "showing",
+      "visible"
+    ]
+  }
+]

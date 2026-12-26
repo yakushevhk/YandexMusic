@@ -1,0 +1,137 @@
+{
+  "events": [
+    {
+      "name": "launch",
+      "window": true
+    },
+    {
+      "name": "home-navigation",
+      "clickable": 48,
+      "total": 60
+    },
+    {
+      "name": "search-submit",
+      "list_items": 40,
+      "clickable": 231,
+      "total": 247
+    },
+    {
+      "name": "search-filter-cycle",
+      "list_items": 20,
+      "clickable": 46,
+      "total": 58
+    },
+    {
+      "name": "search-first-row-single-click",
+      "opened": true
+    },
+    {
+      "name": "library-tracks",
+      "list_items": 26,
+      "clickable": 45,
+      "total": 56
+    },
+    {
+      "name": "library-playlists",
+      "list_items": 0,
+      "clickable": 564,
+      "total": 578
+    },
+    {
+      "name": "library-albums",
+      "list_items": 0,
+      "clickable": 41,
+      "total": 53
+    },
+    {
+      "name": "library-artists",
+      "list_items": 0,
+      "clickable": 181,
+      "total": 193
+    },
+    {
+      "name": "library-podcasts",
+      "list_items": 0,
+      "clickable": 194,
+      "total": 206
+    },
+    {
+      "name": "library-history",
+      "list_items": 0,
+      "clickable": 18,
+      "total": 29
+    },
+    {
+      "name": "library-stats",
+      "list_items": 0,
+      "clickable": 18,
+      "total": 29
+    },
+    {
+      "name": "library-playlists-large-card-detail",
+      "opened": true,
+      "before_total": 578,
+      "detail_total": 133,
+      "detail_list_items": 24
+    },
+    {
+      "name": "library-albums-large-card-detail",
+      "opened": true,
+      "before_total": 53,
+      "detail_total": 29,
+      "detail_list_items": 1
+    },
+    {
+      "name": "library-artists-large-card-detail",
+      "opened": true,
+      "before_total": 193,
+      "detail_total": 181,
+      "detail_list_items": 50
+    },
+    {
+      "name": "chart",
+      "list_items": 100,
+      "clickable": 111,
+      "total": 122
+    },
+    {
+      "name": "chart-first-row-single-click",
+      "opened": true
+    },
+    {
+      "name": "stations",
+      "clickable": 64,
+      "total": 75,
+      "list_items": 0
+    },
+    {
+      "name": "page-wave",
+      "clickable": 12,
+      "total": 23
+    },
+    {
+      "name": "page-nonmusic",
+      "clickable": 58,
+      "total": 72
+    },
+    {
+      "name": "page-home",
+      "clickable": 48,
+      "total": 60
+    },
+    {
+      "name": "settings",
+      "clickable": 16,
+      "total": 27
+    },
+    {
+      "name": "completed",
+      "status": "PASS"
+    }
+  ],
+  "exit_code": -15,
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "privacy": "aggregate counts only; no account identifiers, catalog titles, tokens, cookies or artwork URLs recorded"
+}

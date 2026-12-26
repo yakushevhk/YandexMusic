@@ -1,0 +1,331 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/debug/yandexfast",
+  "viewport": [
+    1440,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.440979242324829,
+  "checks": [
+    {
+      "name": "responsive fixture playback starts",
+      "status": "PASS",
+      "detail": "position=4.0"
+    },
+    {
+      "name": "responsive widths completed",
+      "status": "PASS",
+      "detail": "900,1120,1440"
+    }
+  ],
+  "records": [
+    {
+      "time": 1.308,
+      "kind": "launch",
+      "message": "pid=63283 viewport=1280x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.45,
+      "kind": "capture",
+      "message": "responsive-00-initial-loading-or-home",
+      "file": "responsive-00-initial-loading-or-home.png"
+    },
+    {
+      "time": 6.508,
+      "kind": "action",
+      "message": "click 'Коллекция' occurrence=0 -> True"
+    },
+    {
+      "time": 7.336,
+      "kind": "action",
+      "message": "click 'Треки' occurrence=0 -> True"
+    },
+    {
+      "time": 8.025,
+      "kind": "capture",
+      "message": "responsive-01-library-short-and-long-text",
+      "file": "responsive-01-library-short-and-long-text.png"
+    },
+    {
+      "time": 8.088,
+      "kind": "action",
+      "message": "click 'Мне нравится' occurrence=1 -> True"
+    },
+    {
+      "time": 10.038,
+      "kind": "check",
+      "message": "PASS responsive fixture playback starts",
+      "detail": "position=4.0"
+    },
+    {
+      "time": 10.057,
+      "kind": "action",
+      "message": "resize 900x800"
+    },
+    {
+      "time": 10.902,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 11.679,
+      "kind": "capture",
+      "message": "responsive-900-home-player",
+      "file": "responsive-900-home-player.png"
+    },
+    {
+      "time": 11.714,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 12.229,
+      "kind": "capture",
+      "message": "responsive-900-search",
+      "file": "responsive-900-search.png"
+    },
+    {
+      "time": 12.267,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 12.786,
+      "kind": "capture",
+      "message": "responsive-900-library-player",
+      "file": "responsive-900-library-player.png"
+    },
+    {
+      "time": 12.822,
+      "kind": "action",
+      "message": "key ctrl+q"
+    },
+    {
+      "time": 13.594,
+      "kind": "capture",
+      "message": "responsive-900-queue-player",
+      "file": "responsive-900-queue-player.png"
+    },
+    {
+      "time": 13.616,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 14.001,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 14.718,
+      "kind": "capture",
+      "message": "responsive-900-now-playing",
+      "file": "responsive-900-now-playing.png"
+    },
+    {
+      "time": 14.743,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 15.133,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 15.901,
+      "kind": "capture",
+      "message": "responsive-900-settings",
+      "file": "responsive-900-settings.png"
+    },
+    {
+      "time": 15.941,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 16.464,
+      "kind": "action",
+      "message": "resize 1120x800"
+    },
+    {
+      "time": 17.309,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 18.055,
+      "kind": "capture",
+      "message": "responsive-1120-home-player",
+      "file": "responsive-1120-home-player.png"
+    },
+    {
+      "time": 18.093,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 18.611,
+      "kind": "capture",
+      "message": "responsive-1120-search",
+      "file": "responsive-1120-search.png"
+    },
+    {
+      "time": 18.651,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 19.183,
+      "kind": "capture",
+      "message": "responsive-1120-library-player",
+      "file": "responsive-1120-library-player.png"
+    },
+    {
+      "time": 19.224,
+      "kind": "action",
+      "message": "key ctrl+q"
+    },
+    {
+      "time": 20.018,
+      "kind": "capture",
+      "message": "responsive-1120-queue-player",
+      "file": "responsive-1120-queue-player.png"
+    },
+    {
+      "time": 20.043,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 20.42,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 21.224,
+      "kind": "capture",
+      "message": "responsive-1120-now-playing",
+      "file": "responsive-1120-now-playing.png"
+    },
+    {
+      "time": 21.256,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 21.65,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 22.434,
+      "kind": "capture",
+      "message": "responsive-1120-settings",
+      "file": "responsive-1120-settings.png"
+    },
+    {
+      "time": 22.478,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 22.999,
+      "kind": "action",
+      "message": "resize 1440x800"
+    },
+    {
+      "time": 23.845,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 24.586,
+      "kind": "capture",
+      "message": "responsive-1440-home-player",
+      "file": "responsive-1440-home-player.png"
+    },
+    {
+      "time": 24.627,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 25.161,
+      "kind": "capture",
+      "message": "responsive-1440-search",
+      "file": "responsive-1440-search.png"
+    },
+    {
+      "time": 25.201,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 25.747,
+      "kind": "capture",
+      "message": "responsive-1440-library-player",
+      "file": "responsive-1440-library-player.png"
+    },
+    {
+      "time": 25.785,
+      "kind": "action",
+      "message": "key ctrl+q"
+    },
+    {
+      "time": 26.595,
+      "kind": "capture",
+      "message": "responsive-1440-queue-player",
+      "file": "responsive-1440-queue-player.png"
+    },
+    {
+      "time": 26.62,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 26.997,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 27.745,
+      "kind": "capture",
+      "message": "responsive-1440-now-playing",
+      "file": "responsive-1440-now-playing.png"
+    },
+    {
+      "time": 27.77,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 28.162,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 28.962,
+      "kind": "capture",
+      "message": "responsive-1440-settings",
+      "file": "responsive-1440-settings.png"
+    },
+    {
+      "time": 29.006,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 29.509,
+      "kind": "check",
+      "message": "PASS responsive widths completed",
+      "detail": "900,1120,1440"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": ""
+}

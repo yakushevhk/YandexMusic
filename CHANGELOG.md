@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+### Исправлено
+- Canonical home landing больше не отключает Chart data: `YandexClient::home()` дополнительно загружает `/landing3/chart` и сохраняет треки Chart route при успешном skeleton landing.
+- Встроенные release notes выбирают первый numbered release и пропускают editorial-only `Unreleased` heading.
+- Fullscreen now-playing queue/lyrics layout сохраняет fixed half-width primary pane: poster не наезжает на queue rows при длинных synthetic titles.
+- Linux AT-SPI accessibility: track rows exposed as actionable `list item`; settings and transport toggles publish descriptive localized names plus toggled/pressed state; playback activation restores root focus so Space/arrows control player transport/seek instead of reactivating hero or row.
+- Test isolation: tests overriding process-wide mock API base now share one cfg(test)-mutex, eliminating parallel cargo-test races.
+
+### Доказательства
+- Fresh synthetic-fixture closure audit: core `17/17` checks PASS, auth `4/4` PASS, responsive dark/light at `900/1120/1440×800` PASS; evidence in `docs/screenshots/parity-closure-20261226/` and `docs/audit-evidence/parity-closure-20261226/`.
+- Owner-authorized real-account verification remained strictly read-only metadata/navigation with aggregate counts only; no protected playback, mutations, account identifiers, catalog titles, tokens, cookies, cover URLs or protected artwork/audio were published.
+
 ## [1.0.3] - 2026-12-27
 
 ### Исправлено

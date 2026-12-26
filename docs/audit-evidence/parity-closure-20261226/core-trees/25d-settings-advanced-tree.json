@@ -1,0 +1,2081 @@
+[
+  {
+    "path": "0",
+    "role": "push button",
+    "name": "Свернуть панель",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "1",
+    "role": "push button",
+    "name": "Поиск",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "2",
+    "role": "push button",
+    "name": "Моя волна",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "3",
+    "role": "push button",
+    "name": "Для вас и Тренды",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "4",
+    "role": "push button",
+    "name": "Книги и подкасты",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "5",
+    "role": "push button",
+    "name": "Коллекция",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "6",
+    "role": "push button",
+    "name": "Мне нравится",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "7",
+    "role": "push button",
+    "name": "Аккаунт",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "8",
+    "role": "toggle button",
+    "name": "Включить lite-версию",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "9",
+    "role": "push button",
+    "name": "Эквалайзер",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "10",
+    "role": "toggle button",
+    "name": "Плавные переходы между треками",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "pressed",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "11",
+    "role": "push button",
+    "name": "Горячие клавиши",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "12",
+    "role": "push button",
+    "name": "О приложении",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "13",
+    "role": "push button",
+    "name": "Дополнительные настройки",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "focused",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "14",
+    "role": "push button",
+    "name": "Русский",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "15",
+    "role": "push button",
+    "name": "English",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "16",
+    "role": "push button",
+    "name": "Қазақша",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "17",
+    "role": "push button",
+    "name": "O‘zbekcha",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "18",
+    "role": "push button",
+    "name": "Раздел выше",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "19",
+    "role": "push button",
+    "name": "Раздел ниже",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "20",
+    "role": "push button",
+    "name": "Раздел выше",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "21",
+    "role": "push button",
+    "name": "Раздел ниже",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "22",
+    "role": "push button",
+    "name": "Раздел выше",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "23",
+    "role": "push button",
+    "name": "Раздел ниже",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "24",
+    "role": "push button",
+    "name": "Раздел выше",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "25",
+    "role": "push button",
+    "name": "Раздел ниже",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "26",
+    "role": "push button",
+    "name": "Раздел выше",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "27",
+    "role": "push button",
+    "name": "Раздел ниже",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "28",
+    "role": "toggle button",
+    "name": "Светлая тема",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "29",
+    "role": "toggle button",
+    "name": "Компактная панель",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "30",
+    "role": "toggle button",
+    "name": "Компактные треки",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "31",
+    "role": "toggle button",
+    "name": "Подсказки клавиш",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "pressed",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "32",
+    "role": "push button",
+    "name": "Превосходное",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "33",
+    "role": "push button",
+    "name": "Оптимальное",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "34",
+    "role": "push button",
+    "name": "Экономичное",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "35",
+    "role": "push button",
+    "name": "Авто",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "36",
+    "role": "push button",
+    "name": "Полные",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "37",
+    "role": "push button",
+    "name": "Баланс",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "38",
+    "role": "push button",
+    "name": "Минимум",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "39",
+    "role": "push button",
+    "name": "Эконом",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "40",
+    "role": "push button",
+    "name": "Vapor",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "41",
+    "role": "push button",
+    "name": "Neon",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "42",
+    "role": "push button",
+    "name": "Cinema",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "43",
+    "role": "push button",
+    "name": "Mist",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "44",
+    "role": "push button",
+    "name": "Halo",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "45",
+    "role": "push button",
+    "name": "0.75x",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "46",
+    "role": "push button",
+    "name": "1x",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "47",
+    "role": "push button",
+    "name": "1.25x",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "48",
+    "role": "push button",
+    "name": "1.5x",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "49",
+    "role": "push button",
+    "name": "2x",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "50",
+    "role": "push button",
+    "name": "По умолчанию",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "51",
+    "role": "push button",
+    "name": "Своя настройка",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "52",
+    "role": "push button",
+    "name": "Классическая музыка",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "53",
+    "role": "push button",
+    "name": "Клубная музыка",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "54",
+    "role": "push button",
+    "name": "Танцевальная музыка",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "55",
+    "role": "push button",
+    "name": "Усиление НЧ",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "56",
+    "role": "push button",
+    "name": "Усиление НЧ и ВЧ",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "57",
+    "role": "push button",
+    "name": "Усиление ВЧ",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "58",
+    "role": "push button",
+    "name": "Колонки ноутбука",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "59",
+    "role": "push button",
+    "name": "Большой зал",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "60",
+    "role": "push button",
+    "name": "Концерт",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "61",
+    "role": "push button",
+    "name": "Вечеринка",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "62",
+    "role": "push button",
+    "name": "Поп",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "63",
+    "role": "push button",
+    "name": "Регги",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "64",
+    "role": "push button",
+    "name": "Рок",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "65",
+    "role": "push button",
+    "name": "Ска",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "66",
+    "role": "push button",
+    "name": "Мягкое звучание",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "67",
+    "role": "push button",
+    "name": "Софт-рок",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "68",
+    "role": "push button",
+    "name": "Техно",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "69",
+    "role": "toggle button",
+    "name": "Плавные переходы между треками",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "pressed",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "70",
+    "role": "push button",
+    "name": "0.7с",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "71",
+    "role": "push button",
+    "name": "1.5с",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "72",
+    "role": "push button",
+    "name": "3с",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "73",
+    "role": "push button",
+    "name": "6с",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "74",
+    "role": "push button",
+    "name": "Выкл",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "75",
+    "role": "push button",
+    "name": "Баланс",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "76",
+    "role": "push button",
+    "name": "Быстрый",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "77",
+    "role": "push button",
+    "name": "60%",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "78",
+    "role": "push button",
+    "name": "100%",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "79",
+    "role": "push button",
+    "name": "130%",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "80",
+    "role": "toggle button",
+    "name": "Уведомления смены трека",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "pressed",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "81",
+    "role": "toggle button",
+    "name": "Точная подсветка слов",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "82",
+    "role": "push button",
+    "name": "Системное",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "83",
+    "role": "push button",
+    "name": "PulseAudio",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "84",
+    "role": "push button",
+    "name": "JACK",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "85",
+    "role": "push button",
+    "name": "Без таймера",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "86",
+    "role": "push button",
+    "name": "15 мин",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "87",
+    "role": "push button",
+    "name": "30 мин",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "88",
+    "role": "push button",
+    "name": "60 мин",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "89",
+    "role": "push button",
+    "name": "После трека",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "90",
+    "role": "push button",
+    "name": "Открыть папку кеша",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "91",
+    "role": "push button",
+    "name": "Очистить обложки",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "92",
+    "role": "push button",
+    "name": "Очистить историю",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "93",
+    "role": "toggle button",
+    "name": "Автообновление",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "pressed",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "94",
+    "role": "push button",
+    "name": "Проверить",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "95",
+    "role": "push button",
+    "name": "Что нового",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "96",
+    "role": "push button",
+    "name": "Скопировать диагностику",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "97",
+    "role": "push button",
+    "name": "Сообщить о проблеме",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "98",
+    "role": "push button",
+    "name": "Отладочная панель",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "99",
+    "role": "push button",
+    "name": "Выйти",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "100",
+    "role": "push button",
+    "name": "Войти через устройство",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "101",
+    "role": "push button",
+    "name": "Открыть GitHub Issues",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "102",
+    "role": "push button",
+    "name": "Действия с треком",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "103",
+    "role": "toggle button",
+    "name": "Не нравится",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "104",
+    "role": "toggle button",
+    "name": "Перемешать",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "pressed",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "105",
+    "role": "push button",
+    "name": "Предыдущий трек",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "106",
+    "role": "push button",
+    "name": "Пауза или воспроизведение",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "107",
+    "role": "push button",
+    "name": "Следующий трек",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "108",
+    "role": "toggle button",
+    "name": "Повтор",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "pressed",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "109",
+    "role": "toggle button",
+    "name": "Лайк текущего трека",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "110",
+    "role": "push button",
+    "name": "Текст песни",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "111",
+    "role": "push button",
+    "name": "Очередь",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "112",
+    "role": "push button",
+    "name": "Дополнительные кнопки плеера",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "113",
+    "role": "toggle button",
+    "name": "Выключить звук",
+    "actions": [
+      "click"
+    ],
+    "text": "",
+    "children": 0,
+    "value": null,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  },
+  {
+    "path": "114",
+    "role": "slider",
+    "name": "",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": 9.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ]
+  },
+  {
+    "path": "115",
+    "role": "slider",
+    "name": "Перемотка трека",
+    "actions": [],
+    "text": "",
+    "children": 0,
+    "value": 433.6666564941406,
+    "states": [
+      "enabled",
+      "focusable",
+      "horizontal",
+      "sensitive",
+      "showing",
+      "visible"
+    ]
+  }
+]

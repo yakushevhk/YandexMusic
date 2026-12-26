@@ -1,0 +1,45 @@
+{
+  "search": {
+    "status": 200,
+    "tracks": 20,
+    "albums": 10,
+    "artists": 10,
+    "playlists": 4
+  },
+  "album_detail": {
+    "status": 200,
+    "volumes": 1,
+    "tracks": 4
+  },
+  "artist_detail": {
+    "status": 200,
+    "has_artist": true
+  },
+  "artist_tracks": {
+    "status": 200,
+    "tracks": 10
+  },
+  "playlist_detail_correct_endpoint": {
+    "status": 200,
+    "probed_playlists": 2,
+    "track_refs": [
+      3,
+      7
+    ],
+    "has_title": true
+  },
+  "suggest": {
+    "status": 200,
+    "suggestions": 16,
+    "best": true
+  },
+  "wave_settings": {
+    "status": 200,
+    "blocks": 1,
+    "restriction_groups": 3
+  },
+  "rotor_stations": {
+    "status": 200,
+    "stations": 691
+  }
+}

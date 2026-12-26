@@ -8,6 +8,8 @@ The primary documentation is the Russian root `README.md`. This page is a concis
 
 Version 1.0.3 is a transport correctness patch on the strict v1.0.x desktop UI-parity milestone. Duplicate or stale seek release events no longer create a second backend seek, pending seeks do not time out before actual backend dispatch, monotonic seek revisions protect the latest target/end-of-track/crossfade decisions from stale backend events, and prepare errors discard stale targets before retry. The project follows the legal clean-room desktop reference without an arbitrary redesign. The saturated yellow/red/magenta My Vibe flame is intentional reference appearance and is not dimmed or palette-shifted.
 
+The 2026-12-26 parity-closure patch additionally fixes Chart data merging with canonical home, release-note version selection, fullscreen queue flex sizing, playback keyboard-focus restoration, and Linux AT-SPI exposure for track rows/settings/transport toggle state. Fresh closure evidence is in `docs/screenshots/parity-closure-20261226/` and `docs/audit-evidence/parity-closure-20261226/`.
+
 Implemented and locally verified areas include:
 
 - canonical `204/72px` sidebar and five-item desktop navigation;
@@ -18,12 +20,12 @@ Implemented and locally verified areas include:
 - Home/My Vibe hero, Collection overview, fullscreen player, mini player and empty/error surfaces;
 - RU/EN/KK/UZ UI chrome, dark/light themes, responsive layouts and high-DPI spot checks.
 
-Fresh evidence and strict status rows are in [`docs/UI_PARITY_AUDIT.md`](../UI_PARITY_AUDIT.md). Current UI parity count: **49 PASS / 9 BLOCKED / 2 UNSUPPORTED** across 60 rows. The broader engineering matrix remains in [`docs/READY_MATRIX.md`](../READY_MATRIX.md).
+Fresh evidence and strict status rows are in [`docs/UI_PARITY_AUDIT.md`](../UI_PARITY_AUDIT.md). Current UI parity count after the 2026-12-26 closure audit: **53 PASS / 3 BLOCKED / 2 UNSUPPORTED / 2 PARTIAL** across 60 rows. The broader engineering matrix remains in [`docs/READY_MATRIX.md`](../READY_MATRIX.md): **174 PASS / 19 BLOCKED / 19 UNSUPPORTED / 7 PARTIAL / 0 FAIL** across 219 rows.
 
 ## Important limitations
 
 - Synthetic non-musical fixtures prove only local UI/transport/storage/error handling. They do **not** prove service playback.
-- Catalog/search/Rotor/service playback/lyrics may be externally unavailable because of region or rights errors; those rows are documented as `BLOCKED`, not claimed as working.
+- Protected service playback, lyrics, downloads and account mutations remain outside verified parity. Catalog/search/Rotor metadata was reachable read-only in the closure probe, but only aggregate counts are published; availability can still vary by account/region/rights.
 - Protected audio, DRM or geo bypass, real account mutations and private account details are out of scope.
 - Track downloading/offline audio copies are intentionally unsupported. Streaming bytes are memory-only; the audio cache directory should remain empty.
 - macOS artifacts are universal and ad-hoc signed but not notarized. Full interactive macOS/Windows runtime claims require native machines.
