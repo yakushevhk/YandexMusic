@@ -14,7 +14,7 @@
 
 ### Доказательства
 - Synthetic non-musical delayed-large-file regression на v1.0.1 воспроизвёл два fixture open и playing state после immediate pause; после исправления fixture открывается один раз и player остаётся paused. FIFO delayed-backend regression на v1.0.1 терял 80% seek (`0:00/0:12` до и после backend); после исправления preview/position остаётся около `0:09/0:12` до и после backend.
-- Добавлены captures `60`–`70` в `docs/screenshots/v1`: fail/pass loading pause/seek, fullscreen shared preview, mini shared state, generation next во время pending drag, narrow `560×420`/`960×600` dark/light RU/EN keyboard matrix.
+- Добавлены captures `60`–`75` в `docs/screenshots/v1`: fail/pass loading pause/seek, fullscreen shared preview, mini shared state, generation next во время pending drag, narrow `560×420`/`960×600` dark/light RU/EN keyboard matrix.
 
 ## [1.0.1] - 2026-12-26
 
