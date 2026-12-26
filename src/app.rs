@@ -77,16 +77,24 @@ const CANONICAL_PLAYER_SEEK_TRACK_HEIGHT: f32 = 4.0;
 const CANONICAL_PLAYER_SEEK_THUMB_SIZE: f32 = 12.0;
 const CANONICAL_PLAYER_SEEK_HIT_HEIGHT: f32 = 16.0;
 const CANONICAL_PLAYER_SEEK_HIT_OVERHANG: f32 = 6.0;
-const CANONICAL_PLAYER_SEEK_TIMECODE_GAP: f32 = 4.0;
-const CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT: f32 = 24.0;
+const CANONICAL_PLAYER_SEEK_TIMECODE_GAP: f32 = 8.0;
+const CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT: f32 = 38.0;
 
 fn seek_timecode_width(label: &str) -> f32 {
-    (label.chars().count() as f32 * 7.0 + 12.0).max(34.0)
+    (label.chars().count() as f32 * 7.0 + 20.0).max(40.0)
 }
 
 fn seek_timecode_x(progress_fraction: f32, player_width: f32, label_width: f32) -> f32 {
     (progress_fraction.clamp(0.0, 1.0) * player_width - label_width / 2.0)
         .clamp(0.0, (player_width - label_width).max(0.0))
+}
+
+fn canonical_seek_player_width(viewport_width: f32) -> f32 {
+    (viewport_width - 24.0).max(220.0)
+}
+
+fn seek_end_timecode_hidden(progress_fraction: f32, player_width: f32, elapsed_width: f32) -> bool {
+    progress_fraction.clamp(0.0, 1.0) * player_width >= player_width - elapsed_width * 1.5
 }
 
 static LIGHT_THEME: AtomicBool = AtomicBool::new(false);
@@ -28931,14 +28939,13 @@ impl YandexFast {
             .clone();
         let seek_overlay_active = self.seek_dragging || seek_slider_focus.is_focused(window);
         let seek_fraction = (seek_value / 1000.0).clamp(0.0, 1.0);
-        let seek_player_width = (self.viewport_width - 48.0).max(220.0);
+        let seek_player_width = canonical_seek_player_width(self.viewport_width);
         let seek_elapsed_label = fmt_secs(self.position.max(0.0));
         let seek_duration_label = fmt_secs(self.duration.max(0.0));
         let seek_elapsed_width = seek_timecode_width(&seek_elapsed_label);
-        let seek_duration_width = seek_timecode_width(&seek_duration_label);
         let seek_elapsed_x = seek_timecode_x(seek_fraction, seek_player_width, seek_elapsed_width);
-        let seek_end_overlap = seek_fraction * seek_player_width
-            > seek_player_width - seek_duration_width - seek_elapsed_width / 2.0;
+        let seek_end_overlap =
+            seek_end_timecode_hidden(seek_fraction, seek_player_width, seek_elapsed_width);
         div()
             .h_flex()
             .group("desktop-player")
@@ -29402,14 +29409,16 @@ impl YandexFast {
                                 .top(-px(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT
                                     + CANONICAL_PLAYER_SEEK_TIMECODE_GAP))
                                 .h(px(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT))
-                                .px_2()
+                                .px(px(10.))
                                 .flex()
                                 .items_center()
                                 .rounded_xl()
                                 .bg(color_panel2())
                                 .border_1()
                                 .border_color(color_border())
-                                .text_xs()
+                                .text_size(px(13.))
+                                .line_height(px(18.))
+                                .font_medium()
                                 .text_color(color_fg())
                                 .child(seek_elapsed_label.clone()),
                         )
@@ -29421,14 +29430,16 @@ impl YandexFast {
                                     .top(-px(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT
                                         + CANONICAL_PLAYER_SEEK_TIMECODE_GAP))
                                     .h(px(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT))
-                                    .px_2()
+                                    .px(px(10.))
                                     .flex()
                                     .items_center()
                                     .rounded_xl()
                                     .bg(color_panel2())
                                     .border_1()
                                     .border_color(color_border())
-                                    .text_xs()
+                                    .text_size(px(13.))
+                                    .line_height(px(18.))
+                                    .font_medium()
                                     .text_color(color_fg())
                                     .child(seek_duration_label.clone()),
                             )
@@ -30646,20 +30657,22 @@ pub fn run() {
 mod tests {
     use super::{
         account_epoch_valid, account_subscription_summary, analyze_audio_envelope,
-        analyze_cover_palette, fixture_audio_if_configured, format_continue_remaining,
-        format_track_time_left, global_plain_shortcut_allowed, home_sticky_tabs_visible,
-        issue_draft_decision, kazakh_text, open_url_with, parse_csv_line, parse_yandex_music_link,
-        playback_quality_badge, playlist_csv, prefetch_fence_state_matches,
-        prefetch_key_completion_owns_generation, prepare_audio, publish_transport_truth,
-        rate_limited, redacted_output_device_label, remapped_queue_index_after_move,
-        remove_token_file_at, scoped_plain_shortcut_allowed, seed_hue, seek_timecode_width,
-        seek_timecode_x, stream_quality_key, toggled_mute_volume, token_removal_warning,
-        track_from_csv_cells, uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics,
-        wave_aura_svg, wave_dark_chrome, AnimationQuality, DeviceLoginMachine, DeviceLoginPhase,
+        analyze_cover_palette, canonical_seek_player_width, fixture_audio_if_configured,
+        format_continue_remaining, format_track_time_left, global_plain_shortcut_allowed,
+        home_sticky_tabs_visible, issue_draft_decision, kazakh_text, open_url_with, parse_csv_line,
+        parse_yandex_music_link, playback_quality_badge, playlist_csv,
+        prefetch_fence_state_matches, prefetch_key_completion_owns_generation, prepare_audio,
+        publish_transport_truth, rate_limited, redacted_output_device_label,
+        remapped_queue_index_after_move, remove_token_file_at, scoped_plain_shortcut_allowed,
+        seed_hue, seek_end_timecode_hidden, seek_timecode_width, seek_timecode_x,
+        stream_quality_key, toggled_mute_volume, token_removal_warning, track_from_csv_cells,
+        uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg,
+        wave_dark_chrome, AnimationQuality, DeviceLoginMachine, DeviceLoginPhase,
         InterfaceLanguage, IssueDraftDecision, MediaTransportSink, Page, PrefetchFence,
         PrefetchMode, RepeatMode, ShufflePlayPlan, WaveAuraLayer, YandexLink,
         CANONICAL_PLAYER_SEEK_HIT_HEIGHT, CANONICAL_PLAYER_SEEK_HIT_OVERHANG,
-        CANONICAL_PLAYER_SEEK_THUMB_SIZE, CANONICAL_PLAYER_SEEK_TRACK_HEIGHT,
+        CANONICAL_PLAYER_SEEK_THUMB_SIZE, CANONICAL_PLAYER_SEEK_TIMECODE_GAP,
+        CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT, CANONICAL_PLAYER_SEEK_TRACK_HEIGHT,
     };
 
     #[test]
@@ -31602,10 +31615,34 @@ cache: path redacted";
     }
 
     #[test]
+    fn canonical_seek_player_width_matches_desktop_shell_insets() {
+        assert_eq!(canonical_seek_player_width(1280.0), 1256.0);
+        assert_eq!(canonical_seek_player_width(560.0), 536.0);
+        assert_eq!(canonical_seek_player_width(200.0), 220.0);
+    }
+
+    #[test]
+    fn canonical_seek_end_timecode_uses_current_label_width() {
+        assert!(!seek_end_timecode_hidden(0.5, 1256.0, 40.0));
+        assert!(!seek_end_timecode_hidden(
+            (1256.0 - 61.0) / 1256.0,
+            1256.0,
+            40.0
+        ));
+        assert!(seek_end_timecode_hidden(
+            (1256.0 - 60.0) / 1256.0,
+            1256.0,
+            40.0
+        ));
+    }
+
+    #[test]
     fn canonical_seek_hit_geometry_matches_extracted_player_css() {
         assert_eq!(CANONICAL_PLAYER_SEEK_TRACK_HEIGHT, 4.0);
         assert_eq!(CANONICAL_PLAYER_SEEK_THUMB_SIZE, 12.0);
         assert_eq!(CANONICAL_PLAYER_SEEK_HIT_HEIGHT, 16.0);
         assert_eq!(CANONICAL_PLAYER_SEEK_HIT_OVERHANG, 6.0);
+        assert_eq!(CANONICAL_PLAYER_SEEK_TIMECODE_GAP, 8.0);
+        assert_eq!(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT, 38.0);
     }
 }

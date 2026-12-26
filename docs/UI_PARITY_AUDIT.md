@@ -20,7 +20,7 @@ Statuses are strict: **PASS** means the stated local behavior was observed in th
 - Desktop shell: dark base, navigation column `204px` expanded / `72px` collapsed, player spans the full shell width below sidebar/content.
 - Navigation item: canonical width `192px`, row height `48px`, radius `24px`, icon box `24px`, left padding `12px`, right padding `24px`, icon/text gap `12px`; hover/focus fill white at 8%; selection is color emphasis, not a persistent pill.
 - Player: `80px` high, `12px` radius, `8px` inline padding; full-height background progress wash at 32% of the secondary control token (approximately 5.1% effective white); interactive seek strip is `4px`, hidden until hover/focus/active; played portion is canonical yellow; thumb `12px`; invisible input overhangs the bar by `6px` on both sides.
-- Player timecodes: small popover labels above the player on hover/focus/active; elapsed label follows and clamps around the thumb while duration remains right-aligned.
+- Player timecodes: small popover labels above the player on hover/focus/active; elapsed label follows and clamps around the thumb while duration remains right-aligned; extracted timecode styling uses label-s `13/18` medium, `10px` padding, `8px` gap and approximately `38px` pill height.
 - Home/Wave hero: `56vh`, minimum `500px`; saturated yellow/orange/red/magenta flame treatment is intentional and must not be darkened or palette-shifted by preference.
 - Sound settings: transparent-overlay right sheet, width/max-width `430px`, right/bottom inset `16px`, radius `16px`; EQ slider area `144px`, frequencies `60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000`, range ±12 dB.
 - Queue: fullscreen overlay with `Сейчас играет` / `Далее в очереди`, `56px` rows and vertical fade gradients.
@@ -45,8 +45,8 @@ Statuses are strict: **PASS** means the stated local behavior was observed in th
 | 13 | Hidden seek strip | `4px` strip/thumb hidden until hover/focus/active | No-hover captures keep the strip hidden; hover brightens the base strip and reveals timecodes, while yellow played fill appears once position is nonzero | PASS |
 | 14 | Seek strip anatomy | Yellow played fill, `12px` thumb clipped at endpoints, input overhang `6px` | Implemented with transparent accessible slider input over canonical custom strip | PASS |
 | 15 | Seek timecodes | Elapsed follows/clamps near thumb; duration right-aligned; popover style | Hover and seek captures show `elapsed`/`duration`; helper clamps labels inside player bounds | PASS |
-| 16 | Mouse seek | Click/drag seeks correct elapsed position | Synthetic fixture click near middle produced quantitative yellow span `714px`; elapsed/duration visible | PASS |
-| 17 | Keyboard seek | Arrow seek remains available after mouse interaction | Regression fix restores root focus after slider release; after `Right`, measured span increased from `714px` to `1146px` | PASS |
+| 16 | Mouse seek | Click/drag seeks correct elapsed position | Synthetic fixture click near middle produced quantitative yellow span `718px`; elapsed/duration visible | PASS |
+| 17 | Keyboard seek | Arrow seek remains available after mouse interaction | Regression fix restores root focus after slider release; after `Right`, measured span increased from `718px` to `1181px` | PASS |
 | 18 | Seek unit coverage | Geometry constants match extracted CSS | `canonical_seek_timecode_stays_inside_player_bounds` and `canonical_seek_hit_geometry_matches_extracted_player_css` pass | PASS |
 | 19 | Transport controls | Canonical sonata order/geometry, disabled empty state, playing state | Fixture playback shows correct pause state and canonical order across all viewports | PASS |
 | 20 | Volume control | Hover vertical popover; mute/volume state preserved | Existing native evidence plus current player captures; state persisted by settings tests | PASS |

@@ -2,27 +2,32 @@
   "initial_seek": {
     "visible": false,
     "strip_mean_rgb_rows728_731": 20.0,
-    "note": "visible refers to yellow played fill; at zero position the canonical base strip remains hidden without hover"
+    "note": "visible refers to yellow played fill; base-strip visibility is measured separately"
   },
   "hover_seek": {
-    "visible": false,
-    "strip_mean_rgb_rows728_731": 46.0,
-    "note": "visible refers to yellow played fill; at zero position hover is proven by base-strip brightening and timecodes, not by yellow fill"
+    "visible": true,
+    "row": 728,
+    "minx": 34,
+    "maxx": 101,
+    "width": 68,
+    "imagew": 1320,
+    "strip_mean_rgb_rows728_731": 46.2,
+    "note": "visible refers to yellow played fill; hover is proven by base-strip brightening, timecodes and any nonzero played fill"
   },
   "mouse_seek": {
     "visible": true,
-    "row": 731,
+    "row": 728,
     "minx": 34,
-    "maxx": 747,
-    "width": 714,
+    "maxx": 751,
+    "width": 718,
     "imagew": 1320
   },
   "keyboard_seek": {
     "visible": true,
-    "row": 731,
+    "row": 728,
     "minx": 34,
-    "maxx": 1179,
-    "width": 1146,
+    "maxx": 1214,
+    "width": 1181,
     "imagew": 1320
   }
 }
