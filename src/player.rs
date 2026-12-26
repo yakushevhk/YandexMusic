@@ -8,7 +8,7 @@ use rodio::{
     Decoder, DeviceSinkBuilder, MixerDeviceSink, Player,
 };
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
@@ -926,7 +926,7 @@ pub enum PlayerCommand {
     Pause,
     Resume,
     Stop,
-    Seek(f64),
+    Seek { pos: f64, revision: u64 },
     Volume(f32),
     Speed(f32),
     Eq([f32; 10]),
@@ -942,12 +942,14 @@ pub enum PlayerCommand {
 pub enum PlayerEvent {
     Position {
         generation: u64,
+        seek_revision: u64,
         position: f64,
         paused: bool,
         empty: bool,
     },
     Ended {
         generation: u64,
+        seek_revision: u64,
     },
     OutputFailed,
     Error(String),
@@ -962,6 +964,7 @@ pub struct PlayerHandle {
     rx: Receiver<PlayerEvent>,
     analysis: Arc<LiveAudioAnalysis>,
     playback_state: Arc<SharedPlaybackState>,
+    next_seek_revision: AtomicU64,
 }
 
 impl PlayerHandle {
@@ -982,6 +985,7 @@ impl PlayerHandle {
             rx,
             analysis,
             playback_state,
+            next_seek_revision: AtomicU64::new(0),
         }
     }
 
@@ -1009,8 +1013,10 @@ impl PlayerHandle {
     pub fn stop(&self) {
         let _ = self.tx.send(PlayerCommand::Stop);
     }
-    pub fn seek(&self, pos: f64) {
-        let _ = self.tx.send(PlayerCommand::Seek(pos));
+    pub fn seek(&self, pos: f64) -> u64 {
+        let revision = self.next_seek_revision.fetch_add(1, Ordering::Relaxed) + 1;
+        let _ = self.tx.send(PlayerCommand::Seek { pos, revision });
+        revision
     }
     pub fn volume(&self, volume: f32) {
         let _ = self.tx.send(PlayerCommand::Volume(volume));
@@ -1286,6 +1292,7 @@ fn player_thread(
     let mut crossfade_enabled = true;
     let mut crossfade_seconds = 0.7_f32;
     let mut generation = 0_u64;
+    let mut seek_revision = 0_u64;
     let mut was_empty = true;
     let mut player_seekable = false;
     let mut volume = 0.82_f32;
@@ -1295,7 +1302,7 @@ fn player_thread(
     let mut output_dirty = false;
     let mut current_audio: Option<(AudioData, u64)> = None;
     let mut output_recovery_attempts = 0_u8;
-    let mut last_position_state: Option<(u64, bool, bool, u64)> = None;
+    let mut last_position_state: Option<(u64, u64, bool, bool, u64)> = None;
     let mut sleep_fade: Option<(Instant, Duration)> = None;
     let mut pending_commands = std::collections::VecDeque::new();
 
@@ -1460,7 +1467,8 @@ fn player_thread(
                         player.stop();
                     }
                 }
-                PlayerCommand::Seek(pos) => {
+                PlayerCommand::Seek { pos, revision } => {
+                    seek_revision = revision;
                     let seek_position = Duration::from_secs_f64(pos.max(0.0));
                     // Symphonia can physically seek a ReadSeekSource even when it was
                     // reported as forward-only during probing; such a seek is unreliable
@@ -1634,18 +1642,22 @@ fn player_thread(
         // воспроизведения quantize до 100 мс сохраняет плавность UI, но убирает
         // лишние сообщения между двумя соседними sampling-точками rodio.
         let position_ticks = (position * 10.0).round() as u64;
-        let position_state = (generation, empty, paused, position_ticks);
+        let position_state = (generation, seek_revision, empty, paused, position_ticks);
         if last_position_state != Some(position_state) {
             last_position_state = Some(position_state);
             let _ = events.send(PlayerEvent::Position {
                 generation,
+                seek_revision,
                 position,
                 paused,
                 empty,
             });
         }
         if !was_empty && empty {
-            let _ = events.send(PlayerEvent::Ended { generation });
+            let _ = events.send(PlayerEvent::Ended {
+                generation,
+                seek_revision,
+            });
         }
         was_empty = empty;
         let playback_busy = player
@@ -1676,6 +1688,15 @@ impl Drop for PlayerHandle {
 mod tests {
     use super::*;
     use std::sync::mpsc::{channel, Receiver};
+
+    #[test]
+    fn seek_command_revisions_are_monotonic() {
+        let player = PlayerHandle::new();
+        let first = player.seek(1.0);
+        let second = player.seek(2.0);
+        assert!(first > 0);
+        assert!(second > first);
+    }
 
     #[test]
     fn transient_stream_errors_do_not_invalidate_output() {

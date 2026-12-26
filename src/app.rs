@@ -94,46 +94,102 @@ const CANONICAL_SEEK_COMMIT_TIMEOUT: Duration = Duration::from_millis(1500);
 struct CanonicalSeekPreview {
     fraction: Option<f32>,
     generation: u64,
-    committed: bool,
-    committed_at: Option<Instant>,
+    next_interaction: u64,
+    active_interaction: Option<u64>,
+    committed_interaction: Option<u64>,
+    dispatched_at: Option<Instant>,
+    dispatched_seek_revision: Option<u64>,
 }
 
 impl CanonicalSeekPreview {
+    fn valid_input(value: f64, duration: f64) -> bool {
+        value.is_finite() && duration.is_finite() && duration > 0.0
+    }
+
     fn change(&mut self, slider_value: f32, generation: u64, duration: f64) -> bool {
-        if duration <= 0.0 {
-            self.clear();
+        if !Self::valid_input(f64::from(slider_value), duration) {
             return false;
+        }
+        let fraction = (slider_value / 1000.0).clamp(0.0, 1.0);
+        if self.generation == generation
+            && self.committed_interaction.is_some()
+            && self
+                .fraction
+                .is_some_and(|committed| (committed - fraction).abs() <= 0.0005)
+        {
+            return true;
+        }
+        if self.generation != generation
+            || self.fraction.is_none()
+            || self.active_interaction.is_none()
+            || self.committed_interaction.is_some()
+        {
+            self.next_interaction = self.next_interaction.wrapping_add(1);
+            self.active_interaction = Some(self.next_interaction);
+            self.committed_interaction = None;
         }
         self.fraction = Some((slider_value / 1000.0).clamp(0.0, 1.0));
         self.generation = generation;
-        self.committed = false;
-        self.committed_at = None;
+        self.dispatched_at = None;
+        self.dispatched_seek_revision = None;
         true
     }
 
     fn release(&mut self, slider_value: f32, generation: u64, duration: f64) -> Option<f64> {
-        let valid = self.fraction.is_some() && self.generation == generation && duration > 0.0;
-        if !valid {
+        if !Self::valid_input(f64::from(slider_value), duration) {
+            return None;
+        }
+        if self.generation != generation {
             self.clear();
+            return None;
+        }
+        let interaction = self.active_interaction.take()?;
+        if self.fraction.is_none() || self.committed_interaction == Some(interaction) {
             return None;
         }
         let fraction = (slider_value / 1000.0).clamp(0.0, 1.0);
         self.fraction = Some(fraction);
-        self.generation = generation;
-        self.committed = true;
-        self.committed_at = Some(Instant::now());
-        Some((slider_value as f64 / 1000.0).clamp(0.0, 1.0) * duration)
+        self.committed_interaction = Some(interaction);
+        self.dispatched_at = None;
+        self.dispatched_seek_revision = None;
+        Some((f64::from(slider_value) / 1000.0).clamp(0.0, 1.0) * duration)
     }
 
     fn commit_target(&mut self, target: f64, generation: u64, duration: f64) -> bool {
-        if duration <= 0.0 {
-            self.clear();
+        if !Self::valid_input(target, duration) {
             return false;
         }
-        self.fraction = Some((target / duration).clamp(0.0, 1.0) as f32);
+        let fraction = (target / duration).clamp(0.0, 1.0) as f32;
+        let same_committed_target = self.generation == generation
+            && self.committed_interaction.is_some()
+            && self
+                .fraction
+                .is_some_and(|committed| (committed - fraction).abs() <= 0.0005);
+        let interaction = if same_committed_target {
+            self.committed_interaction.unwrap_or(self.next_interaction)
+        } else {
+            self.next_interaction = self.next_interaction.wrapping_add(1);
+            self.next_interaction
+        };
+        self.active_interaction = None;
+        self.committed_interaction = Some(interaction);
+        self.fraction = Some(fraction);
         self.generation = generation;
-        self.committed = true;
-        self.committed_at = Some(Instant::now());
+        self.dispatched_at = None;
+        self.dispatched_seek_revision = None;
+        true
+    }
+
+    fn mark_dispatched(&mut self, generation: u64, seek_revision: u64) -> bool {
+        self.mark_dispatched_at(generation, seek_revision, Instant::now())
+    }
+
+    fn mark_dispatched_at(&mut self, generation: u64, seek_revision: u64, now: Instant) -> bool {
+        if self.committed_interaction.is_none() || self.generation != generation {
+            return false;
+        }
+        self.dispatched_at = Some(now);
+        self.dispatched_seek_revision = Some(seek_revision);
         true
     }
 
@@ -142,17 +198,46 @@ impl CanonicalSeekPreview {
         position: f64,
         generation: u64,
         duration: f64,
+        backend_seek_revision: u64,
     ) -> bool {
-        if !self.committed || self.generation != generation || duration <= 0.0 {
+        self.clear_committed_if_reached_at(
+            position,
+            generation,
+            duration,
+            backend_seek_revision,
+            Instant::now(),
+        )
+    }
+
+    fn clear_committed_if_reached_at(
+        &mut self,
+        position: f64,
+        generation: u64,
+        duration: f64,
+        backend_seek_revision: u64,
+        now: Instant,
+    ) -> bool {
+        if self.committed_interaction.is_none()
+            || self.generation != generation
+            || !duration.is_finite()
+            || duration <= 0.0
+        {
             return false;
         }
-        let reached = self.fraction.is_some_and(|fraction| {
-            let target = f64::from(fraction) * duration;
-            (position - target).abs() <= 0.35
-        });
-        let timed_out = self
-            .committed_at
-            .is_some_and(|at| at.elapsed() >= CANONICAL_SEEK_COMMIT_TIMEOUT);
+        let Some(dispatched_at) = self.dispatched_at else {
+            return false;
+        };
+        let seek_observed = self
+            .dispatched_seek_revision
+            .is_some_and(|revision| backend_seek_revision >= revision);
+        let reached = seek_observed
+            && position.is_finite()
+            && self.fraction.is_some_and(|fraction| {
+                let target = f64::from(fraction) * duration;
+                (position - target).abs() <= 0.35
+            });
+        let timed_out =
+            now.saturating_duration_since(dispatched_at) >= CANONICAL_SEEK_COMMIT_TIMEOUT;
         if reached || timed_out {
             self.clear();
             return true;
@@ -162,8 +247,10 @@ impl CanonicalSeekPreview {
 
     fn clear(&mut self) {
         self.fraction = None;
-        self.committed = false;
-        self.committed_at = None;
+        self.active_interaction = None;
+        self.committed_interaction = None;
+        self.dispatched_at = None;
+        self.dispatched_seek_revision = None;
     }
 
     fn fraction_for(&self, generation: u64) -> Option<f32> {
@@ -200,6 +287,27 @@ fn post_load_seek_target(
     pending_user_seek
         .map(|position| (position, false))
         .or_else(|| resume_position.map(|position| (position, true)))
+}
+
+fn discard_seek_after_prepare_error(
+    pending_seek_target: &mut Option<f64>,
+    seek_preview: &mut CanonicalSeekPreview,
+) {
+    *pending_seek_target = None;
+    seek_preview.clear();
+}
+
+fn crossfade_gate_open(seek_preview: &CanonicalSeekPreview, generation: u64) -> bool {
+    seek_preview.fraction_for(generation).is_none()
+}
+
+fn player_end_event_current(
+    event_generation: u64,
+    generation: u64,
+    event_seek_revision: u64,
+    latest_seek_revision: u64,
+) -> bool {
+    event_generation == generation && event_seek_revision >= latest_seek_revision
 }
 
 static LIGHT_THEME: AtomicBool = AtomicBool::new(false);
@@ -2478,6 +2586,8 @@ pub struct YandexFast {
     swipe_y: f32,
     current_track: Option<Track>,
     generation: u64,
+    player_seek_revision: u64,
+    latest_seek_revision: u64,
     position: f64,
     position_save_last: f64,
     position_sync_last: f64,
@@ -8040,6 +8150,8 @@ impl YandexFast {
             swipe_y: 0.0,
             current_track: None,
             generation: 0,
+            player_seek_revision: 0,
+            latest_seek_revision: 0,
             position: 0.0,
             position_save_last: 0.0,
             position_sync_last: 0.0,
@@ -9003,13 +9115,6 @@ impl YandexFast {
 
     fn tick(&mut self, cx: &mut Context<Self>) -> Duration {
         let mut dirty = false;
-        if self.seek_preview.clear_committed_if_reached(
-            self.position,
-            self.generation,
-            self.duration,
-        ) {
-            dirty = true;
-        }
         if (self.debug_overlay || self.page == Page::Settings)
             && self.debug_measured_at.elapsed() >= Duration::from_secs(1)
         {
@@ -9236,11 +9341,13 @@ impl YandexFast {
             match event {
                 PlayerEvent::Position {
                     generation,
+                    seek_revision,
                     position,
                     paused,
                     empty,
                 } => {
                     if generation == self.generation {
+                        self.player_seek_revision = self.player_seek_revision.max(seek_revision);
                         let position_quantum = match self.effective_animation_quality() {
                             AnimationQuality::Eco | AnimationQuality::Minimal => 2.0,
                             AnimationQuality::Balanced => 1.0,
@@ -9256,11 +9363,13 @@ impl YandexFast {
                             position,
                             generation,
                             self.duration,
+                            seek_revision,
                         ) {
                             dirty = true;
                         }
                         let remaining = self.duration - position;
                         if self.crossfade_enabled
+                            && crossfade_gate_open(&self.seek_preview, self.generation)
                             && self.sleep_timer != Some(SleepTimer::EndOfTrack)
                             && !empty
                             && !paused
@@ -9302,8 +9411,16 @@ impl YandexFast {
                         dirty |= second_changed || state_changed || wave_live_reactive;
                     }
                 }
-                PlayerEvent::Ended { generation } => {
-                    if generation == self.generation {
+                PlayerEvent::Ended {
+                    generation,
+                    seek_revision,
+                } => {
+                    if player_end_event_current(
+                        generation,
+                        self.generation,
+                        seek_revision,
+                        self.latest_seek_revision,
+                    ) {
                         let interrupted = self.current_track.as_ref().is_some_and(|track| {
                             self.duration > 20.0
                                 && self.position + 12.0 < self.duration
@@ -9359,6 +9476,14 @@ impl YandexFast {
                     dirty = true;
                 }
             }
+        }
+        if self.seek_preview.clear_committed_if_reached(
+            self.position,
+            self.generation,
+            self.duration,
+            self.player_seek_revision,
+        ) {
+            dirty = true;
         }
         if let Some(fraction) = self
             .audio_buffer_probe
@@ -13046,12 +13171,16 @@ impl YandexFast {
                                             *position >= 10.0 && *position + 10.0 < this.duration
                                         })
                                 });
-                            let post_load_seek = post_load_seek_target(
-                                this.pending_seek_target.take(),
-                                effective_resume,
-                            );
+                            let pending_user_seek = this.pending_seek_target.take();
+                            let post_load_seek =
+                                post_load_seek_target(pending_user_seek, effective_resume);
                             if let Some((position, resume_notice)) = post_load_seek {
-                                this.player.seek(position);
+                                let seek_revision = this.player.seek(position);
+                                this.latest_seek_revision = seek_revision;
+                                if pending_user_seek.is_some() {
+                                    this.seek_preview
+                                        .mark_dispatched(this.generation, seek_revision);
+                                }
                                 if resume_notice {
                                     this.show_notice(format!("Продолжаю с {}", fmt_secs(position)));
                                 }
@@ -13068,6 +13197,11 @@ impl YandexFast {
                             this.prefetch_upcoming_audio(cx);
                         }
                         Err(err) => {
+                            discard_seek_after_prepare_error(
+                                &mut this.pending_seek_target,
+                                &mut this.seek_preview,
+                            );
+                            this.seek_dragging = false;
                             this.show_error(format!("Поток: {err:#}"));
                             this.status = "Ошибка потока".into();
                         }
@@ -13770,7 +13904,7 @@ impl YandexFast {
     }
 
     fn queue_seek_command(&mut self, target: f64) {
-        if self.duration <= 0.0 {
+        if !target.is_finite() || !self.duration.is_finite() || self.duration <= 0.0 {
             return;
         }
         let target = target.clamp(0.0, self.duration);
@@ -13779,12 +13913,15 @@ impl YandexFast {
         if self.audio_loading {
             self.pending_seek_target = Some(target);
         } else {
-            self.player.seek(target);
+            let seek_revision = self.player.seek(target);
+            self.latest_seek_revision = seek_revision;
+            self.seek_preview
+                .mark_dispatched(self.generation, seek_revision);
         }
     }
 
     fn seek_by(&mut self, delta: f64) {
-        if self.duration > 0.0 {
+        if delta.is_finite() && self.duration.is_finite() && self.duration > 0.0 {
             let base = self
                 .seek_preview
                 .fraction_for(self.generation)
@@ -30819,10 +30956,11 @@ pub fn run() {
 mod tests {
     use super::{
         account_epoch_valid, account_subscription_summary, analyze_audio_envelope,
-        analyze_cover_palette, canonical_seek_player_width, fixture_audio_if_configured,
-        format_continue_remaining, format_track_time_left, global_plain_shortcut_allowed,
-        home_sticky_tabs_visible, issue_draft_decision, kazakh_text, open_url_with, parse_csv_line,
-        parse_yandex_music_link, playback_quality_badge, playlist_csv, post_load_seek_target,
+        analyze_cover_palette, canonical_seek_player_width, crossfade_gate_open,
+        discard_seek_after_prepare_error, fixture_audio_if_configured, format_continue_remaining,
+        format_track_time_left, global_plain_shortcut_allowed, home_sticky_tabs_visible,
+        issue_draft_decision, kazakh_text, open_url_with, parse_csv_line, parse_yandex_music_link,
+        playback_quality_badge, player_end_event_current, playlist_csv, post_load_seek_target,
         prefetch_fence_state_matches, prefetch_key_completion_owns_generation, prepare_audio,
         publish_transport_truth, rate_limited, redacted_output_device_label,
         remapped_queue_index_after_move, remove_token_file_at, scoped_plain_shortcut_allowed,
@@ -30837,6 +30975,7 @@ mod tests {
         CANONICAL_PLAYER_SEEK_TIMECODE_GAP, CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT,
         CANONICAL_PLAYER_SEEK_TRACK_HEIGHT, CANONICAL_SEEK_COMMIT_TIMEOUT,
     };
+    use std::time::{Duration, Instant};
 
     #[test]
     fn device_login_double_start_before_code_is_single_flight() {
@@ -31802,6 +31941,7 @@ cache: path redacted";
     #[test]
     fn canonical_seek_preview_commits_nothing_before_release_and_once_on_release() {
         let mut preview = CanonicalSeekPreview::default();
+        let now = Instant::now();
         let mut commits = 0;
         assert!(preview.change(50.0, 7, 45.0));
         assert_eq!(preview.fraction_for(7), Some(0.05));
@@ -31809,6 +31949,7 @@ cache: path redacted";
         assert!(preview.change(950.0, 7, 45.0));
         assert_eq!(preview.fraction_for(7), Some(0.95));
         assert_eq!(commits, 0);
+        let interaction = preview.active_interaction;
         let target = preview.release(950.0, 7, 45.0);
         if target.is_some() {
             commits += 1;
@@ -31816,13 +31957,22 @@ cache: path redacted";
         assert_eq!(target, Some(42.75));
         assert_eq!(commits, 1);
         assert_eq!(preview.fraction_for(7), Some(0.95));
-        assert!(preview.clear_committed_if_reached(42.7, 7, 45.0));
+        assert_eq!(preview.committed_interaction, interaction);
+        assert!(preview.commit_target(42.75, 7, 45.0));
+        assert_eq!(preview.committed_interaction, interaction);
+        assert_eq!(preview.release(950.0, 7, 45.0), None);
+        assert!(preview.change(950.0, 7, 45.0));
+        assert_eq!(preview.release(950.0, 7, 45.0), None);
+        assert_eq!(preview.fraction_for(7), Some(0.95));
+        assert!(preview.mark_dispatched_at(7, 1, now));
+        assert!(preview.clear_committed_if_reached_at(42.7, 7, 45.0, 1, now));
         assert_eq!(preview.fraction_for(7), None);
     }
 
     #[test]
     fn canonical_seek_preview_keyboard_or_a11y_step_commits_once_per_step() {
         let mut preview = CanonicalSeekPreview::default();
+        let now = Instant::now();
         let mut commits = 0;
 
         assert!(preview.change(50.0, 7, 45.0));
@@ -31836,41 +31986,156 @@ cache: path redacted";
 
         assert_eq!(commits, 2);
         assert_eq!(preview.fraction_for(7), Some(0.1));
-        assert!(preview.clear_committed_if_reached(4.4, 7, 45.0));
+        assert!(preview.mark_dispatched_at(7, 1, now));
+        assert!(preview.clear_committed_if_reached_at(4.4, 7, 45.0, 1, now));
         assert_eq!(preview.fraction_for(7), None);
     }
 
     #[test]
     fn canonical_seek_preview_holds_release_target_until_backend_position_or_timeout() {
         let mut preview = CanonicalSeekPreview::default();
+        let t0 = Instant::now();
         assert!(preview.change(800.0, 9, 45.0));
         assert_eq!(preview.release(800.0, 9, 45.0), Some(36.0));
         assert_eq!(preview.fraction_for(9), Some(0.8));
-        assert!(!preview.clear_committed_if_reached(0.0, 9, 45.0));
+        assert!(!preview.clear_committed_if_reached_at(0.0, 9, 45.0, 1, t0));
         assert_eq!(preview.fraction_for(9), Some(0.8));
-        assert!(preview.clear_committed_if_reached(36.2, 9, 45.0));
+        assert!(preview.mark_dispatched_at(9, 1, t0));
+        assert!(preview.clear_committed_if_reached_at(36.2, 9, 45.0, 1, t0));
         assert_eq!(preview.fraction_for(9), None);
 
         assert!(preview.change(800.0, 9, 45.0));
         assert_eq!(preview.release(800.0, 9, 45.0), Some(36.0));
-        preview.committed_at = Some(
-            std::time::Instant::now()
-                - CANONICAL_SEEK_COMMIT_TIMEOUT
-                - std::time::Duration::from_millis(1),
-        );
-        assert!(preview.clear_committed_if_reached(0.0, 9, 45.0));
+        assert!(preview.mark_dispatched_at(9, 1, t0));
+        let after_timeout = t0 + CANONICAL_SEEK_COMMIT_TIMEOUT + Duration::from_millis(1);
+        assert!(preview.clear_committed_if_reached_at(0.0, 9, 45.0, 1, after_timeout));
         assert_eq!(preview.fraction_for(9), None);
     }
 
     #[test]
     fn canonical_seek_external_keyboard_target_uses_same_committed_preview() {
         let mut preview = CanonicalSeekPreview::default();
+        let now = Instant::now();
         assert!(preview.commit_target(22.5, 11, 45.0));
         assert_eq!(preview.fraction_for(11), Some(0.5));
-        assert!(!preview.clear_committed_if_reached(0.0, 11, 45.0));
-        assert!(preview.clear_committed_if_reached(22.4, 11, 45.0));
+        assert_eq!(preview.release(500.0, 11, 45.0), None);
+        assert_eq!(preview.fraction_for(11), Some(0.5));
+        assert!(!preview.clear_committed_if_reached_at(0.0, 11, 45.0, 1, now));
+        assert!(preview.mark_dispatched_at(11, 1, now));
+        assert!(preview.clear_committed_if_reached_at(22.4, 11, 45.0, 1, now));
         assert_eq!(preview.fraction_for(11), None);
         assert!(!preview.commit_target(1.0, 11, 0.0));
+    }
+
+    #[test]
+    fn canonical_seek_pending_target_has_no_timeout_before_backend_dispatch() {
+        let mut preview = CanonicalSeekPreview::default();
+        let pressed_at = Instant::now();
+        let dispatched_at = pressed_at + Duration::from_secs(2);
+        assert!(preview.change(800.0, 9, 45.0));
+        assert_eq!(preview.release(800.0, 9, 45.0), Some(36.0));
+
+        assert!(!preview.clear_committed_if_reached_at(
+            0.0,
+            9,
+            45.0,
+            0,
+            pressed_at + Duration::from_secs(5),
+        ));
+        assert_eq!(preview.fraction_for(9), Some(0.8));
+
+        assert!(preview.mark_dispatched_at(9, 1, dispatched_at));
+        assert!(!preview.clear_committed_if_reached_at(
+            0.0,
+            9,
+            45.0,
+            1,
+            dispatched_at + CANONICAL_SEEK_COMMIT_TIMEOUT - Duration::from_millis(1),
+        ));
+        assert!(preview.clear_committed_if_reached_at(
+            0.0,
+            9,
+            45.0,
+            1,
+            dispatched_at + CANONICAL_SEEK_COMMIT_TIMEOUT + Duration::from_millis(1),
+        ));
+        assert_eq!(preview.fraction_for(9), None);
+    }
+
+    #[test]
+    fn canonical_seek_stale_backend_position_cannot_clear_latest_target() {
+        let mut preview = CanonicalSeekPreview::default();
+        let now = Instant::now();
+        assert!(preview.commit_target(36.0, 9, 45.0));
+        assert!(preview.mark_dispatched_at(9, 2, now));
+
+        assert!(!preview.clear_committed_if_reached_at(36.1, 9, 45.0, 1, now));
+        assert_eq!(preview.fraction_for(9), Some(0.8));
+        assert!(preview.clear_committed_if_reached_at(36.1, 9, 45.0, 2, now));
+        assert_eq!(preview.fraction_for(9), None);
+    }
+
+    #[test]
+    fn crossfade_gate_stays_closed_while_seek_preview_is_active() {
+        let mut preview = CanonicalSeekPreview::default();
+        assert!(crossfade_gate_open(&preview, 9));
+        assert!(preview.change(800.0, 9, 45.0));
+        assert!(!crossfade_gate_open(&preview, 9));
+        assert_eq!(preview.release(800.0, 9, 45.0), Some(36.0));
+        assert!(!crossfade_gate_open(&preview, 9));
+        preview.clear();
+        assert!(crossfade_gate_open(&preview, 9));
+    }
+
+    #[test]
+    fn player_end_event_requires_current_generation_and_seek_revision() {
+        assert!(player_end_event_current(9, 9, 2, 2));
+        assert!(player_end_event_current(9, 9, 3, 2));
+        assert!(!player_end_event_current(8, 9, 2, 2));
+        assert!(!player_end_event_current(9, 9, 1, 2));
+    }
+
+    #[test]
+    fn canonical_seek_latest_same_generation_target_wins_and_stray_release_is_ignored() {
+        let mut preview = CanonicalSeekPreview::default();
+        let now = Instant::now();
+        assert!(preview.commit_target(36.0, 9, 45.0));
+        let first_interaction = preview.committed_interaction;
+        assert!(preview.commit_target(21.0, 9, 45.0));
+        assert_ne!(preview.committed_interaction, first_interaction);
+        assert_eq!(preview.fraction_for(9), Some((21.0_f64 / 45.0) as f32));
+        assert_eq!(preview.release(800.0, 9, 45.0), None);
+        assert_eq!(preview.fraction_for(9), Some((21.0_f64 / 45.0) as f32));
+        assert!(preview.mark_dispatched_at(9, 1, now));
+        assert!(preview.clear_committed_if_reached_at(21.1, 9, 45.0, 1, now));
+        assert_eq!(preview.fraction_for(9), None);
+    }
+
+    #[test]
+    fn canonical_seek_non_finite_or_zero_input_is_noop_and_preserves_valid_target() {
+        let mut preview = CanonicalSeekPreview::default();
+        assert!(preview.commit_target(22.5, 11, 45.0));
+        assert_eq!(preview.fraction_for(11), Some(0.5));
+
+        assert!(!preview.commit_target(f64::NAN, 11, 45.0));
+        assert!(!preview.commit_target(f64::INFINITY, 11, 45.0));
+        assert!(!preview.commit_target(30.0, 11, 0.0));
+        assert!(!preview.commit_target(30.0, 11, f64::NAN));
+        assert!(!preview.change(f32::NAN, 11, 45.0));
+        assert_eq!(preview.release(f32::NAN, 11, 45.0), None);
+        assert_eq!(preview.fraction_for(11), Some(0.5));
+    }
+
+    #[test]
+    fn canonical_seek_prepare_error_discards_pending_target_and_preview() {
+        let mut preview = CanonicalSeekPreview::default();
+        let mut pending = Some(36.0);
+        assert!(preview.commit_target(36.0, 9, 45.0));
+        discard_seek_after_prepare_error(&mut pending, &mut preview);
+        assert_eq!(pending, None);
+        assert_eq!(preview.fraction_for(9), None);
+        assert!(preview.commit_target(12.0, 10, 45.0));
+        assert_eq!(preview.fraction_for(10), Some((12.0_f64 / 45.0) as f32));
     }
 
     #[test]
