@@ -29,5 +29,34 @@
     "maxx": 1214,
     "width": 1181,
     "imagew": 1320
+  },
+  "v1_0_1_drag_preview": {
+    "desktop_start_width_px": 43,
+    "desktop_prerelease_width_px": 1208,
+    "desktop_postrelease_width_px": 1198,
+    "desktop_change_values": [
+      40,
+      193,
+      398,
+      705,
+      960
+    ],
+    "desktop_release_count": 1,
+    "ru_narrow_change_values": [
+      36,
+      964
+    ],
+    "en_narrow_change_values": [
+      36,
+      500
+    ],
+    "fullscreen_wave_change_values": [
+      67,
+      526,
+      983
+    ],
+    "keyboard_before_width_px": 440,
+    "keyboard_after_width_px": 1252,
+    "note": "instrumented synthetic debug-run evidence; production instrumentation removed before commit"
   }
 }

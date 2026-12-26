@@ -14,7 +14,7 @@
 
 ## Текущая версия
 
-`v1.0.0` — этап точного UI-соответствия официальному desktop-канону без произвольного редизайна. Насыщенный жёлто-красно-пурпурный фон «Моей волны» является intentional reference appearance и не затемняется.
+`v1.0.1` — scoped patch поверх strict v1.0.0 UI-parity этапа: canonical drag preview/seek без изменения утверждённого desktop-дизайна. Насыщенный жёлто-красно-пурпурный фон «Моей волны» является intentional reference appearance и не затемняется.
 
 ## Скачать
 
@@ -31,7 +31,7 @@ Release workflow публикует ровно четыре platform-архив�
 
 ## Что реализовано и проверено
 
-| Область | Статус v1.0.0 |
+| Область | Статус v1.0.1 |
 |---|---|
 | Desktop shell | нижний плеер занимает всю ширину под sidebar/content; canonical `204/72px` sidebar |
 | Навигация | пять canonical пунктов, exact `192px` item geometry, `48px` rows, overlay shortcut badges без layout jumps |
@@ -99,7 +99,7 @@ cargo build --release --locked
 
 ## Репозиторий документации
 
-- [UI parity audit v1.0.0](docs/UI_PARITY_AUDIT.md)
+- [UI parity audit v1.x](docs/UI_PARITY_AUDIT.md)
 - [Ready matrix](docs/READY_MATRIX.md)
 - [Verification notes](docs/verification.md)
 - [Changelog](CHANGELOG.md)

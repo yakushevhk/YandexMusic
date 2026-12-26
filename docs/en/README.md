@@ -4,9 +4,9 @@ YandexFast is an unofficial, independent, open-source desktop client for Yandex 
 
 The primary documentation is the Russian root `README.md`. This page is a concise English summary for contributors.
 
-## v1.0.0 scope
+## v1.0.1 scope
 
-Version 1.0.0 is a strict desktop UI-parity milestone: it follows the legal clean-room desktop reference without an arbitrary redesign. The saturated yellow/red/magenta My Vibe flame is intentional reference appearance and is not dimmed or palette-shifted.
+Version 1.0.1 is a scoped canonical seek-drag patch on the strict v1.0.0 desktop UI-parity milestone. The project follows the legal clean-room desktop reference without an arbitrary redesign. The saturated yellow/red/magenta My Vibe flame is intentional reference appearance and is not dimmed or palette-shifted.
 
 Implemented and locally verified areas include:
 

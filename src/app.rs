@@ -40,15 +40,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-#[derive(Clone)]
-struct WaveSeekDrag;
-
-impl Render for WaveSeekDrag {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        Empty
-    }
-}
-
 const ON_YELLOW: gpui_kit::Hsla = gpui_kit::Hsla {
     h: 0.0,
     s: 0.0,
@@ -95,6 +86,40 @@ fn canonical_seek_player_width(viewport_width: f32) -> f32 {
 
 fn seek_end_timecode_hidden(progress_fraction: f32, player_width: f32, elapsed_width: f32) -> bool {
     progress_fraction.clamp(0.0, 1.0) * player_width >= player_width - elapsed_width * 1.5
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct CanonicalSeekPreview {
+    fraction: Option<f32>,
+    generation: u64,
+}
+
+impl CanonicalSeekPreview {
+    fn change(&mut self, slider_value: f32, generation: u64, duration: f64) -> bool {
+        if duration <= 0.0 {
+            self.clear();
+            return false;
+        }
+        self.fraction = Some((slider_value / 1000.0).clamp(0.0, 1.0));
+        self.generation = generation;
+        true
+    }
+
+    fn release(&mut self, slider_value: f32, generation: u64, duration: f64) -> Option<f64> {
+        let valid = self.fraction.is_some() && self.generation == generation && duration > 0.0;
+        self.clear();
+        valid.then_some((slider_value as f64 / 1000.0).clamp(0.0, 1.0) * duration)
+    }
+
+    fn clear(&mut self) {
+        self.fraction = None;
+    }
+
+    fn fraction_for(&self, generation: u64) -> Option<f32> {
+        (self.generation == generation)
+            .then_some(self.fraction)
+            .flatten()
+    }
 }
 
 static LIGHT_THEME: AtomicBool = AtomicBool::new(false);
@@ -2474,6 +2499,7 @@ pub struct YandexFast {
     notice: Option<String>,
     notice_at: Option<Instant>,
     seek_dragging: bool,
+    seek_preview: CanonicalSeekPreview,
     device_code: Option<DeviceCodeUi>,
     device_login: DeviceLoginMachine,
     device_login_cancel: Arc<AtomicBool>,
@@ -7764,16 +7790,20 @@ impl YandexFast {
             &seek_slider,
             window,
             |this, _, event: &SliderEvent, window, cx| match event {
-                SliderEvent::Change(_) => {
-                    this.seek_dragging = true;
+                SliderEvent::Change(value) => {
+                    this.seek_dragging =
+                        this.seek_preview
+                            .change(value.start(), this.generation, this.duration);
                     cx.notify();
                 }
                 SliderEvent::Release(value) => {
-                    this.seek_dragging = false;
-                    if this.duration > 0.0 {
-                        this.player
-                            .seek((value.start() as f64 / 1000.0) * this.duration);
+                    if let Some(target) =
+                        this.seek_preview
+                            .release(value.start(), this.generation, this.duration)
+                    {
+                        this.player.seek(target);
                     }
+                    this.seek_dragging = false;
                     this.root_focus.focus(window, cx);
                     cx.notify();
                 }
@@ -8031,6 +8061,7 @@ impl YandexFast {
             notice: None,
             notice_at: None,
             seek_dragging: false,
+            seek_preview: CanonicalSeekPreview::default(),
             device_code: None,
             device_login: DeviceLoginMachine::new(),
             device_login_cancel: Arc::new(AtomicBool::new(false)),
@@ -12126,8 +12157,24 @@ impl YandexFast {
         if self.token.is_empty() {
             return;
         }
-        self.wave_loading = true;
         self.wave_seed = seed.clone();
+        if let Some(tracks) = fixture_tracks_if_configured() {
+            self.wave_loading = false;
+            self.wave_session_id = None;
+            self.wave_batch_by_track = tracks
+                .iter()
+                .map(|track| (track.id.clone(), "fixture-wave".to_string()))
+                .collect();
+            self.wave_radio_started = false;
+            self.wave_tracks = tracks;
+            if autoplay {
+                let tracks = self.wave_tracks.clone();
+                self.play_tracks_with_mode(tracks, 0, true, cx);
+            }
+            cx.notify();
+            return;
+        }
+        self.wave_loading = true;
         cx.notify();
         let token = self.token.clone();
         let account_epoch = self.account_epoch;
@@ -12801,6 +12848,8 @@ impl YandexFast {
             });
         self.generation = self.generation.wrapping_add(1);
         let generation = self.generation;
+        self.seek_preview.clear();
+        self.seek_dragging = false;
         self.current_track = Some(track.clone());
         self.lyrics = None;
         self.lyrics_track_id = None;
@@ -14299,6 +14348,8 @@ impl YandexFast {
         self.queue_selection_anchor = None;
         self.queue_dragging = None;
         self.generation = self.generation.wrapping_add(1);
+        self.seek_preview.clear();
+        self.seek_dragging = false;
         self.position = 0.0;
         self.position_save_last = 0.0;
         self.position_sync_last = 0.0;
@@ -16733,9 +16784,17 @@ impl YandexFast {
         cx.notify();
     }
 
+    fn seek_display_position(&self) -> f64 {
+        self.seek_preview
+            .fraction_for(self.generation)
+            .map(|fraction| f64::from(fraction) * self.duration)
+            .unwrap_or(self.position)
+    }
+
     fn render_mini_player(&mut self, cx: &mut Context<Self>) -> Div {
+        let seek_display_position = self.seek_display_position();
         let progress = if self.duration > 0.0 {
-            (self.position / self.duration).clamp(0.0, 1.0) as f32
+            (seek_display_position / self.duration).clamp(0.0, 1.0) as f32
         } else {
             0.0
         };
@@ -16783,14 +16842,20 @@ impl YandexFast {
                                 .v_flex()
                                 .w_full()
                                 .gap_1()
-                                .child(Slider::new(&self.seek_slider))
+                                .child(
+                                    Slider::new(&self.seek_slider)
+                                        .disabled(self.duration <= 0.0)
+                                        .accessibility_label(
+                                            self.tr("Перемотка трека", "Track seek"),
+                                        ),
+                                )
                                 .child(
                                     div()
                                         .h_flex()
                                         .justify_between()
                                         .text_xs()
                                         .text_color(color_dim())
-                                        .child(fmt_secs(self.position))
+                                        .child(fmt_secs(seek_display_position))
                                         .child(fmt_secs(self.duration)),
                                 )
                         } else {
@@ -24446,11 +24511,18 @@ impl YandexFast {
             return div().w_full().h_full().bg(SCRIM_BLACK);
         };
         let current_liked = self.liked_ids.contains(&track.id);
-        let track_progress = if self.duration > 0.0 {
+        let playback_track_progress = if self.duration > 0.0 {
             (self.position / self.duration).clamp(0.0, 1.0)
         } else {
             0.0
         };
+        let track_progress = self
+            .seek_preview
+            .fraction_for(self.generation)
+            .map(f64::from)
+            .unwrap_or(playback_track_progress)
+            .clamp(0.0, 1.0);
+        let seek_display_position = track_progress * self.duration;
         let buffer_progress = self.audio_buffer_fraction().clamp(0.0, 1.0);
         let lyric_window = if self.lyrics_track_id.as_ref() == Some(&track.id) {
             self.lyrics
@@ -24611,75 +24683,6 @@ impl YandexFast {
                     .w_full()
                     .h(px(28.))
                     .cursor_pointer()
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|this, event: &MouseDownEvent, window, cx| {
-                            let bounds = this.seek_slider.read(cx).bounds();
-                            let width = f32::from(bounds.size.width);
-                            if width <= 1.0 || this.duration <= 0.0 {
-                                return;
-                            }
-                            let x = f32::from(event.position.x);
-                            let left = f32::from(bounds.left());
-                            let fraction = ((x - left) / width).clamp(0.0, 1.0);
-                            let target = fraction as f64 * this.duration;
-                            this.seek_slider.update(cx, |state, cx| {
-                                state.set_value(fraction * 1000.0, window, cx);
-                            });
-                            this.position = target;
-                            this.player.seek(target);
-                            this.seek_dragging = false;
-                            cx.notify();
-                        }),
-                    )
-                    .on_drag(WaveSeekDrag, |drag, _, _, cx| cx.new(|_| drag.clone()))
-                    .on_drag_move(cx.listener(
-                        |this, event: &DragMoveEvent<WaveSeekDrag>, window, cx| {
-                            let bounds = this.seek_slider.read(cx).bounds();
-                            let width = f32::from(bounds.size.width);
-                            if width <= 1.0 || this.duration <= 0.0 {
-                                return;
-                            }
-                            let x = f32::from(event.event.position.x);
-                            let left = f32::from(bounds.left());
-                            let fraction = ((x - left) / width).clamp(0.0, 1.0);
-                            this.seek_dragging = true;
-                            this.position = fraction as f64 * this.duration;
-                            this.seek_slider.update(cx, |state, cx| {
-                                state.set_value(fraction * 1000.0, window, cx);
-                            });
-                            cx.notify();
-                        },
-                    ))
-                    .on_mouse_up(
-                        MouseButton::Left,
-                        cx.listener(|this, event: &MouseUpEvent, _, cx| {
-                            if !this.seek_dragging {
-                                return;
-                            }
-                            let bounds = this.seek_slider.read(cx).bounds();
-                            let width = f32::from(bounds.size.width);
-                            if width > 1.0 && this.duration > 0.0 {
-                                let x = f32::from(event.position.x);
-                                let left = f32::from(bounds.left());
-                                let fraction = ((x - left) / width).clamp(0.0, 1.0);
-                                this.position = fraction as f64 * this.duration;
-                                this.player.seek(this.position);
-                            }
-                            this.seek_dragging = false;
-                            cx.notify();
-                        }),
-                    )
-                    .on_mouse_up_out(
-                        MouseButton::Left,
-                        cx.listener(|this, _, _, cx| {
-                            if this.seek_dragging {
-                                this.player.seek(this.position);
-                                this.seek_dragging = false;
-                                cx.notify();
-                            }
-                        }),
-                    )
                     .child(
                         div()
                             .absolute()
@@ -24725,9 +24728,13 @@ impl YandexFast {
                             .shadow_lg(),
                     )
                     .child(
-                        div().absolute().inset_0().opacity(0.01).child(
+                        div().absolute().inset_0().opacity(0.0).child(
                             Slider::new(&self.seek_slider)
+                                .disabled(self.duration <= 0.0)
                                 .tab_stop(false)
+                                .opacity(0.0)
+                                .bg(color_black().opacity(0.0))
+                                .text_color(color_black().opacity(0.0))
                                 .accessibility_label(self.tr("Перемотка трека", "Track seek")),
                         ),
                     ),
@@ -24739,7 +24746,7 @@ impl YandexFast {
                     .justify_between()
                     .text_size(px(11.))
                     .text_color(ON_VIVID.opacity(0.62))
-                    .child(fmt_secs(self.position))
+                    .child(fmt_secs(seek_display_position))
                     .child(fmt_secs(self.duration)),
             )
             .into_any_element();
@@ -26949,9 +26956,17 @@ impl YandexFast {
                                 div()
                                     .text_xs()
                                     .text_color(color_dim())
-                                    .child(fmt_secs(self.position)),
+                                    .child(fmt_secs(self.seek_display_position())),
                             )
-                            .child(div().flex_1().child(Slider::new(&self.seek_slider)))
+                            .child(
+                                div().flex_1().child(
+                                    Slider::new(&self.seek_slider)
+                                        .disabled(self.duration <= 0.0)
+                                        .accessibility_label(
+                                            self.tr("Перемотка трека", "Track seek"),
+                                        ),
+                                ),
+                            )
                             .child(
                                 div()
                                     .text_xs()
@@ -28914,11 +28929,13 @@ impl YandexFast {
             matches!(track.content_type.as_str(), "podcast" | "audiobook")
                 || track.remember_position
         });
-        let seek_value = if self.duration > 0.0 {
-            (self.position / self.duration).clamp(0.0, 1.0) * 1000.0
+        let playback_seek_fraction = if self.duration > 0.0 {
+            (self.position / self.duration).clamp(0.0, 1.0)
         } else {
             0.0
-        } as f32;
+        };
+        let seek_preview_fraction = self.seek_preview.fraction_for(self.generation);
+        let seek_value = (playback_seek_fraction * 1000.0) as f32;
         let current_slider_value = self.seek_slider.read(cx).value().start();
         if !self.seek_dragging && (current_slider_value - seek_value).abs() > 1.0 {
             self.seek_slider
@@ -28938,14 +28955,21 @@ impl YandexFast {
             .read(cx)
             .clone();
         let seek_overlay_active = self.seek_dragging || seek_slider_focus.is_focused(window);
-        let seek_fraction = (seek_value / 1000.0).clamp(0.0, 1.0);
+        let seek_fraction = seek_preview_fraction
+            .map(f64::from)
+            .unwrap_or(playback_seek_fraction)
+            .clamp(0.0, 1.0);
+        let seek_display_position = seek_preview_fraction
+            .map(|fraction| f64::from(fraction) * self.duration)
+            .unwrap_or(self.position);
         let seek_player_width = canonical_seek_player_width(self.viewport_width);
-        let seek_elapsed_label = fmt_secs(self.position.max(0.0));
+        let seek_elapsed_label = fmt_secs(seek_display_position.max(0.0));
         let seek_duration_label = fmt_secs(self.duration.max(0.0));
         let seek_elapsed_width = seek_timecode_width(&seek_elapsed_label);
-        let seek_elapsed_x = seek_timecode_x(seek_fraction, seek_player_width, seek_elapsed_width);
+        let seek_elapsed_x =
+            seek_timecode_x(seek_fraction as f32, seek_player_width, seek_elapsed_width);
         let seek_end_overlap =
-            seek_end_timecode_hidden(seek_fraction, seek_player_width, seek_elapsed_width);
+            seek_end_timecode_hidden(seek_fraction as f32, seek_player_width, seek_elapsed_width);
         div()
             .h_flex()
             .group("desktop-player")
@@ -28972,7 +28996,7 @@ impl YandexFast {
                             .left_0()
                             .top_0()
                             .bottom_0()
-                            .w(relative(seek_fraction))
+                            .w(relative(seek_fraction as f32))
                             .bg(color_fg().opacity(if self.current_track.is_some() {
                                 0.051
                             } else {
@@ -29384,14 +29408,14 @@ impl YandexFast {
                                             .left_0()
                                             .top_0()
                                             .bottom_0()
-                                            .w(relative(seek_fraction))
+                                            .w(relative(seek_fraction as f32))
                                             .bg(color_yellow()),
                                     ),
                             )
                             .child(
                                 div()
                                     .absolute()
-                                    .left(relative(seek_fraction))
+                                    .left(relative(seek_fraction as f32))
                                     .top(px(-(CANONICAL_PLAYER_SEEK_THUMB_SIZE
                                         - CANONICAL_PLAYER_SEEK_TRACK_HEIGHT)
                                         / 2.0))
@@ -29442,21 +29466,7 @@ impl YandexFast {
                                 .text_color(color_fg())
                                 .child(seek_duration_label.clone()),
                         )
-                    })
-                    .child(
-                        div()
-                            .absolute()
-                            .left(-px(CANONICAL_PLAYER_SEEK_HIT_OVERHANG))
-                            .right(-px(CANONICAL_PLAYER_SEEK_HIT_OVERHANG))
-                            .top(-px(CANONICAL_PLAYER_SEEK_TRACK_HEIGHT))
-                            .h(px(CANONICAL_PLAYER_SEEK_HIT_HEIGHT))
-                            .child(
-                                Slider::new(&self.seek_slider)
-                                    .bg(color_black().opacity(0.0))
-                                    .text_color(color_black().opacity(0.0))
-                                    .accessibility_label(self.tr("Перемотка трека", "Track seek")),
-                            ),
-                    );
+                    });
                 if seek_overlay_active {
                     overlay
                 } else {
@@ -30319,7 +30329,26 @@ impl Render for YandexFast {
                         .flex_shrink_0()
                         .px_3()
                         .pb_3()
-                        .child(self.render_player(window, cx)),
+                        .relative()
+                        .child(self.render_player(window, cx))
+                        .child(
+                            div()
+                                .absolute()
+                                .left(-px(CANONICAL_PLAYER_SEEK_HIT_OVERHANG))
+                                .right(-px(CANONICAL_PLAYER_SEEK_HIT_OVERHANG))
+                                .top(-px(CANONICAL_PLAYER_SEEK_TRACK_HEIGHT))
+                                .h(px(CANONICAL_PLAYER_SEEK_HIT_HEIGHT))
+                                .child(
+                                    Slider::new(&self.seek_slider)
+                                        .disabled(self.duration <= 0.0)
+                                        .opacity(0.0)
+                                        .bg(color_black().opacity(0.0))
+                                        .text_color(color_black().opacity(0.0))
+                                        .accessibility_label(
+                                            self.tr("Перемотка трека", "Track seek"),
+                                        ),
+                                ),
+                        ),
                 )
             })
             .when_some(debug_lines, |this, lines| {
@@ -30665,9 +30694,9 @@ mod tests {
         seed_hue, seek_end_timecode_hidden, seek_timecode_width, seek_timecode_x,
         stream_quality_key, toggled_mute_volume, token_removal_warning, track_from_csv_cells,
         uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg,
-        wave_dark_chrome, AnimationQuality, DeviceLoginMachine, DeviceLoginPhase,
-        InterfaceLanguage, IssueDraftDecision, MediaTransportSink, Page, PrefetchFence,
-        PrefetchMode, RepeatMode, ShufflePlayPlan, WaveAuraLayer, YandexLink,
+        wave_dark_chrome, AnimationQuality, CanonicalSeekPreview, DeviceLoginMachine,
+        DeviceLoginPhase, InterfaceLanguage, IssueDraftDecision, MediaTransportSink, Page,
+        PrefetchFence, PrefetchMode, RepeatMode, ShufflePlayPlan, WaveAuraLayer, YandexLink,
         CANONICAL_PLAYER_SEEK_HIT_HEIGHT, CANONICAL_PLAYER_SEEK_HIT_OVERHANG,
         CANONICAL_PLAYER_SEEK_THUMB_SIZE, CANONICAL_PLAYER_SEEK_TIMECODE_GAP,
         CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT, CANONICAL_PLAYER_SEEK_TRACK_HEIGHT,
@@ -31632,6 +31661,58 @@ cache: path redacted";
             1256.0,
             40.0
         ));
+    }
+
+    #[test]
+    fn canonical_seek_preview_commits_nothing_before_release_and_once_on_release() {
+        let mut preview = CanonicalSeekPreview::default();
+        let mut commits = 0;
+        assert!(preview.change(50.0, 7, 45.0));
+        assert_eq!(preview.fraction_for(7), Some(0.05));
+        assert_eq!(commits, 0);
+        assert!(preview.change(950.0, 7, 45.0));
+        assert_eq!(preview.fraction_for(7), Some(0.95));
+        assert_eq!(commits, 0);
+        let target = preview.release(950.0, 7, 45.0);
+        if target.is_some() {
+            commits += 1;
+        }
+        assert_eq!(target, Some(42.75));
+        assert_eq!(commits, 1);
+        assert_eq!(preview.fraction_for(7), None);
+    }
+
+    #[test]
+    fn canonical_seek_preview_keyboard_or_a11y_step_commits_once_per_step() {
+        let mut preview = CanonicalSeekPreview::default();
+        let mut commits = 0;
+
+        assert!(preview.change(50.0, 7, 45.0));
+        if preview.release(50.0, 7, 45.0).is_some() {
+            commits += 1;
+        }
+        assert!(preview.change(100.0, 7, 45.0));
+        if preview.release(100.0, 7, 45.0).is_some() {
+            commits += 1;
+        }
+
+        assert_eq!(commits, 2);
+        assert_eq!(preview.fraction_for(7), None);
+    }
+
+    #[test]
+    fn canonical_seek_preview_rejects_zero_duration_and_stale_generation() {
+        let mut preview = CanonicalSeekPreview::default();
+        assert!(!preview.change(500.0, 3, 0.0));
+        assert_eq!(preview.release(500.0, 3, 0.0), None);
+
+        assert!(preview.change(500.0, 3, 45.0));
+        preview.clear();
+        assert_eq!(preview.release(500.0, 3, 45.0), None);
+
+        assert!(preview.change(500.0, 3, 45.0));
+        assert_eq!(preview.release(500.0, 4, 45.0), None);
+        assert_eq!(preview.fraction_for(4), None);
     }
 
     #[test]

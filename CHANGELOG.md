@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-26
+
+### Исправлено
+- Canonical drag preview теперь отделён от playback position: `SliderEvent::Change` обновляет только local preview fraction/timecode/wash/thumb, backend seek вызывается один раз из соответствующего `Release`, а не на каждом drag movement. Preview очищается при release/cancel-equivalent, смене generation/track и account reset; zero-duration input disabled. Keyboard/assistive step semantics сохраняет one commit per GPUI Release.
+- Desktop seek input вынесен выше интерактивного player content без изменения визуального дизайна или палитры: transparent accessible slider получает события по всей canonical hit strip, включая левую/правую зоны и narrow layout. Wave/expanded/mini time display использует тот же preview position; custom Wave direct-seek handlers удалены, поэтому нет второго пути мгновенного backend seek во время drag.
+- Для isolated synthetic regression добавлен test-only Wave fixture path, активный только при уже существующем `YANDEXFAST_TEST_QUEUE_FIXTURE`; production/service behavior не меняется.
+
+### Доказательства
+- Добавлены regression screenshots `30`–`35` в `docs/screenshots/v1`: paused desktop drag preview before release, fullscreen Wave preview, RU/EN narrow layouts, zero-duration hover и keyboard seek after release.
+
 ## [1.0.0] - 2026-12-26
 
 ### Изменено

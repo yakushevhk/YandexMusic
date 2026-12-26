@@ -11,7 +11,7 @@ Reference: legal clean-room inspection of the publicly distributed desktop clien
 - No real account, protected catalog, DRM, geo bypass or service audio was used for UI playback evidence.
 - Fresh captures: `docs/screenshots/v1/`; quantitative seek evidence is in `docs/screenshots/v1/metrics.json`.
 - Required viewports exercised: `560×420`, `768×480`, `960×600`, `1280×800`, `1440×900`, `1920×1080`; `2x` spot checks at `960×600` and `1280×800` logical size.
-- Input states exercised: no hover, player hover, Ctrl shortcut reveal, mouse seek, keyboard seek, playback, queue, fullscreen hover, Wave settings, sound settings/EQ, light/dark theme and RU/EN/KK/UZ.
+- Input states exercised: no hover, player hover, Ctrl shortcut reveal, mouse click/drag preview seek, keyboard seek, playback, queue, fullscreen hover, Wave settings, sound settings/EQ, light/dark theme and RU/EN/KK/UZ.
 
 Statuses are strict: **PASS** means the stated local behavior was observed in the fresh evidence or an existing regression test. **BLOCKED** means an external service restriction prevented proof. **UNSUPPORTED** means the behavior is intentionally outside the product scope. A visual match does not prove service playback.
 
@@ -45,9 +45,9 @@ Statuses are strict: **PASS** means the stated local behavior was observed in th
 | 13 | Hidden seek strip | `4px` strip/thumb hidden until hover/focus/active | No-hover captures keep the strip hidden; hover brightens the base strip and reveals timecodes, including canonical empty-player `0:00/0:00` hover evidence, while yellow played fill appears once position is nonzero | PASS |
 | 14 | Seek strip anatomy | Yellow played fill, `12px` thumb clipped at endpoints, input overhang `6px` | Implemented with transparent accessible slider input over canonical custom strip | PASS |
 | 15 | Seek timecodes | Elapsed follows/clamps near thumb; duration right-aligned; popover style | Hover and seek captures show `elapsed`/`duration`; helper clamps labels inside player bounds; fresh empty-player hover capture proves canonical `0:00/0:00` visibility | PASS |
-| 16 | Mouse seek | Click/drag seeks correct elapsed position | Synthetic fixture click near middle produced quantitative yellow span `718px`; elapsed/duration visible | PASS |
+| 16 | Mouse seek | Click/drag previews correct elapsed position before release, then commits once | Synthetic fixture click near middle produced quantitative yellow span `718px`; v1.0.1 paused drag captures show preview before release in desktop, narrow RU/EN and fullscreen Wave, with zero backend commits during movement and one on release | PASS |
 | 17 | Keyboard seek | Arrow seek remains available after mouse interaction | Regression fix restores root focus after slider release; after `Right`, measured span increased from `718px` to `1181px` | PASS |
-| 18 | Seek unit coverage | Geometry constants match extracted CSS | `canonical_seek_timecode_stays_inside_player_bounds` and `canonical_seek_hit_geometry_matches_extracted_player_css` pass | PASS |
+| 18 | Seek unit coverage | Geometry constants match extracted CSS; drag preview commits only on release | Geometry tests plus `canonical_seek_preview_commits_nothing_before_release_and_once_on_release`, keyboard/a11y step and zero-duration/stale-generation tests pass | PASS |
 | 19 | Transport controls | Canonical sonata order/geometry, disabled empty state, playing state | Fixture playback shows correct pause state and canonical order across all viewports | PASS |
 | 20 | Volume control | Hover vertical popover; mute/volume state preserved | Existing native evidence plus current player captures; state persisted by settings tests | PASS |
 | 21 | Repeat/shuffle/queue state | Transport state preserved across seek/navigation | Existing deterministic queue/regression tests retained; fixture queue playback verified | PASS |
@@ -93,7 +93,7 @@ Statuses are strict: **PASS** means the stated local behavior was observed in th
 
 ## Evidence index
 
-- Core player/seek: `03`–`07` in `docs/screenshots/v1/`; before/after comparison: `before-after-seek-comparison.png`.
+- Core player/seek: `03`–`07` and v1.0.1 drag-preview captures `30`–`35` in `docs/screenshots/v1/`; before/after comparison: `before-after-seek-comparison.png`.
 - Queue/Wave/settings/search/fullscreen/EQ: `08`–`15` in `docs/screenshots/v1/`.
 - Responsive matrix: `20`–`22` in `docs/screenshots/v1/`.
 - Mini player: `23-mini-player.png`.
