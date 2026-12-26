@@ -58,5 +58,53 @@
     "keyboard_before_width_px": 440,
     "keyboard_after_width_px": 1252,
     "note": "instrumented synthetic debug-run evidence; production instrumentation removed before commit"
+  },
+  "v1_0_3_seek_interaction": {
+    "duplicate_paused_double_click": {
+      "slider_release_count": 1,
+      "backend_seek_count": 1,
+      "target_seconds": 36.315,
+      "note": "actual GPUI did not emit duplicate Release; duplicate-release hardening is helper/state-machine level"
+    },
+    "delayed_load_relative_seek": {
+      "initial_width_px": 1016,
+      "after_timeout_width_px": 1016,
+      "relative_width_px": [
+        599,
+        603
+      ],
+      "after_backend_width_px": 603,
+      "backend_seek_count": 1,
+      "backend_target_seconds": 21.315
+    },
+    "generation_next_during_pending": {
+      "backend_seek_count": 0,
+      "fixture_open_count": 2,
+      "final_track": "Synthetic Tone 2"
+    },
+    "prepare_error_retry": {
+      "ordered_pre_error_input": true,
+      "backend_seek_count_total": 0,
+      "backend_seek_count_after_retry": 0
+    },
+    "near_end_crossfade": {
+      "backend_seek_count": 1,
+      "target_seconds": 44.595,
+      "fixture_open_count": 2,
+      "final_track": "Synthetic Tone 2"
+    },
+    "shared_modes": {
+      "backend_seek_count": 1,
+      "target_seconds": 15.14,
+      "paused_timecode": "0:15/0:45",
+      "surfaces": [
+        "desktop",
+        "wave",
+        "now_playing",
+        "mini_collapsed",
+        "mini_expanded"
+      ]
+    },
+    "note": "instrumented synthetic debug-run evidence; production instrumentation removed before commit"
   }
 }

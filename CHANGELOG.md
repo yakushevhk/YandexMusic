@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-27
+
+### Исправлено
+- Canonical seek interaction теперь разделяет interaction identity, generation и committed target: duplicate/stale `Release` без нового `Change` не создаёт второй backend seek и не очищает уже valid pending target. Повторный input в ту же точку во время ещё не подтверждённого commit считается idempotent duplicate, а новый target в той же generation получает новую interaction и wins as latest intent.
+- Pending seek во время delayed backend preparation больше не имеет timeout до фактической dispatch: bounded `1.5s` timeout начинается только после отправки seek command в backend. После dispatch backend position events несут monotonic seek revision, поэтому stale pre-seek position не может очистить latest target, а stale `Ended` не может trigger unintended next/crossfade. Automatic resume по-прежнему применяется только когда нет explicit user seek.
+- Prepare-error lifecycle стал truthful: ошибка подготовки потока очищает pending seek/preview вместо переноса stale target в retry; track generation/account reset по-прежнему отменяет interaction. Non-finite/zero duration или target остаются no-op. Crossfade не стартует, пока активен seek preview.
+- Backend `PlayerEvent::Position`/`Ended` теперь включают seek revision. Обработка ack перенесена после drain player events в tick, чтобы уже queued backend acknowledgment учитывался до timeout/catch-up decision. Дизайн, палитра, navigation и geometry не менялись.
+
+### Доказательства
+- Exact helper-level fail-before на v1.0.2: повторный synthetic `Release` возвращал второй `Some(42.75)`; после исправления duplicate возвращает `None`. Actual GPUI paused double-click/rapid-click на текущем UI не эмитит duplicate `Release`: instrumentation дала ровно один `slider-release` и один backend seek, поэтому UI duplicate остаётся helper-level limitation, а не воспроизведённым GPUI defect.
+- FIFO delayed-load regression: 80% target остаётся на preview после старого `1.5s` timeout, relative keyboard seek пересчитывается от pending target к примерно `21.315s`, backend получает ровно один seek и UI не snapback (`1016px → 1016px → 599/603px → 599/603px`). Matrix delayed `0/0.5/2/5s`: immediate loaded mouse+keyboard даёт два intentional commands; pause/resume loading — один open/zero seeks; latest pending — один seek; next generation — alpha+beta opens и zero seeks.
+- Deterministic injected 2s prepare error показал input ordering `slider-change/slider-release` перед `prepare-error`; retry после замены synthetic bytes не получил ни одного stale backend seek. Near-end seek `44.595s` вызвал crossfade на Synthetic Tone 2 ровно с одним seek и двумя fixture opens. Automatic resume без user seek остаётся одним `30.000s` backend seek.
+- Desktop/Wave/Now Playing/collapsed mini/expanded mini screenshots показывают одинаковый paused state около `0:15/0:45`; captures `76`–`103` добавлены в `docs/screenshots/v1`, включая `560×420`, `960×600`, `1280×800` dark/light RU/EN keyboard matrix.
+
 ## [1.0.2] - 2026-12-26
 
 ### Исправлено
