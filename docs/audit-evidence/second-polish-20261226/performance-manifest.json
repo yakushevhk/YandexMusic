@@ -1,0 +1,34 @@
+{
+  "platform": "linux-x11-software-vm",
+  "method": "synthetic non-musical fixture; /proc RSS/PSS; CPU is percent of one core",
+  "startup_to_mapped_window_seconds": 1.257,
+  "home_idle": {
+    "pids": 1,
+    "rss_mib": 206.1,
+    "pss_mib": 159.2,
+    "cpu_percent_one_core": 1.2,
+    "seconds": 5.0
+  },
+  "library_scroll": {
+    "input_to_first_changed_capture_ms_upper_bound": 220,
+    "cpu_percent_one_core": 52.41,
+    "rss_mib": 207.3,
+    "pss_mib": 160.3,
+    "note": "capture latency is an upper bound because X11 image capture itself is included"
+  },
+  "fixture_playing": {
+    "pids": 1,
+    "rss_mib": 217.2,
+    "pss_mib": 168.5,
+    "cpu_percent_one_core": 5.57,
+    "seconds": 5.0
+  },
+  "fixture_paused": {
+    "pids": 1,
+    "rss_mib": 217.2,
+    "pss_mib": 168.5,
+    "cpu_percent_one_core": 1.39,
+    "seconds": 5.0
+  },
+  "status": "PASS"
+}

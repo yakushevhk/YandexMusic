@@ -14,7 +14,7 @@
 
 ## Текущая версия
 
-Актуальный релиз: **`v1.0.3`**. Текущий source tree дополнительно содержит post-release parity-closure исправления: Chart не теряет треки при успешном canonical landing, встроенные release notes пропускают `Unreleased`, fullscreen queue не наезжает на обложку, Linux AT-SPI видит track rows как clickable list items, settings и transport switches публикуют descriptive names/`pressed` state, а keyboard focus после запуска playback возвращается в root для seek shortcuts.
+Актуальный релиз: **`v1.0.3`**. Текущий source tree дополнительно содержит post-release parity-closure и second-polish исправления: Chart не теряет треки при успешном canonical landing, встроенные release notes пропускают `Unreleased`, fullscreen queue не наезжает на обложку, Linux AT-SPI видит track/detail/hotkey rows как named actionable list items, settings/transport/filter switches публикуют descriptive names/`pressed` state, context-menu actions восстанавливают keyboard focus, nested queue/playlist controls не активируют parent row, System theme следует реальному system light/dark state, а deterministic fixture теперь покрывает album/artist/podcast/playlist detail и safe local mutations без real-account writes.
 
 Насыщенный жёлто-красно-пурпурный фон «Моей волны» — intentional reference appearance; он не затемняется и не перекрашивается cover/mood palette.
 
@@ -68,9 +68,9 @@ sha256sum -c --ignore-missing SHA256SUMS.txt
 | Локализация | RU/EN/KK/UZ UI chrome; `scripts/check_i18n.py` проверяет полноту таблиц |
 | Темы и адаптивность | dark/light; fresh closure captures at `900/1120/1440×800`, plus legacy `560×420` … `1920×1080` и scale-2 spot checks |
 
-Свежая подробная матрица: [docs/UI_PARITY_AUDIT.md](docs/UI_PARITY_AUDIT.md) — `53 PASS / 3 BLOCKED / 2 UNSUPPORTED / 2 PARTIAL` из 60 strict UI-parity строк. Общая engineering-матрица: [docs/READY_MATRIX.md](docs/READY_MATRIX.md) — `174 PASS / 19 BLOCKED / 19 UNSUPPORTED / 7 PARTIAL / 0 FAIL` из 219 строк. `PARTIAL`, `BLOCKED` и `UNSUPPORTED` не считаются parity.
+Свежая подробная матрица: [docs/UI_PARITY_AUDIT.md](docs/UI_PARITY_AUDIT.md) — `53 PASS / 3 BLOCKED / 2 UNSUPPORTED / 2 PARTIAL` из 60 strict UI-parity строк. Общая engineering-матрица: [docs/READY_MATRIX.md](docs/READY_MATRIX.md) — `174 PASS / 19 BLOCKED / 19 UNSUPPORTED / 7 PARTIAL / 0 FAIL` из 219 строк. Отдельный second manual physical click/keyboard matrix: `145 PASS / 6 PARTIAL / 6 BLOCKED / 5 UNSUPPORTED / 0 FAIL` из 162 строк. `PARTIAL`, `BLOCKED` и `UNSUPPORTED` не считаются parity.
 
-Полный closure report с дефектами, повторными проверками, real read-only aggregate counts и evidence inventory: [docs/PARITY_CLOSURE_2026-12-26.md](docs/PARITY_CLOSURE_2026-12-26.md).
+Полный closure report: [docs/PARITY_CLOSURE_2026-12-26.md](docs/PARITY_CLOSURE_2026-12-26.md). Отдельный second-polish report с manual matrix, дефектами и evidence inventory: [docs/PARITY_POLISH_2026-12-26.md](docs/PARITY_POLISH_2026-12-26.md).
 
 ## Честные ограничения
 
@@ -86,28 +86,33 @@ sha256sum -c --ignore-missing SHA256SUMS.txt
 
 Все изображения ниже — fresh captures реального запущенного приложения на synthetic fixtures, без protected audio/artwork/account identifiers.
 
-![Home / Моя волна](docs/screenshots/parity-closure-20261226/core/01-home-initial.png)
-![Library tracks](docs/screenshots/parity-closure-20261226/core/10b-library-tracks.png)
-![Track modal](docs/screenshots/parity-closure-20261226/core/10c-track-modal.png)
-![Fixture playback](docs/screenshots/parity-closure-20261226/core/11-fixture-playing.png)
-![Seek forward](docs/screenshots/parity-closure-20261226/core/13-fixture-seek-forward.png)
-![Queue overlay](docs/screenshots/parity-closure-20261226/core/19-queue-overlay.png)
-![Fullscreen player hover controls](docs/screenshots/parity-closure-20261226/core/20a-now-playing-hover-controls.png)
-![Mini player](docs/screenshots/parity-closure-20261226/core/21-mini-player.png)
-![Wave settings](docs/screenshots/parity-closure-20261226/core/23-wave-settings.png)
-![Player more menu](docs/screenshots/parity-closure-20261226/core/24-player-more.png)
-![Settings](docs/screenshots/parity-closure-20261226/core/25-settings.png)
-![Equalizer](docs/screenshots/parity-closure-20261226/core/25a2-settings-eq-sliders.png)
-![Light theme advanced settings](docs/screenshots/parity-closure-20261226/core/25e-settings-theme-toggled.png)
-![Hotkeys dialog](docs/screenshots/parity-closure-20261226/core/26-hotkeys-dialog.png)
-![Responsive 900 light](docs/screenshots/parity-closure-20261226/responsive-light/responsive-900-library-player.png)
-![Responsive 1120 dark](docs/screenshots/parity-closure-20261226/responsive-dark/responsive-1120-library-player.png)
-![Responsive 1440 dark queue](docs/screenshots/parity-closure-20261226/responsive-dark/responsive-1440-queue-player.png)
-![Redacted device sign-in](docs/screenshots/parity-closure-20261226/auth/auth-02-device-code-redacted.png)
-![Release notes before/after](docs/screenshots/parity-closure-20261226/before-after-release-notes.png)
-![Queue layout before/after](docs/screenshots/parity-closure-20261226/before-after-queue-layout.png)
+![Home / Моя волна](docs/screenshots/second-polish-20261226/manual/shell/shell-01-initial-wave.png)
+![Collapsed sidebar](docs/screenshots/second-polish-20261226/manual/shell/shell-02-sidebar-collapsed.png)
+![Search navigation](docs/screenshots/second-polish-20261226/manual/shell/shell-04-nav-search.png)
+![Account appearance light](docs/screenshots/second-polish-20261226/manual/shell/shell-12a-account-appearance-light.png)
+![Command palette](docs/screenshots/second-polish-20261226/manual/shell/shell-13-command-palette.png)
+![Library tracks](docs/screenshots/second-polish-20261226/manual/library/library-02-tab-tracks.png)
+![Album detail](docs/screenshots/second-polish-20261226/manual/library/library-detail-01-album.png)
+![Artist detail](docs/screenshots/second-polish-20261226/manual/library/library-detail-02-artist.png)
+![Podcast detail](docs/screenshots/second-polish-20261226/manual/library/library-detail-03-podcast.png)
+![Playlist detail controls](docs/screenshots/second-polish-20261226/manual/library/library-14-playlist-detail-controls.png)
+![Track modal](docs/screenshots/second-polish-20261226/manual/library/library-20-track-modal.png)
+![Fixture playback](docs/screenshots/second-polish-20261226/manual/player/player-01-fixture-playing.png)
+![Mouse drag seek](docs/screenshots/second-polish-20261226/manual/player/player-04-mouse-drag-seek.png)
+![Player more menu](docs/screenshots/second-polish-20261226/manual/player/player-07-more-menu.png)
+![Queue overlay](docs/screenshots/second-polish-20261226/manual/player/player-10-queue-overlay.png)
+![Fullscreen hover controls](docs/screenshots/second-polish-20261226/manual/player/player-14-fullscreen-hover-controls.png)
+![Mini player](docs/screenshots/second-polish-20261226/manual/player/player-16-mini-player.png)
+![Settings](docs/screenshots/second-polish-20261226/manual/settings/settings-01-top.png)
+![Equalizer](docs/screenshots/second-polish-20261226/manual/settings/settings-02-eq-sliders.png)
+![Hotkeys dialog](docs/screenshots/second-polish-20261226/manual/settings/settings-03-hotkeys-dialog.png)
+![Responsive 900 light](docs/screenshots/second-polish-20261226/responsive-light/responsive-900-library-player.png)
+![Responsive 1120 dark](docs/screenshots/second-polish-20261226/responsive-dark/responsive-1120-library-player.png)
+![Responsive 1440 dark queue](docs/screenshots/second-polish-20261226/responsive-dark/responsive-1440-queue-player.png)
+![Redacted device sign-in](docs/screenshots/second-polish-20261226/auth/auth-02-device-code-redacted.png)
+![Context menu/fullscreen before-after](docs/screenshots/second-polish-20261226/before-after-context-menu-fullscreen.png)
 
-Полный набор captures и machine-readable manifests: [docs/screenshots/parity-closure-20261226/](docs/screenshots/parity-closure-20261226/) и [docs/audit-evidence/parity-closure-20261226/](docs/audit-evidence/parity-closure-20261226/). Legacy v1 walkthrough/seek captures сохранены в [docs/screenshots/v1/](docs/screenshots/v1/) для transport history, но не являются current-state evidence.
+Полный second-polish набор captures и machine-readable manifests: [docs/screenshots/second-polish-20261226/](docs/screenshots/second-polish-20261226/) и [docs/audit-evidence/second-polish-20261226/](docs/audit-evidence/second-polish-20261226/). Первый closure evidence set сохранён в [docs/screenshots/parity-closure-20261226/](docs/screenshots/parity-closure-20261226/) и [docs/audit-evidence/parity-closure-20261226/](docs/audit-evidence/parity-closure-20261226/). Legacy v1 walkthrough/seek captures сохранены в [docs/screenshots/v1/](docs/screenshots/v1/) для transport history, но не являются current-state evidence.
 
 ## Архитектура
 
@@ -131,7 +136,7 @@ sha256sum -c --ignore-missing SHA256SUMS.txt
 5. Официальный Electron client измерялся только в region-blocked unauthenticated idle состоянии; это **не** startup/playback parity и используется только как coarse resource reference.
 6. Нативные macOS/Windows/GPU/energy numbers не выводятся из Linux VM.
 
-Свежий closure release probe: startup-to-window `1.249s`; Home idle `205.9 MiB RSS / 158.9 MiB PSS / 0.79%` одного ядра; fixture playing `216.5/167.7 MiB / 4.97%`; paused `1.19%`; scroll first-change upper bound `223 ms`. Официальный client reference ограничен region-blocked idle и не является same-workload playback comparison. Свежие и исторические numbers: [docs/benchmarks.md](docs/benchmarks.md).
+Свежий second-polish release probe: startup-to-window `1.257s`; Home idle `206.1 MiB RSS / 159.2 MiB PSS / 1.20%` одного ядра; fixture playing `217.2/168.5 MiB / 5.57%`; paused `1.39%`; scroll first-change upper bound `220 ms`. Официальный client reference ограничен region-blocked idle и не является same-workload playback comparison. Свежие и исторические numbers: [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Сборка из исходников
 
@@ -162,6 +167,7 @@ python3 scripts/ui_fixture_audit.py --scenario auth --out /tmp/yf-auth-audit
 python3 scripts/ui_fixture_audit.py --scenario responsive --theme dark --out /tmp/yf-responsive-dark
 python3 scripts/ui_fixture_audit.py --scenario responsive --theme light --out /tmp/yf-responsive-light
 python3 scripts/fixture_performance_probe.py --binary target/release/yandexfast --out /tmp/yf-performance
+python3 scripts/ui_polish_audit.py --binary target/debug/yandexfast --out /tmp/yf-polish --phase all
 ```
 
 UI harness использует generated non-musical tones/artwork и isolated config/cache. Он не требует реального аккаунта и не воспроизводит защищённую музыку. `scripts/real_readonly_probe.py` предназначен только для owner-authorized read-only metadata/navigation verification и по умолчанию blocked без явного `YANDEXFAST_ALLOW_REAL_READONLY_PROBE=1`.
@@ -169,6 +175,7 @@ UI harness использует generated non-musical tones/artwork и isolated 
 ## Документация
 
 - [Parity closure report](docs/PARITY_CLOSURE_2026-12-26.md)
+- [Second manual polish report](docs/PARITY_POLISH_2026-12-26.md)
 - [UI parity audit v1.x](docs/UI_PARITY_AUDIT.md)
 - [Ready matrix](docs/READY_MATRIX.md)
 - [Verification notes](docs/verification.md)

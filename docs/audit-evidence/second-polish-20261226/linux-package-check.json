@@ -1,0 +1,20 @@
+{
+  "archive": "/tmp/yf-linux-package.tar.gz",
+  "size_bytes": 26384210,
+  "sha256": "dbc760b462e5e440ba72d1e5bd41ae31be0ff24d12a79fe143856b00f721076d",
+  "binary_size_bytes": 68981104,
+  "entries": [
+    ".",
+    "./Inter-LICENSE.txt",
+    "./LICENSE",
+    "./README.md",
+    "./yandexfast"
+  ],
+  "required_entries": [
+    "./yandexfast",
+    "./README.md",
+    "./LICENSE",
+    "./Inter-LICENSE.txt"
+  ],
+  "status": "PASS"
+}

@@ -4,10 +4,10 @@
 
 ## Среда измерения
 
-- Дата свежего closure-замера: 26 декабря 2026; исторические строки измерены 17–22 декабря 2026.
+- Дата свежего second-polish замера: 26 декабря 2026; первый closure-замер выполнен в тот же день раньше, а более старые строки измерены 17–22 декабря 2026.
 - ОС: Linux `x86_64`, X11 `2560×1920`, VM без `/dev/dri`; рендеринг идёт через программный `llvmpipe`.
 - CPU/RAM: 8 логических ядер, 32 ГиБ RAM.
-- Версия YandexFast: `1.0.3` + parity-closure patch, exact release build из audited source tree; исторические строки `0.4.x`–`1.0.x` оставлены для сравнения.
+- Версия YandexFast: `1.0.3` + parity-closure/second-polish patches, exact release build из audited source tree; исторические строки `0.4.x`–`1.0.x` оставлены для сравнения.
 - Версия официального клиента: `5.133.2`, публичный `Yandex_Music_amd64_5.133.2.deb`, SHA256 `5e26fe32548eb3f111fffe52b5612bf72cfab42b79eaec5988c8298bbe7e77af`.
 - CPU указан в процентах одного логического ядра: `100%` означает один полностью занятый поток/ядро, а не всю систему. Для строк `0.4.4` используется instantaneous sampling по `/proc/<pid>/stat`; простой `ps %cpu` показывает cumulative average за всю жизнь процесса и после скролла/загрузки обманчиво завышен.
 - RSS — суммарный resident memory всего дерева процессов; интервал замера — 5–8 секунд после стабилизации экрана.
@@ -34,15 +34,29 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 
 | Клиент | Артефакт | Скачиваемый размер | Установленный / распакованный размер |
 | --- | --- | ---: | ---: |
-| YandexFast `1.0.3` closure build | Linux tar.gz | `26,386,171` bytes / ~25.2 МиБ | extracted release binary `68,988,400` bytes / ~65.8 МиБ |
+| YandexFast `1.0.3` second-polish validation build | Linux tar.gz | `26,384,210` bytes / ~25.2 МиБ | extracted release binary `68,981,104` bytes / ~65.8 МиБ |
 | Официальный клиент `5.133.2` | Linux amd64 deb | `93,919,270` bytes / ~89.6 МиБ | extracted `/opt/Яндекс Музыка` `352,626,653` bytes / ~336.3 МиБ |
 | Официальный клиент `5.133.2` | macOS universal dmg | не измерялся на этой Linux VM | не измерялся на этой Linux VM |
 
-Локальный Linux archive structure check прошёл: tar содержит нужные `./yandexfast`, `./README.md`, `./LICENSE`, `./Inter-LICENSE.txt`; SHA256 локального проверочного архива `362b021e4d59b6fcb262e4e8e0e4cb9df63abbf28a0b10ef1ad77f860c089cf6`. Это не published-release hash, потому что audited source tree ещё не является release tag.
+Локальный Linux archive structure check прошёл: tar содержит нужные `./yandexfast`, `./README.md`, `./LICENSE`, `./Inter-LICENSE.txt`; SHA256 локального проверочного архива `dbc760b462e5e440ba72d1e5bd41ae31be0ff24d12a79fe143856b00f721076d`. Это не published-release hash, потому что audited source tree ещё не является release tag.
 
-## Свежий closure-замер YandexFast 1.0.3 + parity patch
+## Свежий second-polish замер YandexFast 1.0.3 + parity/second-polish patches
 
-Метод: exact release binary, synthetic non-musical fixture, isolated config/cache, X11 `1280×800`; RSS/PSS читаются из `/proc` по дереву процессов, CPU — percent of one logical core. Полный machine-readable manifest: `docs/audit-evidence/parity-closure-20261226/performance-manifest.json`.
+Метод: exact release binary после второго polish-pass, corrected synthetic non-musical fixture, isolated config/cache, X11 `1280×800`; RSS/PSS читаются из `/proc` по дереву процессов, CPU — percent of one logical core. Полный machine-readable manifest: `docs/audit-evidence/second-polish-20261226/performance-manifest.json`.
+
+| Сценарий | Процессы | RSS | PSS | CPU | Дополнительно |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Startup to mapped X11 window | 1 | — | — | — | `1.257` секунды |
+| Home idle, 5 секунд | 1 | `206.1` МиБ | `159.2` МиБ | `1.20%` одного ядра | synthetic local fixture shell |
+| Library scroll burst | 1 | `207.3` МиБ | `160.3` МиБ | `52.41%` одного ядра | input-to-first-changed capture upper bound `220 ms`; capture cost включён |
+| Fixture playing, 5 секунд | 1 | `217.2` МиБ | `168.5` МиБ | `5.57%` одного ядра | generated non-musical WAV only |
+| Fixture paused, 5 секунд | 1 | `217.2` МиБ | `168.5` МиБ | `1.39%` одного ядра | generated non-musical WAV only |
+
+Scroll CPU вырос относительно первого closure probe потому что corrected fixture теперь классифицирует music tracks как music и detail/list data richer; это тот же метод и тот же host, но не официальный same-workload comparison. Официальный reference limitation ниже не изменился.
+
+## Первый closure-замер YandexFast 1.0.3 + parity patch
+
+Метод: exact release binary, synthetic non-musical fixture, isolated config/cache, X11 `1280×800`; RSS/PSS читаются из `/proc` по дереву процессов, CPU — percent of one logical core. Полный machine-readable manifest первого closure probe: `docs/audit-evidence/parity-closure-20261226/performance-manifest.json`.
 
 | Сценарий | Процессы | RSS | PSS | CPU | Дополнительно |
 | --- | ---: | ---: | ---: | ---: | --- |

@@ -1,0 +1,1460 @@
+[
+  {
+    "id": "P001",
+    "screen": "shell",
+    "control": "primary sidebar entries",
+    "expected": "all primary navigation entries visible and clickable",
+    "observed": "missing=[]",
+    "status": "PASS",
+    "evidence": "shell/shell-01-initial-wave.png"
+  },
+  {
+    "id": "P002",
+    "screen": "shell",
+    "control": "sidebar dimensions",
+    "expected": "expanded sidebar uses canonical 204px rail with 48px nav rows",
+    "observed": "nav-extents=(653, 643, 192, 48)",
+    "status": "PASS",
+    "evidence": "shell/shell-01-initial-wave.png"
+  },
+  {
+    "id": "P003",
+    "screen": "shell",
+    "control": "sidebar collapse control",
+    "expected": "collapse switches rail to icons and exposes expand control",
+    "observed": "expand-present=True",
+    "status": "PASS",
+    "evidence": "shell/shell-02-sidebar-collapsed.png"
+  },
+  {
+    "id": "P004",
+    "screen": "shell",
+    "control": "sidebar expand control",
+    "expected": "expand restores labels/full rail",
+    "observed": "collapse-present=True",
+    "status": "PASS",
+    "evidence": "shell/shell-03-sidebar-restored.png"
+  },
+  {
+    "id": "P005",
+    "screen": "shell",
+    "control": "navigation entry Поиск",
+    "expected": "search input visible",
+    "observed": "clicked=True predicate=True",
+    "status": "PASS",
+    "evidence": "shell/shell-04-nav-search.png"
+  },
+  {
+    "id": "P006",
+    "screen": "shell",
+    "control": "navigation entry Моя волна",
+    "expected": "wave customize control visible",
+    "observed": "clicked=True predicate=True",
+    "status": "PASS",
+    "evidence": "shell/shell-05-nav-wave.png"
+  },
+  {
+    "id": "P007",
+    "screen": "shell",
+    "control": "navigation entry Для вас и Тренды",
+    "expected": "home tabs visible",
+    "observed": "clicked=True predicate=True",
+    "status": "PASS",
+    "evidence": "shell/shell-06-nav-home.png"
+  },
+  {
+    "id": "P008",
+    "screen": "shell",
+    "control": "navigation entry Книги и подкасты",
+    "expected": "nonmusic surface or explicit service-unavailable state visible",
+    "observed": "clicked=True predicate=True",
+    "status": "PASS",
+    "evidence": "shell/shell-07-nav-nonmusic.png"
+  },
+  {
+    "id": "P009",
+    "screen": "shell",
+    "control": "navigation entry Коллекция",
+    "expected": "library tabs visible",
+    "observed": "clicked=True predicate=True",
+    "status": "PASS",
+    "evidence": "shell/shell-08-nav-library.png"
+  },
+  {
+    "id": "P010",
+    "screen": "shell",
+    "control": "keyboard navigation Чарт",
+    "expected": "section opens; catalog metadata is external-service dependent",
+    "observed": "nodes=24, explicit-state=True",
+    "status": "PARTIAL",
+    "evidence": "shell/shell-09-nav-chart.png"
+  },
+  {
+    "id": "P011",
+    "screen": "shell",
+    "control": "keyboard navigation Радиостанции",
+    "expected": "section opens; catalog metadata is external-service dependent",
+    "observed": "nodes=23, explicit-state=True",
+    "status": "PARTIAL",
+    "evidence": "shell/shell-10-nav-stations.png"
+  },
+  {
+    "id": "P012",
+    "screen": "shell",
+    "control": "account menu rows",
+    "expected": "account menu exposes management/settings/support/language/appearance/logout rows",
+    "observed": "missing=[]",
+    "status": "PASS",
+    "evidence": "shell/shell-11-account-menu.png"
+  },
+  {
+    "id": "P013",
+    "screen": "shell",
+    "control": "account appearance submenu",
+    "expected": "appearance row expands theme choices",
+    "observed": "theme-choice-visible=True",
+    "status": "PASS",
+    "evidence": "shell/shell-12-account-appearance-submenu.png"
+  },
+  {
+    "id": "P014",
+    "screen": "shell",
+    "control": "account appearance light choice",
+    "expected": "light theme choice applies immediately",
+    "observed": "mean-luminance=205.0",
+    "status": "PASS",
+    "evidence": "shell/shell-12a-account-appearance-light.png"
+  },
+  {
+    "id": "P015",
+    "screen": "shell",
+    "control": "account appearance dark restore",
+    "expected": "dark theme choice restores dark chrome",
+    "observed": "mean-luminance=58.9",
+    "status": "PASS",
+    "evidence": "shell/shell-12b-account-appearance-dark-restored.png"
+  },
+  {
+    "id": "P016",
+    "screen": "shell",
+    "control": "command palette open/commands",
+    "expected": "Ctrl+K opens focused palette with navigation and settings commands",
+    "observed": "entries=1 missing=[]",
+    "status": "PASS",
+    "evidence": "shell/shell-13-command-palette.png"
+  },
+  {
+    "id": "P017",
+    "screen": "shell",
+    "control": "command palette filtering",
+    "expected": "typing filters commands deterministically",
+    "observed": "settings-command=True",
+    "status": "PASS",
+    "evidence": "shell/shell-14-command-palette-filtered.png"
+  },
+  {
+    "id": "P018",
+    "screen": "shell",
+    "control": "command palette activation",
+    "expected": "activating settings command opens settings",
+    "observed": "settings-open=True",
+    "status": "PASS",
+    "evidence": "shell/shell-15-command-palette-open-settings.png"
+  },
+  {
+    "id": "P019",
+    "screen": "shell",
+    "control": "search error surface",
+    "expected": "failed metadata search exposes retryable error state",
+    "observed": "retry-visible=True",
+    "status": "PASS",
+    "evidence": "shell/shell-15a-search-error.png"
+  },
+  {
+    "id": "P020",
+    "screen": "shell",
+    "control": "search error retry/recovery",
+    "expected": "retry click is accepted; successful service recovery is external-network dependent",
+    "observed": "clicked=True stable-shell=True",
+    "status": "PARTIAL",
+    "evidence": "shell/shell-15b-search-error-retry.png"
+  },
+  {
+    "id": "P021",
+    "screen": "shell",
+    "control": "loading transient state",
+    "expected": "deterministic capture of the brief loading spinner",
+    "observed": "fixture metadata starts too fast or fails too fast for a reliable frame; loading is visually covered only opportunistically",
+    "status": "PARTIAL",
+    "evidence": ""
+  },
+  {
+    "id": "P022",
+    "screen": "shell",
+    "control": "window resize 900x800",
+    "expected": "window remains mapped and interactive after physical resize",
+    "observed": "geometry=900x800 nodes=27",
+    "status": "PASS",
+    "evidence": "shell/shell-16-resize-900.png"
+  },
+  {
+    "id": "P023",
+    "screen": "shell",
+    "control": "window resize 1120x800",
+    "expected": "window remains mapped and interactive after physical resize",
+    "observed": "geometry=1120x800 nodes=27",
+    "status": "PASS",
+    "evidence": "shell/shell-16-resize-1120.png"
+  },
+  {
+    "id": "P024",
+    "screen": "shell",
+    "control": "window resize 1440x800",
+    "expected": "window remains mapped and interactive after physical resize",
+    "observed": "geometry=1440x800 nodes=27",
+    "status": "PASS",
+    "evidence": "shell/shell-16-resize-1440.png"
+  },
+  {
+    "id": "P025",
+    "screen": "shell",
+    "control": "offline/restored transition",
+    "expected": "explicit offline and reconnect state",
+    "observed": "no deterministic network-loss control exists in the local fixture; error/retry surface is covered separately",
+    "status": "BLOCKED",
+    "evidence": ""
+  },
+  {
+    "id": "P026",
+    "screen": "shell",
+    "control": "tooltips",
+    "expected": "hover tooltip text for controls",
+    "observed": "Linux GPUI UI exposes no tooltip nodes except tray tooltip; tray is unsupported in this headless VM",
+    "status": "UNSUPPORTED",
+    "evidence": ""
+  },
+  {
+    "id": "P027",
+    "screen": "library",
+    "control": "tab Обзор",
+    "expected": "overview hero and shelves render; active tab exposes selected/pressed state",
+    "observed": "clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "library/library-01-tab-overview.png"
+  },
+  {
+    "id": "P028",
+    "screen": "library",
+    "control": "tab Треки",
+    "expected": "fixture liked track rows render; active tab exposes selected/pressed state",
+    "observed": "clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "library/library-02-tab-tracks.png"
+  },
+  {
+    "id": "P029",
+    "screen": "library",
+    "control": "tab Плейлисты",
+    "expected": "fixture playlist card renders; active tab exposes selected/pressed state",
+    "observed": "clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "library/library-03-tab-playlists.png"
+  },
+  {
+    "id": "P030",
+    "screen": "library",
+    "control": "tab Альбомы",
+    "expected": "fixture album card renders; active tab exposes selected/pressed state",
+    "observed": "clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "library/library-04-tab-albums.png"
+  },
+  {
+    "id": "P031",
+    "screen": "library",
+    "control": "tab Артисты",
+    "expected": "fixture artist card renders; active tab exposes selected/pressed state",
+    "observed": "clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "library/library-05-tab-artists.png"
+  },
+  {
+    "id": "P032",
+    "screen": "library",
+    "control": "tab Подкасты",
+    "expected": "fixture podcast card renders; active tab exposes selected/pressed state",
+    "observed": "clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "library/library-06-tab-podcasts.png"
+  },
+  {
+    "id": "P033",
+    "screen": "library",
+    "control": "tab История",
+    "expected": "history tab renders explicit populated/empty state; active tab exposes selected/pressed state",
+    "observed": "clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "library/library-07-tab-history.png"
+  },
+  {
+    "id": "P034",
+    "screen": "library",
+    "control": "tab Статистика",
+    "expected": "statistics tab renders explicit populated/empty state; active tab exposes selected/pressed state",
+    "observed": "clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "library/library-08-tab-stats.png"
+  },
+  {
+    "id": "P035",
+    "screen": "library",
+    "control": "sort А–Я",
+    "expected": "sort option activates and exposes selected state",
+    "observed": "states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "library/library-09-sort-title.png"
+  },
+  {
+    "id": "P036",
+    "screen": "library",
+    "control": "collection filter empty state",
+    "expected": "unmatched filter hides fixture objects and leaves explicit empty state",
+    "observed": "playlist-visible=False",
+    "status": "PASS",
+    "evidence": "library/library-10-filter-empty.png"
+  },
+  {
+    "id": "P037",
+    "screen": "library",
+    "control": "collection filter clear/restore",
+    "expected": "clearing filter restores fixture objects",
+    "observed": "playlist-visible=True",
+    "status": "PASS",
+    "evidence": "library/library-11-filter-restored.png"
+  },
+  {
+    "id": "P038",
+    "screen": "library",
+    "control": "podcast/audiobook shelf filter",
+    "expected": "audiobook filter activates without losing shell",
+    "observed": "nodes=38",
+    "status": "PASS",
+    "evidence": "library/library-12-podcast-filter-books.png"
+  },
+  {
+    "id": "P039",
+    "screen": "library",
+    "control": "album detail",
+    "expected": "album detail opens deterministic fixture tracks and exposes Back",
+    "observed": "card='Synthetic Fixture Album, Альбом · Synthetic Fixture' rows=5 expected-row=True",
+    "status": "PASS",
+    "evidence": "library/library-detail-01-album.png"
+  },
+  {
+    "id": "P040",
+    "screen": "library",
+    "control": "artist detail",
+    "expected": "artist detail opens deterministic fixture tracks and exposes Back",
+    "observed": "card='Synthetic Fixture, ' rows=7 expected-row=True",
+    "status": "PASS",
+    "evidence": "library/library-detail-02-artist.png"
+  },
+  {
+    "id": "P041",
+    "screen": "library",
+    "control": "podcast detail",
+    "expected": "podcast detail opens deterministic fixture tracks and exposes Back",
+    "observed": "card='Synthetic Podcast, Подкаст · Synthetic Fixture' rows=2 expected-row=True",
+    "status": "PASS",
+    "evidence": "library/library-detail-03-podcast.png"
+  },
+  {
+    "id": "P042",
+    "screen": "library",
+    "control": "playlist detail open",
+    "expected": "clicking playlist card opens deterministic detail with track rows",
+    "observed": "clicked=True rows=7",
+    "status": "PASS",
+    "evidence": "library/library-13-playlist-detail.png"
+  },
+  {
+    "id": "P043",
+    "screen": "library",
+    "control": "playlist detail controls",
+    "expected": "play/rename/export/context/filter controls are present",
+    "observed": "missing=[]",
+    "status": "PASS",
+    "evidence": "library/library-14-playlist-detail-controls.png"
+  },
+  {
+    "id": "P044",
+    "screen": "library",
+    "control": "detail back control",
+    "expected": "Back returns to previous library object list",
+    "observed": "back-enabled=True detail-closed=True",
+    "status": "PASS",
+    "evidence": "library/library-15-back-to-playlists.png"
+  },
+  {
+    "id": "P045",
+    "screen": "library",
+    "control": "detail forward control",
+    "expected": "Forward reopens playlist detail",
+    "observed": "forward-enabled=True detail-open=True",
+    "status": "PASS",
+    "evidence": "library/library-16-forward-to-detail.png"
+  },
+  {
+    "id": "P046",
+    "screen": "library",
+    "control": "detail track filter",
+    "expected": "detail filter narrows rows to matching fixture track",
+    "observed": "rows=['Synthetic Fixture — Synthetic Tone Beta']",
+    "status": "PASS",
+    "evidence": "library/library-17-detail-filter.png"
+  },
+  {
+    "id": "P047",
+    "screen": "library",
+    "control": "playlist rename inline editor",
+    "expected": "detail exposes editable synthetic fixture rename field and commit button",
+    "observed": "entries=4",
+    "status": "PASS",
+    "evidence": "library/library-18-rename-dialog.png"
+  },
+  {
+    "id": "P048",
+    "screen": "library",
+    "control": "playlist rename synthetic commit",
+    "expected": "rename field accepts text and fixture-local commit updates playlist title",
+    "observed": "renamed-visible=True",
+    "status": "PASS",
+    "evidence": "library/library-19-rename-committed.png"
+  },
+  {
+    "id": "P049",
+    "screen": "library",
+    "control": "track row single-click modal",
+    "expected": "single click opens track modal with close/play/like/more controls",
+    "observed": "missing=[]",
+    "status": "PASS",
+    "evidence": "library/library-20-track-modal.png"
+  },
+  {
+    "id": "P050",
+    "screen": "library",
+    "control": "track modal context menu",
+    "expected": "more opens complete track action menu",
+    "observed": "present=['Слушать', 'Играть следующим', 'Добавить в конец очереди', 'Радио по треку']",
+    "status": "PASS",
+    "evidence": "library/library-21-track-modal-more-menu.png"
+  },
+  {
+    "id": "P051",
+    "screen": "library",
+    "control": "track row right-click context menu",
+    "expected": "physical right-click opens same track action menu",
+    "observed": "present=['Слушать', 'Играть следующим', 'Добавить в конец очереди', 'Радио по треку']",
+    "status": "PASS",
+    "evidence": "library/library-22-track-right-click-menu.png"
+  },
+  {
+    "id": "P052",
+    "screen": "library",
+    "control": "playlist move-down row control",
+    "expected": "synthetic playlist row moves down without opening row modal",
+    "observed": "rows=['Synthetic Fixture — Synthetic Tone Alpha', 'Synthetic Fixture — Synthetic Tone Beta']->['Synthetic Fixture — Synthetic Tone Beta', 'Synthetic Fixture — Synthetic Tone Alpha']",
+    "status": "PASS",
+    "evidence": "library/library-25a-playlist-move-down.png"
+  },
+  {
+    "id": "P053",
+    "screen": "library",
+    "control": "playlist move-up row control",
+    "expected": "synthetic playlist row moves back up",
+    "observed": "rows=['Synthetic Fixture — Synthetic Tone Alpha', 'Synthetic Fixture — Synthetic Tone Beta']",
+    "status": "PASS",
+    "evidence": "library/library-25b-playlist-move-up-restore.png"
+  },
+  {
+    "id": "P054",
+    "screen": "library",
+    "control": "Enter initial row focus",
+    "expected": "Enter focuses first row before activation",
+    "observed": "states=['enabled', 'selectable', 'selected', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "library/library-23-keyboard-first-row-focus.png"
+  },
+  {
+    "id": "P055",
+    "screen": "library",
+    "control": "Down row movement",
+    "expected": "Down moves track-row keyboard focus after initial focus",
+    "observed": "states=['enabled', 'selectable', 'selected', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "library/library-24-keyboard-row-down.png"
+  },
+  {
+    "id": "P056",
+    "screen": "library",
+    "control": "Ctrl/Shift+Enter queue actions",
+    "expected": "focused row can be queued next/end with keyboard",
+    "observed": "queue-rows=2",
+    "status": "PASS",
+    "evidence": "library/library-25-keyboard-queue-actions.png"
+  },
+  {
+    "id": "P057",
+    "screen": "library",
+    "control": "playlist remove row control",
+    "expected": "synthetic fixture row removal updates detail without real account mutation",
+    "observed": "detail-visible=True rows=6 first-present=False",
+    "status": "PASS",
+    "evidence": "library/library-26-playlist-remove-row.png"
+  },
+  {
+    "id": "P058",
+    "screen": "library",
+    "control": "real catalog object mutation",
+    "expected": "pin/like/rename server persistence",
+    "observed": "mutations intentionally exercised only in isolated synthetic fixture; real account mutation remains forbidden",
+    "status": "BLOCKED",
+    "evidence": ""
+  },
+  {
+    "id": "P059",
+    "screen": "player",
+    "control": "start deterministic playback",
+    "expected": "synthetic WAV queue starts and seek position advances",
+    "observed": "position=45.66666793823242",
+    "status": "PASS",
+    "evidence": "player/player-01-fixture-playing.png"
+  },
+  {
+    "id": "P060",
+    "screen": "player",
+    "control": "physical pause button",
+    "expected": "mouse click pauses and position stops advancing",
+    "observed": "position=57.11111068725586->57.11111068725586",
+    "status": "PASS",
+    "evidence": "player/player-02-physical-pause.png"
+  },
+  {
+    "id": "P061",
+    "screen": "player",
+    "control": "physical resume button",
+    "expected": "second mouse click resumes playback control",
+    "observed": "position=57.11111068725586->64.66666412353516",
+    "status": "PASS",
+    "evidence": "player/player-03-physical-resume.png"
+  },
+  {
+    "id": "P062",
+    "screen": "player",
+    "control": "mouse drag seek slider",
+    "expected": "dragging seek slider commits a later deterministic position",
+    "observed": "input=True position=64.66666412353516->722.6666870117188",
+    "status": "PASS",
+    "evidence": "player/player-04-mouse-drag-seek.png"
+  },
+  {
+    "id": "P063",
+    "screen": "player",
+    "control": "Перемешать toggle",
+    "expected": "transport toggle changes pressed accessibility state",
+    "observed": "clicked=True pressed=False->True",
+    "status": "PASS",
+    "evidence": "player/player-05-shuffle-toggle.png"
+  },
+  {
+    "id": "P064",
+    "screen": "player",
+    "control": "Повтор toggle",
+    "expected": "transport toggle changes pressed accessibility state",
+    "observed": "clicked=True pressed=False->True",
+    "status": "PASS",
+    "evidence": "player/player-05-repeat-toggle.png"
+  },
+  {
+    "id": "P065",
+    "screen": "player",
+    "control": "Лайк текущего трека toggle",
+    "expected": "transport toggle changes pressed accessibility state",
+    "observed": "clicked=True pressed=True->False",
+    "status": "PASS",
+    "evidence": "player/player-05-like-toggle.png"
+  },
+  {
+    "id": "P066",
+    "screen": "player",
+    "control": "Не нравится action",
+    "expected": "dislike acts on synthetic fixture and skips to next queued track",
+    "observed": "clicked=True position=823.888916015625->6.222222328186035",
+    "status": "PASS",
+    "evidence": "player/player-05-dislike-skip.png"
+  },
+  {
+    "id": "P067",
+    "screen": "player",
+    "control": "mute toggle",
+    "expected": "mute button exposes/changes pressed state",
+    "observed": "states-before-volume=82.0 pressed=True",
+    "status": "PASS",
+    "evidence": "player/player-06-mute-toggle.png"
+  },
+  {
+    "id": "P068",
+    "screen": "player",
+    "control": "player more menu",
+    "expected": "quality choices and EQ control are exposed",
+    "observed": "missing=[]",
+    "status": "PASS",
+    "evidence": "player/player-07-more-menu.png"
+  },
+  {
+    "id": "P069",
+    "screen": "player",
+    "control": "stream quality choice",
+    "expected": "quality choice activates and exposes selected state",
+    "observed": "states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "player/player-08-quality-efficient.png"
+  },
+  {
+    "id": "P070",
+    "screen": "player",
+    "control": "player EQ toggle",
+    "expected": "EQ toggle changes pressed state",
+    "observed": "pressed=False->True",
+    "status": "PASS",
+    "evidence": "player/player-09-eq-toggle.png"
+  },
+  {
+    "id": "P071",
+    "screen": "player",
+    "control": "queue overlay open",
+    "expected": "queue button opens real queue rows and reorder controls",
+    "observed": "rows=7 reorder=True",
+    "status": "PASS",
+    "evidence": "player/player-10-queue-overlay.png"
+  },
+  {
+    "id": "P072",
+    "screen": "player",
+    "control": "queue move-down control",
+    "expected": "move-down physically reorders first synthetic queue row",
+    "observed": "first='Synthetic Fixture — Synthetic Tone Alpha'->'Synthetic Fixture — Synthetic Tone Beta'",
+    "status": "PASS",
+    "evidence": "player/player-11-queue-move-down.png"
+  },
+  {
+    "id": "P073",
+    "screen": "player",
+    "control": "current track context menu",
+    "expected": "player ellipsis opens track actions",
+    "observed": "present=['Слушать', 'Играть следующим', 'Добавить в конец очереди', 'Радио по треку']",
+    "status": "PASS",
+    "evidence": "player/player-12-current-track-menu.png"
+  },
+  {
+    "id": "P074",
+    "screen": "player",
+    "control": "context-menu action focus restore",
+    "expected": "W hotkey still works after clicking a deferred-close context menu action",
+    "observed": "clicked=True sidebar-hidden=True",
+    "status": "PASS",
+    "evidence": "player/player-13-fullscreen.png"
+  },
+  {
+    "id": "P075",
+    "screen": "player",
+    "control": "fullscreen player controls",
+    "expected": "fullscreen hides normal sidebar and exposes transport/queue/like/close controls",
+    "observed": "missing=[] sidebar-hidden=True",
+    "status": "PASS",
+    "evidence": "player/player-13-fullscreen.png"
+  },
+  {
+    "id": "P076",
+    "screen": "player",
+    "control": "fullscreen poster hover controls",
+    "expected": "hover keeps fullscreen poster transport overlay visible",
+    "observed": "captured hover state after physical mouse move",
+    "status": "PASS",
+    "evidence": "player/player-14-fullscreen-hover-controls.png"
+  },
+  {
+    "id": "P077",
+    "screen": "player",
+    "control": "fullscreen queue panel",
+    "expected": "fullscreen queue toggle opens side queue without overlap",
+    "observed": "queue-rows=8",
+    "status": "PASS",
+    "evidence": "player/player-15-fullscreen-queue-panel.png"
+  },
+  {
+    "id": "P078",
+    "screen": "player",
+    "control": "mini player mode",
+    "expected": "Ctrl+Shift+M switches to compact mini player window",
+    "observed": "geometry=460x168",
+    "status": "PASS",
+    "evidence": "player/player-16-mini-player.png"
+  },
+  {
+    "id": "P079",
+    "screen": "player",
+    "control": "mini player restore",
+    "expected": "second Ctrl+Shift+M restores main window",
+    "observed": "geometry=1320x840",
+    "status": "PASS",
+    "evidence": "player/player-17-main-restored.png"
+  },
+  {
+    "id": "P080",
+    "screen": "player",
+    "control": "MPRIS metadata/playback status",
+    "expected": "Linux platform media service exposes synthetic metadata and playback state",
+    "observed": "status='s \"Playing\"' metadata-len=231",
+    "status": "PASS",
+    "evidence": "player/player-18-mpris-state.png"
+  },
+  {
+    "id": "P081",
+    "screen": "player",
+    "control": "MPRIS PlayPause control",
+    "expected": "platform media PlayPause pauses app playback",
+    "observed": "call=True position=409.6666564941406->433.6666564941406->433.6666564941406",
+    "status": "PASS",
+    "evidence": "player/player-19-mpris-playpause.png"
+  },
+  {
+    "id": "P082",
+    "screen": "player",
+    "control": "protected streaming parity",
+    "expected": "real subscription stream playback",
+    "observed": "protected music streaming/downloading is forbidden in this audit; deterministic synthetic WAV covers transport behavior",
+    "status": "BLOCKED",
+    "evidence": ""
+  },
+  {
+    "id": "P083",
+    "screen": "player",
+    "control": "network buffering state",
+    "expected": "slow-network buffering spinner/stall/retry",
+    "observed": "memory-backed local fixture starts too quickly; no protected stream may be used and harness has no network throttle control",
+    "status": "BLOCKED",
+    "evidence": ""
+  },
+  {
+    "id": "P084",
+    "screen": "settings",
+    "control": "top settings rows",
+    "expected": "lite/EQ/crossfade/hotkeys/about/advanced rows visible",
+    "observed": "missing=[]",
+    "status": "PASS",
+    "evidence": "settings/settings-01-top.png"
+  },
+  {
+    "id": "P085",
+    "screen": "settings",
+    "control": "equalizer expanded sliders",
+    "expected": "EQ expansion exposes ten frequency sliders",
+    "observed": "sliders=13",
+    "status": "PASS",
+    "evidence": "settings/settings-02-eq-sliders.png"
+  },
+  {
+    "id": "P086",
+    "screen": "settings",
+    "control": "dialog Горячие клавиши",
+    "expected": "dialog opens with visible content and close control",
+    "observed": "close=True marker=True",
+    "status": "PASS",
+    "evidence": "settings/settings-03-hotkeys-dialog.png"
+  },
+  {
+    "id": "P087",
+    "screen": "settings",
+    "control": "dialog О приложении",
+    "expected": "dialog opens with visible content and close control",
+    "observed": "close=True marker=True",
+    "status": "PASS",
+    "evidence": "settings/settings-04-about-dialog.png"
+  },
+  {
+    "id": "P088",
+    "screen": "settings",
+    "control": "toggle Включить lite-версию",
+    "expected": "mouse click changes pressed state",
+    "observed": "pressed=False->True",
+    "status": "PASS",
+    "evidence": "settings/settings-toggle-Включить-lite-версию.png"
+  },
+  {
+    "id": "P089",
+    "screen": "settings",
+    "control": "toggle Плавные переходы между треками",
+    "expected": "mouse click changes pressed state",
+    "observed": "pressed=True->False",
+    "status": "PASS",
+    "evidence": "settings/settings-toggle-Плавные-переходы-между-треками.png"
+  },
+  {
+    "id": "P090",
+    "screen": "settings",
+    "control": "advanced settings rows",
+    "expected": "advanced panel exposes appearance/interface/quality controls",
+    "observed": "missing=[]",
+    "status": "PASS",
+    "evidence": "settings/settings-05-advanced-top.png"
+  },
+  {
+    "id": "P091",
+    "screen": "settings",
+    "control": "toggle Светлая тема",
+    "expected": "advanced toggle changes pressed state and visual mode",
+    "observed": "pressed=False->True",
+    "status": "PASS",
+    "evidence": "settings/settings-06-theme-light.png"
+  },
+  {
+    "id": "P092",
+    "screen": "settings",
+    "control": "toggle Компактная панель",
+    "expected": "advanced toggle changes pressed state and visual mode",
+    "observed": "pressed=False->True",
+    "status": "PASS",
+    "evidence": "settings/settings-06-compact-sidebar.png"
+  },
+  {
+    "id": "P093",
+    "screen": "settings",
+    "control": "toggle Компактные треки",
+    "expected": "advanced toggle changes pressed state and visual mode",
+    "observed": "pressed=False->True",
+    "status": "PASS",
+    "evidence": "settings/settings-06-compact-tracks.png"
+  },
+  {
+    "id": "P094",
+    "screen": "settings",
+    "control": "toggle Подсказки клавиш",
+    "expected": "advanced toggle changes pressed state and visual mode",
+    "observed": "pressed=True->False",
+    "status": "PASS",
+    "evidence": "settings/settings-06-shortcut-hints.png"
+  },
+  {
+    "id": "P095",
+    "screen": "settings",
+    "control": "choice Экономичное",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-quality-efficient.png"
+  },
+  {
+    "id": "P096",
+    "screen": "settings",
+    "control": "choice Оптимальное",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-quality-balanced-restore.png"
+  },
+  {
+    "id": "P097",
+    "screen": "settings",
+    "control": "choice Минимум",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-animation-minimal.png"
+  },
+  {
+    "id": "P098",
+    "screen": "settings",
+    "control": "choice Авто",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-animation-auto-restore.png"
+  },
+  {
+    "id": "P099",
+    "screen": "settings",
+    "control": "choice Neon",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-animation-style-neon.png"
+  },
+  {
+    "id": "P100",
+    "screen": "settings",
+    "control": "choice Vapor",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-animation-style-vapor-restore.png"
+  },
+  {
+    "id": "P101",
+    "screen": "settings",
+    "control": "choice 1.25x",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-speed-125.png"
+  },
+  {
+    "id": "P102",
+    "screen": "settings",
+    "control": "choice 1x",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-speed-100-restore.png"
+  },
+  {
+    "id": "P103",
+    "screen": "settings",
+    "control": "choice Рок",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-eq-preset-rock.png"
+  },
+  {
+    "id": "P104",
+    "screen": "settings",
+    "control": "choice По умолчанию",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-eq-preset-default-restore.png"
+  },
+  {
+    "id": "P105",
+    "screen": "settings",
+    "control": "choice 3с",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-crossfade-3s.png"
+  },
+  {
+    "id": "P106",
+    "screen": "settings",
+    "control": "choice 1.5с",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-crossfade-15-restore.png"
+  },
+  {
+    "id": "P107",
+    "screen": "settings",
+    "control": "choice Быстрый",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-prefetch-fast.png"
+  },
+  {
+    "id": "P108",
+    "screen": "settings",
+    "control": "choice Баланс",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-prefetch-balance-restore.png"
+  },
+  {
+    "id": "P109",
+    "screen": "settings",
+    "control": "choice 100%",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-background-100.png"
+  },
+  {
+    "id": "P110",
+    "screen": "settings",
+    "control": "choice 130%",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-background-130-restore.png"
+  },
+  {
+    "id": "P111",
+    "screen": "settings",
+    "control": "choice PulseAudio",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-output-pulse.png"
+  },
+  {
+    "id": "P112",
+    "screen": "settings",
+    "control": "choice Системное",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-output-system-restore.png"
+  },
+  {
+    "id": "P113",
+    "screen": "settings",
+    "control": "choice 15 мин",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-sleep-15.png"
+  },
+  {
+    "id": "P114",
+    "screen": "settings",
+    "control": "choice Без таймера",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-sleep-off-restore.png"
+  },
+  {
+    "id": "P115",
+    "screen": "settings",
+    "control": "choice 30 мин",
+    "expected": "sleep selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-sleep-30.png"
+  },
+  {
+    "id": "P116",
+    "screen": "settings",
+    "control": "choice 60 мин",
+    "expected": "sleep selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-sleep-60.png"
+  },
+  {
+    "id": "P117",
+    "screen": "settings",
+    "control": "toggle Уведомления смены трека",
+    "expected": "advanced toggle changes pressed state",
+    "observed": "pressed=True->False active-name='Уведомления смены трека'",
+    "status": "PASS",
+    "evidence": "settings/settings-08-Уведомления-смены-трека.png"
+  },
+  {
+    "id": "P118",
+    "screen": "settings",
+    "control": "toggle Точная подсветка слов",
+    "expected": "advanced toggle changes pressed state",
+    "observed": "pressed=False->True active-name='Точная подсветка слов'",
+    "status": "PASS",
+    "evidence": "settings/settings-08-Точная-подсветка-слов.png"
+  },
+  {
+    "id": "P119",
+    "screen": "settings",
+    "control": "toggle Автообновление",
+    "expected": "advanced toggle changes pressed state",
+    "observed": "pressed=True->False active-name='Автообновление'",
+    "status": "PASS",
+    "evidence": "settings/settings-08-Автообновление.png"
+  },
+  {
+    "id": "P120",
+    "screen": "settings",
+    "control": "toggle Отладочная панель",
+    "expected": "advanced toggle changes pressed state",
+    "observed": "pressed=False->True active-name='Отладочная панель: вкл'",
+    "status": "PASS",
+    "evidence": "settings/settings-08-Отладочная-панель.png"
+  },
+  {
+    "id": "P121",
+    "screen": "settings",
+    "control": "action Очистить обложки",
+    "expected": "local/non-mutating settings action completes without losing shell",
+    "observed": "clicked=True nodes=117",
+    "status": "PASS",
+    "evidence": "settings/settings-09-Очистить-обложки.png"
+  },
+  {
+    "id": "P122",
+    "screen": "settings",
+    "control": "action Очистить историю",
+    "expected": "local/non-mutating settings action completes without losing shell",
+    "observed": "clicked=True nodes=117",
+    "status": "PASS",
+    "evidence": "settings/settings-09-Очистить-историю.png"
+  },
+  {
+    "id": "P123",
+    "screen": "settings",
+    "control": "action Скопировать диагностику",
+    "expected": "local/non-mutating settings action completes without losing shell",
+    "observed": "clicked=True nodes=117",
+    "status": "PASS",
+    "evidence": "settings/settings-09-Скопировать-диагностику.png"
+  },
+  {
+    "id": "P124",
+    "screen": "settings",
+    "control": "action Проверить",
+    "expected": "local/non-mutating settings action completes without losing shell",
+    "observed": "clicked=True nodes=117",
+    "status": "PASS",
+    "evidence": "settings/settings-09-Проверить.png"
+  },
+  {
+    "id": "P125",
+    "screen": "settings",
+    "control": "action Что нового",
+    "expected": "local/non-mutating settings action completes without losing shell",
+    "observed": "clicked=True nodes=118",
+    "status": "PASS",
+    "evidence": "settings/settings-09-Что-нового.png"
+  },
+  {
+    "id": "P126",
+    "screen": "settings",
+    "control": "external action Открыть папку кеша",
+    "expected": "external browser/file-manager integration",
+    "observed": "not clicked in evidence run because it would leave the controlled app fixture; implementation presence is verified in AT-SPI tree",
+    "status": "UNSUPPORTED",
+    "evidence": ""
+  },
+  {
+    "id": "P127",
+    "screen": "settings",
+    "control": "external action Сообщить о проблеме",
+    "expected": "external browser/file-manager integration",
+    "observed": "not clicked in evidence run because it would leave the controlled app fixture; implementation presence is verified in AT-SPI tree",
+    "status": "UNSUPPORTED",
+    "evidence": ""
+  },
+  {
+    "id": "P128",
+    "screen": "settings",
+    "control": "external action Открыть GitHub Issues",
+    "expected": "external browser/file-manager integration",
+    "observed": "not clicked in evidence run because it would leave the controlled app fixture; implementation presence is verified in AT-SPI tree",
+    "status": "UNSUPPORTED",
+    "evidence": ""
+  },
+  {
+    "id": "P129",
+    "screen": "settings",
+    "control": "synthetic fixture logout",
+    "expected": "logout control returns isolated fixture profile to sign-in UI",
+    "observed": "login-visible=True",
+    "status": "PASS",
+    "evidence": "settings/settings-10-synthetic-logout.png"
+  },
+  {
+    "id": "P130",
+    "screen": "keyboard",
+    "control": "ctrl+1 navigation",
+    "expected": "documented navigation hotkey changes screen without crashing",
+    "observed": "nodes=27",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-01-home.png"
+  },
+  {
+    "id": "P131",
+    "screen": "keyboard",
+    "control": "ctrl+2 navigation",
+    "expected": "documented navigation hotkey changes screen without crashing",
+    "observed": "nodes=25",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-01-wave.png"
+  },
+  {
+    "id": "P132",
+    "screen": "keyboard",
+    "control": "ctrl+3 navigation",
+    "expected": "documented navigation hotkey changes screen without crashing",
+    "observed": "nodes=68",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-01-library.png"
+  },
+  {
+    "id": "P133",
+    "screen": "keyboard",
+    "control": "ctrl+4 navigation",
+    "expected": "documented navigation hotkey changes screen without crashing",
+    "observed": "nodes=24",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-01-chart.png"
+  },
+  {
+    "id": "P134",
+    "screen": "keyboard",
+    "control": "ctrl+5 navigation",
+    "expected": "documented navigation hotkey changes screen without crashing",
+    "observed": "nodes=29",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-01-settings.png"
+  },
+  {
+    "id": "P135",
+    "screen": "keyboard",
+    "control": "ctrl+6 navigation",
+    "expected": "documented navigation hotkey changes screen without crashing",
+    "observed": "nodes=23",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-01-stations.png"
+  },
+  {
+    "id": "P136",
+    "screen": "keyboard",
+    "control": "Ctrl+F search focus",
+    "expected": "Ctrl+F focuses search input",
+    "observed": "entries=1",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-02-ctrl-f-search.png"
+  },
+  {
+    "id": "P137",
+    "screen": "keyboard",
+    "control": "Ctrl+Tab search filter",
+    "expected": "Ctrl+Tab cycles search result filter to Tracks and exposes selected state",
+    "observed": "tracks-filter-states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-03-search-filter-cycled.png"
+  },
+  {
+    "id": "P138",
+    "screen": "keyboard",
+    "control": "fixture playback for hotkeys",
+    "expected": "synthetic playback starts before keyboard transport checks",
+    "observed": "started=True",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-04-playback-started.png"
+  },
+  {
+    "id": "P139",
+    "screen": "keyboard",
+    "control": "Space pause",
+    "expected": "Space toggles pause",
+    "observed": "position=10.11111068725586->10.11111068725586",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-05-space-pause.png"
+  },
+  {
+    "id": "P140",
+    "screen": "keyboard",
+    "control": "K resume/play toggle",
+    "expected": "K toggles playback back on",
+    "observed": "position=10.11111068725586->20.22222137451172",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-06-k-resume.png"
+  },
+  {
+    "id": "P141",
+    "screen": "keyboard",
+    "control": "Right seek forward",
+    "expected": "Right seeks forward when list focus is inactive",
+    "observed": "position=20.22222137451172->358.5555419921875",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-07-right-seek.png"
+  },
+  {
+    "id": "P142",
+    "screen": "keyboard",
+    "control": "Up/Down volume",
+    "expected": "plain Up/Down adjust volume before list keyboard focus",
+    "observed": "volume=82.0->90.0->82.0",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-08-volume-up-down.png"
+  },
+  {
+    "id": "P143",
+    "screen": "keyboard",
+    "control": "Ctrl+Up/Down volume",
+    "expected": "Ctrl+Up/Down adjust volume",
+    "observed": "volume=82.0->90.0->82.0",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-09-ctrl-volume.png"
+  },
+  {
+    "id": "P144",
+    "screen": "keyboard",
+    "control": "s Перемешать",
+    "expected": "hotkey changes pressed toggle state",
+    "observed": "pressed=False->True active-control='Перемешать'",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-10-shuffle.png"
+  },
+  {
+    "id": "P145",
+    "screen": "keyboard",
+    "control": "r Повтор",
+    "expected": "hotkey changes pressed toggle state",
+    "observed": "pressed=False->True active-control='Повтор'",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-10-repeat.png"
+  },
+  {
+    "id": "P146",
+    "screen": "keyboard",
+    "control": "m Выключить звук",
+    "expected": "hotkey changes pressed toggle state",
+    "observed": "pressed=False->True active-control='Включить звук'",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-10-mute.png"
+  },
+  {
+    "id": "P147",
+    "screen": "keyboard",
+    "control": "ctrl+l Лайк текущего трека",
+    "expected": "hotkey changes pressed toggle state",
+    "observed": "pressed=True->False active-control='Лайк текущего трека'",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-10-like.png"
+  },
+  {
+    "id": "P148",
+    "screen": "keyboard",
+    "control": "N next track",
+    "expected": "N advances queue from synthetic Alpha to Beta",
+    "observed": "position=181.77777099609375->3.6666667461395264; beta-metadata=True",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-11-n-next.png"
+  },
+  {
+    "id": "P149",
+    "screen": "keyboard",
+    "control": "P previous track",
+    "expected": "P returns from synthetic Beta to Alpha",
+    "observed": "alpha-metadata=True",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-12-p-previous.png"
+  },
+  {
+    "id": "P150",
+    "screen": "keyboard",
+    "control": "Ctrl+Q queue",
+    "expected": "Ctrl+Q opens queue",
+    "observed": "rows=7",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-13-ctrl-q-queue.png"
+  },
+  {
+    "id": "P151",
+    "screen": "keyboard",
+    "control": "W fullscreen player",
+    "expected": "W opens fullscreen now-playing",
+    "observed": "close-visible=True",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-14-w-fullscreen.png"
+  },
+  {
+    "id": "P152",
+    "screen": "keyboard",
+    "control": "Ctrl+Shift+M mini player",
+    "expected": "mini-player hotkey compacts window",
+    "observed": "geometry=460x168",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-15-mini.png"
+  },
+  {
+    "id": "P153",
+    "screen": "keyboard",
+    "control": "Enter row focus/activation",
+    "expected": "Enter establishes row keyboard focus before activation",
+    "observed": "states=['enabled', 'selectable', 'selected', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-16-row-enter-focus.png"
+  },
+  {
+    "id": "P154",
+    "screen": "keyboard",
+    "control": "Down row movement after focus",
+    "expected": "Down moves row focus after initial Enter",
+    "observed": "states=['enabled', 'selectable', 'selected', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-17-row-down.png"
+  },
+  {
+    "id": "P155",
+    "screen": "keyboard",
+    "control": "Menu key row context",
+    "expected": "Menu key opens focused row context menu",
+    "observed": "menu-open=True",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-18-menu-key-context.png"
+  },
+  {
+    "id": "P156",
+    "screen": "keyboard",
+    "control": "Shift+F10 row context",
+    "expected": "Shift+F10 opens focused row context menu",
+    "observed": "menu-open=True",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-19-shift-f10-context.png"
+  },
+  {
+    "id": "P157",
+    "screen": "keyboard",
+    "control": "Ctrl/Shift+Enter row queue actions",
+    "expected": "focused track is queued next/end",
+    "observed": "queue-rows=9",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-20-row-queue-hotkeys.png"
+  },
+  {
+    "id": "P158",
+    "screen": "keyboard",
+    "control": "Ctrl+T track radio",
+    "expected": "track radio starts from service metadata",
+    "observed": "synthetic fixture has no authorized radio session; external protected streaming forbidden",
+    "status": "BLOCKED",
+    "evidence": "keyboard/keyboard-21-track-radio-attempt.png"
+  },
+  {
+    "id": "P159",
+    "screen": "keyboard",
+    "control": "Ctrl+B bookmark",
+    "expected": "podcast/book bookmark hotkey",
+    "observed": "requires nonmusic playback position semantics; not fully deterministic in current fixture matrix",
+    "status": "BLOCKED",
+    "evidence": ""
+  },
+  {
+    "id": "P160",
+    "screen": "keyboard",
+    "control": "Ctrl+[ / Ctrl+] speed",
+    "expected": "playback speed adjustment",
+    "observed": "speed control is primarily nonmusic/service-state dependent; settings speed choices covered manually",
+    "status": "PARTIAL",
+    "evidence": ""
+  },
+  {
+    "id": "P161",
+    "screen": "keyboard",
+    "control": "physical OS media keys",
+    "expected": "hardware/media-key events",
+    "observed": "headless VM cannot inject physical multimedia keys; Linux MPRIS PlayPause is separately tested",
+    "status": "UNSUPPORTED",
+    "evidence": ""
+  },
+  {
+    "id": "P162",
+    "screen": "keyboard",
+    "control": "Tab/focus traversal",
+    "expected": "logical tab order through controls",
+    "observed": "spot-checked through focused entries/buttons; exhaustive every-control tab-order comparison remains manual visual PARTIAL",
+    "status": "PARTIAL",
+    "evidence": ""
+  }
+]

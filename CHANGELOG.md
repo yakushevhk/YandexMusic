@@ -18,6 +18,7 @@
 
 ### Доказательства
 - Fresh synthetic-fixture closure audit: core `17/17` checks PASS, auth `4/4` PASS, responsive dark/light at `900/1120/1440×800` PASS; evidence in `docs/screenshots/parity-closure-20261226/` and `docs/audit-evidence/parity-closure-20261226/`.
+- Second physical click/keyboard manual polish matrix: `145 PASS / 6 PARTIAL / 6 BLOCKED / 5 UNSUPPORTED / 0 FAIL` across 162 rows; evidence in `docs/screenshots/second-polish-20261226/` and `docs/audit-evidence/second-polish-20261226/`.
 - Owner-authorized real-account verification remained strictly read-only metadata/navigation with aggregate counts only; no protected playback, mutations, account identifiers, catalog titles, tokens, cookies, cover URLs or protected artwork/audio were published.
 
 ## [1.0.3] - 2026-12-27
