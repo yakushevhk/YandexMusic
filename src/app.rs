@@ -31870,10 +31870,7 @@ cache: path redacted";
         use std::io::{Read as _, Write as _};
         use std::net::TcpListener;
 
-        static MOCK_API_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _serial = MOCK_API_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|err| err.into_inner());
+        let _serial = crate::api::test_api_base_lock();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let (done_tx, done_rx) = std::sync::mpsc::channel();

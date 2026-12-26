@@ -31,6 +31,14 @@ pub fn set_test_api_base(base: Option<String>) {
     *TEST_API_BASE.lock().unwrap_or_else(|err| err.into_inner()) = base;
 }
 
+#[cfg(test)]
+pub fn test_api_base_lock() -> std::sync::MutexGuard<'static, ()> {
+    static TEST_API_BASE_LOCK: Mutex<()> = Mutex::new(());
+    TEST_API_BASE_LOCK
+        .lock()
+        .unwrap_or_else(|err| err.into_inner())
+}
+
 fn api_base() -> String {
     #[cfg(test)]
     if let Some(base) = TEST_API_BASE
@@ -3954,10 +3962,7 @@ mod tests {
         use std::io::{Read as _, Write as _};
         use std::net::TcpListener;
 
-        static HOME_API_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _serial = HOME_API_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|err| err.into_inner());
+        let _serial = test_api_base_lock();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         std::thread::spawn(move || {
