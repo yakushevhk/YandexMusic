@@ -1,7 +1,7 @@
-# YandexFast v1.0.0 UI parity audit
+# YandexFast v1.0.x UI parity audit
 
 Audit date: 2026-12-26
-Implementation under audit: current v1.0.0 working tree after the canonical player/navigation corrections.
+Implementation under audit: current v1.0.2 working tree after the canonical player/navigation and rapid-transport corrections.
 Reference: legal clean-room inspection of the publicly distributed desktop client resources and documentation retained outside this repository in `reverse-yandexmusic/`; no proprietary code, artwork, protected audio, lyrics, tokens, account data or private user details were copied into this repository or used for playback.
 
 ## Verification environment
@@ -46,11 +46,11 @@ Statuses are strict: **PASS** means the stated local behavior was observed in th
 | 14 | Seek strip anatomy | Yellow played fill, `12px` thumb clipped at endpoints, input overhang `6px` | Implemented with transparent accessible slider input over canonical custom strip | PASS |
 | 15 | Seek timecodes | Elapsed follows/clamps near thumb; duration right-aligned; popover style | Hover and seek captures show `elapsed`/`duration`; helper clamps labels inside player bounds; fresh empty-player hover capture proves canonical `0:00/0:00` visibility | PASS |
 | 16 | Mouse seek | Click/drag previews correct elapsed position before release, then commits once | Synthetic fixture click near middle produced quantitative yellow span `718px`; v1.0.1 paused drag captures show preview before release in desktop, narrow RU/EN and fullscreen Wave, with zero backend commits during movement and one on release | PASS |
-| 17 | Keyboard seek | Arrow seek remains available after mouse interaction | Regression fix restores root focus after slider release; after `Right`, measured span increased from `718px` to `1181px` | PASS |
-| 18 | Seek unit coverage | Geometry constants match extracted CSS; drag preview commits only on release | Geometry tests plus `canonical_seek_preview_commits_nothing_before_release_and_once_on_release`, keyboard/a11y step and zero-duration/stale-generation tests pass | PASS |
+| 17 | Keyboard seek | Arrow seek remains available after mouse interaction and during pending backend work | Regression fix restores root focus after slider release; after `Right`, measured span increased from `718px` to `1181px`; v1.0.2 narrow dark/light RU/EN matrix captures `68`–`75` exercise keyboard seek without layout loss | PASS |
+| 18 | Seek unit coverage | Geometry constants match extracted CSS; drag preview commits only on release and rapid transport intent is generation-safe | Geometry tests plus release-once, keyboard/a11y step, zero-duration/stale-generation, committed-preview catch-up/timeout, pending-load pause toggle and user-seek-over-resume tests pass | PASS |
 | 19 | Transport controls | Canonical sonata order/geometry, disabled empty state, playing state | Fixture playback shows correct pause state and canonical order across all viewports | PASS |
 | 20 | Volume control | Hover vertical popover; mute/volume state preserved | Existing native evidence plus current player captures; state persisted by settings tests | PASS |
-| 21 | Repeat/shuffle/queue state | Transport state preserved across seek/navigation | Existing deterministic queue/regression tests retained; fixture queue playback verified | PASS |
+| 21 | Repeat/shuffle/queue state | Transport state preserved across seek/navigation/reorder | Existing deterministic queue reorder/shuffle/repeat regression tests retained; fixture next-during-pending-drag capture `67` shows the new current track without stale title or preview | PASS |
 | 22 | Quality selector | Quality preference is preserved and exposed in sound settings | Existing settings/player tests retained; real service stream quality proof remains externally blocked | PASS (local preference) |
 | 23 | Queue overlay | Fullscreen `Now playing` / `Next in queue`, `56px` rows | Fresh `08-queue-overlay-1280x800.png` shows current row and next queue using synthetic fixture | PASS |
 | 24 | Track context/modal | Canonical selected-track context menu/modal behavior | Existing synthetic click-through evidence retained; no regression introduced by player changes | PASS |
@@ -91,9 +91,13 @@ Statuses are strict: **PASS** means the stated local behavior was observed in th
 | 59 | DRM/protected playback bypass | Access to protected music regardless of rights/region | Intentionally unsupported and not attempted | UNSUPPORTED |
 | 60 | Real account/private profile parity | Authorized avatar/account details and mutations | Not used in this audit; account-scoped behavior is covered only by synthetic local fixture data | BLOCKED |
 
+## v1.0.2 rapid-transport addendum
+
+Source-level audit covered next/previous, shuffle/repeat, queue reorder, track change during drag, play/pause, delayed backend responses, zero/missing duration, cancellation/account reset and mini/fullscreen shared state. Confirmed defects were limited to the first-load race: immediate pause restarted loading playback, and a user seek during delayed backend preparation was lost behind automatic resume/stale position. Synthetic non-musical fail/pass captures `60`–`67` document the fix; narrow dark/light RU/EN keyboard captures `68`–`75` document layout/input survival. No palette, navigation or visual redesign was introduced.
+
 ## Evidence index
 
-- Core player/seek: `03`–`07` and v1.0.1 drag-preview captures `30`–`35` in `docs/screenshots/v1/`; before/after comparison: `before-after-seek-comparison.png`.
+- Core player/seek: `03`–`07`, v1.0.1 drag-preview captures `30`–`35`, and v1.0.2 rapid-transport captures `60`–`75` in `docs/screenshots/v1/`; before/after comparison: `before-after-seek-comparison.png`.
 - Queue/Wave/settings/search/fullscreen/EQ: `08`–`15` in `docs/screenshots/v1/`.
 - Responsive matrix: `20`–`22` in `docs/screenshots/v1/`.
 - Mini player: `23-mini-player.png`.

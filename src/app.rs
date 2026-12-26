@@ -88,10 +88,14 @@ fn seek_end_timecode_hidden(progress_fraction: f32, player_width: f32, elapsed_w
     progress_fraction.clamp(0.0, 1.0) * player_width >= player_width - elapsed_width * 1.5
 }
 
+const CANONICAL_SEEK_COMMIT_TIMEOUT: Duration = Duration::from_millis(1500);
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct CanonicalSeekPreview {
     fraction: Option<f32>,
     generation: u64,
+    committed: bool,
+    committed_at: Option<Instant>,
 }
 
 impl CanonicalSeekPreview {
@@ -102,17 +106,64 @@ impl CanonicalSeekPreview {
         }
         self.fraction = Some((slider_value / 1000.0).clamp(0.0, 1.0));
         self.generation = generation;
+        self.committed = false;
+        self.committed_at = None;
         true
     }
 
     fn release(&mut self, slider_value: f32, generation: u64, duration: f64) -> Option<f64> {
         let valid = self.fraction.is_some() && self.generation == generation && duration > 0.0;
-        self.clear();
-        valid.then_some((slider_value as f64 / 1000.0).clamp(0.0, 1.0) * duration)
+        if !valid {
+            self.clear();
+            return None;
+        }
+        let fraction = (slider_value / 1000.0).clamp(0.0, 1.0);
+        self.fraction = Some(fraction);
+        self.generation = generation;
+        self.committed = true;
+        self.committed_at = Some(Instant::now());
+        Some((slider_value as f64 / 1000.0).clamp(0.0, 1.0) * duration)
+    }
+
+    fn commit_target(&mut self, target: f64, generation: u64, duration: f64) -> bool {
+        if duration <= 0.0 {
+            self.clear();
+            return false;
+        }
+        self.fraction = Some((target / duration).clamp(0.0, 1.0) as f32);
+        self.generation = generation;
+        self.committed = true;
+        self.committed_at = Some(Instant::now());
+        true
+    }
+
+    fn clear_committed_if_reached(
+        &mut self,
+        position: f64,
+        generation: u64,
+        duration: f64,
+    ) -> bool {
+        if !self.committed || self.generation != generation || duration <= 0.0 {
+            return false;
+        }
+        let reached = self.fraction.is_some_and(|fraction| {
+            let target = f64::from(fraction) * duration;
+            (position - target).abs() <= 0.35
+        });
+        let timed_out = self
+            .committed_at
+            .is_some_and(|at| at.elapsed() >= CANONICAL_SEEK_COMMIT_TIMEOUT);
+        if reached || timed_out {
+            self.clear();
+            return true;
+        }
+        false
     }
 
     fn clear(&mut self) {
         self.fraction = None;
+        self.committed = false;
+        self.committed_at = None;
     }
 
     fn fraction_for(&self, generation: u64) -> Option<f32> {
@@ -120,6 +171,35 @@ impl CanonicalSeekPreview {
             .then_some(self.fraction)
             .flatten()
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TransportToggleAction {
+    RestartEmpty,
+    SetPaused(bool),
+}
+
+fn transport_toggle_action(
+    audio_loading: bool,
+    player_empty: bool,
+    intent_paused: bool,
+) -> TransportToggleAction {
+    if audio_loading {
+        TransportToggleAction::SetPaused(!intent_paused)
+    } else if player_empty {
+        TransportToggleAction::RestartEmpty
+    } else {
+        TransportToggleAction::SetPaused(!intent_paused)
+    }
+}
+
+fn post_load_seek_target(
+    pending_user_seek: Option<f64>,
+    resume_position: Option<f64>,
+) -> Option<(f64, bool)> {
+    pending_user_seek
+        .map(|position| (position, false))
+        .or_else(|| resume_position.map(|position| (position, true)))
 }
 
 static LIGHT_THEME: AtomicBool = AtomicBool::new(false);
@@ -2404,6 +2484,7 @@ pub struct YandexFast {
     playback_positions: HashMap<String, f64>,
     listen_recorded_generation: u64,
     pending_resume_position: Option<f64>,
+    pending_seek_target: Option<f64>,
     duration: f64,
     paused: bool,
     player_empty: bool,
@@ -7801,7 +7882,7 @@ impl YandexFast {
                         this.seek_preview
                             .release(value.start(), this.generation, this.duration)
                     {
-                        this.player.seek(target);
+                        this.queue_seek_command(target);
                     }
                     this.seek_dragging = false;
                     this.root_focus.focus(window, cx);
@@ -7965,6 +8046,7 @@ impl YandexFast {
             playback_positions: load_playback_positions(),
             listen_recorded_generation: 0,
             pending_resume_position: None,
+            pending_seek_target: None,
             duration: 0.0,
             paused: false,
             player_empty: true,
@@ -8921,6 +9003,13 @@ impl YandexFast {
 
     fn tick(&mut self, cx: &mut Context<Self>) -> Duration {
         let mut dirty = false;
+        if self.seek_preview.clear_committed_if_reached(
+            self.position,
+            self.generation,
+            self.duration,
+        ) {
+            dirty = true;
+        }
         if (self.debug_overlay || self.page == Page::Settings)
             && self.debug_measured_at.elapsed() >= Duration::from_secs(1)
         {
@@ -9044,7 +9133,7 @@ impl YandexFast {
                     });
                 }
                 souvlaki::MediaControlEvent::SetPosition(position) => {
-                    self.player.seek(position.0.as_secs_f64());
+                    self.queue_seek_command(position.0.as_secs_f64());
                 }
                 souvlaki::MediaControlEvent::SetVolume(volume) => {
                     self.volume = (volume as f32).clamp(0.0, 1.0);
@@ -9163,6 +9252,13 @@ impl YandexFast {
                         self.position = position;
                         self.paused = paused;
                         self.player_empty = empty;
+                        if self.seek_preview.clear_committed_if_reached(
+                            position,
+                            generation,
+                            self.duration,
+                        ) {
+                            dirty = true;
+                        }
                         let remaining = self.duration - position;
                         if self.crossfade_enabled
                             && self.sleep_timer != Some(SleepTimer::EndOfTrack)
@@ -12850,6 +12946,7 @@ impl YandexFast {
         let generation = self.generation;
         self.seek_preview.clear();
         self.seek_dragging = false;
+        self.pending_seek_target = None;
         self.current_track = Some(track.clone());
         self.lyrics = None;
         self.lyrics_track_id = None;
@@ -12936,6 +13033,9 @@ impl YandexFast {
                             let analysis_data = prepared.data.try_clone();
                             this.audio_buffer_probe = prepared.data.try_clone();
                             this.player.load(prepared.data, generation);
+                            if this.playback_intent_paused {
+                                this.player.pause();
+                            }
                             let explicit_resume = this.pending_resume_position.take();
                             let effective_resume =
                                 explicit_resume.or(resume_position).or_else(|| {
@@ -12946,9 +13046,15 @@ impl YandexFast {
                                             *position >= 10.0 && *position + 10.0 < this.duration
                                         })
                                 });
-                            if let Some(position) = effective_resume {
+                            let post_load_seek = post_load_seek_target(
+                                this.pending_seek_target.take(),
+                                effective_resume,
+                            );
+                            if let Some((position, resume_notice)) = post_load_seek {
                                 this.player.seek(position);
-                                this.show_notice(format!("Продолжаю с {}", fmt_secs(position)));
+                                if resume_notice {
+                                    this.show_notice(format!("Продолжаю с {}", fmt_secs(position)));
+                                }
                             }
                             if this.effective_animation_quality() != AnimationQuality::Eco {
                                 if let Some(analysis_data) = analysis_data {
@@ -13471,7 +13577,7 @@ impl YandexFast {
             return;
         }
         if self.position > 4.0 {
-            self.player.seek(0.0);
+            self.queue_seek_command(0.0);
             return;
         }
         let current = self.queue_index.unwrap_or(0);
@@ -13639,27 +13745,52 @@ impl YandexFast {
         if self.current_track.is_none() {
             return;
         }
-        if self.player.is_empty() {
-            self.playback_intent_paused = false;
-            self.play_current(cx);
-        } else if self.playback_intent_paused {
-            self.playback_intent_paused = false;
-            self.player.resume();
-            self.publish_media_playback_state();
+        match transport_toggle_action(
+            self.audio_loading,
+            self.player.is_empty(),
+            self.playback_intent_paused,
+        ) {
+            TransportToggleAction::RestartEmpty => {
+                self.playback_intent_paused = false;
+                self.play_current(cx);
+            }
+            TransportToggleAction::SetPaused(paused) => {
+                self.playback_intent_paused = paused;
+                if paused {
+                    self.player.pause();
+                    // Пауза — естественная точка синхронизации книги: если приложение закроют
+                    // сразу после неё, официальный клиент всё равно увидит актуальную позицию.
+                    self.persist_playback_position(true);
+                } else {
+                    self.player.resume();
+                }
+                self.publish_media_playback_state();
+            }
+        }
+    }
+
+    fn queue_seek_command(&mut self, target: f64) {
+        if self.duration <= 0.0 {
+            return;
+        }
+        let target = target.clamp(0.0, self.duration);
+        self.seek_preview
+            .commit_target(target, self.generation, self.duration);
+        if self.audio_loading {
+            self.pending_seek_target = Some(target);
         } else {
-            self.playback_intent_paused = true;
-            self.player.pause();
-            self.publish_media_playback_state();
-            // Пауза — естественная точка синхронизации книги: если приложение закроют
-            // сразу после неё, официальный клиент всё равно увидит актуальную позицию.
-            self.persist_playback_position(true);
+            self.player.seek(target);
         }
     }
 
     fn seek_by(&mut self, delta: f64) {
         if self.duration > 0.0 {
-            self.player
-                .seek((self.position + delta).clamp(0.0, self.duration));
+            let base = self
+                .seek_preview
+                .fraction_for(self.generation)
+                .map(|fraction| f64::from(fraction) * self.duration)
+                .unwrap_or(self.position);
+            self.queue_seek_command(base + delta);
         }
     }
 
@@ -14354,6 +14485,7 @@ impl YandexFast {
         self.position_save_last = 0.0;
         self.position_sync_last = 0.0;
         self.pending_resume_position = None;
+        self.pending_seek_target = None;
         self.duration = 0.0;
         self.paused = false;
         self.player_empty = true;
@@ -27035,7 +27167,7 @@ impl YandexFast {
                                                     .text_color(color_accent_text())
                                                     .child(fmt_secs(position))
                                                     .on_click(cx.listener(move |this, _, _, _| {
-                                                        this.player.seek(position)
+                                                        this.queue_seek_command(position)
                                                     }))
                                             })),
                                     )
@@ -28935,7 +29067,10 @@ impl YandexFast {
             0.0
         };
         let seek_preview_fraction = self.seek_preview.fraction_for(self.generation);
-        let seek_value = (playback_seek_fraction * 1000.0) as f32;
+        let seek_value = (seek_preview_fraction
+            .map(f64::from)
+            .unwrap_or(playback_seek_fraction)
+            * 1000.0) as f32;
         let current_slider_value = self.seek_slider.read(cx).value().start();
         if !self.seek_dragging && (current_slider_value - seek_value).abs() > 1.0 {
             self.seek_slider
@@ -30687,19 +30822,20 @@ mod tests {
         analyze_cover_palette, canonical_seek_player_width, fixture_audio_if_configured,
         format_continue_remaining, format_track_time_left, global_plain_shortcut_allowed,
         home_sticky_tabs_visible, issue_draft_decision, kazakh_text, open_url_with, parse_csv_line,
-        parse_yandex_music_link, playback_quality_badge, playlist_csv,
+        parse_yandex_music_link, playback_quality_badge, playlist_csv, post_load_seek_target,
         prefetch_fence_state_matches, prefetch_key_completion_owns_generation, prepare_audio,
         publish_transport_truth, rate_limited, redacted_output_device_label,
         remapped_queue_index_after_move, remove_token_file_at, scoped_plain_shortcut_allowed,
         seed_hue, seek_end_timecode_hidden, seek_timecode_width, seek_timecode_x,
         stream_quality_key, toggled_mute_volume, token_removal_warning, track_from_csv_cells,
-        uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg,
-        wave_dark_chrome, AnimationQuality, CanonicalSeekPreview, DeviceLoginMachine,
-        DeviceLoginPhase, InterfaceLanguage, IssueDraftDecision, MediaTransportSink, Page,
-        PrefetchFence, PrefetchMode, RepeatMode, ShufflePlayPlan, WaveAuraLayer, YandexLink,
-        CANONICAL_PLAYER_SEEK_HIT_HEIGHT, CANONICAL_PLAYER_SEEK_HIT_OVERHANG,
-        CANONICAL_PLAYER_SEEK_THUMB_SIZE, CANONICAL_PLAYER_SEEK_TIMECODE_GAP,
-        CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT, CANONICAL_PLAYER_SEEK_TRACK_HEIGHT,
+        transport_toggle_action, uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics,
+        wave_aura_svg, wave_dark_chrome, AnimationQuality, CanonicalSeekPreview,
+        DeviceLoginMachine, DeviceLoginPhase, InterfaceLanguage, IssueDraftDecision,
+        MediaTransportSink, Page, PrefetchFence, PrefetchMode, RepeatMode, ShufflePlayPlan,
+        TransportToggleAction, WaveAuraLayer, YandexLink, CANONICAL_PLAYER_SEEK_HIT_HEIGHT,
+        CANONICAL_PLAYER_SEEK_HIT_OVERHANG, CANONICAL_PLAYER_SEEK_THUMB_SIZE,
+        CANONICAL_PLAYER_SEEK_TIMECODE_GAP, CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT,
+        CANONICAL_PLAYER_SEEK_TRACK_HEIGHT, CANONICAL_SEEK_COMMIT_TIMEOUT,
     };
 
     #[test]
@@ -31679,6 +31815,8 @@ cache: path redacted";
         }
         assert_eq!(target, Some(42.75));
         assert_eq!(commits, 1);
+        assert_eq!(preview.fraction_for(7), Some(0.95));
+        assert!(preview.clear_committed_if_reached(42.7, 7, 45.0));
         assert_eq!(preview.fraction_for(7), None);
     }
 
@@ -31697,7 +31835,72 @@ cache: path redacted";
         }
 
         assert_eq!(commits, 2);
+        assert_eq!(preview.fraction_for(7), Some(0.1));
+        assert!(preview.clear_committed_if_reached(4.4, 7, 45.0));
         assert_eq!(preview.fraction_for(7), None);
+    }
+
+    #[test]
+    fn canonical_seek_preview_holds_release_target_until_backend_position_or_timeout() {
+        let mut preview = CanonicalSeekPreview::default();
+        assert!(preview.change(800.0, 9, 45.0));
+        assert_eq!(preview.release(800.0, 9, 45.0), Some(36.0));
+        assert_eq!(preview.fraction_for(9), Some(0.8));
+        assert!(!preview.clear_committed_if_reached(0.0, 9, 45.0));
+        assert_eq!(preview.fraction_for(9), Some(0.8));
+        assert!(preview.clear_committed_if_reached(36.2, 9, 45.0));
+        assert_eq!(preview.fraction_for(9), None);
+
+        assert!(preview.change(800.0, 9, 45.0));
+        assert_eq!(preview.release(800.0, 9, 45.0), Some(36.0));
+        preview.committed_at = Some(
+            std::time::Instant::now()
+                - CANONICAL_SEEK_COMMIT_TIMEOUT
+                - std::time::Duration::from_millis(1),
+        );
+        assert!(preview.clear_committed_if_reached(0.0, 9, 45.0));
+        assert_eq!(preview.fraction_for(9), None);
+    }
+
+    #[test]
+    fn canonical_seek_external_keyboard_target_uses_same_committed_preview() {
+        let mut preview = CanonicalSeekPreview::default();
+        assert!(preview.commit_target(22.5, 11, 45.0));
+        assert_eq!(preview.fraction_for(11), Some(0.5));
+        assert!(!preview.clear_committed_if_reached(0.0, 11, 45.0));
+        assert!(preview.clear_committed_if_reached(22.4, 11, 45.0));
+        assert_eq!(preview.fraction_for(11), None);
+        assert!(!preview.commit_target(1.0, 11, 0.0));
+    }
+
+    #[test]
+    fn transport_toggle_during_loading_updates_pause_intent_without_restart() {
+        assert_eq!(
+            transport_toggle_action(true, true, false),
+            TransportToggleAction::SetPaused(true)
+        );
+        assert_eq!(
+            transport_toggle_action(true, true, true),
+            TransportToggleAction::SetPaused(false)
+        );
+        assert_eq!(
+            transport_toggle_action(false, true, true),
+            TransportToggleAction::RestartEmpty
+        );
+        assert_eq!(
+            transport_toggle_action(false, false, false),
+            TransportToggleAction::SetPaused(true)
+        );
+    }
+
+    #[test]
+    fn post_load_user_seek_wins_over_resume_and_remains_single_target() {
+        assert_eq!(
+            post_load_seek_target(Some(30.0), Some(12.0)),
+            Some((30.0, false))
+        );
+        assert_eq!(post_load_seek_target(None, Some(12.0)), Some((12.0, true)));
+        assert_eq!(post_load_seek_target(None, None), None);
     }
 
     #[test]
