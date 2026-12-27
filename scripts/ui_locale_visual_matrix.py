@@ -13,10 +13,10 @@ sys.path.insert(0, str(Path(__file__).parent))
 from ui_fixture_audit import AppHarness, FakeMetadataServer  # noqa: E402
 
 LABELS = {
-    "ru": {"search": "Поиск", "wave": "Моя волна", "books": "Книги и подкасты", "library": "Коллекция"},
-    "en": {"search": "Search", "wave": "My Vibe", "books": "Books & Podcasts", "library": "My Collection"},
-    "kk": {"search": "Іздеу", "wave": "Менің толқыным", "books": "Кітаптар мен подкасттар", "library": "Топтама"},
-    "uz": {"search": "Qidiruv", "wave": "Mening to‘lqinim", "books": "Kitoblar va podkastlar", "library": "Terma"},
+    "ru": {"search": "Поиск", "wave": "Моя волна", "books": "Книги и подкасты", "library": "Коллекция", "search_placeholder": "Трек, альбом, исполнитель", "overview": "Обзор"},
+    "en": {"search": "Search", "wave": "My Vibe", "books": "Books & Podcasts", "library": "My Collection", "search_placeholder": "Track, album, artist", "overview": "Overview"},
+    "kk": {"search": "Іздеу", "wave": "Менің толқыным", "books": "Кітаптар мен подкасттар", "library": "Топтама", "search_placeholder": "Трек, альбом, орындаушы", "overview": "Шолу"},
+    "uz": {"search": "Qidiruv", "wave": "Mening to‘lqinim", "books": "Kitoblar va podkastlar", "library": "Terma", "search_placeholder": "Trek, albom, ijrochi", "overview": "Umumiy"},
 }
 
 
@@ -39,9 +39,11 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", default="target/debug/yandexfast")
     parser.add_argument("--out", required=True)
+    parser.add_argument("--widths", default="900,1120,1440")
     args = parser.parse_args()
     root = Path(args.out).resolve()
     root.mkdir(parents=True, exist_ok=True)
+    widths = [int(part) for part in args.widths.split(",") if part.strip()]
     rows: list[dict[str, object]] = []
 
     def check(lang: str, theme: str, width: int, name: str, passed: bool, detail: str, capture: Path | None = None) -> None:
@@ -67,23 +69,23 @@ def main() -> int:
             try:
                 harness.launch()
                 labels = LABELS[lang]
-                missing = [key for key, label in labels.items() if not has_name(harness, label, 1.0)]
+                missing = [key for key in ("search", "wave", "books", "library") if not has_name(harness, labels[key], 1.0)]
                 first = harness.capture(f"00-home-900-{theme}-{lang}")
                 mean = luminance(first)
                 theme_ok = mean < 110.0 if theme == "dark" else mean > 145.0
                 check(lang, theme, 900, "localized sidebar labels visible", not missing, f"missing={missing}", first)
                 check(lang, theme, 900, "theme luminance matches selected mode", theme_ok, f"mean={mean}", first)
 
-                for width in (900, 1120, 1440):
+                for width in widths:
                     harness.resize_to(width, 800)
                     home = harness.capture(f"{width}-home")
                     check(lang, theme, width, "home renders at viewport", has_name(harness, labels["wave"], 0.6), f"width={width}", home)
                     clicked_search = harness.mouse_click_object(labels["search"], settle=0.5)
                     search = harness.capture(f"{width}-search")
-                    check(lang, theme, width, "search route opens by physical click", clicked_search and has_name(harness, labels["search"], 0.3), f"clicked={clicked_search}", search)
+                    check(lang, theme, width, "search route opens by physical click", clicked_search and has_name(harness, labels["search_placeholder"], 0.5), f"clicked={clicked_search} placeholder={labels['search_placeholder']}", search)
                     clicked_library = harness.mouse_click_object(labels["library"], settle=0.5)
                     library = harness.capture(f"{width}-library")
-                    check(lang, theme, width, "library route opens by physical click", clicked_library, f"clicked={clicked_library}", library)
+                    check(lang, theme, width, "library route opens by physical click", clicked_library and has_name(harness, labels["overview"], 0.5), f"clicked={clicked_library} overview={labels['overview']}", library)
             finally:
                 harness.finish()
 

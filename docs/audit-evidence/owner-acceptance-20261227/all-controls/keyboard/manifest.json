@@ -1,0 +1,560 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1280,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.432614803314209,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.503,
+      "kind": "launch",
+      "message": "pid=342800 viewport=1280x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.418,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 6.907,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 7.144,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 7.388,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 7.646,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 7.919,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 8.169,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 8.414,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 8.669,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 8.907,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 9.154,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 9.419,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 9.659,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 9.929,
+      "kind": "action",
+      "message": "key shift+tab"
+    },
+    {
+      "time": 10.186,
+      "kind": "action",
+      "message": "key shift+tab"
+    },
+    {
+      "time": 10.446,
+      "kind": "action",
+      "message": "key shift+tab"
+    },
+    {
+      "time": 10.7,
+      "kind": "action",
+      "message": "key shift+tab"
+    },
+    {
+      "time": 11.239,
+      "kind": "capture",
+      "message": "keyboard-22-tab-shift-tab-shell-traversal",
+      "file": "keyboard-22-tab-shift-tab-shell-traversal.png"
+    },
+    {
+      "time": 11.295,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 12.215,
+      "kind": "capture",
+      "message": "keyboard-01-home",
+      "file": "keyboard-01-home.png"
+    },
+    {
+      "time": 12.31,
+      "kind": "action",
+      "message": "key ctrl+2"
+    },
+    {
+      "time": 13.436,
+      "kind": "capture",
+      "message": "keyboard-01-wave",
+      "file": "keyboard-01-wave.png"
+    },
+    {
+      "time": 13.554,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 14.225,
+      "kind": "capture",
+      "message": "keyboard-01-library",
+      "file": "keyboard-01-library.png"
+    },
+    {
+      "time": 14.404,
+      "kind": "action",
+      "message": "key ctrl+4"
+    },
+    {
+      "time": 15.064,
+      "kind": "capture",
+      "message": "keyboard-01-chart",
+      "file": "keyboard-01-chart.png"
+    },
+    {
+      "time": 15.149,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 15.794,
+      "kind": "capture",
+      "message": "keyboard-01-settings",
+      "file": "keyboard-01-settings.png"
+    },
+    {
+      "time": 15.887,
+      "kind": "action",
+      "message": "key ctrl+6"
+    },
+    {
+      "time": 16.547,
+      "kind": "capture",
+      "message": "keyboard-01-stations",
+      "file": "keyboard-01-stations.png"
+    },
+    {
+      "time": 16.637,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 17.228,
+      "kind": "capture",
+      "message": "keyboard-02-ctrl-f-search",
+      "file": "keyboard-02-ctrl-f-search.png"
+    },
+    {
+      "time": 18.941,
+      "kind": "action",
+      "message": "type 'synthetic keyboard query'"
+    },
+    {
+      "time": 19.44,
+      "kind": "action",
+      "message": "key ctrl+tab"
+    },
+    {
+      "time": 19.986,
+      "kind": "capture",
+      "message": "keyboard-03-search-filter-cycled",
+      "file": "keyboard-03-search-filter-cycled.png"
+    },
+    {
+      "time": 20.069,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 20.417,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 21.307,
+      "kind": "action",
+      "message": "mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1429,637"
+    },
+    {
+      "time": 21.962,
+      "kind": "action",
+      "message": "mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1382,731"
+    },
+    {
+      "time": 24.878,
+      "kind": "capture",
+      "message": "keyboard-04-playback-started",
+      "file": "keyboard-04-playback-started.png"
+    },
+    {
+      "time": 24.92,
+      "kind": "action",
+      "message": "key space"
+    },
+    {
+      "time": 26.13,
+      "kind": "capture",
+      "message": "keyboard-05-space-pause",
+      "file": "keyboard-05-space-pause.png"
+    },
+    {
+      "time": 26.161,
+      "kind": "action",
+      "message": "key k"
+    },
+    {
+      "time": 26.835,
+      "kind": "capture",
+      "message": "keyboard-06-k-resume",
+      "file": "keyboard-06-k-resume.png"
+    },
+    {
+      "time": 26.889,
+      "kind": "action",
+      "message": "key right"
+    },
+    {
+      "time": 27.482,
+      "kind": "capture",
+      "message": "keyboard-07-right-seek",
+      "file": "keyboard-07-right-seek.png"
+    },
+    {
+      "time": 27.507,
+      "kind": "action",
+      "message": "key left"
+    },
+    {
+      "time": 27.941,
+      "kind": "action",
+      "message": "key up"
+    },
+    {
+      "time": 28.322,
+      "kind": "action",
+      "message": "key down"
+    },
+    {
+      "time": 28.768,
+      "kind": "capture",
+      "message": "keyboard-08-volume-up-down",
+      "file": "keyboard-08-volume-up-down.png"
+    },
+    {
+      "time": 28.856,
+      "kind": "action",
+      "message": "key ctrl+up"
+    },
+    {
+      "time": 29.238,
+      "kind": "action",
+      "message": "key ctrl+down"
+    },
+    {
+      "time": 29.687,
+      "kind": "capture",
+      "message": "keyboard-09-ctrl-volume",
+      "file": "keyboard-09-ctrl-volume.png"
+    },
+    {
+      "time": 29.743,
+      "kind": "action",
+      "message": "key s"
+    },
+    {
+      "time": 30.246,
+      "kind": "capture",
+      "message": "keyboard-10-shuffle",
+      "file": "keyboard-10-shuffle.png"
+    },
+    {
+      "time": 30.27,
+      "kind": "action",
+      "message": "key s"
+    },
+    {
+      "time": 30.584,
+      "kind": "action",
+      "message": "key r"
+    },
+    {
+      "time": 31.059,
+      "kind": "capture",
+      "message": "keyboard-10-repeat",
+      "file": "keyboard-10-repeat.png"
+    },
+    {
+      "time": 31.083,
+      "kind": "action",
+      "message": "key r"
+    },
+    {
+      "time": 31.39,
+      "kind": "action",
+      "message": "key m"
+    },
+    {
+      "time": 31.904,
+      "kind": "capture",
+      "message": "keyboard-10-mute",
+      "file": "keyboard-10-mute.png"
+    },
+    {
+      "time": 31.928,
+      "kind": "action",
+      "message": "key m"
+    },
+    {
+      "time": 32.266,
+      "kind": "action",
+      "message": "key ctrl+l"
+    },
+    {
+      "time": 32.746,
+      "kind": "capture",
+      "message": "keyboard-10-like",
+      "file": "keyboard-10-like.png"
+    },
+    {
+      "time": 32.784,
+      "kind": "action",
+      "message": "key ctrl+l"
+    },
+    {
+      "time": 33.092,
+      "kind": "action",
+      "message": "key n"
+    },
+    {
+      "time": 33.774,
+      "kind": "capture",
+      "message": "keyboard-11-n-next",
+      "file": "keyboard-11-n-next.png"
+    },
+    {
+      "time": 33.8,
+      "kind": "action",
+      "message": "key p"
+    },
+    {
+      "time": 34.453,
+      "kind": "capture",
+      "message": "keyboard-12-p-previous",
+      "file": "keyboard-12-p-previous.png"
+    },
+    {
+      "time": 34.494,
+      "kind": "action",
+      "message": "key ctrl+q"
+    },
+    {
+      "time": 35.16,
+      "kind": "capture",
+      "message": "keyboard-13-ctrl-q-queue",
+      "file": "keyboard-13-ctrl-q-queue.png"
+    },
+    {
+      "time": 35.242,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 35.576,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 36.236,
+      "kind": "capture",
+      "message": "keyboard-14-w-fullscreen",
+      "file": "keyboard-14-w-fullscreen.png"
+    },
+    {
+      "time": 36.278,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 36.685,
+      "kind": "action",
+      "message": "key ctrl+shift+m"
+    },
+    {
+      "time": 37.279,
+      "kind": "capture",
+      "message": "keyboard-15-mini",
+      "file": "keyboard-15-mini.png"
+    },
+    {
+      "time": 37.34,
+      "kind": "action",
+      "message": "key ctrl+shift+m"
+    },
+    {
+      "time": 37.881,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 38.45,
+      "kind": "action",
+      "message": "mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1429,637"
+    },
+    {
+      "time": 38.829,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 39.249,
+      "kind": "capture",
+      "message": "keyboard-16-row-enter-focus",
+      "file": "keyboard-16-row-enter-focus.png"
+    },
+    {
+      "time": 39.303,
+      "kind": "action",
+      "message": "key down"
+    },
+    {
+      "time": 39.655,
+      "kind": "capture",
+      "message": "keyboard-17-row-down",
+      "file": "keyboard-17-row-down.png"
+    },
+    {
+      "time": 39.715,
+      "kind": "action",
+      "message": "key menu"
+    },
+    {
+      "time": 40.273,
+      "kind": "capture",
+      "message": "keyboard-18-menu-key-context",
+      "file": "keyboard-18-menu-key-context.png"
+    },
+    {
+      "time": 40.333,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 40.678,
+      "kind": "action",
+      "message": "key shift+f10"
+    },
+    {
+      "time": 41.235,
+      "kind": "capture",
+      "message": "keyboard-19-shift-f10-context",
+      "file": "keyboard-19-shift-f10-context.png"
+    },
+    {
+      "time": 41.303,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 41.65,
+      "kind": "action",
+      "message": "key ctrl+enter"
+    },
+    {
+      "time": 41.995,
+      "kind": "action",
+      "message": "key shift+enter"
+    },
+    {
+      "time": 42.401,
+      "kind": "capture",
+      "message": "keyboard-20-row-queue-hotkeys",
+      "file": "keyboard-20-row-queue-hotkeys.png"
+    },
+    {
+      "time": 42.445,
+      "kind": "action",
+      "message": "key ctrl+q"
+    },
+    {
+      "time": 43.092,
+      "kind": "action",
+      "message": "key ctrl+t"
+    },
+    {
+      "time": 44.198,
+      "kind": "capture",
+      "message": "keyboard-21-track-radio-attempt",
+      "file": "keyboard-21-track-radio-attempt.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": [
+    {
+      "path": "/tone-alpha.wav",
+      "range": "",
+      "time": 1798390310.4686353
+    },
+    {
+      "path": "/tone-beta.wav",
+      "range": "",
+      "time": 1798390312.9722862
+    },
+    {
+      "path": "/tone-beta.wav",
+      "range": "",
+      "time": 1798390321.664409
+    },
+    {
+      "path": "/tone-alpha.wav",
+      "range": "",
+      "time": 1798390322.3645911
+    },
+    {
+      "path": "/tone-alpha.wav",
+      "range": "",
+      "time": 1798390331.7111413
+    }
+  ]
+}

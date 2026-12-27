@@ -1,0 +1,6 @@
+[  1.336] launch: pid=343889 viewport=1024x800 theme=dark locale=ru auth=True
+[  6.482] capture: package-launch-fixture-home
+PASS extracted package binary maps a real X11 window startup=1.422s sha256=8440e9ecc886159fb3c7149539db4c943a15b9130c0dc7911c7d133bc00d8f8c
+PASS packaged binary reaches synthetic fixture shell shell=True
+[  6.569] finish: checks=0 failed=0 exit=-15
+COUNTS {'PASS': 2}

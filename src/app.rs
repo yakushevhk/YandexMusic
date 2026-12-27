@@ -2527,6 +2527,7 @@ pub struct YandexFast {
     command_index: usize,
     context_menu: Option<ContextMenuState>,
     restore_focus_after_context_menu: bool,
+    resize_focus_restore_pending: bool,
     settings_dialog: Option<SettingsDialog>,
     track_modal: Option<TrackModalState>,
     track_modal_generation: u64,
@@ -8541,6 +8542,7 @@ impl YandexFast {
             command_index: 0,
             context_menu: None,
             restore_focus_after_context_menu: false,
+            resize_focus_restore_pending: false,
             settings_dialog: None,
             track_modal: None,
             track_modal_generation: 0,
@@ -31258,6 +31260,15 @@ impl Render for YandexFast {
             self.restore_focus_after_context_menu = false;
             self.root_focus.focus(window, cx);
         }
+        if self.resize_focus_restore_pending {
+            self.resize_focus_restore_pending = false;
+            let focused_missing = window
+                .focused(cx)
+                .is_none_or(|focused| !focused.is_rendered(window));
+            if focused_missing {
+                self.root_focus.focus(window, cx);
+            }
+        }
         self.debug_frame_count = self.debug_frame_count.saturating_add(1);
         let wave_dark_scene = wave_dark_chrome(self.page, self.mini_player);
         let title_bar = TitleBar::new()
@@ -31358,6 +31369,8 @@ impl Render for YandexFast {
         if self.observed_window_size != Some(observed_size) {
             self.observed_window_size = Some(observed_size);
             self.window_size_changed_at = Some(Instant::now());
+            self.resize_focus_restore_pending = true;
+            cx.notify();
         }
         if self
             .window_size_changed_at

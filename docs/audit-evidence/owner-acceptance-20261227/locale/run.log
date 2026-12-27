@@ -1,0 +1,257 @@
+[  1.399] launch: pid=345235 viewport=900x800 theme=dark locale=ru auth=True
+[  6.525] capture: 00-home-900-dark-ru
+PASS ru dark 900 localized sidebar labels visible missing=[]
+PASS ru dark 900 theme luminance matches selected mode mean=34.3
+[  6.568] action: resize 600x800
+[  7.644] capture: 600-home
+PASS ru dark 600 home renders at viewport width=600
+[  7.798] action: mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=867,663
+[  8.354] capture: 600-search
+PASS ru dark 600 search route opens by physical click clicked=True placeholder=Трек, альбом, исполнитель
+[  8.507] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=867,871
+[  9.078] capture: 600-library
+PASS ru dark 600 library route opens by physical click clicked=True overview=Обзор
+[  9.143] action: resize 1024x800
+[ 10.050] capture: 1024-home
+PASS ru dark 1024 home renders at viewport width=1024
+[ 10.290] action: mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=939,667
+[ 10.865] capture: 1024-search
+PASS ru dark 1024 search route opens by physical click clicked=True placeholder=Трек, альбом, исполнитель
+[ 11.029] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,875
+[ 11.614] capture: 1024-library
+PASS ru dark 1024 library route opens by physical click clicked=True overview=Обзор
+[ 11.696] action: resize 1440x800
+[ 12.598] capture: 1440-home
+PASS ru dark 1440 home renders at viewport width=1440
+[ 12.845] action: mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=939,667
+[ 13.457] capture: 1440-search
+PASS ru dark 1440 search route opens by physical click clicked=True placeholder=Трек, альбом, исполнитель
+[ 13.637] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,875
+[ 14.236] capture: 1440-library
+PASS ru dark 1440 library route opens by physical click clicked=True overview=Обзор
+[ 14.643] finish: checks=0 failed=0 exit=-15
+[  1.489] launch: pid=345494 viewport=900x800 theme=dark locale=en auth=True
+[  6.763] capture: 00-home-900-dark-en
+PASS en dark 900 localized sidebar labels visible missing=[]
+PASS en dark 900 theme luminance matches selected mode mean=34.3
+[  6.796] action: resize 600x800
+[  7.865] capture: 600-home
+PASS en dark 600 home renders at viewport width=600
+[  8.040] action: mouse-click 'Search' occurrence=0 button=1 modifiers=none at=867,663
+[  8.609] capture: 600-search
+PASS en dark 600 search route opens by physical click clicked=True placeholder=Track, album, artist
+[  8.763] action: mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=867,871
+[  9.321] capture: 600-library
+PASS en dark 600 library route opens by physical click clicked=True overview=Overview
+[  9.390] action: resize 1024x800
+[ 10.274] capture: 1024-home
+PASS en dark 1024 home renders at viewport width=1024
+[ 10.524] action: mouse-click 'Search' occurrence=0 button=1 modifiers=none at=939,667
+[ 11.110] capture: 1024-search
+PASS en dark 1024 search route opens by physical click clicked=True placeholder=Track, album, artist
+[ 11.283] action: mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=939,875
+[ 11.879] capture: 1024-library
+PASS en dark 1024 library route opens by physical click clicked=True overview=Overview
+[ 11.968] action: resize 1440x800
+[ 12.869] capture: 1440-home
+PASS en dark 1440 home renders at viewport width=1440
+[ 13.189] action: mouse-click 'Search' occurrence=0 button=1 modifiers=none at=939,667
+[ 13.775] capture: 1440-search
+PASS en dark 1440 search route opens by physical click clicked=True placeholder=Track, album, artist
+[ 13.955] action: mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=939,875
+[ 14.554] capture: 1440-library
+PASS en dark 1440 library route opens by physical click clicked=True overview=Overview
+[ 15.261] finish: checks=0 failed=0 exit=-15
+[  1.470] launch: pid=345750 viewport=900x800 theme=dark locale=kk auth=True
+[  6.538] capture: 00-home-900-dark-kk
+PASS kk dark 900 localized sidebar labels visible missing=[]
+PASS kk dark 900 theme luminance matches selected mode mean=34.7
+[  6.569] action: resize 600x800
+[  7.626] capture: 600-home
+PASS kk dark 600 home renders at viewport width=600
+[  7.792] action: mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=867,663
+[  8.349] capture: 600-search
+PASS kk dark 600 search route opens by physical click clicked=True placeholder=Трек, альбом, орындаушы
+[  8.508] action: mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=867,871
+[  9.071] capture: 600-library
+PASS kk dark 600 library route opens by physical click clicked=True overview=Шолу
+[  9.139] action: resize 1024x800
+[ 10.036] capture: 1024-home
+PASS kk dark 1024 home renders at viewport width=1024
+[ 10.251] action: mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=939,667
+[ 10.833] capture: 1024-search
+PASS kk dark 1024 search route opens by physical click clicked=True placeholder=Трек, альбом, орындаушы
+[ 11.004] action: mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=939,875
+[ 11.600] capture: 1024-library
+PASS kk dark 1024 library route opens by physical click clicked=True overview=Шолу
+[ 11.688] action: resize 1440x800
+[ 12.599] capture: 1440-home
+PASS kk dark 1440 home renders at viewport width=1440
+[ 12.834] action: mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=939,667
+[ 13.431] capture: 1440-search
+PASS kk dark 1440 search route opens by physical click clicked=True placeholder=Трек, альбом, орындаушы
+[ 13.614] action: mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=939,875
+[ 14.240] capture: 1440-library
+PASS kk dark 1440 library route opens by physical click clicked=True overview=Шолу
+[ 15.016] finish: checks=0 failed=0 exit=-15
+[  1.654] launch: pid=346016 viewport=900x800 theme=dark locale=uz auth=True
+[  7.297] capture: 00-home-900-dark-uz
+PASS uz dark 900 localized sidebar labels visible missing=[]
+PASS uz dark 900 theme luminance matches selected mode mean=34.4
+[  7.352] action: resize 600x800
+[  8.595] capture: 600-home
+PASS uz dark 600 home renders at viewport width=600
+[  8.774] action: mouse-click 'Qidiruv' occurrence=0 button=1 modifiers=none at=867,663
+[  9.366] capture: 600-search
+PASS uz dark 600 search route opens by physical click clicked=True placeholder=Trek, albom, ijrochi
+[  9.545] action: mouse-click 'Terma' occurrence=0 button=1 modifiers=none at=867,871
+[ 10.106] capture: 600-library
+PASS uz dark 600 library route opens by physical click clicked=True overview=Umumiy
+[ 10.186] action: resize 1024x800
+[ 11.064] capture: 1024-home
+PASS uz dark 1024 home renders at viewport width=1024
+[ 11.311] action: mouse-click 'Qidiruv' occurrence=0 button=1 modifiers=none at=939,667
+[ 11.889] capture: 1024-search
+PASS uz dark 1024 search route opens by physical click clicked=True placeholder=Trek, albom, ijrochi
+[ 12.057] action: mouse-click 'Terma' occurrence=0 button=1 modifiers=none at=939,875
+[ 12.658] capture: 1024-library
+PASS uz dark 1024 library route opens by physical click clicked=True overview=Umumiy
+[ 12.732] action: resize 1440x800
+[ 13.633] capture: 1440-home
+PASS uz dark 1440 home renders at viewport width=1440
+[ 13.909] action: mouse-click 'Qidiruv' occurrence=0 button=1 modifiers=none at=939,667
+[ 14.497] capture: 1440-search
+PASS uz dark 1440 search route opens by physical click clicked=True placeholder=Trek, albom, ijrochi
+[ 14.741] action: mouse-click 'Terma' occurrence=0 button=1 modifiers=none at=939,875
+[ 15.337] capture: 1440-library
+PASS uz dark 1440 library route opens by physical click clicked=True overview=Umumiy
+[ 16.562] finish: checks=0 failed=0 exit=-15
+[  1.376] launch: pid=346256 viewport=900x800 theme=light locale=ru auth=True
+[  6.639] capture: 00-home-900-light-ru
+PASS ru light 900 localized sidebar labels visible missing=[]
+PASS ru light 900 theme luminance matches selected mode mean=206.0
+[  6.675] action: resize 600x800
+[  7.749] capture: 600-home
+PASS ru light 600 home renders at viewport width=600
+[  7.913] action: mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=867,663
+[  8.498] capture: 600-search
+PASS ru light 600 search route opens by physical click clicked=True placeholder=Трек, альбом, исполнитель
+[  8.676] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=867,871
+[  9.247] capture: 600-library
+PASS ru light 600 library route opens by physical click clicked=True overview=Обзор
+[  9.323] action: resize 1024x800
+[ 10.228] capture: 1024-home
+PASS ru light 1024 home renders at viewport width=1024
+[ 10.484] action: mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=939,667
+[ 11.068] capture: 1024-search
+PASS ru light 1024 search route opens by physical click clicked=True placeholder=Трек, альбом, исполнитель
+[ 11.236] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,875
+[ 11.829] capture: 1024-library
+PASS ru light 1024 library route opens by physical click clicked=True overview=Обзор
+[ 11.943] action: resize 1440x800
+[ 12.844] capture: 1440-home
+PASS ru light 1440 home renders at viewport width=1440
+[ 13.090] action: mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=939,667
+[ 13.673] capture: 1440-search
+PASS ru light 1440 search route opens by physical click clicked=True placeholder=Трек, альбом, исполнитель
+[ 13.848] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,875
+[ 14.513] capture: 1440-library
+PASS ru light 1440 library route opens by physical click clicked=True overview=Обзор
+[ 15.130] finish: checks=0 failed=0 exit=-15
+[  2.308] launch: pid=346486 viewport=900x800 theme=light locale=en auth=True
+[  7.773] capture: 00-home-900-light-en
+PASS en light 900 localized sidebar labels visible missing=[]
+PASS en light 900 theme luminance matches selected mode mean=206.2
+[  7.807] action: resize 600x800
+[  9.009] capture: 600-home
+PASS en light 600 home renders at viewport width=600
+[  9.263] action: mouse-click 'Search' occurrence=0 button=1 modifiers=none at=867,663
+[  9.880] capture: 600-search
+PASS en light 600 search route opens by physical click clicked=True placeholder=Track, album, artist
+[ 10.059] action: mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=867,871
+[ 10.628] capture: 600-library
+PASS en light 600 library route opens by physical click clicked=True overview=Overview
+[ 10.709] action: resize 1024x800
+[ 11.599] capture: 1024-home
+PASS en light 1024 home renders at viewport width=1024
+[ 11.835] action: mouse-click 'Search' occurrence=0 button=1 modifiers=none at=939,667
+[ 12.408] capture: 1024-search
+PASS en light 1024 search route opens by physical click clicked=True placeholder=Track, album, artist
+[ 12.578] action: mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=939,875
+[ 13.209] capture: 1024-library
+PASS en light 1024 library route opens by physical click clicked=True overview=Overview
+[ 13.301] action: resize 1440x800
+[ 14.211] capture: 1440-home
+PASS en light 1440 home renders at viewport width=1440
+[ 14.442] action: mouse-click 'Search' occurrence=0 button=1 modifiers=none at=939,667
+[ 15.055] capture: 1440-search
+PASS en light 1440 search route opens by physical click clicked=True placeholder=Track, album, artist
+[ 15.229] action: mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=939,875
+[ 15.827] capture: 1440-library
+PASS en light 1440 library route opens by physical click clicked=True overview=Overview
+[ 16.681] finish: checks=0 failed=0 exit=-15
+[  1.639] launch: pid=346739 viewport=900x800 theme=light locale=kk auth=True
+[  6.849] capture: 00-home-900-light-kk
+PASS kk light 900 localized sidebar labels visible missing=[]
+PASS kk light 900 theme luminance matches selected mode mean=205.6
+[  6.881] action: resize 600x800
+[  7.939] capture: 600-home
+PASS kk light 600 home renders at viewport width=600
+[  8.112] action: mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=867,663
+[  8.667] capture: 600-search
+PASS kk light 600 search route opens by physical click clicked=True placeholder=Трек, альбом, орындаушы
+[  8.831] action: mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=867,871
+[  9.397] capture: 600-library
+PASS kk light 600 library route opens by physical click clicked=True overview=Шолу
+[  9.473] action: resize 1024x800
+[ 10.359] capture: 1024-home
+PASS kk light 1024 home renders at viewport width=1024
+[ 10.603] action: mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=939,667
+[ 11.177] capture: 1024-search
+PASS kk light 1024 search route opens by physical click clicked=True placeholder=Трек, альбом, орындаушы
+[ 11.336] action: mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=939,875
+[ 11.946] capture: 1024-library
+PASS kk light 1024 library route opens by physical click clicked=True overview=Шолу
+[ 12.044] action: resize 1440x800
+[ 12.942] capture: 1440-home
+PASS kk light 1440 home renders at viewport width=1440
+[ 13.187] action: mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=939,667
+[ 13.818] capture: 1440-search
+PASS kk light 1440 search route opens by physical click clicked=True placeholder=Трек, альбом, орындаушы
+[ 13.994] action: mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=939,875
+[ 14.599] capture: 1440-library
+PASS kk light 1440 library route opens by physical click clicked=True overview=Шолу
+[ 15.918] finish: checks=0 failed=0 exit=-15
+[  2.219] launch: pid=346983 viewport=900x800 theme=light locale=uz auth=True
+[  7.551] capture: 00-home-900-light-uz
+PASS uz light 900 localized sidebar labels visible missing=[]
+PASS uz light 900 theme luminance matches selected mode mean=205.9
+[  7.582] action: resize 600x800
+[  8.694] capture: 600-home
+PASS uz light 600 home renders at viewport width=600
+[  8.854] action: mouse-click 'Qidiruv' occurrence=0 button=1 modifiers=none at=867,663
+[  9.419] capture: 600-search
+PASS uz light 600 search route opens by physical click clicked=True placeholder=Trek, albom, ijrochi
+[  9.576] action: mouse-click 'Terma' occurrence=0 button=1 modifiers=none at=867,871
+[ 10.143] capture: 600-library
+PASS uz light 600 library route opens by physical click clicked=True overview=Umumiy
+[ 10.247] action: resize 1024x800
+[ 11.152] capture: 1024-home
+PASS uz light 1024 home renders at viewport width=1024
+[ 11.534] action: mouse-click 'Qidiruv' occurrence=0 button=1 modifiers=none at=939,667
+[ 12.127] capture: 1024-search
+PASS uz light 1024 search route opens by physical click clicked=True placeholder=Trek, albom, ijrochi
+[ 12.318] action: mouse-click 'Terma' occurrence=0 button=1 modifiers=none at=939,875
+[ 12.903] capture: 1024-library
+PASS uz light 1024 library route opens by physical click clicked=True overview=Umumiy
+[ 12.990] action: resize 1440x800
+[ 13.908] capture: 1440-home
+PASS uz light 1440 home renders at viewport width=1440
+[ 14.138] action: mouse-click 'Qidiruv' occurrence=0 button=1 modifiers=none at=939,667
+[ 14.725] capture: 1440-search
+PASS uz light 1440 search route opens by physical click clicked=True placeholder=Trek, albom, ijrochi
+[ 14.891] action: mouse-click 'Terma' occurrence=0 button=1 modifiers=none at=939,875
+[ 15.489] capture: 1440-library
+PASS uz light 1440 library route opens by physical click clicked=True overview=Umumiy
+[ 16.589] finish: checks=0 failed=0 exit=-15
+COUNTS {'PASS': 88} total 88

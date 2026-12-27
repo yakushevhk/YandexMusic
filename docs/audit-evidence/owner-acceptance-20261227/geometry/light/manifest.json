@@ -1,0 +1,433 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1024,
+    800
+  ],
+  "theme": "light",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.424501895904541,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.638,
+      "kind": "launch",
+      "message": "pid=336455 viewport=1024x800 theme=light locale=ru auth=True"
+    },
+    {
+      "time": 6.512,
+      "kind": "action",
+      "message": "resize 1024x800"
+    },
+    {
+      "time": 7.341,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 8.283,
+      "kind": "capture",
+      "message": "1024x800-home",
+      "file": "1024x800-home.png"
+    },
+    {
+      "time": 8.385,
+      "kind": "action",
+      "message": "key ctrl+2"
+    },
+    {
+      "time": 9.376,
+      "kind": "capture",
+      "message": "1024x800-wave",
+      "file": "1024x800-wave.png"
+    },
+    {
+      "time": 9.648,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 10.382,
+      "kind": "capture",
+      "message": "1024x800-library",
+      "file": "1024x800-library.png"
+    },
+    {
+      "time": 10.525,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 11.257,
+      "kind": "capture",
+      "message": "1024x800-search",
+      "file": "1024x800-search.png"
+    },
+    {
+      "time": 11.343,
+      "kind": "action",
+      "message": "key ctrl+4"
+    },
+    {
+      "time": 12.086,
+      "kind": "capture",
+      "message": "1024x800-chart",
+      "file": "1024x800-chart.png"
+    },
+    {
+      "time": 12.164,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 12.892,
+      "kind": "capture",
+      "message": "1024x800-settings",
+      "file": "1024x800-settings.png"
+    },
+    {
+      "time": 12.99,
+      "kind": "action",
+      "message": "key ctrl+6"
+    },
+    {
+      "time": 13.755,
+      "kind": "capture",
+      "message": "1024x800-stations",
+      "file": "1024x800-stations.png"
+    },
+    {
+      "time": 13.829,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 14.213,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 14.88,
+      "kind": "capture",
+      "message": "1024x800-keyboard-focus",
+      "file": "1024x800-keyboard-focus.png"
+    },
+    {
+      "time": 14.897,
+      "kind": "action",
+      "message": "resize 1440x900"
+    },
+    {
+      "time": 15.728,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 16.657,
+      "kind": "capture",
+      "message": "1440x900-home",
+      "file": "1440x900-home.png"
+    },
+    {
+      "time": 16.742,
+      "kind": "action",
+      "message": "key ctrl+2"
+    },
+    {
+      "time": 17.924,
+      "kind": "capture",
+      "message": "1440x900-wave",
+      "file": "1440x900-wave.png"
+    },
+    {
+      "time": 18.187,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 18.971,
+      "kind": "capture",
+      "message": "1440x900-library",
+      "file": "1440x900-library.png"
+    },
+    {
+      "time": 19.131,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 19.875,
+      "kind": "capture",
+      "message": "1440x900-search",
+      "file": "1440x900-search.png"
+    },
+    {
+      "time": 19.966,
+      "kind": "action",
+      "message": "key ctrl+4"
+    },
+    {
+      "time": 20.706,
+      "kind": "capture",
+      "message": "1440x900-chart",
+      "file": "1440x900-chart.png"
+    },
+    {
+      "time": 20.803,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 21.559,
+      "kind": "capture",
+      "message": "1440x900-settings",
+      "file": "1440x900-settings.png"
+    },
+    {
+      "time": 21.649,
+      "kind": "action",
+      "message": "key ctrl+6"
+    },
+    {
+      "time": 22.434,
+      "kind": "capture",
+      "message": "1440x900-stations",
+      "file": "1440x900-stations.png"
+    },
+    {
+      "time": 22.522,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 22.901,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.568,
+      "kind": "capture",
+      "message": "1440x900-keyboard-focus",
+      "file": "1440x900-keyboard-focus.png"
+    },
+    {
+      "time": 23.592,
+      "kind": "action",
+      "message": "resize 600x520"
+    },
+    {
+      "time": 24.42,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 25.153,
+      "kind": "capture",
+      "message": "600x520-home",
+      "file": "600x520-home.png"
+    },
+    {
+      "time": 25.23,
+      "kind": "action",
+      "message": "key ctrl+2"
+    },
+    {
+      "time": 26.021,
+      "kind": "capture",
+      "message": "600x520-wave",
+      "file": "600x520-wave.png"
+    },
+    {
+      "time": 26.268,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 26.969,
+      "kind": "capture",
+      "message": "600x520-library",
+      "file": "600x520-library.png"
+    },
+    {
+      "time": 27.102,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 27.834,
+      "kind": "capture",
+      "message": "600x520-search",
+      "file": "600x520-search.png"
+    },
+    {
+      "time": 27.906,
+      "kind": "action",
+      "message": "key ctrl+4"
+    },
+    {
+      "time": 28.603,
+      "kind": "capture",
+      "message": "600x520-chart",
+      "file": "600x520-chart.png"
+    },
+    {
+      "time": 28.687,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 29.38,
+      "kind": "capture",
+      "message": "600x520-settings",
+      "file": "600x520-settings.png"
+    },
+    {
+      "time": 29.457,
+      "kind": "action",
+      "message": "key ctrl+6"
+    },
+    {
+      "time": 30.286,
+      "kind": "capture",
+      "message": "600x520-stations",
+      "file": "600x520-stations.png"
+    },
+    {
+      "time": 30.372,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 30.751,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 31.208,
+      "kind": "capture",
+      "message": "600x520-keyboard-focus",
+      "file": "600x520-keyboard-focus.png"
+    },
+    {
+      "time": 31.223,
+      "kind": "action",
+      "message": "resize 1024x800"
+    },
+    {
+      "time": 31.969,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 33.15,
+      "kind": "action",
+      "message": "mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1093,693"
+    },
+    {
+      "time": 34.073,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=2"
+    },
+    {
+      "time": 34.799,
+      "kind": "action",
+      "message": "scroll direction=4 clicks=2"
+    },
+    {
+      "time": 35.563,
+      "kind": "action",
+      "message": "mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1362,771"
+    },
+    {
+      "time": 38.394,
+      "kind": "capture",
+      "message": "1024-player-local-tone",
+      "file": "1024-player-local-tone.png"
+    },
+    {
+      "time": 38.469,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 38.865,
+      "kind": "action",
+      "message": "key ctrl+q"
+    },
+    {
+      "time": 39.644,
+      "kind": "capture",
+      "message": "1024-play-queue",
+      "file": "1024-play-queue.png"
+    },
+    {
+      "time": 39.711,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 40.157,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 40.814,
+      "kind": "action",
+      "message": "mouse-click 'Плейлисты' occurrence=0 button=1 modifiers=none at=1156,693"
+    },
+    {
+      "time": 41.946,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 42.564,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Fixture Playlist, 7 треков' occurrence=0 button=1 modifiers=none at=1123,745"
+    },
+    {
+      "time": 43.546,
+      "kind": "capture",
+      "message": "1024-playlist-detail",
+      "file": "1024-playlist-detail.png"
+    },
+    {
+      "time": 43.748,
+      "kind": "action",
+      "message": "mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=1026,608"
+    },
+    {
+      "time": 44.415,
+      "kind": "action",
+      "message": "mouse-click 'Артисты' occurrence=0 button=1 modifiers=none at=1293,745"
+    },
+    {
+      "time": 45.112,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Fixture, ' occurrence=0 button=1 modifiers=none at=1123,970"
+    },
+    {
+      "time": 45.995,
+      "kind": "capture",
+      "message": "1024-artist-detail",
+      "file": "1024-artist-detail.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": [
+    {
+      "path": "/tone-alpha.wav",
+      "range": "",
+      "time": 1798389845.3776991
+    },
+    {
+      "path": "/tone-beta.wav",
+      "range": "",
+      "time": 1798389866.0868392
+    }
+  ]
+}

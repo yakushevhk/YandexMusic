@@ -1,0 +1,594 @@
+{
+  "method": "real X11 GPUI app; physical keyboard/mouse; AT-SPI extents/focus; generated non-musical audio and loopback metadata only",
+  "canonical_reference": {
+    "expanded_sidebar_width_px": 204,
+    "expanded_nav_row_px": [
+      192,
+      48
+    ],
+    "compact_sidebar_width_px": 72,
+    "player_strip_height_px": 80,
+    "home_hero": "desktop 56vh/min500; compact 42vh clamp 180-280"
+  },
+  "counts": {
+    "PASS": 64
+  },
+  "rows": [
+    {
+      "theme": "dark",
+      "width": 1024,
+      "screen": "shell",
+      "check": "sidebar geometry",
+      "status": "PASS",
+      "detail": "geom=1024x800 nav=(33, 343, 192, 48); canonical expanded nav row 192x48 inside intentional 204 px sidebar",
+      "capture": ""
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "screen": "home",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Тренды' visible=True forbidden=None:False nodes=27",
+      "capture": "dark/1024x800-home.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "screen": "wave",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Настроить' visible=True forbidden='Тренды':False nodes=25",
+      "capture": "dark/1024x800-wave.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "screen": "library",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Обзор' visible=True forbidden=None:False nodes=63",
+      "capture": "dark/1024x800-library.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "screen": "search",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Трек, альбом, исполнитель' visible=True forbidden=None:False nodes=25",
+      "capture": "dark/1024x800-search.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "screen": "chart",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Synthetic Fixture — Synthetic Chart Tone' visible=True forbidden=None:False nodes=25",
+      "capture": "dark/1024x800-chart.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "screen": "settings",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Включить lite-версию' visible=True forbidden=None:False nodes=29",
+      "capture": "dark/1024x800-settings.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "screen": "stations",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Synthetic Station' visible=True forbidden=None:False nodes=24",
+      "capture": "dark/1024x800-stations.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "screen": "shell",
+      "check": "keyboard focus visible",
+      "status": "PASS",
+      "detail": "focused=['Свернуть панель']",
+      "capture": "dark/1024x800-keyboard-focus.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "screen": "shell",
+      "check": "sidebar geometry",
+      "status": "PASS",
+      "detail": "geom=1440x900 nav=(33, 343, 192, 48); canonical expanded nav row 192x48 inside intentional 204 px sidebar",
+      "capture": ""
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "screen": "home",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Тренды' visible=True forbidden=None:False nodes=27",
+      "capture": "dark/1440x900-home.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "screen": "wave",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Настроить' visible=True forbidden='Тренды':False nodes=25",
+      "capture": "dark/1440x900-wave.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "screen": "library",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Обзор' visible=True forbidden=None:False nodes=68",
+      "capture": "dark/1440x900-library.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "screen": "search",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Трек, альбом, исполнитель' visible=True forbidden=None:False nodes=25",
+      "capture": "dark/1440x900-search.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "screen": "chart",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Synthetic Fixture — Synthetic Chart Tone' visible=True forbidden=None:False nodes=25",
+      "capture": "dark/1440x900-chart.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "screen": "settings",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Включить lite-версию' visible=True forbidden=None:False nodes=29",
+      "capture": "dark/1440x900-settings.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "screen": "stations",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Synthetic Station' visible=True forbidden=None:False nodes=24",
+      "capture": "dark/1440x900-stations.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "screen": "shell",
+      "check": "keyboard focus visible",
+      "status": "PASS",
+      "detail": "focused=['Свернуть панель']",
+      "capture": "dark/1440x900-keyboard-focus.png"
+    },
+    {
+      "theme": "dark",
+      "width": 600,
+      "screen": "shell",
+      "check": "sidebar geometry",
+      "status": "PASS",
+      "detail": "geom=600x520 nav=(29, 275, 48, 36); compact sidebar/nav geometry remains inside window",
+      "capture": ""
+    },
+    {
+      "theme": "dark",
+      "width": 600,
+      "screen": "home",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Тренды' visible=True forbidden=None:False nodes=21",
+      "capture": "dark/600x520-home.png"
+    },
+    {
+      "theme": "dark",
+      "width": 600,
+      "screen": "wave",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Настроить' visible=True forbidden='Тренды':False nodes=19",
+      "capture": "dark/600x520-wave.png"
+    },
+    {
+      "theme": "dark",
+      "width": 600,
+      "screen": "library",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Обзор' visible=True forbidden=None:False nodes=49",
+      "capture": "dark/600x520-library.png"
+    },
+    {
+      "theme": "dark",
+      "width": 600,
+      "screen": "search",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Трек, альбом, исполнитель' visible=True forbidden=None:False nodes=19",
+      "capture": "dark/600x520-search.png"
+    },
+    {
+      "theme": "dark",
+      "width": 600,
+      "screen": "chart",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Synthetic Fixture — Synthetic Chart Tone' visible=True forbidden=None:False nodes=19",
+      "capture": "dark/600x520-chart.png"
+    },
+    {
+      "theme": "dark",
+      "width": 600,
+      "screen": "settings",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Включить lite-версию' visible=True forbidden=None:False nodes=23",
+      "capture": "dark/600x520-settings.png"
+    },
+    {
+      "theme": "dark",
+      "width": 600,
+      "screen": "stations",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Synthetic Station' visible=True forbidden=None:False nodes=18",
+      "capture": "dark/600x520-stations.png"
+    },
+    {
+      "theme": "dark",
+      "width": 600,
+      "screen": "shell",
+      "check": "keyboard focus visible",
+      "status": "PASS",
+      "detail": "focused=['Развернуть панель']",
+      "capture": "dark/600x520-keyboard-focus.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "screen": "player",
+      "check": "local tone playback and bottom-strip geometry",
+      "status": "PASS",
+      "detail": "liked-hero-click=True position=1.0199999713897705 next=(545, 705, 44, 44) height=800",
+      "capture": "dark/1024-player-local-tone.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "screen": "play queue",
+      "check": "play queue opens over the same player scenario",
+      "status": "PASS",
+      "detail": "visible=True rows=7",
+      "capture": "dark/1024-play-queue.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "screen": "playlist",
+      "check": "playlist detail route and controls",
+      "status": "PASS",
+      "detail": "card='Synthetic Fixture Playlist, 7 треков' clicked=True",
+      "capture": "dark/1024-playlist-detail.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "screen": "artists",
+      "check": "artist detail route and controls",
+      "status": "PASS",
+      "detail": "card='Synthetic Fixture, ' clicked=True",
+      "capture": "dark/1024-artist-detail.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "screen": "onboarding",
+      "check": "first-run onboarding dialog and theme color",
+      "status": "PASS",
+      "detail": "visible=True modal-luminance=40.7",
+      "capture": "dark-onboarding/dark-1024-onboarding.png"
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "screen": "shell",
+      "check": "sidebar geometry",
+      "status": "PASS",
+      "detail": "geom=1024x800 nav=(33, 343, 192, 48); canonical expanded nav row 192x48 inside intentional 204 px sidebar",
+      "capture": ""
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "screen": "home",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Тренды' visible=True forbidden=None:False nodes=27",
+      "capture": "light/1024x800-home.png"
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "screen": "wave",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Настроить' visible=True forbidden='Тренды':False nodes=25",
+      "capture": "light/1024x800-wave.png"
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "screen": "library",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Обзор' visible=True forbidden=None:False nodes=63",
+      "capture": "light/1024x800-library.png"
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "screen": "search",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Трек, альбом, исполнитель' visible=True forbidden=None:False nodes=25",
+      "capture": "light/1024x800-search.png"
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "screen": "chart",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Synthetic Fixture — Synthetic Chart Tone' visible=True forbidden=None:False nodes=25",
+      "capture": "light/1024x800-chart.png"
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "screen": "settings",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Включить lite-версию' visible=True forbidden=None:False nodes=29",
+      "capture": "light/1024x800-settings.png"
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "screen": "stations",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Synthetic Station' visible=True forbidden=None:False nodes=24",
+      "capture": "light/1024x800-stations.png"
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "screen": "shell",
+      "check": "keyboard focus visible",
+      "status": "PASS",
+      "detail": "focused=['Свернуть панель']",
+      "capture": "light/1024x800-keyboard-focus.png"
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "screen": "shell",
+      "check": "sidebar geometry",
+      "status": "PASS",
+      "detail": "geom=1440x900 nav=(33, 343, 192, 48); canonical expanded nav row 192x48 inside intentional 204 px sidebar",
+      "capture": ""
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "screen": "home",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Тренды' visible=True forbidden=None:False nodes=27",
+      "capture": "light/1440x900-home.png"
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "screen": "wave",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Настроить' visible=True forbidden='Тренды':False nodes=25",
+      "capture": "light/1440x900-wave.png"
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "screen": "library",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Обзор' visible=True forbidden=None:False nodes=68",
+      "capture": "light/1440x900-library.png"
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "screen": "search",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Трек, альбом, исполнитель' visible=True forbidden=None:False nodes=25",
+      "capture": "light/1440x900-search.png"
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "screen": "chart",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Synthetic Fixture — Synthetic Chart Tone' visible=True forbidden=None:False nodes=25",
+      "capture": "light/1440x900-chart.png"
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "screen": "settings",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Включить lite-версию' visible=True forbidden=None:False nodes=29",
+      "capture": "light/1440x900-settings.png"
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "screen": "stations",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Synthetic Station' visible=True forbidden=None:False nodes=24",
+      "capture": "light/1440x900-stations.png"
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "screen": "shell",
+      "check": "keyboard focus visible",
+      "status": "PASS",
+      "detail": "focused=['Свернуть панель']",
+      "capture": "light/1440x900-keyboard-focus.png"
+    },
+    {
+      "theme": "light",
+      "width": 600,
+      "screen": "shell",
+      "check": "sidebar geometry",
+      "status": "PASS",
+      "detail": "geom=600x520 nav=(29, 275, 48, 36); compact sidebar/nav geometry remains inside window",
+      "capture": ""
+    },
+    {
+      "theme": "light",
+      "width": 600,
+      "screen": "home",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Тренды' visible=True forbidden=None:False nodes=21",
+      "capture": "light/600x520-home.png"
+    },
+    {
+      "theme": "light",
+      "width": 600,
+      "screen": "wave",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Настроить' visible=True forbidden='Тренды':False nodes=19",
+      "capture": "light/600x520-wave.png"
+    },
+    {
+      "theme": "light",
+      "width": 600,
+      "screen": "library",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Обзор' visible=True forbidden=None:False nodes=49",
+      "capture": "light/600x520-library.png"
+    },
+    {
+      "theme": "light",
+      "width": 600,
+      "screen": "search",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Трек, альбом, исполнитель' visible=True forbidden=None:False nodes=19",
+      "capture": "light/600x520-search.png"
+    },
+    {
+      "theme": "light",
+      "width": 600,
+      "screen": "chart",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Synthetic Fixture — Synthetic Chart Tone' visible=True forbidden=None:False nodes=19",
+      "capture": "light/600x520-chart.png"
+    },
+    {
+      "theme": "light",
+      "width": 600,
+      "screen": "settings",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Включить lite-версию' visible=True forbidden=None:False nodes=23",
+      "capture": "light/600x520-settings.png"
+    },
+    {
+      "theme": "light",
+      "width": 600,
+      "screen": "stations",
+      "check": "route renders",
+      "status": "PASS",
+      "detail": "marker='Synthetic Station' visible=True forbidden=None:False nodes=18",
+      "capture": "light/600x520-stations.png"
+    },
+    {
+      "theme": "light",
+      "width": 600,
+      "screen": "shell",
+      "check": "keyboard focus visible",
+      "status": "PASS",
+      "detail": "focused=['Развернуть панель']",
+      "capture": "light/600x520-keyboard-focus.png"
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "screen": "player",
+      "check": "local tone playback and bottom-strip geometry",
+      "status": "PASS",
+      "detail": "liked-hero-click=True position=1.1099999713897706 next=(545, 705, 44, 44) height=800",
+      "capture": "light/1024-player-local-tone.png"
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "screen": "play queue",
+      "check": "play queue opens over the same player scenario",
+      "status": "PASS",
+      "detail": "visible=True rows=7",
+      "capture": "light/1024-play-queue.png"
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "screen": "playlist",
+      "check": "playlist detail route and controls",
+      "status": "PASS",
+      "detail": "card='Synthetic Fixture Playlist, 7 треков' clicked=True",
+      "capture": "light/1024-playlist-detail.png"
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "screen": "artists",
+      "check": "artist detail route and controls",
+      "status": "PASS",
+      "detail": "card='Synthetic Fixture, ' clicked=True",
+      "capture": "light/1024-artist-detail.png"
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "screen": "onboarding",
+      "check": "first-run onboarding dialog and theme color",
+      "status": "PASS",
+      "detail": "visible=True modal-luminance=225.2",
+      "capture": "light-onboarding/light-1024-onboarding.png"
+    }
+  ]
+}

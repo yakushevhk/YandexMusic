@@ -40,6 +40,27 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 
 Локальный Linux archive structure check прошёл: tar содержит нужные `./yandexfast`, `./README.md`, `./LICENSE`, `./Inter-LICENSE.txt`; SHA256 локального проверочного архива `dbc760b462e5e440ba72d1e5bd41ae31be0ff24d12a79fe143856b00f721076d`. Это не published-release hash, потому что audited source tree ещё не является release tag.
 
+## Owner-acceptance замер exact final Linux release binary
+
+Дата: 27 декабря 2026. Метод: synthetic non-musical fixture, isolated config/cache, loopback metadata/audio, X11 `1280×800`; RSS/PSS читаются из `/proc`, CPU — percent of one logical core. Machine-readable manifests/logs: `docs/audit-evidence/owner-acceptance-20261227/performance-1/` и `performance-1000/`.
+
+| Metric | 1 fixture row | 1000 fixture rows |
+|---|---:|---:|
+| startup to mapped window, s | 1.226 | 1.224 |
+| home idle RSS/PSS, MiB | 199.7/153.6 | 201.4/155.4 |
+| home idle CPU, % one core | 0.79 | 1.00 |
+| navigation input latency p50/p95/max ms | 93.5/154.7/154.7 | 151.1/242.8/242.8 |
+| library scroll input-capture p50/p95/max ms | n/a | 214.0/219.0/219.0 |
+| library scroll CPU, % one core | 40.1 (input with no scrollable rows) | 45.8 |
+| playing RSS/PSS, MiB | 207.5/159.8 | 227.0/179.3 |
+| playing CPU, % one core | 5.17 | 5.16 |
+| paused RSS/PSS, MiB | 207.5/159.8 | 227.0/179.3 |
+| paused CPU, % one core | 0.99 | 1.19 |
+| 32-volume burst dispatch/settle ms | 1664/1716 | 1748/1809 |
+| peak observed RSS/PSS MiB | 207.6/159.9 | 227.1/179.4 |
+
+Linux validation archive for this audited binary: `26,466,662` bytes, SHA256 `cf744c9206bfd8798395b5644bbb49416309b5e790cc7c7d4892169f5b2b291c`; extracted binary `69,161,712` bytes, SHA256 `8440e9ecc886159fb3c7149539db4c943a15b9130c0dc7911c7d133bc00d8f8c`. The extracted package launched a real X11 window in `1.422s` and reached the synthetic fixture shell. This is a validation artifact, not a published release.
+
 ## Свежий DAY-AUDIT замер exact final Linux release binary
 
 Дата: 27 декабря 2026. Метод: synthetic non-musical fixture, isolated config/cache, loopback metadata/audio, X11 `1280×800`; RSS/PSS читаются из `/proc`, CPU — percent of one logical core. Machine-readable manifests: `docs/audit-evidence/day-audit-20261227/performance-manifest-1.json` и `performance-manifest-1000.json`.

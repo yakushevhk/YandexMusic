@@ -1,0 +1,800 @@
+{
+  "method": "real X11 GPUI app, AT-SPI labels, physical mouse clicks, synthetic loopback metadata/audio fixtures; no external account/API/media",
+  "counts": {
+    "PASS": 88
+  },
+  "rows": [
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "dark-ru/00-home-900-dark-ru.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=34.3",
+      "capture": "dark-ru/00-home-900-dark-ru.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 600,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=600",
+      "capture": "dark-ru/600-home.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 600,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Трек, альбом, исполнитель",
+      "capture": "dark-ru/600-search.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 600,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Обзор",
+      "capture": "dark-ru/600-library.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 1024,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1024",
+      "capture": "dark-ru/1024-home.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 1024,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Трек, альбом, исполнитель",
+      "capture": "dark-ru/1024-search.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 1024,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Обзор",
+      "capture": "dark-ru/1024-library.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "dark-ru/1440-home.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Трек, альбом, исполнитель",
+      "capture": "dark-ru/1440-search.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Обзор",
+      "capture": "dark-ru/1440-library.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "dark-en/00-home-900-dark-en.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=34.3",
+      "capture": "dark-en/00-home-900-dark-en.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 600,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=600",
+      "capture": "dark-en/600-home.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 600,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Track, album, artist",
+      "capture": "dark-en/600-search.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 600,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Overview",
+      "capture": "dark-en/600-library.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 1024,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1024",
+      "capture": "dark-en/1024-home.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 1024,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Track, album, artist",
+      "capture": "dark-en/1024-search.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 1024,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Overview",
+      "capture": "dark-en/1024-library.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "dark-en/1440-home.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Track, album, artist",
+      "capture": "dark-en/1440-search.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Overview",
+      "capture": "dark-en/1440-library.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "dark-kk/00-home-900-dark-kk.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=34.7",
+      "capture": "dark-kk/00-home-900-dark-kk.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 600,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=600",
+      "capture": "dark-kk/600-home.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 600,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Трек, альбом, орындаушы",
+      "capture": "dark-kk/600-search.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 600,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Шолу",
+      "capture": "dark-kk/600-library.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 1024,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1024",
+      "capture": "dark-kk/1024-home.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 1024,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Трек, альбом, орындаушы",
+      "capture": "dark-kk/1024-search.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 1024,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Шолу",
+      "capture": "dark-kk/1024-library.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "dark-kk/1440-home.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Трек, альбом, орындаушы",
+      "capture": "dark-kk/1440-search.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Шолу",
+      "capture": "dark-kk/1440-library.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "dark-uz/00-home-900-dark-uz.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=34.4",
+      "capture": "dark-uz/00-home-900-dark-uz.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 600,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=600",
+      "capture": "dark-uz/600-home.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 600,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Trek, albom, ijrochi",
+      "capture": "dark-uz/600-search.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 600,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Umumiy",
+      "capture": "dark-uz/600-library.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 1024,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1024",
+      "capture": "dark-uz/1024-home.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 1024,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Trek, albom, ijrochi",
+      "capture": "dark-uz/1024-search.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 1024,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Umumiy",
+      "capture": "dark-uz/1024-library.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "dark-uz/1440-home.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Trek, albom, ijrochi",
+      "capture": "dark-uz/1440-search.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Umumiy",
+      "capture": "dark-uz/1440-library.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "light-ru/00-home-900-light-ru.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=206.0",
+      "capture": "light-ru/00-home-900-light-ru.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 600,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=600",
+      "capture": "light-ru/600-home.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 600,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Трек, альбом, исполнитель",
+      "capture": "light-ru/600-search.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 600,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Обзор",
+      "capture": "light-ru/600-library.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 1024,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1024",
+      "capture": "light-ru/1024-home.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 1024,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Трек, альбом, исполнитель",
+      "capture": "light-ru/1024-search.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 1024,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Обзор",
+      "capture": "light-ru/1024-library.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "light-ru/1440-home.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Трек, альбом, исполнитель",
+      "capture": "light-ru/1440-search.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Обзор",
+      "capture": "light-ru/1440-library.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "light-en/00-home-900-light-en.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=206.2",
+      "capture": "light-en/00-home-900-light-en.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 600,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=600",
+      "capture": "light-en/600-home.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 600,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Track, album, artist",
+      "capture": "light-en/600-search.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 600,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Overview",
+      "capture": "light-en/600-library.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 1024,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1024",
+      "capture": "light-en/1024-home.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 1024,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Track, album, artist",
+      "capture": "light-en/1024-search.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 1024,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Overview",
+      "capture": "light-en/1024-library.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "light-en/1440-home.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Track, album, artist",
+      "capture": "light-en/1440-search.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Overview",
+      "capture": "light-en/1440-library.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "light-kk/00-home-900-light-kk.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=205.6",
+      "capture": "light-kk/00-home-900-light-kk.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 600,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=600",
+      "capture": "light-kk/600-home.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 600,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Трек, альбом, орындаушы",
+      "capture": "light-kk/600-search.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 600,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Шолу",
+      "capture": "light-kk/600-library.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 1024,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1024",
+      "capture": "light-kk/1024-home.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 1024,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Трек, альбом, орындаушы",
+      "capture": "light-kk/1024-search.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 1024,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Шолу",
+      "capture": "light-kk/1024-library.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "light-kk/1440-home.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Трек, альбом, орындаушы",
+      "capture": "light-kk/1440-search.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Шолу",
+      "capture": "light-kk/1440-library.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "light-uz/00-home-900-light-uz.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=205.9",
+      "capture": "light-uz/00-home-900-light-uz.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 600,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=600",
+      "capture": "light-uz/600-home.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 600,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Trek, albom, ijrochi",
+      "capture": "light-uz/600-search.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 600,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Umumiy",
+      "capture": "light-uz/600-library.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 1024,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1024",
+      "capture": "light-uz/1024-home.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 1024,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Trek, albom, ijrochi",
+      "capture": "light-uz/1024-search.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 1024,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Umumiy",
+      "capture": "light-uz/1024-library.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "light-uz/1440-home.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True placeholder=Trek, albom, ijrochi",
+      "capture": "light-uz/1440-search.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True overview=Umumiy",
+      "capture": "light-uz/1440-library.png"
+    }
+  ]
+}
