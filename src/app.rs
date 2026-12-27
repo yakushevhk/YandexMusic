@@ -1704,6 +1704,10 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Установить" => "Орнату",
         "выключение останавливает будущие проверки, но не отменяет уже начатую загрузку или установку" => "өшіру болашақ тексерулерді тоқтатады, бірақ уже басталған жүктеуді немесе орнатуды тоқтатпайды",
         "Ручная кнопка «Проверить» только показывает доступную версию; скачивание и установка начинаются после отдельной кнопки «Установить». Автообновление выполняет эти шаги само и проверяет SHA-256." => "«Тексеру» түймесі тек қолжетімді нұсқаны көрсетеді; жүктеу мен орнату жеке «Орнату» түймесінен кейін басталады. Автоөңдеу бұл қадамдарды өзі орындап, SHA-256 тексереді.",
+        "Введите запрос или вставьте ссылку music.yandex.ru — поиск начнётся автоматически" => "Сұрауды енгізіңіз немесе music.yandex.ru сілтемесін қойыңыз — іздеу автоматты түрде басталады",
+        "Быстрые подсказки" => "Жылдам ұсыныстар",
+        "Аудио-worker остановлен; команды воспроизведения отклоняются. Перезапустите приложение." => "Аудио-worker тоқтады; ойнату командалары қабылданбайды. Қолданбаны қайта іске қосыңыз.",
+        "Плеер занят: часть быстрых команд отклонена" => "Плеер бос емес: жылдам командалардың бір бөлігі қабылданбады",
         _ => return None,
     })
 }
@@ -2201,6 +2205,10 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Установить" => "O‘rnatish",
         "выключение останавливает будущие проверки, но не отменяет уже начатую загрузку или установку" => "o‘chirish kelajakdagi tekshiruvlarni to‘xtatadi, lekin allaqachon boshlangan yuklash yoki o‘rnatishni bekor qilmaydi",
         "Ручная кнопка «Проверить» только показывает доступную версию; скачивание и установка начинаются после отдельной кнопки «Установить». Автообновление выполняет эти шаги само и проверяет SHA-256." => "«Tekshirish» tugmasi faqat mavjud versiyani ko‘rsatadi; yuklash va o‘rnatish alohida «O‘rnatish» tugmasidan keyin boshlanadi. Avtoyangilash bu qadamlarni o‘zi bajarib, SHA-256 ni tekshiradi.",
+        "Введите запрос или вставьте ссылку music.yandex.ru — поиск начнётся автоматически" => "Qidiruv so‘rovini kiriting yoki music.yandex.ru havolasini joylashtiring — qidiruv avtomatik boshlanadi",
+        "Быстрые подсказки" => "Tezkor tavsiyalar",
+        "Аудио-worker остановлен; команды воспроизведения отклоняются. Перезапустите приложение." => "Audio-worker to‘xtadi; ijro buyruqlari rad etiladi. Ilovani qayta ishga tushiring.",
+        "Плеер занят: часть быстрых команд отклонена" => "Pleyer band: tez buyruqlarning bir qismi rad etildi",
         _ => return None,
     })
 }
@@ -2632,6 +2640,8 @@ pub struct YandexFast {
     player_empty: bool,
     playback_intent_paused: bool,
     audio_output_failed: bool,
+    player_worker_terminal_reported: bool,
+    player_queue_refused_reported: u64,
     audio_loading: bool,
     stream_quality_label: String,
     audio_envelope: Option<AudioEnvelope>,
@@ -7781,6 +7791,16 @@ fn search_empty_state_kind(query: &str, debounce_pending: bool) -> SearchEmptySt
     }
 }
 
+fn search_suggestion_limit(viewport_width: f32, dense_height: bool) -> usize {
+    if dense_height || viewport_width < 760.0 {
+        4
+    } else if viewport_width < 1120.0 {
+        6
+    } else {
+        8
+    }
+}
+
 fn search_filter_result_count(results: &SearchResults, filter: SearchFilter) -> usize {
     match filter {
         SearchFilter::All => {
@@ -8402,6 +8422,8 @@ impl YandexFast {
             player_empty: true,
             playback_intent_paused: true,
             audio_output_failed: false,
+            player_worker_terminal_reported: false,
+            player_queue_refused_reported: 0,
             audio_loading: false,
             stream_quality_label: String::new(),
             audio_envelope: None,
@@ -9578,6 +9600,30 @@ impl YandexFast {
         }
         while let Ok(event) = self.update_rx.try_recv() {
             self.apply_update_event(event);
+            dirty = true;
+        }
+        let player_queue_stats = self.player.queue_stats();
+        if player_queue_stats.commands_refused > self.player_queue_refused_reported {
+            self.player_queue_refused_reported = player_queue_stats.commands_refused;
+            self.show_notice(
+                self.tr(
+                    "Плеер занят: часть быстрых команд отклонена",
+                    "Player is busy: some rapid commands were rejected",
+                )
+                .into(),
+            );
+            dirty = true;
+        }
+        if self.player.worker_finished() && !self.player_worker_terminal_reported {
+            self.player_worker_terminal_reported = true;
+            self.audio_output_failed = true;
+            self.show_error(
+                self.tr(
+                    "Аудио-worker остановлен; команды воспроизведения отклоняются. Перезапустите приложение.",
+                    "Audio worker stopped; playback commands are rejected. Restart the app.",
+                )
+                .into(),
+            );
             dirty = true;
         }
         let events = self.player.drain_events();
@@ -13651,10 +13697,14 @@ impl YandexFast {
                                 post_load_seek_target(pending_user_seek, effective_resume);
                             if let Some((position, resume_notice)) = post_load_seek {
                                 let seek_revision = this.player.seek(position);
-                                this.latest_seek_revision = seek_revision;
-                                if pending_user_seek.is_some() {
-                                    this.seek_preview
-                                        .mark_dispatched(this.generation, seek_revision);
+                                if seek_revision > 0 {
+                                    this.latest_seek_revision = seek_revision;
+                                    if pending_user_seek.is_some() {
+                                        this.seek_preview
+                                            .mark_dispatched(this.generation, seek_revision);
+                                    }
+                                } else {
+                                    this.seek_preview.clear();
                                 }
                                 if resume_notice {
                                     this.show_notice(format!("Продолжаю с {}", fmt_secs(position)));
@@ -14238,6 +14288,17 @@ impl YandexFast {
             .is_some_and(|handle| handle != self.root_focus && handle != self.overlay_focus)
     }
 
+    fn restore_root_after_pointer_click(
+        &self,
+        event: &ClickEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if matches!(event, ClickEvent::Mouse(_) | ClickEvent::Touch(_)) {
+            self.root_focus.focus(window, cx);
+        }
+    }
+
     fn handle_root_key_down(
         &mut self,
         event: &KeyDownEvent,
@@ -14274,7 +14335,7 @@ impl YandexFast {
             && !modifiers.alt
             && !modifiers.platform
             && !modifiers.function;
-        if plain_control && !overlay_active && keystroke.key.eq_ignore_ascii_case("b") {
+        if plain_control && !typing && !overlay_active && keystroke.key.eq_ignore_ascii_case("b") {
             self.add_bookmark_here(cx);
             window.prevent_default();
             cx.stop_propagation();
@@ -14282,6 +14343,7 @@ impl YandexFast {
             return;
         }
         if plain_control
+            && !typing
             && !overlay_active
             && matches!(
                 keystroke.key.as_str(),
@@ -14420,9 +14482,13 @@ impl YandexFast {
             self.pending_seek_target = Some(target);
         } else {
             let seek_revision = self.player.seek(target);
-            self.latest_seek_revision = seek_revision;
-            self.seek_preview
-                .mark_dispatched(self.generation, seek_revision);
+            if seek_revision > 0 {
+                self.latest_seek_revision = seek_revision;
+                self.seek_preview
+                    .mark_dispatched(self.generation, seek_revision);
+            } else {
+                self.seek_preview.clear();
+            }
         }
     }
 
@@ -17764,9 +17830,14 @@ impl YandexFast {
                                             .accessibility_label(self.tr("Повтор", "Repeat"))
                                             .selected(self.repeat != RepeatMode::Off)
                                             .toggled(self.repeat != RepeatMode::Off)
-                                            .on_click(
-                                                cx.listener(|this, _, _, cx| this.cycle_repeat(cx)),
-                                            ),
+                                            .on_click(cx.listener(
+                                                |this, event: &ClickEvent, window, cx| {
+                                                    this.cycle_repeat(cx);
+                                                    this.restore_root_after_pointer_click(
+                                                        event, window, cx,
+                                                    );
+                                                },
+                                            )),
                                     )
                                     .child(
                                         Button::new("mini-lyrics")
@@ -19824,7 +19895,7 @@ impl YandexFast {
             .icon(IconName::Play)
             .label(self.tr("Слушать", "Play"))
             .disabled(disabled)
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 let playable: Vec<Track> = tracks
                     .iter()
                     .filter(|track| track.available && track.duration_ms > 0)
@@ -19841,6 +19912,7 @@ impl YandexFast {
                 } else {
                     this.play_tracks(playable, 0, cx);
                 }
+                this.restore_root_after_pointer_click(event, window, cx);
             }))
     }
 
@@ -22181,7 +22253,10 @@ impl YandexFast {
                         ))
                         .role(Role::ListItem)
                         .w_full()
-                        .child(muted("Введите запрос или вставьте ссылку music.yandex.ru — поиск начнётся автоматически")),
+                        .child(muted(self.tr(
+                            "Введите запрос или вставьте ссылку music.yandex.ru — поиск начнётся автоматически",
+                            "Type a query or paste a music.yandex.ru link — search will start automatically",
+                        ))),
                 )
                 .when(!recent.is_empty(), |this| {
                     this.child(section_title(self.tr("Недавние запросы", "Recent searches"))).child(
@@ -22213,6 +22288,7 @@ impl YandexFast {
             &self.search_suggestions_query,
         );
         if suggestions_current && !self.search_suggestions.is_empty() {
+            let suggestion_limit = search_suggestion_limit(self.viewport_width, dense_height);
             let suggestion_generation = self.search_suggestions_generation;
             let suggestion_account_epoch = self.search_suggestions_account_epoch;
             let suggestion_source_query = self.search_suggestions_query.clone();
@@ -22220,13 +22296,13 @@ impl YandexFast {
                 div()
                     .v_flex()
                     .gap_2()
-                    .child(muted("Быстрые подсказки"))
+                    .child(muted(self.tr("Быстрые подсказки", "Quick suggestions")))
                     .child(
                         div().h_flex().gap_2().flex_wrap().children(
                             self.search_suggestions
                                 .clone()
                                 .into_iter()
-                                .take(8)
+                                .take(suggestion_limit)
                                 .map(|suggestion| {
                                     let suggestion_source_query = suggestion_source_query.clone();
                                     gpui_kit::base::Button::new(format!(
@@ -25666,7 +25742,10 @@ impl YandexFast {
                     false,
                     "Dislike wave track",
                 )
-                .on_click(cx.listener(|this, _, _, cx| this.dislike_current(cx))),
+                .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                    this.dislike_current(cx);
+                    this.restore_root_after_pointer_click(event, window, cx);
+                })),
             )
             .child(
                 wave_circle_control(
@@ -25721,7 +25800,10 @@ impl YandexFast {
                     current_liked,
                     "Like wave track",
                 )
-                .on_click(cx.listener(|this, _, _, cx| this.toggle_like_current(cx))),
+                .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                    this.toggle_like_current(cx);
+                    this.restore_root_after_pointer_click(event, window, cx);
+                })),
             )
             .into_any_element();
 
@@ -30144,7 +30226,10 @@ impl YandexFast {
                                 )
                                 .aria_toggled(accesskit_toggled(disliked))
                                 .disabled(self.current_track.is_none())
-                                .on_click(cx.listener(|this, _, _, cx| this.dislike_current(cx))),
+                                .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                            this.dislike_current(cx);
+                            this.restore_root_after_pointer_click(event, window, cx);
+                        })),
                             )
                             .child(
                                 div()
@@ -30164,7 +30249,10 @@ impl YandexFast {
                                         .aria_toggled(accesskit_toggled(self.shuffle))
                                         .disabled(self.current_track.is_none())
                                         .on_click(
-                                            cx.listener(|this, _, _, cx| this.toggle_shuffle(cx)),
+                                            cx.listener(|this, event: &ClickEvent, window, cx| {
+                                this.toggle_shuffle(cx);
+                                this.restore_root_after_pointer_click(event, window, cx);
+                            }),
                                         ),
                                     )
                                     .when(current_is_nonmusic, |this| {
@@ -30179,8 +30267,9 @@ impl YandexFast {
                                                 self.tr("Назад на 15 секунд", "Back 15 seconds"),
                                             )
                                             .on_click(
-                                                cx.listener(|this, _, _, cx| {
+                                                cx.listener(|this, event: &ClickEvent, window, cx| {
                                                     this.seek_by(-15.0);
+                                                    this.restore_root_after_pointer_click(event, window, cx);
                                                     cx.notify();
                                                 }),
                                             ),
@@ -30208,8 +30297,9 @@ impl YandexFast {
                                                             ),
                                                         )
                                                         .disabled(self.current_track.is_none())
-                                                        .on_click(cx.listener(|this, _, _, cx| {
-                                                            this.previous_track(cx)
+                                                        .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                                                            this.previous_track(cx);
+                                                            this.restore_root_after_pointer_click(event, window, cx);
                                                         })),
                                                     )
                                                     .when(self.playback_hints_visible(), |this| {
@@ -30231,8 +30321,9 @@ impl YandexFast {
                                                                 "Pause or play",
                                                             ),
                                                         )
-                                                        .on_click(cx.listener(|this, _, _, cx| {
-                                                            this.toggle_play(cx)
+                                                        .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                                                            this.toggle_play(cx);
+                                                            this.restore_root_after_pointer_click(event, window, cx);
                                                         })),
                                                     )
                                                     .when(self.playback_hints_visible(), |this| {
@@ -30253,8 +30344,9 @@ impl YandexFast {
                                                             self.tr("Следующий трек", "Next track"),
                                                         )
                                                         .disabled(self.current_track.is_none())
-                                                        .on_click(cx.listener(|this, _, _, cx| {
-                                                            this.next_track(true, cx)
+                                                        .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                                                            this.next_track(true, cx);
+                                                            this.restore_root_after_pointer_click(event, window, cx);
                                                         })),
                                                     )
                                                     .when(self.playback_hints_visible(), |this| {
@@ -30277,8 +30369,9 @@ impl YandexFast {
                                                 ),
                                             )
                                             .on_click(
-                                                cx.listener(|this, _, _, cx| {
+                                                cx.listener(|this, event: &ClickEvent, window, cx| {
                                                     this.seek_by(30.0);
+                                                    this.restore_root_after_pointer_click(event, window, cx);
                                                     cx.notify();
                                                 }),
                                             ),
@@ -30305,7 +30398,10 @@ impl YandexFast {
                                         ))
                                         .disabled(self.current_track.is_none())
                                         .on_click(
-                                            cx.listener(|this, _, _, cx| this.cycle_repeat(cx)),
+                                            cx.listener(|this, event: &ClickEvent, window, cx| {
+                            this.cycle_repeat(cx);
+                            this.restore_root_after_pointer_click(event, window, cx);
+                        }),
                                         ),
                                     ),
                             )
@@ -30322,7 +30418,10 @@ impl YandexFast {
                                 .aria_toggled(accesskit_toggled(liked))
                                 .disabled(self.current_track.is_none())
                                 .on_click(
-                                    cx.listener(|this, _, _, cx| this.toggle_like_current(cx)),
+                                    cx.listener(|this, event: &ClickEvent, window, cx| {
+                            this.toggle_like_current(cx);
+                            this.restore_root_after_pointer_click(event, window, cx);
+                        }),
                                 ),
                             )
                     }),
@@ -30443,7 +30542,7 @@ impl YandexFast {
                                     ),
                                 )
                                 .on_click(cx.listener(
-                                    |this, _, _, cx| {
+                                    |this, event: &ClickEvent, window, cx| {
                                         const SPEEDS: [f32; 5] = [1.0, 1.25, 1.5, 1.75, 2.0];
                                         let index = SPEEDS
                                             .iter()
@@ -30455,6 +30554,7 @@ impl YandexFast {
                                             SPEEDS[(index + 1) % SPEEDS.len()],
                                             cx,
                                         );
+                                        this.restore_root_after_pointer_click(event, window, cx);
                                     },
                                 )),
                             )
@@ -30803,8 +30903,9 @@ impl Render for YandexFast {
         });
         let page_transition_epoch = self.page_transition_epoch;
         let debug_lines = if self.debug_overlay {
+            let player_queues = self.player.queue_stats();
             Some(format!(
-                "fps {:.0} · cpu {} · ram {} · covers {:.0} MiB · wave {:.0} MiB\n{} × {} · {:?}/{:?}",
+                "fps {:.0} · cpu {} · ram {} · covers {:.0} MiB · wave {:.0} MiB\n{} × {} · {:?}/{:?} · player q +{}/!{} ev +{}/!{}",
                 self.debug_fps,
                 self.debug_cpu_percent
                     .map(|value| format!("{value:.0}%"))
@@ -30818,6 +30919,10 @@ impl Render for YandexFast {
                 root_viewport_height.round() as u32,
                 self.animation_quality,
                 self.animation_style,
+                player_queues.commands_coalesced,
+                player_queues.commands_refused,
+                player_queues.events_coalesced,
+                player_queues.events_dropped,
             ))
         } else {
             None
@@ -31645,17 +31750,18 @@ mod tests {
         prefetch_key_completion_owns_generation, prepare_audio, publish_transport_truth,
         query_completion_current, rate_limited, redacted_output_device_label,
         remapped_queue_index_after_move, remove_token_file_at, scoped_plain_shortcut_allowed,
-        search_empty_state_kind, search_filter_result_count, seed_hue, seek_end_timecode_hidden,
-        seek_timecode_width, seek_timecode_x, stream_quality_key, toggled_mute_volume,
-        token_removal_warning, track_from_csv_cells, transport_toggle_action, uzbek_text,
-        wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg, wave_dark_chrome,
-        AnimationQuality, CanonicalSeekPreview, DeviceLoginMachine, DeviceLoginPhase,
-        InterfaceLanguage, IssueDraftDecision, MediaTransportSink, Page, PrefetchFence,
-        PrefetchMode, RepeatMode, SearchEmptyStateKind, SearchFilter, ShufflePlayPlan,
-        TransportToggleAction, WaveAuraLayer, YandexLink, CANONICAL_PLAYER_SEEK_HIT_HEIGHT,
-        CANONICAL_PLAYER_SEEK_HIT_OVERHANG, CANONICAL_PLAYER_SEEK_THUMB_SIZE,
-        CANONICAL_PLAYER_SEEK_TIMECODE_GAP, CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT,
-        CANONICAL_PLAYER_SEEK_TRACK_HEIGHT, CANONICAL_SEEK_COMMIT_TIMEOUT,
+        search_empty_state_kind, search_filter_result_count, search_suggestion_limit, seed_hue,
+        seek_end_timecode_hidden, seek_timecode_width, seek_timecode_x, stream_quality_key,
+        toggled_mute_volume, token_removal_warning, track_from_csv_cells, transport_toggle_action,
+        uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg,
+        wave_dark_chrome, AnimationQuality, CanonicalSeekPreview, DeviceLoginMachine,
+        DeviceLoginPhase, InterfaceLanguage, IssueDraftDecision, MediaTransportSink, Page,
+        PrefetchFence, PrefetchMode, RepeatMode, SearchEmptyStateKind, SearchFilter,
+        ShufflePlayPlan, TransportToggleAction, WaveAuraLayer, YandexLink,
+        CANONICAL_PLAYER_SEEK_HIT_HEIGHT, CANONICAL_PLAYER_SEEK_HIT_OVERHANG,
+        CANONICAL_PLAYER_SEEK_THUMB_SIZE, CANONICAL_PLAYER_SEEK_TIMECODE_GAP,
+        CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT, CANONICAL_PLAYER_SEEK_TRACK_HEIGHT,
+        CANONICAL_SEEK_COMMIT_TIMEOUT,
     };
     use std::time::{Duration, Instant};
 
@@ -32917,6 +33023,14 @@ cache: path redacted";
             search_empty_state_kind("alpha", false),
             SearchEmptyStateKind::Paused
         );
+    }
+
+    #[test]
+    fn search_suggestion_limit_tracks_density_and_width() {
+        assert_eq!(search_suggestion_limit(1440.0, false), 8);
+        assert_eq!(search_suggestion_limit(900.0, false), 6);
+        assert_eq!(search_suggestion_limit(700.0, false), 4);
+        assert_eq!(search_suggestion_limit(1440.0, true), 4);
     }
 
     #[test]

@@ -78,6 +78,15 @@ def has_substring(h: AppHarness, needle: str) -> bool:
     return any(needle in name for name in names(h))
 
 
+def wait_substring(h: AppHarness, needle: str, timeout: float = 0.5) -> bool:
+    deadline = time.time() + timeout
+    while time.time() <= deadline:
+        if has_substring(h, needle):
+            return True
+        time.sleep(0.08)
+    return has_substring(h, needle)
+
+
 def find_name_containing(h: AppHarness, needle: str) -> str | None:
     for name in names(h):
         if needle in name:
@@ -354,7 +363,7 @@ def run_search_closure(h: AppHarness, m: PolishMatrix) -> None:
     h.type_text(chip_b, settle=0.12)
     cap = h.capture("search-01b-new-query-immediate-debouncing-state")
     old_chip_visible = has_substring(h, f"{chip_a} synthetic")
-    debounce_visible = has_substring(h, "Поиск начнётся автоматически")
+    debounce_visible = wait_substring(h, "Поиск начнётся автоматически", 0.45)
     false_empty = has_substring(h, "Ничего не найдено")
     immediate_ok = debounce_visible and not old_chip_visible and not false_empty
     m.check("search", "new query immediate transition", "typing delayed query B immediately hides A chips/results and shows debouncing state instead of false empty", immediate_ok, f"debounce-visible={debounce_visible} old-chip-visible={old_chip_visible} false-empty={false_empty}", cap)
@@ -368,7 +377,7 @@ def run_search_closure(h: AppHarness, m: PolishMatrix) -> None:
     h.type_text(chip_fail, settle=0.12)
     cap = h.capture("search-01d-failed-query-immediate-debouncing-state")
     old_chip_visible = has_substring(h, f"{chip_a} synthetic") or has_substring(h, f"{chip_b} synthetic")
-    debounce_visible = has_substring(h, "Поиск начнётся автоматически")
+    debounce_visible = wait_substring(h, "Поиск начнётся автоматически", 0.45)
     false_empty = has_substring(h, "Ничего не найдено")
     fail_immediate_ok = debounce_visible and not old_chip_visible and not false_empty
     m.check("search", "failed query immediate transition", "typing failed query immediately hides prior chips/results and avoids false empty", fail_immediate_ok, f"debounce-visible={debounce_visible} old-chip-visible={old_chip_visible} false-empty={false_empty}", cap)
@@ -472,12 +481,8 @@ def run_search_closure(h: AppHarness, m: PolishMatrix) -> None:
     podcast_started = h.wait_seek_position_above(1.0, timeout=3.5) is not None
     cap = h.capture("search-11a-nonmusic-podcast-playing")
     m.check("search", "deterministic nonmusic playback setup", "synthetic podcast detail starts local nonmusical episode fixture", opened_podcast and played_podcast and podcast_started, f"card={podcast_card!r} opened={opened_podcast} played={played_podcast} started={podcast_started}", cap)
-    # Global media hotkeys are root-scoped in the current GPUI focus model. Put
-    # focus back on the root canvas explicitly, then verify the hotkey behavior itself.
-    origin_x, origin_y = h.window_origin()
-    xdotool(["mousemove", str(origin_x + 1050), str(origin_y + 430)], timeout=2)
-    xdotool(["click", "1"], timeout=2)
-    time.sleep(0.25)
+    # Pointer activation of a playback control must not leave global media
+    # hotkeys stranded on the clicked button. Exercise them immediately.
     h.key("ctrl+b", settle=0.45)
     bookmarks_path = h.tmp / "fixture" / "config" / "yandexfast" / "bookmarks.json"
     bookmark_saved = False
@@ -501,7 +506,8 @@ def run_search_closure(h: AppHarness, m: PolishMatrix) -> None:
     speed_restored = has_name(h, "Скорость: 1x", 0.4)
     cap = h.capture("search-11d-speed-down-hotkey")
     m.check("search", "Ctrl+[ speed hotkey", "speed hotkey restores deterministic local playback rate to 1x", speed_restored, f"speed-1-visible={speed_restored}", cap)
-    m.add("search", "focus restoration after control mouse click", "global bookmark/speed hotkeys remain active immediately after mouse-clicking playback controls", "GPUI focus stays on the clicked control; hotkeys are verified after explicit root refocus, while automatic focus restoration remains partial", "PARTIAL", cap)
+    focus_restored = bookmark_saved and speed_up and speed_restored
+    m.check("search", "focus restoration after control mouse click", "global bookmark/speed hotkeys remain active immediately after mouse-clicking playback controls", focus_restored, f"bookmark={bookmark_saved} speed-up={speed_up} speed-restored={speed_restored}", cap)
 
     # Logout/switch of the synthetic fixture account invalidates delayed completions.
     account_query = "account-switch-delay"

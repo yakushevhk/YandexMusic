@@ -7,11 +7,11 @@ use rodio::{
     cpal::traits::{DeviceTrait, HostTrait},
     Decoder, DeviceSinkBuilder, MixerDeviceSink, Player,
 };
+use std::collections::VecDeque;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::{Arc, Condvar, Mutex};
-use std::thread;
+use std::sync::{Arc, Condvar, Mutex, Weak};
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 // ProgressiveAudio — это не offline-cache: сетевой поток складывается только в память
@@ -461,6 +461,13 @@ impl AudioData {
         match self {
             Self::Memory(_) => Some(1.0),
             Self::Progressive(reader) => reader.buffered_fraction(),
+        }
+    }
+
+    fn progressive_state(&self) -> Option<Arc<ProgressiveState>> {
+        match self {
+            Self::Memory(_) => None,
+            Self::Progressive(reader) => Some(Arc::clone(&reader.state)),
         }
     }
 }
@@ -935,7 +942,6 @@ pub enum PlayerCommand {
     SleepFade { seconds: f32 },
     CancelSleepFade,
     OutputDevice(Option<String>),
-    Shutdown,
 }
 
 #[derive(Clone, Debug)]
@@ -959,33 +965,274 @@ struct SharedPlaybackState {
     empty: AtomicBool,
 }
 
+const PLAYER_COMMAND_CAPACITY: usize = 64;
+const PLAYER_EVENT_CAPACITY: usize = 128;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PlayerQueueStats {
+    pub commands_coalesced: u64,
+    pub commands_refused: u64,
+    pub events_coalesced: u64,
+    pub events_dropped: u64,
+}
+
+#[derive(Default)]
+struct QueueStatsAtomic {
+    commands_coalesced: AtomicU64,
+    commands_refused: AtomicU64,
+    events_coalesced: AtomicU64,
+    events_dropped: AtomicU64,
+}
+
+impl QueueStatsAtomic {
+    fn snapshot(&self) -> PlayerQueueStats {
+        PlayerQueueStats {
+            commands_coalesced: self.commands_coalesced.load(Ordering::Relaxed),
+            commands_refused: self.commands_refused.load(Ordering::Relaxed),
+            events_coalesced: self.events_coalesced.load(Ordering::Relaxed),
+            events_dropped: self.events_dropped.load(Ordering::Relaxed),
+        }
+    }
+}
+
+fn same_coalesced_control(slot: &PlayerCommand, next: &PlayerCommand) -> bool {
+    matches!(
+        (slot, next),
+        (PlayerCommand::Volume(_), PlayerCommand::Volume(_))
+            | (PlayerCommand::Seek { .. }, PlayerCommand::Seek { .. })
+    )
+}
+
+struct PlayerCommandQueueInner {
+    commands: VecDeque<PlayerCommand>,
+    closed: bool,
+}
+
+struct PlayerCommandQueue {
+    inner: Mutex<PlayerCommandQueueInner>,
+    available: Condvar,
+    stats: Arc<QueueStatsAtomic>,
+}
+
+impl PlayerCommandQueue {
+    fn new(stats: Arc<QueueStatsAtomic>) -> Self {
+        Self {
+            inner: Mutex::new(PlayerCommandQueueInner {
+                commands: VecDeque::new(),
+                closed: false,
+            }),
+            available: Condvar::new(),
+            stats,
+        }
+    }
+
+    fn push(&self, command: PlayerCommand) -> bool {
+        let mut inner = self.inner.lock().unwrap_or_else(|err| err.into_inner());
+        if inner.closed {
+            self.stats.commands_refused.fetch_add(1, Ordering::Relaxed);
+            return false;
+        }
+        if matches!(
+            command,
+            PlayerCommand::Volume(_) | PlayerCommand::Seek { .. }
+        ) {
+            if let Some(index) = inner
+                .commands
+                .iter()
+                .position(|queued| same_coalesced_control(queued, &command))
+            {
+                inner.commands.remove(index);
+                self.stats
+                    .commands_coalesced
+                    .fetch_add(1, Ordering::Relaxed);
+            }
+        }
+        if inner.commands.len() >= PLAYER_COMMAND_CAPACITY {
+            self.stats.commands_refused.fetch_add(1, Ordering::Relaxed);
+            return false;
+        }
+        inner.commands.push_back(command);
+        self.available.notify_one();
+        true
+    }
+
+    fn close(&self) {
+        let mut inner = self.inner.lock().unwrap_or_else(|err| err.into_inner());
+        inner.closed = true;
+        self.available.notify_all();
+    }
+
+    fn is_closed(&self) -> bool {
+        self.inner
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .closed
+    }
+
+    fn try_recv(&self) -> Option<PlayerCommand> {
+        self.inner
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .commands
+            .pop_front()
+    }
+
+    fn recv_timeout(&self, timeout: Duration) -> Option<PlayerCommand> {
+        let deadline = Instant::now() + timeout;
+        let mut inner = self.inner.lock().unwrap_or_else(|err| err.into_inner());
+        loop {
+            if let Some(command) = inner.commands.pop_front() {
+                return Some(command);
+            }
+            if inner.closed {
+                return None;
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                return None;
+            }
+            let wait = deadline.saturating_duration_since(now);
+            let (guard, timeout_result) = self
+                .available
+                .wait_timeout(inner, wait)
+                .unwrap_or_else(|err| err.into_inner());
+            inner = guard;
+            if timeout_result.timed_out() {
+                return None;
+            }
+        }
+    }
+}
+
+struct PlayerCommandQueueCloseGuard(Arc<PlayerCommandQueue>);
+
+impl Drop for PlayerCommandQueueCloseGuard {
+    fn drop(&mut self) {
+        self.0.close();
+    }
+}
+
+struct PlayerEventQueue {
+    inner: Mutex<VecDeque<PlayerEvent>>,
+    stats: Arc<QueueStatsAtomic>,
+}
+
+impl PlayerEventQueue {
+    fn new(stats: Arc<QueueStatsAtomic>) -> Self {
+        Self {
+            inner: Mutex::new(VecDeque::new()),
+            stats,
+        }
+    }
+
+    fn send(&self, event: PlayerEvent) {
+        let mut inner = self.inner.lock().unwrap_or_else(|err| err.into_inner());
+        if let PlayerEvent::Position {
+            generation,
+            seek_revision,
+            ..
+        } = event
+        {
+            let newer_position_exists = inner.iter().any(|queued| {
+                matches!(
+                    queued,
+                    PlayerEvent::Position {
+                        generation: queued_generation,
+                        seek_revision: queued_revision,
+                        ..
+                    } if *queued_generation > generation
+                        || (*queued_generation == generation && *queued_revision > seek_revision)
+                )
+            });
+            if newer_position_exists {
+                self.stats.events_dropped.fetch_add(1, Ordering::Relaxed);
+                return;
+            }
+            let replace_index = inner.iter().position(|queued| {
+                matches!(
+                    queued,
+                    PlayerEvent::Position {
+                        generation: queued_generation,
+                        seek_revision: queued_revision,
+                        ..
+                    } if *queued_generation < generation
+                        || (*queued_generation == generation && *queued_revision <= seek_revision)
+                )
+            });
+            if let Some(index) = replace_index {
+                inner.remove(index);
+                self.stats.events_coalesced.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+        if inner.len() >= PLAYER_EVENT_CAPACITY {
+            if matches!(event, PlayerEvent::Position { .. }) {
+                self.stats.events_dropped.fetch_add(1, Ordering::Relaxed);
+                return;
+            }
+            let position_index = inner
+                .iter()
+                .position(|queued| matches!(queued, PlayerEvent::Position { .. }));
+            if let Some(index) = position_index {
+                inner.remove(index);
+            } else {
+                inner.pop_front();
+            }
+            self.stats.events_dropped.fetch_add(1, Ordering::Relaxed);
+        }
+        inner.push_back(event);
+    }
+
+    fn drain(&self) -> Vec<PlayerEvent> {
+        let mut inner = self.inner.lock().unwrap_or_else(|err| err.into_inner());
+        inner.drain(..).collect()
+    }
+}
+
 pub struct PlayerHandle {
-    tx: Sender<PlayerCommand>,
-    rx: Receiver<PlayerEvent>,
+    commands: Arc<PlayerCommandQueue>,
+    events: Arc<PlayerEventQueue>,
+    queue_stats: Arc<QueueStatsAtomic>,
     analysis: Arc<LiveAudioAnalysis>,
     playback_state: Arc<SharedPlaybackState>,
     next_seek_revision: AtomicU64,
+    worker: Mutex<Option<JoinHandle<()>>>,
+    progressive_states: Mutex<Vec<Weak<ProgressiveState>>>,
 }
 
 impl PlayerHandle {
     pub fn new() -> Self {
-        let (tx, cmd_rx) = channel::<PlayerCommand>();
-        let (evt_tx, rx) = channel::<PlayerEvent>();
+        let queue_stats = Arc::new(QueueStatsAtomic::default());
+        let commands = Arc::new(PlayerCommandQueue::new(Arc::clone(&queue_stats)));
+        let events = Arc::new(PlayerEventQueue::new(Arc::clone(&queue_stats)));
         let analysis = Arc::new(LiveAudioAnalysis::new());
         let thread_analysis = Arc::clone(&analysis);
         let playback_state = Arc::new(SharedPlaybackState {
             empty: AtomicBool::new(true),
         });
         let thread_playback_state = Arc::clone(&playback_state);
-        thread::spawn(move || {
-            player_thread(cmd_rx, evt_tx, thread_analysis, thread_playback_state)
-        });
+        let thread_commands = Arc::clone(&commands);
+        let thread_events = Arc::clone(&events);
+        let worker = thread::Builder::new()
+            .name("yf-player".into())
+            .spawn(move || {
+                let _close_guard = PlayerCommandQueueCloseGuard(Arc::clone(&thread_commands));
+                player_thread(
+                    thread_commands,
+                    thread_events,
+                    thread_analysis,
+                    thread_playback_state,
+                )
+            })
+            .ok();
         Self {
-            tx,
-            rx,
+            commands,
+            events,
+            queue_stats,
             analysis,
             playback_state,
             next_seek_revision: AtomicU64::new(0),
+            worker: Mutex::new(worker),
+            progressive_states: Mutex::new(Vec::new()),
         }
     }
 
@@ -1001,53 +1248,86 @@ impl PlayerHandle {
         self.analysis.pulse()
     }
 
-    pub fn load(&self, data: AudioData, generation: u64) {
-        let _ = self.tx.send(PlayerCommand::Load { data, generation });
+    pub fn queue_stats(&self) -> PlayerQueueStats {
+        self.queue_stats.snapshot()
     }
-    pub fn pause(&self) {
-        let _ = self.tx.send(PlayerCommand::Pause);
+
+    pub fn worker_finished(&self) -> bool {
+        self.worker
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .as_ref()
+            .is_none_or(JoinHandle::is_finished)
     }
-    pub fn resume(&self) {
-        let _ = self.tx.send(PlayerCommand::Resume);
+
+    fn send_command(&self, command: PlayerCommand) -> bool {
+        if self.worker_finished() {
+            self.commands.close();
+            return false;
+        }
+        self.commands.push(command)
     }
-    pub fn stop(&self) {
-        let _ = self.tx.send(PlayerCommand::Stop);
+
+    /// Returns false when the bounded command queue is full or the worker is terminal.
+    /// The UI additionally receives asynchronous output/error events for device failures;
+    /// this synchronous rejection exists so control bursts cannot silently grow memory.
+    pub fn load(&self, data: AudioData, generation: u64) -> bool {
+        if let Some(state) = data.progressive_state() {
+            let mut states = self
+                .progressive_states
+                .lock()
+                .unwrap_or_else(|err| err.into_inner());
+            states.retain(|state| state.strong_count() > 0);
+            states.push(Arc::downgrade(&state));
+        }
+        self.send_command(PlayerCommand::Load { data, generation })
     }
+    pub fn pause(&self) -> bool {
+        self.send_command(PlayerCommand::Pause)
+    }
+    pub fn resume(&self) -> bool {
+        self.send_command(PlayerCommand::Resume)
+    }
+    pub fn stop(&self) -> bool {
+        self.send_command(PlayerCommand::Stop)
+    }
+
+    /// Returns the dispatched seek revision, or zero when the command was refused.
+    /// Zero is never a valid revision, so callers must not acknowledge it as a seek ack.
     pub fn seek(&self, pos: f64) -> u64 {
         let revision = self.next_seek_revision.fetch_add(1, Ordering::Relaxed) + 1;
-        let _ = self.tx.send(PlayerCommand::Seek { pos, revision });
-        revision
+        if self.send_command(PlayerCommand::Seek { pos, revision }) {
+            revision
+        } else {
+            0
+        }
     }
-    pub fn volume(&self, volume: f32) {
-        let _ = self.tx.send(PlayerCommand::Volume(volume));
+    pub fn volume(&self, volume: f32) -> bool {
+        self.send_command(PlayerCommand::Volume(volume))
     }
-    pub fn speed(&self, speed: f32) {
-        let _ = self.tx.send(PlayerCommand::Speed(speed));
+    pub fn speed(&self, speed: f32) -> bool {
+        self.send_command(PlayerCommand::Speed(speed))
     }
-    pub fn eq(&self, gains_db: [f32; 10]) {
-        let _ = self.tx.send(PlayerCommand::Eq(gains_db));
+    pub fn eq(&self, gains_db: [f32; 10]) -> bool {
+        self.send_command(PlayerCommand::Eq(gains_db))
     }
-    pub fn preamp(&self, gain: f32) {
-        let _ = self.tx.send(PlayerCommand::Preamp(gain));
+    pub fn preamp(&self, gain: f32) -> bool {
+        self.send_command(PlayerCommand::Preamp(gain))
     }
-    pub fn crossfade(&self, enabled: bool, seconds: f32) {
-        let _ = self.tx.send(PlayerCommand::Crossfade { enabled, seconds });
+    pub fn crossfade(&self, enabled: bool, seconds: f32) -> bool {
+        self.send_command(PlayerCommand::Crossfade { enabled, seconds })
     }
-    pub fn sleep_fade(&self, seconds: f32) {
-        let _ = self.tx.send(PlayerCommand::SleepFade { seconds });
+    pub fn sleep_fade(&self, seconds: f32) -> bool {
+        self.send_command(PlayerCommand::SleepFade { seconds })
     }
-    pub fn cancel_sleep_fade(&self) {
-        let _ = self.tx.send(PlayerCommand::CancelSleepFade);
+    pub fn cancel_sleep_fade(&self) -> bool {
+        self.send_command(PlayerCommand::CancelSleepFade)
     }
-    pub fn output_device(&self, device: Option<String>) {
-        let _ = self.tx.send(PlayerCommand::OutputDevice(device));
+    pub fn output_device(&self, device: Option<String>) -> bool {
+        self.send_command(PlayerCommand::OutputDevice(device))
     }
     pub fn drain_events(&self) -> Vec<PlayerEvent> {
-        let mut out = Vec::new();
-        while let Ok(ev) = self.rx.try_recv() {
-            out.push(ev);
-        }
-        out
+        self.events.drain()
     }
 }
 
@@ -1196,7 +1476,7 @@ fn open_music_sink(
 }
 
 fn open_sink(
-    events: &Sender<PlayerEvent>,
+    events: &PlayerEventQueue,
     device_name: Option<&str>,
 ) -> Option<(MixerDeviceSink, Arc<AtomicBool>)> {
     let stream_failed = Arc::new(AtomicBool::new(false));
@@ -1215,7 +1495,7 @@ fn open_sink(
                     std::thread::sleep(Duration::from_millis(90 + attempt as u64 * 90));
                     continue;
                 }
-                let _ = events.send(PlayerEvent::OutputFailed);
+                events.send(PlayerEvent::OutputFailed);
                 let _ = err;
                 return None;
             }
@@ -1280,8 +1560,8 @@ fn sleep_fade_scale(state: Option<(Instant, Duration)>) -> f32 {
 }
 
 fn player_thread(
-    rx: Receiver<PlayerCommand>,
-    events: Sender<PlayerEvent>,
+    rx: Arc<PlayerCommandQueue>,
+    events: Arc<PlayerEventQueue>,
     analysis: Arc<LiveAudioAnalysis>,
     playback_state: Arc<SharedPlaybackState>,
 ) {
@@ -1307,6 +1587,9 @@ fn player_thread(
     let mut pending_commands = std::collections::VecDeque::new();
 
     loop {
+        if rx.is_closed() {
+            return;
+        }
         if sink
             .as_ref()
             .is_some_and(|(_, failed)| failed.load(Ordering::Relaxed))
@@ -1335,7 +1618,7 @@ fn player_thread(
                     }
                 });
                 if output_recovery_attempts >= 2 {
-                    let _ = events.send(PlayerEvent::OutputFailed);
+                    events.send(PlayerEvent::OutputFailed);
                 } else if let Some(data) = recovery {
                     output_recovery_attempts += 1;
                     sink = open_sink(&events, output_device.as_deref());
@@ -1369,17 +1652,17 @@ fn player_thread(
                                 player = Some(recovered_player);
                             }
                             Err(err) => {
-                                let _ = events.send(PlayerEvent::Error(err));
+                                events.send(PlayerEvent::Error(err));
                             }
                         }
                     }
                 } else {
-                    let _ = events.send(PlayerEvent::OutputFailed);
+                    events.send(PlayerEvent::OutputFailed);
                 }
             }
         }
 
-        while let Some(cmd) = pending_commands.pop_front().or_else(|| rx.try_recv().ok()) {
+        while let Some(cmd) = pending_commands.pop_front().or_else(|| rx.try_recv()) {
             match cmd {
                 PlayerCommand::Load {
                     data,
@@ -1441,7 +1724,7 @@ fn player_thread(
                             player = None;
                             player_seekable = false;
                             current_audio = None;
-                            let _ = events.send(PlayerEvent::Error(err));
+                            events.send(PlayerEvent::Error(err));
                         }
                     }
                 }
@@ -1532,13 +1815,13 @@ fn player_thread(
                                         rebuilt = true;
                                     }
                                     Err(err) => {
-                                        let _ = events.send(PlayerEvent::Error(format!(
+                                        events.send(PlayerEvent::Error(format!(
                                             "Seek не поддержан потоком: {err}"
                                         )));
                                     }
                                 },
                                 Err(err) => {
-                                    let _ = events.send(PlayerEvent::Error(err));
+                                    events.send(PlayerEvent::Error(err));
                                 }
                             }
                         }
@@ -1547,7 +1830,7 @@ fn player_thread(
                             // мог начаться (нет живого source/output), показываем исходную
                             // понятную причину вместо молчаливого отказа.
                             if !recovery_available || sink.is_none() {
-                                let _ = events.send(PlayerEvent::Error(format!(
+                                events.send(PlayerEvent::Error(format!(
                                     "Seek не поддержан потоком: {original_error}"
                                 )));
                             }
@@ -1596,7 +1879,6 @@ fn player_thread(
                         output_recovery_attempts = 0;
                     }
                 }
-                PlayerCommand::Shutdown => return,
             }
         }
 
@@ -1645,7 +1927,7 @@ fn player_thread(
         let position_state = (generation, seek_revision, empty, paused, position_ticks);
         if last_position_state != Some(position_state) {
             last_position_state = Some(position_state);
-            let _ = events.send(PlayerEvent::Position {
+            events.send(PlayerEvent::Position {
                 generation,
                 seek_revision,
                 position,
@@ -1654,7 +1936,7 @@ fn player_thread(
             });
         }
         if !was_empty && empty {
-            let _ = events.send(PlayerEvent::Ended {
+            events.send(PlayerEvent::Ended {
                 generation,
                 seek_revision,
             });
@@ -1670,23 +1952,46 @@ fn player_thread(
         // сразу, хотя idle-опрос событий стал реже. Команду нельзя терять:
         // recv_timeout уже достал её из канала, поэтому возвращаем в локальную
         // очередь и обрабатываем первой на следующей итерации.
-        if let Ok(command) =
+        if let Some(command) =
             rx.recv_timeout(Duration::from_millis(if playback_busy { 120 } else { 360 }))
         {
             pending_commands.push_back(command);
+        }
+        if rx.is_closed() {
+            return;
         }
     }
 }
 
 impl Drop for PlayerHandle {
     fn drop(&mut self) {
-        let _ = self.tx.send(PlayerCommand::Shutdown);
+        self.commands.close();
+        for state in self
+            .progressive_states
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .drain(..)
+        {
+            if let Some(state) = state.upgrade() {
+                state.cancel.store(true, Ordering::Relaxed);
+                state.available.notify_all();
+            }
+        }
+        let worker = self
+            .worker
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .take();
+        if let Some(worker) = worker {
+            let _ = worker.join();
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rodio::Source;
     use std::sync::mpsc::{channel, Receiver};
 
     #[test]
@@ -1696,6 +2001,100 @@ mod tests {
         let second = player.seek(2.0);
         assert!(first > 0);
         assert!(second > first);
+    }
+
+    #[test]
+    fn command_queue_coalesces_latest_volume_and_seek_in_place() {
+        let stats = Arc::new(QueueStatsAtomic::default());
+        let queue = PlayerCommandQueue::new(stats);
+        assert!(queue.push(PlayerCommand::Pause));
+        assert!(queue.push(PlayerCommand::Volume(0.1)));
+        assert!(queue.push(PlayerCommand::Seek {
+            pos: 1.0,
+            revision: 1
+        }));
+        assert!(queue.push(PlayerCommand::Volume(0.9)));
+        assert!(queue.push(PlayerCommand::Resume));
+        assert!(queue.push(PlayerCommand::Seek {
+            pos: 8.0,
+            revision: 2
+        }));
+
+        assert!(matches!(queue.try_recv(), Some(PlayerCommand::Pause)));
+        match queue.try_recv() {
+            Some(PlayerCommand::Volume(value)) => assert_eq!(value, 0.9),
+            other => panic!("unexpected command: {other:?}"),
+        }
+        assert!(matches!(queue.try_recv(), Some(PlayerCommand::Resume)));
+        match queue.try_recv() {
+            Some(PlayerCommand::Seek { pos, revision }) => {
+                assert_eq!(pos, 8.0);
+                assert_eq!(revision, 2);
+            }
+            other => panic!("unexpected command: {other:?}"),
+        }
+        assert!(queue.try_recv().is_none());
+        assert_eq!(queue.stats.snapshot().commands_coalesced, 2);
+    }
+
+    #[test]
+    fn command_queue_is_bounded_but_still_accepts_latest_control_replacement() {
+        let stats = Arc::new(QueueStatsAtomic::default());
+        let queue = PlayerCommandQueue::new(stats);
+        assert!(queue.push(PlayerCommand::Volume(0.2)));
+        for _ in 1..PLAYER_COMMAND_CAPACITY {
+            assert!(queue.push(PlayerCommand::Pause));
+        }
+        assert!(!queue.push(PlayerCommand::Resume));
+        assert!(queue.push(PlayerCommand::Volume(0.8)));
+        let snapshot = queue.stats.snapshot();
+        assert_eq!(snapshot.commands_refused, 1);
+        assert_eq!(snapshot.commands_coalesced, 1);
+    }
+
+    #[test]
+    fn closed_command_queue_refuses_commands_and_seek_ack_is_zero() {
+        let player = PlayerHandle::new();
+        player.commands.close();
+        assert!(!player.pause());
+        assert_eq!(player.seek(4.0), 0);
+        assert!(player.queue_stats().commands_refused >= 2);
+    }
+
+    #[test]
+    fn event_queue_coalesces_position_updates_and_preserves_errors() {
+        let stats = Arc::new(QueueStatsAtomic::default());
+        let events = PlayerEventQueue::new(stats);
+        events.send(PlayerEvent::Position {
+            generation: 1,
+            seek_revision: 1,
+            position: 1.0,
+            paused: false,
+            empty: false,
+        });
+        events.send(PlayerEvent::Error("synthetic failure".into()));
+        events.send(PlayerEvent::Position {
+            generation: 1,
+            seek_revision: 2,
+            position: 8.0,
+            paused: false,
+            empty: false,
+        });
+        let drained = events.drain();
+        assert_eq!(drained.len(), 2);
+        assert!(matches!(drained[0], PlayerEvent::Error(_)));
+        match &drained[1] {
+            PlayerEvent::Position {
+                position,
+                seek_revision,
+                ..
+            } => {
+                assert_eq!(*position, 8.0);
+                assert_eq!(*seek_revision, 2);
+            }
+            other => panic!("unexpected event: {other:?}"),
+        }
+        assert_eq!(events.stats.snapshot().events_coalesced, 1);
     }
 
     #[test]
@@ -1903,6 +2302,46 @@ mod tests {
         assert!(analysis.pulse() < attack);
         analysis.decay(0.0);
         assert_eq!(analysis.pulse(), 0.0);
+    }
+
+    fn synthetic_pcm_wav_tone(duration_samples: usize, sample_rate: u32) -> Arc<[u8]> {
+        let data_len = (duration_samples * 2) as u32;
+        let mut bytes = Vec::with_capacity(44 + data_len as usize);
+        bytes.extend_from_slice(b"RIFF");
+        bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
+        bytes.extend_from_slice(b"WAVEfmt ");
+        bytes.extend_from_slice(&16_u32.to_le_bytes());
+        bytes.extend_from_slice(&1_u16.to_le_bytes());
+        bytes.extend_from_slice(&1_u16.to_le_bytes());
+        bytes.extend_from_slice(&sample_rate.to_le_bytes());
+        bytes.extend_from_slice(&(sample_rate * 2).to_le_bytes());
+        bytes.extend_from_slice(&2_u16.to_le_bytes());
+        bytes.extend_from_slice(&16_u16.to_le_bytes());
+        bytes.extend_from_slice(b"data");
+        bytes.extend_from_slice(&data_len.to_le_bytes());
+        for index in 0..duration_samples {
+            let phase = index as f32 * 555.0 / sample_rate as f32;
+            let sample = ((phase - phase.floor()) * 2.0 - 1.0) * 0.2;
+            bytes.extend_from_slice(&((sample * i16::MAX as f32) as i16).to_le_bytes());
+        }
+        Arc::from(bytes.into_boxed_slice())
+    }
+
+    #[test]
+    fn synthetic_pcm_fixture_decodes_without_external_media() {
+        let bytes = synthetic_pcm_wav_tone(4410, 44_100);
+        let byte_len = bytes.len() as u64;
+        let source = Decoder::builder()
+            .with_data(AudioData::memory(bytes))
+            .with_byte_len(byte_len)
+            .with_seekable(true)
+            .build()
+            .expect("synthetic PCM WAV fixture must decode locally");
+        assert_eq!(source.channels().get(), 1);
+        assert_eq!(source.sample_rate().get(), 44_100);
+        assert!(source
+            .total_duration()
+            .is_some_and(|duration| (duration.as_secs_f32() - 0.1).abs() < 0.02));
     }
 
     #[test]
