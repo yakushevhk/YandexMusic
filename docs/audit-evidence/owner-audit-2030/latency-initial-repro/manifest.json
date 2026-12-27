@@ -1,0 +1,30 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1280,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2267210483551025,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.379,
+      "kind": "launch",
+      "message": "pid=349054 viewport=1280x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 17.956,
+      "kind": "capture",
+      "message": "latency-probe-final-shell",
+      "file": "latency-probe-final-shell.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

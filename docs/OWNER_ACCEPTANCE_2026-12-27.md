@@ -78,7 +78,7 @@ These rows were checked individually in the final matrix rather than being hidde
 | P259 Ctrl+T track radio | BLOCKED | no authorized radio session; external protected streaming forbidden |
 | P262 physical OS media keys | UNSUPPORTED | headless VM cannot inject physical multimedia keys; Linux MPRIS metadata/status/PlayPause separately PASS |
 
-Route-level honest limitations remain: Wave/Stations are **PARTIAL** for service streaming depth even though their deterministic metadata/navigation surfaces pass; `ConcertDetail` remains **UNSUPPORTED** in the deterministic fixture harness; block-entity permutations are covered indirectly, not exhaustively; synced lyrics are **BLOCKED** by protected content.
+Route-level honest limitations remain: Wave/Stations are **PARTIAL** for service streaming depth even though their deterministic metadata/navigation surfaces pass; `ConcertDetail` remains **UNSUPPORTED** in the deterministic fixture harness; synced lyrics are **BLOCKED** by protected content. The subsequent bounded [OWNER_AUDIT_2030_2026-12-27.md](OWNER_AUDIT_2030_2026-12-27.md) directly closes the deterministic synthetic `/mixes` instance of `BlockEntities`; arbitrary non-fixture service block permutations are still not claimed.
 
 ## Fresh performance measurements
 

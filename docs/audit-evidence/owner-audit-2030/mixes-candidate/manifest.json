@@ -1,0 +1,67 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1120,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2260792255401611,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.376,
+      "kind": "launch",
+      "message": "pid=356038 viewport=1120x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.075,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 8.518,
+      "kind": "action",
+      "message": "type 'https://music.yandex.ru/mixes'"
+    },
+    {
+      "time": 8.635,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 10.146,
+      "kind": "capture",
+      "message": "mixes-01-synthetic-page",
+      "file": "mixes-01-synthetic-page.png"
+    },
+    {
+      "time": 10.355,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Activities' occurrence=0 button=1 modifiers=none at=1060,866"
+    },
+    {
+      "time": 11.141,
+      "kind": "capture",
+      "message": "mixes-02-activity-click",
+      "file": "mixes-02-activity-click.png"
+    },
+    {
+      "time": 11.313,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Focus Mix' occurrence=0 button=1 modifiers=none at=1281,866"
+    },
+    {
+      "time": 12.103,
+      "kind": "capture",
+      "message": "mixes-03-focus-click",
+      "file": "mixes-03-focus-click.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

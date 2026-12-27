@@ -1,0 +1,161 @@
+== baseline write batch ==
+[  1.506] launch: pid=354197 viewport=1024x800 theme=dark locale=ru auth=True
+[  9.750] finish: checks=0 failed=0 exit=-15
+{
+  "method": "inotify IN_MOVED_TO/IN_CLOSE_WRITE/IN_CREATE on isolated fixture settings.json during ctrl+Up burst",
+  "mode": "one-xdotool-repeat-process",
+  "input_dispatch_ms": 32.2,
+  "per_key_process_ms": [
+    32.1
+  ],
+  "settings_moved_to_count": 33,
+  "settings_close_write_count": 33,
+  "settings_create_count": 33,
+  "first_settings_move_from_burst_start_ms": 6.3,
+  "last_settings_move_from_burst_start_ms": 189.7,
+  "last_settings_move_after_input_ms": 157.5,
+  "final_volume": 100.0,
+  "terminal_volume_observation_query_ms": 38.3,
+  "status": "PASS"
+}
+== candidate write batch ==
+[  1.438] launch: pid=354319 viewport=1024x800 theme=dark locale=ru auth=True
+[  9.732] finish: checks=0 failed=0 exit=-15
+{
+  "method": "inotify IN_MOVED_TO/IN_CLOSE_WRITE/IN_CREATE on isolated fixture settings.json during ctrl+Up burst",
+  "mode": "one-xdotool-repeat-process",
+  "input_dispatch_ms": 64.4,
+  "per_key_process_ms": [
+    64.4
+  ],
+  "settings_moved_to_count": 4,
+  "settings_close_write_count": 4,
+  "settings_create_count": 4,
+  "first_settings_move_from_burst_start_ms": 6.8,
+  "last_settings_move_from_burst_start_ms": 23.7,
+  "last_settings_move_after_input_ms": -40.7,
+  "final_volume": 100.0,
+  "terminal_volume_observation_query_ms": 36.8,
+  "status": "PASS"
+}
+== baseline write loop ==
+[  1.436] launch: pid=354416 viewport=1024x800 theme=dark locale=ru auth=True
+[ 11.206] finish: checks=0 failed=0 exit=-15
+{
+  "method": "inotify IN_MOVED_TO/IN_CLOSE_WRITE/IN_CREATE on isolated fixture settings.json during ctrl+Up burst",
+  "mode": "32-separate-processes",
+  "input_dispatch_ms": 1556.2,
+  "per_key_process_ms": [
+    64.9,
+    32.3,
+    33.9,
+    34.2,
+    33.5,
+    34.5,
+    34.9,
+    65.0,
+    35.2,
+    66.7,
+    66.0,
+    34.8,
+    39.0,
+    32.7,
+    33.8,
+    33.6,
+    41.9,
+    33.4,
+    67.7,
+    67.0,
+    65.0,
+    69.0,
+    35.7,
+    66.2,
+    67.0,
+    65.0,
+    35.0,
+    64.5,
+    70.6,
+    66.6,
+    33.8,
+    32.3
+  ],
+  "settings_moved_to_count": 33,
+  "settings_close_write_count": 33,
+  "settings_create_count": 33,
+  "first_settings_move_from_burst_start_ms": 23.1,
+  "last_settings_move_from_burst_start_ms": 1552.1,
+  "last_settings_move_after_input_ms": -4.0,
+  "final_volume": 100.0,
+  "terminal_volume_observation_query_ms": 49.1,
+  "status": "PASS"
+}
+== candidate write loop ==
+[  1.558] launch: pid=354580 viewport=1024x800 theme=dark locale=ru auth=True
+[ 11.359] finish: checks=0 failed=0 exit=-15
+{
+  "method": "inotify IN_MOVED_TO/IN_CLOSE_WRITE/IN_CREATE on isolated fixture settings.json during ctrl+Up burst",
+  "mode": "32-separate-processes",
+  "input_dispatch_ms": 1686.7,
+  "per_key_process_ms": [
+    67.2,
+    33.8,
+    67.2,
+    34.0,
+    68.3,
+    66.9,
+    34.7,
+    66.2,
+    65.9,
+    70.6,
+    72.2,
+    68.9,
+    66.0,
+    34.6,
+    68.4,
+    65.0,
+    69.4,
+    34.6,
+    34.0,
+    32.0,
+    66.5,
+    34.4,
+    34.0,
+    33.1,
+    65.9,
+    33.9,
+    33.0,
+    34.0,
+    65.1,
+    65.0,
+    35.8,
+    65.6
+  ],
+  "settings_moved_to_count": 4,
+  "settings_close_write_count": 4,
+  "settings_create_count": 4,
+  "first_settings_move_from_burst_start_ms": 13.4,
+  "last_settings_move_from_burst_start_ms": 120.4,
+  "last_settings_move_after_input_ms": -1566.3,
+  "final_volume": 100.0,
+  "terminal_volume_observation_query_ms": 24.6,
+  "status": "PASS"
+}
+== baseline latency ==
+== candidate latency ==
+== mixes candidate ==
+[  1.376] launch: pid=356038 viewport=1120x800 theme=dark locale=ru auth=True
+[  6.075] action: key ctrl+f
+[  8.518] action: type 'https://music.yandex.ru/mixes'
+[  8.635] action: key enter
+[ 10.146] capture: mixes-01-synthetic-page
+PASS synthetic mixes deep-link renders deterministic cards first=True second=True
+PASS mixes route uses loopback fixture endpoint only endpoint=True requests=32
+[ 10.355] action: mouse-click 'Synthetic Activities' occurrence=0 button=1 modifiers=none at=1060,866
+[ 11.141] capture: mixes-02-activity-click
+PASS physical mix card click opens harmless loopback fixture link clicked=True opened=True
+[ 11.313] action: mouse-click 'Synthetic Focus Mix' occurrence=0 button=1 modifiers=none at=1281,866
+[ 12.103] capture: mixes-03-focus-click
+PASS second synthetic mix card remains independently clickable clicked=True opened=True
+[ 12.644] finish: checks=0 failed=0 exit=-15
+COUNTS {'PASS': 4}
+ALL_MEASUREMENTS_DONE

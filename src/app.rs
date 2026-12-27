@@ -7903,6 +7903,10 @@ fn toggled_mute_volume(volume: f32, muted_volume: Option<f32>) -> (f32, Option<f
     }
 }
 
+fn adjusted_volume(volume: f32, delta: f32) -> f32 {
+    (volume + delta).clamp(0.0, 1.0)
+}
+
 trait MediaTransportSink {
     fn set_volume(&mut self, volume: f64);
     fn set_shuffle(&mut self, shuffle: bool);
@@ -14840,7 +14844,11 @@ impl YandexFast {
     }
 
     fn volume_by(&mut self, delta: f32, window: &mut Window, cx: &mut Context<Self>) {
-        self.volume = (self.volume + delta).clamp(0.0, 1.0);
+        let volume = adjusted_volume(self.volume, delta);
+        if volume == self.volume {
+            return;
+        }
+        self.volume = volume;
         self.player.volume(self.volume);
         self.publish_media_transport_state();
         self.persist_settings();
@@ -32242,7 +32250,7 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        account_epoch_valid, account_subscription_summary, analyze_audio_envelope,
+        account_epoch_valid, account_subscription_summary, adjusted_volume, analyze_audio_envelope,
         analyze_cover_palette, appearance_light_for_target, canonical_seek_player_width,
         connectivity_error_text, crossfade_gate_open, detail_cover_size_for_viewport,
         discard_seek_after_prepare_error, fixture_audio_if_configured, fixture_loopback_http_url,
@@ -32979,6 +32987,15 @@ mod tests {
         assert!(appearance_light_for_target(false, None));
         assert!(appearance_light_for_target(true, Some(true)));
         assert!(!appearance_light_for_target(false, Some(false)));
+    }
+
+    #[test]
+    fn adjusted_volume_clamps_at_transport_bounds() {
+        assert_eq!(adjusted_volume(0.82, 0.08), 0.9);
+        assert_eq!(adjusted_volume(0.98, 0.08), 1.0);
+        assert_eq!(adjusted_volume(1.0, 0.08), 1.0);
+        assert_eq!(adjusted_volume(0.02, -0.08), 0.0);
+        assert_eq!(adjusted_volume(0.0, -0.08), 0.0);
     }
 
     #[test]

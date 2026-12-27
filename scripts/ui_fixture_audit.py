@@ -280,6 +280,20 @@ class FakeMetadataServer:
                 if parsed.path == "/landing3/chart":
                     self.send_json(200, {"result": {"chart": {"tracks": [{"track": outer.track_json("fixture-chart-tone", "Synthetic Chart Tone")}]}}})
                     return
+                if parsed.path == "/landing/block/mixes":
+                    def mix(mix_id: str, title: str, slug: str, layout: str) -> dict[str, Any]:
+                        return {"type": "mix", "data": {
+                            "id": mix_id,
+                            "title": title,
+                            "action": {"weblink": f"http://127.0.0.1:{outer.port}/{slug}"},
+                            "style": {"imagesLayoutType": layout},
+                            "covers": ["", "", ""],
+                        }}
+                    self.send_json(200, {"result": {"items": [
+                        mix("synthetic-activities", "Synthetic Activities", "mix-activity", "STACK"),
+                        mix("synthetic-focus", "Synthetic Focus Mix", "mix-focus", "RADIAL"),
+                    ]}})
+                    return
                 if parsed.path == "/rotor/wave/settings":
                     def value(key: str, name: str, seed: str) -> dict[str, Any]:
                         return {"value": key, "name": name, "serializedSeed": seed, "imageUrl": ""}

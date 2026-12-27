@@ -61,6 +61,24 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 
 Linux validation archive for this audited binary: `26,466,662` bytes, SHA256 `cf744c9206bfd8798395b5644bbb49416309b5e790cc7c7d4892169f5b2b291c`; extracted binary `69,161,712` bytes, SHA256 `8440e9ecc886159fb3c7149539db4c943a15b9130c0dc7911c7d133bc00d8f8c`. The extracted package launched a real X11 window in `1.422s` and reached the synthetic fixture shell. This is a validation artifact, not a published release.
 
+## OWNER-AUDIT 2030 latency decomposition and volume-write correction
+
+Дата: 27 декабря 2026. Baseline — exact binary `8440e9ecc886159fb3c7149539db4c943a15b9130c0dc7911c7d133bc00d8f8c`; candidate — `af8e42830c5d77df1e69afa59657e4574babbd206cc8aaa8f26fa65458993b85`. Метод и raw JSON: [OWNER_AUDIT_2030_2026-12-27.md](OWNER_AUDIT_2030_2026-12-27.md) и `docs/audit-evidence/owner-audit-2030/`.
+
+| Metric | baseline | candidate | interpretation |
+|---|---:|---:|---|
+| navigation post-input AT-SPI p50/p95, ms | 79.0/128.8 | 70.7/105.9 | noise-only comparison; navigation code unchanged, no speed-win claim |
+| navigation post-input pixel p50/p95, ms | 52.9/118.9 | 58.1/141.8 | capture-dominated/noisy; no speed-win claim |
+| no-op image capture p50/p95, ms | 162.9/180.3 | 162.8/194.5 | capture cost explains much of old pixel latency |
+| 32 separate xdotool processes dispatch, ms | 1592.2 | 1447.5 | harness scripting cadence, not app queue latency |
+| one batched xdotool process dispatch, ms | 64.4 | 34.5 | lower bound for scripted input delivery in same harness |
+| batch post-input terminal-volume upper bound, ms | 110.6 | 82.5 | observation upper bound including AT-SPI query completion, not exact app latency |
+| settings.json atomic replacements in batched burst | 33 | 4 | direct write-amplification reduction after boundary no-op fix |
+| settings.json atomic replacements in separate-process burst | 33 | 4 | same reduction independent of input cadence |
+| final volume | 100% | 100% | PASS |
+
+Исторические строки `32-volume burst dispatch/settle` выше остаются raw harness observations, но их нельзя интерпретировать как app-side queue latency: separate-process xdotool cadence уже занимает примерно `1.4–1.6s`. Exact end-to-end speed win для candidate не заявлен; доказанный результат — устранение redundant boundary writes и сохранение terminal volume/transport regressions.
+
 ## Свежий DAY-AUDIT замер exact final Linux release binary
 
 Дата: 27 декабря 2026. Метод: synthetic non-musical fixture, isolated config/cache, loopback metadata/audio, X11 `1280×800`; RSS/PSS читаются из `/proc`, CPU — percent of one logical core. Machine-readable manifests: `docs/audit-evidence/day-audit-20261227/performance-manifest-1.json` и `performance-manifest-1000.json`.

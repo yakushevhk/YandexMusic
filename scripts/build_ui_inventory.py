@@ -291,7 +291,7 @@ ROUTE_DISPOSITIONS = {
     "ArtistDetail": ("PASS", "fixture artist detail opens tracks/back"),
     "PlaylistDetail": ("PASS", "fixture playlist detail rename/filter/reorder/remove/back/forward"),
     "ConcertDetail": ("UNSUPPORTED", "no deterministic concert fixture/service-safe route in current harness"),
-    "BlockEntities": ("PARTIAL", "covered indirectly through home/detail navigation; no exhaustive synthetic block permutation"),
+    "BlockEntities": ("PASS", "deterministic synthetic /mixes deep-link route rendered loopback metadata and both generated mix cards were physically clicked"),
     "Queue": ("PASS", "overlay/fullscreen queue, reorder and keyboard queue actions"),
     "Lyrics": ("BLOCKED", "synced lyrics require protected service content"),
     "NowPlaying": ("PASS", "fullscreen open/close/hover/queue/controls"),
@@ -344,6 +344,10 @@ ACTION_DISPOSITIONS = {
     "CloseWindowAction": "UNSUPPORTED destructive close is not used as a fixture interaction",
 }
 
+
+FUNCTION_CONTROL_DISPOSITIONS = {
+    "canonical_mixes_page_card": "PASS deterministic synthetic /mixes cards rendered from loopback metadata and physical clicks opened harmless loopback fixture targets",
+}
 
 STATIC_CONTROL_DISPOSITIONS = {
     "continue-listen-play": "PASS deterministic continue-listen episode control with exact metadata evidence",
@@ -457,7 +461,10 @@ def build(app_rs: Path, matrix_path: Path, runtime_root: Path) -> dict[str, Any]
     controls = []
     for control in source["controls"]:
         row = dict(control)
-        row["evidence_match"] = STATIC_CONTROL_DISPOSITIONS.get(control["static_id"] or "", control_matrix_match(control, rows))
+        row["evidence_match"] = FUNCTION_CONTROL_DISPOSITIONS.get(
+            control["function"],
+            STATIC_CONTROL_DISPOSITIONS.get(control["static_id"] or "", control_matrix_match(control, rows)),
+        )
         controls.append(row)
     counts: dict[str, int] = {}
     for row in rows:
