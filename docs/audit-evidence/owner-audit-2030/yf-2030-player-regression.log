@@ -1,0 +1,171 @@
+[  1.287] launch: pid=356900 viewport=1280x800 theme=dark locale=ru auth=True
+[  5.996] action: key ctrl+3
+[  6.869] action: mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1429,637
+[  7.526] action: mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1382,731
+[ 10.430] capture: player-01-fixture-playing
+MATRIX PASS player / start deterministic playback: position=1.329999990463257
+[ 10.600] action: mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=1276,1275
+[ 11.875] capture: player-02-physical-pause
+MATRIX PASS player / physical pause button: position=1.499999942779541->1.499999942779541
+[ 12.031] action: mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=1276,1275
+[ 12.880] capture: player-03-physical-resume
+MATRIX PASS player / physical resume button: position=1.499999942779541->2.129999942779541
+[ 13.335] action: drag 'Перемотка трека' 0.15->0.72 x=828->1563
+[ 14.273] capture: player-04-mouse-drag-seek
+MATRIX PASS player / mouse drag seek slider: input=True position=2.470000019073486->33.14499938964844
+[ 14.459] action: mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=1160,1275
+[ 15.042] capture: player-05-shuffle-toggle
+MATRIX PASS player / Перемешать toggle: clicked=True pressed=False->True
+[ 15.189] action: mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=1160,1275
+[ 15.711] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1392,1275
+[ 16.285] capture: player-05-repeat-toggle
+MATRIX PASS player / Повтор toggle: clicked=True pressed=False->True
+[ 16.441] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1392,1275
+[ 16.988] action: mouse-click 'Лайк текущего трека' occurrence=0 button=1 modifiers=none at=1462,1275
+[ 17.556] capture: player-05-like-toggle
+MATRIX PASS player / Лайк текущего трека toggle: clicked=True pressed=True->False
+[ 17.698] action: mouse-click 'Лайк текущего трека' occurrence=0 button=1 modifiers=none at=1462,1275
+[ 18.240] action: mouse-click 'Не нравится' occurrence=0 button=1 modifiers=none at=1090,1275
+[ 19.126] capture: player-05-dislike-skip
+MATRIX PASS player / Не нравится action: clicked=True position=36.9->0.7899999904632568
+[ 19.370] action: mouse-click 'Выключить звук' occurrence=0 button=1 modifiers=none at=1874,1275
+[ 19.904] capture: player-06-mute-toggle
+MATRIX PASS player / mute toggle: states-before-volume=82.0 pressed=True
+[ 20.086] action: mouse-click 'Включить звук' occurrence=0 button=1 modifiers=none at=1874,1275
+[ 20.594] action: mouse-click 'Дополнительные кнопки плеера' occurrence=0 button=1 modifiers=none at=1826,1275
+[ 21.253] capture: player-07-more-menu
+MATRIX PASS player / player more menu: missing=[]
+[ 21.510] action: mouse-click 'Экономичное' occurrence=0 button=1 modifiers=none at=1698,1133
+[ 22.075] action: mouse-click 'Дополнительные кнопки плеера' occurrence=0 button=1 modifiers=none at=1826,1275
+[ 22.660] capture: player-08-quality-efficient
+MATRIX PASS player / stream quality choice: states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 22.824] action: mouse-click 'Оптимальное' occurrence=0 button=1 modifiers=none at=1698,1067
+[ 23.284] action: mouse-click 'Дополнительные кнопки плеера' occurrence=0 button=1 modifiers=none at=1826,1275
+[ 23.944] action: mouse-click 'Эквалайзер' occurrence=0 button=1 modifiers=none at=1873,1200
+[ 24.529] capture: player-09-eq-toggle
+MATRIX PASS player / player EQ toggle: pressed=False->True
+[ 24.692] action: mouse-click 'Эквалайзер' occurrence=0 button=1 modifiers=none at=1873,952
+[ 25.028] action: key escape
+[ 25.478] action: mouse-click 'Очередь' occurrence=0 button=1 modifiers=none at=1778,1275
+[ 26.284] capture: player-10-queue-overlay
+MATRIX PASS player / queue overlay open: rows=7 reorder=True
+[ 26.570] action: mouse-click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 button=1 modifiers=ctrl at=1610,756
+[ 27.120] capture: player-10a-queue-selection
+MATRIX PASS player / queue ctrl-click selection controls: selected-click=True remove=True clear=True
+[ 27.355] action: mouse-click 'Снять выбор' occurrence=0 button=1 modifiers=none at=1864,744
+[ 28.225] capture: player-10b-queue-clear-selection
+MATRIX PASS player / queue clear selection: cleared=True
+[ 28.406] action: mouse-click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 button=1 modifiers=ctrl at=1610,756
+[ 28.943] action: mouse-click 'Убрать выбранные' occurrence=0 button=1 modifiers=none at=1714,744
+[ 29.639] capture: player-10c-queue-remove-selected
+MATRIX PASS player / queue remove selected: rows=7->6
+[ 29.816] action: mouse-click 'Переместить в очереди ниже' occurrence=0 button=1 modifiers=none at=1793,786
+[ 30.424] capture: player-11-queue-move-down
+MATRIX PASS player / queue move-down control: first='Synthetic Fixture — Synthetic Tone Beta'->'Synthetic Fixture — Synthetic Tone Gamma'
+[ 30.466] action: key ctrl+q
+[ 31.173] action: mouse-click 'Действия с треком' occurrence=0 button=1 modifiers=none at=885,1265
+[ 31.842] capture: player-12-current-track-menu
+MATRIX PASS player / current track context menu: present=['Слушать', 'Играть следующим', 'Добавить в конец очереди', 'Радио по треку']
+[ 32.171] action: mouse-click 'Играть следующим' occurrence=0 button=1 modifiers=none at=1043,887
+[ 32.951] action: key w
+[ 33.856] capture: player-13-fullscreen
+MATRIX PASS player / context-menu action focus restore: clicked=True sidebar-hidden=True
+MATRIX PASS player / fullscreen player controls: missing=[] sidebar-hidden=True
+[ 34.289] action: mousemove fraction=0.5,0.45
+[ 34.802] capture: player-14-fullscreen-hover-controls
+MATRIX PASS player / fullscreen poster hover controls: captured hover state after physical mouse move
+[ 34.943] action: mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=1301,889
+[ 35.617] capture: player-14a-fullscreen-pause-control
+MATRIX PASS player / fullscreen pause control: clicked=True status='s "Paused"'
+[ 35.750] action: mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=1301,889
+[ 36.433] capture: player-14b-fullscreen-resume-control
+MATRIX PASS player / fullscreen resume control: clicked=True status='s "Playing"'
+[ 36.584] action: mouse-click 'Следующий трек' occurrence=0 button=1 modifiers=none at=1345,889
+[ 37.060] capture: player-14c-fullscreen-next-control
+MATRIX PASS player / fullscreen next control: clicked=True position=17.235->0.0 metadata-changed=False
+[ 37.200] action: mouse-click 'Предыдущий трек' occurrence=0 button=1 modifiers=none at=1257,889
+[ 37.671] capture: player-14d-fullscreen-previous-control
+MATRIX PASS player / fullscreen previous control: clicked=True position=0.0->0.0 metadata-changed=False
+[ 37.814] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1389,889
+[ 38.200] action: mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=1213,889
+[ 38.778] capture: player-14e-fullscreen-shuffle-control
+MATRIX PASS player / fullscreen shuffle control: pressed=False->True
+[ 38.918] action: mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=1213,889
+[ 39.310] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1389,889
+[ 39.873] capture: player-14e-fullscreen-repeat-control
+MATRIX PASS player / fullscreen repeat control: pressed=False->True
+[ 40.018] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1389,889
+[ 40.379] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1389,889
+[ 40.746] action: mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=1469,1057
+[ 41.328] capture: player-14e-fullscreen-like-control
+MATRIX PASS player / fullscreen like control: pressed=True->False
+[ 41.466] action: mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=1469,1057
+[ 41.832] action: mouse-click 'Действия с треком' occurrence=0 button=1 modifiers=none at=1133,1057
+[ 42.474] capture: player-14f-fullscreen-more-menu
+MATRIX PASS player / fullscreen more menu control: clicked=True menu=True
+[ 42.538] action: key escape
+[ 43.474] action: mouse-click 'Очередь' occurrence=0 button=1 modifiers=none at=1469,721
+[ 44.125] capture: player-15-fullscreen-queue-panel
+MATRIX PASS player / fullscreen queue panel: queue-rows=7 occurrence=0/1 extents=[(1453, 705, 32, 32)]
+[ 44.338] action: mouse-click 'Очередь' occurrence=0 button=1 modifiers=none at=1139,721
+[ 44.837] action: mouse-click 'Закрыть' occurrence=0 button=1 modifiers=none at=1867,615
+[ 45.639] capture: player-15a-fullscreen-close-control
+MATRIX PASS player / fullscreen close control: clicked=True sidebar-visible=True
+[ 45.750] action: key ctrl+shift+m
+[ 46.586] capture: player-16-mini-player
+MATRIX PASS player / mini player mode: geometry=460x168
+[ 46.717] action: mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=791,647
+[ 47.249] capture: player-16a-mini-pause-control
+MATRIX PASS player / mini pause control: clicked=True status='s "Paused"'
+[ 47.379] action: mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=791,647
+[ 47.909] capture: player-16b-mini-resume-control
+MATRIX PASS player / mini resume control: clicked=True status='s "Playing"'
+[ 48.047] action: mouse-click 'Следующий трек' occurrence=0 button=1 modifiers=none at=823,647
+[ 48.398] capture: player-16c-mini-next-control
+MATRIX PASS player / mini next control: clicked=True position=9.67->0.0 metadata-changed=False
+[ 48.551] action: mouse-click 'Предыдущий трек' occurrence=0 button=1 modifiers=none at=759,647
+[ 48.926] capture: player-16d-mini-previous-control
+MATRIX PASS player / mini previous control: clicked=True position=0.0->0.0 metadata-changed=False
+[ 49.073] action: mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=851,647
+[ 49.568] capture: player-16e-mini-like-control
+MATRIX PASS player / mini like control: pressed=True->False
+[ 49.709] action: mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=851,647
+[ 50.074] action: mouse-click 'Расширенный mini player' occurrence=0 button=1 modifiers=none at=987,609
+[ 50.782] capture: player-16f-mini-expanded
+MATRIX PASS player / mini expanded mode: clicked=True geometry=460x306 missing=[]
+[ 50.992] action: mouse-click 'Не нравится' occurrence=0 button=1 modifiers=none at=905,738
+[ 51.365] capture: player-16g-mini-dislike-control
+MATRIX PASS player / mini dislike control: clicked=True position=2.1->0.0 metadata-changed=False
+[ 51.513] action: mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=933,738
+[ 52.003] capture: player-16h-mini-shuffle-control
+MATRIX PASS player / mini shuffle control: pressed=False->True
+[ 52.140] action: mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=933,738
+[ 52.521] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=961,738
+[ 53.014] capture: player-16h-mini-repeat-control
+MATRIX PASS player / mini repeat control: pressed=False->True
+[ 53.152] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=961,738
+[ 53.521] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=961,738
+MATRIX BLOCKED player / mini lyrics control: BLOCKED — synced lyrics require protected service content; control presence is included in expanded-mode evidence but protected lyrics are not opened
+[ 53.897] action: mouse-click 'Компактный mini player' occurrence=0 button=1 modifiers=none at=987,678
+[ 54.533] capture: player-16i-mini-compact-restored
+MATRIX PASS player / mini compact restore control: clicked=True geometry=460x168
+[ 54.595] action: key ctrl+shift+m
+[ 55.510] capture: player-17-main-restored
+MATRIX PASS player / mini player keyboard restore: geometry=1320x840
+[ 55.561] action: key ctrl+shift+m
+[ 56.454] action: mouse-click 'Развернуть окно' occurrence=0 button=1 modifiers=none at=1031,609
+[ 57.322] capture: player-17a-mini-physical-restore
+MATRIX PASS player / mini physical restore control: clicked=True geometry=1320x840
+[ 57.420] capture: player-18-mpris-state
+MATRIX PASS player / MPRIS metadata/playback status: status='s "Playing"' metadata-len=338
+[ 58.664] capture: player-19-mpris-playpause
+MATRIX PASS player / MPRIS PlayPause control: call=True position=6.3700000762939455->6.6549998474121095->6.6549998474121095
+MATRIX BLOCKED player / protected streaming parity: protected music streaming/downloading is forbidden in this audit; deterministic synthetic WAV covers transport behavior
+MATRIX PASS player / bounded player queue transport semantics: PASS — unit regressions: command_queue_latest_wins_preserves_transport_causality, command_queue_is_bounded_but_still_accepts_latest_control_replacement, closed_command_queue_refuses_commands_and_seek_ack_is_zero, event_queue_coalesces_position_updates_and_preserves_errors
+MATRIX PASS player / worker close/cancel/join: PASS — unit regression player_drop_closes_and_joins_idle_worker_promptly plus closed-queue terminal command refusal
+MATRIX PASS player / progressive read truncation/timeout/memory cap: PASS — unit regressions cover range restart/recovery, stale byte rejection, truncated EOF terminal error and memory bound
+MATRIX BLOCKED player / physical output-device loss/switch: BLOCKED — Linux VM has no /dev/snd or switchable physical audio device; CI compile is not device evidence
+[ 58.761] capture: player-20-loopback-progressive-range
+MATRIX PASS player / loopback progressive buffering/range transport: wav-requests=10 range-requests=1 ranges=['bytes=516140-']
+[ 59.721] finish: checks=0 failed=0 exit=-15
+MATRIX COUNTS {'PASS': 50, 'BLOCKED': 3} total 53

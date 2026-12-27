@@ -1,0 +1,132 @@
+[  1.303] launch: pid=357951 viewport=1280x800 theme=dark locale=ru auth=True
+[  6.059] action: key ctrl+1
+[  6.538] action: key tab
+[  6.774] action: key tab
+[  7.016] action: key tab
+[  7.259] action: key tab
+[  7.499] action: key tab
+[  7.755] action: key tab
+[  7.998] action: key tab
+[  8.253] action: key tab
+[  8.502] action: key tab
+[  8.745] action: key tab
+[  8.978] action: key tab
+[  9.224] action: key tab
+[  9.481] action: key shift+tab
+[  9.744] action: key shift+tab
+[  9.994] action: key shift+tab
+[ 10.250] action: key shift+tab
+[ 10.740] capture: keyboard-22-tab-shift-tab-shell-traversal
+MATRIX PASS keyboard / Tab/Shift+Tab shell traversal: forward=['Свернуть панель', 'Поиск', 'Моя волна', 'Для вас и Тренды', 'Книги и подкасты', 'Коллекция', 'Мне нравится', 'Плейлист Synthetic Fixture Playlist', 'Альбом Synthetic Fixture Album', 'Артист Synthetic Fixture', 'Аккаунт', 'Моя волна'] backward=['Аккаунт', 'Артист Synthetic Fixture', 'Альбом Synthetic Fixture Album', 'Плейлист Synthetic Fixture Playlist']
+[ 10.785] action: key ctrl+1
+[ 11.619] capture: keyboard-01-home
+MATRIX PASS keyboard / ctrl+1 navigation: nodes=27
+[ 11.734] action: key ctrl+2
+[ 12.797] capture: keyboard-01-wave
+MATRIX PASS keyboard / ctrl+2 navigation: nodes=25
+[ 12.919] action: key ctrl+3
+[ 13.558] capture: keyboard-01-library
+MATRIX PASS keyboard / ctrl+3 navigation: nodes=68
+[ 13.731] action: key ctrl+4
+[ 14.357] capture: keyboard-01-chart
+MATRIX PASS keyboard / ctrl+4 navigation: nodes=25
+[ 14.448] action: key ctrl+5
+[ 15.087] capture: keyboard-01-settings
+MATRIX PASS keyboard / ctrl+5 navigation: nodes=29
+[ 15.178] action: key ctrl+6
+[ 15.832] capture: keyboard-01-stations
+MATRIX PASS keyboard / ctrl+6 navigation: nodes=24
+[ 15.917] action: key ctrl+f
+[ 16.501] capture: keyboard-02-ctrl-f-search
+MATRIX PASS keyboard / Ctrl+F search focus: entries=1
+[ 18.226] action: type 'synthetic keyboard query'
+[ 18.726] action: key ctrl+tab
+[ 19.271] capture: keyboard-03-search-filter-cycled
+MATRIX PASS keyboard / Ctrl+Tab search filter: tracks-filter-states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 19.346] action: key escape
+[ 19.686] action: key ctrl+3
+[ 20.572] action: mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1429,637
+[ 21.225] action: mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1382,731
+[ 23.946] capture: keyboard-04-playback-started
+MATRIX PASS keyboard / fixture playback for hotkeys: started=True
+[ 23.974] action: key space
+[ 25.237] capture: keyboard-05-space-pause
+MATRIX PASS keyboard / Space pause: position=1.2899999713897705->1.2899999713897705
+[ 25.261] action: key k
+[ 25.933] capture: keyboard-06-k-resume
+MATRIX PASS keyboard / K resume/play toggle: position=1.2899999713897705->1.7450000381469726
+[ 26.000] action: key right
+[ 26.570] capture: keyboard-07-right-seek
+MATRIX PASS keyboard / Right seek forward: position=1.7450000381469726->16.74500015258789
+[ 26.598] action: key left
+[ 27.026] action: key up
+[ 27.395] action: key down
+[ 27.841] capture: keyboard-08-volume-up-down
+MATRIX PASS keyboard / Up/Down volume: volume=82.0->90.0->82.0
+[ 27.918] action: key ctrl+up
+[ 28.309] action: key ctrl+down
+[ 28.771] capture: keyboard-09-ctrl-volume
+MATRIX PASS keyboard / Ctrl+Up/Down volume: volume=82.0->90.0->82.0
+[ 28.825] action: key s
+[ 29.287] capture: keyboard-10-shuffle
+MATRIX PASS keyboard / s Перемешать: pressed=False->True active-control='Перемешать'
+[ 29.311] action: key s
+[ 29.627] action: key r
+[ 30.106] capture: keyboard-10-repeat
+MATRIX PASS keyboard / r Повтор: pressed=False->True active-control='Повтор'
+[ 30.129] action: key r
+[ 30.429] action: key m
+[ 30.913] capture: keyboard-10-mute
+MATRIX PASS keyboard / m Выключить звук: pressed=False->True active-control='Включить звук'
+[ 30.941] action: key m
+[ 31.259] action: key ctrl+l
+[ 31.728] capture: keyboard-10-like
+MATRIX PASS keyboard / ctrl+l Лайк текущего трека: pressed=True->False active-control='Лайк текущего трека'
+[ 31.765] action: key ctrl+l
+[ 32.077] action: key n
+[ 32.754] capture: keyboard-11-n-next
+MATRIX PASS keyboard / N next track: position=3.3200000381469725->0.5649999904632568; beta-metadata=True
+[ 32.779] action: key p
+[ 33.436] capture: keyboard-12-p-previous
+MATRIX PASS keyboard / P previous track: alpha-metadata=True
+[ 33.474] action: key ctrl+q
+[ 34.119] capture: keyboard-13-ctrl-q-queue
+MATRIX PASS keyboard / Ctrl+Q queue: rows=7
+[ 34.179] action: key escape
+[ 34.510] action: key w
+[ 35.177] capture: keyboard-14-w-fullscreen
+MATRIX PASS keyboard / W fullscreen player: close-visible=True
+[ 35.214] action: key w
+[ 35.630] action: key ctrl+shift+m
+[ 36.210] capture: keyboard-15-mini
+MATRIX PASS keyboard / Ctrl+Shift+M mini player: geometry=460x168
+[ 36.265] action: key ctrl+shift+m
+[ 36.811] action: key ctrl+3
+[ 37.369] action: mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1429,637
+[ 37.745] action: key enter
+[ 38.136] capture: keyboard-16-row-enter-focus
+MATRIX PASS keyboard / Enter row focus/activation: states=['enabled', 'selectable', 'selected', 'sensitive', 'showing', 'visible']
+[ 38.181] action: key down
+[ 38.520] capture: keyboard-17-row-down
+MATRIX PASS keyboard / Down row movement after focus: states=['enabled', 'selectable', 'selected', 'sensitive', 'showing', 'visible']
+[ 38.564] action: key menu
+[ 39.144] capture: keyboard-18-menu-key-context
+MATRIX PASS keyboard / Menu key row context: menu-open=True
+[ 39.210] action: key escape
+[ 39.552] action: key shift+f10
+[ 40.098] capture: keyboard-19-shift-f10-context
+MATRIX PASS keyboard / Shift+F10 row context: menu-open=True
+[ 40.158] action: key escape
+[ 40.501] action: key ctrl+enter
+[ 40.847] action: key shift+enter
+[ 41.239] capture: keyboard-20-row-queue-hotkeys
+[ 41.276] action: key ctrl+q
+MATRIX PASS keyboard / Ctrl/Shift+Enter row queue actions: queue-rows=9
+[ 41.921] action: key ctrl+t
+[ 42.949] capture: keyboard-21-track-radio-attempt
+MATRIX BLOCKED keyboard / Ctrl+T track radio: synthetic fixture has no authorized radio session; external protected streaming forbidden
+MATRIX PASS keyboard / Ctrl+B bookmark: covered deterministically in focused search/nonmusic fixture phase with local WAV and local bookmarks.json evidence
+MATRIX PASS keyboard / Ctrl+[ / Ctrl+] speed: covered deterministically in focused search/nonmusic fixture phase with local WAV and pressed speed state evidence
+MATRIX UNSUPPORTED keyboard / physical OS media keys: headless VM cannot inject physical multimedia keys; Linux MPRIS PlayPause is separately tested
+[ 43.935] finish: checks=0 failed=0 exit=-15
+MATRIX COUNTS {'PASS': 31, 'BLOCKED': 1, 'UNSUPPORTED': 1} total 33
