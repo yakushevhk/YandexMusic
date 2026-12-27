@@ -70,7 +70,10 @@ sha256sum -c --ignore-missing SHA256SUMS.txt
 
 Свежая DAY-AUDIT synthetic performance comparison: [docs/DAY_AUDIT_2026-12-27.md](docs/DAY_AUDIT_2026-12-27.md).
 
-Текущая owner-acceptance physical click/keyboard матрица на exact Linux release binary: **254 PASS / 6 BLOCKED / 2 UNSUPPORTED / 0 FAIL/PARTIAL** из 262 строки; UX geometry/reference matrix **64/64 PASS**, locale matrix **88/88 PASS** для RU/EN/KK/UZ × dark/light × 600/1024/1440, playback error/reconnect **2/2 PASS** и extracted package launch **2/2 PASS**. Bounded OWNER-AUDIT 2030 добавляет decomposition navigation/volume latency, устраняет redundant boundary volume writes (`33→4` atomic settings replacements в comparable burst), подтверждает terminal volume/transport/reconnect regressions и закрывает deterministic synthetic `/mixes` route (`4/4 PASS`) без внешнего сервиса. Source inventory reconciliation покрывает 16 pages, 44 keyboard actions, 171 button-like sites, 10 input states и 3 slider states; dynamic/source-only gaps явно перечислены в inventory. Bounded OWNER-DIRECT 2228 добавляет focused local-control matrix **14/14 PASS**: sidebar reorder keyboard/mouse/disabled/restart/compact/dark/light, synthetic carousel boundary extents и context-menu Escape/focus; exact inventory dynamic gaps сокращены **30→25** без service-parity claims. Bounded OWNER-AUDIT 2300 добавляет **57 PASS / 1 BLOCKED / 0 FAIL** из 58 строк для всех animation quality/style/background-intensity options (physical mouse+keyboard, restart persistence, compact geometry, cadence/still synthetic evidence) и sticky Home tabs; repaired missing AT-SPI `pressed` semantics на normal/sticky Home tabs, inventory dynamic gaps сокращены **25→20**, а Full-60/Balanced-30 separation честно остаётся host-capped BLOCKED на `/dev/dri`-absent VM. Bounded OWNER-AUDIT 0035 добавляет **33/33 PASS** для dynamic local controls (continue/mix/chart/smart/play-all/empty/library/settings) с physical mouse+keyboard, restart persistence, compact 700/900 и desktop light/dark evidence; repaired Back/Forward root-focus restoration после unmounted navigation controls, inventory control evidence теперь **162 PASS / 7 BLOCKED / 1 PARTIAL / 1 UNSUPPORTED** из 171 и dynamic-review gaps сокращены **20→0** без service-parity claims. Подробные reports: [docs/OWNER_ACCEPTANCE_2026-12-27.md](docs/OWNER_ACCEPTANCE_2026-12-27.md), [docs/OWNER_AUDIT_2030_2026-12-27.md](docs/OWNER_AUDIT_2030_2026-12-27.md), [docs/OWNER_DIRECT_2228_2026-12-27.md](docs/OWNER_DIRECT_2228_2026-12-27.md), [docs/OWNER_AUDIT_2300_2026-12-27.md](docs/OWNER_AUDIT_2300_2026-12-27.md), [docs/OWNER_AUDIT_0035_2026-12-28.md](docs/OWNER_AUDIT_0035_2026-12-28.md); предыдущий DAY report сохранён как исторический контекст: [docs/DAY_AUDIT_2026-12-27.md](docs/DAY_AUDIT_2026-12-27.md).
+Текущая owner-acceptance physical click/keyboard матрица на exact Linux release binary: **254 PASS / 6 BLOCKED / 2 UNSUPPORTED / 0 FAIL/PARTIAL** из 262 строки; fresh final UX geometry/reference matrix **82/82 PASS** на 600/1024/1280/1440, locale matrix **112/112 PASS** для RU/EN/KK/UZ × dark/light × 900/1120/1280/1440, playback error/reconnect **2/2 PASS** и extracted package launch **2/2 PASS**. Bounded OWNER-AUDIT 2030 добавляет decomposition navigation/volume latency, устраняет redundant boundary volume writes (`33→4` atomic settings replacements в comparable burst), подтверждает terminal volume/transport/reconnect regressions и закрывает deterministic synthetic `/mixes` route (`4/4 PASS`) без внешнего сервиса. Source inventory reconciliation покрывает 16 pages, 44 keyboard actions, 171 button-like sites, 10 input states и 3 slider states; runtime control mappings reconciled в inventory без dynamic/source-only gaps. Bounded OWNER-DIRECT 2228 добавляет focused local-control matrix **14/14 PASS**: sidebar reorder keyboard/mouse/disabled/restart/compact/dark/light, synthetic carousel boundary extents и context-menu Escape/focus; exact inventory dynamic gaps сокращены **30→25** без service-parity claims. Bounded OWNER-AUDIT 2300 добавляет **57 PASS / 1 BLOCKED / 0 FAIL** из 58 строк для всех animation quality/style/background-intensity options (physical mouse+keyboard, restart persistence, compact geometry, cadence/still synthetic evidence) и sticky Home tabs; repaired missing AT-SPI `pressed` semantics на normal/sticky Home tabs, inventory dynamic gaps сокращены **25→20**, а Full-60/Balanced-30 separation честно остаётся host-capped BLOCKED на `/dev/dri`-absent VM. Bounded OWNER-AUDIT 0035 добавляет **33/33 PASS** для dynamic local controls (continue/mix/chart/smart/play-all/empty/library/settings) с physical mouse+keyboard, restart persistence, compact 700/900 и desktop light/dark evidence; repaired Back/Forward root-focus restoration после unmounted navigation controls, inventory control evidence после final token-retry probe теперь **163 PASS / 7 BLOCKED / 0 PARTIAL / 1 UNSUPPORTED** из 171 и dynamic-review gaps сокращены **20→0** без service-parity claims. Подробные reports: [docs/OWNER_ACCEPTANCE_2026-12-27.md](docs/OWNER_ACCEPTANCE_2026-12-27.md), [docs/OWNER_AUDIT_2030_2026-12-27.md](docs/OWNER_AUDIT_2030_2026-12-27.md), [docs/OWNER_DIRECT_2228_2026-12-27.md](docs/OWNER_DIRECT_2228_2026-12-27.md), [docs/OWNER_AUDIT_2300_2026-12-27.md](docs/OWNER_AUDIT_2300_2026-12-27.md), [docs/OWNER_AUDIT_0035_2026-12-28.md](docs/OWNER_AUDIT_0035_2026-12-28.md); предыдущий DAY report сохранён как исторический контекст: [docs/DAY_AUDIT_2026-12-27.md](docs/DAY_AUDIT_2026-12-27.md).
+
+
+Consolidated final release audit: exact Linux release binary имеет physical all-controls **254 PASS / 6 BLOCKED / 2 UNSUPPORTED / 0 FAIL/PARTIAL** из 262, dynamic local controls **33/33 PASS**, token-removal retry **3/3 PASS**, performance 1-vs-1000 PASS, zero inventory dynamic/source-only/partial gaps; dependency remediation обновила second zbus lineage `6.6.0→6.9.0`, а оставшийся upstream `zbus 5.19.0` RUSTSEC-2026-0724 честно остаётся integration blocker. Отчёт: [docs/FINAL_RELEASE_AUDIT_2026-12-28.md](docs/FINAL_RELEASE_AUDIT_2026-12-28.md).
 
 Focused visual-edge follow-up на exact Linux release binary: **30 PASS / 0 FAIL** из 30 строк для compact hero, clipped sidebar tooltip, localized long error/notice overlays и deterministic loading/missing cover states. Отчёт и real screenshots: [docs/VISUAL_EDGE_2026-12-27.md](docs/VISUAL_EDGE_2026-12-27.md), raw matrix в [docs/audit-evidence/visual-edge-20261227/visual-edge-matrix.md](docs/audit-evidence/visual-edge-20261227/visual-edge-matrix.md).
 
@@ -115,34 +118,35 @@ Text inputs keep editing keys and OS shortcuts; global playback keys are intenti
 - Offline downloads не поддерживаются и не планируются как скрытая функция.
 - Linux AT-SPI subset проверен pyatspi/xdotool; полная Narrator/VoiceOver/physical screen-reader проверка не заявлена.
 - Energy measurement на этой VM не поддерживается; никакие macOS/GPU numbers не экстраполируются из Linux software rendering.
+- Dependency audit: transitive `zbus 5.19.0` remains affected by RUSTSEC-2026-0724 через upstream `gpui/accesskit/souvlaki/tray` chains; patched zbus 6.9 уже используется для second lineage, но main integration/release acceptance остаётся blocked до upstream-compatible remediation или explicit owner risk acceptance.
 
 ## UI evidence
 
 Все изображения ниже — fresh captures реального запущенного приложения на synthetic fixtures, без protected audio/artwork/account identifiers.
 
-![Home / Моя волна](docs/audit-evidence/day-audit-20261227/shell/shell-01-initial-wave.png)
-![Collapsed sidebar](docs/audit-evidence/day-audit-20261227/shell/shell-02-sidebar-collapsed.png)
-![Search navigation](docs/audit-evidence/day-audit-20261227/shell/shell-04-nav-search.png)
+![Final home](docs/audit-evidence/final-release-20261228/geometry/dark/1024x800-home.png)
+![Final compact home](docs/audit-evidence/final-release-20261228/geometry/dark/600x520-home.png)
+![Final search](docs/audit-evidence/final-release-20261228/geometry/dark/1024x800-search.png)
 ![Account appearance light](docs/audit-evidence/day-audit-20261227/shell/shell-12a-account-appearance-light.png)
 ![Command palette](docs/audit-evidence/day-audit-20261227/shell/shell-13-command-palette.png)
-![Library tracks](docs/audit-evidence/day-audit-20261227/library/library-02-tab-tracks.png)
+![Final library](docs/audit-evidence/final-release-20261228/geometry/dark/1024x800-library.png)
 ![Album detail](docs/audit-evidence/day-audit-20261227/library/library-detail-01-album.png)
 ![Artist detail](docs/audit-evidence/day-audit-20261227/library/library-detail-02-artist.png)
 ![Podcast detail](docs/audit-evidence/day-audit-20261227/library/library-detail-03-podcast.png)
 ![Playlist detail controls](docs/audit-evidence/day-audit-20261227/library/library-14-playlist-detail-controls.png)
 ![Track modal](docs/audit-evidence/day-audit-20261227/library/library-20-track-modal.png)
-![Fixture playback](docs/audit-evidence/day-audit-20261227/player/player-01-fixture-playing.png)
+![Final fixture playback](docs/audit-evidence/final-release-20261228/geometry/dark/1024-player-local-tone.png)
 ![Mouse drag seek](docs/audit-evidence/day-audit-20261227/player/player-04-mouse-drag-seek.png)
 ![Player more menu](docs/audit-evidence/day-audit-20261227/player/player-07-more-menu.png)
-![Queue overlay](docs/audit-evidence/day-audit-20261227/player/player-10-queue-overlay.png)
+![Final queue](docs/audit-evidence/final-release-20261228/geometry/dark/1024-play-queue.png)
 ![Fullscreen hover controls](docs/audit-evidence/day-audit-20261227/player/player-14-fullscreen-hover-controls.png)
 ![Mini player](docs/audit-evidence/day-audit-20261227/player/player-16-mini-player.png)
-![Settings](docs/audit-evidence/day-audit-20261227/settings/settings-01-top.png)
-![Equalizer](docs/audit-evidence/day-audit-20261227/settings/settings-02-eq-sliders.png)
+![Final settings](docs/audit-evidence/final-release-20261228/geometry/dark/1024x800-settings.png)
+![Final equalizer accessibility drag](docs/audit-evidence/final-release-20261228/accessibility-sliders/drag/eq-slider-drag-final.png)
 ![Hotkeys dialog](docs/audit-evidence/day-audit-20261227/settings/settings-03-hotkeys-dialog.png)
-![Responsive 900 light](docs/screenshots/second-polish-20261226/responsive-light/responsive-900-library-player.png)
+![Final responsive compact light](docs/audit-evidence/final-release-20261228/geometry/light/600x520-library.png)
 ![Responsive 1120 dark](docs/screenshots/second-polish-20261226/responsive-dark/responsive-1120-library-player.png)
-![Responsive 1440 dark queue](docs/screenshots/second-polish-20261226/responsive-dark/responsive-1440-queue-player.png)
+![Final 1440 light home](docs/audit-evidence/final-release-20261228/geometry/light/1440x900-home.png)
 ![Redacted device sign-in](docs/screenshots/second-polish-20261226/auth/auth-02-device-code-redacted.png)
 ![Context menu/fullscreen before-after](docs/screenshots/second-polish-20261226/before-after-context-menu-fullscreen.png)
 ![Focused search delayed-query evidence](docs/screenshots/second-polish-20261226/night-closure/search/search-01-delayed-a-newer-b.png)
@@ -150,7 +154,7 @@ Text inputs keep editing keys and OS shortcuts; global playback keys are intenti
 ![Synthetic bookmark hotkey evidence](docs/screenshots/second-polish-20261226/night-closure/search/search-11b-nonmusic-bookmark-hotkey.png)
 ![Debouncing input state evidence](docs/screenshots/second-polish-20261226/night-closure/search-state/search/search-01b-new-query-immediate-debouncing-state.png)
 
-Полный текущий DAY-AUDIT набор captures и machine-readable manifests: [docs/audit-evidence/day-audit-20261227/](docs/audit-evidence/day-audit-20261227/). Исторический second-polish набор: [docs/screenshots/second-polish-20261226/](docs/screenshots/second-polish-20261226/) и [docs/audit-evidence/second-polish-20261226/](docs/audit-evidence/second-polish-20261226/). Первый closure evidence set сохранён в [docs/screenshots/parity-closure-20261226/](docs/screenshots/parity-closure-20261226/) и [docs/audit-evidence/parity-closure-20261226/](docs/audit-evidence/parity-closure-20261226/). Legacy v1 walkthrough/seek captures сохранены в [docs/screenshots/v1/](docs/screenshots/v1/) для transport history, но не являются current-state evidence.
+Полный final-release набор captures, matrices, raw performance logs и checksums: [docs/audit-evidence/final-release-20261228/](docs/audit-evidence/final-release-20261228/). Предыдущий DAY-AUDIT набор: [docs/audit-evidence/day-audit-20261227/](docs/audit-evidence/day-audit-20261227/). Исторический second-polish набор: [docs/screenshots/second-polish-20261226/](docs/screenshots/second-polish-20261226/) и [docs/audit-evidence/second-polish-20261226/](docs/audit-evidence/second-polish-20261226/). Первый closure evidence set сохранён в [docs/screenshots/parity-closure-20261226/](docs/screenshots/parity-closure-20261226/) и [docs/audit-evidence/parity-closure-20261226/](docs/audit-evidence/parity-closure-20261226/). Legacy v1 walkthrough/seek captures сохранены в [docs/screenshots/v1/](docs/screenshots/v1/) для transport history, но не являются current-state evidence.
 
 ## Архитектура
 
@@ -174,7 +178,7 @@ Text inputs keep editing keys and OS shortcuts; global playback keys are intenti
 5. Официальный Electron client измерялся только в region-blocked unauthenticated idle состоянии; это **не** startup/playback parity и используется только как coarse resource reference.
 6. Нативные macOS/Windows/GPU/energy numbers не выводятся из Linux VM.
 
-Свежий owner-acceptance release probe на exact final binary: startup-to-window `1.224–1.226s`; Home idle `199.7–201.4 MiB RSS / 153.6–155.4 MiB PSS / 0.79–1.00%` одного ядра; fixture playing `207.5–227.0/159.8–179.3 MiB / 5.16–5.17%`; paused `0.99–1.19%`; 1000-row scroll input-capture upper bound `214 ms p50 / 219 ms p95`. OWNER-AUDIT 2030 показал, что старый 32-key volume settle `1716–1809 ms` в основном отражал scripted per-process xdotool cadence (`~1.4–1.6s` dispatch) и measurement overhead; batch post-input terminal observation был только upper bound `110.6ms` baseline / `82.5ms` candidate, поэтому exact speed win не заявлен. Доказанный measurable результат оптимизации — сокращение redundant atomic settings writes `33→4` при terminal volume `100%`. Официальный client reference ограничен region-blocked idle и не является same-workload playback comparison. Свежие и исторические numbers: [docs/benchmarks.md](docs/benchmarks.md), [docs/OWNER_ACCEPTANCE_2026-12-27.md](docs/OWNER_ACCEPTANCE_2026-12-27.md), [docs/OWNER_AUDIT_2030_2026-12-27.md](docs/OWNER_AUDIT_2030_2026-12-27.md) и [docs/DAY_AUDIT_2026-12-27.md](docs/DAY_AUDIT_2026-12-27.md).
+Свежий final release probe на exact audited binary: startup-to-window `1.224–1.236s`; Home idle `200.8–201.6 MiB RSS / 154.8–155.6 MiB PSS / 0.6–0.8%` одного ядра; fixture playing `209.9–228.4/162.2–180.8 MiB / 4.37–5.16%`; paused `1.19–1.20%`; 1000-row scroll input-capture upper bound `221 ms p50 / 228 ms p95`. OWNER-AUDIT 2030 показал, что старый 32-key volume settle `1716–1809 ms` в основном отражал scripted per-process xdotool cadence (`~1.4–1.6s` dispatch) и measurement overhead; batch post-input terminal observation был только upper bound `110.6ms` baseline / `82.5ms` candidate, поэтому exact speed win не заявлен. Доказанный measurable результат оптимизации — сокращение redundant atomic settings writes `33→4` при terminal volume `100%`. Официальный client reference ограничен region-blocked idle и не является same-workload playback comparison. Свежие и исторические numbers: [docs/benchmarks.md](docs/benchmarks.md), [docs/OWNER_ACCEPTANCE_2026-12-27.md](docs/OWNER_ACCEPTANCE_2026-12-27.md), [docs/OWNER_AUDIT_2030_2026-12-27.md](docs/OWNER_AUDIT_2030_2026-12-27.md) и [docs/DAY_AUDIT_2026-12-27.md](docs/DAY_AUDIT_2026-12-27.md).
 
 ## Сборка из исходников
 
@@ -207,8 +211,10 @@ python3 scripts/ui_fixture_audit.py --scenario responsive --theme light --out /t
 python3 scripts/fixture_performance_probe.py --binary target/release/yandexfast --out /tmp/yf-perf-1 --fixture-track-limit 1
 python3 scripts/fixture_performance_probe.py --binary target/release/yandexfast --out /tmp/yf-perf-1000 --fixture-track-limit 1000
 python3 scripts/ui_polish_audit.py --binary target/release/yandexfast --out /tmp/yf-polish --phase all
-python3 scripts/ui_locale_visual_matrix.py --binary target/release/yandexfast --out /tmp/yf-locale-visual
+python3 scripts/ui_locale_visual_matrix.py --binary target/release/yandexfast --out /tmp/yf-locale-visual --widths 900,1120,1280,1440
+python3 scripts/ui_owner_geometry_audit.py --binary target/release/yandexfast --out /tmp/yf-geometry
 python3 scripts/ui_dynamic_local_controls_audit.py --binary target/release/yandexfast --output /tmp/yf-dynamic-local
+python3 scripts/ui_token_removal_retry_audit.py --binary target/release/yandexfast --out /tmp/yf-token-retry
 python3 scripts/build_ui_inventory.py --matrix /tmp/yf-polish/polish-matrix.json --runtime-root /tmp/yf-polish --out /tmp/yf-inventory.json
 ```
 
@@ -229,4 +235,6 @@ UI harness использует generated non-musical tones/artwork и isolated 
 - [Installation](docs/installation.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Changelog](CHANGELOG.md)
+- [Final release audit](docs/FINAL_RELEASE_AUDIT_2026-12-28.md)
+- [Third-party Rust license notices](THIRD_PARTY_LICENSES.html) — regenerate with `./scripts/generate-third-party-licenses.sh` (`cargo-about` required)
 - [English documentation](docs/en/README.md)

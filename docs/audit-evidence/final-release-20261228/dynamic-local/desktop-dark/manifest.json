@@ -1,0 +1,2262 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    900,
+    700
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.4287281036376953,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.377,
+      "kind": "launch",
+      "message": "pid=513663 viewport=1120x700 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.758,
+      "kind": "capture",
+      "message": "home-00-smart-collection-desktop-dark",
+      "file": "home-00-smart-collection-desktop-dark.png"
+    },
+    {
+      "time": 6.999,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 7.51,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 8.047,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 8.54,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 9.048,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 9.558,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 10.077,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 10.534,
+      "kind": "action",
+      "message": "mouse-click 'Забытые любимые, Лайкнутые треки, которые давно не звучали' occurrence=0 button=1 modifiers=none at=1048,1060"
+    },
+    {
+      "time": 14.455,
+      "kind": "capture",
+      "message": "home-01-smart-mouse-playing",
+      "file": "home-01-smart-mouse-playing.png"
+    },
+    {
+      "time": 15.769,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 15.883,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 15.978,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 16.097,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 16.234,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 16.346,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 16.452,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 16.552,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 16.666,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 16.795,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 16.889,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 16.983,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 17.129,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 17.247,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 17.363,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 17.493,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 17.604,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 17.701,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 17.805,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 17.914,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 18.005,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 18.114,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 18.233,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 18.333,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 18.43,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 18.53,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 18.62,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 18.716,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 18.812,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 18.913,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 19.011,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 19.115,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 19.213,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 19.329,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 19.431,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 20.445,
+      "kind": "capture",
+      "message": "home-02-smart-keyboard-restarted",
+      "file": "home-02-smart-keyboard-restarted.png"
+    },
+    {
+      "time": 20.588,
+      "kind": "action",
+      "message": "mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,873"
+    },
+    {
+      "time": 21.967,
+      "kind": "capture",
+      "message": "nonmusic-00-dynamic-controls-desktop-dark",
+      "file": "nonmusic-00-dynamic-controls-desktop-dark.png"
+    },
+    {
+      "time": 22.192,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Shelf' occurrence=0 button=1 modifiers=none at=1392,802"
+    },
+    {
+      "time": 22.922,
+      "kind": "capture",
+      "message": "nonmusic-01-continue-shelf-mouse-library-podcasts",
+      "file": "nonmusic-01-continue-shelf-mouse-library-podcasts.png"
+    },
+    {
+      "time": 23.145,
+      "kind": "action",
+      "message": "mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,873"
+    },
+    {
+      "time": 24.504,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 24.609,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 24.708,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 24.808,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 24.905,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 25.011,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 25.109,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 25.224,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 25.339,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 25.445,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 25.549,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 25.653,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 25.771,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 25.885,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 25.985,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 26.692,
+      "kind": "capture",
+      "message": "nonmusic-02-continue-episodes-keyboard-library-podcasts",
+      "file": "nonmusic-02-continue-episodes-keyboard-library-podcasts.png"
+    },
+    {
+      "time": 26.86,
+      "kind": "action",
+      "message": "mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,873"
+    },
+    {
+      "time": 28.397,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 28.805,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Grid Mix' occurrence=0 button=1 modifiers=none at=1067,1077"
+    },
+    {
+      "time": 29.439,
+      "kind": "capture",
+      "message": "nonmusic-03-mix-grid-mouse-open",
+      "file": "nonmusic-03-mix-grid-mouse-open.png"
+    },
+    {
+      "time": 29.599,
+      "kind": "action",
+      "message": "mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,873"
+    },
+    {
+      "time": 30.984,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 31.098,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 31.212,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 31.315,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 31.419,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 31.52,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 31.62,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 31.751,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 31.851,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 31.961,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 32.08,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 32.219,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 32.317,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 32.417,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 32.53,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 32.665,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 32.759,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 33.416,
+      "kind": "capture",
+      "message": "nonmusic-04-mix-grid-keyboard-open",
+      "file": "nonmusic-04-mix-grid-keyboard-open.png"
+    },
+    {
+      "time": 33.596,
+      "kind": "action",
+      "message": "mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,873"
+    },
+    {
+      "time": 35.133,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 35.602,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 36.072,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 36.541,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 37.011,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 37.437,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Chart Fixture Album, Альбом · Synthetic Fixture' occurrence=0 button=1 modifiers=none at=1067,1033"
+    },
+    {
+      "time": 38.179,
+      "kind": "capture",
+      "message": "nonmusic-05-chart-card-mouse-detail",
+      "file": "nonmusic-05-chart-card-mouse-detail.png"
+    },
+    {
+      "time": 38.426,
+      "kind": "action",
+      "message": "mouse-click 'Слушать' occurrence=0 button=1 modifiers=none at=1250,870"
+    },
+    {
+      "time": 40.717,
+      "kind": "capture",
+      "message": "nonmusic-05b-play-all-mouse-playing",
+      "file": "nonmusic-05b-play-all-mouse-playing.png"
+    },
+    {
+      "time": 41.849,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 41.976,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 42.116,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 42.245,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 42.398,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 42.517,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 42.643,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 42.774,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 42.897,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 43.048,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 43.199,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 43.329,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 43.457,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 43.591,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 44.619,
+      "kind": "capture",
+      "message": "nonmusic-05c-play-all-keyboard-restarted",
+      "file": "nonmusic-05c-play-all-keyboard-restarted.png"
+    },
+    {
+      "time": 44.78,
+      "kind": "action",
+      "message": "mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=978,658"
+    },
+    {
+      "time": 45.696,
+      "kind": "capture",
+      "message": "nonmusic-06-chart-card-back",
+      "file": "nonmusic-06-chart-card-back.png"
+    },
+    {
+      "time": 45.845,
+      "kind": "action",
+      "message": "mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,873"
+    },
+    {
+      "time": 47.198,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 47.298,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 47.41,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 47.508,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 47.618,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 47.726,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 47.829,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 47.927,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 48.028,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 48.135,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 48.234,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 48.335,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 48.45,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 48.552,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 48.647,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 48.758,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 48.864,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 48.965,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 49.061,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 49.82,
+      "kind": "capture",
+      "message": "nonmusic-07-chart-card-keyboard-detail",
+      "file": "nonmusic-07-chart-card-keyboard-detail.png"
+    },
+    {
+      "time": 49.979,
+      "kind": "action",
+      "message": "mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=978,658"
+    },
+    {
+      "time": 50.622,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 51.847,
+      "kind": "action",
+      "message": "type 'emptyquery'"
+    },
+    {
+      "time": 53.828,
+      "kind": "capture",
+      "message": "search-00-empty-state",
+      "file": "search-00-empty-state.png"
+    },
+    {
+      "time": 53.868,
+      "kind": "action",
+      "message": "key ctrl+a"
+    },
+    {
+      "time": 54.627,
+      "kind": "action",
+      "message": "type 'fullquery'"
+    },
+    {
+      "time": 57.144,
+      "kind": "capture",
+      "message": "search-01-populated-after-empty",
+      "file": "search-01-populated-after-empty.png"
+    },
+    {
+      "time": 57.31,
+      "kind": "action",
+      "message": "mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=829,925"
+    },
+    {
+      "time": 58.304,
+      "kind": "action",
+      "message": "mouse-click 'Альбомы' occurrence=0 button=1 modifiers=none at=1484,687"
+    },
+    {
+      "time": 59.019,
+      "kind": "capture",
+      "message": "library-00-albums-mouse",
+      "file": "library-00-albums-mouse.png"
+    },
+    {
+      "time": 59.159,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 59.262,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 59.367,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 59.494,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 59.604,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 59.732,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 59.843,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 59.953,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 60.053,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 60.166,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 60.266,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 60.37,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 60.481,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 60.603,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 60.726,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 60.845,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 60.956,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 61.642,
+      "kind": "capture",
+      "message": "library-01-artists-keyboard",
+      "file": "library-01-artists-keyboard.png"
+    },
+    {
+      "time": 61.858,
+      "kind": "action",
+      "message": "mouse-click 'Альбомы' occurrence=0 button=1 modifiers=none at=1484,687"
+    },
+    {
+      "time": 62.603,
+      "kind": "action",
+      "message": "mouse-click 'А–Я' occurrence=0 button=1 modifiers=none at=1330,753"
+    },
+    {
+      "time": 63.27,
+      "kind": "capture",
+      "message": "library-02-sort-title-mouse",
+      "file": "library-02-sort-title-mouse.png"
+    },
+    {
+      "time": 63.375,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 63.501,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 63.633,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 63.753,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 63.872,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 63.979,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 64.134,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 64.249,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 64.365,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 64.474,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 64.59,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 64.695,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 64.808,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 64.933,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 65.032,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 65.133,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 65.265,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 65.368,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 65.473,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 65.591,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 65.712,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 65.833,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 65.944,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 66.056,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 66.709,
+      "kind": "capture",
+      "message": "library-03-sort-reverse-keyboard",
+      "file": "library-03-sort-reverse-keyboard.png"
+    },
+    {
+      "time": 66.75,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 68.045,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 68.444,
+      "kind": "action",
+      "message": "mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1203,1071"
+    },
+    {
+      "time": 69.236,
+      "kind": "capture",
+      "message": "settings-00-advanced-desktop-dark",
+      "file": "settings-00-advanced-desktop-dark.png"
+    },
+    {
+      "time": 69.277,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 69.76,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 69.969,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 70.147,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 70.324,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 70.533,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 70.715,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 70.908,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 71.078,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 71.249,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 71.445,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 71.616,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 71.868,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 72.061,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 72.262,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 72.468,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 72.647,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 73.404,
+      "kind": "capture",
+      "message": "settings-01-hotkeys-keyboard-dialog",
+      "file": "settings-01-hotkeys-keyboard-dialog.png"
+    },
+    {
+      "time": 73.428,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 73.971,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 75.117,
+      "kind": "action",
+      "message": "mouse-click 'Включить lite-версию' occurrence=0 button=1 modifiers=none at=1428,756"
+    },
+    {
+      "time": 75.737,
+      "kind": "action",
+      "message": "mouse-click 'Включить lite-версию' occurrence=0 button=1 modifiers=none at=1428,756"
+    },
+    {
+      "time": 76.317,
+      "kind": "action",
+      "message": "mouse-click 'Плавные переходы между треками' occurrence=0 button=1 modifiers=none at=1428,924"
+    },
+    {
+      "time": 76.915,
+      "kind": "action",
+      "message": "mouse-click 'Плавные переходы между треками' occurrence=0 button=1 modifiers=none at=1428,924"
+    },
+    {
+      "time": 77.538,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 78.091,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 78.701,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 79.33,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 79.934,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 80.48,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 81.023,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 81.575,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 82.137,
+      "kind": "action",
+      "message": "mouse-click 'Светлая тема' occurrence=0 button=1 modifiers=none at=1428,1097"
+    },
+    {
+      "time": 82.742,
+      "kind": "action",
+      "message": "mouse-click 'Светлая тема' occurrence=0 button=1 modifiers=none at=1428,1097"
+    },
+    {
+      "time": 83.32,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 83.894,
+      "kind": "action",
+      "message": "mouse-click 'Компактная панель' occurrence=0 button=1 modifiers=none at=1428,1067"
+    },
+    {
+      "time": 84.498,
+      "kind": "action",
+      "message": "mouse-click 'Компактная панель' occurrence=0 button=1 modifiers=none at=1428,1067"
+    },
+    {
+      "time": 85.099,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 85.698,
+      "kind": "action",
+      "message": "mouse-click 'Компактные треки' occurrence=0 button=1 modifiers=none at=1428,1037"
+    },
+    {
+      "time": 86.477,
+      "kind": "action",
+      "message": "mouse-click 'Подсказки клавиш' occurrence=0 button=1 modifiers=none at=1428,1085"
+    },
+    {
+      "time": 87.122,
+      "kind": "action",
+      "message": "mouse-click 'Подсказки клавиш' occurrence=0 button=1 modifiers=none at=1428,1085"
+    },
+    {
+      "time": 87.731,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 88.28,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 88.837,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 89.413,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 89.979,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 90.553,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 91.113,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 91.658,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 92.21,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 92.789,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 93.346,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 93.904,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 94.467,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 95.014,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 95.561,
+      "kind": "action",
+      "message": "mouse-click 'Уведомления смены трека' occurrence=0 button=1 modifiers=none at=1428,1083"
+    },
+    {
+      "time": 96.171,
+      "kind": "action",
+      "message": "mouse-click 'Уведомления смены трека' occurrence=0 button=1 modifiers=none at=1428,1083"
+    },
+    {
+      "time": 96.501,
+      "kind": "capture",
+      "message": "settings-02-local-switches-mouse",
+      "file": "settings-02-local-switches-mouse.png"
+    },
+    {
+      "time": 96.543,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 97.735,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 98.316,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 98.883,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 99.432,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 99.997,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 100.552,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 101.101,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 101.682,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 102.237,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 102.574,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 102.747,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 102.968,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 103.166,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 103.349,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 103.546,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 103.717,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 103.929,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 104.113,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 104.308,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 104.482,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 104.651,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 104.84,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 105.035,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 105.213,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 105.413,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 105.595,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 105.777,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 105.946,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 106.141,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 106.313,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 106.516,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 106.712,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 106.912,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 107.129,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 107.311,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 107.492,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 107.664,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 107.859,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 108.062,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 108.261,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 108.461,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 109.294,
+      "kind": "action",
+      "message": "mouse-click 'Компактная панель' occurrence=0 button=1 modifiers=none at=1428,1067"
+    },
+    {
+      "time": 109.617,
+      "kind": "capture",
+      "message": "settings-03-compact-sidebar-keyboard",
+      "file": "settings-03-compact-sidebar-keyboard.png"
+    },
+    {
+      "time": 109.657,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 110.779,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 111.343,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 111.889,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 112.231,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 112.406,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 112.568,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 112.764,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 112.95,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 113.134,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 113.311,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 113.484,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 113.675,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 113.862,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 114.053,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 114.226,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 114.397,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 114.581,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 114.765,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 114.969,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 115.166,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 115.333,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 115.516,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 115.7,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 116.51,
+      "kind": "capture",
+      "message": "settings-04-language-english-keyboard",
+      "file": "settings-04-language-english-keyboard.png"
+    },
+    {
+      "time": 116.871,
+      "kind": "action",
+      "message": "mouse-click 'Русский' occurrence=0 button=1 modifiers=none at=1000,1074"
+    },
+    {
+      "time": 117.615,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 118.696,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 119.263,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 119.823,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 120.395,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 121.025,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 121.594,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 122.132,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 122.67,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 123.258,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 123.822,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 124.393,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 124.93,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 125.509,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 126.057,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 126.627,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 127.173,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 127.739,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 128.304,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 128.787,
+      "kind": "action",
+      "message": "mouse-click '1.25x' occurrence=0 button=1 modifiers=none at=1096,1069"
+    },
+    {
+      "time": 129.493,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 130.042,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 130.632,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 131.182,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 131.665,
+      "kind": "action",
+      "message": "mouse-click '3с' occurrence=0 button=1 modifiers=none at=1266,1098"
+    },
+    {
+      "time": 132.394,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 132.911,
+      "kind": "action",
+      "message": "mouse-click 'Быстрый' occurrence=0 button=1 modifiers=none at=1253,1064"
+    },
+    {
+      "time": 133.355,
+      "kind": "capture",
+      "message": "settings-05-local-playback-choices-mouse",
+      "file": "settings-05-local-playback-choices-mouse.png"
+    },
+    {
+      "time": 133.483,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 133.68,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 133.844,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 134.021,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 134.229,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 134.413,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 134.6,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 134.779,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 134.978,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 135.162,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 135.364,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 135.546,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 135.742,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 135.921,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 136.096,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 136.288,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 136.465,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 136.635,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 136.818,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 137.013,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 137.212,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 137.395,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 137.568,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 137.763,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 137.941,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 138.114,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 138.295,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 138.466,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 138.645,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 138.819,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 139.059,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 139.248,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 139.433,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 139.605,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 139.772,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 139.964,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 140.139,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 140.333,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 140.525,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 140.7,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 140.909,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 141.104,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 141.311,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 141.495,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 141.659,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 141.859,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 142.03,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 142.215,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 142.397,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 142.563,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 142.736,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 142.919,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 143.082,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 143.274,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 143.446,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 143.612,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 143.804,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 143.995,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 144.186,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 144.361,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 144.547,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 144.725,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 144.898,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 145.094,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 145.356,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 145.525,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 145.703,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 145.865,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 146.062,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 146.248,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 146.425,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 146.596,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 146.767,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 146.957,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 147.181,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 147.379,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 147.615,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 148.341,
+      "kind": "capture",
+      "message": "settings-06-prefetch-off-keyboard",
+      "file": "settings-06-prefetch-off-keyboard.png"
+    },
+    {
+      "time": 148.602,
+      "kind": "action",
+      "message": "mouse-click 'Баланс' occurrence=1 button=1 modifiers=none at=1169,1064"
+    },
+    {
+      "time": 149.165,
+      "kind": "action",
+      "message": "mouse-click '1x' occurrence=0 button=1 modifiers=none at=1044,679"
+    },
+    {
+      "time": 149.68,
+      "kind": "action",
+      "message": "mouse-click '1.5с' occurrence=0 button=1 modifiers=none at=1217,1020"
+    },
+    {
+      "time": 149.95,
+      "kind": "action",
+      "message": "resize 700x700"
+    },
+    {
+      "time": 150.939,
+      "kind": "action",
+      "message": "mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=757,869"
+    },
+    {
+      "time": 152.288,
+      "kind": "capture",
+      "message": "compact-700-nonmusic-dynamic-dark",
+      "file": "compact-700-nonmusic-dynamic-dark.png"
+    },
+    {
+      "time": 152.351,
+      "kind": "action",
+      "message": "resize 900x700"
+    },
+    {
+      "time": 153.305,
+      "kind": "action",
+      "message": "mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=829,925"
+    },
+    {
+      "time": 154.311,
+      "kind": "action",
+      "message": "mouse-click 'Альбомы' occurrence=0 button=1 modifiers=none at=1180,743"
+    },
+    {
+      "time": 154.963,
+      "kind": "capture",
+      "message": "compact-900-library-albums-dark",
+      "file": "compact-900-library-albums-dark.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

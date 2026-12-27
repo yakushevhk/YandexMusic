@@ -1,0 +1,45 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    700,
+    700
+  ],
+  "theme": "light",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.4343092441558838,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.49,
+      "kind": "launch",
+      "message": "pid=516661 viewport=700x700 theme=light locale=ru auth=True"
+    },
+    {
+      "time": 6.489,
+      "kind": "action",
+      "message": "mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=967,869"
+    },
+    {
+      "time": 8.027,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 8.485,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 8.816,
+      "kind": "capture",
+      "message": "visual-700x700-light-nonmusic",
+      "file": "visual-700x700-light-nonmusic.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

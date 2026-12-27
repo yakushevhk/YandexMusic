@@ -1,0 +1,72 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1024,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.4287171363830566,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.561,
+      "kind": "launch",
+      "message": "pid=519146 viewport=1024x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.56,
+      "kind": "action",
+      "message": "mouse-click 'Аккаунт' occurrence=0 button=1 modifiers=none at=871,1183"
+    },
+    {
+      "time": 7.113,
+      "kind": "action",
+      "message": "mouse-click 'Выйти' occurrence=0 button=1 modifiers=none at=946,1163"
+    },
+    {
+      "time": 8.656,
+      "kind": "capture",
+      "message": "token-removal-failure-warning",
+      "file": "token-removal-failure-warning.png"
+    },
+    {
+      "time": 8.732,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 8.814,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 8.893,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 10.482,
+      "kind": "capture",
+      "message": "token-removal-retry-still-blocked",
+      "file": "token-removal-retry-still-blocked.png"
+    },
+    {
+      "time": 10.612,
+      "kind": "action",
+      "message": "mouse-click 'Повторить' occurrence=0 button=1 modifiers=none at=1279,1090"
+    },
+    {
+      "time": 12.293,
+      "kind": "capture",
+      "message": "token-removal-retry-cleared",
+      "file": "token-removal-retry-cleared.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

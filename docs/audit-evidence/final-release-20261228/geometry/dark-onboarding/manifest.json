@@ -1,0 +1,30 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1024,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.43263840675354,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.304,
+      "kind": "launch",
+      "message": "pid=523291 viewport=1024x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 3.7,
+      "kind": "capture",
+      "message": "dark-1024-onboarding",
+      "file": "dark-1024-onboarding.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

@@ -1,0 +1,74 @@
+[  1.407] launch: pid=518343 viewport=1280x800 theme=dark locale=ru auth=True
+[ 12.127] action: key ctrl+3
+[ 12.326] action: key ctrl+5
+[ 12.438] action: key ctrl+3
+[ 12.608] action: key ctrl+5
+[ 12.710] action: key ctrl+3
+[ 12.917] action: key ctrl+5
+[ 13.023] action: key ctrl+3
+[ 13.225] action: click 'Коллекция' occurrence=0 -> True
+[ 14.005] action: click 'Треки' occurrence=0 -> True
+[ 19.803] action: click 'Мне нравится' occurrence=1 -> True
+[ 28.754] action: key k
+[ 34.406] action: key ctrl+1
+[ 36.924] finish: checks=0 failed=0 exit=-15
+{
+  "platform": "linux-x11-software-vm",
+  "method": "synthetic non-musical fixture; /proc RSS/PSS sampled every 200ms; CPU is percent of one core; input latency includes X11 capture and is an upper bound",
+  "fixture_track_limit": 1000,
+  "startup_to_mapped_window_seconds": 1.236,
+  "home_idle": {
+    "pids": 1,
+    "rss_mib": 200.8,
+    "pss_mib": 154.8,
+    "cpu_percent_one_core": 0.8,
+    "seconds": 5.0
+  },
+  "navigation_input_latency": {
+    "samples": 7,
+    "p50_ms": 167.9,
+    "p95_ms": 190.8,
+    "max_ms": 190.8,
+    "peak_rss_mib": 225.5,
+    "peak_pss_mib": 177.9,
+    "note": "upper bound until Linux AT-SPI tree changes after Ctrl+3/Ctrl+5; includes accessibility query overhead"
+  },
+  "library_scroll": {
+    "samples": 7,
+    "input_capture_latency_ms_upper_bound": {
+      "p50": 221.0,
+      "p95": 228.0,
+      "max": 228.0
+    },
+    "cpu_percent_one_core": 46.43,
+    "end_rss_mib": 225.6,
+    "end_pss_mib": 178.0,
+    "peak_rss_mib": 225.6,
+    "peak_pss_mib": 178.0,
+    "note": "capture latency is an upper bound because X11 image capture itself is included"
+  },
+  "fixture_playback_position_after_start": 2.214999961853027,
+  "fixture_playing": {
+    "pids": 1,
+    "rss_mib": 228.4,
+    "pss_mib": 180.8,
+    "cpu_percent_one_core": 5.16,
+    "seconds": 5.0
+  },
+  "fixture_paused": {
+    "pids": 1,
+    "rss_mib": 228.4,
+    "pss_mib": 180.8,
+    "cpu_percent_one_core": 1.2,
+    "seconds": 5.0
+  },
+  "player_command_burst_32_volume": {
+    "dispatch_ms": 1484,
+    "settled_to_terminal_ms": 1571,
+    "initial_volume": 82.0,
+    "final_volume": 100.0,
+    "peak_rss_mib": 228.5,
+    "peak_pss_mib": 180.8
+  },
+  "status": "PASS"
+}

@@ -1,0 +1,25 @@
+{
+  "counts": {
+    "PASS": 3
+  },
+  "rows": [
+    {
+      "control": "logout token removal failure warning",
+      "status": "PASS",
+      "observed": "account=True logout=True warning=True retry=True",
+      "evidence": "token-removal-failure-warning.png"
+    },
+    {
+      "control": "keyboard retry keeps truthful filesystem error",
+      "status": "PASS",
+      "observed": "tabs=2 focused=['Повторить'] warning=True directory=True",
+      "evidence": "token-removal-retry-still-blocked.png"
+    },
+    {
+      "control": "mouse retry clears warning after local recovery",
+      "status": "PASS",
+      "observed": "clicked=True cleared=True token_exists=False",
+      "evidence": "token-removal-retry-cleared.png"
+    }
+  ]
+}

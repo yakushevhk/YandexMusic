@@ -76,7 +76,7 @@ def main() -> int:
         )
         try:
             h.launch()
-            for width, height, compact in ((1024, 800, False), (1440, 900, False), (600, 520, True)):
+            for width, height, compact in ((1024, 800, False), (1280, 800, False), (1440, 900, False), (600, 520, True)):
                 h.resize_to(width, height, settle=0.75)
                 geom = window_geometry(h)
                 nav_extent = h.object_extents("Коллекция")

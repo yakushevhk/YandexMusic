@@ -1,0 +1,162 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1440,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2209529876708984,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.386,
+      "kind": "launch",
+      "message": "pid=520007 viewport=900x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.463,
+      "kind": "capture",
+      "message": "00-home-900-dark-ru",
+      "file": "00-home-900-dark-ru.png"
+    },
+    {
+      "time": 6.497,
+      "kind": "action",
+      "message": "resize 900x800"
+    },
+    {
+      "time": 7.639,
+      "kind": "capture",
+      "message": "900-home",
+      "file": "900-home.png"
+    },
+    {
+      "time": 7.829,
+      "kind": "action",
+      "message": "mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=939,667"
+    },
+    {
+      "time": 8.392,
+      "kind": "capture",
+      "message": "900-search",
+      "file": "900-search.png"
+    },
+    {
+      "time": 8.572,
+      "kind": "action",
+      "message": "mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,875"
+    },
+    {
+      "time": 9.152,
+      "kind": "capture",
+      "message": "900-library",
+      "file": "900-library.png"
+    },
+    {
+      "time": 9.256,
+      "kind": "action",
+      "message": "resize 1120x800"
+    },
+    {
+      "time": 10.142,
+      "kind": "capture",
+      "message": "1120-home",
+      "file": "1120-home.png"
+    },
+    {
+      "time": 10.359,
+      "kind": "action",
+      "message": "mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=939,667"
+    },
+    {
+      "time": 10.93,
+      "kind": "capture",
+      "message": "1120-search",
+      "file": "1120-search.png"
+    },
+    {
+      "time": 11.09,
+      "kind": "action",
+      "message": "mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,875"
+    },
+    {
+      "time": 11.673,
+      "kind": "capture",
+      "message": "1120-library",
+      "file": "1120-library.png"
+    },
+    {
+      "time": 11.745,
+      "kind": "action",
+      "message": "resize 1280x800"
+    },
+    {
+      "time": 12.643,
+      "kind": "capture",
+      "message": "1280-home",
+      "file": "1280-home.png"
+    },
+    {
+      "time": 12.893,
+      "kind": "action",
+      "message": "mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=939,667"
+    },
+    {
+      "time": 13.48,
+      "kind": "capture",
+      "message": "1280-search",
+      "file": "1280-search.png"
+    },
+    {
+      "time": 13.645,
+      "kind": "action",
+      "message": "mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,875"
+    },
+    {
+      "time": 14.23,
+      "kind": "capture",
+      "message": "1280-library",
+      "file": "1280-library.png"
+    },
+    {
+      "time": 14.305,
+      "kind": "action",
+      "message": "resize 1440x800"
+    },
+    {
+      "time": 15.203,
+      "kind": "capture",
+      "message": "1440-home",
+      "file": "1440-home.png"
+    },
+    {
+      "time": 15.459,
+      "kind": "action",
+      "message": "mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=939,667"
+    },
+    {
+      "time": 16.041,
+      "kind": "capture",
+      "message": "1440-search",
+      "file": "1440-search.png"
+    },
+    {
+      "time": 16.21,
+      "kind": "action",
+      "message": "mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,875"
+    },
+    {
+      "time": 16.808,
+      "kind": "capture",
+      "message": "1440-library",
+      "file": "1440-library.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

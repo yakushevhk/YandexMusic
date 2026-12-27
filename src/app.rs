@@ -1347,6 +1347,8 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Настройки звука" => "Дыбыс баптаулары",
         "Оптимальное использует сбалансированный поток; Превосходное — FLAC/FLAC-MP4, когда Яндекс его отдаёт." => "Оңтайлы режим теңдестірілген ағынды қолданады; Керемет режим Яндекс берсе FLAC/FLAC-MP4 пайдаланады.",
         "уровень" => "деңгей",
+        "Громкость" => "Дыбыс деңгейі",
+        "Уровень эквалайзера" => "Эквалайзер деңгейі",
         "Включить эквалайзер" => "Эквалайзерді қосу",
         "По умолчанию" => "Әдепкі бойынша",
         "Своя настройка" => "Өз баптауы",
@@ -1859,6 +1861,8 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Настройки звука" => "Ovoz sozlamalari",
         "Оптимальное использует сбалансированный поток; Превосходное — FLAC/FLAC-MP4, когда Яндекс его отдаёт." => "Optimal rejim muvozanatli oqimdan foydalanadi; Ajoyib rejim Yandex taqdim etsa FLAC/FLAC-MP4 ishlatadi.",
         "уровень" => "daraja",
+        "Громкость" => "Ovoz balandligi",
+        "Уровень эквалайзера" => "Ekvalayzer darajasi",
         "Включить эквалайзер" => "Ekvalayzerni yoqish",
         "По умолчанию" => "Sukut bo‘yicha",
         "Своя настройка" => "O‘zining sozlamasi",
@@ -16723,6 +16727,10 @@ impl YandexFast {
                         "60", "170", "310", "600", "1k", "3k", "6k", "12k", "14k", "16k",
                     ])
                     .map(|(slider, label)| {
+                        let unit = if label.ends_with('k') { "kHz" } else { "Hz" };
+                        let frequency = label.trim_end_matches('k');
+                        let accessibility_label =
+                            format!("{} {frequency} {unit}", self.tr("Эквалайзер", "Equalizer"));
                         div()
                             .v_flex()
                             .w(px(24.))
@@ -16735,7 +16743,12 @@ impl YandexFast {
                                     .flex()
                                     .items_center()
                                     .justify_center()
-                                    .child(Slider::new(slider).vertical().disabled(!eq_enabled)),
+                                    .child(
+                                        Slider::new(slider)
+                                            .vertical()
+                                            .disabled(!eq_enabled)
+                                            .accessibility_label(accessibility_label),
+                                    ),
                             )
                             .child(
                                 div()
@@ -16768,7 +16781,10 @@ impl YandexFast {
                                     .child(
                                         Slider::new(&self.eq_preamp_slider)
                                             .vertical()
-                                            .disabled(!eq_enabled),
+                                            .disabled(!eq_enabled)
+                                            .accessibility_label(
+                                                self.tr("Уровень эквалайзера", "Equalizer level"),
+                                            ),
                                     ),
                             )
                             .child(
@@ -31174,7 +31190,11 @@ impl YandexFast {
                                         .flex()
                                         .items_center()
                                         .justify_center()
-                                        .child(Slider::new(&self.volume_slider).vertical()),
+                                        .child(
+                                            Slider::new(&self.volume_slider)
+                                                .vertical()
+                                                .accessibility_label(self.tr("Громкость", "Volume")),
+                                        ),
                                 ),
                         )
                     }),

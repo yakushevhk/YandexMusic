@@ -1479,8 +1479,9 @@ def run_settings(h: AppHarness, m: PolishMatrix) -> None:
     mouse(h, "Эквалайзер", occurrence=1, settle=0.5)
     cap = h.capture("settings-02-eq-sliders")
     sliders = h.slider_values()
-    eq_ok = len(sliders) >= 10
-    m.check("settings", "equalizer expanded sliders", "EQ expansion exposes ten frequency sliders", eq_ok, f"sliders={len(sliders)}", cap)
+    unnamed = sum(1 for name, _ in sliders if not name)
+    eq_ok = len(sliders) >= 10 and unnamed == 0
+    m.check("settings", "equalizer expanded sliders", "EQ expansion exposes named frequency/preamp sliders", eq_ok, f"sliders={len(sliders)} unnamed={unnamed}", cap)
     h.key("escape", settle=0.35)
 
     # Dialogs.

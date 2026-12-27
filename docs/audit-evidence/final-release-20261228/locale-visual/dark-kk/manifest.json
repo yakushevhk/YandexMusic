@@ -1,0 +1,162 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1440,
+    800
+  ],
+  "theme": "dark",
+  "language": "kk",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.4307565689086914,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.295,
+      "kind": "launch",
+      "message": "pid=520663 viewport=900x800 theme=dark locale=kk auth=True"
+    },
+    {
+      "time": 6.559,
+      "kind": "capture",
+      "message": "00-home-900-dark-kk",
+      "file": "00-home-900-dark-kk.png"
+    },
+    {
+      "time": 6.595,
+      "kind": "action",
+      "message": "resize 900x800"
+    },
+    {
+      "time": 7.69,
+      "kind": "capture",
+      "message": "900-home",
+      "file": "900-home.png"
+    },
+    {
+      "time": 7.867,
+      "kind": "action",
+      "message": "mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=939,667"
+    },
+    {
+      "time": 8.442,
+      "kind": "capture",
+      "message": "900-search",
+      "file": "900-search.png"
+    },
+    {
+      "time": 8.608,
+      "kind": "action",
+      "message": "mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=939,875"
+    },
+    {
+      "time": 9.185,
+      "kind": "capture",
+      "message": "900-library",
+      "file": "900-library.png"
+    },
+    {
+      "time": 9.278,
+      "kind": "action",
+      "message": "resize 1120x800"
+    },
+    {
+      "time": 10.159,
+      "kind": "capture",
+      "message": "1120-home",
+      "file": "1120-home.png"
+    },
+    {
+      "time": 10.374,
+      "kind": "action",
+      "message": "mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=939,667"
+    },
+    {
+      "time": 10.95,
+      "kind": "capture",
+      "message": "1120-search",
+      "file": "1120-search.png"
+    },
+    {
+      "time": 11.124,
+      "kind": "action",
+      "message": "mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=939,875"
+    },
+    {
+      "time": 11.706,
+      "kind": "capture",
+      "message": "1120-library",
+      "file": "1120-library.png"
+    },
+    {
+      "time": 11.801,
+      "kind": "action",
+      "message": "resize 1280x800"
+    },
+    {
+      "time": 12.721,
+      "kind": "capture",
+      "message": "1280-home",
+      "file": "1280-home.png"
+    },
+    {
+      "time": 12.974,
+      "kind": "action",
+      "message": "mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=939,667"
+    },
+    {
+      "time": 13.55,
+      "kind": "capture",
+      "message": "1280-search",
+      "file": "1280-search.png"
+    },
+    {
+      "time": 13.733,
+      "kind": "action",
+      "message": "mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=939,875"
+    },
+    {
+      "time": 14.319,
+      "kind": "capture",
+      "message": "1280-library",
+      "file": "1280-library.png"
+    },
+    {
+      "time": 14.4,
+      "kind": "action",
+      "message": "resize 1440x800"
+    },
+    {
+      "time": 15.3,
+      "kind": "capture",
+      "message": "1440-home",
+      "file": "1440-home.png"
+    },
+    {
+      "time": 15.547,
+      "kind": "action",
+      "message": "mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=939,667"
+    },
+    {
+      "time": 16.131,
+      "kind": "capture",
+      "message": "1440-search",
+      "file": "1440-search.png"
+    },
+    {
+      "time": 16.295,
+      "kind": "action",
+      "message": "mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=939,875"
+    },
+    {
+      "time": 16.889,
+      "kind": "capture",
+      "message": "1440-library",
+      "file": "1440-library.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

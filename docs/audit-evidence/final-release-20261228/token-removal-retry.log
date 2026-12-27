@@ -1,0 +1,12 @@
+[  1.561] launch: pid=519146 viewport=1024x800 theme=dark locale=ru auth=True
+[  6.560] action: mouse-click 'Аккаунт' occurrence=0 button=1 modifiers=none at=871,1183
+[  7.113] action: mouse-click 'Выйти' occurrence=0 button=1 modifiers=none at=946,1163
+[  8.656] capture: token-removal-failure-warning
+[  8.732] action: key tab
+[  8.814] action: key tab
+[  8.893] action: key enter
+[ 10.482] capture: token-removal-retry-still-blocked
+[ 10.612] action: mouse-click 'Повторить' occurrence=0 button=1 modifiers=none at=1279,1090
+[ 12.293] capture: token-removal-retry-cleared
+[ 12.397] finish: checks=0 failed=0 exit=-15
+COUNTS {'PASS': 3}

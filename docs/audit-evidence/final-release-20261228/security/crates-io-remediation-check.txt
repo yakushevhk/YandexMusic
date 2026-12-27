@@ -1,0 +1,4 @@
+crates.io API remediation check on 2026-12-28:
+accesskit_unix newest_version=0.24.2 max_version=0.24.2
+zbus newest_version=6.9.0 max_version=6.9.0
+No patched zbus 5.x line exists; latest accesskit_unix remains 0.24.2 and upstream migration is required for the remaining zbus 5 chain.

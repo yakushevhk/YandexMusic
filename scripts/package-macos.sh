@@ -93,7 +93,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-cp README.md LICENSE "$APP_DIR/Contents/Resources/"
+cp README.md LICENSE THIRD_PARTY_LICENSES.html "$APP_DIR/Contents/Resources/"
 cp assets/fonts/Inter-LICENSE.txt "$APP_DIR/Contents/Resources/Inter-LICENSE.txt"
 plutil -lint "$APP_DIR/Contents/Info.plist"
 

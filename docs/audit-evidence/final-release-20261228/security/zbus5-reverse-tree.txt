@@ -1,0 +1,28 @@
+zbus v5.19.0
+accesskit_unix v0.24.2
+gpui-pre-linux v0.3.16
+gpui-pre-platform v0.3.16
+gpui-kit v0.13.0
+yandexfast v1.0.3 (/home/ubuntu/repos/YandexMusic)
+ashpd v0.13.13
+gpui-base v0.13.0
+gpui-component v0.13.0
+gpui-kit v0.13.0 (*)
+gpui-kit v0.13.0 (*)
+gpui-pre-linux v0.3.16 (*)
+oo7 v0.6.0
+gpui-pre-linux v0.3.16 (*)
+atspi-common v0.13.0
+accesskit_atspi_common v0.21.2
+accesskit_unix v0.24.2 (*)
+atspi v0.29.0
+accesskit_unix v0.24.2 (*)
+atspi-proxies v0.13.0
+atspi v0.29.0 (*)
+atspi-proxies v0.13.0 (*)
+ksni v0.3.9
+tray-icon v0.28.0
+yandexfast v1.0.3 (/home/ubuntu/repos/YandexMusic)
+oo7 v0.6.0 (*)
+souvlaki v0.9.3
+yandexfast v1.0.3 (/home/ubuntu/repos/YandexMusic)

@@ -1,0 +1,189 @@
+[  1.323] launch: pid=500572 viewport=1024x800 theme=dark locale=ru auth=True
+[  5.977] action: key ctrl+5
+initial sliders [('', 82.0), ('Перемотка трека', 0.0)]
+[  6.959] action: mouse-click 'Эквалайзер' occurrence=0 button=1 modifiers=none at=1251,799
+[  7.609] action: mouse-click 'Эквалайзер' occurrence=1 button=1 modifiers=none at=1745,1200
+[
+  {
+    "name": "",
+    "value": 9.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "Перемотка трека",
+    "value": 0.0,
+    "states": [
+      "horizontal",
+      "showing",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "",
+    "value": 1.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  }
+]
+unnamed 12 total 13
+[  8.446] capture: eq-slider-probe
+[  8.505] finish: checks=0 failed=0 exit=-15
