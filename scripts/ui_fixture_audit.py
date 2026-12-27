@@ -223,6 +223,8 @@ class FakeMetadataServer:
         self.include_carousel = False
         self.include_sticky_tabs = False
         self.fresh_visual_episode = False
+        self.canonical_home_enabled = True
+        self.include_dynamic_nonmusic_block = False
         self.requests: list[dict[str, Any]] = []
         outer = self
 
@@ -260,7 +262,9 @@ class FakeMetadataServer:
                                 "viewAllAction": {"weblink": f"/entities?blockId={block_id}"},
                             },
                         }
-                    if outer.include_sticky_tabs:
+                    if not outer.canonical_home_enabled:
+                        tabs = []
+                    elif outer.include_sticky_tabs:
                         first_blocks = [shelf_block(f"synthetic-carousel-{index}") for index in range(5)]
                         second_blocks = [shelf_block(f"synthetic-carousel-{index}") for index in range(5, 8)]
                         tabs = [
@@ -271,6 +275,9 @@ class FakeMetadataServer:
                         tab_blocks = [shelf_block("synthetic-carousel")] if outer.include_carousel else []
                         tabs = [{"title": "Synthetic Home", "blocks": tab_blocks}]
                     self.send_json(200, {"blocks": [{"type": "TABS", "data": {"selectedTabIndex": 0, "tabs": tabs}}]})
+                    return
+                if parsed.path == "/landing3":
+                    self.send_json(200, {"result": {"blocks": []}})
                     return
                 indexed_block = re.fullmatch(r"/landing/block/synthetic-carousel-(\d+)", parsed.path)
                 if parsed.path == "/landing/block/synthetic-carousel" or indexed_block:
@@ -299,13 +306,49 @@ class FakeMetadataServer:
                     self.send_json(200, {"tabs": tabs})
                     return
                 if parsed.path == "/landing/skeleton/non_music":
+                    dynamic_blocks = []
+                    if outer.include_dynamic_nonmusic_block:
+                        dynamic_blocks.append({
+                            "id": "synthetic-dynamic-nonmusic",
+                            "type": "DYNAMIC_LOCAL_GRID",
+                            "data": {
+                                "title": "Synthetic Dynamic Shelf",
+                                "description": "Loopback generated local controls",
+                                "source": {"uri": "/landing/block/synthetic-dynamic-nonmusic"},
+                                "viewAllAction": {"weblink": ""},
+                            },
+                        })
                     self.send_json(200, {"result": {
                         "title": "Synthetic Books",
                         "blocks": [
                             {"type": "CONTINUE_LISTEN", "data": {"source": {"uri": "/landing/continue-listen"}}},
-                            {"type": "TABS", "data": {"selectedTabIndex": 0, "tabs": [{"id": "all", "title": "Synthetic Books", "blocks": []}]}},
+                            {"type": "TABS", "data": {"selectedTabIndex": 0, "tabs": [{"id": "all", "title": "Synthetic Books", "blocks": dynamic_blocks}]}},
                         ],
                     }})
+                    return
+                if parsed.path == "/landing/block/synthetic-dynamic-nonmusic":
+                    self.send_json(200, {"result": {"items": [
+                        {"type": "mix", "data": {
+                            "id": "synthetic-grid-mix",
+                            "title": "Synthetic Grid Mix",
+                            "action": {"weblink": f"http://127.0.0.1:{outer.port}/grid-mix-target"},
+                            "style": {"imagesLayoutType": "STACK"},
+                            "covers": ["", "", ""],
+                        }},
+                        {"type": "album", "data": {
+                            "album": {
+                                "id": "fixture-album",
+                                "title": "Synthetic Chart Fixture Album",
+                                "artists": [{"id": "fixture-artist", "name": "Synthetic Fixture"}],
+                                "year": "2026",
+                                "coverUri": "",
+                                "trackCount": 1,
+                                "type": "music",
+                            },
+                            "chart": {"position": 1, "progress": "up"},
+                            "likesCount": 42,
+                        }},
+                    ]}})
                     return
                 if parsed.path == "/landing/continue-listen":
                     track = outer.track_json("episode-alpha", "Synthetic Episode Alpha")

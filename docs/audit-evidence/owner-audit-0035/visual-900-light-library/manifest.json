@@ -1,0 +1,40 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    900,
+    700
+  ],
+  "theme": "light",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.224519968032837,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.278,
+      "kind": "launch",
+      "message": "pid=452571 viewport=900x700 theme=light locale=ru auth=True"
+    },
+    {
+      "time": 6.187,
+      "kind": "action",
+      "message": "mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,925"
+    },
+    {
+      "time": 7.232,
+      "kind": "action",
+      "message": "mouse-click 'Альбомы' occurrence=0 button=1 modifiers=none at=1290,743"
+    },
+    {
+      "time": 7.847,
+      "kind": "capture",
+      "message": "visual-900x700-light-library",
+      "file": "visual-900x700-light-library.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

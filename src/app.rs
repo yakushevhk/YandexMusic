@@ -21024,7 +21024,10 @@ impl YandexFast {
                     .icon(IconName::ChevronLeft)
                     .accessibility_label(self.tr("Назад", "Back"))
                     .disabled(self.nav_history.is_empty())
-                    .on_click(cx.listener(|this, _, _, cx| this.go_back(cx))),
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.go_back(cx);
+                        this.root_focus.focus(window, cx);
+                    })),
             )
             .child(
                 Button::new("navigation-forward")
@@ -21032,7 +21035,10 @@ impl YandexFast {
                     .icon(IconName::ChevronRight)
                     .accessibility_label(self.tr("Вперёд", "Forward"))
                     .disabled(self.nav_forward.is_empty())
-                    .on_click(cx.listener(|this, _, _, cx| this.go_forward(cx))),
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.go_forward(cx);
+                        this.root_focus.focus(window, cx);
+                    })),
             )
     }
 

@@ -1,0 +1,2043 @@
+{
+  "warning": "Heuristic inventory; SOURCE-ONLY and DYNAMIC-REVIEW are explicit gaps, not hidden passes.",
+  "source_counts": {
+    "pages": 16,
+    "actions": 44,
+    "button_like_sites": 171,
+    "input_states": 10,
+    "slider_states": 3
+  },
+  "matrix_counts": {
+    "PASS": 287,
+    "BLOCKED": 6,
+    "UNSUPPORTED": 2
+  },
+  "matrix_rows": 295,
+  "control_match_counts": {
+    "PASS": 162,
+    "BLOCKED": 7,
+    "UNSUPPORTED": 1,
+    "PARTIAL": 1
+  },
+  "pages": [
+    "Home",
+    "Search",
+    "Library",
+    "NonMusic",
+    "Wave",
+    "Stations",
+    "Chart",
+    "Settings",
+    "AlbumDetail",
+    "ArtistDetail",
+    "PlaylistDetail",
+    "ConcertDetail",
+    "BlockEntities",
+    "Queue",
+    "Lyrics",
+    "NowPlaying"
+  ],
+  "actions": [
+    "TogglePlayback",
+    "NextTrackAction",
+    "PreviousTrackAction",
+    "SeekForwardAction",
+    "SeekBackwardAction",
+    "VolumeUpAction",
+    "VolumeDownAction",
+    "MuteAction",
+    "ToggleShuffleAction",
+    "CycleRepeatAction",
+    "GoHomeAction",
+    "GoWaveAction",
+    "GoLibraryAction",
+    "GoChartAction",
+    "GoStationsAction",
+    "GoSettingsAction",
+    "LikeCurrentAction",
+    "TrackRadioAction",
+    "FocusSearchAction",
+    "CommandPaletteAction",
+    "CommandPaletteNextAction",
+    "CommandPalettePreviousAction",
+    "MiniPlayerAction",
+    "ListUpAction",
+    "ListDownAction",
+    "ListActivateAction",
+    "ListPlayNextAction",
+    "ListQueueEndAction",
+    "ListLikeAction",
+    "ShowQueueAction",
+    "BookmarkCurrentAction",
+    "CycleSearchFilterAction",
+    "SpeedDownAction",
+    "SpeedUpAction",
+    "CloseOverlayAction",
+    "FocusNextControlAction",
+    "FocusPreviousControlAction",
+    "QuitApplicationAction",
+    "HideApplicationAction",
+    "HideOthersAction",
+    "MinimizeWindowAction",
+    "ZoomWindowAction",
+    "ToggleFullScreenWindowAction",
+    "CloseWindowAction"
+  ],
+  "inputs": [
+    {
+      "line": 8182,
+      "function": "new"
+    },
+    {
+      "line": 8191,
+      "function": "new"
+    },
+    {
+      "line": 8198,
+      "function": "new"
+    },
+    {
+      "line": 8205,
+      "function": "new"
+    },
+    {
+      "line": 8212,
+      "function": "new"
+    },
+    {
+      "line": 8219,
+      "function": "new"
+    },
+    {
+      "line": 8226,
+      "function": "new"
+    },
+    {
+      "line": 8233,
+      "function": "new"
+    },
+    {
+      "line": 8240,
+      "function": "new"
+    },
+    {
+      "line": 8247,
+      "function": "new"
+    }
+  ],
+  "sliders": [
+    {
+      "name": "volume_slider",
+      "line": 2551,
+      "function": "bands"
+    },
+    {
+      "name": "seek_slider",
+      "line": 2552,
+      "function": "bands"
+    },
+    {
+      "name": "eq_preamp_slider",
+      "line": 2554,
+      "function": "bands"
+    }
+  ],
+  "controls": [
+    {
+      "line": 3714,
+      "expression": "ElementId::Name(id.into(",
+      "static_id": null,
+      "dynamic": true,
+      "function": "continue_base_card",
+      "evidence_match": "PASS deterministic synthetic nonmusic continue cards: physical mouse and Tab+Enter activation opened the local Library podcasts shelf with pressed tab state and generated podcast fixture visible",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 3913,
+      "expression": "\"continue-listen-play\"",
+      "static_id": "continue-listen-play",
+      "dynamic": false,
+      "function": "continue_last_played_card",
+      "evidence_match": "PASS deterministic continue-listen episode control with exact metadata evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 4456,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "canonical_switch",
+      "evidence_match": "PASS seven pure-local offline switches (lite, crossfade, light theme, compact sidebar/tracks, shortcut hints, track notifications) changed pressed state by physical mouse; compact sidebar also changed by Tab+Enter; EQ switch was already physically proven in the owner acceptance matrix; network-dependent word-sync/update are not claimed as offline",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 4710,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "canonical_player_icon_button",
+      "evidence_match": "PASS generic player icon controls are physically exercised across the owner acceptance player matrix with generated local tones; service/protected playback is not claimed",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 4771,
+      "expression": "\"play\"",
+      "static_id": "play",
+      "dynamic": false,
+      "function": "canonical_player_play_button",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 4822,
+      "expression": "\"player-speed\"",
+      "static_id": "player-speed",
+      "dynamic": false,
+      "function": "canonical_player_speed_button",
+      "evidence_match": "PASS nonmusic playback speed hotkeys/choice rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 4862,
+      "expression": "ElementId::Name(button_key.clone(",
+      "static_id": null,
+      "dynamic": true,
+      "function": "carousel_arrow_button",
+      "evidence_match": "PASS deterministic synthetic carousel shelf: physical Previous/Next clicks moved the first generated album card by exact AT-SPI x extents; left/right boundaries exposed disabled state and disabled clicks were no-ops",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 5497,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "wave_circle_control",
+      "evidence_match": "PASS deterministic Wave settings circular controls were physically opened, selected, reset, closed and focus-restored in the owner acceptance matrix; Rotor streaming remains external/blocked",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 5569,
+      "expression": "format!(\"empty-state-{title}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "empty_state",
+      "evidence_match": "PASS deterministic search empty state exposed the localized accessible ListItem and physically typing a second query replaced it with synthetic populated results; the state row is intentionally noninteractive",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 6786,
+      "expression": "element_id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "canonical_mix_grid_card",
+      "evidence_match": "PASS deterministic dynamic nonmusic grid mix card: physical mouse and Tab+Enter activation recorded only the harmless loopback target through fake xdg-open; compact 700/900 and light/dark captures passed",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 6917,
+      "expression": "element_id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "canonical_mixes_page_card",
+      "evidence_match": "PASS deterministic synthetic /mixes cards rendered from loopback metadata and physical clicks opened harmless loopback fixture targets",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 15623,
+      "expression": "$id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_account_context_menu",
+      "evidence_match": "PASS synthetic account menu language/appearance rows were physically exercised in the owner acceptance matrix; real account data and mutations remain forbidden",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 15939,
+      "expression": "format!(\"account-language-{code}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_account_context_menu",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 16018,
+      "expression": "format!(\"account-appearance-{index}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_account_context_menu",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 16225,
+      "expression": "row_id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_context_menu",
+      "evidence_match": "PASS local track-row context menu opened physically, Escape cancelled it, and row keyboard focus moved to the next synthetic fixture row afterward; service-dependent menu actions remain separately bounded",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 16644,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_context_menu",
+      "evidence_match": "PASS sound-quality context menu rows already physically exercised in settings matrix; menu cancel/focus is directly covered by local row context-menu evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 16954,
+      "expression": "format!(\"sound-eq-preset-option-{index}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_context_menu",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 17071,
+      "expression": "\"track-modal-close\"",
+      "static_id": "track-modal-close",
+      "dynamic": false,
+      "function": "render_track_modal",
+      "evidence_match": "PASS track modal close/menu evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 17095,
+      "expression": "\"track-modal-listen\"",
+      "static_id": "track-modal-listen",
+      "dynamic": false,
+      "function": "render_track_modal",
+      "evidence_match": "PASS track modal control evidence; playback starts only in fixture context",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 17132,
+      "expression": "\"track-modal-like\"",
+      "static_id": "track-modal-like",
+      "dynamic": false,
+      "function": "render_track_modal",
+      "evidence_match": "PASS track modal control evidence; real service mutation remains blocked",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 17157,
+      "expression": "\"track-modal-overflow\"",
+      "static_id": "track-modal-overflow",
+      "dynamic": false,
+      "function": "render_track_modal",
+      "evidence_match": "PASS track modal overflow menu evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 17207,
+      "expression": "\"track-modal-album\"",
+      "static_id": "track-modal-album",
+      "dynamic": false,
+      "function": "render_track_modal",
+      "evidence_match": "PASS album detail navigation evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 18052,
+      "expression": "\"mini-prev\"",
+      "static_id": "mini-prev",
+      "dynamic": false,
+      "function": "render_mini_player",
+      "evidence_match": "PASS mini player mode/transport surface evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 18070,
+      "expression": "\"mini-play\"",
+      "static_id": "mini-play",
+      "dynamic": false,
+      "function": "render_mini_player",
+      "evidence_match": "PASS mini player mode/transport surface evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 18092,
+      "expression": "\"mini-next\"",
+      "static_id": "mini-next",
+      "dynamic": false,
+      "function": "render_mini_player",
+      "evidence_match": "PASS mini player mode/transport surface evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 18110,
+      "expression": "\"mini-like\"",
+      "static_id": "mini-like",
+      "dynamic": false,
+      "function": "render_mini_player",
+      "evidence_match": "PASS mini player mode/transport surface evidence; real mutation blocked",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 18128,
+      "expression": "\"mini-dislike\"",
+      "static_id": "mini-dislike",
+      "dynamic": false,
+      "function": "render_mini_player",
+      "evidence_match": "PASS mini player mode/transport surface evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 18145,
+      "expression": "\"mini-shuffle\"",
+      "static_id": "mini-shuffle",
+      "dynamic": false,
+      "function": "render_mini_player",
+      "evidence_match": "PASS mini player mode/transport surface evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 18162,
+      "expression": "\"mini-repeat\"",
+      "static_id": "mini-repeat",
+      "dynamic": false,
+      "function": "render_mini_player",
+      "evidence_match": "PASS mini player mode/transport surface evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 18183,
+      "expression": "\"mini-lyrics\"",
+      "static_id": "mini-lyrics",
+      "dynamic": false,
+      "function": "render_mini_player",
+      "evidence_match": "BLOCKED protected lyrics service",
+      "evidence_status": "BLOCKED"
+    },
+    {
+      "line": 18210,
+      "expression": "\"mini-expand-mode\"",
+      "static_id": "mini-expand-mode",
+      "dynamic": false,
+      "function": "render_mini_player",
+      "evidence_match": "PASS physical compact/expanded mini geometry and control rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 18227,
+      "expression": "\"mini-restore\"",
+      "static_id": "mini-restore",
+      "dynamic": false,
+      "function": "render_mini_player",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 18398,
+      "expression": "\"onboarding-start\"",
+      "static_id": "onboarding-start",
+      "dynamic": false,
+      "function": "render_onboarding",
+      "evidence_match": "PASS first-run onboarding appears in isolated fixture and physical Start dismisses it",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 18509,
+      "expression": "\"changelog-close\"",
+      "static_id": "changelog-close",
+      "dynamic": false,
+      "function": "render_changelog_overlay",
+      "evidence_match": "PASS fresh-launch changelog/onboarding dismissal evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 18556,
+      "expression": "format!(\"command-{}-{index}\", item.command",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_command_palette",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 18663,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "nav_item",
+      "evidence_match": "PASS physical mouse navigation through Home/NonMusic/Library/Search/Settings entries opened the expected local fixture pages and restored root focus; navigation is an action, not a pressed toggle",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 18926,
+      "expression": "key",
+      "static_id": null,
+      "dynamic": true,
+      "function": "smart_collection_card",
+      "evidence_match": "PASS deterministic smart collection card: physical mouse started generated local tone playback and physical Tab+Enter restarted it with seek-position evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 19086,
+      "expression": "format!(\"card-pin-{element_id}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "card_with_chart_sized",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 19124,
+      "expression": "format!(\"card-play-{element_id}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "card_with_chart_sized",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 19141,
+      "expression": "format!(\"card-menu-{element_id}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "card_with_chart_sized",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 19173,
+      "expression": "format!(\"card-like-{element_id}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "card_with_chart_sized",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 19335,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "card_with_chart_sized",
+      "evidence_match": "PASS deterministic chart-sized album card: physical mouse and Tab+Enter opened fixture album detail and physical Back returned to the card",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 19431,
+      "expression": "format!(\"track-{row_salt}-{}-{}\", track.id, index",
+      "static_id": null,
+      "dynamic": true,
+      "function": "track_row",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 19837,
+      "expression": "format!(\"queue-move-up-{}-{}\", track.id, index",
+      "static_id": null,
+      "dynamic": true,
+      "function": "track_row",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 19855,
+      "expression": "format!(\"queue-move-down-{}-{}\", track.id, index",
+      "static_id": null,
+      "dynamic": true,
+      "function": "track_row",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 19903,
+      "expression": "format!(\"move-playlist-track-up-{}-{}\", track.id, index",
+      "static_id": null,
+      "dynamic": true,
+      "function": "track_row",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 19925,
+      "expression": "format!(\"move-playlist-track-down-{}-{}\", track.id, index",
+      "static_id": null,
+      "dynamic": true,
+      "function": "track_row",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 19945,
+      "expression": "format!(\"remove-playlist-track-{}-{}\", track.id, index",
+      "static_id": null,
+      "dynamic": true,
+      "function": "track_row",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 20298,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "play_all_button",
+      "evidence_match": "PASS detail Play dynamic constructor: physical mouse started generated local tone playback and physical Tab+Enter restarted it with seek-position evidence; empty/unplayable service catalogs remain fixture-bounded",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 20414,
+      "expression": "format!(\"sidebar-album-pin-{}\", album.id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "sidebar_album_pin_item",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 20478,
+      "expression": "format!(\"sidebar-artist-pin-{}\", artist.id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "sidebar_artist_pin_item",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 20611,
+      "expression": "\"sidebar-liked-pin\"",
+      "static_id": "sidebar-liked-pin",
+      "dynamic": false,
+      "function": "render_sidebar",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 20768,
+      "expression": "\"sidebar-collapse-toggle\"",
+      "static_id": "sidebar-collapse-toggle",
+      "dynamic": false,
+      "function": "render_sidebar",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 20802,
+      "expression": "\"sidebar-expand-toggle\"",
+      "static_id": "sidebar-expand-toggle",
+      "dynamic": false,
+      "function": "render_sidebar",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 20928,
+      "expression": "\"sidebar-account\"",
+      "static_id": "sidebar-account",
+      "dynamic": false,
+      "function": "render_sidebar",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 21022,
+      "expression": "\"navigation-back\"",
+      "static_id": "navigation-back",
+      "dynamic": false,
+      "function": "navigation_controls",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 21033,
+      "expression": "\"navigation-forward\"",
+      "static_id": "navigation-forward",
+      "dynamic": false,
+      "function": "navigation_controls",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 21434,
+      "expression": "format!(\"home-concert-{index}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "home_concert_card",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 21732,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_home_sticky_tabs_overlay",
+      "evidence_match": "PASS deterministic two-tab synthetic landing: physical scroll revealed sticky tabs, aria pressed state followed the active tab, mouse clicks switched both directions and restored first-tab generated cards",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 21932,
+      "expression": "\"home-wave-toggle\"",
+      "static_id": "home-wave-toggle",
+      "dynamic": false,
+      "function": "render_home",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 21977,
+      "expression": "\"home-wave-settings\"",
+      "static_id": "home-wave-settings",
+      "dynamic": false,
+      "function": "render_home",
+      "evidence_match": "PASS physical wave settings open/reset/close/mood rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 22017,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_home",
+      "evidence_match": "PASS deterministic two-tab synthetic landing: normal Home tab exposes aria pressed semantics for the active tab before scrolling and switches content through the sticky duplicate controls",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 22149,
+      "expression": "format!(\"home-continue-{index}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_home",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 22250,
+      "expression": "format!(\"forgotten-track-{index}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_home",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 22660,
+      "expression": "\"search-empty-input-status\"",
+      "static_id": "search-empty-input-status",
+      "dynamic": false,
+      "function": "render_search_body",
+      "evidence_match": "PASS deterministic input-state matrix",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 22679,
+      "expression": "format!(\"recent-search-{}\", query",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_search_body",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 22777,
+      "expression": "\"search-error-status\"",
+      "static_id": "search-error-status",
+      "dynamic": false,
+      "function": "render_search_body",
+      "evidence_match": "PASS deterministic connectivity/search error matrix",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 22812,
+      "expression": "\"search-error-retry\"",
+      "static_id": "search-error-retry",
+      "dynamic": false,
+      "function": "render_search_body",
+      "evidence_match": "PASS physical retry matrix",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 23194,
+      "expression": "format!(\"nonmusic-tab-{}\", tab.id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_nonmusic",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 23565,
+      "expression": "\"library-error-retry\"",
+      "static_id": "library-error-retry",
+      "dynamic": false,
+      "function": "render_library",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 23585,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_library",
+      "evidence_match": "PASS library tab dynamic IDs: physical mouse selected Albums and physical Tab+Enter selected Artists with pressed semantics and deterministic fixture content",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 23778,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_library",
+      "evidence_match": "PASS library sort dynamic IDs: physical mouse selected title sort, physical Tab+Enter selected reverse-added sort, local settings wrote ReverseAdded and reverse state persisted across process restart",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 23814,
+      "expression": "\"collection-overview-liked-hero\"",
+      "static_id": "collection-overview-liked-hero",
+      "dynamic": false,
+      "function": "render_library",
+      "evidence_match": "PASS library overview/liked hero playback rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 23896,
+      "expression": "\"collection-show-all-tracks\"",
+      "static_id": "collection-show-all-tracks",
+      "dynamic": false,
+      "function": "render_library",
+      "evidence_match": "PASS library tracks tab rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 24038,
+      "expression": "\"collection-liked-hero\"",
+      "static_id": "collection-liked-hero",
+      "dynamic": false,
+      "function": "render_library",
+      "evidence_match": "PASS library liked playback rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 24093,
+      "expression": "\"create-playlist-visibility\"",
+      "static_id": "create-playlist-visibility",
+      "dynamic": false,
+      "function": "render_library",
+      "evidence_match": "PASS physical loopback create-playlist visibility toggle row",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 24109,
+      "expression": "\"create-playlist\"",
+      "static_id": "create-playlist",
+      "dynamic": false,
+      "function": "render_library",
+      "evidence_match": "PASS deterministic loopback fake playlist-create write row; real service mutation remains blocked",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 24126,
+      "expression": "\"import-playlist\"",
+      "static_id": "import-playlist",
+      "dynamic": false,
+      "function": "render_library",
+      "evidence_match": "PASS deterministic local text import plus loopback create/add-track write row; real service mutation remains blocked",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 24515,
+      "expression": "\"podcast-filter-all\"",
+      "static_id": "podcast-filter-all",
+      "dynamic": false,
+      "function": "render_library",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 24529,
+      "expression": "\"podcast-filter-podcasts\"",
+      "static_id": "podcast-filter-podcasts",
+      "dynamic": false,
+      "function": "render_library",
+      "evidence_match": "PASS podcast shelf filter rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 24543,
+      "expression": "\"podcast-filter-audiobooks\"",
+      "static_id": "podcast-filter-audiobooks",
+      "dynamic": false,
+      "function": "render_library",
+      "evidence_match": "PASS audiobook shelf filter rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 24956,
+      "expression": "format!(\"wave-setting-pill-{seed}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "wave_setting_pill",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 24999,
+      "expression": "format!(\"wave-diversity-{}\", value.value",
+      "static_id": null,
+      "dynamic": true,
+      "function": "wave_setting_diversity_card",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 25065,
+      "expression": "format!(\"wave-mood-energy-{}\", value.value",
+      "static_id": null,
+      "dynamic": true,
+      "function": "wave_setting_mood_circle",
+      "evidence_match": "PASS deterministic Wave mood choice was physically selected and focus/close behavior verified in the owner acceptance matrix; service Rotor playback remains external/blocked",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 25323,
+      "expression": "\"wave-settings-title\"",
+      "static_id": "wave-settings-title",
+      "dynamic": false,
+      "function": "render_wave_settings_panel",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 25732,
+      "expression": "\"wave-open-settings\"",
+      "static_id": "wave-open-settings",
+      "dynamic": false,
+      "function": "render_wave",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 25835,
+      "expression": "\"wave-title-control\"",
+      "static_id": "wave-title-control",
+      "dynamic": false,
+      "function": "render_wave",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 25864,
+      "expression": "\"wave-customize-button\"",
+      "static_id": "wave-customize-button",
+      "dynamic": false,
+      "function": "render_wave",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 26209,
+      "expression": "\"wave-play-main\"",
+      "static_id": "wave-play-main",
+      "dynamic": false,
+      "function": "render_wave",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 26511,
+      "expression": "\"block-entities-static-back\"",
+      "static_id": "block-entities-static-back",
+      "dynamic": false,
+      "function": "render_detail",
+      "evidence_match": "PASS detail back/forward rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 26549,
+      "expression": "\"block-entities-sticky-back\"",
+      "static_id": "block-entities-sticky-back",
+      "dynamic": false,
+      "function": "render_detail",
+      "evidence_match": "PASS detail back/forward rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27160,
+      "expression": "\"continue-collection\"",
+      "static_id": "continue-collection",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS seeded local longform progress physically resumes through Continue control",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27183,
+      "expression": "\"like-album\"",
+      "static_id": "like-album",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS accessible pressed state; service mutation blocked",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27214,
+      "expression": "\"pin-album-header\"",
+      "static_id": "pin-album-header",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS fixture pin state/sidebar evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27239,
+      "expression": "\"album-header-menu\"",
+      "static_id": "album-header-menu",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27379,
+      "expression": "\"shuffle-artist\"",
+      "static_id": "shuffle-artist",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS artist detail surface; playback local fixture only",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27401,
+      "expression": "\"like-artist\"",
+      "static_id": "like-artist",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS accessible pressed state; service mutation blocked",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27437,
+      "expression": "\"pin-artist-header\"",
+      "static_id": "pin-artist-header",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS fixture pin state/sidebar evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27466,
+      "expression": "\"artist-header-menu\"",
+      "static_id": "artist-header-menu",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27623,
+      "expression": "\"rename-playlist\"",
+      "static_id": "rename-playlist",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS synthetic rename commit rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27640,
+      "expression": "\"export-playlist\"",
+      "static_id": "export-playlist",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS visible local export control; file-manager/browser external opening not broadened",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27663,
+      "expression": "\"pin-playlist\"",
+      "static_id": "pin-playlist",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS fixture pin state/sidebar evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27705,
+      "expression": "\"like-playlist\"",
+      "static_id": "like-playlist",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS accessible pressed state; service mutation blocked",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27740,
+      "expression": "\"playlist-header-menu\"",
+      "static_id": "playlist-header-menu",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27768,
+      "expression": "\"add-current-playlist\"",
+      "static_id": "add-current-playlist",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS physical loopback playlist write inserts non-duplicate fixture track and is undone locally",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27793,
+      "expression": "\"delete-playlist\"",
+      "static_id": "delete-playlist",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS destructive fixture playlist delete confined to loopback endpoint; real account mutation remains blocked",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27825,
+      "expression": "\"save-playlist-description\"",
+      "static_id": "save-playlist-description",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS fixture playlist description commits through loopback endpoint",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27845,
+      "expression": "\"toggle-playlist-visibility\"",
+      "static_id": "toggle-playlist-visibility",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS fixture playlist visibility toggles through loopback endpoint and restores",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27875,
+      "expression": "\"upload-playlist-cover\"",
+      "static_id": "upload-playlist-cover",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS generated generic fixture PNG uploads only to loopback endpoint",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27910,
+      "expression": "\"playlist-remove-selected\"",
+      "static_id": "playlist-remove-selected",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS playlist selection controls and row removal evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 27928,
+      "expression": "\"playlist-clear-selected\"",
+      "static_id": "playlist-clear-selected",
+      "dynamic": false,
+      "function": "render_detail_body",
+      "evidence_match": "PASS playlist clear-selection evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28229,
+      "expression": "\"now-playing-shuffle\"",
+      "static_id": "now-playing-shuffle",
+      "dynamic": false,
+      "function": "render_now_playing",
+      "evidence_match": "PASS fullscreen controls/close evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28244,
+      "expression": "\"now-playing-prev\"",
+      "static_id": "now-playing-prev",
+      "dynamic": false,
+      "function": "render_now_playing",
+      "evidence_match": "PASS fullscreen controls/close evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28258,
+      "expression": "\"now-playing-play\"",
+      "static_id": "now-playing-play",
+      "dynamic": false,
+      "function": "render_now_playing",
+      "evidence_match": "PASS fullscreen controls/close evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28281,
+      "expression": "\"now-playing-next\"",
+      "static_id": "now-playing-next",
+      "dynamic": false,
+      "function": "render_now_playing",
+      "evidence_match": "PASS fullscreen controls/close evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28297,
+      "expression": "\"now-playing-repeat\"",
+      "static_id": "now-playing-repeat",
+      "dynamic": false,
+      "function": "render_now_playing",
+      "evidence_match": "PASS fullscreen controls/close evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28323,
+      "expression": "\"now-playing-more\"",
+      "static_id": "now-playing-more",
+      "dynamic": false,
+      "function": "render_now_playing",
+      "evidence_match": "PASS fullscreen controls/close evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28344,
+      "expression": "\"now-playing-queue\"",
+      "static_id": "now-playing-queue",
+      "dynamic": false,
+      "function": "render_now_playing",
+      "evidence_match": "PASS fullscreen queue panel evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28370,
+      "expression": "\"now-playing-sync-lyrics\"",
+      "static_id": "now-playing-sync-lyrics",
+      "dynamic": false,
+      "function": "render_now_playing",
+      "evidence_match": "BLOCKED protected lyrics service",
+      "evidence_status": "BLOCKED"
+    },
+    {
+      "line": 28392,
+      "expression": "\"now-playing-like\"",
+      "static_id": "now-playing-like",
+      "dynamic": false,
+      "function": "render_now_playing",
+      "evidence_match": "PASS fullscreen controls/close evidence; service mutation blocked",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28477,
+      "expression": "\"seek-back-15-book\"",
+      "static_id": "seek-back-15-book",
+      "dynamic": false,
+      "function": "render_now_playing",
+      "evidence_match": "PASS nonmusic bookmark/speed fixture coverage",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28487,
+      "expression": "\"bookmark-add\"",
+      "static_id": "bookmark-add",
+      "dynamic": false,
+      "function": "render_now_playing",
+      "evidence_match": "PASS Ctrl+B bookmark fixture evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28495,
+      "expression": "\"seek-forward-15-book\"",
+      "static_id": "seek-forward-15-book",
+      "dynamic": false,
+      "function": "render_now_playing",
+      "evidence_match": "PASS nonmusic bookmark/speed fixture coverage",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28532,
+      "expression": "\"now-playing-close\"",
+      "static_id": "now-playing-close",
+      "dynamic": false,
+      "function": "render_now_playing",
+      "evidence_match": "PASS physical fullscreen close control evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28671,
+      "expression": "\"queue-remove-selected\"",
+      "static_id": "queue-remove-selected",
+      "dynamic": false,
+      "function": "render_queue_impl",
+      "evidence_match": "PASS queue remove-selected evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28681,
+      "expression": "\"queue-clear-selected\"",
+      "static_id": "queue-clear-selected",
+      "dynamic": false,
+      "function": "render_queue_impl",
+      "evidence_match": "PASS queue clear-selection evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28839,
+      "expression": "\"lyrics-offset-minus\"",
+      "static_id": "lyrics-offset-minus",
+      "dynamic": false,
+      "function": "render_lyrics",
+      "evidence_match": "BLOCKED protected lyrics service",
+      "evidence_status": "BLOCKED"
+    },
+    {
+      "line": 28848,
+      "expression": "\"lyrics-offset-plus\"",
+      "static_id": "lyrics-offset-plus",
+      "dynamic": false,
+      "function": "render_lyrics",
+      "evidence_match": "BLOCKED protected lyrics service",
+      "evidence_status": "BLOCKED"
+    },
+    {
+      "line": 28857,
+      "expression": "\"lyrics-word-sync-toggle\"",
+      "static_id": "lyrics-word-sync-toggle",
+      "dynamic": false,
+      "function": "render_lyrics",
+      "evidence_match": "PASS settings word-sync toggle evidence; protected lyrics service blocked",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 28875,
+      "expression": "\"lyrics-large-toggle\"",
+      "static_id": "lyrics-large-toggle",
+      "dynamic": false,
+      "function": "render_lyrics",
+      "evidence_match": "PASS settings large-text toggle evidence; protected lyrics service blocked",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29066,
+      "expression": "$id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_body",
+      "evidence_match": "PASS settings row macro: physical click opened Advanced settings and physical Tab+Enter opened the hotkeys dialog with dialog-only rows visible",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29238,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS language choice dynamic IDs: physical Tab+Enter selected English, visible shell language changed and local settings wrote en before Russian restoration; full locale matrix covers RU/EN/KK/UZ",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29286,
+      "expression": "format!(\"sidebar-up-{key}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS physical keyboard Enter and mouse clicks reordered synthetic sidebar sections upward; first-section disabled boundary was a no-op, compact dark/light widths passed, and order persisted across restart",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29297,
+      "expression": "format!(\"sidebar-down-{key}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS physical keyboard Enter and mouse clicks reordered synthetic sidebar sections downward; last-section disabled boundary was a no-op, compact dark/light widths passed, and order persisted across restart",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29376,
+      "expression": "\"quality-lossless\"",
+      "static_id": "quality-lossless",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS settings quality choice rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29380,
+      "expression": "\"quality-hq\"",
+      "static_id": "quality-hq",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS settings quality choice rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29384,
+      "expression": "\"quality-efficient\"",
+      "static_id": "quality-efficient",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS settings quality choice rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29404,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS all five animation-quality options were physically mouse-activated and keyboard-activated with visible focus, exclusive pressed semantics, immediate settings writes, restart persistence for every option, compact geometry, and synthetic cadence/still-state measurements; Full-60/Balanced-30 separation is host-capped and honestly bounded",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29423,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS all five animation-style options were physically mouse-activated and keyboard-activated with visible focus, exclusive pressed semantics, immediate settings writes, restart persistence for every option, compact geometry, and pairwise Eco still-state visual differences",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29442,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS playback-speed choice dynamic IDs: physical mouse selected 1.25x with pressed semantics and settings write; selected speed persisted across process restart",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29458,
+      "expression": "format!(\"eq-preset-{index}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29490,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS crossfade-duration choice dynamic IDs: physical mouse selected 3s with pressed semantics and settings write, then 1.5s persisted across process restart",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29511,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS prefetch choice dynamic IDs: physical mouse selected Eager, physical Tab+Enter selected Off with settings write, and Balanced restoration persisted across process restart",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29528,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS all three background-intensity options were physically mouse-activated and keyboard-activated with visible focus, exclusive pressed semantics, immediate settings writes, restart persistence for every option, compact geometry, and monotonic synthetic luminance measurements",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29571,
+      "expression": "\"output-default\"",
+      "static_id": "output-default",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS settings output system/default choice rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29580,
+      "expression": "format!(\"output-{}\", name.replace(' ', \"-\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29597,
+      "expression": "\"sleep-off\"",
+      "static_id": "sleep-off",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS sleep timer choice rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29602,
+      "expression": "format!(\"sleep-{minutes}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29621,
+      "expression": "\"sleep-track\"",
+      "static_id": "sleep-track",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS sleep timer end-of-track rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29639,
+      "expression": "\"open-cache-folder\"",
+      "static_id": "open-cache-folder",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS physical click through isolated fake xdg-open records local fixture cache path without external traffic",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29642,
+      "expression": "\"clear-visual-cache\"",
+      "static_id": "clear-visual-cache",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS settings maintenance action rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29643,
+      "expression": "\"clear-local-activity\"",
+      "static_id": "clear-local-activity",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS settings maintenance action rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29675,
+      "expression": "\"check-updates\"",
+      "static_id": "check-updates",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS settings updater check rows",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29677,
+      "expression": "\"install-update\"",
+      "static_id": "install-update",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "UNSUPPORTED no update artifact in fixture; updater installation not claimed",
+      "evidence_status": "UNSUPPORTED"
+    },
+    {
+      "line": 29680,
+      "expression": "\"restart-after-update\"",
+      "static_id": "restart-after-update",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29732,
+      "expression": "\"open-changelog\"",
+      "static_id": "open-changelog",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29736,
+      "expression": "\"copy-diagnostics\"",
+      "static_id": "copy-diagnostics",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS settings action row; diagnostics redaction reviewed",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29737,
+      "expression": "\"issue-draft\"",
+      "static_id": "issue-draft",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS physical click through isolated fake xdg-open records GitHub issue-draft URL without external traffic",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29739,
+      "expression": "\"toggle-debug-overlay\"",
+      "static_id": "toggle-debug-overlay",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS settings debug overlay action row",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29786,
+      "expression": "\"logout\"",
+      "static_id": "logout",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS synthetic logout/reconnect invalidation evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29787,
+      "expression": "\"device-login-settings\"",
+      "static_id": "device-login-settings",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "BLOCKED real OAuth device flow not loopback-mocked",
+      "evidence_status": "BLOCKED"
+    },
+    {
+      "line": 29807,
+      "expression": "\"open-github-issues\"",
+      "static_id": "open-github-issues",
+      "dynamic": false,
+      "function": "render_settings_advanced_body",
+      "evidence_match": "PASS physical click through isolated fake xdg-open records GitHub issues URL without external traffic",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29824,
+      "expression": "\"settings-dialog-close\"",
+      "static_id": "settings-dialog-close",
+      "dynamic": false,
+      "function": "render_settings_dialog",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29900,
+      "expression": "format!(\"hotkey-row-{index}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_dialog",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 29976,
+      "expression": "format!(\"settings-about-link-{url}\"",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_settings_dialog",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 30083,
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "function": "render_auth",
+      "evidence_match": "PASS auth language dynamic buttons are covered by first-run/onboarding and locale matrix evidence; real OAuth/device flow remains blocked",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 30206,
+      "expression": "\"device-login\"",
+      "static_id": "device-login",
+      "dynamic": false,
+      "function": "render_auth",
+      "evidence_match": "BLOCKED — real OAuth device flow is not loopback-mocked and external service traffic is forbidden",
+      "evidence_status": "BLOCKED"
+    },
+    {
+      "line": 30232,
+      "expression": "\"device-login-cancel\"",
+      "static_id": "device-login-cancel",
+      "dynamic": false,
+      "function": "render_auth",
+      "evidence_match": "BLOCKED — real OAuth device flow is not loopback-mocked and external service traffic is forbidden",
+      "evidence_status": "BLOCKED"
+    },
+    {
+      "line": 30264,
+      "expression": "\"token-delete-retry\"",
+      "static_id": "token-delete-retry",
+      "dynamic": false,
+      "function": "render_auth",
+      "evidence_match": "PARTIAL token removal failure is unit-tested; interactive auth retry not repeated in final all-phase matrix",
+      "evidence_status": "PARTIAL"
+    },
+    {
+      "line": 30374,
+      "expression": "\"connect\"",
+      "static_id": "connect",
+      "dynamic": false,
+      "function": "render_auth",
+      "evidence_match": "PASS token connect fixture/auth evidence",
+      "evidence_status": "PASS"
+    },
+    {
+      "line": 31797,
+      "expression": "\"error-notification-close\"",
+      "static_id": "error-notification-close",
+      "dynamic": false,
+      "function": "render",
+      "evidence_match": "PASS",
+      "evidence_status": "PASS"
+    }
+  ],
+  "route_dispositions": {
+    "Home": [
+      "PASS",
+      "shell navigation/resize plus deterministic landing metadata"
+    ],
+    "Search": [
+      "PASS",
+      "shell error/connectivity plus full search closure matrix"
+    ],
+    "Library": [
+      "PASS",
+      "all fixture tabs/detail/filter/sort/rename/reorder/remove interactions"
+    ],
+    "NonMusic": [
+      "PASS",
+      "podcast/audiobook fixture playback, filters and bookmark/speed hotkeys"
+    ],
+    "Wave": [
+      "PARTIAL",
+      "navigation/customize surface tested; service Rotor playback remains external"
+    ],
+    "Stations": [
+      "PARTIAL",
+      "deterministic station metadata render tested; station streaming external"
+    ],
+    "Chart": [
+      "PASS",
+      "deterministic chart metadata render/navigation tested"
+    ],
+    "Settings": [
+      "PASS",
+      "settings rows/dialogs/toggles/choices/actions matrix"
+    ],
+    "AlbumDetail": [
+      "PASS",
+      "fixture album detail opens tracks/back"
+    ],
+    "ArtistDetail": [
+      "PASS",
+      "fixture artist detail opens tracks/back"
+    ],
+    "PlaylistDetail": [
+      "PASS",
+      "fixture playlist detail rename/filter/reorder/remove/back/forward"
+    ],
+    "ConcertDetail": [
+      "UNSUPPORTED",
+      "no deterministic concert fixture/service-safe route in current harness"
+    ],
+    "BlockEntities": [
+      "PASS",
+      "deterministic synthetic /mixes deep-link route rendered loopback metadata and both generated mix cards were physically clicked"
+    ],
+    "Queue": [
+      "PASS",
+      "overlay/fullscreen queue, reorder and keyboard queue actions"
+    ],
+    "Lyrics": [
+      "BLOCKED",
+      "synced lyrics require protected service content"
+    ],
+    "NowPlaying": [
+      "PASS",
+      "fullscreen open/close/hover/queue/controls"
+    ]
+  },
+  "action_dispositions": {
+    "TogglePlayback": "PASS physical click/Space/K/MPRIS",
+    "NextTrackAction": "PASS physical/plain N/Ctrl+Right fixture",
+    "PreviousTrackAction": "PASS physical/plain P/Ctrl+Left fixture",
+    "SeekForwardAction": "PASS Right/L and Ctrl+Shift+Right fixture",
+    "SeekBackwardAction": "PASS Left/J and Ctrl+Shift+Left fixture",
+    "VolumeUpAction": "PASS Up/Ctrl+Up fixture",
+    "VolumeDownAction": "PASS Down/Ctrl+Down fixture",
+    "MuteAction": "PASS click/M/Ctrl+M fixture",
+    "ToggleShuffleAction": "PASS click/S pressed state",
+    "CycleRepeatAction": "PASS click/R pressed state",
+    "GoHomeAction": "PASS Ctrl+1",
+    "GoWaveAction": "PASS Ctrl+2",
+    "GoLibraryAction": "PASS Ctrl+3",
+    "GoChartAction": "PASS Ctrl+4",
+    "GoStationsAction": "PASS Ctrl+6",
+    "GoSettingsAction": "PASS Ctrl+5",
+    "LikeCurrentAction": "PASS fixture/local state only; real service mutation blocked",
+    "TrackRadioAction": "BLOCKED protected/service radio",
+    "FocusSearchAction": "PASS Ctrl+F",
+    "CommandPaletteAction": "PASS Ctrl+K",
+    "CommandPaletteNextAction": "PASS command palette navigation rows",
+    "CommandPalettePreviousAction": "PASS command palette navigation rows",
+    "MiniPlayerAction": "PASS Ctrl+Shift+M",
+    "ListUpAction": "PASS row keyboard movement",
+    "ListDownAction": "PASS row keyboard movement",
+    "ListActivateAction": "PASS Enter row activation/focus",
+    "ListPlayNextAction": "PASS Ctrl+Enter",
+    "ListQueueEndAction": "PASS Shift+Enter",
+    "ListLikeAction": "PARTIAL fixture keyboard action; real mutation blocked",
+    "ShowQueueAction": "PASS Ctrl+Q",
+    "BookmarkCurrentAction": "PASS Ctrl+B local nonmusic bookmark",
+    "CycleSearchFilterAction": "PASS Ctrl+Tab",
+    "SpeedDownAction": "PASS Ctrl+[ local nonmusic speed",
+    "SpeedUpAction": "PASS Ctrl+] local nonmusic speed",
+    "CloseOverlayAction": "PASS Escape overlay/menu/dialog close",
+    "FocusNextControlAction": "PASS deterministic shell Tab traversal",
+    "FocusPreviousControlAction": "PASS deterministic shell Shift+Tab traversal",
+    "QuitApplicationAction": "UNSUPPORTED destructive quit is not injected in fixture matrix",
+    "HideApplicationAction": "UNSUPPORTED macOS-only GUI action unavailable on Linux VM",
+    "HideOthersAction": "UNSUPPORTED macOS-only GUI action unavailable on Linux VM",
+    "MinimizeWindowAction": "UNSUPPORTED platform window manager action not injected in headless Linux matrix",
+    "ZoomWindowAction": "UNSUPPORTED macOS-only GUI action unavailable on Linux VM",
+    "ToggleFullScreenWindowAction": "UNSUPPORTED OS fullscreen/window-manager action distinct from in-app Now Playing",
+    "CloseWindowAction": "UNSUPPORTED destructive close is not used as a fixture interaction"
+  },
+  "runtime_interactions": {
+    "mouse": [
+      "1.25x",
+      "1.5с",
+      "100%",
+      "130%",
+      "15 мин",
+      "1x",
+      "30 мин",
+      "3с",
+      "60 мин",
+      "Neon",
+      "PulseAudio",
+      "Synthetic Chart Fixture Album, Альбом · Synthetic Fixture",
+      "Synthetic Fixture Album",
+      "Synthetic Fixture Album, Альбом · Synthetic Fixture",
+      "Synthetic Fixture — Synthetic Tone Alpha",
+      "Synthetic Fixture, ",
+      "Synthetic Grid Mix",
+      "Synthetic Podcast, Подкаст · Synthetic Fixture",
+      "Synthetic Shelf",
+      "Vapor",
+      "Авто",
+      "Автообновление",
+      "Аккаунт",
+      "Альбомы",
+      "Артисты",
+      "Аудиокниги",
+      "А–Я",
+      "Баланс",
+      "Без таймера",
+      "Быстрый",
+      "Включить lite-версию",
+      "Включить звук",
+      "Внешний вид",
+      "Вперёд",
+      "Все",
+      "Всегда светлый",
+      "Всегда тёмный",
+      "Выйти",
+      "Выключить звук",
+      "Горячие клавиши",
+      "Действие, трек, плейлист, настройка… · Ctrl+N/P",
+      "Действия с треком",
+      "Для вас и Тренды",
+      "Добавить играющий",
+      "Дополнительные кнопки плеера",
+      "Дополнительные настройки",
+      "Ещё",
+      "Забытые любимые, Лайкнутые треки, которые давно не звучали",
+      "Закрепить — Synthetic Fixture",
+      "Закрепить — Synthetic Fixture Album",
+      "Закрепить — Synthetic Fixture Playlist",
+      "Закрыть",
+      "Играть следующим",
+      "Импортировать JSON/CSV/TXT",
+      "История",
+      "Книги и подкасты",
+      "Коллекция",
+      "Компактная панель",
+      "Компактные треки",
+      "Компактный mini player",
+      "Лайк",
+      "Лайк текущего трека",
+      "Лайк — Synthetic Fixture",
+      "Лайк — Synthetic Fixture Album",
+      "Лайк — Synthetic Fixture Playlist",
+      "Минимум",
+      "Мне нравится",
+      "Моя волна",
+      "Назад",
+      "Название плейлиста",
+      "Настроить",
+      "Настроить Мою волну",
+      "Настройки волны",
+      "Не нравится",
+      "Новое название",
+      "О приложении",
+      "Обзор",
+      "Обложка",
+      "Обновить волну",
+      "Описание",
+      "Описание плейлиста",
+      "Оптимальное",
+      "Открепить — Synthetic Fixture",
+      "Открепить — Synthetic Fixture Album",
+      "Открепить — Synthetic Fixture Playlist",
+      "Открыть GitHub Issues",
+      "Открыть папку кеша",
+      "Отладочная панель",
+      "Отладочная панель: вкл",
+      "Очередь",
+      "Очередь волны",
+      "Очистить историю",
+      "Очистить обложки",
+      "Пауза или воспроизведение",
+      "Пауза — Synthetic Episode Alpha",
+      "Переименовать",
+      "Перейти: Настройки",
+      "Переключить режим фокуса волны",
+      "Переместить в очереди ниже",
+      "Переместить выше",
+      "Переместить ниже",
+      "Перемешать",
+      "Плавные переходы между треками",
+      "Плейлист Synthetic Fixture Playlist",
+      "Плейлисты",
+      "По умолчанию",
+      "Повтор",
+      "Повторить",
+      "Подкасты",
+      "Подключить token",
+      "Подсказки клавиш",
+      "Поиск",
+      "Поиск в списке треков",
+      "Понятно, начать",
+      "После трека",
+      "Превосходное",
+      "Предыдущий трек",
+      "Приватный",
+      "Проверить",
+      "Продолжить с 1",
+      "Публичный",
+      "Путь к JSON/CSV/TXT плейлиста",
+      "Путь к PNG/JPEG обложке",
+      "Развернуть окно",
+      "Развернуть панель",
+      "Расширенный mini player",
+      "Рок",
+      "Русский",
+      "Сбросить настройки волны",
+      "Свернуть панель",
+      "Светлая тема",
+      "Системное",
+      "Скопировать диагностику",
+      "Следующий трек",
+      "Слушать",
+      "Слушать — Synthetic Episode Alpha",
+      "Снять выбор",
+      "Создать плейлист",
+      "Сообщить о проблеме",
+      "Спокойное",
+      "Статистика",
+      "Точная подсветка слов",
+      "Треки",
+      "Убрать выбранные",
+      "Убрать из плейлиста",
+      "Уведомления смены трека",
+      "Удалить",
+      "Фильтр коллекции",
+      "Что нового",
+      "Эквалайзер",
+      "Экономичное",
+      "Экспорт JSON/CSV/TXT",
+      "по добавлению"
+    ],
+    "keys": [
+      "ctrl+1",
+      "ctrl+2",
+      "ctrl+3",
+      "ctrl+4",
+      "ctrl+5",
+      "ctrl+6",
+      "ctrl+[",
+      "ctrl+]",
+      "ctrl+a",
+      "ctrl+b",
+      "ctrl+down",
+      "ctrl+enter",
+      "ctrl+f",
+      "ctrl+k",
+      "ctrl+l",
+      "ctrl+q",
+      "ctrl+shift+m",
+      "ctrl+t",
+      "ctrl+tab",
+      "ctrl+up",
+      "down",
+      "enter",
+      "escape",
+      "k",
+      "left",
+      "m",
+      "menu",
+      "n",
+      "p",
+      "r",
+      "right",
+      "s",
+      "shift+enter",
+      "shift+f10",
+      "shift+tab",
+      "space",
+      "tab",
+      "up",
+      "w"
+    ],
+    "typed": [
+      "type ''",
+      "type '/tmp/yandexfast-ui-fixture-12_75ub_/fixture-covers/tone-alpha.png'",
+      "type '/tmp/yandexfast-ui-fixture-12_75ub_/fixture-import.txt'",
+      "type 'Synthetic Created Fixture'",
+      "type 'Synthetic Renamed Fixture'",
+      "type 'Synthetic fixture description'",
+      "type '[fixture-token-redacted]'",
+      "type 'account-switch-delay'",
+      "type 'artist-only-filter'",
+      "type 'beta'",
+      "type 'chip-a'",
+      "type 'chip-b'",
+      "type 'chip-fail'",
+      "type 'clear-after-error'",
+      "type 'debounce-away'",
+      "type 'emptyquery'",
+      "type 'fullquery'",
+      "type 'https://music.yandex.ru/track/12345'",
+      "type 'race-a'",
+      "type 'race-b'",
+      "type 'synthetic keyboard query'",
+      "type 'synthetic shell error query'",
+      "type 'synthetic shell offline query'",
+      "type 'synthetic shell slow query'",
+      "type 'synthetic shell status 401'",
+      "type 'synthetic shell status 403'",
+      "type 'synthetic shell status 429'",
+      "type 'synthetic shell status 451'",
+      "type 'x'",
+      "type 'zz-no-such-fixture'",
+      "type 'настрой'"
+    ],
+    "scrolls": 100,
+    "phases": [
+      "baseline-keyboard",
+      "baseline-library",
+      "baseline-player",
+      "baseline-search",
+      "baseline-settings",
+      "baseline-shell",
+      "dynamic-desktop-dark",
+      "dynamic-restart-persistence",
+      "dynamic-visual-1120-light-settings",
+      "dynamic-visual-700-light-nonmusic",
+      "dynamic-visual-900-light-library"
+    ]
+  }
+}

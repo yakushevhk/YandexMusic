@@ -1,0 +1,24 @@
+[  1.405] launch: pid=436256 viewport=1120x700 theme=dark locale=ru auth=True
+[  6.303] action: mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,873
+[  7.555] action: scroll direction=5 clicks=1
+[  8.023] action: scroll direction=5 clicks=1
+[  8.508] action: scroll direction=5 clicks=1
+[  8.973] action: scroll direction=5 clicks=1
+[  9.444] action: scroll direction=5 clicks=1
+[  9.910] action: scroll direction=5 clicks=1
+[ 10.325] action: mouse-click 'Synthetic Chart Fixture Album, Альбом · Synthetic Fixture' occurrence=0 button=1 modifiers=none at=1067,1033
+detail chart-present False
+detail tone-present False
+[ 11.361] action: mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=978,658
+after-back chart-present True
+after-back tone-present False
+[ 12.261] action: key ctrl+f
+after-ctrlf search-field-ext (733, 693, 192, 48)
+after-ctrlf chart-present True
+after-ctrlf tone-present False
+focused []
+[ 14.099] action: type 'emptyquery'
+empty present False
+names empty-like []
+[ 15.763] capture: after-ctrlf
+[ 16.255] finish: checks=0 failed=0 exit=-15
