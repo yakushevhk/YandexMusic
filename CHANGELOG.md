@@ -18,11 +18,13 @@
 - Night closure: search input/debounce/suggestions/results now use explicit generation + account-epoch + exact-query invalidation; stale errors/results clear immediately, and a pending debounce cannot force navigation back after leaving Search.
 - Night closure: track deep-link completion is guarded by generation, account epoch and navigation epoch, so stale completion cannot clear newer loading or trigger unintended playback.
 - Night closure: search empty states are filter-specific/localized for All/Tracks/Albums/Artists/Playlists/Books, and deterministic loopback-only metadata transport covers latency/error/empty/retry/recovery/offline simulation without external traffic.
+- Night closure follow-up: search suggestions are cleared immediately on normalized query change and bound by query/suggestion-generation/account epoch in rendering and click acceptance; empty, one-character, debouncing and paused input states are explicit/accessible instead of false `Nothing found` before a response.
 
 ### Доказательства
 - Fresh synthetic-fixture closure audit: core `17/17` checks PASS, auth `4/4` PASS, responsive dark/light at `900/1120/1440×800` PASS; evidence in `docs/screenshots/parity-closure-20261226/` and `docs/audit-evidence/parity-closure-20261226/`.
 - Second physical click/keyboard manual polish matrix: `145 PASS / 6 PARTIAL / 6 BLOCKED / 5 UNSUPPORTED / 0 FAIL` across 162 rows; evidence in `docs/screenshots/second-polish-20261226/` and `docs/audit-evidence/second-polish-20261226/`.
 - Focused night-closure deterministic matrices: shell `25 PASS / 2 PARTIAL / 1 UNSUPPORTED / 0 FAIL` across 28 rows and search/deep-link `17 PASS / 1 PARTIAL / 0 FAIL` across 18 rows; evidence in `docs/screenshots/second-polish-20261226/night-closure/` and `docs/audit-evidence/second-polish-20261226/night-closure/`.
+- Focused search input-state follow-up matrix: `22 PASS / 1 PARTIAL / 0 FAIL` across 23 rows; evidence in `docs/screenshots/second-polish-20261226/night-closure/search-state/` and `docs/audit-evidence/second-polish-20261226/night-closure/search-state/`.
 - Owner-authorized real-account verification remained strictly read-only metadata/navigation with aggregate counts only; no protected playback, mutations, account identifiers, catalog titles, tokens, cookies, cover URLs or protected artwork/audio were published.
 
 ## [1.0.3] - 2026-12-27

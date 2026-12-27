@@ -62,6 +62,23 @@ Fixed residual defects:
 
 The loopback override is accepted only when `YANDEXFAST_TEST_QUEUE_FIXTURE` is configured and `YANDEXFAST_TEST_API_BASE` is `127.0.0.1`/`localhost`; a normal user launch does not read this fixture path. No external metadata traffic, credentials, protected audio/artwork, real-account mutation or streaming was used.
 
+
+## 2B. Search input-state follow-up — 2026-12-27
+
+Second tightly scoped follow-up `NIGHT-CLOSURE-yandexmusic-53dcec5` verified and closed the two remaining acceptance gaps in the same search UI without general redesign. Evidence is in [`search-state/`](screenshots/second-polish-20261226/night-closure/search-state/) and machine-readable rows in [`search-state/`](audit-evidence/second-polish-20261226/night-closure/search-state/).
+
+| Matrix | PASS | PARTIAL | BLOCKED | UNSUPPORTED | FAIL | Total |
+|---|---:|---:|---:|---:|---:|---:|
+| focused search input-state regression | 22 | 1 | 0 | 0 | 0 | 23 |
+
+Residual fixes:
+
+- Suggestions are cleared immediately when normalized input changes and are also bound to the originating query, suggestion generation and account epoch. Rendered chips and click handlers both reject stale ownership, so an old chip cannot overwrite a newer query even if a completion/click race occurs.
+- Search now models empty, one-character, debouncing and paused/no-owner states explicitly. Before a debounced request fires, the UI shows an accessible debouncing state instead of the false `Nothing found` empty result; clear and one-character input show their own accessible states. Actual filter-specific empty states are still reserved for completed responses.
+- Deterministic fake transport proved populated A chips, immediate A→B transition, delayed B success, delayed failure/retry without stale chips, clear/short-query states, navigate-away cancellation and synthetic account transition. The only remaining PARTIAL row is the previously documented GPUI focus-restoration limitation after mouse-clicking playback controls.
+
+Fresh focused gates: `cargo fmt --check` PASS, i18n `399` strings/`487` KK/`487` UZ PASS, `cargo test --locked` `127/127` PASS, clippy `-D warnings` PASS, release build PASS.
+
 ## 3. Дефекты, найденные именно вторым polish-pass
 
 | # | Дефект | Воспроизведение | Исправление | Repeat evidence |
@@ -109,8 +126,8 @@ Machine-readable evidence lives in `docs/audit-evidence/second-polish-20261226/`
 | Gate | Result |
 |---|---|
 | `cargo fmt --check` | PASS |
-| `python3 scripts/check_i18n.py` | PASS — `392` translated UI strings, `479` Kazakh entries, `479` Uzbek entries |
-| `cargo test --locked` | PASS — `126 passed / 0 failed` |
+| `python3 scripts/check_i18n.py` | PASS — `399` translated UI strings, `487` Kazakh entries, `487` Uzbek entries |
+| `cargo test --locked` | PASS — `127 passed / 0 failed` |
 | `cargo clippy --all-targets --locked -- -D warnings` | PASS |
 | `cargo build --release --locked --bin yandexfast` | PASS |
 | `git diff --check` | PASS |
@@ -121,6 +138,7 @@ Machine-readable evidence lives in `docs/audit-evidence/second-polish-20261226/`
 | Second physical manual polish matrix | PASS — `145 PASS / 6 PARTIAL / 6 BLOCKED / 5 UNSUPPORTED / 0 FAIL` across 162 rows |
 | Night-closure deterministic shell matrix | PASS — `25 PASS / 2 PARTIAL / 1 UNSUPPORTED / 0 FAIL` across 28 rows |
 | Night-closure focused search/deep-link matrix | PASS — `17 PASS / 1 PARTIAL / 0 FAIL` across 18 rows |
+| Night-closure search input-state matrix | PASS — `22 PASS / 1 PARTIAL / 0 FAIL` across 23 rows |
 | Linux package structure + SHA256 | PASS — archive `26,385,456` bytes, SHA256 `939761e7a7651c4682f58f066d484fc8f3916569631bcfc497fac56cb1c4e8e9` |
 | `cargo audit` | PASS — exit `0`, no vulnerability findings, 8 unmaintained-dependency warnings across 898 locked crates |
 
