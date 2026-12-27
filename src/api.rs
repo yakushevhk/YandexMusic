@@ -48,6 +48,17 @@ fn api_base() -> String {
     {
         return base;
     }
+    // The UI audit harness can inject a loopback metadata service only together
+    // with its explicit local playback fixture. A normal user launch never reads
+    // this override, so the deterministic test transport cannot leak into the real path.
+    if std::env::var_os("YANDEXFAST_TEST_QUEUE_FIXTURE").is_some() {
+        if let Ok(base) = std::env::var("YANDEXFAST_TEST_API_BASE") {
+            let base = base.trim().trim_end_matches('/');
+            if base.starts_with("http://127.0.0.1:") || base.starts_with("http://localhost:") {
+                return base.to_string();
+            }
+        }
+    }
     API_BASE.to_string()
 }
 static NETWORK_REQUESTS: AtomicU64 = AtomicU64::new(0);

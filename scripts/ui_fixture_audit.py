@@ -22,6 +22,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 import wave
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -163,6 +164,8 @@ def xdotool_key_name(spec: str) -> str:
         "backspace": "BackSpace",
         "delete": "Delete",
         "menu": "Menu",
+        "[": "bracketleft",
+        "]": "bracketright",
     }
     if len(key) == 1 and key.isalpha():
         mapped = key.lower()
@@ -202,6 +205,171 @@ def make_cover(path: Path, label: str, index: int) -> None:
     draw.line((78, 322, 322, 78), fill=(245, 70 + index * 20 % 150, 120), width=18)
     draw.text((64, 180), label.upper()[:24], fill=(255, 255, 255))
     image.save(path)
+
+
+class FakeMetadataServer:
+    """Loopback-only deterministic metadata transport used by the fixture harness.
+
+    Scenarios are keyed by exact search text and may define delay, error, empty,
+    or artist-only responses. The service emits only synthetic metadata and never
+    proxies to an external music service.
+    """
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.scenarios: dict[str, dict[str, Any]] = {}
+        self.offline = False
+        self.track_delay = 0.0
+        self.requests: list[dict[str, Any]] = []
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, _format: str, *args: object) -> None:
+                return
+
+            def send_json(self, status: int, payload: dict[str, Any]) -> None:
+                body = json.dumps(payload, ensure_ascii=False).encode()
+                self.send_response(status)
+                self.send_header("content-type", "application/json; charset=utf-8")
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self) -> None:  # noqa: N802 - stdlib handler API
+                parsed = urllib.parse.urlparse(self.path)
+                params = urllib.parse.parse_qs(parsed.query)
+                with outer.lock:
+                    outer.requests.append({"path": parsed.path, "query": params, "time": time.time()})
+                    offline = outer.offline
+                    track_delay = outer.track_delay
+                if offline:
+                    self.send_json(503, {"error": "fixture metadata offline"})
+                    return
+                if parsed.path == "/search/suggest":
+                    part = params.get("part", [""])[0]
+                    scenario = outer.scenario(part)
+                    time.sleep(float(scenario.get("delay", 0.0)))
+                    if scenario.get("error"):
+                        self.send_json(503, {"error": "fixture suggest failure"})
+                        return
+                    self.send_json(200, {"result": {"suggestions": [part, f"{part} synthetic"] if part else []}})
+                    return
+                if parsed.path == "/search":
+                    text = params.get("text", [""])[0]
+                    scenario = outer.scenario(text)
+                    time.sleep(float(scenario.get("delay", 0.0)))
+                    if scenario.get("error"):
+                        self.send_json(503, {"error": "fixture search failure"})
+                        return
+                    mode = str(scenario.get("mode", "mixed"))
+                    empty = bool(scenario.get("empty", False)) or mode == "empty"
+                    track = outer.track_json(f"search-track-{text}", f"Synthetic Search {text}")
+                    album = {
+                        "id": f"search-album-{text}",
+                        "title": f"Synthetic Album {text}",
+                        "artists": [{"id": "fixture-artist", "name": "Synthetic Fixture"}],
+                        "year": "2026",
+                        "trackCount": 1,
+                        "type": "music",
+                    }
+                    artist = {
+                        "id": f"search-artist-{text}",
+                        "name": f"Synthetic Artist {text}",
+                        "genres": ["synthetic"],
+                        "cover": {},
+                    }
+                    playlist = {
+                        "uid": 42,
+                        "kind": 4242,
+                        "title": f"Synthetic Playlist {text}",
+                        "owner": {"name": "Fixture"},
+                        "trackCount": 1,
+                        "revision": 1,
+                    }
+                    sections: dict[str, list[dict[str, Any]]] = {
+                        "tracks": [],
+                        "albums": [],
+                        "artists": [],
+                        "playlists": [],
+                        "podcast_episodes": [],
+                        "podcasts": [],
+                    }
+                    if not empty:
+                        if mode == "artist-only":
+                            sections["artists"] = [artist]
+                        elif mode == "tracks-only":
+                            sections["tracks"] = [track]
+                        else:
+                            sections["tracks"] = [track]
+                            sections["albums"] = [album]
+                            sections["artists"] = [artist]
+                            sections["playlists"] = [playlist]
+                    result = {
+                        name: {"results": values, "total": len(values)}
+                        for name, values in sections.items()
+                    }
+                    self.send_json(200, {"result": result})
+                    return
+                if parsed.path.startswith("/tracks/"):
+                    time.sleep(track_delay)
+                    track_id = parsed.path.rsplit("/", 1)[-1]
+                    self.send_json(200, {"result": [outer.track_json(track_id, "Synthetic Linked Track")]})
+                    return
+                self.send_json(404, {"error": "unknown fixture endpoint"})
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.started = False
+
+    def scenario(self, query: str) -> dict[str, Any]:
+        with self.lock:
+            return dict(self.scenarios.get(query, {}))
+
+    def set_scenario(self, query: str, **scenario: Any) -> None:
+        with self.lock:
+            self.scenarios[query] = dict(scenario)
+
+    def clear_scenarios(self) -> None:
+        with self.lock:
+            self.scenarios.clear()
+
+    def requests_snapshot(self) -> list[dict[str, Any]]:
+        with self.lock:
+            return [dict(row) for row in self.requests]
+
+    def set_offline(self, offline: bool) -> None:
+        with self.lock:
+            self.offline = offline
+
+    def set_track_delay(self, delay: float) -> None:
+        with self.lock:
+            self.track_delay = delay
+
+    def start(self) -> "FakeMetadataServer":
+        if not self.started:
+            self.thread.start()
+            self.started = True
+        return self
+
+    def stop(self) -> None:
+        if self.started:
+            self.server.shutdown()
+            self.server.server_close()
+            self.thread.join(timeout=2)
+            self.started = False
+
+    @staticmethod
+    def track_json(track_id: str, title: str) -> dict[str, Any]:
+        return {
+            "id": track_id,
+            "title": title,
+            "artists": [{"id": "fixture-artist", "name": "Synthetic Fixture"}],
+            "albums": [{"id": "fixture-album", "title": "Synthetic Fixture Album"}],
+            "durationMs": 45000,
+            "available": True,
+        }
 
 
 class CoverServer:
@@ -565,7 +733,7 @@ class A11yDriver:
 
 
 class AppHarness:
-    def __init__(self, binary: Path, output: Path, width: int, height: int, theme: str, language: str, authenticated: bool, keep_tmp: bool = False, changelog_version: str = "1.0.3"):
+    def __init__(self, binary: Path, output: Path, width: int, height: int, theme: str, language: str, authenticated: bool, keep_tmp: bool = False, changelog_version: str = "1.0.3", metadata_server: FakeMetadataServer | None = None):
         self.binary = binary
         self.output = output
         self.width = width
@@ -581,6 +749,7 @@ class AppHarness:
         self.records: list[dict[str, Any]] = []
         self.checks: list[dict[str, Any]] = []
         self.cover_server: CoverServer | None = None
+        self.metadata_server = metadata_server
         self.a11y: A11yDriver | None = None
         self.initial_a11y_enabled = False
         self.session_bus = ""
@@ -624,6 +793,8 @@ class AppHarness:
             self.authenticated,
             changelog_version=self.changelog_version,
         )
+        if self.metadata_server is not None:
+            self.metadata_server.start()
         env = os.environ.copy()
         env.update({
             "DISPLAY": os.environ.get("DISPLAY", ":0"),
@@ -636,6 +807,8 @@ class AppHarness:
             "YANDEXFAST_DEVICE_AUTH_TRANSPORT": "fixture-success",
             "YANDEXFAST_ENABLE_UPDATER": "0",
         })
+        if self.metadata_server is not None:
+            env["YANDEXFAST_TEST_API_BASE"] = f"http://127.0.0.1:{self.metadata_server.port}"
         pulse_server = pulse_server_address()
         if pulse_server:
             # Isolated XDG_CONFIG_HOME would otherwise make libpulse follow a stale
@@ -909,6 +1082,8 @@ class AppHarness:
             set_a11y_enabled(self.session_bus, self.initial_a11y_enabled)
         if self.cover_server is not None:
             self.cover_server.__exit__()
+        if self.metadata_server is not None:
+            self.metadata_server.stop()
         exit_code = self.proc.returncode if self.proc is not None else None
         summary = {
             "binary": str(self.binary),

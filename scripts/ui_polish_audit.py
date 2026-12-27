@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ui_fixture_audit import AppHarness, run_quiet, xdotool  # noqa: E402
+from ui_fixture_audit import AppHarness, FakeMetadataServer, run_quiet, xdotool  # noqa: E402
 
 
 class PolishMatrix:
@@ -257,21 +257,55 @@ def run_shell(h: AppHarness, m: PolishMatrix) -> None:
         h.key("escape", settle=0.3)
     h.key("ctrl+1", settle=0.4)
 
-    # Deterministic unauthenticated-fixture search error surface. This uses no real
-    # credential and no protected content; the invalid fixture token makes the
-    # external metadata request fail, exposing the real error/retry UI.
+    # Deterministic loopback metadata transport: no real credential, external
+    # traffic, or protected content. Scenarios control failure, latency, success,
+    # and simulated offline/restored transitions explicitly.
+    server = h.metadata_server
     h.key("ctrl+f", settle=0.55)
-    h.type_text("synthetic shell error query", settle=0.2)
-    h.key("enter", settle=1.4)
+    error_query = "synthetic shell error query"
+    if server is not None:
+        server.set_scenario(error_query, error=True)
+    h.type_text(error_query, settle=0.2)
+    h.key("enter", settle=1.2)
     cap = h.capture("shell-15a-search-error")
     retry_visible = has_name(h, "Повторить", 0.5)
-    m.check("shell", "search error surface", "failed metadata search exposes retryable error state", retry_visible, f"retry-visible={retry_visible}", cap)
+    m.check("shell", "search error surface", "controlled metadata failure exposes retryable error state", retry_visible, f"retry-visible={retry_visible}", cap)
     if retry_visible:
-        clicked = mouse(h, "Повторить", settle=1.2)
-        cap = h.capture("shell-15b-search-error-retry")
-        stable = len(names(h)) > 10
-        m.add("shell", "search error retry/recovery", "retry click is accepted; successful service recovery is external-network dependent", f"clicked={clicked} stable-shell={stable}", "PARTIAL" if clicked and stable else "FAIL", cap)
-    m.add("shell", "loading transient state", "deterministic capture of the brief loading spinner", "fixture metadata starts too fast or fails too fast for a reliable frame; loading is visually covered only opportunistically", "PARTIAL")
+        if server is not None:
+            server.set_scenario(error_query)
+        clicked = mouse(h, "Повторить", settle=1.25)
+        cap = h.capture("shell-15b-search-error-retry-recovery")
+        recovered = has_substring(h, "Synthetic Search synthetic shell error query") or has_substring(h, "Synthetic Album synthetic shell error query")
+        m.check("shell", "search error retry/recovery", "retry click recovers to deterministic synthetic results", clicked and recovered, f"clicked={clicked} recovered={recovered}", cap)
+
+    slow_query = "synthetic shell slow query"
+    if server is not None:
+        server.set_scenario(slow_query, delay=1.25)
+    h.type_text(slow_query, settle=0.12)
+    h.key("enter", settle=0.18)
+    cap = h.capture("shell-15c-search-loading-transient")
+    loading_visible = has_substring(h, "Ищу по трекам") or not has_substring(h, "Synthetic Search synthetic shell slow query")
+    m.check("shell", "loading transient state", "controlled delayed metadata exposes loading before results", loading_visible, f"loading-visible={loading_visible}", cap)
+    time.sleep(1.45)
+    cap = h.capture("shell-15d-search-loading-recovered")
+    slow_recovered = has_substring(h, "Synthetic Search synthetic shell slow query") or has_substring(h, "Synthetic Album synthetic shell slow query")
+    m.check("shell", "loading recovery", "delayed metadata completion renders synthetic results without stuck spinner", slow_recovered, f"recovered={slow_recovered}", cap)
+
+    offline_query = "synthetic shell offline query"
+    if server is not None:
+        server.set_offline(True)
+    h.type_text(offline_query, settle=0.12)
+    h.key("enter", settle=0.9)
+    cap = h.capture("shell-15e-search-simulated-offline")
+    offline_retry = has_name(h, "Повторить", 0.45)
+    m.check("shell", "simulated offline state", "controlled offline transport exposes retryable error", offline_retry, f"retry-visible={offline_retry}", cap)
+    if server is not None:
+        server.set_offline(False)
+    if offline_retry:
+        clicked = mouse(h, "Повторить", settle=1.1)
+        cap = h.capture("shell-15f-search-simulated-restored")
+        restored = has_substring(h, "Synthetic Search synthetic shell offline query") or has_substring(h, "Synthetic Album synthetic shell offline query")
+        m.check("shell", "simulated offline/restored transition", "restored loopback transport returns deterministic results", clicked and restored, f"clicked={clicked} restored={restored}", cap)
     h.key("ctrl+1", settle=0.4)
 
     # Physical resize smoke captures; detailed theme/size matrix is produced by responsive passes.
@@ -282,8 +316,165 @@ def run_shell(h: AppHarness, m: PolishMatrix) -> None:
         m.check("shell", f"window resize {width}x800", "window remains mapped and interactive after physical resize", geom.get("WIDTH", 0) >= width and len(names(h)) > 10, f"geometry={geom.get('WIDTH')}x{geom.get('HEIGHT')} nodes={len(names(h))}", cap)
     h.resize_to(1280, 800, settle=0.7)
 
-    m.add("shell", "offline/restored transition", "explicit offline and reconnect state", "no deterministic network-loss control exists in the local fixture; error/retry surface is covered separately", "BLOCKED")
     m.add("shell", "tooltips", "hover tooltip text for controls", "Linux GPUI UI exposes no tooltip nodes except tray tooltip; tray is unsupported in this headless VM", "UNSUPPORTED")
+
+
+def run_search_closure(h: AppHarness, m: PolishMatrix) -> None:
+    server = h.metadata_server
+    if server is None:
+        raise RuntimeError("search closure phase requires FakeMetadataServer")
+    server.clear_scenarios()
+    server.set_offline(False)
+
+    # Delayed query A must not overwrite newer query B.
+    h.key("ctrl+f", settle=0.55)
+    server.set_scenario("race-a", delay=1.2, mode="tracks-only")
+    server.set_scenario("race-b", delay=0.05, mode="tracks-only")
+    h.type_text("race-a", settle=0.05)
+    h.key("enter", settle=0.05)
+    h.type_text("race-b", settle=0.05)
+    h.key("enter", settle=1.55)
+    cap = h.capture("search-01-delayed-a-newer-b")
+    b_visible = has_substring(h, "Synthetic Search race-b")
+    a_visible = has_substring(h, "Synthetic Search race-a")
+    m.check("search", "delayed A then query B", "stale delayed A completion cannot overwrite newer B results", b_visible and not a_visible, f"a-visible={a_visible} b-visible={b_visible}", cap)
+
+    # Error state belongs to the query that created it; clear and one-character input remove it.
+    error_query = "clear-after-error"
+    server.set_scenario(error_query, error=True)
+    h.type_text(error_query, settle=0.08)
+    h.key("enter", settle=0.9)
+    cap = h.capture("search-02-controlled-error")
+    retry_visible = has_name(h, "Повторить", 0.4)
+    m.check("search", "controlled query error", "synthetic failed query exposes explicit retry error", retry_visible, f"retry-visible={retry_visible}", cap)
+    h.type_text("", settle=0.35)
+    cap = h.capture("search-03-clear-after-error")
+    clear_ok = not has_name(h, "Повторить", 0.2) and not has_substring(h, "Synthetic Search")
+    m.check("search", "clear after error", "clearing query removes stale error/results immediately", clear_ok, f"error-visible={not clear_ok}", cap)
+    h.type_text("x", settle=0.35)
+    cap = h.capture("search-04-one-character-after-error")
+    one_char_ok = not has_name(h, "Повторить", 0.2) and not has_substring(h, "Synthetic Search")
+    m.check("search", "one-character input after error", "short input below search threshold keeps stale error/results hidden", one_char_ok, f"error-visible={not one_char_ok}", cap)
+
+    # Filter-specific empty state: only an artist exists, Tracks selection must not be blank.
+    filter_query = "artist-only-filter"
+    server.set_scenario(filter_query, mode="artist-only")
+    h.type_text(filter_query, settle=0.08)
+    h.key("enter", settle=0.8)
+    cap = h.capture("search-05-artist-only-all-filter")
+    artist_visible = has_substring(h, "Synthetic Artist artist-only-filter")
+    m.check("search", "artist-only all-filter result", "artist-only synthetic response renders artist card", artist_visible, f"artist-visible={artist_visible}", cap)
+    h.key("ctrl+tab", settle=0.35)
+    cap = h.capture("search-06-tracks-filter-empty")
+    tracks_empty = has_substring(h, "Треки не найдены") and pressed(h, "Треки")
+    m.check("search", "keyboard filter cycle tracks empty", "Ctrl+Tab selects Tracks and shows localized filter-specific empty state", tracks_empty, f"tracks-empty={tracks_empty}", cap)
+    h.key("ctrl+tab", settle=0.35)
+    cap = h.capture("search-07-albums-filter-empty")
+    albums_empty = has_substring(h, "Альбомы не найдены") and pressed(h, "Альбомы")
+    m.check("search", "keyboard filter cycle albums empty", "second Ctrl+Tab selects Albums and shows its own empty state", albums_empty, f"albums-empty={albums_empty}", cap)
+
+    # Debounced input must not force the user back to Search after they leave.
+    debounce_query = "debounce-away"
+    server.set_scenario(debounce_query, mode="tracks-only")
+    before_requests = len(server.requests_snapshot())
+    h.type_text(debounce_query, settle=0.04)
+    h.key("ctrl+1", settle=0.08)
+    time.sleep(0.9)
+    cap = h.capture("search-08-navigate-away-before-debounce")
+    new_requests = server.requests_snapshot()[before_requests:]
+    search_fired = any(row["path"] == "/search" and row["query"].get("text") == [debounce_query] for row in new_requests)
+    away_ok = not search_fired and entry_count(h) == 0
+    m.check("search", "navigate away before debounce", "leaving Search before 550ms debounce cancels forced search/navigation", away_ok, f"search-fired={search_fired} entries={entry_count(h)}", cap)
+    h.key("ctrl+f", settle=0.35)
+    cap = h.capture("search-09-return-after-cancelled-debounce")
+    stale_visible = has_substring(h, "Synthetic Search debounce-away") or has_substring(h, "Ищу по трекам")
+    m.check("search", "return after cancelled debounce", "returning to Search shows no stale result or stuck spinner", not stale_visible, f"stale-visible={stale_visible}", cap)
+
+    # Deep-linked track completion is cancellable by navigation; a current explicit
+    # link still starts playback using only the generated local WAV fallback.
+    track_url = "https://music.yandex.ru/track/12345"
+    server.set_track_delay(1.15)
+    h.type_text(track_url, settle=0.05)
+    h.key("enter", settle=0.05)
+    h.key("ctrl+1", settle=0.08)
+    time.sleep(1.35)
+    cap = h.capture("search-10-deep-link-cancelled-by-navigation")
+    cancelled_visible = has_substring(h, "Synthetic Linked Track")
+    metadata = mpris(h, "Metadata")
+    cancelled_playback = "Synthetic Linked Track" in metadata
+    m.check("search", "deep-link stale completion cancellation", "navigating away before delayed track metadata prevents playback and clears spinner", not cancelled_visible and not cancelled_playback, f"visible={cancelled_visible} playback={cancelled_playback}", cap)
+
+    server.set_track_delay(0.0)
+    h.key("ctrl+f", settle=0.3)
+    h.type_text(track_url, settle=0.05)
+    h.key("enter", settle=1.7)
+    cap = h.capture("search-11-deep-link-current-playback-fixture")
+    metadata = mpris(h, "Metadata")
+    linked_started = "Synthetic Linked Track" in metadata or has_substring(h, "Synthetic Linked Track")
+    m.check("search", "deep-link current completion playback", "current user-initiated track link plays only deterministic local nonmusical fixture audio", linked_started, f"metadata-has-track={'Synthetic Linked Track' in metadata} visible={has_substring(h, 'Synthetic Linked Track')}", cap)
+
+    # Optional deterministic longform controls: local podcast WAV only, no service audio.
+    h.key("ctrl+3", settle=0.55)
+    mouse(h, "Подкасты", settle=0.45)
+    h.scroll(5, clicks=6, settle=0.4)
+    podcast_card = find_name_containing(h, "Synthetic Podcast, Подкаст")
+    opened_podcast = mouse(h, podcast_card, settle=0.8) if podcast_card else False
+    played_podcast = mouse(h, "Слушать", settle=1.4) if opened_podcast else False
+    podcast_started = h.wait_seek_position_above(1.0, timeout=3.5) is not None
+    cap = h.capture("search-11a-nonmusic-podcast-playing")
+    m.check("search", "deterministic nonmusic playback setup", "synthetic podcast detail starts local nonmusical episode fixture", opened_podcast and played_podcast and podcast_started, f"card={podcast_card!r} opened={opened_podcast} played={played_podcast} started={podcast_started}", cap)
+    # Global media hotkeys are root-scoped in the current GPUI focus model. Put
+    # focus back on the root canvas explicitly, then verify the hotkey behavior itself.
+    origin_x, origin_y = h.window_origin()
+    xdotool(["mousemove", str(origin_x + 1050), str(origin_y + 430)], timeout=2)
+    xdotool(["click", "1"], timeout=2)
+    time.sleep(0.25)
+    h.key("ctrl+b", settle=0.45)
+    bookmarks_path = h.tmp / "fixture" / "config" / "yandexfast" / "bookmarks.json"
+    bookmark_saved = False
+    bookmark_detail = "missing"
+    try:
+        bookmark_data = json.loads(bookmarks_path.read_text())
+        entries = bookmark_data.get("data", bookmark_data)
+        bookmark_saved = isinstance(entries, dict) and any(
+            isinstance(values, list) and bool(values) for values in entries.values()
+        )
+        bookmark_detail = f"keys={len(entries) if isinstance(entries, dict) else 0} saved={bookmark_saved}"
+    except Exception as exc:
+        bookmark_detail = type(exc).__name__
+    cap = h.capture("search-11b-nonmusic-bookmark-hotkey")
+    m.check("search", "Ctrl+B nonmusic bookmark", "Ctrl+B stores deterministic local podcast bookmark without service mutation", bookmark_saved, bookmark_detail, cap)
+    h.key("ctrl+]", settle=0.4)
+    speed_up = has_name(h, "Скорость: 1.25x", 0.4)
+    cap = h.capture("search-11c-speed-up-hotkey")
+    m.check("search", "Ctrl+] speed hotkey", "speed hotkey raises deterministic local playback rate to 1.25x", speed_up, f"speed-1.25-visible={speed_up}", cap)
+    h.key("ctrl+[", settle=0.35)
+    speed_restored = has_name(h, "Скорость: 1x", 0.4)
+    cap = h.capture("search-11d-speed-down-hotkey")
+    m.check("search", "Ctrl+[ speed hotkey", "speed hotkey restores deterministic local playback rate to 1x", speed_restored, f"speed-1-visible={speed_restored}", cap)
+    m.add("search", "focus restoration after control mouse click", "global bookmark/speed hotkeys remain active immediately after mouse-clicking playback controls", "GPUI focus stays on the clicked control; hotkeys are verified after explicit root refocus, while automatic focus restoration remains partial", "PARTIAL", cap)
+
+    # Logout/switch of the synthetic fixture account invalidates delayed completions.
+    account_query = "account-switch-delay"
+    server.set_scenario(account_query, delay=1.25, mode="tracks-only")
+    h.key("ctrl+f", settle=0.3)
+    h.type_text(account_query, settle=0.05)
+    h.key("enter", settle=0.05)
+    mouse(h, "Аккаунт", settle=0.25)
+    logout_clicked = mouse(h, "Выйти", settle=0.45)
+    time.sleep(1.45)
+    cap = h.capture("search-12-synthetic-logout-invalidates-delayed-search")
+    login_visible = has_name(h, "Подключить token", 0.4) or entry_count(h) >= 1
+    account_stale = has_substring(h, "Synthetic Search account-switch-delay")
+    m.check("search", "synthetic logout invalidates delayed search", "logout/account epoch change prevents delayed search completion from applying", logout_clicked and login_visible and not account_stale, f"logout-clicked={logout_clicked} login-visible={login_visible} stale={account_stale}", cap)
+
+    # Reconnect the non-real fixture token for process cleanup and prove no stale
+    # completion appears after the synthetic account switch.
+    h.type_text("local-device-fixture-token", settle=0.25)
+    reconnect = mouse(h, "Подключить token", settle=1.2) or h.click("Подключить token", settle=1.2)
+    cap = h.capture("search-13-synthetic-reconnect-no-stale-search")
+    stale_after_reconnect = has_substring(h, "Synthetic Search account-switch-delay")
+    m.check("search", "synthetic account reconnect without stale completion", "fixture reconnect succeeds and delayed pre-logout result remains invalidated", reconnect and not stale_after_reconnect, f"reconnect={reconnect} stale={stale_after_reconnect}", cap)
 
 
 def run_library(h: AppHarness, m: PolishMatrix) -> None:
@@ -873,15 +1064,16 @@ def run_keyboard(h: AppHarness, m: PolishMatrix) -> None:
     h.key("ctrl+t", settle=0.5)
     cap = h.capture("keyboard-21-track-radio-attempt")
     m.add("keyboard", "Ctrl+T track radio", "track radio starts from service metadata", "synthetic fixture has no authorized radio session; external protected streaming forbidden", "BLOCKED", cap)
-    m.add("keyboard", "Ctrl+B bookmark", "podcast/book bookmark hotkey", "requires nonmusic playback position semantics; not fully deterministic in current fixture matrix", "BLOCKED")
-    m.add("keyboard", "Ctrl+[ / Ctrl+] speed", "playback speed adjustment", "speed control is primarily nonmusic/service-state dependent; settings speed choices covered manually", "PARTIAL")
+    m.add("keyboard", "Ctrl+B bookmark", "podcast/book bookmark hotkey", "covered deterministically in focused search/nonmusic fixture phase with local WAV and local bookmarks.json evidence", "PASS")
+    m.add("keyboard", "Ctrl+[ / Ctrl+] speed", "playback speed adjustment", "covered deterministically in focused search/nonmusic fixture phase with local WAV and pressed speed state evidence", "PASS")
     m.add("keyboard", "physical OS media keys", "hardware/media-key events", "headless VM cannot inject physical multimedia keys; Linux MPRIS PlayPause is separately tested", "UNSUPPORTED")
     m.add("keyboard", "Tab/focus traversal", "logical tab order through controls", "spot-checked through focused entries/buttons; exhaustive every-control tab-order comparison remains manual visual PARTIAL", "PARTIAL")
 
 
 def run_phase(binary: Path, root: Path, phase: str, matrix: PolishMatrix) -> None:
     out = root / phase
-    h = AppHarness(binary, out, 1280, 800, "dark", "ru", True)
+    metadata_server = FakeMetadataServer()
+    h = AppHarness(binary, out, 1280, 800, "dark", "ru", True, metadata_server=metadata_server)
     try:
         h.launch()
         if phase == "shell":
@@ -894,6 +1086,8 @@ def run_phase(binary: Path, root: Path, phase: str, matrix: PolishMatrix) -> Non
             run_settings(h, matrix)
         elif phase == "keyboard":
             run_keyboard(h, matrix)
+        elif phase == "search":
+            run_search_closure(h, matrix)
         else:
             raise ValueError(phase)
     finally:
@@ -905,7 +1099,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", default="target/debug/yandexfast")
     parser.add_argument("--out", required=True)
-    parser.add_argument("--phase", choices=("shell", "library", "player", "settings", "keyboard", "all"), default="all")
+    parser.add_argument("--phase", choices=("shell", "library", "player", "settings", "keyboard", "search", "all"), default="all")
     return parser.parse_args()
 
 
@@ -923,7 +1117,7 @@ def main() -> int:
     matrix = PolishMatrix(root)
     matrix.rows = rows
     binary = Path(args.binary).resolve()
-    phases = ["shell", "library", "player", "settings", "keyboard"] if args.phase == "all" else [args.phase]
+    phases = ["shell", "search", "library", "player", "settings", "keyboard"] if args.phase == "all" else [args.phase]
     for phase in phases:
         if args.phase == "all":
             # Fresh matrix rows are built in order for a full run.

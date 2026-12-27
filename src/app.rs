@@ -1281,6 +1281,14 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Популярные плейлисты" => "Танымал плейлисттер",
         "Недавние запросы" => "Соңғы сұраулар",
         "Ничего не найдено" => "Ештеңе табылмады",
+        "Попробуйте изменить запрос или проверить написание." => "Сұранысты өзгертіп немесе жазылуын тексеріп көріңіз.",
+        "По этому запросу Яндекс не вернул треки, альбомы, книги или плейлисты." => "Бұл сұраныс бойынша Яндекс тректер, альбомдар, кітаптар немесе плейлисттерді қайтармады.",
+        "Попробуйте другой фильтр или измените запрос." => "Басқа сүзгіні көріңіз немесе сұранысты өзгертіңіз.",
+        "Треки не найдены" => "Тректер табылмады",
+        "Альбомы не найдены" => "Альбомдар табылмады",
+        "Артисты не найдены" => "Орындаушылар табылмады",
+        "Плейлисты не найдены" => "Плейлисттер табылмады",
+        "Книги и подкасты не найдены" => "Кітаптар мен подкасттар табылмады",
         "Не удалось выполнить поиск" => "Іздеу орындалмады",
         "Повторить" => "Қайталау",
         "Все" => "Барлығы",
@@ -1762,6 +1770,14 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Популярные плейлисты" => "Ommabop pleylistlar",
         "Недавние запросы" => "So‘nggi so‘rovlar",
         "Ничего не найдено" => "Hech narsa topilmadi",
+        "Попробуйте изменить запрос или проверить написание." => "So‘rovni o‘zgartirib yoki imlosini tekshirib ko‘ring.",
+        "По этому запросу Яндекс не вернул треки, альбомы, книги или плейлисты." => "Ushbu so‘rov bo‘yicha Yandex treklar, albomlar, kitoblar yoki pleylistlarni qaytarmadi.",
+        "Попробуйте другой фильтр или измените запрос." => "Boshqa filtrni sinab ko‘ring yoki so‘rovni o‘zgartiring.",
+        "Треки не найдены" => "Treklar topilmadi",
+        "Альбомы не найдены" => "Albomlar topilmadi",
+        "Артисты не найдены" => "Ijrochilar topilmadi",
+        "Плейлисты не найдены" => "Pleylistlar topilmadi",
+        "Книги и подкасты не найдены" => "Kitoblar va podkastlar topilmadi",
         "Не удалось выполнить поиск" => "Qidiruv bajarilmadi",
         "Повторить" => "Qayta urinish",
         "Все" => "Barchasi",
@@ -2491,6 +2507,7 @@ pub struct YandexFast {
     account: Option<Account>,
     page: Page,
     page_transition_epoch: u64,
+    navigation_epoch: u64,
     return_page: Page,
     nav_history: Vec<NavEntry>,
     nav_forward: Vec<NavEntry>,
@@ -5463,8 +5480,10 @@ fn overlay_shortcut_badge_lower(label: &str) -> Div {
         .right(px(-5.))
 }
 
-fn empty_state(title: &str, body: &str) -> Div {
-    div()
+fn empty_state(title: &str, body: &str) -> ListItem {
+    ListItem::new(format!("empty-state-{title}"))
+        .accessibility_label(format!("{title}. {body}"))
+        .role(Role::ListItem)
         .v_flex()
         .w_full()
         .gap_3()
@@ -7319,7 +7338,7 @@ fn fixture_audio_if_configured(
     let Some(path) = path else {
         return Ok(None);
     };
-    let selected_path = if path.is_dir() {
+    let mut selected_path = if path.is_dir() {
         let safe_id = track
             .id
             .chars()
@@ -7335,6 +7354,21 @@ fn fixture_audio_if_configured(
     } else {
         path.to_path_buf()
     };
+    if path.is_dir() && !selected_path.exists() {
+        // Synthetic metadata such as a numeric deep-link id does not necessarily
+        // exist in the fixture queue. Use the deterministic first WAV instead of
+        // falling through to the real streaming path; this override exists only
+        // when the explicit fixture directory is configured.
+        let mut wavs = std::fs::read_dir(path)?
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|candidate| candidate.extension().is_some_and(|ext| ext == "wav"))
+            .collect::<Vec<_>>();
+        wavs.sort();
+        if let Some(first) = wavs.first() {
+            selected_path = first.clone();
+        }
+    }
     let bytes = std::fs::read(&selected_path)?;
     Ok(Some(PreparedAudio {
         data: AudioData::memory(bytes.into()),
@@ -7689,6 +7723,41 @@ fn account_epoch_valid(current: u64, captured: u64) -> bool {
     current == captured
 }
 
+fn query_completion_current(
+    current_generation: u64,
+    captured_generation: u64,
+    current_account_epoch: u64,
+    captured_account_epoch: u64,
+    current_query: &str,
+    captured_query: &str,
+) -> bool {
+    current_generation == captured_generation
+        && account_epoch_valid(current_account_epoch, captured_account_epoch)
+        && current_query.trim() == captured_query.trim()
+}
+
+fn navigation_completion_current(current_epoch: u64, captured_epoch: u64) -> bool {
+    current_epoch == captured_epoch
+}
+
+fn search_filter_result_count(results: &SearchResults, filter: SearchFilter) -> usize {
+    match filter {
+        SearchFilter::All => {
+            results.tracks.len()
+                + results.albums.len()
+                + results.artists.len()
+                + results.playlists.len()
+                + results.podcasts.len()
+                + results.podcast_episodes.len()
+        }
+        SearchFilter::Tracks => results.tracks.len(),
+        SearchFilter::Albums => results.albums.len(),
+        SearchFilter::Artists => results.artists.len(),
+        SearchFilter::Playlists => results.playlists.len(),
+        SearchFilter::Books => results.podcasts.len() + results.podcast_episodes.len(),
+    }
+}
+
 fn remove_token_file_at(path: &std::path::Path) -> std::io::Result<()> {
     fs::remove_file(path)
 }
@@ -7933,11 +8002,18 @@ impl YandexFast {
                     this.query = state.read(cx).value().to_string();
                     this.search_generation = this.search_generation.wrapping_add(1);
                     this.suggest_generation = this.suggest_generation.wrapping_add(1);
+                    // Results/errors belong to the exact previous query. Keeping them visible
+                    // while a replacement query is typed makes stale failures look current.
+                    this.search_results = None;
+                    this.search_error = None;
+                    this.search_loading = false;
                     let generation = this.search_generation;
                     let suggest_generation = this.suggest_generation;
+                    let account_epoch = this.account_epoch;
                     let suggest_query = this.query.trim().to_string();
                     if suggest_query.chars().count() >= 2 && !this.token.is_empty() {
                         let token = this.token.clone();
+                        let suggest_request_query = suggest_query.clone();
                         cx.spawn(async move |this, cx| {
                             cx.background_executor()
                                 .timer(Duration::from_millis(160))
@@ -7945,12 +8021,19 @@ impl YandexFast {
                             let suggestions = cx
                                 .background_spawn(async move {
                                     YandexClient::new(token)
-                                        .search_suggestions(&suggest_query)
+                                        .search_suggestions(&suggest_request_query)
                                         .unwrap_or_default()
                                 })
                                 .await;
                             this.update(cx, |this, cx| {
-                                if this.suggest_generation == suggest_generation {
+                                if query_completion_current(
+                                    this.suggest_generation,
+                                    suggest_generation,
+                                    this.account_epoch,
+                                    account_epoch,
+                                    &this.query,
+                                    &suggest_query,
+                                ) {
                                     this.search_suggestions = suggestions;
                                     cx.notify();
                                 }
@@ -7961,18 +8044,15 @@ impl YandexFast {
                     } else {
                         this.search_suggestions.clear();
                     }
-                    if this.query.trim().chars().count() < 2 {
-                        this.search_loading = false;
-                        if this.query.trim().is_empty() {
-                            this.search_results = None;
-                        }
-                    } else {
+                    if this.query.trim().chars().count() >= 2 {
                         cx.spawn(async move |this, cx| {
                             cx.background_executor()
                                 .timer(Duration::from_millis(550))
                                 .await;
                             this.update(cx, |this, cx| {
                                 if this.search_generation == generation
+                                    && account_epoch_valid(this.account_epoch, account_epoch)
+                                    && this.page == Page::Search
                                     && this.query.trim().chars().count() >= 2
                                 {
                                     this.perform_search(cx);
@@ -8158,6 +8238,7 @@ impl YandexFast {
             account: None,
             page: Page::Home,
             page_transition_epoch: 0,
+            navigation_epoch: 0,
             return_page: Page::Home,
             nav_history: Vec::new(),
             nav_forward: Vec::new(),
@@ -9740,7 +9821,7 @@ impl YandexFast {
                         } else {
                             "Подключено".into()
                         };
-                        this.page = Page::Home;
+                        this.set_page(Page::Home);
                         if local_fixture {
                             if let Some(tracks) = fixture_tracks_if_configured() {
                                 let liked_track_ids = tracks
@@ -11094,12 +11175,12 @@ impl YandexFast {
     }
 
     fn load_track_radio_for(&mut self, track: Track, cx: &mut Context<Self>) {
-        self.page = Page::Wave;
+        self.set_page(Page::Wave);
         self.load_wave_with_seed(Some(format!("track:{}", track.id)), true, cx);
     }
 
     fn load_artist_radio_for(&mut self, artist_id: String, cx: &mut Context<Self>) {
-        self.page = Page::Wave;
+        self.set_page(Page::Wave);
         self.load_wave_with_seed(Some(format!("artist:{artist_id}")), true, cx);
     }
 
@@ -11880,6 +11961,11 @@ impl YandexFast {
     fn open_yandex_link(&mut self, link: YandexLink, cx: &mut Context<Self>) {
         match link {
             YandexLink::Track(track_id) => {
+                self.search_generation = self.search_generation.wrapping_add(1);
+                let request_generation = self.search_generation;
+                let account_epoch = self.account_epoch;
+                let navigation_epoch = self.navigation_epoch;
+                self.search_error = None;
                 self.search_loading = true;
                 cx.notify();
                 let token = self.token.clone();
@@ -11888,6 +11974,27 @@ impl YandexFast {
                         .background_spawn(async move { YandexClient::new(token).track(&track_id) })
                         .await;
                     this.update(cx, |this, cx| {
+                        let current = account_epoch_valid(this.account_epoch, account_epoch)
+                            && this.search_generation == request_generation
+                            && navigation_completion_current(
+                                this.navigation_epoch,
+                                navigation_epoch,
+                            );
+                        if !current {
+                            // If only navigation changed, no newer owner exists for the shared
+                            // search spinner; clear it here rather than leaving it stuck.
+                            if account_epoch_valid(this.account_epoch, account_epoch)
+                                && this.search_generation == request_generation
+                                && !navigation_completion_current(
+                                    this.navigation_epoch,
+                                    navigation_epoch,
+                                )
+                            {
+                                this.search_loading = false;
+                                cx.notify();
+                            }
+                            return;
+                        }
                         this.search_loading = false;
                         match result {
                             Ok(track) => this.play_tracks(vec![track], 0, cx),
@@ -11964,21 +12071,27 @@ impl YandexFast {
         if let Err(err) = local::push_recent_search(&mut self.recent_searches, &query) {
             self.show_notice(format!("Недавний поиск не сохранён локально: {err}"));
         }
-        self.page = Page::Search;
+        self.set_page(Page::Search);
         self.search_loading = true;
         self.search_error = None;
         self.error = None;
         cx.notify();
         let token = self.token.clone();
         let account_epoch = self.account_epoch;
+        let request_query = query.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move { YandexClient::new(token).search(&query) })
                 .await;
             this.update(cx, |this, cx| {
-                if !account_epoch_valid(this.account_epoch, account_epoch)
-                    || this.search_generation != request_query_generation
-                {
+                if !query_completion_current(
+                    this.search_generation,
+                    request_query_generation,
+                    this.account_epoch,
+                    account_epoch,
+                    &this.query,
+                    &request_query,
+                ) {
                     return;
                 }
                 this.search_loading = false;
@@ -12027,6 +12140,13 @@ impl YandexFast {
         .detach();
     }
 
+    fn set_page(&mut self, page: Page) {
+        if self.page != page {
+            self.navigation_epoch = self.navigation_epoch.wrapping_add(1);
+        }
+        self.page = page;
+    }
+
     // Detail-запросы медленные и пользователь может уйти на другую страницу до ответа.
     // Поколение делает такие ответы stale и не даёт старому альбому перезаписать новый.
     fn invalidate_detail_requests(&mut self) -> u64 {
@@ -12043,7 +12163,7 @@ impl YandexFast {
             detail_scroll: self.detail_scroll.offset(),
         });
         self.nav_forward.clear();
-        self.page = page;
+        self.set_page(page);
         self.detail_scroll.set_offset(point(px(0.), px(0.)));
     }
 
@@ -12075,7 +12195,7 @@ impl YandexFast {
                 detail: self.detail.clone(),
                 detail_scroll: self.detail_scroll.offset(),
             });
-            self.page = entry.page;
+            self.set_page(entry.page);
             self.detail = entry.detail;
             let restore_offset = entry.detail_scroll;
             cx.notify();
@@ -12092,7 +12212,7 @@ impl YandexFast {
                 detail: self.detail.clone(),
                 detail_scroll: self.detail_scroll.offset(),
             });
-            self.page = entry.page;
+            self.set_page(entry.page);
             self.detail = entry.detail;
             let restore_offset = entry.detail_scroll;
             cx.notify();
@@ -14089,6 +14209,36 @@ impl YandexFast {
             cx.notify();
             return;
         }
+        let plain_control = modifiers.control
+            && !modifiers.shift
+            && !modifiers.alt
+            && !modifiers.platform
+            && !modifiers.function;
+        if plain_control && !overlay_active && keystroke.key.eq_ignore_ascii_case("b") {
+            self.add_bookmark_here(cx);
+            window.prevent_default();
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
+        if plain_control
+            && !overlay_active
+            && matches!(
+                keystroke.key.as_str(),
+                "[" | "bracketleft" | "]" | "bracketright"
+            )
+        {
+            let speed = if matches!(keystroke.key.as_str(), "[" | "bracketleft") {
+                (self.playback_speed - 0.25).max(0.75)
+            } else {
+                (self.playback_speed + 0.25).min(2.0)
+            };
+            self.set_playback_speed(speed, cx);
+            window.prevent_default();
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
         if keystroke.key == "enter"
             && !modifiers.modified()
             && !typing
@@ -14149,7 +14299,8 @@ impl YandexFast {
                 true
             } else if key.eq_ignore_ascii_case("w") {
                 if self.page == Page::NowPlaying {
-                    self.page = self.return_page;
+                    let return_page = self.return_page;
+                    self.set_page(return_page);
                 } else {
                     self.open_now_playing(cx);
                 }
@@ -14292,7 +14443,7 @@ impl YandexFast {
         if self.page == Page::NowPlaying && self.now_playing_play_queue {
             self.now_playing_play_queue = false;
             if let Some((page, detail)) = self.queue_return.take() {
-                self.page = page;
+                self.set_page(page);
                 self.detail = detail;
             }
             self.focused_track_index = None;
@@ -14301,7 +14452,7 @@ impl YandexFast {
         }
         if self.page == Page::Queue {
             if let Some((page, detail)) = self.queue_return.take() {
-                self.page = page;
+                self.set_page(page);
                 self.detail = detail;
                 self.focused_track_index = None;
                 cx.notify();
@@ -14349,7 +14500,7 @@ impl YandexFast {
             && !self.nonmusic_loading
             && (!self.nonmusic_failed || self.page != Page::NonMusic);
         let opened_wave = page == Page::Wave && self.page != Page::Wave;
-        self.page = page;
+        self.set_page(page);
         if should_load_stations {
             self.load_stations(cx);
         }
@@ -16954,7 +17105,8 @@ impl YandexFast {
             return;
         }
         if matches!(self.page, Page::NowPlaying | Page::Lyrics) {
-            self.page = self.return_page;
+            let return_page = self.return_page;
+            self.set_page(return_page);
             self.page_transition_epoch = self.page_transition_epoch.wrapping_add(1);
             cx.notify();
         } else if matches!(
@@ -16969,7 +17121,7 @@ impl YandexFast {
         if self.page != Page::Lyrics && self.page != Page::NowPlaying {
             self.return_page = self.page;
         }
-        self.page = Page::Lyrics;
+        self.set_page(Page::Lyrics);
         self.track_modal = None;
         self.context_menu = None;
         self.page_transition_epoch = self.page_transition_epoch.wrapping_add(1);
@@ -16991,7 +17143,7 @@ impl YandexFast {
         if self.page != Page::Lyrics && self.page != Page::NowPlaying {
             self.return_page = self.page;
         }
-        self.page = Page::NowPlaying;
+        self.set_page(Page::NowPlaying);
         self.track_modal = None;
         self.context_menu = None;
         self.now_playing_sync_lyrics = false;
@@ -22063,7 +22215,10 @@ impl YandexFast {
         let Some(results) = self.search_results.clone() else {
             return content.child(empty_state(
                 self.tr("Ничего не найдено", "Nothing found"),
-                "Попробуйте изменить запрос или проверить написание.",
+                self.tr(
+                    "Попробуйте изменить запрос или проверить написание.",
+                    "Try changing the query or checking the spelling.",
+                ),
             ));
         };
         let show_tracks = matches!(self.search_filter, SearchFilter::All | SearchFilter::Tracks);
@@ -22077,17 +22232,52 @@ impl YandexFast {
             SearchFilter::All | SearchFilter::Playlists
         );
         let show_books = matches!(self.search_filter, SearchFilter::All | SearchFilter::Books);
-        if results.artists.is_empty()
-            && results.tracks.is_empty()
-            && results.podcast_episodes.is_empty()
-            && results.albums.is_empty()
-            && results.podcasts.is_empty()
-            && results.playlists.is_empty()
-        {
-            return content.child(empty_state(
-                self.tr("Ничего не найдено", "Nothing found"),
-                "По этому запросу Яндекс не вернул треки, альбомы, книги или плейлисты.",
-            ));
+        if search_filter_result_count(&results, self.search_filter) == 0 {
+            let (title, description) = match self.search_filter {
+                SearchFilter::All => (
+                    self.tr("Ничего не найдено", "Nothing found"),
+                    self.tr(
+                        "По этому запросу Яндекс не вернул треки, альбомы, книги или плейлисты.",
+                        "Yandex returned no tracks, albums, books or playlists for this query.",
+                    ),
+                ),
+                SearchFilter::Tracks => (
+                    self.tr("Треки не найдены", "No tracks found"),
+                    self.tr(
+                        "Попробуйте другой фильтр или измените запрос.",
+                        "Try another filter or change the query.",
+                    ),
+                ),
+                SearchFilter::Albums => (
+                    self.tr("Альбомы не найдены", "No albums found"),
+                    self.tr(
+                        "Попробуйте другой фильтр или измените запрос.",
+                        "Try another filter or change the query.",
+                    ),
+                ),
+                SearchFilter::Artists => (
+                    self.tr("Артисты не найдены", "No artists found"),
+                    self.tr(
+                        "Попробуйте другой фильтр или измените запрос.",
+                        "Try another filter or change the query.",
+                    ),
+                ),
+                SearchFilter::Playlists => (
+                    self.tr("Плейлисты не найдены", "No playlists found"),
+                    self.tr(
+                        "Попробуйте другой фильтр или измените запрос.",
+                        "Try another filter or change the query.",
+                    ),
+                ),
+                SearchFilter::Books => (
+                    self.tr("Книги и подкасты не найдены", "No books or podcasts found"),
+                    self.tr(
+                        "Попробуйте другой фильтр или измените запрос.",
+                        "Try another filter or change the query.",
+                    ),
+                ),
+            };
+            return content.child(empty_state(title, description));
         }
         if show_artists && !results.artists.is_empty() {
             let cards: Vec<AnyElement> = results
@@ -24850,7 +25040,7 @@ impl YandexFast {
                                 )
                                 .on_click(cx.listener(
                                     move |this, _, _, cx| {
-                                        this.page = Page::Wave;
+                                        this.set_page(Page::Wave);
                                         this.page_transition_epoch =
                                             this.page_transition_epoch.wrapping_add(1);
                                         this.load_wave_with_seed(Some(seed.clone()), true, cx);
@@ -26400,14 +26590,14 @@ impl YandexFast {
                     )
                     .child(self.render_detail_filter())
                     .child(if visible_tracks.is_empty() {
-                        empty_state(
+                        div().w_full().child(empty_state(
                             if tracks.is_empty() {
                                 self.tr("Здесь пока нет треков", "No tracks here yet")
                             } else {
                                 self.tr("Ничего не найдено в этом списке", "Nothing found in this list")
                             },
                             self.tr("Измените или очистите фильтр над списком.", "Change or clear the filter above the list."),
-                        )
+                        ))
                     } else {
                         self.detail_track_list(&visible_tracks, cx)
                     })
@@ -26621,7 +26811,7 @@ impl YandexFast {
                             .child(section_title(self.tr("Популярные треки", "Popular tracks")))
                             .child(self.render_detail_filter())
                             .child(if visible_tracks.is_empty() {
-                                empty_state(
+                                div().w_full().child(empty_state(
                                     if tracks.is_empty() {
                                         self.tr("Здесь пока нет треков", "No tracks here yet")
                                     } else {
@@ -26634,7 +26824,7 @@ impl YandexFast {
                                         "Измените или очистите фильтр над списком.",
                                         "Change or clear the filter above the list.",
                                     ),
-                                )
+                                ))
                             } else {
                                 self.track_list(&visible_tracks, cx)
                             }),
@@ -27043,7 +27233,7 @@ impl YandexFast {
                             }),
                     )
                     .child(if visible_tracks.is_empty() {
-                        empty_state(
+                        div().w_full().child(empty_state(
                             if tracks.is_empty() {
                                 self.tr("Здесь пока нет треков", "No tracks here yet")
                             } else {
@@ -27056,7 +27246,7 @@ impl YandexFast {
                                 "Измените или очистите фильтр над списком.",
                                 "Change or clear the filter above the list.",
                             ),
-                        )
+                        ))
                     } else if self.account.as_ref().is_some_and(|a| a.uid == playlist.uid) {
                         self.editable_track_list(&visible_tracks, playlist.clone(), cx)
                     } else {
@@ -27641,7 +27831,8 @@ impl YandexFast {
                         .icon(IconName::ChevronDown)
                         .accessibility_label(self.tr("Закрыть", "Close"))
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.page = this.return_page;
+                            let return_page = this.return_page;
+                            this.set_page(return_page);
                             cx.notify();
                         })),
                 ),
@@ -31321,21 +31512,23 @@ mod tests {
         crossfade_gate_open, discard_seek_after_prepare_error, fixture_audio_if_configured,
         format_continue_remaining, format_track_time_left, global_plain_shortcut_allowed,
         home_sticky_tabs_visible, issue_draft_decision, kazakh_text, latest_changelog,
-        now_playing_primary_width, open_url_with, parse_csv_line, parse_yandex_music_link,
-        playback_quality_badge, player_end_event_current, playlist_csv, post_load_seek_target,
-        prefetch_fence_state_matches, prefetch_key_completion_owns_generation, prepare_audio,
-        publish_transport_truth, rate_limited, redacted_output_device_label,
+        navigation_completion_current, now_playing_primary_width, open_url_with, parse_csv_line,
+        parse_yandex_music_link, playback_quality_badge, player_end_event_current, playlist_csv,
+        post_load_seek_target, prefetch_fence_state_matches,
+        prefetch_key_completion_owns_generation, prepare_audio, publish_transport_truth,
+        query_completion_current, rate_limited, redacted_output_device_label,
         remapped_queue_index_after_move, remove_token_file_at, scoped_plain_shortcut_allowed,
-        seed_hue, seek_end_timecode_hidden, seek_timecode_width, seek_timecode_x,
-        stream_quality_key, toggled_mute_volume, token_removal_warning, track_from_csv_cells,
-        transport_toggle_action, uzbek_text, wave_aura_animation_enabled, wave_aura_dynamics,
-        wave_aura_svg, wave_dark_chrome, AnimationQuality, CanonicalSeekPreview,
-        DeviceLoginMachine, DeviceLoginPhase, InterfaceLanguage, IssueDraftDecision,
-        MediaTransportSink, Page, PrefetchFence, PrefetchMode, RepeatMode, ShufflePlayPlan,
-        TransportToggleAction, WaveAuraLayer, YandexLink, CANONICAL_PLAYER_SEEK_HIT_HEIGHT,
-        CANONICAL_PLAYER_SEEK_HIT_OVERHANG, CANONICAL_PLAYER_SEEK_THUMB_SIZE,
-        CANONICAL_PLAYER_SEEK_TIMECODE_GAP, CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT,
-        CANONICAL_PLAYER_SEEK_TRACK_HEIGHT, CANONICAL_SEEK_COMMIT_TIMEOUT,
+        search_filter_result_count, seed_hue, seek_end_timecode_hidden, seek_timecode_width,
+        seek_timecode_x, stream_quality_key, toggled_mute_volume, token_removal_warning,
+        track_from_csv_cells, transport_toggle_action, uzbek_text, wave_aura_animation_enabled,
+        wave_aura_dynamics, wave_aura_svg, wave_dark_chrome, AnimationQuality,
+        CanonicalSeekPreview, DeviceLoginMachine, DeviceLoginPhase, InterfaceLanguage,
+        IssueDraftDecision, MediaTransportSink, Page, PrefetchFence, PrefetchMode, RepeatMode,
+        SearchFilter, ShufflePlayPlan, TransportToggleAction, WaveAuraLayer, YandexLink,
+        CANONICAL_PLAYER_SEEK_HIT_HEIGHT, CANONICAL_PLAYER_SEEK_HIT_OVERHANG,
+        CANONICAL_PLAYER_SEEK_THUMB_SIZE, CANONICAL_PLAYER_SEEK_TIMECODE_GAP,
+        CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT, CANONICAL_PLAYER_SEEK_TRACK_HEIGHT,
+        CANONICAL_SEEK_COMMIT_TIMEOUT,
     };
     use std::time::{Duration, Instant};
 
@@ -32127,6 +32320,11 @@ cache: path redacted";
             .unwrap()
             .expect("track fixture");
         assert_eq!(prepared.data.byte_len(), Some(5));
+        track.id = "12345".into();
+        let prepared = fixture_audio_if_configured(Some(&root), &track)
+            .unwrap()
+            .expect("missing synthetic id falls back to deterministic local WAV");
+        assert_eq!(prepared.data.byte_len(), Some(5));
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -32566,6 +32764,51 @@ cache: path redacted";
         assert_eq!(CANONICAL_PLAYER_SEEK_TIMECODE_GAP, 8.0);
         assert_eq!(CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT, 38.0);
     }
+    #[test]
+    fn query_completion_rejects_stale_generation_account_or_query() {
+        assert!(query_completion_current(7, 7, 3, 3, "alpha", "alpha"));
+        assert!(!query_completion_current(8, 7, 3, 3, "alpha", "alpha"));
+        assert!(!query_completion_current(7, 7, 4, 3, "alpha", "alpha"));
+        assert!(!query_completion_current(7, 7, 3, 3, "beta", "alpha"));
+    }
+
+    #[test]
+    fn navigation_completion_rejects_page_change_epoch() {
+        assert!(navigation_completion_current(11, 11));
+        assert!(!navigation_completion_current(12, 11));
+    }
+
+    #[test]
+    fn search_filter_result_counts_are_filter_specific() {
+        let mut results = crate::api::SearchResults::default();
+        results.artists.push(crate::api::Artist {
+            id: "artist".into(),
+            ..Default::default()
+        });
+        results.tracks.push(crate::api::Track {
+            id: "track".into(),
+            ..Default::default()
+        });
+        assert_eq!(
+            search_filter_result_count(&results, SearchFilter::Tracks),
+            1
+        );
+        assert_eq!(
+            search_filter_result_count(&results, SearchFilter::Artists),
+            1
+        );
+        assert_eq!(
+            search_filter_result_count(&results, SearchFilter::Albums),
+            0
+        );
+        assert_eq!(
+            search_filter_result_count(&results, SearchFilter::Playlists),
+            0
+        );
+        assert_eq!(search_filter_result_count(&results, SearchFilter::Books), 0);
+        assert_eq!(search_filter_result_count(&results, SearchFilter::All), 2);
+    }
+
     #[test]
     fn latest_changelog_skips_unreleased_section() {
         let (version, lines) = latest_changelog();
