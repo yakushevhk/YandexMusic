@@ -1,0 +1,113 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1120,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2268822193145752,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.493,
+      "kind": "launch",
+      "message": "pid=362554 viewport=1120x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.199,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 7.378,
+      "kind": "action",
+      "message": "mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1203,1099"
+    },
+    {
+      "time": 8.163,
+      "kind": "capture",
+      "message": "sidebar-01-wide-dark-initial",
+      "file": "sidebar-01-wide-dark-initial.png"
+    },
+    {
+      "time": 9.267,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 10.45,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 11.086,
+      "kind": "action",
+      "message": "mouse-click 'Раздел выше' occurrence=0 button=1 modifiers=none at=1130,795"
+    },
+    {
+      "time": 11.644,
+      "kind": "action",
+      "message": "mouse-click 'Раздел ниже' occurrence=4 button=1 modifiers=none at=1158,903"
+    },
+    {
+      "time": 12.201,
+      "kind": "capture",
+      "message": "sidebar-02-wide-dark-disabled-boundaries",
+      "file": "sidebar-02-wide-dark-disabled-boundaries.png"
+    },
+    {
+      "time": 12.229,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 12.492,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 12.738,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 12.985,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 13.227,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 13.627,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 14.288,
+      "kind": "capture",
+      "message": "sidebar-03-wide-dark-keyboard-reorder",
+      "file": "sidebar-03-wide-dark-keyboard-reorder.png"
+    },
+    {
+      "time": 14.561,
+      "kind": "action",
+      "message": "mouse-click 'Раздел ниже' occurrence=1 button=1 modifiers=none at=1158,822"
+    },
+    {
+      "time": 15.241,
+      "kind": "capture",
+      "message": "sidebar-04-wide-dark-mouse-reorder",
+      "file": "sidebar-04-wide-dark-mouse-reorder.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

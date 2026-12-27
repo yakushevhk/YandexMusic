@@ -220,6 +220,7 @@ class FakeMetadataServer:
         self.scenarios: dict[str, dict[str, Any]] = {}
         self.offline = False
         self.track_delay = 0.0
+        self.include_carousel = False
         self.requests: list[dict[str, Any]] = []
         outer = self
 
@@ -246,7 +247,31 @@ class FakeMetadataServer:
                     self.send_json(503, {"error": "fixture metadata offline"})
                     return
                 if parsed.path == "/landing/skeleton/main":
-                    self.send_json(200, {"blocks": [{"type": "TABS", "data": {"selectedTabIndex": 0, "tabs": [{"title": "Synthetic Home", "blocks": []}]}}]})
+                    carousel_block = {
+                        "id": "synthetic-carousel",
+                        "type": "NEW_PLAYLISTS",
+                        "data": {
+                            "title": "Synthetic Carousel Shelf",
+                            "description": "Loopback generated albums",
+                            "source": {"uri": "/landing/block/synthetic-carousel", "countWeb": 12},
+                            "viewAllAction": {"weblink": "/entities?blockId=synthetic-carousel"},
+                        },
+                    }
+                    tab_blocks = [carousel_block] if outer.include_carousel else []
+                    self.send_json(200, {"blocks": [{"type": "TABS", "data": {"selectedTabIndex": 0, "tabs": [{"title": "Synthetic Home", "blocks": tab_blocks}]}}]})
+                    return
+                if parsed.path == "/landing/block/synthetic-carousel":
+                    items = []
+                    for index in range(12):
+                        items.append({"type": "album", "data": {
+                            "id": f"synthetic-carousel-album-{index}",
+                            "title": f"Synthetic Carousel Album {index:02d}",
+                            "artists": [{"id": "fixture-artist", "name": "Synthetic Fixture"}],
+                            "year": "2026",
+                            "coverUri": "",
+                            "trackCount": 1,
+                        }})
+                    self.send_json(200, {"items": items})
                     return
                 if parsed.path == "/landing/skeleton/main/tabs":
                     self.send_json(200, {"tabs": [{"title": "Synthetic Home", "subtitle": "Loopback fixture", "covers": []}]})
@@ -1045,7 +1070,7 @@ class A11yDriver:
 
 
 class AppHarness:
-    def __init__(self, binary: Path, output: Path, width: int, height: int, theme: str, language: str, authenticated: bool, keep_tmp: bool = False, changelog_version: str = "1.0.3", metadata_server: FakeMetadataServer | None = None, fixture_track_limit: int | None = None, progressive_audio: bool = False, show_onboarding: bool = False, cover_edge_cases: bool = False):
+    def __init__(self, binary: Path, output: Path, width: int, height: int, theme: str, language: str, authenticated: bool, keep_tmp: bool = False, changelog_version: str = "1.0.3", metadata_server: FakeMetadataServer | None = None, fixture_track_limit: int | None = None, progressive_audio: bool = False, show_onboarding: bool = False, cover_edge_cases: bool = False, reuse_fixture_root: bool = False):
         self.binary = binary
         self.output = output
         self.width = width
@@ -1066,6 +1091,7 @@ class AppHarness:
         self.fixture_track_limit = fixture_track_limit
         self.progressive_audio = progressive_audio
         self.cover_edge_cases = cover_edge_cases
+        self.reuse_fixture_root = reuse_fixture_root
         self.audio_server: ThrottledAudioServer | None = None
         self.a11y: A11yDriver | None = None
         self.initial_a11y_enabled = False
@@ -1098,21 +1124,30 @@ class AppHarness:
         self.cover_server.__enter__()
         # Generate directly into the served directory while keeping queue/audio/config in tmp.
         fixture_root = self.tmp / "fixture"
-        shutil.rmtree(fixture_root, ignore_errors=True)
-        fixture_root.mkdir(parents=True, exist_ok=True)
-        (fixture_root / "covers").symlink_to(fixture_cover_dir, target_is_directory=True)
-        paths = make_fixture(
-            fixture_root,
-            self.cover_server.port,
-            self.width,
-            self.height,
-            self.theme,
-            self.language,
-            self.authenticated,
-            changelog_version=self.changelog_version,
-            fixture_track_limit=self.fixture_track_limit,
-            cover_edge_cases=self.cover_edge_cases,
-        )
+        reuse_existing = self.reuse_fixture_root and (fixture_root / "config" / "yandexfast" / "settings.json").exists()
+        if reuse_existing:
+            paths = {
+                "queue": fixture_root / "queue.json",
+                "audio": fixture_root / "audio",
+                "config": fixture_root / "config",
+                "cache": fixture_root / "cache",
+            }
+        else:
+            shutil.rmtree(fixture_root, ignore_errors=True)
+            fixture_root.mkdir(parents=True, exist_ok=True)
+            (fixture_root / "covers").symlink_to(fixture_cover_dir, target_is_directory=True)
+            paths = make_fixture(
+                fixture_root,
+                self.cover_server.port,
+                self.width,
+                self.height,
+                self.theme,
+                self.language,
+                self.authenticated,
+                changelog_version=self.changelog_version,
+                fixture_track_limit=self.fixture_track_limit,
+                cover_edge_cases=self.cover_edge_cases,
+            )
         if self.show_onboarding:
             settings_path = paths["config"] / "yandexfast" / "settings.json"
             settings = json.loads(settings_path.read_text())

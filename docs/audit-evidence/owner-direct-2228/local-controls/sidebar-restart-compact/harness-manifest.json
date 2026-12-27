@@ -1,0 +1,129 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1120,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.4535963535308838,
+  "checks": [],
+  "records": [
+    {
+      "time": 0.02,
+      "kind": "launch",
+      "message": "pid=362764 viewport=700x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 4.954,
+      "kind": "action",
+      "message": "resize 700x800"
+    },
+    {
+      "time": 6.347,
+      "kind": "capture",
+      "message": "sidebar-05-restart-compact-dark-persisted",
+      "file": "sidebar-05-restart-compact-dark-persisted.png"
+    },
+    {
+      "time": 6.39,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 7.576,
+      "kind": "action",
+      "message": "mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1043,1079"
+    },
+    {
+      "time": 8.99,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 10.081,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 10.726,
+      "kind": "action",
+      "message": "mouse-click 'Раздел выше' occurrence=2 button=1 modifiers=none at=970,829"
+    },
+    {
+      "time": 11.474,
+      "kind": "capture",
+      "message": "sidebar-06-compact-dark-reorder",
+      "file": "sidebar-06-compact-dark-reorder.png"
+    },
+    {
+      "time": 11.919,
+      "kind": "action",
+      "message": "mouse-click 'Светлая тема' occurrence=0 button=1 modifiers=none at=1268,1027"
+    },
+    {
+      "time": 12.827,
+      "kind": "action",
+      "message": "mouse-click 'Раздел ниже' occurrence=1 button=1 modifiers=none at=998,802"
+    },
+    {
+      "time": 13.442,
+      "kind": "capture",
+      "message": "sidebar-07-compact-light-reorder",
+      "file": "sidebar-07-compact-light-reorder.png"
+    },
+    {
+      "time": 13.459,
+      "kind": "action",
+      "message": "resize 1120x800"
+    },
+    {
+      "time": 14.307,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 15.042,
+      "kind": "action",
+      "message": "mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1289,617"
+    },
+    {
+      "time": 15.421,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 15.748,
+      "kind": "action",
+      "message": "key menu"
+    },
+    {
+      "time": 16.334,
+      "kind": "capture",
+      "message": "context-01-menu-open",
+      "file": "context-01-menu-open.png"
+    },
+    {
+      "time": 16.358,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 17.096,
+      "kind": "action",
+      "message": "key down"
+    },
+    {
+      "time": 17.51,
+      "kind": "capture",
+      "message": "context-02-escape-cancel-focus",
+      "file": "context-02-escape-cancel-focus.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

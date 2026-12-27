@@ -1,0 +1,70 @@
+[  1.493] launch: pid=362554 viewport=1120x800 theme=dark locale=ru auth=True
+[  6.199] action: key ctrl+5
+[  7.378] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1203,1099
+[  8.163] capture: sidebar-01-wide-dark-initial
+PASS sidebar initial order order=['search', 'wave', 'home', 'nonmusic', 'library']
+[  9.267] action: scroll direction=5 clicks=4
+[ 10.450] action: scroll direction=5 clicks=4
+[ 11.086] action: mouse-click 'Раздел выше' occurrence=0 button=1 modifiers=none at=1130,795
+[ 11.644] action: mouse-click 'Раздел ниже' occurrence=4 button=1 modifiers=none at=1158,903
+[ 12.201] capture: sidebar-02-wide-dark-disabled-boundaries
+PASS sidebar min/max disabled boundaries first-up-enabled=False last-down-enabled=False visible=True/True clicks=True/True unchanged=True
+[ 12.229] action: key tab
+[ 12.492] action: key tab
+[ 12.738] action: key tab
+[ 12.985] action: key tab
+[ 13.227] action: key tab
+[ 13.627] action: key enter
+[ 14.288] capture: sidebar-03-wide-dark-keyboard-reorder
+PASS sidebar keyboard reorder key=enter order=['wave', 'search', 'home', 'nonmusic', 'library']
+[ 14.561] action: mouse-click 'Раздел ниже' occurrence=1 button=1 modifiers=none at=1158,822
+[ 15.241] capture: sidebar-04-wide-dark-mouse-reorder
+PASS sidebar mouse reorder visible=True clicked=True order=['wave', 'home', 'search', 'nonmusic', 'library']
+PASS sidebar order written locally settings=['wave', 'home', 'search', 'nonmusic', 'library']
+[ 16.256] finish: checks=0 failed=0 exit=-15
+[  0.020] launch: pid=362764 viewport=700x800 theme=dark locale=ru auth=True
+[  4.954] action: resize 700x800
+[  6.347] capture: sidebar-05-restart-compact-dark-persisted
+PASS sidebar order persists across restart order=['wave', 'home', 'search', 'nonmusic', 'library']
+[  6.390] action: key ctrl+5
+[  7.576] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1043,1079
+[  8.990] action: scroll direction=5 clicks=4
+[ 10.081] action: scroll direction=5 clicks=4
+[ 10.726] action: mouse-click 'Раздел выше' occurrence=2 button=1 modifiers=none at=970,829
+[ 11.474] capture: sidebar-06-compact-dark-reorder
+PASS sidebar compact-width dark reorder visible=True clicked=True order=['wave', 'search', 'home', 'nonmusic', 'library']
+[ 11.919] action: mouse-click 'Светлая тема' occurrence=0 button=1 modifiers=none at=1268,1027
+[ 12.827] action: mouse-click 'Раздел ниже' occurrence=1 button=1 modifiers=none at=998,802
+[ 13.442] capture: sidebar-07-compact-light-reorder
+PASS sidebar compact-width light reorder theme-visible=True light-visible=True theme=['enabled', 'focusable', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] clicked=True order=['wave', 'home', 'search', 'nonmusic', 'library']
+[ 13.459] action: resize 1120x800
+[ 14.307] action: key ctrl+3
+[ 15.042] action: mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1289,617
+[ 15.421] action: key enter
+[ 15.748] action: key menu
+[ 16.334] capture: context-01-menu-open
+PASS context menu opens from local row open=True
+[ 16.358] action: key escape
+[ 17.096] action: key down
+[ 17.510] capture: context-02-escape-cancel-focus
+PASS context menu escape cancel preserves row focus closed=True next-row-states=['enabled', 'selectable', 'selected', 'sensitive', 'showing', 'visible']
+[ 17.916] finish: checks=0 failed=0 exit=-15
+[  1.500] launch: pid=362997 viewport=1120x1100 theme=dark locale=ru auth=True
+[  6.567] capture: carousel-01-initial-left-boundary
+[  6.926] action: mouse-click 'Previous items' occurrence=0 button=1 modifiers=none at=1738,1175
+PASS carousel left boundary disabled/no-op loaded=True prev-enabled=False next-enabled=True x=(962, 1216, 210, 278)->(962, 1216, 210, 278) clicked=True
+[  7.631] action: mouse-click 'Next items' occurrence=0 button=1 modifiers=none at=1784,1175
+[  8.869] capture: carousel-02-forward-scroll
+PASS carousel forward arrow scrolls synthetic cards clicked=True x=(962, 1216, 210, 278)->(510, 1216, 210, 278)
+[  9.592] action: mouse-click 'Next items' occurrence=0 button=1 modifiers=none at=1784,1175
+[ 10.761] action: mouse-click 'Next items' occurrence=0 button=1 modifiers=none at=1784,1175
+[ 11.990] action: mouse-click 'Next items' occurrence=0 button=1 modifiers=none at=1784,1175
+[ 13.170] action: mouse-click 'Next items' occurrence=0 button=1 modifiers=none at=1784,1175
+[ 14.285] action: mouse-click 'Next items' occurrence=0 button=1 modifiers=none at=1784,1175
+[ 15.184] capture: carousel-03-right-boundary
+PASS carousel right boundary disabled/no-op next-enabled=False end-pos=(-894, 1216, 210, 278) noop=True
+[ 15.461] action: mouse-click 'Previous items' occurrence=0 button=1 modifiers=none at=1738,1175
+[ 16.817] capture: carousel-04-backward-scroll
+PASS carousel backward arrow scrolls back clicked=True x=(-894, 1216, 210, 278)->(-394, 1216, 210, 278)
+[ 17.071] finish: checks=0 failed=0 exit=-15
+COUNTS {'PASS': 14}

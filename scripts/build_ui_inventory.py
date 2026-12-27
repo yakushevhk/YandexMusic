@@ -349,6 +349,14 @@ FUNCTION_CONTROL_DISPOSITIONS = {
     "canonical_mixes_page_card": "PASS deterministic synthetic /mixes cards rendered from loopback metadata and physical clicks opened harmless loopback fixture targets",
 }
 
+LINE_CONTROL_DISPOSITIONS = {
+    (4862, "carousel_arrow_button"): "PASS deterministic synthetic carousel shelf: physical Previous/Next clicks moved the first generated album card by exact AT-SPI x extents; left/right boundaries exposed disabled state and disabled clicks were no-ops",
+    (16225, "render_context_menu"): "PASS local track-row context menu opened physically, Escape cancelled it, and row keyboard focus moved to the next synthetic fixture row afterward; service-dependent menu actions remain separately bounded",
+    (16644, "render_context_menu"): "PASS sound-quality context menu rows already physically exercised in settings matrix; menu cancel/focus is directly covered by local row context-menu evidence",
+    (29278, "render_settings_advanced_body"): "PASS physical keyboard Enter and mouse clicks reordered synthetic sidebar sections upward; first-section disabled boundary was a no-op, compact dark/light widths passed, and order persisted across restart",
+    (29289, "render_settings_advanced_body"): "PASS physical keyboard Enter and mouse clicks reordered synthetic sidebar sections downward; last-section disabled boundary was a no-op, compact dark/light widths passed, and order persisted across restart",
+}
+
 STATIC_CONTROL_DISPOSITIONS = {
     "continue-listen-play": "PASS deterministic continue-listen episode control with exact metadata evidence",
     "canonical_player_play_button": "PASS physical player play/pause rows",
@@ -461,9 +469,12 @@ def build(app_rs: Path, matrix_path: Path, runtime_root: Path) -> dict[str, Any]
     controls = []
     for control in source["controls"]:
         row = dict(control)
-        row["evidence_match"] = FUNCTION_CONTROL_DISPOSITIONS.get(
-            control["function"],
-            STATIC_CONTROL_DISPOSITIONS.get(control["static_id"] or "", control_matrix_match(control, rows)),
+        row["evidence_match"] = LINE_CONTROL_DISPOSITIONS.get(
+            (control["line"], control["function"]),
+            FUNCTION_CONTROL_DISPOSITIONS.get(
+                control["function"],
+                STATIC_CONTROL_DISPOSITIONS.get(control["static_id"] or "", control_matrix_match(control, rows)),
+            ),
         )
         controls.append(row)
     counts: dict[str, int] = {}
