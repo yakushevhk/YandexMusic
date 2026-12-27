@@ -68,7 +68,7 @@ sha256sum -c --ignore-missing SHA256SUMS.txt
 | Локализация | RU/EN/KK/UZ UI chrome; `scripts/check_i18n.py` проверяет полноту таблиц |
 | Темы и адаптивность | dark/light; fresh closure captures at `900/1120/1440×800`, plus legacy `560×420` … `1920×1080` и scale-2 spot checks |
 
-Свежая подробная матрица: [docs/UI_PARITY_AUDIT.md](docs/UI_PARITY_AUDIT.md) — `53 PASS / 3 BLOCKED / 2 UNSUPPORTED / 2 PARTIAL` из 60 strict UI-parity строк. Общая engineering-матрица: [docs/READY_MATRIX.md](docs/READY_MATRIX.md) — `174 PASS / 19 BLOCKED / 19 UNSUPPORTED / 7 PARTIAL / 0 FAIL` из 219 строк. Отдельный second manual physical click/keyboard matrix: `145 PASS / 6 PARTIAL / 6 BLOCKED / 5 UNSUPPORTED / 0 FAIL` из 162 строк. `PARTIAL`, `BLOCKED` и `UNSUPPORTED` не считаются parity.
+Свежая подробная матрица: [docs/UI_PARITY_AUDIT.md](docs/UI_PARITY_AUDIT.md) — `53 PASS / 3 BLOCKED / 2 UNSUPPORTED / 2 PARTIAL` из 60 strict UI-parity строк. Общая engineering-матрица: [docs/READY_MATRIX.md](docs/READY_MATRIX.md) — `174 PASS / 19 BLOCKED / 19 UNSUPPORTED / 7 PARTIAL / 0 FAIL` из 219 строк. Отдельный second manual physical click/keyboard matrix: `145 PASS / 6 PARTIAL / 6 BLOCKED / 5 UNSUPPORTED / 0 FAIL` из 162 строк. Focused night-closure follow-up добавил deterministic shell `25 PASS / 2 PARTIAL / 1 UNSUPPORTED` из 28 и search/deep-link matrix `17 PASS / 1 PARTIAL` из 18 без FAIL. `PARTIAL`, `BLOCKED` и `UNSUPPORTED` не считаются parity.
 
 Полный closure report: [docs/PARITY_CLOSURE_2026-12-26.md](docs/PARITY_CLOSURE_2026-12-26.md). Отдельный second-polish report с manual matrix, дефектами и evidence inventory: [docs/PARITY_POLISH_2026-12-26.md](docs/PARITY_POLISH_2026-12-26.md).
 
@@ -111,6 +111,9 @@ sha256sum -c --ignore-missing SHA256SUMS.txt
 ![Responsive 1440 dark queue](docs/screenshots/second-polish-20261226/responsive-dark/responsive-1440-queue-player.png)
 ![Redacted device sign-in](docs/screenshots/second-polish-20261226/auth/auth-02-device-code-redacted.png)
 ![Context menu/fullscreen before-after](docs/screenshots/second-polish-20261226/before-after-context-menu-fullscreen.png)
+![Focused search delayed-query evidence](docs/screenshots/second-polish-20261226/night-closure/search/search-01-delayed-a-newer-b.png)
+![Filter-specific empty state](docs/screenshots/second-polish-20261226/night-closure/search/search-06-tracks-filter-empty.png)
+![Synthetic bookmark hotkey evidence](docs/screenshots/second-polish-20261226/night-closure/search/search-11b-nonmusic-bookmark-hotkey.png)
 
 Полный second-polish набор captures и machine-readable manifests: [docs/screenshots/second-polish-20261226/](docs/screenshots/second-polish-20261226/) и [docs/audit-evidence/second-polish-20261226/](docs/audit-evidence/second-polish-20261226/). Первый closure evidence set сохранён в [docs/screenshots/parity-closure-20261226/](docs/screenshots/parity-closure-20261226/) и [docs/audit-evidence/parity-closure-20261226/](docs/audit-evidence/parity-closure-20261226/). Legacy v1 walkthrough/seek captures сохранены в [docs/screenshots/v1/](docs/screenshots/v1/) для transport history, но не являются current-state evidence.
 

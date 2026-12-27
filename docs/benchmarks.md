@@ -34,7 +34,7 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 
 | Клиент | Артефакт | Скачиваемый размер | Установленный / распакованный размер |
 | --- | --- | ---: | ---: |
-| YandexFast `1.0.3` second-polish validation build | Linux tar.gz | `26,384,210` bytes / ~25.2 МиБ | extracted release binary `68,981,104` bytes / ~65.8 МиБ |
+| YandexFast `1.0.3` night-closure validation build | Linux tar.gz | `26,385,456` bytes / ~25.2 МиБ | extracted release binary `68,976,624` bytes / ~65.8 МиБ |
 | Официальный клиент `5.133.2` | Linux amd64 deb | `93,919,270` bytes / ~89.6 МиБ | extracted `/opt/Яндекс Музыка` `352,626,653` bytes / ~336.3 МиБ |
 | Официальный клиент `5.133.2` | macOS universal dmg | не измерялся на этой Linux VM | не измерялся на этой Linux VM |
 

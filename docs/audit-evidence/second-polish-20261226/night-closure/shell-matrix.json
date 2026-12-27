@@ -1,0 +1,254 @@
+[
+  {
+    "id": "P001",
+    "screen": "shell",
+    "control": "primary sidebar entries",
+    "expected": "all primary navigation entries visible and clickable",
+    "observed": "missing=[]",
+    "status": "PASS",
+    "evidence": "shell/shell-01-initial-wave.png"
+  },
+  {
+    "id": "P002",
+    "screen": "shell",
+    "control": "sidebar dimensions",
+    "expected": "expanded sidebar uses canonical 204px rail with 48px nav rows",
+    "observed": "nav-extents=(653, 643, 192, 48)",
+    "status": "PASS",
+    "evidence": "shell/shell-01-initial-wave.png"
+  },
+  {
+    "id": "P003",
+    "screen": "shell",
+    "control": "sidebar collapse control",
+    "expected": "collapse switches rail to icons and exposes expand control",
+    "observed": "expand-present=True",
+    "status": "PASS",
+    "evidence": "shell/shell-02-sidebar-collapsed.png"
+  },
+  {
+    "id": "P004",
+    "screen": "shell",
+    "control": "sidebar expand control",
+    "expected": "expand restores labels/full rail",
+    "observed": "collapse-present=True",
+    "status": "PASS",
+    "evidence": "shell/shell-03-sidebar-restored.png"
+  },
+  {
+    "id": "P005",
+    "screen": "shell",
+    "control": "navigation entry Поиск",
+    "expected": "search input visible",
+    "observed": "clicked=True predicate=True",
+    "status": "PASS",
+    "evidence": "shell/shell-04-nav-search.png"
+  },
+  {
+    "id": "P006",
+    "screen": "shell",
+    "control": "navigation entry Моя волна",
+    "expected": "wave customize control visible",
+    "observed": "clicked=True predicate=True",
+    "status": "PASS",
+    "evidence": "shell/shell-05-nav-wave.png"
+  },
+  {
+    "id": "P007",
+    "screen": "shell",
+    "control": "navigation entry Для вас и Тренды",
+    "expected": "home tabs visible",
+    "observed": "clicked=True predicate=True",
+    "status": "PASS",
+    "evidence": "shell/shell-06-nav-home.png"
+  },
+  {
+    "id": "P008",
+    "screen": "shell",
+    "control": "navigation entry Книги и подкасты",
+    "expected": "nonmusic surface or explicit service-unavailable state visible",
+    "observed": "clicked=True predicate=True",
+    "status": "PASS",
+    "evidence": "shell/shell-07-nav-nonmusic.png"
+  },
+  {
+    "id": "P009",
+    "screen": "shell",
+    "control": "navigation entry Коллекция",
+    "expected": "library tabs visible",
+    "observed": "clicked=True predicate=True",
+    "status": "PASS",
+    "evidence": "shell/shell-08-nav-library.png"
+  },
+  {
+    "id": "P010",
+    "screen": "shell",
+    "control": "keyboard navigation Чарт",
+    "expected": "section opens; catalog metadata is external-service dependent",
+    "observed": "nodes=25, explicit-state=True",
+    "status": "PARTIAL",
+    "evidence": "shell/shell-09-nav-chart.png"
+  },
+  {
+    "id": "P011",
+    "screen": "shell",
+    "control": "keyboard navigation Радиостанции",
+    "expected": "section opens; catalog metadata is external-service dependent",
+    "observed": "nodes=24, explicit-state=True",
+    "status": "PARTIAL",
+    "evidence": "shell/shell-10-nav-stations.png"
+  },
+  {
+    "id": "P012",
+    "screen": "shell",
+    "control": "account menu rows",
+    "expected": "account menu exposes management/settings/support/language/appearance/logout rows",
+    "observed": "missing=[]",
+    "status": "PASS",
+    "evidence": "shell/shell-11-account-menu.png"
+  },
+  {
+    "id": "P013",
+    "screen": "shell",
+    "control": "account appearance submenu",
+    "expected": "appearance row expands theme choices",
+    "observed": "theme-choice-visible=True",
+    "status": "PASS",
+    "evidence": "shell/shell-12-account-appearance-submenu.png"
+  },
+  {
+    "id": "P014",
+    "screen": "shell",
+    "control": "account appearance light choice",
+    "expected": "light theme choice applies immediately",
+    "observed": "mean-luminance=205.0",
+    "status": "PASS",
+    "evidence": "shell/shell-12a-account-appearance-light.png"
+  },
+  {
+    "id": "P015",
+    "screen": "shell",
+    "control": "account appearance dark restore",
+    "expected": "dark theme choice restores dark chrome",
+    "observed": "mean-luminance=58.4",
+    "status": "PASS",
+    "evidence": "shell/shell-12b-account-appearance-dark-restored.png"
+  },
+  {
+    "id": "P016",
+    "screen": "shell",
+    "control": "command palette open/commands",
+    "expected": "Ctrl+K opens focused palette with navigation and settings commands",
+    "observed": "entries=1 missing=[]",
+    "status": "PASS",
+    "evidence": "shell/shell-13-command-palette.png"
+  },
+  {
+    "id": "P017",
+    "screen": "shell",
+    "control": "command palette filtering",
+    "expected": "typing filters commands deterministically",
+    "observed": "settings-command=True",
+    "status": "PASS",
+    "evidence": "shell/shell-14-command-palette-filtered.png"
+  },
+  {
+    "id": "P018",
+    "screen": "shell",
+    "control": "command palette activation",
+    "expected": "activating settings command opens settings",
+    "observed": "settings-open=True",
+    "status": "PASS",
+    "evidence": "shell/shell-15-command-palette-open-settings.png"
+  },
+  {
+    "id": "P019",
+    "screen": "shell",
+    "control": "search error surface",
+    "expected": "controlled metadata failure exposes retryable error state",
+    "observed": "retry-visible=True",
+    "status": "PASS",
+    "evidence": "shell/shell-15a-search-error.png"
+  },
+  {
+    "id": "P020",
+    "screen": "shell",
+    "control": "search error retry/recovery",
+    "expected": "retry click recovers to deterministic synthetic results",
+    "observed": "clicked=True recovered=True",
+    "status": "PASS",
+    "evidence": "shell/shell-15b-search-error-retry-recovery.png"
+  },
+  {
+    "id": "P021",
+    "screen": "shell",
+    "control": "loading transient state",
+    "expected": "controlled delayed metadata exposes loading before results",
+    "observed": "loading-visible=True",
+    "status": "PASS",
+    "evidence": "shell/shell-15c-search-loading-transient.png"
+  },
+  {
+    "id": "P022",
+    "screen": "shell",
+    "control": "loading recovery",
+    "expected": "delayed metadata completion renders synthetic results without stuck spinner",
+    "observed": "recovered=True",
+    "status": "PASS",
+    "evidence": "shell/shell-15d-search-loading-recovered.png"
+  },
+  {
+    "id": "P023",
+    "screen": "shell",
+    "control": "simulated offline state",
+    "expected": "controlled offline transport exposes retryable error",
+    "observed": "retry-visible=True",
+    "status": "PASS",
+    "evidence": "shell/shell-15e-search-simulated-offline.png"
+  },
+  {
+    "id": "P024",
+    "screen": "shell",
+    "control": "simulated offline/restored transition",
+    "expected": "restored loopback transport returns deterministic results",
+    "observed": "clicked=True restored=True",
+    "status": "PASS",
+    "evidence": "shell/shell-15f-search-simulated-restored.png"
+  },
+  {
+    "id": "P025",
+    "screen": "shell",
+    "control": "window resize 900x800",
+    "expected": "window remains mapped and interactive after physical resize",
+    "observed": "geometry=900x800 nodes=27",
+    "status": "PASS",
+    "evidence": "shell/shell-16-resize-900.png"
+  },
+  {
+    "id": "P026",
+    "screen": "shell",
+    "control": "window resize 1120x800",
+    "expected": "window remains mapped and interactive after physical resize",
+    "observed": "geometry=1120x800 nodes=27",
+    "status": "PASS",
+    "evidence": "shell/shell-16-resize-1120.png"
+  },
+  {
+    "id": "P027",
+    "screen": "shell",
+    "control": "window resize 1440x800",
+    "expected": "window remains mapped and interactive after physical resize",
+    "observed": "geometry=1440x800 nodes=27",
+    "status": "PASS",
+    "evidence": "shell/shell-16-resize-1440.png"
+  },
+  {
+    "id": "P028",
+    "screen": "shell",
+    "control": "tooltips",
+    "expected": "hover tooltip text for controls",
+    "observed": "Linux GPUI UI exposes no tooltip nodes except tray tooltip; tray is unsupported in this headless VM",
+    "status": "UNSUPPORTED",
+    "evidence": ""
+  }
+]

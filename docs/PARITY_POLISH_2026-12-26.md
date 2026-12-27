@@ -29,11 +29,38 @@ Coverage по фазам:
 
 | Phase | Фактический scope |
 |---|---|
-| shell | sidebar entries/dimensions, collapse/expand, все navigation entries, Chart/Stations keyboard entries, account menu, appearance light/dark luminance, command palette open/filter/activation, deterministic search error/retry, loading limitation, resizes `900/1120/1440×800`, offline limitation, tooltip limitation |
+| shell | sidebar entries/dimensions, collapse/expand, все navigation entries, Chart/Stations keyboard entries, account menu, appearance light/dark luminance, command palette open/filter/activation, deterministic search error/retry/loading/offline-restored simulation, resizes `900/1120/1440×800`, tooltip limitation |
 | library | все tabs, sort/filter empty/restore, podcast shelf filters, deterministic album/artist/podcast/playlist detail routes, back/forward, detail filter, inline rename, track modal, row/modal context menus, row focus/movement, Ctrl/Shift+Enter queue actions, fixture-local move/remove, real mutation boundary |
 | player | synthetic playback start/pause/resume, physical drag seek, previous/next, shuffle/repeat/like/dislike pressed states, volume/mute, more/quality/EQ sheets, queue overlay, queue move/remove/context, fullscreen open/close/hover, mini player, Linux MPRIS, protected streaming/network buffering boundaries |
 | settings | scrollable settings surface, EQ expansion/sliders, hotkeys/about dialogs, canonical switches, animation/quality/speed/EQ/crossfade/prefetch/UI-scale/audio-device/sleep choices, cache/history/diagnostics/update/release-notes actions, external-action boundaries, synthetic logout |
 | keyboard | Ctrl+1…6, Ctrl+F, Ctrl+Tab, Space/K, arrows, volume variants, shuffle/repeat/mute/like, N/P, Ctrl+Q, W, Ctrl+Shift+M, row focus/context/queue shortcuts, service-dependent hotkey boundaries, Tab-order limitation |
+
+
+## 2A. Night-closure focused follow-up — 2026-12-27
+
+Focused follow-up `NIGHT-CLOSURE-yandexmusic-c23b946f` intentionally did not repeat the completed generic polish. It addressed only reproducible residual search/deep-link/fixture/navigation defects on the same PR branch. New deterministic evidence is stored in [`night-closure/`](audit-evidence/second-polish-20261226/night-closure/) with captures in [`night-closure/`](screenshots/second-polish-20261226/night-closure/).
+
+Focused matrices:
+
+| Matrix | PASS | PARTIAL | BLOCKED | UNSUPPORTED | FAIL | Total |
+|---|---:|---:|---:|---:|---:|---:|
+| deterministic shell refresh | 25 | 2 | 0 | 1 | 0 | 28 |
+| focused search/deep-link closure | 17 | 1 | 0 | 0 | 0 | 18 |
+
+Fixed residual defects:
+
+| # | Defect | Fix and proof |
+|---|---|---|
+| N-D1 | Query edits invalidated generations but left old `search_error`/results visible after clear or one-character input | input changes now clear prior results/error/loading immediately; captures `search-03`/`search-04` PASS |
+| N-D2 | Delayed query A could overwrite newer query B | query completion now requires generation + account epoch + exact query equality; delayed-A/newer-B capture PASS |
+| N-D3 | A pending `550ms` debounce could force navigation back to Search after the user left | debounce additionally requires current `Page::Search`; navigate-away capture PASS and fake transport recorded no request |
+| N-D4 | Suggestions completion ignored account epoch/query identity | suggestions use the same explicit completion predicate; synthetic logout/reconnect captures PASS |
+| N-D5 | Track deep-link completion was unguarded and could clear newer loading or trigger playback after navigation/account switch | completion now requires generation + account epoch + navigation epoch; stale capture proves no playback, current capture proves explicit link still uses only local nonmusical fixture audio |
+| N-D6 | Empty state tested all result types globally, leaving blank selected filters when only another type matched | filter-specific counts and localized empty states added for All/Tracks/Albums/Artists/Playlists/Books; Tracks/Albums keyboard-cycle captures PASS |
+| N-D7 | Search error/retry/loading/offline rows depended on real external metadata failure | loopback-only `FakeMetadataServer` injects deterministic latency/error/empty/recovery/offline states and is gated behind explicit fixture env vars; shell rows are now PASS without external traffic |
+| N-D8 | Bookmark/speed hotkeys could not be deterministically proven in the prior fixture | Ctrl+B bookmark and Ctrl+[/Ctrl+] speed are PASS on local synthetic podcast playback after explicit root focus. Automatic focus restoration after mouse-clicking a control remains PARTIAL and is not overclaimed |
+
+The loopback override is accepted only when `YANDEXFAST_TEST_QUEUE_FIXTURE` is configured and `YANDEXFAST_TEST_API_BASE` is `127.0.0.1`/`localhost`; a normal user launch does not read this fixture path. No external metadata traffic, credentials, protected audio/artwork, real-account mutation or streaming was used.
 
 ## 3. Дефекты, найденные именно вторым polish-pass
 
@@ -55,18 +82,14 @@ Coverage по фазам:
 | Row/control | Status | Причина |
 |---|---|---|
 | Chart/Stations keyboard navigation | PARTIAL | pages expose accessible nodes/explicit state, но full upstream service navigation не доказана в fixture |
-| Search retry/recovery | PARTIAL | retry activates and shell remains stable; complete recovery data path is intentionally outside instantaneous fixture |
-| Loading transient | PARTIAL | local fixture starts too fast/fails too fast for a reliable loading frame |
-| Offline/restored | BLOCKED | нет deterministic network-loss control в fixture; error/retry surface covered separately |
 | Tooltips | UNSUPPORTED | Linux GPUI/AT-SPI exposes no tooltip nodes except tray; tray unsupported in headless VM |
 | Real catalog mutation | BLOCKED | real account mutations explicitly forbidden; fixture mutations tested locally |
 | Protected streaming parity | BLOCKED | protected streaming/downloading forbidden |
 | Network buffering | BLOCKED | memory-backed local fixture starts too quickly; no network throttle control and no protected stream use |
 | External file/browser actions | UNSUPPORTED in evidence run | clicking would leave controlled fixture; presence verified in accessibility tree |
 | Ctrl+T radio | BLOCKED | no authorized radio session in fixture; protected streaming forbidden |
-| Ctrl+B bookmark | BLOCKED | nonmusic position semantics not fully deterministic in current fixture matrix |
-| Ctrl+[ / Ctrl+] speed | PARTIAL | speed is nonmusic/service-state dependent; settings speed choices manually covered |
 | Physical OS media keys | UNSUPPORTED | headless VM cannot inject hardware multimedia keys; Linux MPRIS PlayPause tested separately |
+| Focus restoration after mouse-clicking controls | PARTIAL | deterministic bookmark/speed hotkeys pass after explicit root refocus, but GPUI focus remains on the clicked control and automatic global-hotkey focus restoration is not yet complete |
 | Tab traversal | PARTIAL | representative focus paths verified; exhaustive every-control tab order remains manual visual PARTIAL |
 
 ## 5. Fresh evidence inventory
@@ -77,16 +100,17 @@ Current second-pass evidence lives in `docs/screenshots/second-polish-20261226/`
 - `auth/` — redacted device-login fixture captures.
 - `responsive-dark/` and `responsive-light/` — fresh `900/1120/1440×800` captures for home/wave/search/library/chart/stations/nonmusic/playlist-detail/queue/now-playing/settings in both supported themes.
 - `before-after-context-menu-fullscreen.png` — matched before/after composite for the context-menu/focus/fullscreen defect.
+- `night-closure/` — deterministic shell/search/deep-link/filter-empty/bookmark/speed captures from the focused follow-up.
 
-Machine-readable evidence lives in `docs/audit-evidence/second-polish-20261226/`: per-phase harness manifests, core/auth/responsive manifests and the final matrix JSON/Markdown.
+Machine-readable evidence lives in `docs/audit-evidence/second-polish-20261226/`: per-phase harness manifests, core/auth/responsive manifests, final matrix JSON/Markdown and `night-closure/` focused matrices/package check.
 
 ## 6. Verification gates
 
 | Gate | Result |
 |---|---|
 | `cargo fmt --check` | PASS |
-| `python3 scripts/check_i18n.py` | PASS — `384` translated UI strings, `471` Kazakh entries, `471` Uzbek entries |
-| `cargo test --locked` | PASS — `123 passed / 0 failed` |
+| `python3 scripts/check_i18n.py` | PASS — `392` translated UI strings, `479` Kazakh entries, `479` Uzbek entries |
+| `cargo test --locked` | PASS — `126 passed / 0 failed` |
 | `cargo clippy --all-targets --locked -- -D warnings` | PASS |
 | `cargo build --release --locked --bin yandexfast` | PASS |
 | `git diff --check` | PASS |
@@ -95,7 +119,9 @@ Machine-readable evidence lives in `docs/audit-evidence/second-polish-20261226/`
 | Synthetic auth UI E2E | PASS — `4/4` checks, redacted fixture-only captures |
 | Responsive dark/light UI E2E | PASS — playback startup and width completion checks pass in both themes at `900/1120/1440×800` |
 | Second physical manual polish matrix | PASS — `145 PASS / 6 PARTIAL / 6 BLOCKED / 5 UNSUPPORTED / 0 FAIL` across 162 rows |
-| Linux package structure + SHA256 | PASS — archive `26,384,210` bytes, SHA256 `dbc760b462e5e440ba72d1e5bd41ae31be0ff24d12a79fe143856b00f721076d` |
+| Night-closure deterministic shell matrix | PASS — `25 PASS / 2 PARTIAL / 1 UNSUPPORTED / 0 FAIL` across 28 rows |
+| Night-closure focused search/deep-link matrix | PASS — `17 PASS / 1 PARTIAL / 0 FAIL` across 18 rows |
+| Linux package structure + SHA256 | PASS — archive `26,385,456` bytes, SHA256 `939761e7a7651c4682f58f066d484fc8f3916569631bcfc497fac56cb1c4e8e9` |
 | `cargo audit` | PASS — exit `0`, no vulnerability findings, 8 unmaintained-dependency warnings across 898 locked crates |
 
 
@@ -111,7 +137,7 @@ Fresh release-binary probe (`target/release/yandexfast`, synthetic non-musical f
 | Fixture playing | `217.2` MiB RSS / `168.5` MiB PSS / `5.57%` CPU of one core over 5 seconds |
 | Fixture paused | `217.2` MiB RSS / `168.5` MiB PSS / `1.39%` CPU of one core over 5 seconds |
 
-Linux validation archive was rebuilt from the same release binary. It contains `./yandexfast`, `./README.md`, `./LICENSE` and `./Inter-LICENSE.txt`; archive size `26,384,210` bytes, SHA256 `dbc760b462e5e440ba72d1e5bd41ae31be0ff24d12a79fe143856b00f721076d`; binary size `68,981,104` bytes. This is a validation artifact, not a newly published release tag. `cargo audit` exited `0` with no vulnerability findings and 8 unmaintained-dependency warnings across 898 locked crates.
+Linux validation archive was rebuilt from the same release binary. It contains `./yandexfast`, `./README.md`, `./LICENSE` and `./Inter-LICENSE.txt`; archive size `26,385,456` bytes, SHA256 `939761e7a7651c4682f58f066d484fc8f3916569631bcfc497fac56cb1c4e8e9`; binary size `68,976,624` bytes. This is a validation artifact, not a newly published release tag. `cargo audit` exited `0` with no vulnerability findings and 8 unmaintained-dependency warnings across 898 locked crates.
 
 
 ## 8. Visual comparison against official client

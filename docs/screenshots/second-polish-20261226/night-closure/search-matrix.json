@@ -1,0 +1,164 @@
+[
+  {
+    "id": "P001",
+    "screen": "search",
+    "control": "delayed A then query B",
+    "expected": "stale delayed A completion cannot overwrite newer B results",
+    "observed": "a-visible=False b-visible=True",
+    "status": "PASS",
+    "evidence": "search/search-01-delayed-a-newer-b.png"
+  },
+  {
+    "id": "P002",
+    "screen": "search",
+    "control": "controlled query error",
+    "expected": "synthetic failed query exposes explicit retry error",
+    "observed": "retry-visible=True",
+    "status": "PASS",
+    "evidence": "search/search-02-controlled-error.png"
+  },
+  {
+    "id": "P003",
+    "screen": "search",
+    "control": "clear after error",
+    "expected": "clearing query removes stale error/results immediately",
+    "observed": "error-visible=False",
+    "status": "PASS",
+    "evidence": "search/search-03-clear-after-error.png"
+  },
+  {
+    "id": "P004",
+    "screen": "search",
+    "control": "one-character input after error",
+    "expected": "short input below search threshold keeps stale error/results hidden",
+    "observed": "error-visible=False",
+    "status": "PASS",
+    "evidence": "search/search-04-one-character-after-error.png"
+  },
+  {
+    "id": "P005",
+    "screen": "search",
+    "control": "artist-only all-filter result",
+    "expected": "artist-only synthetic response renders artist card",
+    "observed": "artist-visible=True",
+    "status": "PASS",
+    "evidence": "search/search-05-artist-only-all-filter.png"
+  },
+  {
+    "id": "P006",
+    "screen": "search",
+    "control": "keyboard filter cycle tracks empty",
+    "expected": "Ctrl+Tab selects Tracks and shows localized filter-specific empty state",
+    "observed": "tracks-empty=True",
+    "status": "PASS",
+    "evidence": "search/search-06-tracks-filter-empty.png"
+  },
+  {
+    "id": "P007",
+    "screen": "search",
+    "control": "keyboard filter cycle albums empty",
+    "expected": "second Ctrl+Tab selects Albums and shows its own empty state",
+    "observed": "albums-empty=True",
+    "status": "PASS",
+    "evidence": "search/search-07-albums-filter-empty.png"
+  },
+  {
+    "id": "P008",
+    "screen": "search",
+    "control": "navigate away before debounce",
+    "expected": "leaving Search before 550ms debounce cancels forced search/navigation",
+    "observed": "search-fired=False entries=0",
+    "status": "PASS",
+    "evidence": "search/search-08-navigate-away-before-debounce.png"
+  },
+  {
+    "id": "P009",
+    "screen": "search",
+    "control": "return after cancelled debounce",
+    "expected": "returning to Search shows no stale result or stuck spinner",
+    "observed": "stale-visible=False",
+    "status": "PASS",
+    "evidence": "search/search-09-return-after-cancelled-debounce.png"
+  },
+  {
+    "id": "P010",
+    "screen": "search",
+    "control": "deep-link stale completion cancellation",
+    "expected": "navigating away before delayed track metadata prevents playback and clears spinner",
+    "observed": "visible=False playback=False",
+    "status": "PASS",
+    "evidence": "search/search-10-deep-link-cancelled-by-navigation.png"
+  },
+  {
+    "id": "P011",
+    "screen": "search",
+    "control": "deep-link current completion playback",
+    "expected": "current user-initiated track link plays only deterministic local nonmusical fixture audio",
+    "observed": "metadata-has-track=True visible=False",
+    "status": "PASS",
+    "evidence": "search/search-11-deep-link-current-playback-fixture.png"
+  },
+  {
+    "id": "P012",
+    "screen": "search",
+    "control": "deterministic nonmusic playback setup",
+    "expected": "synthetic podcast detail starts local nonmusical episode fixture",
+    "observed": "card='Synthetic Podcast, Подкаст · Synthetic Fixture' opened=True played=True started=True",
+    "status": "PASS",
+    "evidence": "search/search-11a-nonmusic-podcast-playing.png"
+  },
+  {
+    "id": "P013",
+    "screen": "search",
+    "control": "Ctrl+B nonmusic bookmark",
+    "expected": "Ctrl+B stores deterministic local podcast bookmark without service mutation",
+    "observed": "keys=1 saved=True",
+    "status": "PASS",
+    "evidence": "search/search-11b-nonmusic-bookmark-hotkey.png"
+  },
+  {
+    "id": "P014",
+    "screen": "search",
+    "control": "Ctrl+] speed hotkey",
+    "expected": "speed hotkey raises deterministic local playback rate to 1.25x",
+    "observed": "speed-1.25-visible=True",
+    "status": "PASS",
+    "evidence": "search/search-11c-speed-up-hotkey.png"
+  },
+  {
+    "id": "P015",
+    "screen": "search",
+    "control": "Ctrl+[ speed hotkey",
+    "expected": "speed hotkey restores deterministic local playback rate to 1x",
+    "observed": "speed-1-visible=True",
+    "status": "PASS",
+    "evidence": "search/search-11d-speed-down-hotkey.png"
+  },
+  {
+    "id": "P016",
+    "screen": "search",
+    "control": "focus restoration after control mouse click",
+    "expected": "global bookmark/speed hotkeys remain active immediately after mouse-clicking playback controls",
+    "observed": "GPUI focus stays on the clicked control; hotkeys are verified after explicit root refocus, while automatic focus restoration remains partial",
+    "status": "PARTIAL",
+    "evidence": "search/search-11d-speed-down-hotkey.png"
+  },
+  {
+    "id": "P017",
+    "screen": "search",
+    "control": "synthetic logout invalidates delayed search",
+    "expected": "logout/account epoch change prevents delayed search completion from applying",
+    "observed": "logout-clicked=True login-visible=True stale=False",
+    "status": "PASS",
+    "evidence": "search/search-12-synthetic-logout-invalidates-delayed-search.png"
+  },
+  {
+    "id": "P018",
+    "screen": "search",
+    "control": "synthetic account reconnect without stale completion",
+    "expected": "fixture reconnect succeeds and delayed pre-logout result remains invalidated",
+    "observed": "reconnect=True stale=False",
+    "status": "PASS",
+    "evidence": "search/search-13-synthetic-reconnect-no-stale-search.png"
+  }
+]

@@ -15,10 +15,14 @@
 - Second polish: nested album/queue/playlist row controls останавливают propagation и больше не открывают accidental track modal; synthetic playlist detail поддерживает deterministic local rename/reorder/remove без обращения к real account mutation APIs.
 - Second polish: sleep timer 15/30/60/after-track хранит точный selected mode вместо approximate remaining-time inference; track rows, library/podcast filters, player/detail/settings choices expose selected/toggled accessibility state.
 - Second polish: library back/forward controls остаются доступны после возврата из detail route; hotkey dialog rows exposed as named Linux AT-SPI list items.
+- Night closure: search input/debounce/suggestions/results now use explicit generation + account-epoch + exact-query invalidation; stale errors/results clear immediately, and a pending debounce cannot force navigation back after leaving Search.
+- Night closure: track deep-link completion is guarded by generation, account epoch and navigation epoch, so stale completion cannot clear newer loading or trigger unintended playback.
+- Night closure: search empty states are filter-specific/localized for All/Tracks/Albums/Artists/Playlists/Books, and deterministic loopback-only metadata transport covers latency/error/empty/retry/recovery/offline simulation without external traffic.
 
 ### Доказательства
 - Fresh synthetic-fixture closure audit: core `17/17` checks PASS, auth `4/4` PASS, responsive dark/light at `900/1120/1440×800` PASS; evidence in `docs/screenshots/parity-closure-20261226/` and `docs/audit-evidence/parity-closure-20261226/`.
 - Second physical click/keyboard manual polish matrix: `145 PASS / 6 PARTIAL / 6 BLOCKED / 5 UNSUPPORTED / 0 FAIL` across 162 rows; evidence in `docs/screenshots/second-polish-20261226/` and `docs/audit-evidence/second-polish-20261226/`.
+- Focused night-closure deterministic matrices: shell `25 PASS / 2 PARTIAL / 1 UNSUPPORTED / 0 FAIL` across 28 rows and search/deep-link `17 PASS / 1 PARTIAL / 0 FAIL` across 18 rows; evidence in `docs/screenshots/second-polish-20261226/night-closure/` and `docs/audit-evidence/second-polish-20261226/night-closure/`.
 - Owner-authorized real-account verification remained strictly read-only metadata/navigation with aggregate counts only; no protected playback, mutations, account identifiers, catalog titles, tokens, cookies, cover URLs or protected artwork/audio were published.
 
 ## [1.0.3] - 2026-12-27
