@@ -40,6 +40,27 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 
 Локальный Linux archive structure check прошёл: tar содержит нужные `./yandexfast`, `./README.md`, `./LICENSE`, `./Inter-LICENSE.txt`; SHA256 локального проверочного архива `dbc760b462e5e440ba72d1e5bd41ae31be0ff24d12a79fe143856b00f721076d`. Это не published-release hash, потому что audited source tree ещё не является release tag.
 
+## Свежий DAY-AUDIT замер exact final Linux release binary
+
+Дата: 27 декабря 2026. Метод: synthetic non-musical fixture, isolated config/cache, loopback metadata/audio, X11 `1280×800`; RSS/PSS читаются из `/proc`, CPU — percent of one logical core. Machine-readable manifests: `docs/audit-evidence/day-audit-20261227/performance-manifest-1.json` и `performance-manifest-1000.json`.
+
+| Metric | 1 fixture row | 1000 fixture rows |
+|---|---:|---:|
+| startup to mapped window, s | 1.230 | 1.228 |
+| home idle RSS/PSS, MiB | 199.5/153.4 | 200.2/154.2 |
+| home idle CPU, % one core | 0.99 | 0.60 |
+| navigation latency p50/p95/max ms | 129.9/183.1/183.1 | 94.5/205.3/205.3 |
+| library scroll capture p50/p95/max ms | n/a | 224.0/243.0/243.0 |
+| library scroll CPU, % one core | 48.14 (input with no scrollable rows) | 53.74 |
+| playing RSS/PSS, MiB | 210.2/162.5 | 215.0/167.3 |
+| playing CPU, % one core | 5.77 | 5.77 |
+| paused RSS/PSS, MiB | 210.3/162.5 | 215.0/167.3 |
+| paused CPU, % one core | 1.39 | 1.39 |
+| 32-volume burst dispatch/settle ms | 1725/1785 | 1574/1632 |
+| peak observed RSS/PSS MiB | 210.3/162.5 | 215.0/167.3 |
+
+Linux validation archive for this audited binary: `26,422,690` bytes, SHA256 `a2783aa3c0ba1d45053efb66c92c1a09d3c090d42ea6e37520c408341263fc11`; extracted binary `69,058,288` bytes, SHA256 `ea8aa3e4821abc472cc538bca90a6c2dc5ed2b6228bd2d960ea845d23598a07f`. This is a validation artifact, not a published release.
+
 ## Свежий second-polish замер YandexFast 1.0.3 + parity/second-polish patches
 
 Метод: exact release binary после второго polish-pass, corrected synthetic non-musical fixture, isolated config/cache, X11 `1280×800`; RSS/PSS читаются из `/proc` по дереву процессов, CPU — percent of one logical core. Полный machine-readable manifest: `docs/audit-evidence/second-polish-20261226/performance-manifest.json`.

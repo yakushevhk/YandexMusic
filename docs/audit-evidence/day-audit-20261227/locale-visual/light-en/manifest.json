@@ -1,0 +1,129 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1440,
+    800
+  ],
+  "theme": "light",
+  "language": "en",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.4308032989501953,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.564,
+      "kind": "launch",
+      "message": "pid=278329 viewport=900x800 theme=light locale=en auth=True"
+    },
+    {
+      "time": 6.877,
+      "kind": "capture",
+      "message": "00-home-900-light-en",
+      "file": "00-home-900-light-en.png"
+    },
+    {
+      "time": 6.907,
+      "kind": "action",
+      "message": "resize 900x800"
+    },
+    {
+      "time": 8.015,
+      "kind": "capture",
+      "message": "900-home",
+      "file": "900-home.png"
+    },
+    {
+      "time": 8.191,
+      "kind": "action",
+      "message": "mouse-click 'Search' occurrence=0 button=1 modifiers=none at=939,667"
+    },
+    {
+      "time": 8.758,
+      "kind": "capture",
+      "message": "900-search",
+      "file": "900-search.png"
+    },
+    {
+      "time": 8.942,
+      "kind": "action",
+      "message": "mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=939,875"
+    },
+    {
+      "time": 9.518,
+      "kind": "capture",
+      "message": "900-library",
+      "file": "900-library.png"
+    },
+    {
+      "time": 9.535,
+      "kind": "action",
+      "message": "resize 1120x800"
+    },
+    {
+      "time": 10.46,
+      "kind": "capture",
+      "message": "1120-home",
+      "file": "1120-home.png"
+    },
+    {
+      "time": 10.695,
+      "kind": "action",
+      "message": "mouse-click 'Search' occurrence=0 button=1 modifiers=none at=939,667"
+    },
+    {
+      "time": 11.299,
+      "kind": "capture",
+      "message": "1120-search",
+      "file": "1120-search.png"
+    },
+    {
+      "time": 11.462,
+      "kind": "action",
+      "message": "mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=939,875"
+    },
+    {
+      "time": 12.102,
+      "kind": "capture",
+      "message": "1120-library",
+      "file": "1120-library.png"
+    },
+    {
+      "time": 12.131,
+      "kind": "action",
+      "message": "resize 1440x800"
+    },
+    {
+      "time": 13.031,
+      "kind": "capture",
+      "message": "1440-home",
+      "file": "1440-home.png"
+    },
+    {
+      "time": 13.276,
+      "kind": "action",
+      "message": "mouse-click 'Search' occurrence=0 button=1 modifiers=none at=939,667"
+    },
+    {
+      "time": 13.887,
+      "kind": "capture",
+      "message": "1440-search",
+      "file": "1440-search.png"
+    },
+    {
+      "time": 14.073,
+      "kind": "action",
+      "message": "mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=939,875"
+    },
+    {
+      "time": 14.665,
+      "kind": "capture",
+      "message": "1440-library",
+      "file": "1440-library.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

@@ -1,0 +1,800 @@
+{
+  "method": "real X11 GPUI app, AT-SPI labels, physical mouse clicks, synthetic loopback metadata/audio fixtures; no external account/API/media",
+  "counts": {
+    "PASS": 88
+  },
+  "rows": [
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "dark-ru/00-home-900-dark-ru.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=34.0",
+      "capture": "dark-ru/00-home-900-dark-ru.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 900,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=900",
+      "capture": "dark-ru/900-home.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 900,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-ru/900-search.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 900,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-ru/900-library.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 1120,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1120",
+      "capture": "dark-ru/1120-home.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 1120,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-ru/1120-search.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 1120,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-ru/1120-library.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "dark-ru/1440-home.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-ru/1440-search.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "dark",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-ru/1440-library.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "dark-en/00-home-900-dark-en.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=34.0",
+      "capture": "dark-en/00-home-900-dark-en.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 900,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=900",
+      "capture": "dark-en/900-home.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 900,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-en/900-search.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 900,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-en/900-library.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 1120,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1120",
+      "capture": "dark-en/1120-home.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 1120,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-en/1120-search.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 1120,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-en/1120-library.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "dark-en/1440-home.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-en/1440-search.png"
+    },
+    {
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-en/1440-library.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "dark-kk/00-home-900-dark-kk.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=34.5",
+      "capture": "dark-kk/00-home-900-dark-kk.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 900,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=900",
+      "capture": "dark-kk/900-home.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 900,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-kk/900-search.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 900,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-kk/900-library.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 1120,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1120",
+      "capture": "dark-kk/1120-home.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 1120,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-kk/1120-search.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 1120,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-kk/1120-library.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "dark-kk/1440-home.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-kk/1440-search.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "dark",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-kk/1440-library.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "dark-uz/00-home-900-dark-uz.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=34.2",
+      "capture": "dark-uz/00-home-900-dark-uz.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 900,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=900",
+      "capture": "dark-uz/900-home.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 900,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-uz/900-search.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 900,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-uz/900-library.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 1120,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1120",
+      "capture": "dark-uz/1120-home.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 1120,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-uz/1120-search.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 1120,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-uz/1120-library.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "dark-uz/1440-home.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-uz/1440-search.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "dark",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "dark-uz/1440-library.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "light-ru/00-home-900-light-ru.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=207.0",
+      "capture": "light-ru/00-home-900-light-ru.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 900,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=900",
+      "capture": "light-ru/900-home.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 900,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-ru/900-search.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 900,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-ru/900-library.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 1120,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1120",
+      "capture": "light-ru/1120-home.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 1120,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-ru/1120-search.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 1120,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-ru/1120-library.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "light-ru/1440-home.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-ru/1440-search.png"
+    },
+    {
+      "locale": "ru",
+      "theme": "light",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-ru/1440-library.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "light-en/00-home-900-light-en.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=207.2",
+      "capture": "light-en/00-home-900-light-en.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 900,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=900",
+      "capture": "light-en/900-home.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 900,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-en/900-search.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 900,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-en/900-library.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 1120,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1120",
+      "capture": "light-en/1120-home.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 1120,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-en/1120-search.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 1120,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-en/1120-library.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "light-en/1440-home.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-en/1440-search.png"
+    },
+    {
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-en/1440-library.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "light-kk/00-home-900-light-kk.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=206.6",
+      "capture": "light-kk/00-home-900-light-kk.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 900,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=900",
+      "capture": "light-kk/900-home.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 900,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-kk/900-search.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 900,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-kk/900-library.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 1120,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1120",
+      "capture": "light-kk/1120-home.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 1120,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-kk/1120-search.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 1120,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-kk/1120-library.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "light-kk/1440-home.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-kk/1440-search.png"
+    },
+    {
+      "locale": "kk",
+      "theme": "light",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-kk/1440-library.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 900,
+      "check": "localized sidebar labels visible",
+      "status": "PASS",
+      "detail": "missing=[]",
+      "capture": "light-uz/00-home-900-light-uz.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 900,
+      "check": "theme luminance matches selected mode",
+      "status": "PASS",
+      "detail": "mean=207.0",
+      "capture": "light-uz/00-home-900-light-uz.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 900,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=900",
+      "capture": "light-uz/900-home.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 900,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-uz/900-search.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 900,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-uz/900-library.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 1120,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1120",
+      "capture": "light-uz/1120-home.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 1120,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-uz/1120-search.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 1120,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-uz/1120-library.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 1440,
+      "check": "home renders at viewport",
+      "status": "PASS",
+      "detail": "width=1440",
+      "capture": "light-uz/1440-home.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 1440,
+      "check": "search route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-uz/1440-search.png"
+    },
+    {
+      "locale": "uz",
+      "theme": "light",
+      "width": 1440,
+      "check": "library route opens by physical click",
+      "status": "PASS",
+      "detail": "clicked=True",
+      "capture": "light-uz/1440-library.png"
+    }
+  ]
+}
