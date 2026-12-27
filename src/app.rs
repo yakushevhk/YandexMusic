@@ -2731,6 +2731,8 @@ pub struct YandexFast {
     compact_sidebar: bool,
     sidebar_collapsed: bool,
     sidebar_hovered: bool,
+    nav_tooltip_label: Option<&'static str>,
+    nav_tooltip_y: f32,
     compact_tracklist: bool,
     shortcut_hints: bool,
     auto_update: bool,
@@ -4104,6 +4106,16 @@ fn detail_average_background(tint: gpui_kit::Hsla) -> Div {
             linear_color_stop(tint.opacity(if light_theme() { 0.15 } else { 0.7 }), 0.),
             linear_color_stop(tint.opacity(0.0), 1.),
         ))
+}
+
+fn detail_cover_size_for_viewport(viewport_width: f32) -> f32 {
+    if viewport_width < 620.0 {
+        120.0
+    } else if viewport_width < 768.0 {
+        168.0
+    } else {
+        204.0
+    }
 }
 
 fn canonical_detail_title_metrics(title: &str, compact: bool) -> (f32, f32) {
@@ -6660,6 +6672,30 @@ fn cover(url: String, size: f32, rounded: bool) -> Div {
     cover_with_radius(url, size, radius)
 }
 
+fn cover_state_placeholder(size: f32, loading: bool) -> Div {
+    div()
+        .size_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            Icon::new(if loading {
+                IconName::LoaderCircle
+            } else {
+                IconName::Image
+            })
+            .with_size(px((size * 0.32).clamp(12.0, 28.0)))
+            .text_color(if loading { color_muted() } else { color_dim() }),
+        )
+}
+
+fn cover_prefetch_in_flight(url: &str) -> bool {
+    COVER_PREFETCH_IN_FLIGHT
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .contains(url)
+}
+
 fn cover_with_radius(url: String, size: f32, radius: f32) -> Div {
     div()
         .w(px(size))
@@ -6675,20 +6711,31 @@ fn cover_with_radius(url: String, size: f32, radius: f32) -> Div {
             this.child(Icon::new(IconName::Music).text_color(color_dim()))
         })
         .when(!url.is_empty(), |this| {
-            let image = if let Some(path) = cached_cover_variant(&url) {
+            let cached_path = cached_cover_variant(&url);
+            let content: AnyElement = if let Some(path) = cached_path {
                 img(path)
-            } else {
-                img(url)
-            };
-            // GPUI clips children only rectangularly; the image element must carry
-            // the same radius itself for circular avatars and rounded covers.
-            this.child(
-                image
                     .object_fit(ObjectFit::Cover)
                     .rounded(px(radius))
                     .w_full()
-                    .h_full(),
-            )
+                    .h_full()
+                    .into_any_element()
+            } else if cover_failure_path(&url).exists() {
+                cover_state_placeholder(size, false).into_any_element()
+            } else if cover_prefetch_in_flight(&url) {
+                cover_state_placeholder(size, true).into_any_element()
+            } else {
+                // GPUI clips children only rectangularly; the image element must carry
+                // the same radius itself for circular avatars and rounded covers.
+                img(url)
+                    .object_fit(ObjectFit::Cover)
+                    .rounded(px(radius))
+                    .w_full()
+                    .h_full()
+                    .with_loading(move || cover_state_placeholder(size, true).into_any_element())
+                    .with_fallback(move || cover_state_placeholder(size, false).into_any_element())
+                    .into_any_element()
+            };
+            this.child(content)
         })
 }
 
@@ -7748,11 +7795,42 @@ fn localized_interface_text<'a>(
     }
 }
 
+fn playlist_rename_empty_error(language: InterfaceLanguage) -> String {
+    match language {
+        InterfaceLanguage::Russian => {
+            "Введите новое название плейлиста перед применением переименования".into()
+        }
+        InterfaceLanguage::English => "Enter a new playlist name before applying the rename".into(),
+        InterfaceLanguage::Kazakh => {
+            "Атауын өзгертуді қолданбас бұрын плейлисттің жаңа атауын енгізіңіз".into()
+        }
+        InterfaceLanguage::Uzbek => {
+            "Nomini o‘zgartirishni qo‘llashdan oldin pleylistning yangi nomini kiriting".into()
+        }
+    }
+}
+
+fn playlist_renamed_notice(language: InterfaceLanguage, title: &str) -> String {
+    match language {
+        InterfaceLanguage::Russian => format!("Плейлист переименован в «{title}»"),
+        InterfaceLanguage::English => format!("Playlist renamed to “{title}”"),
+        InterfaceLanguage::Kazakh => format!("Плейлист атауы «{title}» болып өзгертілді"),
+        InterfaceLanguage::Uzbek => format!("Pleylist nomi “{title}” ga o‘zgartirildi"),
+    }
+}
+
+fn home_hero_height(viewport_height: f32) -> f32 {
+    if viewport_height < 700.0 {
+        (viewport_height * 0.42).clamp(180.0, 280.0)
+    } else {
+        (viewport_height * 0.56).max(500.0)
+    }
+}
+
 fn home_sticky_tabs_visible(scrolled_distance: f32, viewport_height: f32) -> bool {
     let dense_height = viewport_height < 620.0;
     let home_padding = if dense_height { 16.0 } else { 24.0 };
-    let hero_height = (viewport_height * 0.56).max(500.0);
-    scrolled_distance > hero_height + home_padding
+    scrolled_distance > home_hero_height(viewport_height) + home_padding
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -8676,6 +8754,8 @@ impl YandexFast {
             compact_sidebar: settings.compact_sidebar,
             sidebar_collapsed: settings.sidebar_collapsed,
             sidebar_hovered: false,
+            nav_tooltip_label: None,
+            nav_tooltip_y: 0.0,
             compact_tracklist: settings.compact_tracklist,
             shortcut_hints: settings.shortcut_hints,
             auto_update: settings.auto_update,
@@ -9786,7 +9866,7 @@ impl YandexFast {
         }
         if self
             .notice_at
-            .is_some_and(|at| at.elapsed() > Duration::from_secs(5))
+            .is_some_and(|at| at.elapsed() > Duration::from_secs(8))
         {
             self.notice = None;
             self.notice_at = None;
@@ -10179,6 +10259,13 @@ impl YandexFast {
                                 this.liked_ids = tracks.iter().map(|track| track.id.clone()).collect();
                                 this.library_loading = false;
                                 this.library_failed = false;
+                                let cover_urls: Vec<String> = cover_urls_for_tracks(&tracks)
+                                    .into_iter()
+                                    .filter(|url| fixture_loopback_http_url(url))
+                                    .collect();
+                                if !cover_urls.is_empty() {
+                                    this.prefetch_covers(cover_urls, cx);
+                                }
                             }
                         }
                         if !local_fixture || std::env::var_os("YANDEXFAST_TEST_API_BASE").is_some() {
@@ -10790,7 +10877,7 @@ impl YandexFast {
         }
         let selected = if self.home_trends_tab { 1 } else { 0 }.min(landing.tabs.len() - 1);
         let blocks = &landing.tabs[selected].blocks;
-        let hero_height = (self.viewport_height * 0.56).max(500.0);
+        let hero_height = home_hero_height(self.viewport_height);
         let base_y = hero_height + 116.0;
         let scroll_y: f32 = self.home_scroll.offset().y.into();
         let viewport = self.viewport_height.max(1.0);
@@ -11626,7 +11713,7 @@ impl YandexFast {
             .trim()
             .to_string();
         if title.chars().count() < 2 {
-            self.show_error("Введите новое название плейлиста".into());
+            self.show_error(playlist_rename_empty_error(self.interface_language));
             cx.notify();
             return;
         }
@@ -11647,7 +11734,7 @@ impl YandexFast {
                     item.revision = item.revision.saturating_add(1);
                 }
             }
-            self.show_notice(format!("Плейлист переименован в «{}»", title));
+            self.show_notice(playlist_renamed_notice(self.interface_language, &title));
             cx.notify();
             return;
         }
@@ -11677,7 +11764,10 @@ impl YandexFast {
                                 item.revision = updated.revision.max(item.revision);
                             }
                         }
-                        this.show_notice(format!("Плейлист переименован в «{}»", updated.title));
+                        this.show_notice(playlist_renamed_notice(
+                            this.interface_language,
+                            &updated.title,
+                        ));
                     }
                     Err(err) => this.show_error(format!("Переименование плейлиста: {err:#}")),
                 }
@@ -18503,6 +18593,40 @@ impl YandexFast {
             }))
     }
 
+    fn render_nav_tooltip(&self) -> Option<Stateful<Div>> {
+        let label = self.nav_tooltip_label?;
+        let estimated_width = (label.chars().count() as f32 * 7.5 + 18.0).clamp(88.0, 340.0);
+        let sidebar_width = self.sidebar_width_for_viewport(self.viewport_width);
+        let max_top = (self.viewport_height - 128.0).max(48.0);
+        let top = (self.nav_tooltip_y - 12.0).clamp(40.0, max_top);
+        Some(
+            div()
+                .id("nav-tooltip")
+                .role(Role::Tooltip)
+                .aria_label(label)
+                .absolute()
+                .left(px(sidebar_width + 8.0))
+                .top(px(top))
+                .w(px(estimated_width))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .bg(color_panel().opacity(0.98))
+                .border_1()
+                .border_color(color_fg().opacity(0.18))
+                .shadow_md()
+                .child(
+                    div()
+                        .whitespace_nowrap()
+                        .text_xs()
+                        .line_height(px(16.))
+                        .font_medium()
+                        .text_color(color_fg())
+                        .child(label),
+                ),
+        )
+    }
+
     fn nav_item(
         &self,
         id: &'static str,
@@ -18531,7 +18655,21 @@ impl YandexFast {
             .rounded_3xl()
             .cursor_pointer()
             .hover(|this| this.bg(color_fg().opacity(0.08)))
-            .focus_visible(|this| this.bg(color_fg().opacity(0.08)));
+            .focus_visible(|this| this.bg(color_fg().opacity(0.08)))
+            .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
+                let y: f32 = event.position.y.into();
+                if this.nav_tooltip_label != Some(label) || (this.nav_tooltip_y - y).abs() > 2.0 {
+                    this.nav_tooltip_label = Some(label);
+                    this.nav_tooltip_y = y;
+                    cx.notify();
+                }
+            }))
+            .on_hover(cx.listener(move |this, hovered, _, cx| {
+                if !*hovered && this.nav_tooltip_label == Some(label) {
+                    this.nav_tooltip_label = None;
+                    cx.notify();
+                }
+            }));
         let item = if very_short_nav {
             item.py(px(6.))
         } else if dense_nav {
@@ -21654,7 +21792,7 @@ impl YandexFast {
             ((content_width - 20.0) / 2.0).min(360.0)
         };
         let home_padding = if dense_height { 16.0 } else { 24.0 };
-        let hero_height = (self.viewport_height * 0.56).max(500.0);
+        let hero_height = home_hero_height(self.viewport_height);
         let hero_width =
             (self.viewport_width - self.sidebar_width_for_viewport(self.viewport_width) - 24.0)
                 .max(260.0);
@@ -26858,7 +26996,7 @@ impl YandexFast {
             return div().v_flex().p_6().child(self.tr("Нет данных", "No data"));
         };
         let compact_detail = self.viewport_width < 768.0;
-        let detail_cover_size = if compact_detail { 168.0 } else { 204.0 };
+        let detail_cover_size = detail_cover_size_for_viewport(self.viewport_width);
         let detail_tint = match &detail {
             DetailData::Album { album, .. } => hex_to_hsla(&album.average_color),
             DetailData::Artist { artist, .. } => hex_to_hsla(&artist.average_color),
@@ -27451,11 +27589,16 @@ impl YandexFast {
                                             .child(
                                                 div()
                                                     .h_flex()
+                                                    .flex_wrap()
                                                     .gap_1()
                                                     .items_center()
                                                     .child(
                                                         Input::new(&self.playlist_rename_input)
-                                                            .w(px(190.))
+                                                            .w(px(if compact_detail {
+                                                                150.0
+                                                            } else {
+                                                                190.0
+                                                            }))
                                                             .rounded_xl(),
                                                     )
                                                     .child(
@@ -31229,8 +31372,15 @@ impl Render for YandexFast {
         let wave_background_active =
             wave_immersive && self.current_track.is_some() && !self.paused && !self.player_empty;
         let has_error = error_banner.is_some();
+        let notification_sidebar_width = self.sidebar_width_for_viewport(self.viewport_width);
+        let notification_content_width =
+            (self.viewport_width - notification_sidebar_width).max(240.0);
+        let notification_width = (notification_content_width - 32.0).clamp(120.0, 500.0);
+        let notification_left = ((notification_content_width - notification_width) / 2.0).max(16.0);
+        let notification_box_width = (notification_width - 28.0).max(92.0);
+        let notification_text_width = (notification_width - 88.0).max(80.0);
         let error_estimated_lines = error_banner.as_ref().map_or(1, |error| {
-            ((error.chars().count() as f32 * 7.0) / 420.0)
+            ((error.chars().count() as f32 * 7.0) / notification_text_width)
                 .ceil()
                 .max(1.0) as usize
         });
@@ -31586,30 +31736,22 @@ impl Render for YandexFast {
                             .when_some(error_banner, |this, error| {
                                 this.child(
                                     div()
+                                        .id("error-notification")
+                                        .role(Role::Alert)
+                                        .aria_label(error.clone())
                                         .absolute()
                                         .bottom(px(104.))
-                                        .left(relative(0.5))
-                                        .ml(-px(250.))
-                                        .w(px(500.))
+                                        .left(px(notification_left))
+                                        .w(px(notification_box_width))
                                         .min_h(px(48.))
                                         .h_flex()
                                         .pl_4()
                                         .pr_2()
                                         .py_3()
                                         .rounded_2xl()
-                                        .bg(gpui_kit::Hsla {
-                                            h: 0.0,
-                                            s: 0.0,
-                                            l: 26.0 / 255.0,
-                                            a: 0.86,
-                                        })
+                                        .bg(color_panel().opacity(0.97))
                                         .border_1()
-                                        .border_color(gpui_kit::Hsla {
-                                            h: 0.0,
-                                            s: 0.0,
-                                            l: 41.0 / 255.0,
-                                            a: 1.0,
-                                        })
+                                        .border_color(color_fg().opacity(0.18))
                                         .shadow_lg()
                                         .items_center()
                                         .child(
@@ -31619,22 +31761,30 @@ impl Render for YandexFast {
                                                 .whitespace_normal()
                                                 .text_size(px(14.))
                                                 .line_height(px(20.))
-                                                .text_color(color_fg().opacity(0.92))
+                                                .text_color(color_fg())
                                                 .child(error),
                                         )
                                         .child(
-                                            div()
-                                                .id("error-notification-close")
+                                            gpui_kit::base::Button::new("error-notification-close")
+                                                .accessibility_label(self.tr("Закрыть", "Close"))
                                                 .size(px(32.))
                                                 .ml_3()
                                                 .flex()
                                                 .items_center()
                                                 .justify_center()
+                                                .rounded_full()
                                                 .cursor_pointer()
+                                                .border_1()
+                                                .border_color(color_fg().opacity(0.0))
+                                                .hover(|this| this.bg(color_fg().opacity(0.08)))
+                                                .focus_visible(|this| {
+                                                    this.bg(color_yellow().opacity(0.28))
+                                                        .border_color(color_fg())
+                                                })
                                                 .child(
                                                     Icon::new(IconName::Close)
                                                         .with_size(px(20.))
-                                                        .text_color(color_muted()),
+                                                        .text_color(color_fg()),
                                                 )
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.error = None;
@@ -31647,6 +31797,9 @@ impl Render for YandexFast {
                             .when_some(notice_banner, |this, notice| {
                                 this.child(
                                     div()
+                                        .id("notice-notification")
+                                        .role(Role::Status)
+                                        .aria_label(notice.clone())
                                         .absolute()
                                         .bottom(px(if has_error {
                                             160.0
@@ -31655,27 +31808,16 @@ impl Render for YandexFast {
                                         } else {
                                             104.0
                                         }))
-                                        .left(relative(0.5))
-                                        .ml(-px(250.))
-                                        .w(px(500.))
+                                        .left(px(notification_left))
+                                        .w(px(notification_box_width))
                                         .min_h(px(48.))
                                         .h_flex()
                                         .px_2()
                                         .py_2()
                                         .rounded_2xl()
-                                        .bg(gpui_kit::Hsla {
-                                            h: 0.0,
-                                            s: 0.0,
-                                            l: 26.0 / 255.0,
-                                            a: 0.86,
-                                        })
+                                        .bg(color_panel().opacity(0.97))
                                         .border_1()
-                                        .border_color(gpui_kit::Hsla {
-                                            h: 0.0,
-                                            s: 0.0,
-                                            l: 41.0 / 255.0,
-                                            a: 1.0,
-                                        })
+                                        .border_color(color_fg().opacity(0.18))
                                         .shadow_lg()
                                         .items_center()
                                         .child(
@@ -31685,28 +31827,40 @@ impl Render for YandexFast {
                                                 .whitespace_normal()
                                                 .text_size(px(14.))
                                                 .line_height(px(20.))
-                                                .text_color(color_fg().opacity(0.92))
+                                                .text_color(color_fg())
                                                 .child(notice),
                                         )
                                         .child(
-                                            div()
-                                                .id("notice-notification-close")
-                                                .size(px(32.))
-                                                .ml_3()
-                                                .flex()
-                                                .items_center()
-                                                .justify_center()
-                                                .cursor_pointer()
-                                                .child(
-                                                    Icon::new(IconName::Close)
-                                                        .with_size(px(20.))
-                                                        .text_color(color_muted()),
-                                                )
-                                                .on_click(cx.listener(|this, _, _, cx| {
+                                            gpui_kit::base::Button::new(
+                                                "notice-notification-close",
+                                            )
+                                            .accessibility_label(self.tr("Закрыть", "Close"))
+                                            .size(px(32.))
+                                            .ml_3()
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .rounded_full()
+                                            .cursor_pointer()
+                                            .border_1()
+                                            .border_color(color_fg().opacity(0.0))
+                                            .hover(|this| this.bg(color_fg().opacity(0.08)))
+                                            .focus_visible(|this| {
+                                                this.bg(color_yellow().opacity(0.28))
+                                                    .border_color(color_fg())
+                                            })
+                                            .child(
+                                                Icon::new(IconName::Close)
+                                                    .with_size(px(20.))
+                                                    .text_color(color_fg()),
+                                            )
+                                            .on_click(
+                                                cx.listener(|this, _, _, cx| {
                                                     this.notice = None;
                                                     this.notice_at = None;
                                                     cx.notify();
-                                                })),
+                                                }),
+                                            ),
                                         ),
                                 )
                             }),
@@ -31756,6 +31910,9 @@ impl Render for YandexFast {
                         .text_color(color_accent_text())
                         .child(lines),
                 )
+            })
+            .when_some(self.render_nav_tooltip(), |this, tooltip| {
+                this.child(tooltip)
             })
             .when_some(context_menu, |this, menu| this.child(menu))
             .when(self.changelog_visible && !self.onboarding_visible, |this| {
@@ -32074,13 +32231,14 @@ mod tests {
     use super::{
         account_epoch_valid, account_subscription_summary, analyze_audio_envelope,
         analyze_cover_palette, appearance_light_for_target, canonical_seek_player_width,
-        connectivity_error_text, crossfade_gate_open, discard_seek_after_prepare_error,
-        fixture_audio_if_configured, fixture_loopback_http_url, format_continue_remaining,
-        format_track_time_left, global_plain_shortcut_allowed, home_sticky_tabs_visible,
-        issue_draft_decision, kazakh_text, latest_changelog, navigation_completion_current,
-        now_playing_primary_width, open_fixture_audio_range, open_url_with, parse_csv_line,
-        parse_fixture_tracks, parse_yandex_music_link, playback_quality_badge,
-        player_end_event_current, playlist_csv, post_load_seek_target,
+        connectivity_error_text, crossfade_gate_open, detail_cover_size_for_viewport,
+        discard_seek_after_prepare_error, fixture_audio_if_configured, fixture_loopback_http_url,
+        format_continue_remaining, format_track_time_left, global_plain_shortcut_allowed,
+        home_hero_height, home_sticky_tabs_visible, issue_draft_decision, kazakh_text,
+        latest_changelog, navigation_completion_current, now_playing_primary_width,
+        open_fixture_audio_range, open_url_with, parse_csv_line, parse_fixture_tracks,
+        parse_yandex_music_link, playback_quality_badge, player_end_event_current, playlist_csv,
+        playlist_rename_empty_error, playlist_renamed_notice, post_load_seek_target,
         prefetch_fence_state_matches, prefetch_key_completion_owns_generation, prepare_audio,
         publish_transport_truth, query_completion_current, rate_limited,
         redacted_output_device_label, remapped_queue_index_after_move, remove_token_file_at,
@@ -32177,6 +32335,48 @@ mod tests {
             InterfaceLanguage::resolve("uz", true),
             InterfaceLanguage::Uzbek
         );
+    }
+
+    #[test]
+    fn detail_cover_size_adapts_only_for_compact_viewports() {
+        assert_eq!(detail_cover_size_for_viewport(500.0), 120.0);
+        assert_eq!(detail_cover_size_for_viewport(619.0), 120.0);
+        assert_eq!(detail_cover_size_for_viewport(620.0), 168.0);
+        assert_eq!(detail_cover_size_for_viewport(767.0), 168.0);
+        assert_eq!(detail_cover_size_for_viewport(768.0), 204.0);
+        assert_eq!(detail_cover_size_for_viewport(1440.0), 204.0);
+    }
+
+    #[test]
+    fn playlist_rename_feedback_is_localized_and_wraps_long_titles() {
+        assert!(playlist_rename_empty_error(InterfaceLanguage::English)
+            .starts_with("Enter a new playlist name"));
+        assert!(playlist_rename_empty_error(InterfaceLanguage::Kazakh).contains("жаңа атауын"));
+        assert!(playlist_rename_empty_error(InterfaceLanguage::Uzbek).contains("yangi nomini"));
+        assert_eq!(
+            playlist_renamed_notice(
+                InterfaceLanguage::English,
+                "A very long synthetic playlist title"
+            ),
+            "Playlist renamed to “A very long synthetic playlist title”"
+        );
+        assert!(
+            playlist_renamed_notice(InterfaceLanguage::Kazakh, "Uзақ ат")
+                .contains("болып өзгертілді")
+        );
+        assert!(
+            playlist_renamed_notice(InterfaceLanguage::Uzbek, "Uzun nom")
+                .contains("ga o‘zgartirildi")
+        );
+    }
+
+    #[test]
+    fn compact_home_hero_keeps_controls_reachable_without_removing_desktop_canonical_size() {
+        assert!((home_hero_height(480.0) - 201.6).abs() < 0.01);
+        assert!((home_hero_height(620.0) - 260.4).abs() < 0.01);
+        assert_eq!(home_hero_height(699.0), 280.0);
+        assert_eq!(home_hero_height(700.0), 500.0);
+        assert_eq!(home_hero_height(1000.0), 560.0);
     }
 
     #[test]

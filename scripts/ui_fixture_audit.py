@@ -616,15 +616,37 @@ class ThrottledAudioServer:
 
 class CoverServer:
     def __init__(self, directory: Path):
-        handler = functools.partial(
-            http.server.SimpleHTTPRequestHandler,
-            directory=str(directory),
-        )
-        class ReuseServer(socketserver.TCPServer):
+        requests: list[dict[str, Any]] = []
+        requests_lock = threading.Lock()
+        class FixtureCoverHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args: Any, **kwargs: Any):
+                super().__init__(*args, directory=str(directory), **kwargs)
+
+            def log_message(self, _format: str, *args: object) -> None:
+                return
+
+            def do_GET(self) -> None:  # noqa: N802 - stdlib handler API
+                with requests_lock:
+                    requests.append({"path": self.path, "time": time.time()})
+                if urllib.parse.urlparse(self.path).path.endswith("/slow-cover.png"):
+                    time.sleep(7.0)
+                    self.path = "/tone-alpha.png"
+                super().do_GET()
+
+        handler = FixtureCoverHandler
+        class ReuseServer(socketserver.ThreadingTCPServer):
             allow_reuse_address = True
+            daemon_threads = True
         self.server = ReuseServer(("127.0.0.1", 0), handler)
+        self.requests = requests
+        self.requests_lock = requests_lock
         self.port = self.server.server_address[1]
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+
+    def requests_snapshot(self) -> list[dict[str, Any]]:
+        with self.requests_lock:
+            return [dict(row) for row in self.requests]
 
     def __enter__(self) -> "CoverServer":
         self.thread.start()
@@ -636,7 +658,7 @@ class CoverServer:
         self.thread.join(timeout=2)
 
 
-def make_fixture(root: Path, cover_port: int, width: int, height: int, theme: str, language: str, authenticated: bool, changelog_version: str = "1.0.3", fixture_track_limit: int | None = None) -> dict[str, Path]:
+def make_fixture(root: Path, cover_port: int, width: int, height: int, theme: str, language: str, authenticated: bool, changelog_version: str = "1.0.3", fixture_track_limit: int | None = None, cover_edge_cases: bool = False) -> dict[str, Path]:
     root.mkdir(parents=True, exist_ok=True)
     audio = root / "audio"
     covers = root / "covers"
@@ -677,6 +699,19 @@ def make_fixture(root: Path, cover_port: int, width: int, height: int, theme: st
             "stream_finished": False,
             "pub_date": "2026-01-01",
         })
+    if cover_edge_cases:
+        edge_rows = []
+        for track_id, title, cover_name in [
+            ("tone-loading-cover", "Synthetic Loading Cover", "slow-cover.png"),
+            ("tone-missing-cover", "Synthetic Missing Cover", "missing-cover.png"),
+        ]:
+            shutil.copyfile(audio / "tone-alpha.wav", audio / f"{track_id}.wav")
+            row = dict(tracks[0])
+            row["id"] = track_id
+            row["title"] = title
+            row["cover_uri"] = f"http://127.0.0.1:{cover_port}/{cover_name}"
+            edge_rows.append(row)
+        tracks = edge_rows + tracks
     if fixture_track_limit is not None:
         template = tracks[0]
         while len(tracks) < fixture_track_limit:
@@ -996,7 +1031,7 @@ class A11yDriver:
 
 
 class AppHarness:
-    def __init__(self, binary: Path, output: Path, width: int, height: int, theme: str, language: str, authenticated: bool, keep_tmp: bool = False, changelog_version: str = "1.0.3", metadata_server: FakeMetadataServer | None = None, fixture_track_limit: int | None = None, progressive_audio: bool = False, show_onboarding: bool = False):
+    def __init__(self, binary: Path, output: Path, width: int, height: int, theme: str, language: str, authenticated: bool, keep_tmp: bool = False, changelog_version: str = "1.0.3", metadata_server: FakeMetadataServer | None = None, fixture_track_limit: int | None = None, progressive_audio: bool = False, show_onboarding: bool = False, cover_edge_cases: bool = False):
         self.binary = binary
         self.output = output
         self.width = width
@@ -1016,6 +1051,7 @@ class AppHarness:
         self.metadata_server = metadata_server
         self.fixture_track_limit = fixture_track_limit
         self.progressive_audio = progressive_audio
+        self.cover_edge_cases = cover_edge_cases
         self.audio_server: ThrottledAudioServer | None = None
         self.a11y: A11yDriver | None = None
         self.initial_a11y_enabled = False
@@ -1061,6 +1097,7 @@ class AppHarness:
             self.authenticated,
             changelog_version=self.changelog_version,
             fixture_track_limit=self.fixture_track_limit,
+            cover_edge_cases=self.cover_edge_cases,
         )
         if self.show_onboarding:
             settings_path = paths["config"] / "yandexfast" / "settings.json"
@@ -1303,7 +1340,7 @@ class AppHarness:
         xdotool(["key", "ctrl+a"], timeout=2)
         xdotool(["key", "BackSpace"], timeout=2)
         if text:
-            xdotool(["type", "--delay", "12", text], timeout=5)
+            xdotool(["type", "--delay", "12", text], timeout=max(8.0, len(text) * 0.15))
         self.log("action", f"type {text!r}")
         time.sleep(settle)
 

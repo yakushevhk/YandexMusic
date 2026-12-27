@@ -167,9 +167,10 @@ def ensure_visible(h: AppHarness, name: str, occurrence: int = 0, attempts: int 
             x, y, width, height = ext
             top = geom.get("Y", 0) + 50
             bottom = geom.get("Y", 0) + geom.get("HEIGHT", h.height) - 190
-            if y + height > top and y < bottom and x >= geom.get("X", 0):
+            center_y = y + height / 2
+            if center_y > top and center_y < bottom and x >= geom.get("X", 0):
                 return True
-            direction = 5 if y >= bottom else 4
+            direction = 5 if center_y >= bottom else 4
         else:
             direction = 5
         h.scroll(direction=direction, clicks=4, settle=0.35)
@@ -536,7 +537,15 @@ def run_shell(h: AppHarness, m: PolishMatrix) -> None:
         m.check("shell", f"window resize {width}x800", "window remains mapped and interactive after physical resize", geom.get("WIDTH", 0) >= width and len(names(h)) > 10, f"geometry={geom.get('WIDTH')}x{geom.get('HEIGHT')} nodes={len(names(h))}", cap)
     h.resize_to(1280, 800, settle=0.7)
 
-    m.add("shell", "tooltips", "hover tooltip text for controls", "Linux GPUI UI exposes no tooltip nodes except tray tooltip; tray is unsupported in this headless VM", "UNSUPPORTED")
+    mouse(h, "Коллекция", settle=0.5)
+    before_tooltip_count = names(h).count("Для вас и Тренды")
+    tooltip_hovered = hover_object(h, "Для вас и Тренды", settle=0.55)
+    cap = h.capture("shell-17-nav-tooltip-hover")
+    after_tooltip_count = names(h).count("Для вас и Тренды")
+    tooltip_visible = tooltip_hovered and after_tooltip_count > before_tooltip_count
+    m.check("shell", "nav tooltips", "hovering a clipped canonical sidebar row exposes a full-label tooltip node over content", tooltip_visible, f"hovered={tooltip_hovered} count={before_tooltip_count}->{after_tooltip_count}", cap)
+    h.mouse_move_fraction(0.65, 0.55, settle=0.25)
+    m.add("shell", "tray tooltip", "physical tray icon tooltip", "tray tooltip remains unsupported in this headless VM; in-app nav tooltip is separately tested", "UNSUPPORTED")
 
 
 def run_search_closure(h: AppHarness, m: PolishMatrix) -> None:
