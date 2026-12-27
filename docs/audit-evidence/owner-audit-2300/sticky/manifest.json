@@ -1,0 +1,84 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1120,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2295687198638916,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.308,
+      "kind": "launch",
+      "message": "pid=431810 viewport=1120x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 8.309,
+      "kind": "capture",
+      "message": "sticky-00-initial-top",
+      "file": "sticky-00-initial-top.png"
+    },
+    {
+      "time": 8.324,
+      "kind": "action",
+      "message": "mousemove fraction=0.55,0.22"
+    },
+    {
+      "time": 9.68,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=8"
+    },
+    {
+      "time": 13.852,
+      "kind": "capture",
+      "message": "sticky-01-after-scroll-for-you",
+      "file": "sticky-01-after-scroll-for-you.png"
+    },
+    {
+      "time": 14.106,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Trends' occurrence=1 button=1 modifiers=none at=1189,604"
+    },
+    {
+      "time": 16.763,
+      "kind": "capture",
+      "message": "sticky-02-click-trends-reset-top",
+      "file": "sticky-02-click-trends-reset-top.png"
+    },
+    {
+      "time": 16.779,
+      "kind": "action",
+      "message": "mousemove fraction=0.55,0.22"
+    },
+    {
+      "time": 18.14,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=8"
+    },
+    {
+      "time": 20.948,
+      "kind": "capture",
+      "message": "sticky-03-after-scroll-trends-selected",
+      "file": "sticky-03-after-scroll-trends-selected.png"
+    },
+    {
+      "time": 21.184,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Home' occurrence=1 button=1 modifiers=none at=1034,604"
+    },
+    {
+      "time": 23.531,
+      "kind": "capture",
+      "message": "sticky-04-click-home-reset-top",
+      "file": "sticky-04-click-home-reset-top.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

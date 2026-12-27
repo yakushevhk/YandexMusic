@@ -1,0 +1,210 @@
+{
+  "Полные": {
+    "extents": [
+      1023,
+      1029,
+      74,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "settings_value": "full"
+  },
+  "Баланс": {
+    "extents": [
+      1105,
+      1029,
+      70,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "settings_value": "balanced"
+  },
+  "Минимум": {
+    "extents": [
+      1183,
+      1029,
+      87,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "settings_value": "minimal"
+  },
+  "Эконом": {
+    "extents": [
+      1278,
+      1029,
+      74,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "settings_value": "eco"
+  },
+  "Авто": {
+    "extents": [
+      962,
+      1029,
+      53,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "settings_value": "auto"
+  },
+  "Neon": {
+    "extents": [
+      1030,
+      1079,
+      56,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "settings_value": "aurora"
+  },
+  "Cinema": {
+    "extents": [
+      1094,
+      1079,
+      71,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "settings_value": "comet"
+  },
+  "Mist": {
+    "extents": [
+      1173,
+      1079,
+      49,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "settings_value": "mist"
+  },
+  "Halo": {
+    "extents": [
+      1230,
+      1079,
+      51,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "settings_value": "halo"
+  },
+  "Vapor": {
+    "extents": [
+      962,
+      1079,
+      60,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "settings_value": "nebula"
+  },
+  "60%": {
+    "extents": [
+      1161,
+      1014,
+      52,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "settings_value": 0.6
+  },
+  "130%": {
+    "extents": [
+      1287,
+      1014,
+      57,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "settings_value": 1.3
+  },
+  "100%": {
+    "extents": [
+      1221,
+      1014,
+      58,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "settings_value": 1.0
+  }
+}

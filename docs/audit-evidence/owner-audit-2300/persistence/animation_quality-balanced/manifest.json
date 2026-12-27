@@ -1,0 +1,45 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1120,
+    700
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.444319725036621,
+  "checks": [],
+  "records": [
+    {
+      "time": 0.021,
+      "kind": "launch",
+      "message": "pid=427009 viewport=1120x700 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 5.012,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 6.159,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 6.588,
+      "kind": "action",
+      "message": "mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051"
+    },
+    {
+      "time": 7.639,
+      "kind": "capture",
+      "message": "restart-animation_quality-balanced",
+      "file": "restart-animation_quality-balanced.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

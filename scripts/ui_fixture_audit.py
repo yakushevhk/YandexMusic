@@ -221,6 +221,8 @@ class FakeMetadataServer:
         self.offline = False
         self.track_delay = 0.0
         self.include_carousel = False
+        self.include_sticky_tabs = False
+        self.fresh_visual_episode = False
         self.requests: list[dict[str, Any]] = []
         outer = self
 
@@ -247,25 +249,42 @@ class FakeMetadataServer:
                     self.send_json(503, {"error": "fixture metadata offline"})
                     return
                 if parsed.path == "/landing/skeleton/main":
-                    carousel_block = {
-                        "id": "synthetic-carousel",
-                        "type": "NEW_PLAYLISTS",
-                        "data": {
-                            "title": "Synthetic Carousel Shelf",
-                            "description": "Loopback generated albums",
-                            "source": {"uri": "/landing/block/synthetic-carousel", "countWeb": 12},
-                            "viewAllAction": {"weblink": "/entities?blockId=synthetic-carousel"},
-                        },
-                    }
-                    tab_blocks = [carousel_block] if outer.include_carousel else []
-                    self.send_json(200, {"blocks": [{"type": "TABS", "data": {"selectedTabIndex": 0, "tabs": [{"title": "Synthetic Home", "blocks": tab_blocks}]}}]})
+                    def shelf_block(block_id: str) -> dict[str, Any]:
+                        return {
+                            "id": block_id,
+                            "type": "NEW_PLAYLISTS",
+                            "data": {
+                                "title": "Synthetic Carousel Shelf" if block_id == "synthetic-carousel" else f"Synthetic Shelf {block_id.rsplit('-', 1)[-1]}",
+                                "description": "Loopback generated albums",
+                                "source": {"uri": f"/landing/block/{block_id}", "countWeb": 12},
+                                "viewAllAction": {"weblink": f"/entities?blockId={block_id}"},
+                            },
+                        }
+                    if outer.include_sticky_tabs:
+                        first_blocks = [shelf_block(f"synthetic-carousel-{index}") for index in range(5)]
+                        second_blocks = [shelf_block(f"synthetic-carousel-{index}") for index in range(5, 8)]
+                        tabs = [
+                            {"title": "Synthetic Home", "blocks": first_blocks},
+                            {"title": "Synthetic Trends", "blocks": second_blocks},
+                        ]
+                    else:
+                        tab_blocks = [shelf_block("synthetic-carousel")] if outer.include_carousel else []
+                        tabs = [{"title": "Synthetic Home", "blocks": tab_blocks}]
+                    self.send_json(200, {"blocks": [{"type": "TABS", "data": {"selectedTabIndex": 0, "tabs": tabs}}]})
                     return
-                if parsed.path == "/landing/block/synthetic-carousel":
+                indexed_block = re.fullmatch(r"/landing/block/synthetic-carousel-(\d+)", parsed.path)
+                if parsed.path == "/landing/block/synthetic-carousel" or indexed_block:
                     items = []
+                    shelf_index = indexed_block.group(1) if indexed_block else None
                     for index in range(12):
+                        title = (
+                            f"Shelf {shelf_index} Album {index:02d}"
+                            if shelf_index is not None
+                            else f"Synthetic Carousel Album {index:02d}"
+                        )
                         items.append({"type": "album", "data": {
-                            "id": f"synthetic-carousel-album-{index}",
-                            "title": f"Synthetic Carousel Album {index:02d}",
+                            "id": f"synthetic-carousel-album-{shelf_index or 'base'}-{index}",
+                            "title": title,
                             "artists": [{"id": "fixture-artist", "name": "Synthetic Fixture"}],
                             "year": "2026",
                             "coverUri": "",
@@ -274,7 +293,10 @@ class FakeMetadataServer:
                     self.send_json(200, {"items": items})
                     return
                 if parsed.path == "/landing/skeleton/main/tabs":
-                    self.send_json(200, {"tabs": [{"title": "Synthetic Home", "subtitle": "Loopback fixture", "covers": []}]})
+                    tabs = [{"title": "Synthetic Home", "subtitle": "Loopback fixture", "covers": []}]
+                    if outer.include_sticky_tabs:
+                        tabs.append({"title": "Synthetic Trends", "subtitle": "Deterministic chart fixture", "covers": []})
+                    self.send_json(200, {"tabs": tabs})
                     return
                 if parsed.path == "/landing/skeleton/non_music":
                     self.send_json(200, {"result": {
@@ -290,7 +312,7 @@ class FakeMetadataServer:
                     track["type"] = "podcast"
                     track["durationMs"] = 90000
                     track["rememberPosition"] = True
-                    track["streamProgress"] = {"endPositionSec": 20.0, "everFinished": False}
+                    track["streamProgress"] = {"endPositionSec": 0.0 if outer.fresh_visual_episode else 20.0, "everFinished": False}
                     self.send_json(200, {"result": {
                         "bookshelf": {"title": "Synthetic Shelf", "covers": [], "bookCount": 1, "podcastCount": 1, "trackCount": 1},
                         "newEpisodes": {"title": "Synthetic New Episodes", "covers": [], "bookCount": 0, "podcastCount": 1, "trackCount": 1},

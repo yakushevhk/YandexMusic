@@ -1,0 +1,13 @@
+date=2026-12-27T21:22:34+0000
+Linux devin-box 6.8.0-1060-aws #63~22.04.1-Ubuntu SMP Tue Jun 30 02:32:53 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+rustc 1.101.0 (4fe83d837 2026-12-22)
+cargo 1.101.0 (6b5fa4792 2026-12-16)
+display=:0
+binary_sha256=3bbdc3aa0e415ac838a3cfc7bca76b8aec67c7038b73c6fcc004569f50ffc45d
+binary_size=69162096
+git_head=1fba942b858a1dff297e7b1f63d9e415705584f8
+git_branch=devin/1798320000-second-polish
+owner_audit_2300_matrix=57 PASS / 1 BLOCKED / 0 FAIL of 58 rows
+inventory_control_evidence=142 PASS / 20 DYNAMIC-REVIEW / 7 BLOCKED / 1 PARTIAL / 1 UNSUPPORTED
+physical_audio_device=absent (/dev/snd unavailable)
+gpu_device=absent (/dev/dri unavailable); Auto resolves to software/Eco on this host

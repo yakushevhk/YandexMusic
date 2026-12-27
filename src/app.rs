@@ -21725,6 +21725,7 @@ impl YandexFast {
         let sticky_tab = |id: &'static str, active: bool, title: String| {
             gpui_kit::base::Button::new(id)
                 .accessibility_label(title.clone())
+                .aria_toggled(accesskit_toggled(active))
                 .h_flex()
                 .h(px(40.))
                 .flex_shrink_0()
@@ -22009,6 +22010,7 @@ impl YandexFast {
                         subtitle: String| {
             gpui_kit::base::Button::new(id)
                 .accessibility_label(title.clone())
+                .aria_toggled(accesskit_toggled(active))
                 .h_flex()
                 .h(px(58.))
                 .flex_shrink_0()

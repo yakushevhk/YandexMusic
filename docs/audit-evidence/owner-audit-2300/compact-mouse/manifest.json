@@ -1,0 +1,303 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1120,
+    700
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2248620986938477,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.467,
+      "kind": "launch",
+      "message": "pid=419718 viewport=1120x700 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.211,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 7.384,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 7.789,
+      "kind": "action",
+      "message": "mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1203,1071"
+    },
+    {
+      "time": 8.412,
+      "kind": "capture",
+      "message": "settings-00-compact-height-initial",
+      "file": "settings-00-compact-height-initial.png"
+    },
+    {
+      "time": 8.769,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 9.325,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 9.878,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 10.468,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 11.019,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 11.587,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 12.147,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 12.713,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 13.32,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 13.898,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 14.507,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 15.095,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 15.71,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 16.28,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 16.909,
+      "kind": "action",
+      "message": "mouse-click 'Полные' occurrence=0 button=1 modifiers=none at=1060,1045"
+    },
+    {
+      "time": 17.608,
+      "kind": "capture",
+      "message": "settings-mouse-animation_quality-full",
+      "file": "settings-mouse-animation_quality-full.png"
+    },
+    {
+      "time": 18.111,
+      "kind": "action",
+      "message": "mouse-click 'Баланс' occurrence=0 button=1 modifiers=none at=1140,1045"
+    },
+    {
+      "time": 18.921,
+      "kind": "capture",
+      "message": "settings-mouse-animation_quality-balanced",
+      "file": "settings-mouse-animation_quality-balanced.png"
+    },
+    {
+      "time": 19.414,
+      "kind": "action",
+      "message": "mouse-click 'Минимум' occurrence=0 button=1 modifiers=none at=1226,1045"
+    },
+    {
+      "time": 20.194,
+      "kind": "capture",
+      "message": "settings-mouse-animation_quality-minimal",
+      "file": "settings-mouse-animation_quality-minimal.png"
+    },
+    {
+      "time": 20.65,
+      "kind": "action",
+      "message": "mouse-click 'Эконом' occurrence=0 button=1 modifiers=none at=1315,1045"
+    },
+    {
+      "time": 21.368,
+      "kind": "capture",
+      "message": "settings-mouse-animation_quality-eco",
+      "file": "settings-mouse-animation_quality-eco.png"
+    },
+    {
+      "time": 21.931,
+      "kind": "action",
+      "message": "mouse-click 'Авто' occurrence=0 button=1 modifiers=none at=988,1045"
+    },
+    {
+      "time": 22.623,
+      "kind": "capture",
+      "message": "settings-mouse-animation_quality-auto",
+      "file": "settings-mouse-animation_quality-auto.png"
+    },
+    {
+      "time": 23.036,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 23.692,
+      "kind": "action",
+      "message": "mouse-click 'Neon' occurrence=0 button=1 modifiers=none at=1058,1095"
+    },
+    {
+      "time": 24.382,
+      "kind": "capture",
+      "message": "settings-mouse-animation_style-aurora",
+      "file": "settings-mouse-animation_style-aurora.png"
+    },
+    {
+      "time": 24.857,
+      "kind": "action",
+      "message": "mouse-click 'Cinema' occurrence=0 button=1 modifiers=none at=1129,1095"
+    },
+    {
+      "time": 25.562,
+      "kind": "capture",
+      "message": "settings-mouse-animation_style-comet",
+      "file": "settings-mouse-animation_style-comet.png"
+    },
+    {
+      "time": 26.034,
+      "kind": "action",
+      "message": "mouse-click 'Mist' occurrence=0 button=1 modifiers=none at=1197,1095"
+    },
+    {
+      "time": 26.702,
+      "kind": "capture",
+      "message": "settings-mouse-animation_style-mist",
+      "file": "settings-mouse-animation_style-mist.png"
+    },
+    {
+      "time": 27.178,
+      "kind": "action",
+      "message": "mouse-click 'Halo' occurrence=0 button=1 modifiers=none at=1255,1095"
+    },
+    {
+      "time": 27.9,
+      "kind": "capture",
+      "message": "settings-mouse-animation_style-halo",
+      "file": "settings-mouse-animation_style-halo.png"
+    },
+    {
+      "time": 28.371,
+      "kind": "action",
+      "message": "mouse-click 'Vapor' occurrence=0 button=1 modifiers=none at=992,1095"
+    },
+    {
+      "time": 29.093,
+      "kind": "capture",
+      "message": "settings-mouse-animation_style-nebula",
+      "file": "settings-mouse-animation_style-nebula.png"
+    },
+    {
+      "time": 29.481,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 30.062,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 30.625,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 31.211,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 31.782,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 32.351,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 32.911,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 33.48,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 34.162,
+      "kind": "action",
+      "message": "mouse-click '60%' occurrence=0 button=1 modifiers=none at=1187,1030"
+    },
+    {
+      "time": 34.762,
+      "kind": "capture",
+      "message": "settings-mouse-background_intensity-0.6",
+      "file": "settings-mouse-background_intensity-0.6.png"
+    },
+    {
+      "time": 35.249,
+      "kind": "action",
+      "message": "mouse-click '130%' occurrence=0 button=1 modifiers=none at=1315,1030"
+    },
+    {
+      "time": 35.852,
+      "kind": "capture",
+      "message": "settings-mouse-background_intensity-1.3",
+      "file": "settings-mouse-background_intensity-1.3.png"
+    },
+    {
+      "time": 36.325,
+      "kind": "action",
+      "message": "mouse-click '100%' occurrence=0 button=1 modifiers=none at=1250,1030"
+    },
+    {
+      "time": 36.891,
+      "kind": "capture",
+      "message": "settings-mouse-background_intensity-1.0",
+      "file": "settings-mouse-background_intensity-1.0.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

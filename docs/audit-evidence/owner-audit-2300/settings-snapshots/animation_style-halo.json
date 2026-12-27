@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "data": {
+    "lossless": false,
+    "efficient": false,
+    "volume": 0.82,
+    "animation_quality": "auto",
+    "animation_style": "halo",
+    "playback_speed": 1.0,
+    "eq_preset": "default",
+    "eq_bands_db": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "eq_preamp": 1.0,
+    "eq_custom_bands_db": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "eq_custom_preamp": 1.0,
+    "eq_enabled": false,
+    "crossfade_enabled": true,
+    "crossfade_seconds": 0.7,
+    "prefetch_mode": "balanced",
+    "background_intensity": 1.0,
+    "sidebar_order": [
+      "search",
+      "wave",
+      "home",
+      "nonmusic",
+      "library"
+    ],
+    "pinned_playlists": [
+      "0:1"
+    ],
+    "pinned_albums": [
+      "fixture-album"
+    ],
+    "pinned_artists": [
+      "fixture-artist"
+    ],
+    "library_sort": "Added",
+    "last_changelog_version": "1.0.3",
+    "onboarding_seen": true,
+    "interface_language": "ru",
+    "english_ui": false,
+    "light_theme": false,
+    "system_theme": false,
+    "debug_overlay": false,
+    "output_device": null,
+    "mini_player": false,
+    "mini_player_expanded": false,
+    "compact_sidebar": false,
+    "sidebar_collapsed": false,
+    "compact_tracklist": false,
+    "shortcut_hints": true,
+    "lyrics_large_mode": false,
+    "word_synced_lyrics": false,
+    "lyrics_offsets": {},
+    "track_notifications": true,
+    "auto_update": true,
+    "window_width": 1160.0,
+    "window_height": 740.0
+  }
+}
