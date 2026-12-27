@@ -2004,7 +2004,7 @@ mod tests {
     }
 
     #[test]
-    fn command_queue_coalesces_latest_volume_and_seek_in_place() {
+    fn command_queue_latest_wins_preserves_transport_causality() {
         let stats = Arc::new(QueueStatsAtomic::default());
         let queue = PlayerCommandQueue::new(stats);
         assert!(queue.push(PlayerCommand::Pause));
@@ -2059,6 +2059,19 @@ mod tests {
         assert!(!player.pause());
         assert_eq!(player.seek(4.0), 0);
         assert!(player.queue_stats().commands_refused >= 2);
+    }
+
+    #[test]
+    fn player_drop_closes_and_joins_idle_worker_promptly() {
+        let started = Instant::now();
+        {
+            let player = PlayerHandle::new();
+            assert!(!player.worker_finished());
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "player worker drop/join exceeded 2s"
+        );
     }
 
     #[test]
