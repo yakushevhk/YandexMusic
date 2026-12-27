@@ -339,6 +339,46 @@ def run_search_closure(h: AppHarness, m: PolishMatrix) -> None:
     a_visible = has_substring(h, "Synthetic Search race-a")
     m.check("search", "delayed A then query B", "stale delayed A completion cannot overwrite newer B results", b_visible and not a_visible, f"a-visible={a_visible} b-visible={b_visible}", cap)
 
+    # Suggestions and the no-result surface are bound to the exact input phase.
+    chip_a = "chip-a"
+    chip_b = "chip-b"
+    chip_fail = "chip-fail"
+    server.set_scenario(chip_a, mode="tracks-only")
+    server.set_scenario(chip_b, delay=0.9, mode="tracks-only")
+    server.set_scenario(chip_fail, delay=0.45, error=True)
+    h.type_text(chip_a, settle=0.08)
+    h.key("enter", settle=0.55)
+    cap = h.capture("search-01a-suggestion-chips-populated")
+    a_chip_visible = has_substring(h, f"{chip_a} synthetic")
+    m.check("search", "suggestion chips populated for query A", "fake query A exposes clickable suggestion chips before replacement", a_chip_visible, f"a-chip-visible={a_chip_visible}", cap)
+    h.type_text(chip_b, settle=0.12)
+    cap = h.capture("search-01b-new-query-immediate-debouncing-state")
+    old_chip_visible = has_substring(h, f"{chip_a} synthetic")
+    debounce_visible = has_substring(h, "Поиск начнётся автоматически")
+    false_empty = has_substring(h, "Ничего не найдено")
+    immediate_ok = debounce_visible and not old_chip_visible and not false_empty
+    m.check("search", "new query immediate transition", "typing delayed query B immediately hides A chips/results and shows debouncing state instead of false empty", immediate_ok, f"debounce-visible={debounce_visible} old-chip-visible={old_chip_visible} false-empty={false_empty}", cap)
+    time.sleep(1.15)
+    cap = h.capture("search-01c-delayed-query-result-after-debounce")
+    b_result_visible = has_substring(h, f"Synthetic Search {chip_b}")
+    old_chip_visible = has_substring(h, f"{chip_a} synthetic")
+    false_empty = has_substring(h, "Ничего не найдено")
+    delayed_ok = b_result_visible and not old_chip_visible and not false_empty
+    m.check("search", "delayed B result after debounce", "delayed fake B response renders B results without stale A chips or false empty", delayed_ok, f"b-visible={b_result_visible} old-chip-visible={old_chip_visible} false-empty={false_empty}", cap)
+    h.type_text(chip_fail, settle=0.12)
+    cap = h.capture("search-01d-failed-query-immediate-debouncing-state")
+    old_chip_visible = has_substring(h, f"{chip_a} synthetic") or has_substring(h, f"{chip_b} synthetic")
+    debounce_visible = has_substring(h, "Поиск начнётся автоматически")
+    false_empty = has_substring(h, "Ничего не найдено")
+    fail_immediate_ok = debounce_visible and not old_chip_visible and not false_empty
+    m.check("search", "failed query immediate transition", "typing failed query immediately hides prior chips/results and avoids false empty", fail_immediate_ok, f"debounce-visible={debounce_visible} old-chip-visible={old_chip_visible} false-empty={false_empty}", cap)
+    time.sleep(0.85)
+    cap = h.capture("search-01e-failed-query-error-no-stale-chips")
+    retry_visible = has_name(h, "Повторить", 0.3)
+    old_chip_visible = has_substring(h, f"{chip_a} synthetic") or has_substring(h, f"{chip_b} synthetic")
+    failure_ok = retry_visible and not old_chip_visible
+    m.check("search", "failed query error without stale chips", "failed delayed B exposes retry error and no stale suggestion chips", failure_ok, f"retry-visible={retry_visible} old-chip-visible={old_chip_visible}", cap)
+
     # Error state belongs to the query that created it; clear and one-character input remove it.
     error_query = "clear-after-error"
     server.set_scenario(error_query, error=True)
@@ -347,14 +387,23 @@ def run_search_closure(h: AppHarness, m: PolishMatrix) -> None:
     cap = h.capture("search-02-controlled-error")
     retry_visible = has_name(h, "Повторить", 0.4)
     m.check("search", "controlled query error", "synthetic failed query exposes explicit retry error", retry_visible, f"retry-visible={retry_visible}", cap)
-    h.type_text("", settle=0.35)
+    h.type_text("", settle=0.55)
     cap = h.capture("search-03-clear-after-error")
-    clear_ok = not has_name(h, "Повторить", 0.2) and not has_substring(h, "Synthetic Search")
-    m.check("search", "clear after error", "clearing query removes stale error/results immediately", clear_ok, f"error-visible={not clear_ok}", cap)
+    retry_visible = has_name(h, "Повторить", 0.2)
+    stale_results = has_substring(h, "Synthetic Search")
+    false_empty = has_substring(h, "Ничего не найдено")
+    empty_prompt = has_substring(h, "Введите запрос")
+    clear_ok = not retry_visible and not stale_results and not false_empty and empty_prompt
+    m.check("search", "clear after error", "clearing query removes stale error/results immediately and shows explicit empty-input prompt", clear_ok, f"retry-visible={retry_visible} stale-results={stale_results} false-empty={false_empty} empty-prompt={empty_prompt}", cap)
     h.type_text("x", settle=0.35)
     cap = h.capture("search-04-one-character-after-error")
-    one_char_ok = not has_name(h, "Повторить", 0.2) and not has_substring(h, "Synthetic Search")
-    m.check("search", "one-character input after error", "short input below search threshold keeps stale error/results hidden", one_char_ok, f"error-visible={not one_char_ok}", cap)
+    one_char_ok = (
+        not has_name(h, "Повторить", 0.2)
+        and not has_substring(h, "Synthetic Search")
+        and not has_substring(h, "Ничего не найдено")
+        and has_substring(h, "Продолжите вводить")
+    )
+    m.check("search", "one-character input after error", "short input below search threshold keeps stale error/results hidden and shows explicit short-query state", one_char_ok, f"error-visible={not one_char_ok}", cap)
 
     # Filter-specific empty state: only an artist exists, Tracks selection must not be blank.
     filter_query = "artist-only-filter"

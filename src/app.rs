@@ -1281,6 +1281,14 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Популярные плейлисты" => "Танымал плейлисттер",
         "Недавние запросы" => "Соңғы сұраулар",
         "Ничего не найдено" => "Ештеңе табылмады",
+        "Введите запрос" => "Сұраныс енгізіңіз",
+        "Начните вводить название трека, альбома, артиста или плейлиста." => "Трек, альбом, орындаушы немесе плейлист атын енгізе бастаңыз.",
+        "Продолжите вводить" => "Енгізуді жалғастырыңыз",
+        "Для поиска нужно минимум два символа." => "Іздеу үшін кемінде екі таңба керек.",
+        "Поиск начнётся автоматически" => "Іздеу автоматты түрде басталады",
+        "Результаты появятся после короткой паузы." => "Нәтижелер қысқа үзілістен кейін пайда болады.",
+        "Поиск остановлен" => "Іздеу тоқтатылды",
+        "Нажмите Enter, чтобы выполнить поиск ещё раз." => "Іздеуді қайта орындау үшін Enter басыңыз.",
         "Попробуйте изменить запрос или проверить написание." => "Сұранысты өзгертіп немесе жазылуын тексеріп көріңіз.",
         "По этому запросу Яндекс не вернул треки, альбомы, книги или плейлисты." => "Бұл сұраныс бойынша Яндекс тректер, альбомдар, кітаптар немесе плейлисттерді қайтармады.",
         "Попробуйте другой фильтр или измените запрос." => "Басқа сүзгіні көріңіз немесе сұранысты өзгертіңіз.",
@@ -1770,6 +1778,14 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Популярные плейлисты" => "Ommabop pleylistlar",
         "Недавние запросы" => "So‘nggi so‘rovlar",
         "Ничего не найдено" => "Hech narsa topilmadi",
+        "Введите запрос" => "So‘rov kiriting",
+        "Начните вводить название трека, альбома, артиста или плейлиста." => "Trek, albom, ijrochi yoki pleylist nomini kiritishni boshlang.",
+        "Продолжите вводить" => "Kiritishni davom ettiring",
+        "Для поиска нужно минимум два символа." => "Qidiruv uchun kamida ikki belgi kerak.",
+        "Поиск начнётся автоматически" => "Qidiruv avtomatik boshlanadi",
+        "Результаты появятся после короткой паузы." => "Natijalar qisqa tanaffusdan keyin paydo bo‘ladi.",
+        "Поиск остановлен" => "Qidiruv to‘xtatildi",
+        "Нажмите Enter, чтобы выполнить поиск ещё раз." => "Qidiruvni qayta bajarish uchun Enter ni bosing.",
         "Попробуйте изменить запрос или проверить написание." => "So‘rovni o‘zgartirib yoki imlosini tekshirib ko‘ring.",
         "По этому запросу Яндекс не вернул треки, альбомы, книги или плейлисты." => "Ushbu so‘rov bo‘yicha Yandex treklar, albomlar, kitoblar yoki pleylistlarni qaytarmadi.",
         "Попробуйте другой фильтр или измените запрос." => "Boshqa filtrni sinab ko‘ring yoki so‘rovni o‘zgartiring.",
@@ -2518,6 +2534,9 @@ pub struct YandexFast {
     search_generation: u64,
     suggest_generation: u64,
     search_suggestions: Vec<String>,
+    search_suggestions_generation: u64,
+    search_suggestions_account_epoch: u64,
+    search_suggestions_query: String,
     detail_generation: u64,
     account_epoch: u64,
     connecting: bool,
@@ -2533,6 +2552,7 @@ pub struct YandexFast {
     liked_tracks_retry_after: Option<Instant>,
     liked_tracks_scroll: UniformListScrollHandle,
     search_loading: bool,
+    search_debounce_pending: bool,
     detail_loading: bool,
     concert_description_expanded: bool,
     wave_loading: bool,
@@ -7740,6 +7760,27 @@ fn navigation_completion_current(current_epoch: u64, captured_epoch: u64) -> boo
     current_epoch == captured_epoch
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SearchEmptyStateKind {
+    Initial,
+    Short,
+    Debouncing,
+    Paused,
+}
+
+fn search_empty_state_kind(query: &str, debounce_pending: bool) -> SearchEmptyStateKind {
+    let len = query.trim().chars().count();
+    if len == 0 {
+        SearchEmptyStateKind::Initial
+    } else if len < 2 {
+        SearchEmptyStateKind::Short
+    } else if debounce_pending {
+        SearchEmptyStateKind::Debouncing
+    } else {
+        SearchEmptyStateKind::Paused
+    }
+}
+
 fn search_filter_result_count(results: &SearchResults, filter: SearchFilter) -> usize {
     match filter {
         SearchFilter::All => {
@@ -8007,6 +8048,12 @@ impl YandexFast {
                     this.search_results = None;
                     this.search_error = None;
                     this.search_loading = false;
+                    this.search_debounce_pending = this.query.trim().chars().count() >= 2;
+                    // Suggestions belong to the exact previous query. Hide them before any
+                    // network latency can make stale chips look clickable for the new query.
+                    this.search_suggestions.clear();
+                    this.search_suggestions_generation = 0;
+                    this.search_suggestions_query.clear();
                     let generation = this.search_generation;
                     let suggest_generation = this.suggest_generation;
                     let account_epoch = this.account_epoch;
@@ -8035,6 +8082,9 @@ impl YandexFast {
                                     &suggest_query,
                                 ) {
                                     this.search_suggestions = suggestions;
+                                    this.search_suggestions_generation = suggest_generation;
+                                    this.search_suggestions_account_epoch = account_epoch;
+                                    this.search_suggestions_query = suggest_query.clone();
                                     cx.notify();
                                 }
                             })
@@ -8050,12 +8100,17 @@ impl YandexFast {
                                 .timer(Duration::from_millis(550))
                                 .await;
                             this.update(cx, |this, cx| {
-                                if this.search_generation == generation
+                                let current_input = this.search_generation == generation
                                     && account_epoch_valid(this.account_epoch, account_epoch)
-                                    && this.page == Page::Search
-                                    && this.query.trim().chars().count() >= 2
-                                {
+                                    && this.query.trim().chars().count() >= 2;
+                                if current_input && this.page == Page::Search {
+                                    this.search_debounce_pending = false;
                                     this.perform_search(cx);
+                                } else if current_input {
+                                    // Navigation away cancels the debounce. It must not remain
+                                    // visually pending forever if the user later returns.
+                                    this.search_debounce_pending = false;
+                                    cx.notify();
                                 }
                             })
                             .ok();
@@ -8249,6 +8304,9 @@ impl YandexFast {
             search_generation: 0,
             suggest_generation: 0,
             search_suggestions: Vec::new(),
+            search_suggestions_generation: 0,
+            search_suggestions_account_epoch: 0,
+            search_suggestions_query: String::new(),
             detail_generation: 0,
             account_epoch: 0,
             connecting: false,
@@ -8264,6 +8322,7 @@ impl YandexFast {
             liked_tracks_retry_after: None,
             liked_tracks_scroll: UniformListScrollHandle::new(),
             search_loading: false,
+            search_debounce_pending: false,
             detail_loading: false,
             concert_description_expanded: false,
             wave_loading: false,
@@ -12058,6 +12117,7 @@ impl YandexFast {
     fn perform_search(&mut self, cx: &mut Context<Self>) {
         let query = self.search_input.read(cx).value().trim().to_string();
         self.query = query.clone();
+        self.search_debounce_pending = false;
         self.search_generation = self.search_generation.wrapping_add(1);
         let request_query_generation = self.search_generation;
         if query.is_empty() || self.token.is_empty() {
@@ -15026,9 +15086,12 @@ impl YandexFast {
         self.search_results = None;
         self.search_error = None;
         self.search_loading = false;
+        self.search_debounce_pending = false;
         self.search_generation = self.search_generation.wrapping_add(1);
         self.suggest_generation = self.suggest_generation.wrapping_add(1);
         self.search_suggestions.clear();
+        self.search_suggestions_generation = 0;
+        self.search_suggestions_query.clear();
         self.detail = None;
         self.detail_loading = false;
         self.detail_generation = self.detail_generation.wrapping_add(1);
@@ -22106,7 +22169,20 @@ impl YandexFast {
         if self.query.trim().is_empty() {
             let recent = self.recent_searches.clone();
             return content
-                .child(muted("Введите запрос или вставьте ссылку music.yandex.ru — поиск начнётся автоматически"))
+                .child(
+                    ListItem::new("search-empty-input-status")
+                        .accessibility_label(format!(
+                            "{}. {}",
+                            self.tr("Введите запрос", "Type a search query"),
+                            self.tr(
+                                "Начните вводить название трека, альбома, артиста или плейлиста.",
+                                "Start typing a track, album, artist or playlist name.",
+                            )
+                        ))
+                        .role(Role::ListItem)
+                        .w_full()
+                        .child(muted("Введите запрос или вставьте ссылку music.yandex.ru — поиск начнётся автоматически")),
+                )
                 .when(!recent.is_empty(), |this| {
                     this.child(section_title(self.tr("Недавние запросы", "Recent searches"))).child(
                         div().h_flex().gap_2().flex_wrap().children(recent.into_iter().map(|query| {
@@ -22128,44 +22204,67 @@ impl YandexFast {
                     )
                 });
         }
-        if !self.search_suggestions.is_empty() {
-            content =
-                content.child(
-                    div()
-                        .v_flex()
-                        .gap_2()
-                        .child(muted("Быстрые подсказки"))
-                        .child(
-                            div().h_flex().gap_2().flex_wrap().children(
-                                self.search_suggestions.clone().into_iter().take(8).map(
-                                    |suggestion| {
-                                        gpui_kit::base::Button::new(format!(
-                                            "search-suggestion-{suggestion}"
-                                        ))
-                                        .accessibility_label(suggestion.clone())
-                                        .px_3()
-                                        .py_2()
-                                        .rounded_full()
-                                        .bg(color_fg().opacity(0.07))
-                                        .cursor_pointer()
-                                        .text_sm()
-                                        .text_color(color_fg())
-                                        .hover(|this| this.bg(color_fg().opacity(0.11)))
-                                        .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
-                                        .child(suggestion.clone())
-                                        .on_click(
-                                            cx.listener(move |this, _, window, cx| {
-                                                this.search_input.update(cx, |input, cx| {
-                                                    input.set_value(suggestion.clone(), window, cx)
-                                                });
-                                                this.perform_search(cx);
-                                            }),
-                                        )
-                                    },
-                                ),
-                            ),
+        let suggestions_current = query_completion_current(
+            self.suggest_generation,
+            self.search_suggestions_generation,
+            self.account_epoch,
+            self.search_suggestions_account_epoch,
+            &self.query,
+            &self.search_suggestions_query,
+        );
+        if suggestions_current && !self.search_suggestions.is_empty() {
+            let suggestion_generation = self.search_suggestions_generation;
+            let suggestion_account_epoch = self.search_suggestions_account_epoch;
+            let suggestion_source_query = self.search_suggestions_query.clone();
+            content = content.child(
+                div()
+                    .v_flex()
+                    .gap_2()
+                    .child(muted("Быстрые подсказки"))
+                    .child(
+                        div().h_flex().gap_2().flex_wrap().children(
+                            self.search_suggestions
+                                .clone()
+                                .into_iter()
+                                .take(8)
+                                .map(|suggestion| {
+                                    let suggestion_source_query = suggestion_source_query.clone();
+                                    gpui_kit::base::Button::new(format!(
+                                        "search-suggestion-{suggestion}"
+                                    ))
+                                    .accessibility_label(suggestion.clone())
+                                    .px_3()
+                                    .py_2()
+                                    .rounded_full()
+                                    .bg(color_fg().opacity(0.07))
+                                    .cursor_pointer()
+                                    .text_sm()
+                                    .text_color(color_fg())
+                                    .hover(|this| this.bg(color_fg().opacity(0.11)))
+                                    .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
+                                    .child(suggestion.clone())
+                                    .on_click(cx.listener(
+                                        move |this, _, window, cx| {
+                                            if !query_completion_current(
+                                                this.suggest_generation,
+                                                suggestion_generation,
+                                                this.account_epoch,
+                                                suggestion_account_epoch,
+                                                &this.query,
+                                                &suggestion_source_query,
+                                            ) {
+                                                return;
+                                            }
+                                            this.search_input.update(cx, |input, cx| {
+                                                input.set_value(suggestion.clone(), window, cx)
+                                            });
+                                            this.perform_search(cx);
+                                        },
+                                    ))
+                                }),
                         ),
-                );
+                    ),
+            );
         }
         if self.search_loading {
             return content.child(skeleton_page(
@@ -22213,13 +22312,41 @@ impl YandexFast {
             );
         }
         let Some(results) = self.search_results.clone() else {
-            return content.child(empty_state(
-                self.tr("Ничего не найдено", "Nothing found"),
-                self.tr(
-                    "Попробуйте изменить запрос или проверить написание.",
-                    "Try changing the query or checking the spelling.",
-                ),
-            ));
+            let (title, description) =
+                match search_empty_state_kind(&self.query, self.search_debounce_pending) {
+                    SearchEmptyStateKind::Initial => (
+                        self.tr("Введите запрос", "Type a search query"),
+                        self.tr(
+                            "Начните вводить название трека, альбома, артиста или плейлиста.",
+                            "Start typing a track, album, artist or playlist name.",
+                        ),
+                    ),
+                    SearchEmptyStateKind::Short => (
+                        self.tr("Продолжите вводить", "Keep typing"),
+                        self.tr(
+                            "Для поиска нужно минимум два символа.",
+                            "Search requires at least two characters.",
+                        ),
+                    ),
+                    SearchEmptyStateKind::Debouncing => (
+                        self.tr(
+                            "Поиск начнётся автоматически",
+                            "Search will start automatically",
+                        ),
+                        self.tr(
+                            "Результаты появятся после короткой паузы.",
+                            "Results will appear after a short pause.",
+                        ),
+                    ),
+                    SearchEmptyStateKind::Paused => (
+                        self.tr("Поиск остановлен", "Search paused"),
+                        self.tr(
+                            "Нажмите Enter, чтобы выполнить поиск ещё раз.",
+                            "Press Enter to run the search again.",
+                        ),
+                    ),
+                };
+            return content.child(empty_state(title, description));
         };
         let show_tracks = matches!(self.search_filter, SearchFilter::All | SearchFilter::Tracks);
         let show_albums = matches!(self.search_filter, SearchFilter::All | SearchFilter::Albums);
@@ -31518,17 +31645,17 @@ mod tests {
         prefetch_key_completion_owns_generation, prepare_audio, publish_transport_truth,
         query_completion_current, rate_limited, redacted_output_device_label,
         remapped_queue_index_after_move, remove_token_file_at, scoped_plain_shortcut_allowed,
-        search_filter_result_count, seed_hue, seek_end_timecode_hidden, seek_timecode_width,
-        seek_timecode_x, stream_quality_key, toggled_mute_volume, token_removal_warning,
-        track_from_csv_cells, transport_toggle_action, uzbek_text, wave_aura_animation_enabled,
-        wave_aura_dynamics, wave_aura_svg, wave_dark_chrome, AnimationQuality,
-        CanonicalSeekPreview, DeviceLoginMachine, DeviceLoginPhase, InterfaceLanguage,
-        IssueDraftDecision, MediaTransportSink, Page, PrefetchFence, PrefetchMode, RepeatMode,
-        SearchFilter, ShufflePlayPlan, TransportToggleAction, WaveAuraLayer, YandexLink,
-        CANONICAL_PLAYER_SEEK_HIT_HEIGHT, CANONICAL_PLAYER_SEEK_HIT_OVERHANG,
-        CANONICAL_PLAYER_SEEK_THUMB_SIZE, CANONICAL_PLAYER_SEEK_TIMECODE_GAP,
-        CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT, CANONICAL_PLAYER_SEEK_TRACK_HEIGHT,
-        CANONICAL_SEEK_COMMIT_TIMEOUT,
+        search_empty_state_kind, search_filter_result_count, seed_hue, seek_end_timecode_hidden,
+        seek_timecode_width, seek_timecode_x, stream_quality_key, toggled_mute_volume,
+        token_removal_warning, track_from_csv_cells, transport_toggle_action, uzbek_text,
+        wave_aura_animation_enabled, wave_aura_dynamics, wave_aura_svg, wave_dark_chrome,
+        AnimationQuality, CanonicalSeekPreview, DeviceLoginMachine, DeviceLoginPhase,
+        InterfaceLanguage, IssueDraftDecision, MediaTransportSink, Page, PrefetchFence,
+        PrefetchMode, RepeatMode, SearchEmptyStateKind, SearchFilter, ShufflePlayPlan,
+        TransportToggleAction, WaveAuraLayer, YandexLink, CANONICAL_PLAYER_SEEK_HIT_HEIGHT,
+        CANONICAL_PLAYER_SEEK_HIT_OVERHANG, CANONICAL_PLAYER_SEEK_THUMB_SIZE,
+        CANONICAL_PLAYER_SEEK_TIMECODE_GAP, CANONICAL_PLAYER_SEEK_TIMECODE_HEIGHT,
+        CANONICAL_PLAYER_SEEK_TRACK_HEIGHT, CANONICAL_SEEK_COMMIT_TIMEOUT,
     };
     use std::time::{Duration, Instant};
 
@@ -32770,6 +32897,26 @@ cache: path redacted";
         assert!(!query_completion_current(8, 7, 3, 3, "alpha", "alpha"));
         assert!(!query_completion_current(7, 7, 4, 3, "alpha", "alpha"));
         assert!(!query_completion_current(7, 7, 3, 3, "beta", "alpha"));
+    }
+
+    #[test]
+    fn search_empty_state_kind_distinguishes_input_phases() {
+        assert_eq!(
+            search_empty_state_kind("", false),
+            SearchEmptyStateKind::Initial
+        );
+        assert_eq!(
+            search_empty_state_kind(" x ", false),
+            SearchEmptyStateKind::Short
+        );
+        assert_eq!(
+            search_empty_state_kind("alpha", true),
+            SearchEmptyStateKind::Debouncing
+        );
+        assert_eq!(
+            search_empty_state_kind("alpha", false),
+            SearchEmptyStateKind::Paused
+        );
     }
 
     #[test]
