@@ -9425,6 +9425,7 @@ dependencies = [
  "gpui-kit",
  "hmac",
  "image",
+ "libc",
  "notify-rust",
  "open",
  "rand 0.9.5",

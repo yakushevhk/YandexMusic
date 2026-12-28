@@ -1,0 +1,59 @@
+{
+  "base_commit": "905eafb010d4374b39ae40378611bbe5939abd7e",
+  "branch": "audit-fixes/go-20261228",
+  "binary": "target/release/yandexfast",
+  "binary_sha256": "fd798ff856ef802709bf52cdf83e1cb91489f3a56eb67a3de7da634df1dc6518",
+  "binary_bytes": 68409368,
+  "screenshots_total": 106,
+  "themes": {
+    "dark": {
+      "count": 53,
+      "resize_persistence": {
+        "requested": [
+          800,
+          800
+        ],
+        "saved_width": 800.0,
+        "saved_height": 800.0,
+        "persisted": true
+      },
+      "resource_sample": {
+        "rss_mb": 291.7,
+        "utime": 3524,
+        "stime": 328
+      },
+      "manifest": "dark/manifest.json"
+    },
+    "light": {
+      "count": 53,
+      "resize_persistence": {
+        "requested": [
+          800,
+          800
+        ],
+        "saved_width": 800.0,
+        "saved_height": 800.0,
+        "persisted": true
+      },
+      "resource_sample": {
+        "rss_mb": 298.3,
+        "utime": 4021,
+        "stime": 327
+      },
+      "manifest": "light/manifest.json"
+    }
+  },
+  "checks": {
+    "cargo_fmt_check": "pass",
+    "python3_check_i18n": "pass 412/504/504",
+    "bash_syntax": "pass",
+    "python_compile": "pass",
+    "cargo_test": "pass 157/157",
+    "cargo_clippy": "pass -D warnings",
+    "cargo_build_release": "pass",
+    "ui_xvfb_synthetic": "pass 106 PNG captures (53 dark + 53 light)",
+    "cargo_audit": "blocked: advisory DB unavailable; not verified"
+  },
+  "fixture": "synthetic generated WAV/PNG + loopback metadata; no live account/network",
+  "ui_script": "scripts/audit_fixes_ui_audit.py"
+}

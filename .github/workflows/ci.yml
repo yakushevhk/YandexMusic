@@ -36,6 +36,9 @@ jobs:
       - name: Check KK/UZ localization coverage
         if: runner.os == 'Linux'
         run: python3 scripts/check_i18n.py
+      - name: Compile audit scripts
+        if: runner.os == 'Linux'
+        run: python3 -m py_compile scripts/*.py
       - name: Run tests
         run: cargo test --locked
       - name: Run clippy

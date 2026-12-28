@@ -43,6 +43,7 @@ struct ProgressiveInner {
     error: Option<String>,
     error_restartable: bool,
     generation: u64,
+    max_downloaded_end: u64,
 }
 
 fn wait_for_restart_or_cancel(state: &ProgressiveState, generation: u64) -> bool {
@@ -63,6 +64,7 @@ pub struct ProgressiveReader {
     byte_len: Option<u64>,
     primary: bool,
     can_restart: bool,
+    worker: Option<JoinHandle<()>>,
 }
 
 impl ProgressiveReader {
@@ -103,6 +105,7 @@ impl ProgressiveReader {
                 error: None,
                 error_restartable: false,
                 generation: 0,
+                max_downloaded_end: 0,
             }),
             available: Condvar::new(),
             cancel: AtomicBool::new(false),
@@ -112,7 +115,7 @@ impl ProgressiveReader {
         let worker_state = Arc::clone(&state);
         let can_restart = restart.is_some();
         let mut source: Box<dyn Read + Send> = Box::new(source);
-        thread::Builder::new()
+        let worker = thread::Builder::new()
             .name("yf-progressive".into())
             .spawn(move || {
                 let mut chunk = [0_u8; 32 * 1024];
@@ -122,6 +125,7 @@ impl ProgressiveReader {
                         let mut inner =
                             worker_state.inner.lock().unwrap_or_else(|e| e.into_inner());
                         inner.done = true;
+                        inner.bytes.clear();
                         worker_state.available.notify_all();
                         break;
                     }
@@ -214,24 +218,48 @@ impl ProgressiveReader {
                             }
                         }
                         Ok(read) => {
+                            if worker_state.cancel.load(Ordering::Relaxed) {
+                                let mut inner = worker_state
+                                    .inner
+                                    .lock()
+                                    .unwrap_or_else(|e| e.into_inner());
+                                inner.done = true;
+                                inner.bytes.clear();
+                                worker_state.available.notify_all();
+                                break 'worker;
+                            }
                             if worker_state.restart_generation.load(Ordering::Relaxed) == generation
                             {
-                                let mut inner =
-                                    worker_state.inner.lock().unwrap_or_else(|e| e.into_inner());
-                                if inner.generation == generation {
-                                    let len = inner.bytes.len();
-                                    let allowed = read.min(worker_state.memory_limit.saturating_sub(len));
-                                    inner.bytes.extend_from_slice(&chunk[..allowed]);
-                                    if allowed < read {
-                                        inner.done = true;
-                                        inner.error = Some(format!(
-                                            "progressive memory limit {} bytes exceeded",
-                                            worker_state.memory_limit
-                                        ));
-                                        inner.error_restartable = false;
+                                let mut limit_exceeded = false;
+                                {
+                                    let mut inner = worker_state
+                                        .inner
+                                        .lock()
+                                        .unwrap_or_else(|e| e.into_inner());
+                                    if inner.generation == generation {
+                                        let len = inner.bytes.len();
+                                        let allowed = read.min(
+                                            worker_state.memory_limit.saturating_sub(len),
+                                        );
+                                        inner.bytes.extend_from_slice(&chunk[..allowed]);
+                                        inner.max_downloaded_end = inner.max_downloaded_end.max(
+                                            inner.base.saturating_add(inner.bytes.len() as u64),
+                                        );
+                                        if allowed < read {
+                                            inner.done = true;
+                                            inner.error = Some(format!(
+                                                "progressive memory limit {} bytes exceeded",
+                                                worker_state.memory_limit
+                                            ));
+                                            inner.error_restartable = false;
+                                            limit_exceeded = true;
+                                        }
                                     }
                                 }
                                 worker_state.available.notify_all();
+                                if limit_exceeded {
+                                    break 'worker;
+                                }
                             }
                         }
                         Err(err) => {
@@ -265,6 +293,7 @@ impl ProgressiveReader {
             byte_len,
             primary: true,
             can_restart,
+            worker: Some(worker),
         }
     }
 
@@ -275,6 +304,7 @@ impl ProgressiveReader {
             byte_len: self.byte_len,
             primary: false,
             can_restart: false,
+            worker: None,
         }
     }
 
@@ -285,6 +315,7 @@ impl ProgressiveReader {
             byte_len: self.byte_len,
             primary: false,
             can_restart: true,
+            worker: None,
         }
     }
 
@@ -297,7 +328,7 @@ impl ProgressiveReader {
             if len == 0 {
                 1.0
             } else {
-                ((inner.base + inner.bytes.len() as u64) as f32 / len as f32).clamp(0.0, 1.0)
+                (inner.max_downloaded_end as f32 / len as f32).clamp(0.0, 1.0)
             }
         })
     }
@@ -318,6 +349,14 @@ impl Drop for ProgressiveReader {
         if self.primary {
             self.state.cancel.store(true, Ordering::Relaxed);
             self.state.available.notify_all();
+            if let Some(worker) = self.worker.take() {
+                // Never block the UI/player thread on a stalled network read.
+                let _ = thread::Builder::new()
+                    .name("yf-progressive-reap".into())
+                    .spawn(move || {
+                        let _ = worker.join();
+                    });
+            }
         }
     }
 }
@@ -347,7 +386,10 @@ impl Read for ProgressiveReader {
             let restart_requested = before_buffer || far_after_buffer;
             if restart_requested {
                 if !self.can_restart {
-                    return Ok(0);
+                    return Err(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        "progressive reader position was evicted by a range restart",
+                    ));
                 }
                 self.request_restart(self.position);
             }
@@ -391,13 +433,17 @@ impl Read for ProgressiveReader {
 
 impl Seek for ProgressiveReader {
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
-        let len = self.byte_len.unwrap_or_else(|| {
-            let inner = self.state.inner.lock().unwrap_or_else(|e| e.into_inner());
-            inner.base + inner.bytes.len() as u64
-        }) as i128;
         let next = match pos {
             SeekFrom::Start(value) => value as i128,
-            SeekFrom::End(offset) => len + offset as i128,
+            SeekFrom::End(offset) => {
+                let Some(len) = self.byte_len else {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        "progressive stream total length is unknown",
+                    ));
+                };
+                len as i128 + offset as i128
+            }
             SeekFrom::Current(offset) => self.position as i128 + offset as i128,
         };
         if next < 0 || next > u64::MAX as i128 {
@@ -587,8 +633,8 @@ impl BiquadState {
     // RBJ Audio EQ Cookbook coefficients; официальный клиент использует Q=1,
     // lowshelf на первой полосе, highshelf на последней и peaking между ними.
     fn configure(&mut self, gain: f32) {
-        let db = gain.max(0.0001).log10() * 40.0;
-        let amplitude = 10.0_f32.powf(db / 40.0);
+        // `gain` is already linear (10^(dB/20)); RBJ expects A = 10^(dB/40).
+        let amplitude = gain.max(0.0001).sqrt();
         let omega = std::f32::consts::TAU * self.frequency / self.sample_rate.max(1.0);
         let sin = omega.sin();
         let cos = omega.cos();
@@ -1610,6 +1656,8 @@ fn player_thread(
             sink = None;
 
             if !failed_empty {
+                // Do not emit a misleading Ended event if recovery fails.
+                was_empty = true;
                 let recovery = current_audio.as_ref().and_then(|(data, audio_generation)| {
                     if *audio_generation == generation {
                         data.try_clone_with_restart()
@@ -1638,9 +1686,17 @@ fn player_thread(
                             },
                         ) {
                             Ok(recovered_player) => {
+                                let mut recovery_seek_ok = true;
                                 if failed_position > 0.15 {
-                                    let _ = recovered_player
-                                        .try_seek(Duration::from_secs_f64(failed_position));
+                                    recovery_seek_ok = recovered_player
+                                        .try_seek(Duration::from_secs_f64(failed_position))
+                                        .is_ok();
+                                    if !recovery_seek_ok {
+                                        events.send(PlayerEvent::Error(
+                                            "Не удалось восстановить позицию после смены аудиоустройства"
+                                                .into(),
+                                        ));
+                                    }
                                 }
                                 if failed_paused {
                                     recovered_player.pause();
@@ -1648,10 +1704,11 @@ fn player_thread(
                                     recovered_player.play();
                                 }
                                 was_empty = false;
-                                player_seekable = recovery_seekable;
+                                player_seekable = recovery_seekable && recovery_seek_ok;
                                 player = Some(recovered_player);
                             }
                             Err(err) => {
+                                current_audio = None;
                                 events.send(PlayerEvent::Error(err));
                             }
                         }
@@ -1759,6 +1816,10 @@ fn player_thread(
                     // built instead of trusting try_seek to reject non-seekable mode.
                     let direct_error = if player_seekable {
                         player.as_ref().and_then(|player| {
+                            if player.empty() {
+                                // rodio returns Ok(()) for seeks on an empty player.
+                                return Some("empty player".to_string());
+                            }
                             player
                                 .try_seek(seek_position)
                                 .err()
@@ -1838,7 +1899,11 @@ fn player_thread(
                     }
                 }
                 PlayerCommand::Volume(v) => {
-                    volume = v.clamp(0.0, 1.0);
+                    volume = if v.is_finite() {
+                        v.clamp(0.0, 1.0)
+                    } else {
+                        volume
+                    };
                     if let Some(player) = player.as_ref() {
                         player.set_volume(volume * active_fade * sleep_fade_scale(sleep_fade));
                     }
@@ -1889,7 +1954,10 @@ fn player_thread(
                 player.set_volume(volume * active_fade * sleep_fade_scale(sleep_fade));
             }
         }
-        if sleep_fade.is_some() {
+        if let Some((started, duration)) = sleep_fade {
+            if started.elapsed() >= duration {
+                sleep_fade = None;
+            }
             if let Some(player) = player.as_ref() {
                 player.set_volume(volume * active_fade * sleep_fade_scale(sleep_fade));
             }
@@ -2267,8 +2335,38 @@ mod tests {
 
         let low = rms_at(90.0);
         let high = rms_at(6_000.0);
-        assert!(low > 0.18, "low RMS: {low}");
-        assert!(high < 0.16, "high RMS: {high}");
+        assert!(low > 0.165, "low RMS: {low}");
+        assert!(high < 0.085, "high RMS: {high}");
+    }
+
+    #[test]
+    fn peaking_band_applies_nominal_not_doubled_db_gain() {
+        use std::num::{NonZeroU16, NonZeroU32};
+        let rate = 44_100_usize;
+        let render = |db: f32| {
+            let samples = (0..rate)
+                .map(|i| (i as f32 / rate as f32 * 1000.0 * std::f32::consts::TAU).sin() * 0.2)
+                .collect::<Vec<_>>();
+            let source = rodio::buffer::SamplesBuffer::new(
+                NonZeroU16::new(1).unwrap(),
+                NonZeroU32::new(rate as u32).unwrap(),
+                samples,
+            );
+            let shared = Arc::new(EqShared::new());
+            let mut bands = [0.0; 10];
+            bands[4] = db;
+            shared.set_bands_db(&bands);
+            let out: Vec<f32> = EqSource::new(source, shared).collect();
+            let skip = out.len() / 2;
+            (out[skip..].iter().map(|s| s * s).sum::<f32>() / (out.len() - skip) as f32).sqrt()
+        };
+        let flat = render(0.0);
+        let boosted = render(6.0);
+        let ratio = boosted / flat;
+        assert!(
+            (ratio - 10.0_f32.powf(6.0 / 20.0)).abs() < 0.08,
+            "expected ~+6 dB (1.995), got ratio {ratio}"
+        );
     }
 
     #[test]
@@ -2584,5 +2682,52 @@ mod tests {
             .expect_err("crossing the synthetic memory cap must be explicit");
         assert!(err.to_string().contains("progressive memory limit"));
         assert_eq!(out, vec![7_u8; 16]);
+    }
+
+    #[test]
+    fn progressive_memory_limit_stops_worker_instead_of_draining_stream() {
+        struct CountingReader {
+            remaining: usize,
+            reads: Arc<AtomicU64>,
+        }
+        impl Read for CountingReader {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                self.reads.fetch_add(1, Ordering::Relaxed);
+                if self.remaining == 0 || buf.is_empty() {
+                    return Ok(0);
+                }
+                self.remaining -= 1;
+                buf[0] = 5;
+                Ok(1)
+            }
+        }
+        let restart: Arc<RestartFactory> =
+            Arc::new(|_| Ok(Box::new(Cursor::new(vec![5_u8; 64])) as Box<dyn Read + Send>));
+        let reads = Arc::new(AtomicU64::new(0));
+        let mut reader = ProgressiveReader::with_restart_memory_limit(
+            CountingReader {
+                remaining: 64,
+                reads: Arc::clone(&reads),
+            },
+            Some(64),
+            Some(restart),
+            16,
+        );
+        let mut out = Vec::new();
+        let err = reader.read_to_end(&mut out).unwrap_err();
+        assert!(err.to_string().contains("progressive memory limit"));
+        thread::sleep(Duration::from_millis(50));
+        assert!(
+            reads.load(Ordering::Relaxed) <= 17,
+            "worker kept draining after limit: {} reads",
+            reads.load(Ordering::Relaxed)
+        );
+    }
+
+    #[test]
+    fn progressive_unknown_length_rejects_seek_from_end() {
+        let mut reader = ProgressiveReader::new(Cursor::new(vec![1_u8, 2, 3]), None);
+        assert!(reader.seek(SeekFrom::End(0)).is_err());
+        assert_eq!(reader.seek(SeekFrom::Start(2)).unwrap(), 2);
     }
 }

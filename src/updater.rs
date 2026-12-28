@@ -17,6 +17,7 @@ const CURRENT_VERSION_ENV: &str = "YANDEXFAST_UPDATE_CURRENT_VERSION";
 const INSTALL_PATH_ENV: &str = "YANDEXFAST_UPDATE_INSTALL_PATH";
 const GITHUB_TOKEN_ENV: &str = "YANDEXFAST_GITHUB_TOKEN";
 const MAX_DOWNLOAD_SIZE: u64 = 150 * 1024 * 1024;
+const UPDATE_PUBLIC_KEY_HEX: Option<&str> = option_env!("YANDEXFAST_UPDATE_PUBLIC_KEY");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UpdateEvent {
@@ -135,6 +136,9 @@ fn update_error_message(error: &anyhow::Error) -> String {
     if lower.contains("dns") || lower.contains("connect") || lower.contains("network") {
         return "Не удалось подключиться к GitHub Releases. Проверьте сеть, прокси или VPN.".into();
     }
+    if lower.contains("signed update verification is not configured") {
+        return "Подписанные обновления не настроены: установка отключена до сборки с публичным ключом YANDEXFAST_UPDATE_PUBLIC_KEY.".into();
+    }
     if lower.contains("checksum") || lower.contains("sha256") {
         return "Контрольная сумма обновления не совпала. Установка отменена, файл не применён."
             .into();
@@ -154,11 +158,37 @@ fn update_error_message(error: &anyhow::Error) -> String {
     format!("Не удалось установить обновление: {raw}")
 }
 
+fn parse_public_key_hex(raw: &str) -> Option<[u8; 32]> {
+    let hex = raw.trim();
+    if hex.len() != 64 {
+        return None;
+    }
+    let mut key = [0_u8; 32];
+    for (index, byte) in key.iter_mut().enumerate() {
+        let start = index * 2;
+        *byte = u8::from_str_radix(&hex[start..start + 2], 16).ok()?;
+    }
+    Some(key)
+}
+
+fn update_public_keys() -> Vec<self_update::VerifyingKey> {
+    UPDATE_PUBLIC_KEY_HEX
+        .and_then(parse_public_key_hex)
+        .into_iter()
+        .collect()
+}
+
 fn perform_update(tx: mpsc::Sender<UpdateEvent>, install: bool) -> Result<UpdateOutcome> {
     let Some(target) = release_target() else {
         return Ok(UpdateOutcome::UnsupportedPlatform);
     };
     let version = current_version();
+    let update_keys = update_public_keys();
+    if install && update_keys.is_empty() {
+        return Err(anyhow::anyhow!(
+            "signed update verification is not configured: set YANDEXFAST_UPDATE_PUBLIC_KEY at build time"
+        ));
+    }
     let mut builder = github::Update::configure();
     builder
         .repo_owner(REPO_OWNER)
@@ -184,6 +214,9 @@ fn perform_update(tx: mpsc::Sender<UpdateEvent>, install: bool) -> Result<Update
                 })
                 .cloned()
         });
+    if !update_keys.is_empty() {
+        builder.verifying_keys(update_keys);
+    }
     if let Ok(token) = std::env::var(GITHUB_TOKEN_ENV) {
         let token = token.trim();
         if !token.is_empty() {
@@ -279,6 +312,14 @@ mod tests {
             all(target_os = "windows", target_arch = "x86_64")
         ))]
         assert!(release_target().is_some());
+    }
+
+    #[test]
+    fn public_key_hex_parser_requires_exact_32_byte_key() {
+        let hex = "01".repeat(32);
+        assert_eq!(parse_public_key_hex(&hex), Some([1_u8; 32]));
+        assert_eq!(parse_public_key_hex(&"01".repeat(31)), None);
+        assert_eq!(parse_public_key_hex(&"zz".repeat(32)), None);
     }
 
     #[test]

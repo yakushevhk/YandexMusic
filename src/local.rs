@@ -11,6 +11,7 @@ use std::fmt;
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use unicode_normalization::UnicodeNormalization;
 
@@ -203,9 +204,9 @@ fn read_limited(path: &Path, max_bytes: usize) -> StoreResult<Vec<u8>> {
     Ok(bytes)
 }
 
-fn backup_invalid_file(path: &Path) {
+fn backup_invalid_file(path: &Path) -> bool {
     if !path.is_file() {
-        return;
+        return false;
     }
     let backup = path.with_file_name(format!(
         "{}.corrupt",
@@ -220,11 +221,10 @@ fn backup_invalid_file(path: &Path) {
             use std::os::unix::fs::PermissionsExt;
             let _ = fs::set_permissions(&backup, fs::Permissions::from_mode(0o600));
         }
-        return;
+        return true;
     }
-    // Fallback for filesystems without hard links. The copy is deliberately bounded;
-    // on normal local stores it is complete, while a hostile oversized file cannot
-    // turn repair into an unbounded read/copy operation.
+    // Fallback for filesystems without hard links. Refuse to claim preservation if
+    // the bounded copy cannot complete; an oversized backup must not be truncated.
     let mut options = fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]
@@ -232,15 +232,27 @@ fn backup_invalid_file(path: &Path) {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    if let (Ok(input), Ok(mut output)) = (fs::File::open(path), options.open(&backup)) {
-        let mut limited = input.take(MAX_STORE_BYTES as u64);
-        let _ = io::copy(&mut limited, &mut output);
+    let Ok(input) = fs::File::open(path) else {
+        return false;
+    };
+    let Ok(mut output) = options.open(&backup) else {
+        return false;
+    };
+    let mut limited = input.take(MAX_STORE_BYTES as u64 + 1);
+    let Ok(copied) = io::copy(&mut limited, &mut output) else {
+        let _ = fs::remove_file(&backup);
+        return false;
+    };
+    if copied > MAX_STORE_BYTES as u64 {
+        let _ = fs::remove_file(&backup);
+        return false;
     }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let _ = fs::set_permissions(&backup, fs::Permissions::from_mode(0o600));
     }
+    true
 }
 
 fn parse_store<T>(path: &Path, bytes: &[u8]) -> StoreResult<(T, bool)>
@@ -289,12 +301,18 @@ where
             };
         }
         Err(err) => {
-            backup_invalid_file(&path);
+            let backup_ok = backup_invalid_file(&path);
             record_load_notice(
                 name,
-                format!(
-                    "unreadable or over the safety limit ({err}); original preserved as .corrupt, journal restarted empty"
-                ),
+                if backup_ok {
+                    format!(
+                        "unreadable or over the safety limit ({err}); original preserved as .corrupt, journal restarted empty"
+                    )
+                } else {
+                    format!(
+                        "unreadable or over the safety limit ({err}); backup failed, journal restarted empty"
+                    )
+                },
             );
             return LoadReport {
                 value: T::default(),
@@ -312,12 +330,18 @@ where
             },
         },
         Err(StoreError::UnsupportedSchema { schema, .. }) => {
-            backup_invalid_file(&path);
+            let backup_ok = backup_invalid_file(&path);
             record_load_notice(
                 name,
-                format!(
-                    "uses newer schema {schema}; original preserved untouched, journal restarted empty"
-                ),
+                if backup_ok {
+                    format!(
+                        "uses newer schema {schema}; original preserved untouched, journal restarted empty"
+                    )
+                } else {
+                    format!(
+                        "uses newer schema {schema}; backup failed but writes are refused, journal restarted empty"
+                    )
+                },
             );
             LoadReport {
                 value: T::default(),
@@ -325,12 +349,16 @@ where
             }
         }
         Err(err) => {
-            backup_invalid_file(&path);
+            let backup_ok = backup_invalid_file(&path);
             record_load_notice(
                 name,
-                format!(
-                    "corrupt or truncated ({err}); original preserved as .corrupt, journal restarted empty"
-                ),
+                if backup_ok {
+                    format!(
+                        "corrupt or truncated ({err}); original preserved as .corrupt, journal restarted empty"
+                    )
+                } else {
+                    format!("corrupt or truncated ({err}); backup failed, journal restarted empty")
+                },
             );
             LoadReport {
                 value: T::default(),
@@ -341,8 +369,16 @@ where
 }
 
 fn newer_schema_error(path: &Path) -> Option<StoreError> {
-    let bytes = read_limited(path, MAX_STORE_BYTES).ok()?;
-    let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    let bytes = match read_limited(path, MAX_STORE_BYTES) {
+        Ok(bytes) => bytes,
+        Err(StoreError::Io(err)) if err.kind() == io::ErrorKind::NotFound => return None,
+        Err(err) => return Some(err),
+    };
+    // Invalid JSON is handled by the load/recovery path; valid envelopes with a
+    // newer schema or an unreadable/oversized file must fail closed.
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+        return None;
+    };
     let schema = value.get("schema")?.as_u64()?;
     (schema > u64::from(STORE_SCHEMA_VERSION)).then(|| StoreError::UnsupportedSchema {
         path: path.to_path_buf(),
@@ -600,6 +636,13 @@ pub fn clear_activity() -> ClearActivityReport {
 
 fn clear_activity_in(root: &Path) -> ClearActivityReport {
     let mut report = ClearActivityReport::default();
+    for backup in [
+        "history.json.corrupt",
+        "stats.json.corrupt",
+        "recent-searches.json.corrupt",
+    ] {
+        let _ = fs::remove_file(root.join(backup));
+    }
     for (name, result) in [
         (
             "history.json",
@@ -710,6 +753,40 @@ fn save_bookmarks_in(root: &Path, bookmarks: &HashMap<String, Vec<f64>>) -> Stor
     let mut bookmarks = bookmarks.clone();
     sanitize_bookmarks(&mut bookmarks);
     save_json_in(root, "bookmarks.json", &bookmarks)
+}
+
+static INSTANCE_LOCK: Mutex<Option<fs::File>> = Mutex::new(None);
+
+/// Serialize app processes for one config directory. Atomic writes prevent
+/// corruption, but only a process lock prevents lost updates between instances.
+pub fn acquire_instance_lock() -> bool {
+    let mut guard = INSTANCE_LOCK.lock().unwrap_or_else(|err| err.into_inner());
+    if guard.is_some() {
+        return true;
+    }
+    let root = config_dir();
+    if ensure_private_dir(&root).is_err() {
+        return false;
+    }
+    let path = root.join(".instance.lock");
+    let Ok(file) = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+    else {
+        return false;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::fd::AsRawFd;
+        let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+        if rc != 0 {
+            return false;
+        }
+    }
+    *guard = Some(file);
+    true
 }
 
 #[cfg(test)]
@@ -986,5 +1063,37 @@ mod tests {
         assert_eq!(stats.completed_plays, 1);
         assert_eq!(stats.skips, 1);
         assert_eq!(stats.seconds_by_artist["Artist"], 15);
+    }
+
+    #[test]
+    fn newer_schema_oversized_store_is_never_overwritten() {
+        let root = fixture_root("newer-oversize");
+        let path = root.join("settings.json");
+        let mut huge = "x".repeat(MAX_STORE_BYTES + 100);
+        huge.push('"');
+        fs::write(&path, format!("{{\"schema\":99,\"data\":\"{}\"}}", huge)).unwrap();
+        let before = fs::read(&path).unwrap();
+        let result = save_json_in(&root, "settings.json", &serde_json::json!({"ok": true}));
+        assert!(result.is_err());
+        assert_eq!(fs::read(&path).unwrap(), before);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn backup_failure_is_reported_truthfully() {
+        let root = fixture_root("backup-failure");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("history.json"), b"[\"truncated").unwrap();
+        fs::create_dir(root.join("history.json.corrupt")).unwrap();
+        let _ = take_load_notices();
+        let report = load_json_report_in::<Vec<HistoryEntry>>(&root, "history.json");
+        assert_eq!(report.status, LoadStatus::RecoveredInvalid);
+        let notices = take_load_notices();
+        assert!(notices.iter().any(|n| n.contains("backup failed")));
+        assert_eq!(
+            fs::read(root.join("history.json")).unwrap(),
+            b"[\"truncated"
+        );
+        let _ = fs::remove_dir_all(root);
     }
 }

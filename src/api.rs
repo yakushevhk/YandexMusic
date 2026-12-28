@@ -22,6 +22,9 @@ use std::{
 };
 
 const API_BASE: &str = "https://api.music.yandex.net";
+const MAX_JSON_BYTES: usize = 16 * 1024 * 1024;
+const MAX_LYRICS_BYTES: usize = 8 * 1024 * 1024;
+const MAX_AUDIO_MEMORY_BYTES: usize = 256 * 1024 * 1024;
 
 #[cfg(test)]
 static TEST_API_BASE: Mutex<Option<String>> = Mutex::new(None);
@@ -47,8 +50,15 @@ fn validated_loopback_api_base(
         return None;
     }
     let base = value?.trim().trim_end_matches('/');
-    (base.starts_with("http://127.0.0.1:") || base.starts_with("http://localhost:"))
-        .then(|| base.to_string())
+    let url = url::Url::parse(base).ok()?;
+    let host = url.host_str()?;
+    (url.scheme() == "http"
+        && matches!(host, "127.0.0.1" | "localhost")
+        && url.port().is_some()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && matches!(url.path(), "" | "/"))
+    .then(|| base.to_string())
 }
 
 fn configured_loopback_api_base() -> Option<String> {
@@ -118,6 +128,39 @@ fn is_network_failure(error: &anyhow::Error) -> bool {
     })
 }
 
+fn read_limited_bytes<R: Read>(
+    mut reader: R,
+    declared_len: Option<u64>,
+    max: usize,
+) -> std::result::Result<Vec<u8>, String> {
+    if let Some(len) = declared_len {
+        if len > max as u64 {
+            return Err(format!(
+                "response exceeds safety limit ({len} > {max} bytes)"
+            ));
+        }
+    }
+    let mut bytes = Vec::with_capacity(declared_len.unwrap_or(0).min(64 * 1024) as usize);
+    reader
+        .by_ref()
+        .take(max as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|err| format!("reading response: {err}"))?;
+    if bytes.len() > max {
+        return Err(format!("response exceeds safety limit ({max} bytes)"));
+    }
+    Ok(bytes)
+}
+
+fn read_limited_response_text(
+    resp: reqwest::blocking::Response,
+    max: usize,
+) -> std::result::Result<String, String> {
+    let declared = resp.content_length();
+    let bytes = read_limited_bytes(resp, declared, max)?;
+    String::from_utf8(bytes).map_err(|_| "response is not valid UTF-8".to_string())
+}
+
 fn response_json(
     response: std::result::Result<reqwest::blocking::Response, reqwest::Error>,
 ) -> Result<Value> {
@@ -129,19 +172,53 @@ fn response_json(
         }
     };
     let status = resp.status();
-    let text = match resp.text() {
+    let text = match read_limited_response_text(resp, MAX_JSON_BYTES) {
         Ok(text) => text,
         Err(err) => {
             network_error();
-            return Err(err).context("reading response");
+            return Err(anyhow!("{err}"));
         }
     };
     network_response_len(text.len());
     if !status.is_success() {
         network_error();
+        if status == reqwest::StatusCode::TOO_MANY_REQUESTS || status.is_server_error() {
+            return Err(anyhow!(
+                "HTTP {}: {}",
+                status.as_u16(),
+                text.chars().take(240).collect::<String>()
+            ));
+        }
         return Err(http_error(status, &text));
     }
     Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
+}
+
+fn is_retryable_http_error(error: &anyhow::Error) -> bool {
+    let text = format!("{error:#}");
+    text.contains("HTTP 429") || text.contains("HTTP 5")
+}
+
+fn api_url(path: &str) -> Result<reqwest::Url> {
+    let base = reqwest::Url::parse(&api_base()).context("invalid API base URL")?;
+    if !path.starts_with('/') || path.starts_with("//") {
+        return Err(anyhow!("API path must be an absolute relative path"));
+    }
+    let url = base.join(path).context("invalid API path")?;
+    if url.origin() != base.origin() || !url.username().is_empty() || url.password().is_some() {
+        return Err(anyhow!("API path escapes the configured API origin"));
+    }
+    Ok(url)
+}
+
+pub(crate) fn validate_remote_url(value: &str) -> Result<reqwest::Url> {
+    let url = reqwest::Url::parse(value).context("invalid remote URL")?;
+    let host = url.host_str().unwrap_or_default();
+    let loopback_http = url.scheme() == "http" && matches!(host, "127.0.0.1" | "localhost");
+    if url.scheme() != "https" && !loopback_http {
+        return Err(anyhow!("only HTTPS remote URLs are allowed"));
+    }
+    Ok(url)
 }
 const DESKTOP_SIGN_KEY: &str = "kzqU4XhfCaY6B6JTHODeq5";
 const DESKTOP_CLIENT: &str = "YandexMusicDesktopAppWindows/5.95.0";
@@ -169,11 +246,20 @@ fn http_error(status: reqwest::StatusCode, text: &str) -> anyhow::Error {
     )
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct YandexClient {
     token: String,
     language: String,
     http: reqwest::blocking::Client,
+}
+
+impl std::fmt::Debug for YandexClient {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("YandexClient")
+            .field("token", &"<redacted>")
+            .field("language", &self.language)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -541,13 +627,25 @@ pub struct StreamInfo {
     pub bitrate: u32,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct DeviceCode {
     pub device_code: String,
     pub user_code: String,
     pub verification_url: String,
     pub interval: u64,
     pub expires_in: u64,
+}
+
+impl std::fmt::Debug for DeviceCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DeviceCode")
+            .field("device_code", &"<redacted>")
+            .field("user_code", &"<redacted>")
+            .field("verification_url", &self.verification_url)
+            .field("interval", &self.interval)
+            .field("expires_in", &self.expires_in)
+            .finish()
+    }
 }
 
 fn unix_ts() -> u64 {
@@ -1216,22 +1314,38 @@ impl YandexClient {
     }
 
     fn get(&self, path: &str, query: &[(&str, String)]) -> Result<Value> {
-        let url = format!("{}{}", api_base(), path);
-        network_request();
-        let mut request = self
-            .http
-            .get(url)
-            .header("Authorization", format!("OAuth {}", self.token))
-            .header("Yandex-Music-Client", DESKTOP_CLIENT);
-        if !self.language.is_empty() {
-            request = request.header("Accept-Language", &self.language);
+        let url = api_url(path)?;
+        let mut last_error = None;
+        for attempt in 0..3 {
+            network_request();
+            let mut request = self
+                .http
+                .get(url.clone())
+                .header("Authorization", format!("OAuth {}", self.token))
+                .header("Yandex-Music-Client", DESKTOP_CLIENT);
+            if !self.language.is_empty() {
+                request = request.header("Accept-Language", &self.language);
+            }
+            let resp = request.query(query).send();
+            match response_json(resp) {
+                Ok(value) => return Ok(value),
+                Err(err)
+                    if attempt < 2
+                        && (is_network_failure(&err) || is_retryable_http_error(&err)) =>
+                {
+                    let backoff_ms = 250_u64 << attempt;
+                    let jitter = rand::random::<u64>() % 120;
+                    std::thread::sleep(std::time::Duration::from_millis(backoff_ms + jitter));
+                    last_error = Some(err);
+                }
+                Err(err) => return Err(err),
+            }
         }
-        let resp = request.query(query).send();
-        response_json(resp)
+        Err(last_error.unwrap_or_else(|| anyhow!("network request failed")))
     }
 
     fn post_form(&self, path: &str, form: &[(&str, String)]) -> Result<Value> {
-        let url = format!("{}{}", api_base(), path);
+        let url = api_url(path)?;
         network_request();
         let resp = self
             .http
@@ -1244,7 +1358,7 @@ impl YandexClient {
     }
 
     fn post_empty(&self, path: &str, query: &[(&str, String)]) -> Result<Value> {
-        let url = format!("{}{}", api_base(), path);
+        let url = api_url(path)?;
         network_request();
         let resp = self
             .http
@@ -1257,7 +1371,7 @@ impl YandexClient {
     }
 
     fn post_json(&self, path: &str, body: Value) -> Result<Value> {
-        let url = format!("{}{}", api_base(), path);
+        let url = api_url(path)?;
         network_request();
         let resp = self
             .http
@@ -2780,6 +2894,7 @@ impl YandexClient {
     }
 
     pub fn open_stream(&self, url: &str) -> Result<reqwest::blocking::Response> {
+        let url = validate_remote_url(url)?;
         let resp = self.http.get(url).send().context("download failed")?;
         if !resp.status().is_success() {
             return Err(anyhow!("HTTP {}", resp.status()));
@@ -2793,6 +2908,7 @@ impl YandexClient {
         start: u64,
         expected_total: Option<u64>,
     ) -> Result<Box<dyn Read + Send>> {
+        let url = validate_remote_url(url)?;
         let resp = self
             .http
             .get(url)
@@ -2834,10 +2950,9 @@ impl YandexClient {
     }
 
     pub fn fetch_stream_bytes(&self, url: &str) -> Result<Vec<u8>> {
-        let mut resp = self.open_stream(url)?;
-        let mut bytes = Vec::new();
-        std::io::copy(&mut resp, &mut bytes).context("reading stream")?;
-        Ok(bytes)
+        let resp = self.open_stream(url)?;
+        let declared = resp.content_length();
+        read_limited_bytes(resp, declared, MAX_AUDIO_MEMORY_BYTES).map_err(|err| anyhow!("{err}"))
     }
 
     /// Получает открытый Lyricsfile с точными таймкодами слов из LRCLIB.
@@ -2871,7 +2986,9 @@ impl YandexClient {
             .send()
             .context("LRCLIB lyrics request failed")?;
         let status = response.status();
-        let text = response.text().context("reading LRCLIB lyrics")?;
+        let text = read_limited_response_text(response, MAX_LYRICS_BYTES)
+            .map_err(|err| anyhow!("{err}"))
+            .context("reading LRCLIB lyrics")?;
         network_response_len(text.len());
         if status == reqwest::StatusCode::NOT_FOUND {
             return Ok(None);
@@ -2914,6 +3031,7 @@ impl YandexClient {
         if download_url.is_empty() {
             return Err(anyhow!("текст не найден"));
         }
+        let download_url = validate_remote_url(&download_url)?;
         let resp = self
             .http
             .get(download_url)
@@ -2922,7 +3040,9 @@ impl YandexClient {
         if !resp.status().is_success() {
             return Err(anyhow!("lyrics download HTTP {}", resp.status().as_u16()));
         }
-        let text = resp.text().context("reading lyrics")?;
+        let text = read_limited_response_text(resp, MAX_LYRICS_BYTES)
+            .map_err(|err| anyhow!("{err}"))
+            .context("reading lyrics")?;
         if text.trim().is_empty() {
             Err(anyhow!("текст не найден"))
         } else {
@@ -2948,6 +3068,7 @@ impl YandexClient {
         if download_url.is_empty() {
             return Err(anyhow!("синхронизированный текст не найден"));
         }
+        let download_url = validate_remote_url(&download_url)?;
         let resp = self
             .http
             .get(download_url)
@@ -2956,7 +3077,9 @@ impl YandexClient {
         if !resp.status().is_success() {
             return Err(anyhow!("lyrics download HTTP {}", resp.status().as_u16()));
         }
-        resp.text().context("reading lyrics")
+        read_limited_response_text(resp, MAX_LYRICS_BYTES)
+            .map_err(|err| anyhow!("{err}"))
+            .context("reading lyrics")
     }
 
     fn parse_wave_batch(json: Value) -> WaveBatch {
@@ -3339,6 +3462,10 @@ pub fn poll_device_token(device_code: &str) -> Result<Option<String>> {
     let err = get_string(&json, "error");
     if err == "authorization_pending" || text.contains("authorization_pending") {
         Ok(None)
+    } else if err == "slow_down" || text.contains("slow_down") {
+        // RFC 8628: add five seconds to the polling interval.
+        std::thread::sleep(std::time::Duration::from_secs(5));
+        Ok(None)
     } else {
         Err(anyhow!("OAuth {}: {}", status, text))
     }
@@ -3389,6 +3516,17 @@ pub fn load_token() -> Option<String> {
         }
     }
     let path = config_dir().join("token");
+    let metadata = fs::symlink_metadata(&path).ok()?;
+    if !metadata.file_type().is_file() {
+        return None;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if metadata.permissions().mode() & 0o077 != 0 {
+            return None;
+        }
+    }
     let file = fs::File::open(path).ok()?;
     let mut bytes = Vec::new();
     file.take(MAX_TOKEN_BYTES as u64 + 1)
@@ -3429,6 +3567,7 @@ pub fn save_token(token: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Cursor;
 
     #[cfg(unix)]
     #[test]
@@ -4033,6 +4172,30 @@ mod tests {
         assert_eq!(home.chart[0].id, "1");
     }
     #[test]
+    fn api_url_rejects_origin_escape_and_absolute_urls() {
+        let _guard = test_api_base_lock();
+        set_test_api_base(Some("https://api.example.test".into()));
+        let url = api_url("/tracks/1?x=1").expect("relative path");
+        assert_eq!(url.as_str(), "https://api.example.test/tracks/1?x=1");
+        assert!(api_url("@evil.example/tracks/1").is_err());
+        assert!(api_url("https://evil.example/tracks/1").is_err());
+        assert!(api_url("//evil.example/tracks/1").is_err());
+        set_test_api_base(None);
+    }
+
+    #[test]
+    fn bounded_reader_and_remote_url_policy_reject_oversize_and_insecure() {
+        let ok = read_limited_bytes(Cursor::new(vec![1_u8; 8]), Some(8), 8).unwrap();
+        assert_eq!(ok.len(), 8);
+        assert!(read_limited_bytes(Cursor::new(vec![1_u8; 9]), None, 8).is_err());
+        assert!(read_limited_bytes(Cursor::new(vec![1_u8; 9]), Some(9), 8).is_err());
+        assert!(validate_remote_url("https://avatars.yandex.net/x").is_ok());
+        assert!(validate_remote_url("http://cdn.example/x").is_err());
+        assert!(validate_remote_url("file:///etc/passwd").is_err());
+        assert!(validate_remote_url("http://127.0.0.1:8080/x").is_ok());
+    }
+
+    #[test]
     fn loopback_api_override_requires_fixture_and_loopback_host() {
         assert_eq!(
             validated_loopback_api_base(true, Some("http://127.0.0.1:43210/")),
@@ -4044,6 +4207,9 @@ mod tests {
         );
         assert!(validated_loopback_api_base(false, Some("http://127.0.0.1:43210")).is_none());
         assert!(validated_loopback_api_base(true, Some("https://example.invalid")).is_none());
+        assert!(
+            validated_loopback_api_base(true, Some("http://localhost:80@evil.example")).is_none()
+        );
         assert!(validated_loopback_api_base(true, None).is_none());
     }
 }
