@@ -735,7 +735,9 @@ def run_search_closure(h: AppHarness, m: PolishMatrix) -> None:
     # Pointer activation of a playback control must not leave global media
     # hotkeys stranded on the clicked button. Exercise them immediately.
     h.key("ctrl+b", settle=0.45)
-    bookmarks_path = h.tmp / "fixture" / "config" / "yandexfast" / "bookmarks.json"
+    legacy_bookmarks = h.tmp / "fixture" / "config" / "yandexfast" / "bookmarks.json"
+    account_bookmarks = h.tmp / "fixture" / "config" / "yandexfast" / "accounts" / "account-0" / "bookmarks.json"
+    bookmarks_path = account_bookmarks if account_bookmarks.exists() else legacy_bookmarks
     bookmark_saved = False
     bookmark_detail = "missing"
     try:

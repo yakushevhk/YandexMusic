@@ -45,3 +45,16 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Build release binary
         run: cargo build --release --locked --bin yandexfast
+
+  dependency-audit:
+    name: Dependency advisory audit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch pinned
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --version 0.23.0 --locked
+      - name: Audit locked dependencies
+        run: cargo audit

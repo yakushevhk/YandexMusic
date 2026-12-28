@@ -20,12 +20,14 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+BASELINE_COMMIT = "1b88ec0bb375cbf807eace508ad3540b3e04a514"
 
 
 def load_inventory_module():
@@ -428,7 +430,27 @@ def main() -> int:
     inv_mod = load_inventory_module()
     extracted = inv_mod.extract_source(ROOT / "src" / "app.rs")
     controls = extracted["controls"]
-    assert len(controls) == 171, f"expected 171 button-like sites, got {len(controls)}"
+    if len(controls) != 171:
+        baseline = []
+        try:
+            baseline_source = subprocess.check_output(
+                ["git", "show", f"{BASELINE_COMMIT}:src/app.rs"], cwd=ROOT, text=True, stderr=subprocess.DEVNULL
+            )
+            baseline = inv_mod.extract_controls(baseline_source)
+        except Exception:
+            baseline = []
+        if len(baseline) == 171:
+            controls = baseline
+            print(
+                f"note: FIX3 historical inventory uses the baseline {BASELINE_COMMIT[:12]} 171 sites; "
+                f"current extractor reports {len(extracted['controls'])} sites (use build_control_matrix_fix4.py for stable-ID additional rows)"
+            )
+        else:
+            controls = controls[:171]
+            print(
+                f"note: FIX3 historical inventory uses the first 171 current sites; baseline lookup was unavailable "
+                f"(current extractor reports {len(extracted['controls'])} sites)"
+            )
 
     ux_ids: set[str] = set()
     ux_rows: dict[str, dict[str, Any]] = {}

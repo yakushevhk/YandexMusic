@@ -38,6 +38,41 @@ def tokenize(value: str) -> set[str]:
     return {part for part in re.split(r"[^a-z0-9]+", value.lower()) if len(part) > 1}
 
 
+def extract_controls(source: str) -> list[dict[str, Any]]:
+    """Extract button-like source sites with line-independent stable IDs.
+
+    The direct-control matrix predates several semantic controls, so a plain
+    positional index is not a stable identity. `stable_id` is derived from a
+    literal element id when present, otherwise from function + expression +
+    occurrence; it survives line moves and lets matrices map claims safely.
+    """
+    functions = sorted((line_number(source, m.start()), m.group(1)) for m in FN_RE.finditer(source))
+    controls = []
+    occurrences: dict[str, int] = {}
+    for match in BUTTON_RE.finditer(source):
+        expr = match.group(1).strip()
+        line = line_number(source, match.start())
+        literal = None
+        literal_match = re.fullmatch(r'"([^"]+)"', expr)
+        if literal_match:
+            literal = literal_match.group(1)
+        function = nearest_function(functions, line)
+        base = f"id:{literal}" if literal is not None else f"expr:{function}:{expr}"
+        occurrences[base] = occurrences.get(base, 0) + 1
+        stable_id = base if occurrences[base] == 1 else f"{base}#{occurrences[base]}"
+        controls.append(
+            {
+                "line": line,
+                "expression": expr,
+                "static_id": literal,
+                "dynamic": literal is None,
+                "function": function,
+                "stable_id": stable_id,
+            }
+        )
+    return controls
+
+
 def extract_source(app_rs: Path) -> dict[str, Any]:
     source = app_rs.read_text()
     functions = sorted((line_number(source, m.start()), m.group(1)) for m in FN_RE.finditer(source))
@@ -52,36 +87,50 @@ def extract_source(app_rs: Path) -> dict[str, Any]:
     if action_match:
         actions = [line.strip().rstrip(",") for line in action_match.group("body").splitlines() if line.strip()]
 
-    controls = []
-    for match in BUTTON_RE.finditer(source):
-        expr = match.group(1).strip()
-        line = line_number(source, match.start())
-        literal = None
-        literal_match = re.fullmatch(r'"([^"]+)"', expr)
-        if literal_match:
-            literal = literal_match.group(1)
-        controls.append(
-            {
-                "line": line,
-                "expression": expr,
-                "static_id": literal,
-                "dynamic": literal is None,
-                "function": nearest_function(functions, line),
-            }
-        )
+    controls = extract_controls(source)
 
     inputs = [
         {"line": line_number(source, m.start()), "function": nearest_function(functions, line_number(source, m.start()))}
         for m in re.finditer(r"InputState::new\(", source)
     ]
     sliders = []
-    for name in ["volume_slider", "seek_slider", "eq_sliders", "eq_preamp_slider"]:
-        match = re.search(rf"{name}\s*:\s*Entity<SliderState>", source)
-        if match:
-            line = line_number(source, match.start())
-            sliders.append({"name": name, "line": line, "function": nearest_function(functions, line)})
+    for match in re.finditer(
+        r"^\s*([a-z0-9_]+)\s*:\s*(?:Vec<)?Entity<SliderState>", source, re.M
+    ):
+        name = match.group(1)
+        line = line_number(source, match.start())
+        sliders.append(
+            {
+                "name": name,
+                "line": line,
+                "function": nearest_function(functions, line),
+                "collection": "Vec<" in match.group(0),
+            }
+        )
 
-    return {"pages": pages, "actions": actions, "controls": controls, "inputs": inputs, "sliders": sliders}
+    main_source = source.split("#[cfg(test)]", 1)[0]
+    additional_surface = {
+        "on_click_occurrences": len(re.findall(r"\.on_click\(", main_source)),
+        "input_state_constructors": len(re.findall(r"InputState::new\(", main_source)),
+        "slider_state_constructors": len(re.findall(r"SliderState::new\(", main_source)),
+        "slider_widget_usages": len(re.findall(r"Slider::new\(", main_source)),
+        "footer_link_button_sites": len(re.findall(r'Button::new\(format!\("footer-link-', main_source)),
+        "linked_section_title_helpers": len(re.findall(r"fn linked_section_title\(", main_source)),
+    }
+    return {
+        "pages": pages,
+        "actions": actions,
+        "controls": controls,
+        "inputs": inputs,
+        "sliders": sliders,
+        "additional_interactive_surface": additional_surface,
+        "denominator_note": (
+            f"{len(controls)} button-like source sites (Button::new/ListItem::new extractor) "
+            "each carry a stable_id; this is still a source-site subset, not an exhaustive "
+            "unique interactive-control/state denominator; additional_interactive_surface "
+            "reports other interactive constructs separately"
+        ),
+    }
 
 
 def load_matrix(path: Path) -> list[dict[str, Any]]:

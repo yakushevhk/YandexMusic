@@ -26,6 +26,14 @@ const MAX_SEARCH_CHARS: usize = 200;
 const MAX_POSITION_SECONDS: f64 = 14.0 * 24.0 * 60.0 * 60.0;
 const STATS_MAP_LIMIT: usize = 2_000;
 const STATS_DAY_LIMIT: usize = 1_096;
+const LEGACY_MIGRATION_OWNER_FILE: &str = "legacy-account-migration.json";
+const LEGACY_STORE_FILES: [&str; 5] = [
+    "history.json",
+    "stats.json",
+    "recent-searches.json",
+    "positions.json",
+    "bookmarks.json",
+];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct HistoryEntry {
@@ -33,6 +41,20 @@ pub struct HistoryEntry {
     pub played_at: u64,
     pub position: f64,
     pub completed: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct AccountActivity {
+    pub history: Vec<HistoryEntry>,
+    pub stats: ListeningStats,
+    pub recent_searches: Vec<String>,
+    pub playback_positions: HashMap<String, f64>,
+    pub bookmarks: HashMap<String, Vec<f64>>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct LegacyAccountOwner {
+    owner_uid: u64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -187,6 +209,111 @@ fn ensure_private_dir(root: &Path) -> io::Result<()> {
         fs::set_permissions(root, fs::Permissions::from_mode(0o700))?;
     }
     Ok(())
+}
+
+pub fn account_root(uid: u64) -> PathBuf {
+    account_root_in(&config_dir(), uid)
+}
+
+fn account_root_in(root: &Path, uid: u64) -> PathBuf {
+    root.join("accounts").join(format!("account-{uid}"))
+}
+
+fn read_legacy_owner_in(root: &Path) -> StoreResult<Option<u64>> {
+    let path = data_path_in(root, LEGACY_MIGRATION_OWNER_FILE);
+    match read_limited(&path, MAX_STORE_BYTES) {
+        Ok(bytes) => {
+            let (owner, _) = parse_store::<LegacyAccountOwner>(&path, &bytes)?;
+            Ok(Some(owner.owner_uid))
+        }
+        Err(StoreError::Io(err)) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err),
+    }
+}
+
+fn ensure_legacy_owner_in(root: &Path, uid: u64) -> StoreResult<bool> {
+    if let Some(owner) = read_legacy_owner_in(root)? {
+        return Ok(owner == uid);
+    }
+    save_json_in(
+        root,
+        LEGACY_MIGRATION_OWNER_FILE,
+        &LegacyAccountOwner { owner_uid: uid },
+    )?;
+    Ok(true)
+}
+
+/// Copy pre-namespace root stores into the first account that logs in.
+/// Originals are intentionally retained untouched (private `0700` config dir)
+/// and the ownership marker prevents another account from ever claiming them.
+fn migrate_legacy_stores_in(root: &Path, uid: u64) {
+    let has_legacy = LEGACY_STORE_FILES.iter().any(|name| {
+        fs::symlink_metadata(data_path_in(root, name))
+            .map(|metadata| metadata.file_type().is_file())
+            .unwrap_or(false)
+    });
+    if !has_legacy {
+        return;
+    }
+    match ensure_legacy_owner_in(root, uid) {
+        Ok(true) => {}
+        Ok(false) => return,
+        Err(err) => {
+            record_load_notice(
+                "legacy account migration",
+                format!(
+                    "could not claim legacy stores ({err}); originals retained untouched and not loaded"
+                ),
+            );
+            return;
+        }
+    }
+    let account = account_root_in(root, uid);
+    if let Err(err) = ensure_private_dir(&account) {
+        record_load_notice(
+            "legacy account migration",
+            format!("could not prepare account directory ({err}); originals retained untouched"),
+        );
+        return;
+    }
+    for name in LEGACY_STORE_FILES {
+        let source = data_path_in(root, name);
+        let destination = data_path_in(&account, name);
+        if !source.is_file() || destination.exists() {
+            continue;
+        }
+        match read_limited(&source, MAX_STORE_BYTES) {
+            Ok(bytes) => {
+                if let Err(err) = atomic_write_private(&destination, &bytes) {
+                    record_load_notice(
+                        "legacy account migration",
+                        format!("{name}: copy failed ({err}); original retained untouched"),
+                    );
+                }
+            }
+            Err(err) => record_load_notice(
+                "legacy account migration",
+                format!("{name}: skipped ({err}); original retained untouched"),
+            ),
+        }
+    }
+}
+
+pub fn load_account_activity(uid: u64) -> AccountActivity {
+    load_account_activity_in(&config_dir(), uid)
+}
+
+fn load_account_activity_in(root: &Path, uid: u64) -> AccountActivity {
+    migrate_legacy_stores_in(root, uid);
+    let account = account_root_in(root, uid);
+    let _ = ensure_private_dir(&account);
+    AccountActivity {
+        history: load_history_in(&account),
+        stats: load_stats_in(&account),
+        recent_searches: load_recent_searches_in(&account),
+        playback_positions: load_playback_positions_in(&account),
+        bookmarks: load_bookmarks_in(&account),
+    }
 }
 
 fn read_limited(path: &Path, max_bytes: usize) -> StoreResult<Vec<u8>> {
@@ -490,23 +617,20 @@ fn sanitize_history(entries: &mut Vec<HistoryEntry>) {
     entries.truncate(HISTORY_LIMIT);
 }
 
-pub fn load_history() -> Vec<HistoryEntry> {
-    load_history_in(&config_dir())
-}
-
 fn load_history_in(root: &Path) -> Vec<HistoryEntry> {
     let mut history: Vec<HistoryEntry> = load_json_in(root, "history.json");
     sanitize_history(&mut history);
     history
 }
 
-pub fn push_history(
+pub fn push_history_for_account(
+    uid: u64,
     history: &mut Vec<HistoryEntry>,
     track: &Track,
     position: f64,
     completed: bool,
 ) -> StoreResult<()> {
-    push_history_in(&config_dir(), history, track, position, completed)
+    push_history_in(&account_root(uid), history, track, position, completed)
 }
 
 fn push_history_in(
@@ -556,16 +680,20 @@ fn sanitize_stats(stats: &mut ListeningStats) {
     cap_u64_map(&mut stats.plays_by_track, STATS_MAP_LIMIT);
 }
 
-pub fn load_stats() -> ListeningStats {
-    let mut stats: ListeningStats = load_json("stats.json");
+fn load_stats_in(root: &Path) -> ListeningStats {
+    let mut stats: ListeningStats = load_json_in(root, "stats.json");
     sanitize_stats(&mut stats);
     stats
 }
 
-pub fn save_stats(stats: &ListeningStats) -> StoreResult<()> {
+fn save_stats_in(root: &Path, stats: &ListeningStats) -> StoreResult<()> {
     let mut stats = stats.clone();
     sanitize_stats(&mut stats);
-    save_json("stats.json", &stats)
+    save_json_in(root, "stats.json", &stats)
+}
+
+pub fn save_stats_for_account(uid: u64, stats: &ListeningStats) -> StoreResult<()> {
+    save_stats_in(&account_root(uid), stats)
 }
 
 fn normalized_search_key(query: &str) -> String {
@@ -583,10 +711,6 @@ fn bounded_search_display(query: &str) -> String {
     collapsed.chars().take(MAX_SEARCH_CHARS).collect()
 }
 
-pub fn load_recent_searches() -> Vec<String> {
-    load_recent_searches_in(&config_dir())
-}
-
 fn load_recent_searches_in(root: &Path) -> Vec<String> {
     let mut searches: Vec<String> = load_json_in(root, "recent-searches.json");
     let mut seen = HashSet::new();
@@ -602,8 +726,12 @@ fn load_recent_searches_in(root: &Path) -> Vec<String> {
     searches
 }
 
-pub fn push_recent_search(searches: &mut Vec<String>, query: &str) -> StoreResult<()> {
-    push_recent_search_in(&config_dir(), searches, query)
+pub fn push_recent_search_for_account(
+    uid: u64,
+    searches: &mut Vec<String>,
+    query: &str,
+) -> StoreResult<()> {
+    push_recent_search_in(&account_root(uid), searches, query)
 }
 
 fn push_recent_search_in(root: &Path, searches: &mut Vec<String>, query: &str) -> StoreResult<()> {
@@ -630,8 +758,8 @@ impl ClearActivityReport {
     }
 }
 
-pub fn clear_activity() -> ClearActivityReport {
-    clear_activity_in(&config_dir())
+pub fn clear_activity_for_account(uid: u64) -> ClearActivityReport {
+    clear_activity_in(&account_root(uid))
 }
 
 fn clear_activity_in(root: &Path) -> ClearActivityReport {
@@ -700,18 +828,17 @@ fn sanitize_positions(positions: &mut HashMap<String, f64>) {
     cap_string_keyed_map(positions, POSITIONS_LIMIT);
 }
 
-pub fn load_playback_positions() -> HashMap<String, f64> {
-    load_playback_positions_in(&config_dir())
-}
-
 fn load_playback_positions_in(root: &Path) -> HashMap<String, f64> {
     let mut positions: HashMap<String, f64> = load_json_in(root, "positions.json");
     sanitize_positions(&mut positions);
     positions
 }
 
-pub fn save_playback_positions(positions: &HashMap<String, f64>) -> StoreResult<()> {
-    save_playback_positions_in(&config_dir(), positions)
+pub fn save_playback_positions_for_account(
+    uid: u64,
+    positions: &HashMap<String, f64>,
+) -> StoreResult<()> {
+    save_playback_positions_in(&account_root(uid), positions)
 }
 
 fn save_playback_positions_in(root: &Path, positions: &HashMap<String, f64>) -> StoreResult<()> {
@@ -739,14 +866,17 @@ fn sanitize_bookmarks(bookmarks: &mut HashMap<String, Vec<f64>>) {
     cap_string_keyed_map(bookmarks, BOOKMARK_TRACK_LIMIT);
 }
 
-pub fn load_bookmarks() -> HashMap<String, Vec<f64>> {
-    let mut bookmarks: HashMap<String, Vec<f64>> = load_json("bookmarks.json");
+fn load_bookmarks_in(root: &Path) -> HashMap<String, Vec<f64>> {
+    let mut bookmarks: HashMap<String, Vec<f64>> = load_json_in(root, "bookmarks.json");
     sanitize_bookmarks(&mut bookmarks);
     bookmarks
 }
 
-pub fn save_bookmarks(bookmarks: &HashMap<String, Vec<f64>>) -> StoreResult<()> {
-    save_bookmarks_in(&config_dir(), bookmarks)
+pub fn save_bookmarks_for_account(
+    uid: u64,
+    bookmarks: &HashMap<String, Vec<f64>>,
+) -> StoreResult<()> {
+    save_bookmarks_in(&account_root(uid), bookmarks)
 }
 
 fn save_bookmarks_in(root: &Path, bookmarks: &HashMap<String, Vec<f64>>) -> StoreResult<()> {
@@ -1094,6 +1224,92 @@ mod tests {
             fs::read(root.join("history.json")).unwrap(),
             b"[\"truncated"
         );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn account_namespaces_isolate_all_activity_stores() {
+        let root = fixture_root("account-isolation");
+        let track = Track {
+            id: "fixture-track".into(),
+            title: "Synthetic".into(),
+            duration_ms: 60_000,
+            remember_position: true,
+            content_type: "podcast".into(),
+            ..Default::default()
+        };
+        let account_a = account_root_in(&root, 101);
+        let mut history_a = Vec::new();
+        push_history_in(&account_a, &mut history_a, &track, 12.0, false).unwrap();
+        let mut stats_a = ListeningStats::default();
+        stats_a.add_listen(&track, 12.0, false, false);
+        save_stats_in(&account_a, &stats_a).unwrap();
+        let mut searches_a = Vec::new();
+        push_recent_search_in(&account_a, &mut searches_a, "synthetic query").unwrap();
+        let mut positions_a = HashMap::new();
+        positions_a.insert("longform:fixture-track".to_string(), 12.0);
+        save_playback_positions_in(&account_a, &positions_a).unwrap();
+        let mut bookmarks_a = HashMap::new();
+        bookmarks_a.insert("longform:fixture-track".to_string(), vec![5.0]);
+        save_bookmarks_in(&account_a, &bookmarks_a).unwrap();
+
+        let activity_a = load_account_activity_in(&root, 101);
+        assert_eq!(activity_a.history.len(), 1);
+        let activity_b = load_account_activity_in(&root, 202);
+        assert!(activity_b.history.is_empty());
+        assert_eq!(activity_b.stats.total_seconds, 0);
+        assert!(activity_b.recent_searches.is_empty());
+        assert!(activity_b.playback_positions.is_empty());
+        assert!(activity_b.bookmarks.is_empty());
+        assert_eq!(load_account_activity_in(&root, 101).history.len(), 1);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn legacy_root_data_migrates_once_to_first_account_and_is_retained() {
+        let root = fixture_root("legacy-account-migration");
+        let track = Track {
+            id: "legacy-track".into(),
+            duration_ms: 60_000,
+            remember_position: true,
+            content_type: "podcast".into(),
+            ..Default::default()
+        };
+        let mut legacy_history = Vec::new();
+        push_history_in(&root, &mut legacy_history, &track, 15.0, false).unwrap();
+        save_playback_positions_in(
+            &root,
+            &HashMap::from([("longform:legacy-track".to_string(), 15.0)]),
+        )
+        .unwrap();
+        save_bookmarks_in(
+            &root,
+            &HashMap::from([("longform:legacy-track".to_string(), vec![7.0])]),
+        )
+        .unwrap();
+        let legacy_before = fs::read(root.join("history.json")).unwrap();
+
+        let activity_first = load_account_activity_in(&root, 303);
+        assert_eq!(activity_first.history.len(), 1);
+        assert_eq!(
+            activity_first.playback_positions["longform:legacy-track"],
+            15.0
+        );
+        assert_eq!(activity_first.bookmarks["longform:legacy-track"], vec![7.0]);
+        assert!(root.join("history.json").is_file());
+        assert_eq!(fs::read(root.join("history.json")).unwrap(), legacy_before);
+
+        let activity_second = load_account_activity_in(&root, 404);
+        assert!(activity_second.history.is_empty());
+        assert!(activity_second.playback_positions.is_empty());
+        assert!(activity_second.bookmarks.is_empty());
+
+        // Existing namespaced data must never be overwritten by migration.
+        let mut replacement = activity_first.history.clone();
+        replacement.clear();
+        save_json_in(&account_root_in(&root, 303), "history.json", &replacement).unwrap();
+        let _ = load_account_activity_in(&root, 303);
+        assert!(load_account_activity_in(&root, 303).history.is_empty());
         let _ = fs::remove_dir_all(root);
     }
 }

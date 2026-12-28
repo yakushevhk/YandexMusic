@@ -1764,7 +1764,49 @@ fn kazakh_text(russian: &str) -> Option<&'static str> {
         "Быстрые подсказки" => "Жылдам ұсыныстар",
         "Аудио-worker остановлен; команды воспроизведения отклоняются. Перезапустите приложение." => "Аудио-worker тоқтады; ойнату командалары қабылданбайды. Қолданбаны қайта іске қосыңыз.",
         "Плеер занят: часть быстрых команд отклонена" => "Плеер бос емес: жылдам командалардың бір бөлігі қабылданбады",
-        _ => return None,
+                "YANDEX_MUSIC_TOKEN задан в окружении: после перезапуска приложение снова использует его автоматически." => "YANDEX_MUSIC_TOKEN ортада көрсетілген: қайта іске қосқаннан кейін қолданба оны автоматты түрде пайдаланады.",
+        "Автообновление отключено в dev-сборке" => "Автоөңдеу dev-жинақта өшірілген",
+        "Аудио-устройство отключено или нестабильно. Автоматический fallback уже пробовал другое устройство; выберите рабочее устройство в настройках звука." => "Аудио-құрылғы ажыратылған немесе тұрақсыз. Автоматты fallback басқа құрылғыны сынап көрді; дыбыс баптауларынан жұмыс істейтін құрылғыны таңдаңыз.",
+        "Для этой платформы нет готовой сборки обновления" => "Бұл платформа үшін дайын жаңарту жинағы жоқ",
+        "Добавлено в избранное" => "Таңдаулыларға қосылды",
+        "Не удалось загрузить станции" => "Станцияларды жүктеу мүмкін болмады",
+        "Остановка после текущего трека/главы" => "Ағымдағы трек/тараудан кейін тоқтату",
+        "Остановка после трека/главы · звук затухает" => "Трек/тараудан кейін тоқтату · дыбыс басылуда",
+        "Открыть полноэкранный плеер" => "Толық экранды плеерді ашу",
+        "Отчёт скопирован для локальной проверки. Нажмите «Сообщить о проблеме» ещё раз, чтобы открыть черновик." => "Есеп жергілікті тексеру үшін көшірілді. Жобаны ашу үшін «Мәселе туралы хабарлау» түймесін қайта басыңыз.",
+        "Плейлист стал приватным" => "Плейлист жеке болды",
+        "Плейлист стал публичным" => "Плейлист жария болды",
+        "Проверка обновлений…" => "Жаңартулар тексерілуде…",
+        "Проверьте сеть и повторите попытку — список приходит из Rotor API." => "Желіні тексеріп, қайталап көріңіз — тізім Rotor API-ден келеді.",
+        "Ручная кнопка «Проверить» и автообновление только проверяют доступную версию; скачивание и установка начинаются после отдельной кнопки «Установить» и требуют встроенного публичного ключа Ed25519." => "«Тексеру» түймесі мен автоөңдеу тек қолжетімді нұсқаны тексереді; жүктеу мен орнату жеке «Орнату» түймесінен кейін басталады және жинаққа енгізілген Ed25519 жария кілтін қажет етеді.",
+        "Сеть оборвала поток — переподключаюсь с той же позиции" => "Желі ағынды үзді — сол позициядан қайта қосылудамын",
+        "Скачивание и установка обновления…" => "Жаңарту жүктелуде және орнатылуда…",
+        "Таймер сна выключен" => "Ұйқы таймері өшірілген",
+        "Точные слова: LRCLIB получит название, исполнителя, альбом и длительность трека" => "Нақты сөздер: LRCLIB трек атауын, орындаушыны, альбомды және ұзақтығын алады",
+        "Убрано из избранного" => "Таңдаулылардан алынды",
+        "Установка отключена: публичный ключ обновлений не встроен в сборку." => "Орнату өшірілген: жаңартулардың жария кілті жинаққа енгізілмеген.",
+        "Фокус-режим выключен" => "Фокус режимі өшірілген",
+        "Фокус-режим: панель скрыта" => "Фокус режимі: панельдер жасырылған",
+        "Настройки не сохранены локально: {}" => "Параметрлер жергілікті түрде сақталмады: {}",
+        "Загружаю всю коллекцию…" => "Бүкіл жинақ жүктелуде…",
+        "Загружаю ещё треки…" => "Қосымша тректер жүктелуде…",
+        "Подключено" => "Қосылған",
+        "Discovery mix собран из similar-tracks API" => "Discovery mix similar-tracks API арқылы жиналды",
+        "Локальная статистика не сохранена: {}" => "Жергілікті статистика сақталмады: {}",
+        "Локальная история не сохранена: {}" => "Жергілікті тарих сақталмады: {}",
+        "Позиция главы не сохранена локально: {}" => "Тарау позициясы жергілікті сақталмады: {}",
+        "Локальная позиция не обновлена: {}" => "Жергілікті позиция жаңартылмады: {}",
+        "Ошибка потока" => "Ағын қатесі",
+        "Открыть информацию о треке" => "Трек туралы ақпаратты ашу",
+        "GitHub временно ограничил проверку обновлений с этого IP. Попробуйте позже; для частых проверок можно задать YANDEXFAST_GITHUB_TOKEN." => "GitHub бұл IP-ден жаңартуларды тексеруді уақытша шектеді. Кейінірек қайталап көріңіз; жиі тексеру үшін YANDEXFAST_GITHUB_TOKEN орнатуға болады.",
+        "GitHub не ответил вовремя. Проверьте сеть и повторите проверку обновления." => "GitHub уақытында жауап бермеді. Желіні тексеріп, жаңартуды тексеруді қайталаңыз.",
+        "Не удалось подключиться к GitHub Releases. Проверьте сеть, прокси или VPN." => "GitHub Releases қызметіне қосылу мүмкін болмады. Желіні, проксиді немесе VPN-ды тексеріңіз.",
+        "Подписанные обновления не настроены: установка отключена до сборки с публичным ключом YANDEXFAST_UPDATE_PUBLIC_KEY." => "Қол қойылған жаңартулар бапталмаған: YANDEXFAST_UPDATE_PUBLIC_KEY жария кілтімен жинақтағанша орнату өшірілген.",
+        "Контрольная сумма обновления не совпала. Установка отменена, файл не применён." => "Жаңартудың бақылау сомасы сәйкес келмеді. Орнату тоқтатылды, файл қолданылмады.",
+        "В релизе нет сборки для этой платформы. Установка не начиналась." => "Релизде бұл платформа үшін жинақ жоқ. Орнату басталған жоқ.",
+        "Нет прав на запись в путь установки. Обновление не установлено." => "Орнату жолына жазу құқығы жоқ. Жаңарту орнатылмады.",
+        "Не удалось установить обновление: {}" => "Жаңартуды орнату мүмкін болмады: {}",
+_ => return None,
     })
 }
 
@@ -2278,7 +2320,49 @@ fn uzbek_text(russian: &str) -> Option<&'static str> {
         "Быстрые подсказки" => "Tezkor tavsiyalar",
         "Аудио-worker остановлен; команды воспроизведения отклоняются. Перезапустите приложение." => "Audio-worker to‘xtadi; ijro buyruqlari rad etiladi. Ilovani qayta ishga tushiring.",
         "Плеер занят: часть быстрых команд отклонена" => "Pleyer band: tez buyruqlarning bir qismi rad etildi",
-        _ => return None,
+                "YANDEX_MUSIC_TOKEN задан в окружении: после перезапуска приложение снова использует его автоматически." => "YANDEX_MUSIC_TOKEN muhitda belgilangan: qayta ishga tushgandan so‘ng ilova undan avtomatik foydalanadi.",
+        "Автообновление отключено в dev-сборке" => "Avtoyangilash dev-buildda o‘chirilgan",
+        "Аудио-устройство отключено или нестабильно. Автоматический fallback уже пробовал другое устройство; выберите рабочее устройство в настройках звука." => "Audio qurilma uzilgan yoki beqaror. Avtomatik fallback boshqa qurilmani sinab ko‘rdi; tovush sozlamalaridan ishlaydigan qurilmani tanlang.",
+        "Для этой платформы нет готовой сборки обновления" => "Bu platforma uchun tayyor yangilanish buildi yo‘q",
+        "Добавлено в избранное" => "Tanlanganlarga qo‘shildi",
+        "Не удалось загрузить станции" => "Stansiyalarni yuklab bo‘lmadi",
+        "Остановка после текущего трека/главы" => "Joriy trek/bobdan keyin to‘xtatish",
+        "Остановка после трека/главы · звук затухает" => "Trek/bobdan keyin to‘xtatish · tovush pasaymoqda",
+        "Открыть полноэкранный плеер" => "To‘liq ekran pleerini ochish",
+        "Отчёт скопирован для локальной проверки. Нажмите «Сообщить о проблеме» ещё раз, чтобы открыть черновик." => "Hisobot mahalliy tekshirish uchun nusxalandi. Qoralamani ochish uchun «Muammo haqida xabar berish» tugmasini yana bosing.",
+        "Плейлист стал приватным" => "Pleylist shaxsiy bo‘ldi",
+        "Плейлист стал публичным" => "Pleylist ommaviy bo‘ldi",
+        "Проверка обновлений…" => "Yangilanishlar tekshirilmoqda…",
+        "Проверьте сеть и повторите попытку — список приходит из Rotor API." => "Tarmoqni tekshirib, qayta urinib ko‘ring — ro‘yxat Rotor API’dan keladi.",
+        "Ручная кнопка «Проверить» и автообновление только проверяют доступную версию; скачивание и установка начинаются после отдельной кнопки «Установить» и требуют встроенного публичного ключа Ed25519." => "«Tekshirish» tugmasi va avtoyangilash faqat mavjud versiyani tekshiradi; yuklash va o‘rnatish alohida «O‘rnatish» tugmasidan keyin boshlanadi va buildga kiritilgan Ed25519 ochiq kalitini talab qiladi.",
+        "Сеть оборвала поток — переподключаюсь с той же позиции" => "Tarmoq oqimni uzdi — xuddi shu joydan qayta ulanmoqda",
+        "Скачивание и установка обновления…" => "Yangilanish yuklanmoqda va o‘rnatilmoqda…",
+        "Таймер сна выключен" => "Uyqu taymeri o‘chirilgan",
+        "Точные слова: LRCLIB получит название, исполнителя, альбом и длительность трека" => "Aniq so‘zlar: LRCLIB trek nomi, ijrochi, albom va davomiylikni oladi",
+        "Убрано из избранного" => "Tanlanganlardan olindi",
+        "Установка отключена: публичный ключ обновлений не встроен в сборку." => "O‘rnatish o‘chirilgan: yangilanishlarning ochiq kaliti buildga kiritilmagan.",
+        "Фокус-режим выключен" => "Fokus rejimi o‘chirilgan",
+        "Фокус-режим: панель скрыта" => "Fokus rejimi: panellar yashirilgan",
+        "Настройки не сохранены локально: {}" => "Sozlamalar mahalliy saqlanmadi: {}",
+        "Загружаю всю коллекцию…" => "Butun to‘plam yuklanmoqda…",
+        "Загружаю ещё треки…" => "Yana treklar yuklanmoqda…",
+        "Подключено" => "Ulangan",
+        "Discovery mix собран из similar-tracks API" => "Discovery mix similar-tracks API orqali yig‘ildi",
+        "Локальная статистика не сохранена: {}" => "Mahalliy statistika saqlanmadi: {}",
+        "Локальная история не сохранена: {}" => "Mahalliy tarix saqlanmadi: {}",
+        "Позиция главы не сохранена локально: {}" => "Bob pozitsiyasi mahalliy saqlanmadi: {}",
+        "Локальная позиция не обновлена: {}" => "Mahalliy pozitsiya yangilanmadi: {}",
+        "Ошибка потока" => "Oqim xatosi",
+        "Открыть информацию о треке" => "Trek haqidagi ma’lumotni ochish",
+        "GitHub временно ограничил проверку обновлений с этого IP. Попробуйте позже; для частых проверок можно задать YANDEXFAST_GITHUB_TOKEN." => "GitHub ushbu IP manzildan yangilanishlarni tekshirishni vaqtincha chekladi. Keyinroq urinib ko‘ring; tez-tez tekshirish uchun YANDEXFAST_GITHUB_TOKEN ni belgilang.",
+        "GitHub не ответил вовремя. Проверьте сеть и повторите проверку обновления." => "GitHub o‘z vaqtida javob bermadi. Tarmoqni tekshirib, yangilanishni tekshirishni qayta urinib ko‘ring.",
+        "Не удалось подключиться к GitHub Releases. Проверьте сеть, прокси или VPN." => "GitHub Releases ga ulanib bo‘lmadi. Tarmoq, proksi yoki VPN ni tekshiring.",
+        "Подписанные обновления не настроены: установка отключена до сборки с публичным ключом YANDEXFAST_UPDATE_PUBLIC_KEY." => "Imzolangan yangilanishlar sozlanmagan: YANDEXFAST_UPDATE_PUBLIC_KEY ochiq kaliti bilan build qilinguncha o‘rnatish o‘chirilgan.",
+        "Контрольная сумма обновления не совпала. Установка отменена, файл не применён." => "Yangilanishning nazorat summasi mos kelmadi. O‘rnatish bekor qilindi, fayl qo‘llanmadi.",
+        "В релизе нет сборки для этой платформы. Установка не начиналась." => "Relizda bu platforma uchun build yo‘q. O‘rnatish boshlanmadi.",
+        "Нет прав на запись в путь установки. Обновление не установлено." => "O‘rnatish yo‘liga yozish huquqi yo‘q. Yangilanish o‘rnatilmadi.",
+        "Не удалось установить обновление: {}" => "Yangilanishni o‘rnatib bo‘lmadi: {}",
+_ => return None,
     })
 }
 
@@ -2481,14 +2565,6 @@ fn software_rendering() -> bool {
     cfg!(target_os = "linux") && !std::path::Path::new("/dev/dri").exists()
 }
 
-fn load_playback_positions() -> HashMap<String, f64> {
-    local::load_playback_positions()
-}
-
-fn save_playback_positions(positions: &HashMap<String, f64>) -> local::StoreResult<()> {
-    local::save_playback_positions(positions)
-}
-
 fn load_settings() -> AppSettings {
     local::load_json("settings.json")
 }
@@ -2674,6 +2750,7 @@ pub struct YandexFast {
     wave_visual_updated_at: Instant,
     stations: Vec<StationInfo>,
     stations_loading: bool,
+    stations_failed: bool,
     wave_radio_started: bool,
     wave_refill_loading: bool,
     wave_focus_mode: bool,
@@ -4436,60 +4513,48 @@ fn linked_section_title(
     title: impl Into<SharedString>,
     link: &str,
     cx: &mut Context<YandexFast>,
-) -> Stateful<Div> {
+) -> AnyElement {
     let link = nonmusic_link_url(link);
-    let has_link = !link.is_empty();
-    div()
-        .id(id)
-        .group("nonmusic-block-title")
+    let title = title.into();
+    if link.is_empty() {
+        return div()
+            .id(id)
+            .h_flex()
+            .items_center()
+            .gap_1()
+            .child(section_title(title))
+            .into_any_element();
+    }
+    gpui_kit::base::Button::new(id)
+        .accessibility_label(title.to_string())
         .h_flex()
         .items_center()
         .gap_1()
-        .when(has_link, |this| this.cursor_pointer())
-        .child(section_title(title))
-        .when(has_link, |this| {
-            this.child(
-                div()
-                    .relative()
-                    .size(px(24.))
-                    .flex_shrink_0()
-                    .child(
-                        div()
-                            .absolute()
-                            .left_0()
-                            .top_0()
-                            .group_hover("nonmusic-block-title", |this| this.invisible())
-                            .child(
-                                Icon::new(IconName::ChevronRight)
-                                    .with_size(px(24.))
-                                    .text_color(color_muted()),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .absolute()
-                            .left(px(8.))
-                            .top_0()
-                            .invisible()
-                            .group_hover("nonmusic-block-title", |this| this.visible())
-                            .child(
-                                Icon::new(IconName::ChevronRight)
-                                    .with_size(px(24.))
-                                    .text_color(color_muted()),
-                            ),
-                    ),
-            )
+        .px(px(0.))
+        .py(px(0.))
+        .rounded(px(0.))
+        .cursor_pointer()
+        .hover(|this| this.bg(color_fg().opacity(0.06)))
+        .focus_visible(|this| {
+            this.bg(focus_surface())
+                .border_1()
+                .border_color(focus_ring_color())
         })
-        .on_click(cx.listener(move |this, _, _, cx| {
-            if link.is_empty() {
-                return;
-            }
+        .child(section_title(title))
+        .child(
+            Icon::new(IconName::ChevronRight)
+                .with_size(px(24.))
+                .text_color(color_muted()),
+        )
+        .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
             if let Some(internal) = parse_yandex_music_link(&link) {
                 this.open_yandex_link(internal, cx);
             } else {
                 let _ = open::that(&link);
             }
+            this.restore_root_after_pointer_click(event, window, cx);
         }))
+        .into_any_element()
 }
 
 fn page_title(title: impl Into<SharedString>) -> Div {
@@ -6710,14 +6775,15 @@ fn process_performance_sample() -> (Option<f32>, Option<f32>) {
 }
 
 fn cached_cover_variant(url: &str) -> Option<PathBuf> {
-    if let Some(path) = COVER_PATH_CACHE
+    let cached = COVER_PATH_CACHE
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .get(url)
-        .cloned()
-    {
-        // Cache maintenance может удалить старый файл после превышения лимита.
-        // Тогда stale entry убираем и один раз проходим обычный filesystem lookup.
+        .cloned();
+    if let Some(path) = cached {
+        // Cache maintenance или явная очистка могут удалить старый файл.
+        // Не держим первый MutexGuard на время повторного lock: это deadlock
+        // (R08), поэтому guard освобождён сразу после клонирования path.
         if path.exists() {
             return Some(path);
         }
@@ -7214,6 +7280,74 @@ fn spawn_cache_maintenance() {
         prune_cache_directory(&cache_dir().join("covers"), 768 * 1024 * 1024);
         prune_cache_directory(&cache_dir().join("wave"), 96 * 1024 * 1024);
     });
+}
+
+const MAX_PLAYLIST_IMPORT_BYTES: usize = 4 * 1024 * 1024;
+
+fn read_bounded_utf8_file(path: &Path, max_bytes: usize) -> io::Result<String> {
+    let metadata = fs::metadata(path)?;
+    if !metadata.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "path is not a regular file",
+        ));
+    }
+    if metadata.len() > max_bytes as u64 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!(
+                "file is too large ({} > {} bytes)",
+                metadata.len(),
+                max_bytes
+            ),
+        ));
+    }
+    let file = fs::File::open(path)?;
+    let mut bytes = Vec::with_capacity(metadata.len().min(64 * 1024) as usize);
+    file.take(max_bytes as u64 + 1).read_to_end(&mut bytes)?;
+    if bytes.len() > max_bytes {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("file exceeds {max_bytes} bytes"),
+        ));
+    }
+    String::from_utf8(bytes)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "file is not valid UTF-8"))
+}
+
+fn clear_cache_subdirs(cache_root: &Path) {
+    for name in ["covers", "wave"] {
+        let dir = cache_root.join(name);
+        if let Ok(entries) = fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_file() {
+                    let _ = fs::remove_file(path);
+                }
+            }
+        }
+    }
+}
+
+fn notification_layout(viewport_width: f32, content_width: f32, immersive: bool) -> (f32, f32) {
+    if immersive {
+        let width = (viewport_width - 160.0).clamp(200.0, 500.0);
+        let left = ((viewport_width - width) / 2.0).max(80.0);
+        (left, width)
+    } else {
+        let width = (content_width - 32.0).clamp(120.0, 500.0);
+        let left = (content_width - width - 16.0).max(16.0);
+        (left, width)
+    }
+}
+
+fn notification_top_offset(immersive: bool, has_error: bool, error_lines: usize) -> f32 {
+    let base = if immersive { 48.0 } else { -36.0 };
+    if has_error {
+        base + 48.0 + (error_lines.saturating_sub(1) as f32 * 20.0) + 8.0
+    } else {
+        base
+    }
 }
 
 fn directory_size_mb(path: &Path) -> f64 {
@@ -8783,6 +8917,7 @@ impl YandexFast {
             wave_visual_updated_at: Instant::now(),
             stations: Vec::new(),
             stations_loading: false,
+            stations_failed: false,
             wave_radio_started: false,
             wave_refill_loading: false,
             wave_focus_mode: false,
@@ -8814,7 +8949,7 @@ impl YandexFast {
             position: 0.0,
             position_save_last: 0.0,
             position_sync_last: 0.0,
-            playback_positions: load_playback_positions(),
+            playback_positions: HashMap::new(),
             listen_recorded_generation: 0,
             pending_resume_position: None,
             pending_seek_target: None,
@@ -8859,10 +8994,10 @@ impl YandexFast {
             sleep_timer: None,
             sleep_timer_minutes: None,
             sleep_fade_active: false,
-            history: local::load_history(),
-            stats: local::load_stats(),
-            recent_searches: local::load_recent_searches(),
-            bookmarks: local::load_bookmarks(),
+            history: Vec::new(),
+            stats: ListeningStats::default(),
+            recent_searches: Vec::new(),
+            bookmarks: HashMap::new(),
             sidebar_order: normalized_sidebar_order(&settings.sidebar_order),
             pinned_playlists: settings.pinned_playlists.clone(),
             pinned_albums: settings.pinned_albums.clone(),
@@ -8956,10 +9091,12 @@ impl YandexFast {
         }
         let storage_notices = local::take_load_notices();
         if !storage_notices.is_empty() {
-            app.show_error(format!(
+            let message = app.localized_format(
                 "Локальное хранилище восстановлено частично: {}. Исходные файлы сохранены; более новая схема не перезаписывается.",
-                storage_notices.join("; ")
-            ));
+                "Local storage was partially recovered: {}. Original files were preserved; a newer schema is never overwritten.",
+                &[&storage_notices.join("; ")],
+            );
+            app.show_error(message);
             cx.notify();
         }
         app
@@ -8983,7 +9120,17 @@ impl YandexFast {
         if let Some((russian, english)) = connectivity_error_text(&error) {
             return self.tr(russian, english).to_string();
         }
-        humanize_error(error)
+        let humanized = humanize_error(error);
+        if self.interface_language != InterfaceLanguage::Russian {
+            if let Some(detail) = humanized.strip_prefix("Яндекс API:") {
+                return self.localized_format(
+                    "Яндекс API: {}",
+                    "Yandex API: {}",
+                    &[detail.trim_start()],
+                );
+            }
+        }
+        humanized
     }
 
     fn show_error(&mut self, error: String) {
@@ -9135,7 +9282,11 @@ impl YandexFast {
             window_height: self.window_height,
         };
         if let Err(err) = save_settings(&settings) {
-            self.status = format!("Настройки не сохранены локально: {err}");
+            self.status = self.localized_format(
+                "Настройки не сохранены локально: {}",
+                "Settings not saved locally: {}",
+                &[&err.to_string()],
+            );
         }
     }
 
@@ -9159,61 +9310,148 @@ impl YandexFast {
 
     fn apply_update_event(&mut self, event: UpdateEvent) {
         if let UpdateEvent::Installed { version, .. } = &event {
-            self.show_notice(format!(
-                "Обновление {version} установлено. Перезапустите приложение."
-            ));
+            let notice = self.localized_format(
+                "Обновление {} установлено. Перезапустите приложение.",
+                "Update {} installed. Restart the app.",
+                &[version],
+            );
+            self.show_notice(notice);
         }
         self.update_status = event;
     }
 
     fn restart_after_update(&mut self, cx: &mut Context<Self>) {
         if let Err(error) = crate::updater::restart_updated_app() {
-            self.show_error(format!("Не удалось перезапустить приложение: {error:#}"));
+            let message = self.localized_format(
+                "Не удалось перезапустить приложение: {}",
+                "Could not restart the app: {}",
+                &[&format!("{error:#}")],
+            );
+            self.show_error(message);
             cx.notify();
         }
     }
 
+    fn update_notes(&self, notes: Option<&str>) -> String {
+        let Some(notes) = notes.map(str::trim).filter(|notes| !notes.is_empty()) else {
+            return String::new();
+        };
+        format!(
+            "\n\n{}:\n{}",
+            self.tr("Что нового", "What's new"),
+            notes.lines().take(8).collect::<Vec<_>>().join("\n")
+        )
+    }
+
+    fn localized_update_error(&self, error: &str) -> String {
+        for (russian, english) in [
+            (
+                "GitHub временно ограничил проверку обновлений с этого IP. Попробуйте позже; для частых проверок можно задать YANDEXFAST_GITHUB_TOKEN.",
+                "GitHub temporarily rate-limited update checks from this IP. Try again later; set YANDEXFAST_GITHUB_TOKEN for frequent checks.",
+            ),
+            (
+                "GitHub не ответил вовремя. Проверьте сеть и повторите проверку обновления.",
+                "GitHub did not respond in time. Check your network and retry the update check.",
+            ),
+            (
+                "Не удалось подключиться к GitHub Releases. Проверьте сеть, прокси или VPN.",
+                "Could not connect to GitHub Releases. Check the network, proxy or VPN.",
+            ),
+            (
+                "Подписанные обновления не настроены: установка отключена до сборки с публичным ключом YANDEXFAST_UPDATE_PUBLIC_KEY.",
+                "Signed updates are not configured: installation is disabled until built with the YANDEXFAST_UPDATE_PUBLIC_KEY public key.",
+            ),
+            (
+                "Контрольная сумма обновления не совпала. Установка отменена, файл не применён.",
+                "The update checksum did not match. Installation was cancelled and the file was not applied.",
+            ),
+            (
+                "В релизе нет сборки для этой платформы. Установка не начиналась.",
+                "This release has no build for this platform. Installation was not started.",
+            ),
+            (
+                "Нет прав на запись в путь установки. Обновление не установлено.",
+                "No permission to write to the install path. The update was not installed.",
+            ),
+        ] {
+            if error == russian {
+                return self.tr(russian, english).to_string();
+            }
+        }
+        if let Some(detail) = error.strip_prefix("Не удалось установить обновление: ")
+        {
+            return self.localized_format(
+                "Не удалось установить обновление: {}",
+                "Could not install the update: {}",
+                &[detail],
+            );
+        }
+        error.to_string()
+    }
+
     fn update_status_text(&self) -> String {
         match &self.update_status {
-            UpdateEvent::Disabled => "Автообновление отключено в dev-сборке".into(),
-            UpdateEvent::UnsupportedPlatform => {
-                "Для этой платформы нет готовой сборки обновления".into()
-            }
-            UpdateEvent::Checking => "Проверка обновлений…".into(),
+            UpdateEvent::Disabled => self
+                .tr(
+                    "Автообновление отключено в dev-сборке",
+                    "Auto-update is disabled in dev builds",
+                )
+                .into(),
+            UpdateEvent::UnsupportedPlatform => self
+                .tr(
+                    "Для этой платформы нет готовой сборки обновления",
+                    "No update build is available for this platform",
+                )
+                .into(),
+            UpdateEvent::Checking => self
+                .tr("Проверка обновлений…", "Checking for updates…")
+                .into(),
             UpdateEvent::Downloading { percent } => match percent {
-                Some(percent) => format!("Скачивание и установка обновления: {percent}%"),
-                None => "Скачивание и установка обновления…".into(),
+                Some(percent) => self.localized_format(
+                    "Скачивание и установка обновления: {}%",
+                    "Downloading and installing update: {}%",
+                    &[&percent.to_string()],
+                ),
+                None => self
+                    .tr(
+                        "Скачивание и установка обновления…",
+                        "Downloading and installing update…",
+                    )
+                    .into(),
             },
-            UpdateEvent::UpToDate { version } => format!("Установлена актуальная версия {version}"),
+            UpdateEvent::UpToDate { version } => self.localized_format(
+                "Установлена актуальная версия {}",
+                "Version {} is up to date",
+                &[version],
+            ),
             UpdateEvent::Available { version, notes } => {
-                let notes = notes
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|notes| !notes.is_empty())
-                    .map(|notes| {
-                        format!(
-                            "\n\nЧто нового:\n{}",
-                            notes.lines().take(8).collect::<Vec<_>>().join("\n")
+                let base = self.localized_format(
+                    "Доступна версия {}. Нажмите «Установить» — скачивание начнётся только после этого.",
+                    "Version {} is available. Click “Install” — download starts only after that.",
+                    &[version],
+                );
+                let suffix = if crate::updater::signed_install_configured() {
+                    String::new()
+                } else {
+                    format!(
+                        " {}",
+                        self.tr(
+                            "Установка отключена: публичный ключ обновлений не встроен в сборку.",
+                            "Installation is disabled: the update public key is not compiled into this build.",
                         )
-                    })
-                    .unwrap_or_default();
-                format!("Доступна версия {version}. Нажмите «Установить» — скачивание начнётся только после этого.{notes}")
+                    )
+                };
+                format!("{base}{suffix}{}", self.update_notes(notes.as_deref()))
             }
             UpdateEvent::Installed { version, notes } => {
-                let notes = notes
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|notes| !notes.is_empty())
-                    .map(|notes| {
-                        format!(
-                            "\n\nЧто нового:\n{}",
-                            notes.lines().take(8).collect::<Vec<_>>().join("\n")
-                        )
-                    })
-                    .unwrap_or_default();
-                format!("Версия {version} установлена — нужен перезапуск{notes}")
+                let base = self.localized_format(
+                    "Версия {} установлена — нужен перезапуск",
+                    "Version {} installed — restart required",
+                    &[version],
+                );
+                format!("{base}{}", self.update_notes(notes.as_deref()))
             }
-            UpdateEvent::Error(error) => error.clone(),
+            UpdateEvent::Error(error) => self.localized_update_error(error),
         }
     }
 
@@ -9221,13 +9459,25 @@ impl YandexFast {
         match self.sleep_timer {
             Some(SleepTimer::At(at)) => {
                 let seconds = at.saturating_duration_since(Instant::now()).as_secs();
-                format!("Сон через {}:{:02}", seconds / 60, seconds % 60)
+                self.localized_format(
+                    "Сон через {}:{}",
+                    "Sleep in {}:{}",
+                    &[&(seconds / 60).to_string(), &format!("{:02}", seconds % 60)],
+                )
             }
-            Some(SleepTimer::EndOfTrack) if self.sleep_fade_active => {
-                "Остановка после трека/главы · звук затухает".into()
-            }
-            Some(SleepTimer::EndOfTrack) => "Остановка после текущего трека/главы".into(),
-            None => "Таймер сна выключен".into(),
+            Some(SleepTimer::EndOfTrack) if self.sleep_fade_active => self
+                .tr(
+                    "Остановка после трека/главы · звук затухает",
+                    "Stopping after current track/chapter · fading out",
+                )
+                .into(),
+            Some(SleepTimer::EndOfTrack) => self
+                .tr(
+                    "Остановка после текущего трека/главы",
+                    "Stopping after current track/chapter",
+                )
+                .into(),
+            None => self.tr("Таймер сна выключен", "Sleep timer is off").into(),
         }
     }
 
@@ -9361,10 +9611,17 @@ impl YandexFast {
         let key = Self::playlist_key(&playlist);
         if let Some(index) = self.pinned_playlists.iter().position(|item| item == &key) {
             self.pinned_playlists.remove(index);
-            self.show_notice(format!("«{}» откреплён", playlist.title));
+            let message =
+                self.localized_format("«{}» откреплён", "“{}” unpinned", &[&playlist.title]);
+            self.show_notice(message);
         } else {
             self.pinned_playlists.push(key);
-            self.show_notice(format!("«{}» закреплён в боковой панели", playlist.title));
+            let message = self.localized_format(
+                "«{}» закреплён в боковой панели",
+                "“{}” pinned to the sidebar",
+                &[&playlist.title],
+            );
+            self.show_notice(message);
         }
         self.persist_settings();
         cx.notify();
@@ -9403,10 +9660,16 @@ impl YandexFast {
             .position(|item| item == &artist.id)
         {
             self.pinned_artists.remove(index);
-            self.show_notice(format!("{} откреплён", artist.name));
+            let message = self.localized_format("{} откреплён", "{} unpinned", &[&artist.name]);
+            self.show_notice(message);
         } else {
             self.pinned_artists.push(artist.id.clone());
-            self.show_notice(format!("{} закреплён в коллекции", artist.name));
+            let message = self.localized_format(
+                "{} закреплён в коллекции",
+                "{} pinned to collection",
+                &[&artist.name],
+            );
+            self.show_notice(message);
         }
         self.persist_settings();
         cx.notify();
@@ -9448,7 +9711,7 @@ impl YandexFast {
 
     fn diagnostics_report(&self) -> String {
         let version = latest_changelog().0;
-        let cache = cache_dir();
+        let cache_size_mb = self.cover_cache_mb + self.wave_cache_mb;
         let network = crate::api::network_stats();
         format!(
             "YandexFast diagnostics\nversion: {version}\npackage: {}\nos: {}\narch: {}\nsoftware rendering: {}\nanimation: {:?}/{:?}\nfps: {:.1}\ncpu: {}\nmemory: {}\naudio output: {}\nstream: {}\nplayback: {}\nposition: {:.1}/{:.1}s\nbuffer: {:.0}%\nprefetch: {} ready, {} pending\nnetwork: {} requests, {} errors, {:.1} MiB\ncache: {:.1} MiB ({})\nupdate status: {}\n",
@@ -9490,7 +9753,7 @@ impl YandexFast {
             network.requests,
             network.errors,
             network.response_bytes as f64 / 1024.0 / 1024.0,
-            directory_size_mb(&cache),
+            cache_size_mb,
             "path redacted",
             self.update_status_text(),
         )
@@ -9536,17 +9799,6 @@ impl YandexFast {
     }
 
     fn clear_visual_cache(&mut self, cx: &mut Context<Self>) {
-        for name in ["covers", "wave"] {
-            let dir = cache_dir().join(name);
-            if let Ok(entries) = fs::read_dir(&dir) {
-                for entry in entries.flatten() {
-                    let path = entry.path();
-                    if path.is_file() {
-                        let _ = fs::remove_file(path);
-                    }
-                }
-            }
-        }
         let mut urls: Vec<String> = self
             .current_track
             .as_ref()
@@ -9597,7 +9849,8 @@ impl YandexFast {
         }
         self.cover_cache_mb = 0.0;
         self.wave_cache_mb = 0.0;
-        self.prefetch_covers(urls, cx);
+        // Show feedback immediately; deleting potentially many cache files and
+        // refetching covers must never block the UI event loop.
         self.show_notice(
             localized_interface_text(
                 self.interface_language,
@@ -9608,6 +9861,15 @@ impl YandexFast {
         );
         cx.notify();
         cx.spawn(async move |this, cx| {
+            cx.background_spawn(async move {
+                clear_cache_subdirs(&cache_dir());
+            })
+            .await;
+            this.update(cx, |this, cx| {
+                this.prefetch_covers(urls, cx);
+                cx.notify();
+            })
+            .ok();
             for delay in [18_u64, 24_u64] {
                 cx.background_spawn(async move {
                     std::thread::sleep(Duration::from_secs(delay));
@@ -9621,7 +9883,11 @@ impl YandexFast {
     }
 
     fn clear_local_activity(&mut self, cx: &mut Context<Self>) {
-        let report = local::clear_activity();
+        let report = self
+            .account
+            .as_ref()
+            .map(|account| local::clear_activity_for_account(account.uid))
+            .unwrap_or_default();
         if report.cleared.contains(&"history") {
             self.history.clear();
         }
@@ -9647,8 +9913,10 @@ impl YandexFast {
                 .map(|(name, _)| name.as_str())
                 .collect::<Vec<_>>()
                 .join(", ");
-            self.show_error(format!(
-                "Локальная очистка выполнена частично; не удалось перезаписать: {failed}. Токен, настройки, закладки и прогресс не затронуты."
+            self.show_error(self.localized_format(
+                "Локальная очистка выполнена частично; не удалось перезаписать: {}. Токен, настройки, закладки и прогресс не затронуты.",
+                "Local clearing partially failed; could not rewrite: {}. Token, settings, bookmarks and chapter progress were not touched.",
+                &[&failed],
             ));
         }
         cx.notify();
@@ -9728,7 +9996,12 @@ impl YandexFast {
             self.lyrics_offsets.insert(track.id.clone(), next);
         }
         self.persist_settings();
-        self.show_notice(format!("Сдвиг текста: {:+.1} с", next));
+        let message = self.localized_format(
+            "Сдвиг текста: {} с",
+            "Lyrics offset: {} s",
+            &[&format!("{next:+.1}")],
+        );
+        self.show_notice(message);
         cx.notify();
     }
 
@@ -9742,8 +10015,11 @@ impl YandexFast {
         self.word_synced_lyrics = !self.word_synced_lyrics;
         if self.word_synced_lyrics {
             self.show_notice(
-                "Точные слова: LRCLIB получит название, исполнителя, альбом и длительность трека"
-                    .into(),
+                self.tr(
+                    "Точные слова: LRCLIB получит название, исполнителя, альбом и длительность трека",
+                    "Word timing: LRCLIB will receive the track title, artist, album and duration",
+                )
+                .into(),
             );
         }
         self.persist_settings();
@@ -9776,8 +10052,11 @@ impl YandexFast {
                 cx.write_to_clipboard(ClipboardItem::new_string(report.clone()));
                 self.diagnostics_reviewed_report = Some(report);
                 self.show_notice(
-                    "Отчёт скопирован для локальной проверки. Нажмите «Сообщить о проблеме» ещё раз, чтобы открыть черновик."
-                        .into(),
+                    self.tr(
+                        "Отчёт скопирован для локальной проверки. Нажмите «Сообщить о проблеме» ещё раз, чтобы открыть черновик.",
+                        "The report was copied for local review. Click “Report an issue” again to open the draft.",
+                    )
+                    .into(),
                 );
             }
             IssueDraftDecision::Open(url) => {
@@ -10249,7 +10528,11 @@ impl YandexFast {
                             }
                             self.pending_resume_position = Some(self.position.max(0.0));
                             self.show_notice(
-                                "Сеть оборвала поток — переподключаюсь с той же позиции".into(),
+                                self.tr(
+                                    "Сеть оборвала поток — переподключаюсь с той же позиции",
+                                    "The network interrupted the stream — reconnecting from the same position",
+                                )
+                                .into(),
                             );
                             self.play_current(cx);
                             dirty = true;
@@ -10274,10 +10557,11 @@ impl YandexFast {
                 }
                 PlayerEvent::OutputFailed => {
                     self.audio_output_failed = true;
-                    self.show_error(
-                        "Аудио-устройство отключено или нестабильно. Автоматический fallback уже пробовал другое устройство; выберите рабочее устройство в настройках звука."
-                            .into(),
+                    let message = self.tr(
+                        "Аудио-устройство отключено или нестабильно. Автоматический fallback уже пробовал другое устройство; выберите рабочее устройство в настройках звука.",
+                        "The audio device is disconnected or unstable. Automatic fallback already tried another device; choose a working device in sound settings.",
                     );
+                    self.show_error(message.into());
                     dirty = true;
                 }
                 PlayerEvent::Error(err) => {
@@ -10425,23 +10709,42 @@ impl YandexFast {
                         let local_fixture = token == "local-device-fixture-token";
                         if persist && !local_fixture {
                             if let Err(err) = save_token(&token) {
-                                this.show_error(format!(
-                                    "Токен не сохранён локально: {err:#}. Вход работает только до перезапуска."
-                                ));
+                                let message = this.localized_format(
+                                    "Токен не сохранён локально: {}. Вход работает только до перезапуска.",
+                                    "Token was not saved locally: {}. Login works only until restart.",
+                                    &[&format!("{err:#}")],
+                                );
+                                this.show_error(message);
                             }
                         }
                         this.player.stop();
                         this.reset_account_scoped_state();
                         this.token = token;
                         let avatar_url = account.avatar_url.clone();
+                        let account_uid = account.uid;
                         this.account = Some(account);
+                        let activity = local::load_account_activity(account_uid);
+                        this.history = activity.history;
+                        this.stats = activity.stats;
+                        this.recent_searches = activity.recent_searches;
+                        this.playback_positions = activity.playback_positions;
+                        this.bookmarks = activity.bookmarks;
+                        let storage_notices = local::take_load_notices();
+                        if !storage_notices.is_empty() {
+                            let message = this.localized_format(
+                                "Локальное хранилище аккаунта: {}",
+                                "Account local storage: {}",
+                                &[&storage_notices.join("; ")],
+                            );
+                            this.show_error(message);
+                        }
                         if !avatar_url.is_empty() {
                             this.prefetch_covers(vec![avatar_url], cx);
                         }
                         this.status = if local_fixture {
                             "Local fixture connected".into()
                         } else {
-                            "Подключено".into()
+                            this.tr("Подключено", "Connected").into()
                         };
                         this.set_page(Page::Home);
                         if local_fixture {
@@ -11514,10 +11817,11 @@ impl YandexFast {
         let account_epoch = self.account_epoch;
         self.liked_tracks_loading = true;
         self.status = if autoplay_after {
-            "Загружаю всю коллекцию…".into()
+            self.tr("Загружаю всю коллекцию…", "Loading the whole collection…")
         } else {
-            "Загружаю ещё треки…".into()
-        };
+            self.tr("Загружаю ещё треки…", "Loading more tracks…")
+        }
+        .into();
         cx.notify();
         let order: HashMap<String, usize> = request_ids
             .iter()
@@ -11559,7 +11863,7 @@ impl YandexFast {
                         }
                         this.prefetch_covers(cover_urls_for_tracks(&loaded_now), cx);
                         this.liked_tracks_retry_after = None;
-                        this.status = "Подключено".into();
+                        this.status = this.tr("Подключено", "Connected").into();
                         if autoplay_after {
                             this.play_loaded_liked_tracks(cx);
                         }
@@ -11635,7 +11939,11 @@ impl YandexFast {
                             .into(),
                         );
                     }
-                    Err(err) => this.show_error(format!("Плейлист: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Плейлист: {}",
+                        "Playlist: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -11741,14 +12049,21 @@ impl YandexFast {
                                 }
                             }
                         }
-                        this.show_notice(if like {
-                            "Добавлено в избранное".into()
-                        } else {
-                            "Убрано из избранного".into()
-                        });
+                        this.show_notice(
+                            if like {
+                                this.tr("Добавлено в избранное", "Added to favorites")
+                            } else {
+                                this.tr("Убрано из избранного", "Removed from favorites")
+                            }
+                            .into(),
+                        );
                         this.load_library(cx);
                     }
-                    Err(err) => this.show_error(format!("Избранное: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Избранное: {}",
+                        "Favorites: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -11810,9 +12125,18 @@ impl YandexFast {
                                 item.track_count += 1;
                             }
                         }
-                        this.show_notice(format!("«{}» добавлен в плейлист", track.title));
+                        let message = this.localized_format(
+                            "«{}» добавлен в плейлист",
+                            "“{}” added to playlist",
+                            &[&track.title],
+                        );
+                        this.show_notice(message);
                     }
-                    Err(err) => this.show_error(format!("Добавление в плейлист: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Добавление в плейлист: {}",
+                        "Add to playlist: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -11871,9 +12195,18 @@ impl YandexFast {
                                 item.track_count += 1;
                             }
                         }
-                        this.show_notice(format!("«{}» добавлен в плейлист", track.title));
+                        let message = this.localized_format(
+                            "«{}» добавлен в плейлист",
+                            "“{}” added to playlist",
+                            &[&track.title],
+                        );
+                        this.show_notice(message);
                     }
-                    Err(err) => this.show_error(format!("Добавление в плейлист: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Добавление в плейлист: {}",
+                        "Add to playlist: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -11930,11 +12263,22 @@ impl YandexFast {
                 fs::write(&text_path, playlist_text(&tracks)).map_err(anyhow::Error::from)
             });
         match result {
-            Ok(()) => self.show_notice(format!(
-                "Плейлист экспортирован в JSON, CSV и текст: {}",
-                dir.display()
-            )),
-            Err(err) => self.show_error(format!("Экспорт плейлиста: {err:#}")),
+            Ok(()) => {
+                let message = self.localized_format(
+                    "Плейлист экспортирован в JSON, CSV и текст: {}",
+                    "Playlist exported to JSON, CSV and text: {}",
+                    &[&dir.display().to_string()],
+                );
+                self.show_notice(message);
+            }
+            Err(err) => {
+                let message = self.localized_format(
+                    "Экспорт плейлиста: {}",
+                    "Playlist export: {}",
+                    &[&format!("{err:#}")],
+                );
+                self.show_error(message);
+            }
         }
         cx.notify();
     }
@@ -11966,7 +12310,7 @@ impl YandexFast {
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
-                    let text = fs::read_to_string(&path)?;
+                    let text = read_bounded_utf8_file(&path, MAX_PLAYLIST_IMPORT_BYTES)?;
                     let client = YandexClient::new(token);
                     let fallback_title = path
                         .file_stem()
@@ -12014,13 +12358,22 @@ impl YandexFast {
             this.update(cx, |this, cx| {
                 match result {
                     Ok((playlist, added, total)) => {
-                        this.show_notice(format!(
+                        let message = this.localized_format(
                             "Плейлист «{}» импортирован: {} из {} треков",
-                            playlist.title, added, total
-                        ));
+                            "Playlist “{}” imported: {} of {} tracks",
+                            &[&playlist.title, &added.to_string(), &total.to_string()],
+                        );
+                        this.show_notice(message);
                         this.load_library(cx);
                     }
-                    Err(err) => this.show_error(format!("Импорт плейлиста: {err:#}")),
+                    Err(err) => {
+                        let message = this.localized_format(
+                            "Импорт плейлиста: {}",
+                            "Playlist import: {}",
+                            &[&format!("{err:#}")],
+                        );
+                        this.show_error(message);
+                    }
                 }
                 cx.notify();
             })
@@ -12100,7 +12453,11 @@ impl YandexFast {
                             &updated.title,
                         ));
                     }
-                    Err(err) => this.show_error(format!("Переименование плейлиста: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Переименование плейлиста: {}",
+                        "Playlist rename: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -12177,7 +12534,11 @@ impl YandexFast {
                             .into(),
                         );
                     }
-                    Err(err) => this.show_error(format!("Описание плейлиста: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Описание плейлиста: {}",
+                        "Playlist description: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -12220,13 +12581,20 @@ impl YandexFast {
                 match result {
                     Ok(updated) => {
                         this.sync_playlist_update(&updated);
-                        this.show_notice(if updated.visibility == "public" {
-                            "Плейлист стал публичным".into()
-                        } else {
-                            "Плейлист стал приватным".into()
-                        });
+                        this.show_notice(
+                            if updated.visibility == "public" {
+                                this.tr("Плейлист стал публичным", "Playlist is now public")
+                            } else {
+                                this.tr("Плейлист стал приватным", "Playlist is now private")
+                            }
+                            .into(),
+                        );
                     }
-                    Err(err) => this.show_error(format!("Видимость плейлиста: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Видимость плейлиста: {}",
+                        "Playlist visibility: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -12291,7 +12659,11 @@ impl YandexFast {
                         );
                         this.open_playlist(playlist.clone(), None, false, cx);
                     }
-                    Err(err) => this.show_error(format!("Обложка плейлиста: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Обложка плейлиста: {}",
+                        "Playlist cover: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -12380,7 +12752,12 @@ impl YandexFast {
         self.queue_selection_anchor = None;
         if removed > 0 {
             self.prefetch_upcoming_audio(cx);
-            self.show_notice(format!("Убрано из очереди: {removed}"));
+            let message = self.localized_format(
+                "Убрано из очереди: {}",
+                "Removed from queue: {}",
+                &[&removed.to_string()],
+            );
+            self.show_notice(message);
         } else {
             self.show_notice(
                 localized_interface_text(
@@ -12473,7 +12850,11 @@ impl YandexFast {
                                 *tracks = original.clone();
                             }
                         }
-                        this.show_error(format!("Изменение порядка: {err:#}"));
+                        this.show_error(this.localized_format(
+                            "Изменение порядка: {}",
+                            "Reorder: {}",
+                            &[&format!("{err:#}")],
+                        ));
                     }
                 }
                 cx.notify();
@@ -12566,7 +12947,11 @@ impl YandexFast {
                             .into(),
                         );
                     }
-                    Err(err) => this.show_error(format!("Изменение порядка: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Изменение порядка: {}",
+                        "Reorder: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -12629,10 +13014,19 @@ impl YandexFast {
                 }
                 match result {
                     Ok(removed) => {
-                        this.show_notice(format!("Убрано из плейлиста: {removed}"));
+                        let message = this.localized_format(
+                            "Убрано из плейлиста: {}",
+                            "Removed from playlist: {}",
+                            &[&removed.to_string()],
+                        );
+                        this.show_notice(message);
                         this.open_playlist(playlist, None, false, cx);
                     }
-                    Err(err) => this.show_error(format!("Плейлист: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Плейлист: {}",
+                        "Playlist: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -12671,7 +13065,12 @@ impl YandexFast {
                     item.track_count = item.track_count.saturating_sub(1);
                 }
             }
-            self.show_notice(format!("«{}» убран из плейлиста", track.title));
+            let message = self.localized_format(
+                "«{}» убран из плейлиста",
+                "“{}” removed from playlist",
+                &[&track.title],
+            );
+            self.show_notice(message);
             cx.notify();
             return;
         }
@@ -12713,9 +13112,18 @@ impl YandexFast {
                                 item.track_count = item.track_count.saturating_sub(1);
                             }
                         }
-                        this.show_notice(format!("«{}» убран из плейлиста", track.title));
+                        let message = this.localized_format(
+                            "«{}» убран из плейлиста",
+                            "“{}” removed from playlist",
+                            &[&track.title],
+                        );
+                        this.show_notice(message);
                     }
-                    Err(err) => this.show_error(format!("Удаление из плейлиста: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Удаление из плейлиста: {}",
+                        "Remove from playlist: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -12759,7 +13167,11 @@ impl YandexFast {
                             .into(),
                         );
                     }
-                    Err(err) => this.show_error(format!("Удаление плейлиста: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Удаление плейлиста: {}",
+                        "Delete playlist: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -12808,7 +13220,11 @@ impl YandexFast {
                         this.search_loading = false;
                         match result {
                             Ok(track) => this.play_tracks(vec![track], 0, cx),
-                            Err(err) => this.show_error(format!("Ссылка на трек: {err:#}")),
+                            Err(err) => this.show_error(this.localized_format(
+                                "Ссылка на трек: {}",
+                                "Track link: {}",
+                                &[&format!("{err:#}")],
+                            )),
                         }
                         cx.notify();
                     })
@@ -12880,8 +13296,19 @@ impl YandexFast {
             self.open_yandex_link(link, cx);
             return;
         }
-        if let Err(err) = local::push_recent_search(&mut self.recent_searches, &query) {
-            self.show_notice(format!("Недавний поиск не сохранён локально: {err}"));
+        if let Some(account_uid) = self.account.as_ref().map(|account| account.uid) {
+            if let Err(err) = local::push_recent_search_for_account(
+                account_uid,
+                &mut self.recent_searches,
+                &query,
+            ) {
+                let message = self.localized_format(
+                    "Недавний поиск не сохранён локально: {}",
+                    "Recent search not saved locally: {}",
+                    &[&err.to_string()],
+                );
+                self.show_notice(message);
+            }
         }
         self.set_page(Page::Search);
         self.search_loading = true;
@@ -13103,7 +13530,11 @@ impl YandexFast {
                             block: Box::new(block),
                         });
                     }
-                    Err(err) => this.show_error(format!("Подборка: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Подборка: {}",
+                        "Mix: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -13174,7 +13605,11 @@ impl YandexFast {
                             popular_tracks,
                         });
                     }
-                    Err(err) => this.show_error(format!("Концерт: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Концерт: {}",
+                        "Concert: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -13228,7 +13663,11 @@ impl YandexFast {
                         this.prefetch_covers(urls, cx);
                         this.detail = Some(DetailData::Album { album, tracks });
                     }
-                    Err(err) => this.show_error(format!("Альбом: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Альбом: {}",
+                        "Album: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -13306,7 +13745,11 @@ impl YandexFast {
                             similar_artists,
                         });
                     }
-                    Err(err) => this.show_error(format!("Артист: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Артист: {}",
+                        "Artist: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -13375,7 +13818,11 @@ impl YandexFast {
                         this.prefetch_covers(urls, cx);
                         this.detail = Some(DetailData::Playlist { playlist, tracks });
                     }
-                    Err(err) => this.show_error(format!("Плейлист: {err:#}")),
+                    Err(err) => this.show_error(this.localized_format(
+                        "Плейлист: {}",
+                        "Playlist: {}",
+                        &[&format!("{err:#}")],
+                    )),
                 }
                 cx.notify();
             })
@@ -13791,7 +14238,12 @@ impl YandexFast {
                         .into(),
                     );
                 } else {
-                    this.status = "Discovery mix собран из similar-tracks API".into();
+                    this.status = this
+                        .tr(
+                            "Discovery mix собран из similar-tracks API",
+                            "Discovery mix built from similar-tracks API",
+                        )
+                        .into();
                     this.play_tracks(result, 0, cx);
                 }
                 cx.notify();
@@ -13806,6 +14258,7 @@ impl YandexFast {
             return;
         }
         self.stations_loading = true;
+        self.stations_failed = false;
         cx.notify();
         let token = self.token.clone();
         let account_epoch = self.account_epoch;
@@ -13834,9 +14287,11 @@ impl YandexFast {
                             .filter(|url| !url.is_empty())
                             .collect();
                         this.stations = stations;
+                        this.stations_failed = false;
                         this.prefetch_covers(covers, cx);
                     }
                     Err(err) => {
+                        this.stations_failed = true;
                         this.show_error(format!("{}: {err:#}", this.tr("Станции", "Stations")))
                     }
                 }
@@ -14276,19 +14731,41 @@ impl YandexFast {
         let seconds = self.position.clamp(0.0, self.duration.max(self.position));
         if seconds >= 3.0 || completed || skipped {
             self.stats.add_listen(&track, seconds, completed, skipped);
-            if let Err(err) = local::save_stats(&self.stats) {
-                self.status = format!("Локальная статистика не сохранена: {err}");
-            }
-            if let Err(err) =
-                local::push_history(&mut self.history, &track, self.position, completed)
-            {
-                self.status = format!("Локальная история не сохранена: {err}");
+            if let Some(account_uid) = self.account.as_ref().map(|account| account.uid) {
+                if let Err(err) = local::save_stats_for_account(account_uid, &self.stats) {
+                    self.status = self.localized_format(
+                        "Локальная статистика не сохранена: {}",
+                        "Listening stats not saved locally: {}",
+                        &[&err.to_string()],
+                    );
+                }
+                if let Err(err) = local::push_history_for_account(
+                    account_uid,
+                    &mut self.history,
+                    &track,
+                    self.position,
+                    completed,
+                ) {
+                    self.status = self.localized_format(
+                        "Локальная история не сохранена: {}",
+                        "Local history not saved locally: {}",
+                        &[&err.to_string()],
+                    );
+                }
             }
         }
     }
 
     // Позиции книг/подкастов храним локально и только для треков, где Яндекс
     // явно присылает rememberPosition=true. Музыку этот файл не трогает.
+    fn save_account_playback_positions(&mut self) -> local::StoreResult<()> {
+        if let Some(account_uid) = self.account.as_ref().map(|account| account.uid) {
+            local::save_playback_positions_for_account(account_uid, &self.playback_positions)
+        } else {
+            Ok(())
+        }
+    }
+
     fn persist_playback_position(&mut self, force: bool) {
         let Some(track) = self.current_track.clone() else {
             return;
@@ -14306,8 +14783,12 @@ impl YandexFast {
             self.playback_positions
                 .insert(position_key.clone(), position);
             self.position_save_last = position;
-            if let Err(err) = save_playback_positions(&self.playback_positions) {
-                self.status = format!("Позиция главы не сохранена локально: {err}");
+            if let Err(err) = self.save_account_playback_positions() {
+                self.status = self.localized_format(
+                    "Позиция главы не сохранена локально: {}",
+                    "Chapter position not saved locally: {}",
+                    &[&err.to_string()],
+                );
             }
             if force || (position - self.position_sync_last).abs() >= 30.0 {
                 self.position_sync_last = position;
@@ -14343,8 +14824,12 @@ impl YandexFast {
 
     fn clear_playback_position(&mut self, position_key: &str) {
         if self.playback_positions.remove(position_key).is_some() {
-            if let Err(err) = save_playback_positions(&self.playback_positions) {
-                self.status = format!("Локальная позиция не обновлена: {err}");
+            if let Err(err) = self.save_account_playback_positions() {
+                self.status = self.localized_format(
+                    "Локальная позиция не обновлена: {}",
+                    "Local position not updated: {}",
+                    &[&err.to_string()],
+                );
             }
         }
     }
@@ -14503,7 +14988,12 @@ impl YandexFast {
                                     this.seek_preview.clear();
                                 }
                                 if resume_notice {
-                                    this.show_notice(format!("Продолжаю с {}", fmt_secs(position)));
+                                    let message = this.localized_format(
+                                        "Продолжаю с {}",
+                                        "Resuming from {}",
+                                        &[&fmt_secs(position)],
+                                    );
+                                    this.show_notice(message);
                                 }
                             }
                             if this.effective_animation_quality() != AnimationQuality::Eco {
@@ -14525,8 +15015,12 @@ impl YandexFast {
                             this.seek_dragging = false;
                             this.player.stop();
                             this.player_empty = true;
-                            this.show_error(format!("Поток: {err:#}"));
-                            this.status = "Ошибка потока".into();
+                            this.show_error(this.localized_format(
+                                "Поток: {}",
+                                "Stream: {}",
+                                &[&format!("{err:#}")],
+                            ));
+                            this.status = this.tr("Ошибка потока", "Stream error").into();
                         }
                     }
                     cx.notify();
@@ -15387,10 +15881,24 @@ impl YandexFast {
             entries.push(position);
             entries.sort_by(|a, b| a.total_cmp(b));
             entries.truncate(12);
-            if let Err(err) = local::save_bookmarks(&self.bookmarks) {
-                self.show_error(format!("Закладка не сохранена локально: {err}"));
+            let bookmark_saved = self
+                .account
+                .as_ref()
+                .map(|account| local::save_bookmarks_for_account(account.uid, &self.bookmarks))
+                .unwrap_or(Ok(()));
+            if let Err(err) = bookmark_saved {
+                self.show_error(self.localized_format(
+                    "Закладка не сохранена локально: {}",
+                    "Bookmark not saved locally: {}",
+                    &[&err.to_string()],
+                ));
             } else {
-                self.show_notice(format!("Закладка добавлена на {}", fmt_secs(position)));
+                let message = self.localized_format(
+                    "Закладка добавлена на {}",
+                    "Bookmark added at {}",
+                    &[&fmt_secs(position)],
+                );
+                self.show_notice(message);
             }
         }
         cx.notify();
@@ -15598,7 +16106,11 @@ impl YandexFast {
                         } else {
                             this.disliked_ids.remove(&track_id);
                         }
-                        this.show_error(format!("Дизлайк: {err:#}"));
+                        this.show_error(this.localized_format(
+                            "Дизлайк: {}",
+                            "Dislike: {}",
+                            &[&format!("{err:#}")],
+                        ));
                     }
                     cx.notify();
                 })
@@ -15718,7 +16230,11 @@ impl YandexFast {
                 }
                 if let Err(err) = result {
                     this.apply_like_state(track, liked, previous_library_index);
-                    this.show_error(format!("Лайк: {err:#}"));
+                    this.show_error(this.localized_format(
+                        "Лайк: {}",
+                        "Like: {}",
+                        &[&format!("{err:#}")],
+                    ));
                     cx.notify();
                 }
             })
@@ -16058,6 +16574,11 @@ impl YandexFast {
 
     fn reset_account_scoped_state(&mut self) {
         self.account_epoch = self.account_epoch.wrapping_add(1);
+        self.history.clear();
+        self.stats = ListeningStats::default();
+        self.recent_searches.clear();
+        self.bookmarks.clear();
+        self.playback_positions.clear();
         self.home = None;
         self.home_loading = false;
         self.home_failed = false;
@@ -16117,6 +16638,7 @@ impl YandexFast {
         self.wave_autoplay_after_load = false;
         self.stations.clear();
         self.stations_loading = false;
+        self.stations_failed = false;
         self.wave_radio_started = false;
         self.queue.clear();
         self.queue_item_ids.clear();
@@ -16198,8 +16720,11 @@ impl YandexFast {
         self.status = self.tr("Готов", "Ready").into();
         if env_token_active {
             self.show_notice(
-                "YANDEX_MUSIC_TOKEN задан в окружении: после перезапуска приложение снова использует его автоматически."
-                    .into(),
+                self.tr(
+                    "YANDEX_MUSIC_TOKEN задан в окружении: после перезапуска приложение снова использует его автоматически.",
+                    "YANDEX_MUSIC_TOKEN is set in the environment: the app will use it automatically after restart.",
+                )
+                .into(),
             );
         }
         self.context_menu = None;
@@ -18306,16 +18831,98 @@ impl YandexFast {
 
     fn toggle_wave_focus_mode(&mut self, cx: &mut Context<Self>) {
         self.wave_focus_mode = !self.wave_focus_mode;
-        self.show_notice(if self.wave_focus_mode {
-            "Фокус-режим: панель скрыта".into()
-        } else {
-            "Фокус-режим выключен".into()
-        });
+        self.show_notice(
+            if self.wave_focus_mode {
+                self.tr("Фокус-режим: панель скрыта", "Focus mode: panels hidden")
+            } else {
+                self.tr("Фокус-режим выключен", "Focus mode off")
+            }
+            .into(),
+        );
         cx.notify();
     }
 
     fn tr<'a>(&self, russian: &'a str, english: &'a str) -> &'a str {
         localized_interface_text(self.interface_language, russian, english)
+    }
+
+    fn render_notification_toast(
+        &self,
+        cx: &mut Context<Self>,
+        id: &'static str,
+        is_error: bool,
+        message: String,
+    ) -> Stateful<Div> {
+        let role = if is_error { Role::Alert } else { Role::Status };
+        let close_id = if is_error {
+            "error-notification-close"
+        } else {
+            "notice-notification-close"
+        };
+        div()
+            .id(id)
+            .role(role)
+            .aria_label(message.clone())
+            .min_h(px(48.))
+            .h_flex()
+            .when(is_error, |this| this.pl_4().pr_2().py_3())
+            .when(!is_error, |this| this.px_2().py_2())
+            .rounded_2xl()
+            .bg(color_panel().opacity(0.97))
+            .border_1()
+            .border_color(color_fg().opacity(0.18))
+            .shadow_lg()
+            .items_center()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .whitespace_normal()
+                    .text_size(px(14.))
+                    .line_height(px(20.))
+                    .text_color(color_fg())
+                    .child(message),
+            )
+            .child(
+                gpui_kit::base::Button::new(close_id)
+                    .accessibility_label(self.tr("Закрыть", "Close"))
+                    .size(px(32.))
+                    .ml_3()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .cursor_pointer()
+                    .border_1()
+                    .border_color(color_fg().opacity(0.0))
+                    .hover(|this| this.bg(color_fg().opacity(0.08)))
+                    .focus_visible(|this| this.bg(focus_surface()).border_color(focus_ring_color()))
+                    .child(
+                        Icon::new(IconName::Close)
+                            .with_size(px(20.))
+                            .text_color(color_fg()),
+                    )
+                    .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                        if is_error {
+                            this.error = None;
+                            this.error_at = None;
+                        } else {
+                            this.notice = None;
+                            this.notice_at = None;
+                        }
+                        this.restore_root_after_pointer_click(event, window, cx);
+                        cx.notify();
+                    })),
+            )
+    }
+
+    fn localized_format(&self, russian: &str, english: &str, args: &[&str]) -> String {
+        let mut text =
+            localized_interface_text(self.interface_language, russian, english).to_string();
+        for arg in args {
+            text = text.replacen("{}", arg, 1);
+        }
+        text
     }
 
     fn eq_preset_label(&self, preset: EqPreset) -> &'static str {
@@ -21793,7 +22400,43 @@ impl YandexFast {
             )
     }
 
-    fn unstable_music_screen(&self) -> Div {
+    fn retry_current_page_load(&mut self, cx: &mut Context<Self>) {
+        match self.page {
+            Page::Home | Page::Chart => {
+                self.home_failed = false;
+                self.load_home(cx);
+            }
+            Page::NonMusic => {
+                self.nonmusic_failed = false;
+                self.load_nonmusic(cx);
+            }
+            Page::Stations => {
+                self.stations_failed = false;
+                self.load_stations(cx);
+            }
+            Page::Library => {
+                self.library_failed = false;
+                self.load_library(cx);
+            }
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    fn route_retry_button(&mut self, cx: &mut Context<Self>) -> Div {
+        div().pt_2().w(px(140.)).child(
+            Button::new("route-error-retry")
+                .primary()
+                .label(self.tr("Повторить", "Retry"))
+                .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                    this.retry_current_page_load(cx);
+                    this.restore_root_after_pointer_click(event, window, cx);
+                })),
+        )
+    }
+
+    fn unstable_music_screen(&mut self, cx: &mut Context<Self>) -> Div {
+        let retry = self.route_retry_button(cx);
         div()
             .w_full()
             .h(px((self.viewport_height * 0.5).max(280.0)))
@@ -21843,7 +22486,8 @@ impl YandexFast {
                                         "Пока часть функций ограничена, но совсем скоро мы зазвучим в полную силу!",
                                         "Some features are limited for now, but very soon we will sound at full power!",
                                     )),
-                            ),
+                            )
+                            .child(retry),
                     ),
             )
     }
@@ -21882,19 +22526,27 @@ impl YandexFast {
         let link_rows: Vec<AnyElement> = links
             .into_iter()
             .map(|(id, label, url)| {
-                div()
-                    .id(format!("footer-link-{id}"))
-                    .cursor_pointer()
+                gpui_kit::base::Button::new(format!("footer-link-{id}"))
+                    .accessibility_label(label.clone())
+                    .px(px(0.))
+                    .py(px(0.))
+                    .rounded(px(0.))
                     .text_size(px(14.))
                     .line_height(px(20.))
                     .font_medium()
                     .text_color(color_fg())
-                    .whitespace_nowrap()
+                    .cursor_pointer()
                     .hover(|this| this.text_color(color_link_hover()))
-                    .child(label)
-                    .on_click(cx.listener(move |_, _, _, _| {
+                    .focus_visible(|this| {
+                        this.bg(focus_surface())
+                            .border_1()
+                            .border_color(focus_ring_color())
+                    })
+                    .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                         let _ = open::that(&url);
+                        this.restore_root_after_pointer_click(event, window, cx);
                     }))
+                    .child(label)
                     .into_any_element()
             })
             .collect();
@@ -21948,17 +22600,25 @@ impl YandexFast {
                             .child(format!("© {}  ", chrono::Local::now().format("%Y"))),
                     )
                     .child(
-                        div()
-                            .id("footer-yandex-music-link")
-                            .cursor_pointer()
+                        gpui_kit::base::Button::new("footer-yandex-music-link")
+                            .accessibility_label(self.tr("Яндекс Музыка", "Yandex Music"))
+                            .px(px(0.))
+                            .py(px(0.))
+                            .rounded(px(0.))
                             .text_size(px(14.))
                             .line_height(px(20.))
                             .font_medium()
                             .text_color(color_fg())
                             .hover(|this| this.text_color(color_link_hover()))
+                            .focus_visible(|this| {
+                                this.bg(focus_surface())
+                                    .border_1()
+                                    .border_color(focus_ring_color())
+                            })
                             .child(self.tr("Яндекс Музыка", "Yandex Music"))
-                            .on_click(cx.listener(|_, _, _, _| {
+                            .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
                                 let _ = open::that("https://music.yandex.ru");
+                                this.restore_root_after_pointer_click(event, window, cx);
                             })),
                     )
                     .child(
@@ -21970,18 +22630,28 @@ impl YandexFast {
                             .child(" • "),
                     )
                     .child(
-                        div()
-                            .id("footer-yandex-project-link")
-                            .cursor_pointer()
+                        gpui_kit::base::Button::new("footer-yandex-project-link")
+                            .accessibility_label(
+                                self.tr("Проект компании Яндекс", "A Yandex project"),
+                            )
+                            .px(px(0.))
+                            .py(px(0.))
+                            .rounded(px(0.))
                             .text_size(px(14.))
                             .line_height(px(20.))
                             .font_medium()
                             .text_color(color_fg())
                             .hover(|this| this.text_color(color_link_hover()))
+                            .focus_visible(|this| {
+                                this.bg(focus_surface())
+                                    .border_1()
+                                    .border_color(focus_ring_color())
+                            })
                             .child(self.tr("Проект компании Яндекс", "A Yandex project"))
-                            .on_click(cx.listener(move |_, _, _, _| {
+                            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                                 let _ =
                                     open::that(format!("https://yandex.ru/all?lang={language}"));
+                                this.restore_root_after_pointer_click(event, window, cx);
                             })),
                     ),
             )
@@ -22777,6 +23447,7 @@ impl YandexFast {
             );
 
         let for_you_active = !self.home_trends_tab;
+        let compact_home_tabs = self.viewport_width < 700.0;
         let home_tab = |id: &'static str,
                         active: bool,
                         cover_urls: Vec<String>,
@@ -22786,13 +23457,24 @@ impl YandexFast {
                 .accessibility_label(title.clone())
                 .aria_toggled(accesskit_toggled(active))
                 .h_flex()
-                .h(px(58.))
-                .flex_shrink_0()
+                .h(px(if compact_home_tabs { 52. } else { 58. }))
+                .flex_shrink(if compact_home_tabs { 1. } else { 0. })
+                .min_w_0()
                 .items_center()
-                .gap_2()
-                .py(px(10.))
-                .pl(px(if cover_urls.is_empty() { 24.0 } else { 10.0 }))
-                .pr(px(24.))
+                .gap(px(if compact_home_tabs { 6. } else { 8. }))
+                .py(px(if compact_home_tabs { 8. } else { 10. }))
+                .pl(px(if cover_urls.is_empty() {
+                    if compact_home_tabs {
+                        10.0
+                    } else {
+                        24.0
+                    }
+                } else if compact_home_tabs {
+                    6.0
+                } else {
+                    10.0
+                }))
+                .pr(px(if compact_home_tabs { 10.0 } else { 24.0 }))
                 .rounded_full()
                 .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
                 .cursor_pointer()
@@ -22823,13 +23505,13 @@ impl YandexFast {
                 .child(
                     div()
                         .v_flex()
-                        .max_w(px(180.))
+                        .max_w(px(if compact_home_tabs { 132. } else { 180. }))
                         .min_w_0()
                         .child(
                             div()
                                 .truncate()
-                                .text_size(px(20.))
-                                .line_height(px(22.))
+                                .text_size(px(if compact_home_tabs { 18. } else { 20. }))
+                                .line_height(px(if compact_home_tabs { 20. } else { 22. }))
                                 .font_bold()
                                 .text_color(color_fg())
                                 .child(title),
@@ -22838,8 +23520,8 @@ impl YandexFast {
                             this.child(
                                 div()
                                     .truncate()
-                                    .text_size(px(13.))
-                                    .line_height(px(18.))
+                                    .text_size(px(if compact_home_tabs { 12. } else { 13. }))
+                                    .line_height(px(if compact_home_tabs { 16. } else { 18. }))
                                     .font_medium()
                                     .text_color(color_muted())
                                     .child(subtitle),
@@ -22852,9 +23534,9 @@ impl YandexFast {
                 .id("home-landing-tabs")
                 .h_flex()
                 .w_full()
-                .gap_2()
+                .gap(px(if compact_home_tabs { 4. } else { 8. }))
                 .overflow_x_scroll()
-                .mb(-px(8.))
+                .mb(-px(if compact_home_tabs { 4. } else { 8. }))
                 .child(
                     home_tab(
                         "home-for-you-tab",
@@ -23083,7 +23765,7 @@ impl YandexFast {
         }
         let Some(home) = self.home.clone() else {
             return content
-                .child(self.unstable_music_screen())
+                .child(self.unstable_music_screen(cx))
                 .child(div().pt_8().pb_8().child(self.render_footer(cx)));
         };
         if let Some(landing) = home.landing.clone() {
@@ -23927,7 +24609,7 @@ impl YandexFast {
         }
         let Some(landing) = self.nonmusic.clone() else {
             return root
-                .child(div().mt_10().child(self.unstable_music_screen()))
+                .child(div().mt_10().child(self.unstable_music_screen(cx)))
                 .child(
                     div()
                         .pl_6()
@@ -23939,7 +24621,7 @@ impl YandexFast {
         };
         if landing.tabs.is_empty() {
             return root
-                .child(div().mt_10().child(self.unstable_music_screen()))
+                .child(div().mt_10().child(self.unstable_music_screen(cx)))
                 .child(
                     div()
                         .pl_6()
@@ -24309,7 +24991,7 @@ impl YandexFast {
         if self.page == Page::NonMusic && self.library.is_none() {
             return content
                 .child(page_title(self.tr("Книги и подкасты", "Books & Podcasts")))
-                .child(self.unstable_music_screen())
+                .child(self.unstable_music_screen(cx))
                 .child(div().pt_8().pb_6().child(self.render_footer(cx)));
         }
         let Some(library) = self.library.clone() else {
@@ -25626,6 +26308,7 @@ impl YandexFast {
             .map(|h| h.chart.clone())
             .unwrap_or_default();
         let dense_height = self.viewport_height < 620.0;
+        let retry = self.home_failed.then(|| self.route_retry_button(cx));
         div()
             .v_flex()
             .w_full()
@@ -25660,6 +26343,7 @@ impl YandexFast {
                         "No data yet. Check your connection.",
                     ),
                 ))
+                .when_some(retry, |this, retry| this.child(retry))
             })
             .when(!chart.is_empty(), |this| {
                 this.child(self.track_list(&chart, cx))
@@ -26244,13 +26928,32 @@ impl YandexFast {
             ));
         }
         if self.stations.is_empty() {
-            return content.child(empty_state(
-                self.tr("Станции пока не загружены", "Stations are not loaded yet"),
-                self.tr(
-                    "Проверьте сеть или откройте раздел ещё раз — список приходит из Rotor API.",
-                    "Check the network or open the section again — the list comes from the Rotor API.",
-                ),
-            ));
+            let retry = self.stations_failed.then(|| self.route_retry_button(cx));
+            let (title, body) = if self.stations_failed {
+                (
+                    self.tr("Не удалось загрузить станции", "Could not load stations"),
+                    self.tr(
+                        "Проверьте сеть и повторите попытку — список приходит из Rotor API.",
+                        "Check the network and retry — the list comes from the Rotor API.",
+                    ),
+                )
+            } else {
+                (
+                    self.tr("Станции пока не загружены", "Stations are not loaded yet"),
+                    self.tr(
+                        "Проверьте сеть или откройте раздел ещё раз — список приходит из Rotor API.",
+                        "Check the network or open the section again — the list comes from the Rotor API.",
+                    ),
+                )
+            };
+            let mut empty = div()
+                .v_flex()
+                .items_center()
+                .child(empty_state(title, body));
+            if let Some(retry) = retry {
+                empty = empty.child(retry);
+            }
+            return content.child(empty);
         }
         for (kind, title, subtitle) in [
             (
@@ -29353,9 +30056,10 @@ impl YandexFast {
                         .ghost()
                         .icon(IconName::ChevronDown)
                         .accessibility_label(self.tr("Закрыть", "Close"))
-                        .on_click(cx.listener(|this, _, _, cx| {
+                        .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
                             let return_page = this.return_page;
                             this.set_page(return_page);
+                            this.restore_root_after_pointer_click(event, window, cx);
                             cx.notify();
                         })),
                 ),
@@ -30547,7 +31251,7 @@ impl YandexFast {
                                         this.auto_update = !this.auto_update;
                                         this.persist_settings();
                                         if this.auto_update {
-                                            this.start_update_check(true, cx);
+                                            this.start_update_check(false, cx);
                                         } else {
                                             cx.notify();
                                         }
@@ -30565,7 +31269,7 @@ impl YandexFast {
                                     }),
                             )
                     )
-                    .child(settings_item_description(self.tr("Ручная кнопка «Проверить» только показывает доступную версию; скачивание и установка начинаются после отдельной кнопки «Установить». Автообновление выполняет эти шаги само и проверяет SHA-256.", "The manual “Check” button only shows an available version; download and installation start only after the separate “Install” button. Auto-update performs these steps itself and verifies SHA-256.")))
+                    .child(settings_item_description(self.tr("Ручная кнопка «Проверить» и автообновление только проверяют доступную версию; скачивание и установка начинаются после отдельной кнопки «Установить» и требуют встроенного публичного ключа Ed25519.", "Both manual “Check” and auto-update only check for an available version; download and installation start only after the separate “Install” button and require a compiled-in Ed25519 public key.")))
             )
             .child(
                 div().v_flex().gap_3()
@@ -31425,17 +32129,27 @@ impl YandexFast {
                     ),
             )
             .child(
-                div()
-                    .id("player-current-track")
+                gpui_kit::base::Button::new("player-current-track")
+                    .accessibility_label(self.tr(
+                        "Открыть информацию о треке",
+                        "Open track details",
+                    ))
                     .h_flex()
                     .when(canonical_desktop_player, |this| this.flex_1().min_w_0())
                     .when(!canonical_desktop_player, |this| this.w(px(left_width)))
                     .gap_2()
                     .pr_4()
                     .items_center()
+                    .rounded(px(8.))
+                    .cursor_pointer()
+                    .focus_visible(|this| {
+                        this.bg(focus_surface())
+                            .border_1()
+                            .border_color(focus_ring_color())
+                    })
                     .on_click(cx.listener({
                         let track = track.clone();
-                        move |this, event: &ClickEvent, _, cx| {
+                        move |this, event: &ClickEvent, window, cx| {
                             if this.content_click_blocked_by_overlay() {
                                 return;
                             }
@@ -31452,6 +32166,7 @@ impl YandexFast {
                                     this.schedule_track_modal(track, tracks, index, wave, cx);
                                 }
                             }
+                            this.restore_root_after_pointer_click(event, window, cx);
                         }
                     }))
                     .on_mouse_down(
@@ -31467,15 +32182,25 @@ impl YandexFast {
                     )
                     .when_some(track.clone(), |this, track| {
                         this.child(
-                            div()
-                                .id("player-cover-open")
+                            gpui_kit::base::Button::new("player-cover-open")
+                                .accessibility_label(self.tr(
+                                    "Открыть полноэкранный плеер",
+                                    "Open fullscreen player",
+                                ))
                                 .group("player-cover")
                                 .relative()
                                 .flex_shrink_0()
+                                .rounded(px(6.))
                                 .cursor_pointer()
-                                .on_click(cx.listener(|this, _, _, cx| {
+                                .focus_visible(|this| {
+                                    this.bg(focus_surface())
+                                        .border_1()
+                                        .border_color(focus_ring_color())
+                                })
+                                .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
                                     cx.stop_propagation();
                                     this.open_now_playing(cx);
+                                    this.restore_root_after_pointer_click(event, window, cx);
                                 }))
                                 .child(cover(track.cover_url("120x120"), cover_size, false))
                                 .child(
@@ -32325,14 +33050,42 @@ impl Render for YandexFast {
         let notification_sidebar_width = self.sidebar_width_for_viewport(self.viewport_width);
         let notification_content_width =
             (self.viewport_width - notification_sidebar_width).max(240.0);
-        let notification_width = (notification_content_width - 32.0).clamp(120.0, 500.0);
-        let notification_left = ((notification_content_width - notification_width) / 2.0).max(16.0);
+        let (notification_left, notification_width) = notification_layout(
+            root_viewport_width,
+            notification_content_width,
+            chrome_immersive,
+        );
         let notification_box_width = (notification_width - 28.0).max(92.0);
         let notification_text_width = (notification_width - 88.0).max(80.0);
         let error_estimated_lines = error_banner.as_ref().map_or(1, |error| {
             ((error.chars().count() as f32 * 7.0) / notification_text_width)
                 .ceil()
                 .max(1.0) as usize
+        });
+        let error_notification_top = if chrome_immersive { 48.0 } else { -36.0 };
+        let notification_top =
+            notification_top_offset(chrome_immersive, has_error, error_estimated_lines);
+        let overlay_error = error_banner.clone().map(|error| {
+            div()
+                .absolute()
+                .top(px(error_notification_top))
+                .left(px(notification_left))
+                .child(
+                    self.render_notification_toast(cx, "error-notification", true, error)
+                        .w(px(notification_box_width)),
+                )
+                .into_any_element()
+        });
+        let overlay_notice = notice_banner.clone().map(|notice| {
+            div()
+                .absolute()
+                .top(px(notification_top))
+                .left(px(notification_left))
+                .child(
+                    self.render_notification_toast(cx, "notice-notification", false, notice)
+                        .w(px(notification_box_width)),
+                )
+                .into_any_element()
         });
         let page_transition_epoch = self.page_transition_epoch;
         let debug_lines = if self.debug_overlay {
@@ -32683,137 +33436,8 @@ impl Render for YandexFast {
                             .when(self.wave_settings_open && self.page == Page::Home, |this| {
                                 this.child(self.render_wave_settings_panel(cx))
                             })
-                            .when_some(error_banner, |this, error| {
-                                this.child(
-                                    div()
-                                        .id("error-notification")
-                                        .role(Role::Alert)
-                                        .aria_label(error.clone())
-                                        .absolute()
-                                        .bottom(px(104.))
-                                        .left(px(notification_left))
-                                        .w(px(notification_box_width))
-                                        .min_h(px(48.))
-                                        .h_flex()
-                                        .pl_4()
-                                        .pr_2()
-                                        .py_3()
-                                        .rounded_2xl()
-                                        .bg(color_panel().opacity(0.97))
-                                        .border_1()
-                                        .border_color(color_fg().opacity(0.18))
-                                        .shadow_lg()
-                                        .items_center()
-                                        .child(
-                                            div()
-                                                .flex_1()
-                                                .min_w_0()
-                                                .whitespace_normal()
-                                                .text_size(px(14.))
-                                                .line_height(px(20.))
-                                                .text_color(color_fg())
-                                                .child(error),
-                                        )
-                                        .child(
-                                            gpui_kit::base::Button::new("error-notification-close")
-                                                .accessibility_label(self.tr("Закрыть", "Close"))
-                                                .size(px(32.))
-                                                .ml_3()
-                                                .flex()
-                                                .items_center()
-                                                .justify_center()
-                                                .rounded_full()
-                                                .cursor_pointer()
-                                                .border_1()
-                                                .border_color(color_fg().opacity(0.0))
-                                                .hover(|this| this.bg(color_fg().opacity(0.08)))
-                                                .focus_visible(|this| {
-                                                    this.bg(focus_surface())
-                                                        .border_color(focus_ring_color())
-                                                })
-                                                .child(
-                                                    Icon::new(IconName::Close)
-                                                        .with_size(px(20.))
-                                                        .text_color(color_fg()),
-                                                )
-                                                .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.error = None;
-                                                    this.error_at = None;
-                                                    cx.notify();
-                                                })),
-                                        ),
-                                )
-                            })
-                            .when_some(notice_banner, |this, notice| {
-                                this.child(
-                                    div()
-                                        .id("notice-notification")
-                                        .role(Role::Status)
-                                        .aria_label(notice.clone())
-                                        .absolute()
-                                        .bottom(px(if has_error {
-                                            160.0
-                                                + (error_estimated_lines.saturating_sub(1) as f32
-                                                    * 20.0)
-                                        } else {
-                                            104.0
-                                        }))
-                                        .left(px(notification_left))
-                                        .w(px(notification_box_width))
-                                        .min_h(px(48.))
-                                        .h_flex()
-                                        .px_2()
-                                        .py_2()
-                                        .rounded_2xl()
-                                        .bg(color_panel().opacity(0.97))
-                                        .border_1()
-                                        .border_color(color_fg().opacity(0.18))
-                                        .shadow_lg()
-                                        .items_center()
-                                        .child(
-                                            div()
-                                                .flex_1()
-                                                .min_w_0()
-                                                .whitespace_normal()
-                                                .text_size(px(14.))
-                                                .line_height(px(20.))
-                                                .text_color(color_fg())
-                                                .child(notice),
-                                        )
-                                        .child(
-                                            gpui_kit::base::Button::new(
-                                                "notice-notification-close",
-                                            )
-                                            .accessibility_label(self.tr("Закрыть", "Close"))
-                                            .size(px(32.))
-                                            .ml_3()
-                                            .flex()
-                                            .items_center()
-                                            .justify_center()
-                                            .rounded_full()
-                                            .cursor_pointer()
-                                            .border_1()
-                                            .border_color(color_fg().opacity(0.0))
-                                            .hover(|this| this.bg(color_fg().opacity(0.08)))
-                                            .focus_visible(|this| {
-                                                this.bg(focus_surface())
-                                                    .border_color(focus_ring_color())
-                                            })
-                                            .child(
-                                                Icon::new(IconName::Close)
-                                                    .with_size(px(20.))
-                                                    .text_color(color_fg()),
-                                            )
-                                            .on_click(
-                                                cx.listener(|this, _, _, cx| {
-                                                    this.notice = None;
-                                                    this.notice_at = None;
-                                                    cx.notify();
-                                                }),
-                                            ),
-                                        ),
-                                )
-                            }),
+                            .when_some(overlay_error, |this, error| this.child(error))
+                            .when_some(overlay_notice, |this, notice| this.child(notice)),
                     ),
             )
             .when(!chrome_immersive, |this| {
@@ -33185,16 +33809,18 @@ mod tests {
     use super::{
         account_epoch_valid, account_subscription_summary, adjusted_volume, analyze_audio_envelope,
         analyze_cover_palette, appearance_light_for_target, canonical_seek_player_width,
-        connectivity_error_text, crossfade_gate_open, detail_cover_size_for_viewport,
-        discard_seek_after_prepare_error, fixture_audio_if_configured, fixture_loopback_http_url,
-        format_continue_remaining, format_track_time_left, global_plain_shortcut_allowed,
-        home_hero_height, home_sticky_tabs_visible, issue_draft_decision, kazakh_text,
-        latest_changelog, navigation_completion_current, now_playing_primary_width,
-        open_fixture_audio_range, open_url_with, parse_csv_line, parse_fixture_tracks,
-        parse_yandex_music_link, playback_quality_badge, player_end_event_current, playlist_csv,
-        playlist_rename_empty_error, playlist_renamed_notice, post_load_seek_target,
-        prefetch_fence_state_matches, prefetch_key_completion_owns_generation, prepare_audio,
-        publish_transport_truth, query_completion_current, rate_limited,
+        clear_cache_subdirs, connectivity_error_text, crossfade_gate_open,
+        detail_cover_size_for_viewport, discard_seek_after_prepare_error,
+        fixture_audio_if_configured, fixture_loopback_http_url, format_continue_remaining,
+        format_track_time_left, global_plain_shortcut_allowed, home_hero_height,
+        home_sticky_tabs_visible, issue_draft_decision, kazakh_text, latest_changelog,
+        navigation_completion_current, notification_layout, notification_top_offset,
+        now_playing_primary_width, open_fixture_audio_range, open_url_with, parse_csv_line,
+        parse_fixture_tracks, parse_yandex_music_link, playback_quality_badge,
+        player_end_event_current, playlist_csv, playlist_rename_empty_error,
+        playlist_renamed_notice, post_load_seek_target, prefetch_fence_state_matches,
+        prefetch_key_completion_owns_generation, prepare_audio, publish_transport_truth,
+        query_completion_current, rate_limited, read_bounded_utf8_file,
         redacted_output_device_label, remapped_queue_index_after_move, remove_token_file_at,
         scoped_plain_shortcut_allowed, search_debounce_duration, search_empty_state_kind,
         search_filter_result_count, search_suggestion_limit, seed_hue, seek_end_timecode_hidden,
@@ -33210,7 +33836,8 @@ mod tests {
         CANONICAL_PLAYER_SEEK_TRACK_HEIGHT, CANONICAL_SEEK_COMMIT_TIMEOUT,
     };
     use crate::api::Track;
-    use std::time::{Duration, Instant};
+    use std::fs;
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
     #[test]
     fn device_login_double_start_before_code_is_single_flight() {
@@ -34766,5 +35393,99 @@ cache: path redacted";
         assert_eq!(version, env!("CARGO_PKG_VERSION"));
         assert!(!version.eq_ignore_ascii_case("unreleased"));
         assert!(!lines.is_empty());
+    }
+
+    #[test]
+    fn notification_layout_stays_inside_content_and_clear_of_immersive_close() {
+        let (left, width) = notification_layout(1024.0, 820.0, false);
+        assert!(left >= 16.0);
+        assert!(left + width <= 820.0 - 16.0 + 0.01);
+        assert!(width <= 500.0);
+        let (left, width) = notification_layout(460.0, 388.0, false);
+        assert!(left >= 16.0);
+        assert!(left + width <= 388.0 - 16.0 + 0.01);
+        let (left, width) = notification_layout(1024.0, 820.0, true);
+        assert!(left >= 80.0);
+        assert!(left + width <= 1024.0 - 80.0 + 0.01);
+        let (left, width) = notification_layout(460.0, 388.0, true);
+        assert!(left >= 80.0);
+        assert!(left + width <= 460.0 - 80.0 + 0.01);
+        assert_eq!(notification_top_offset(true, false, 1), 48.0);
+        assert_eq!(notification_top_offset(false, false, 1), -36.0);
+        assert!(notification_top_offset(true, true, 1) > 48.0);
+        assert!(notification_top_offset(true, true, 3) > notification_top_offset(true, true, 1));
+        assert!(notification_top_offset(false, true, 1) > -36.0);
+    }
+
+    #[test]
+    fn clear_cache_subdirs_removes_cache_files_but_keeps_other_files() {
+        let root = std::env::temp_dir().join(format!(
+            "yandexfast-clear-cache-test-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("covers")).unwrap();
+        fs::create_dir_all(root.join("wave")).unwrap();
+        fs::write(root.join("covers").join("cover.img"), b"x").unwrap();
+        fs::write(root.join("wave").join("scene.png"), b"x").unwrap();
+        fs::write(root.join("keep.txt"), b"keep").unwrap();
+        clear_cache_subdirs(&root);
+        assert!(!root.join("covers").join("cover.img").exists());
+        assert!(!root.join("wave").join("scene.png").exists());
+        assert!(root.join("keep.txt").is_file());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn bounded_playlist_import_rejects_oversized_or_invalid_utf8_files() {
+        let root = std::env::temp_dir().join(format!(
+            "yandexfast-import-limit-test-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let large = root.join("large.json");
+        fs::write(&large, vec![b'x'; 64]).unwrap();
+        assert!(read_bounded_utf8_file(&large, 32).is_err());
+        let invalid = root.join("invalid.txt");
+        fs::write(&invalid, [0xff, 0xfe, 0xfd]).unwrap();
+        assert!(read_bounded_utf8_file(&invalid, 32).is_err());
+        let valid = root.join("valid.txt");
+        fs::write(&valid, "synthetic import").unwrap();
+        assert_eq!(
+            read_bounded_utf8_file(&valid, 32).unwrap(),
+            "synthetic import"
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+    #[test]
+    fn stale_cover_path_cache_entry_removes_without_deadlocking() {
+        let url = format!(
+            "https://example.invalid/reaudit-stale-cover-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        );
+        let stale = std::env::temp_dir().join("yandexfast-reaudit-stale-cover-does-not-exist.img");
+        let _ = fs::remove_file(&stale);
+        super::COVER_PATH_CACHE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(url.clone(), stale);
+        assert!(super::cached_cover_variant(&url).is_none());
+        assert!(!super::COVER_PATH_CACHE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .contains_key(&url));
     }
 }

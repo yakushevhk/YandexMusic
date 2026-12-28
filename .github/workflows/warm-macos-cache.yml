@@ -16,6 +16,8 @@ jobs:
   warm:
     name: ${{ matrix.target }}
     runs-on: macos-15-intel
+    env:
+      YANDEXFAST_UPDATE_PUBLIC_KEY: ${{ vars.YANDEXFAST_UPDATE_PUBLIC_KEY }}
     concurrency:
       group: warm-macos-cache-${{ matrix.target }}
       cancel-in-progress: false

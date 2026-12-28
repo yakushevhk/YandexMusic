@@ -25,6 +25,7 @@ const API_BASE: &str = "https://api.music.yandex.net";
 const MAX_JSON_BYTES: usize = 16 * 1024 * 1024;
 const MAX_LYRICS_BYTES: usize = 8 * 1024 * 1024;
 const MAX_AUDIO_MEMORY_BYTES: usize = 256 * 1024 * 1024;
+const MAX_PLAYLIST_COVER_BYTES: usize = 16 * 1024 * 1024;
 
 #[cfg(test)]
 static TEST_API_BASE: Mutex<Option<String>> = Mutex::new(None);
@@ -150,6 +151,51 @@ fn read_limited_bytes<R: Read>(
         return Err(format!("response exceeds safety limit ({max} bytes)"));
     }
     Ok(bytes)
+}
+
+fn read_limited_local_file(path: &std::path::Path, max: usize) -> Result<Vec<u8>> {
+    let metadata = fs::metadata(path).context("reading local file metadata")?;
+    if !metadata.is_file() {
+        anyhow::bail!("local path is not a regular file");
+    }
+    if metadata.len() > max as u64 {
+        anyhow::bail!(
+            "local file exceeds safety limit ({} > {max} bytes)",
+            metadata.len()
+        );
+    }
+    let file = fs::File::open(path).context("opening local file")?;
+    let mut bytes = Vec::with_capacity(metadata.len().min(64 * 1024) as usize);
+    file.take(max as u64 + 1)
+        .read_to_end(&mut bytes)
+        .context("reading local file")?;
+    if bytes.len() > max {
+        anyhow::bail!("local file exceeds safety limit ({max} bytes)");
+    }
+    Ok(bytes)
+}
+
+fn fixture_mode_enabled() -> bool {
+    std::env::var_os("YANDEXFAST_TEST_QUEUE_FIXTURE").is_some()
+}
+
+fn validated_loopback_lrclib_base(value: Option<&str>) -> Option<String> {
+    if !fixture_mode_enabled() {
+        return None;
+    }
+    let base = value?.trim().trim_end_matches('/').to_string();
+    if base.is_empty() {
+        return None;
+    }
+    let url = url::Url::parse(&base).ok()?;
+    let host = url.host_str()?;
+    (url.scheme() == "http"
+        && matches!(host, "127.0.0.1" | "localhost")
+        && url.port().is_some()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && matches!(url.path(), "" | "/" | "/lrclib"))
+    .then_some(base)
 }
 
 fn read_limited_response_text(
@@ -2728,22 +2774,24 @@ impl YandexClient {
     }
 
     pub fn playlist_upload_cover(&self, uid: u64, kind: u64, path: &std::path::Path) -> Result<()> {
-        let bytes = fs::read(path).context("reading cover image")?;
+        let bytes = read_limited_local_file(path, MAX_PLAYLIST_COVER_BYTES)
+            .context("reading cover image")?;
         let format = image::guess_format(&bytes).context("обложка должна быть PNG или JPEG")?;
-        let dimensions = image::load_from_memory(&bytes)
-            .context("не удалось прочитать размеры обложки")?
-            .to_rgb8()
-            .dimensions();
-        if dimensions.0 < 100 || dimensions.1 < 100 {
-            return Err(anyhow!(
-                "обложка слишком маленькая: нужно минимум 100×100 пикселей"
-            ));
-        }
         let mime = match format {
             image::ImageFormat::Png => "image/png",
             image::ImageFormat::Jpeg => "image/jpeg",
             _ => return Err(anyhow!("обложка должна быть PNG или JPEG")),
         };
+        let dimensions = image::ImageReader::new(std::io::Cursor::new(bytes.as_slice()))
+            .with_guessed_format()
+            .context("не удалось определить формат обложки")?
+            .into_dimensions()
+            .context("не удалось прочитать размеры обложки")?;
+        if dimensions.0 < 100 || dimensions.1 < 100 {
+            return Err(anyhow!(
+                "обложка слишком маленькая: нужно минимум 100×100 пикселей"
+            ));
+        }
         let part = reqwest::blocking::multipart::Part::bytes(bytes)
             .file_name("cover")
             .mime_str(mime)
@@ -2966,10 +3014,10 @@ impl YandexClient {
             .first()
             .cloned()
             .unwrap_or_else(|| track.artist_line());
-        let lrclib_base = std::env::var("YANDEXFAST_TEST_LRCLIB_BASE")
-            .ok()
-            .filter(|value| !value.trim().is_empty())
-            .unwrap_or_else(|| "https://lrclib.net".to_string());
+        let lrclib_base = validated_loopback_lrclib_base(
+            std::env::var("YANDEXFAST_TEST_LRCLIB_BASE").ok().as_deref(),
+        )
+        .unwrap_or_else(|| "https://lrclib.net".to_string());
         let response = self
             .http
             .get(format!("{}/api/get", lrclib_base.trim_end_matches('/')))
@@ -3391,15 +3439,16 @@ impl DeviceAuthTransport for ScriptedDeviceAuthTransport {
 }
 
 pub fn device_auth_transport() -> Arc<Mutex<dyn DeviceAuthTransport>> {
-    match std::env::var("YANDEXFAST_DEVICE_AUTH_TRANSPORT")
-        .ok()
-        .as_deref()
-    {
-        Some(mode @ ("fixture-success" | "fixture-error" | "fixture-expire")) => {
-            Arc::new(Mutex::new(ScriptedDeviceAuthTransport::new(mode)))
+    if fixture_mode_enabled() {
+        if let Some(mode @ ("fixture-success" | "fixture-error" | "fixture-expire")) =
+            std::env::var("YANDEXFAST_DEVICE_AUTH_TRANSPORT")
+                .ok()
+                .as_deref()
+        {
+            return Arc::new(Mutex::new(ScriptedDeviceAuthTransport::new(mode)));
         }
-        _ => Arc::new(Mutex::new(LiveDeviceAuthTransport)),
     }
+    Arc::new(Mutex::new(LiveDeviceAuthTransport))
 }
 
 fn device_auth_http() -> Result<reqwest::blocking::Client> {
@@ -4215,5 +4264,51 @@ mod tests {
             validated_loopback_api_base(true, Some("http://localhost:80@evil.example")).is_none()
         );
         assert!(validated_loopback_api_base(true, None).is_none());
+    }
+
+    #[test]
+    fn lrclib_override_requires_loopback_fixture_mode() {
+        let _serial = test_api_base_lock();
+        let base = "http://127.0.0.1:43210/lrclib";
+        assert_eq!(
+            validated_loopback_lrclib_base(Some(base)),
+            None,
+            "fixture override must be ignored outside fixture mode"
+        );
+        std::env::set_var("YANDEXFAST_TEST_QUEUE_FIXTURE", "fixture");
+        assert_eq!(
+            validated_loopback_lrclib_base(Some(base)),
+            Some(base.to_string())
+        );
+        assert_eq!(
+            validated_loopback_lrclib_base(Some("https://evil.example")),
+            None
+        );
+        assert_eq!(
+            validated_loopback_lrclib_base(Some("http://localhost@evil.example:80/lrclib")),
+            None
+        );
+        assert_eq!(
+            validated_loopback_lrclib_base(Some("http://127.0.0.1:43210/other")),
+            None
+        );
+        std::env::remove_var("YANDEXFAST_TEST_QUEUE_FIXTURE");
+    }
+
+    #[test]
+    fn local_cover_reader_rejects_oversized_or_non_file_paths() {
+        let root = std::env::temp_dir().join(format!(
+            "yandexfast-cover-limit-test-{}-{}",
+            std::process::id(),
+            unix_ts()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let file = root.join("big.bin");
+        fs::write(&file, vec![b'x'; 64]).unwrap();
+        assert!(read_limited_local_file(&file, 32).is_err());
+        assert!(read_limited_local_file(&root, 1024).is_err());
+        assert_eq!(read_limited_local_file(&file, 64).unwrap().len(), 64);
+        let _ = fs::remove_dir_all(root);
     }
 }

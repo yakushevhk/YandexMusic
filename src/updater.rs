@@ -178,17 +178,37 @@ fn update_public_keys() -> Vec<self_update::VerifyingKey> {
         .collect()
 }
 
+pub fn signed_install_configured() -> bool {
+    UPDATE_PUBLIC_KEY_HEX
+        .and_then(parse_public_key_hex)
+        .is_some()
+}
+
+fn validate_install_signing_configuration(
+    install: bool,
+    configured_public_key_hex: Option<&str>,
+) -> Result<()> {
+    if !install {
+        return Ok(());
+    }
+    if configured_public_key_hex
+        .and_then(parse_public_key_hex)
+        .is_none()
+    {
+        return Err(anyhow::anyhow!(
+            "signed update verification is not configured: set YANDEXFAST_UPDATE_PUBLIC_KEY to a 64-character hex Ed25519 public key at build time"
+        ));
+    }
+    Ok(())
+}
+
 fn perform_update(tx: mpsc::Sender<UpdateEvent>, install: bool) -> Result<UpdateOutcome> {
     let Some(target) = release_target() else {
         return Ok(UpdateOutcome::UnsupportedPlatform);
     };
     let version = current_version();
+    validate_install_signing_configuration(install, UPDATE_PUBLIC_KEY_HEX)?;
     let update_keys = update_public_keys();
-    if install && update_keys.is_empty() {
-        return Err(anyhow::anyhow!(
-            "signed update verification is not configured: set YANDEXFAST_UPDATE_PUBLIC_KEY at build time"
-        ));
-    }
     let mut builder = github::Update::configure();
     builder
         .repo_owner(REPO_OWNER)
@@ -359,5 +379,16 @@ mod tests {
             let message = update_error_message(&anyhow::anyhow!(raw));
             assert!(message.contains(expected), "{raw}: {message}");
         }
+    }
+
+    #[test]
+    fn signed_install_fails_closed_without_valid_public_key() {
+        assert!(validate_install_signing_configuration(false, None).is_ok());
+        assert!(validate_install_signing_configuration(true, None).is_err());
+        assert!(validate_install_signing_configuration(true, Some("")).is_err());
+        assert!(validate_install_signing_configuration(true, Some(&"01".repeat(31))).is_err());
+        assert!(validate_install_signing_configuration(true, Some(&"zz".repeat(32))).is_err());
+        let valid = "01".repeat(32);
+        assert!(validate_install_signing_configuration(true, Some(&valid)).is_ok());
     }
 }

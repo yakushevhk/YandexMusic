@@ -38,6 +38,29 @@ if missing_kk or missing_uz:
         print("\n".join(f"  {item}" for item in missing_uz))
     sys.exit(1)
 
+
+# Guard against new runtime notices/errors that bypass the localization helpers.
+lines = main.splitlines()
+unlocalized = []
+for index, line in enumerate(lines):
+    if ".show_notice(" not in line and ".show_error(" not in line:
+        continue
+    window = "\n".join(lines[index : index + 5])
+    if re.search(r"[А-Яа-яЁё]", window) and not any(
+        helper in window
+        for helper in (
+            "localized_interface_text",
+            "localized_format",
+            "self.tr(",
+            "this.tr(",
+        )
+    ):
+        unlocalized.append(f"line {index + 1}: {line.strip()}")
+if unlocalized:
+    print("Unlocalized runtime notice/error calls:")
+    print("\n".join(f"  {item}" for item in unlocalized))
+    sys.exit(1)
+
 print(
     f"i18n coverage ok: {len(pairs)} translated UI strings, "
     f"{len(kazakh)} Kazakh entries, {len(uzbek)} Uzbek entries"

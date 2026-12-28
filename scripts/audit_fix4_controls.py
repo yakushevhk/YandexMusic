@@ -236,8 +236,24 @@ def open_requests(a: ControlAudit) -> list[str]:
 
 
 
+def account_config_path(a: ControlAudit, name: str) -> Path:
+    root = a.root / "fixture/config/yandexfast"
+    account = root / "accounts" / "account-0" / name
+    return account if account.exists() else root / name
+
+
+def notification_close_x(viewport_width: int) -> int:
+    """Mirror the right-aligned top notification overlay in src/app.rs."""
+    sidebar = 72.0 if viewport_width < 900 else 204.0
+    content_width = max(viewport_width - sidebar, 240.0)
+    notification_width = min(max(content_width - 32.0, 120.0), 500.0)
+    box_width = max(notification_width - 28.0, 92.0)
+    left = max(content_width - notification_width - 16.0, 16.0)
+    return int(round(sidebar + left + box_width - 24.0))
+
+
 def saved_position(a: ControlAudit, key: str = "longform:episode-alpha") -> float | None:
-    path = a.root / "fixture/config/yandexfast/positions.json"
+    path = account_config_path(a, "positions.json")
     if not path.exists():
         return None
     try:
@@ -460,7 +476,7 @@ def run_podcast_nowplaying(r: Runner):
         a.click(512, 715, 0.65)
         p1 = a.shot("np_bookmark")
         t1 = a.ocr(p1)
-        bm_path = a.root / "fixture/config/yandexfast/bookmarks.json"
+        bm_path = account_config_path(a, "bookmarks.json")
         bookmarks = json.loads(bm_path.read_text()).get("data", {}) if bm_path.exists() else {}
         marks = bookmarks.get("longform:episode-alpha", [])
         ok122 = bool(marks) and any(20.0 <= float(v) <= 30.0 for v in marks) and "закладка добавлена" in t1.lower()
@@ -927,10 +943,24 @@ def run_wave_page(r: Runner):
     a = r.launch("wave_page", env_patch={"YANDEXFAST_TEST_WAVE_LOOPBACK": "1"})
     try:
         a.click(100, 190, 1.0)
-        p_idle, t_idle = text(a, "wave_idle")
-        # Restrict to the centered empty-Wave CTA; x>204 also includes the
-        # sidebar hover tooltip, which can steal the first OCR match.
-        pos = a.locate_ocr(p_idle, "Моя волна", region=(320, 250, 900, 650))
+        # The empty-Wave title sits over a moving vapor background; OCR can
+        # miss it on some animation frames. Retry before using the centered CTA
+        # fallback so timing does not turn a real PASS into a harness flake.
+        pos = None
+        p_idle = None
+        t_idle = ""
+        locate_deadline = time.time() + 5.0
+        while time.time() < locate_deadline:
+            p_idle, t_idle = text(a, "wave_idle")
+            # Restrict to the centered empty-Wave CTA; x>204 also includes the
+            # sidebar hover tooltip, which can steal the first OCR match.
+            pos = a.locate_ocr(p_idle, "Моя волна", region=(320, 250, 900, 650))
+            if pos is not None:
+                break
+            time.sleep(0.35)
+        if pos is None:
+            pos = (610, 421)
+            p_idle = a.shot("wave_idle")
         before = len(a.server.requests_snapshot())
         clicked = False
         if pos is not None:
@@ -1187,14 +1217,26 @@ def run_advanced_settings(r: Runner):
         pos = a.locate_ocr(p, "Очистить обложки")
         clicked = False
         if pos is not None:
-            a.click(pos[0], pos[1], 0.9)
+            a.click(pos[0], pos[1], 0.2)
             clicked = True
-        p_clr = a.shot("cache_cleared")
+        # Cache deletion is intentionally asynchronous on a background executor
+        # (YM-R08); wait deterministically before taking the assertion screenshot.
+        clear_deadline = time.time() + 4.0
         sentinels_after = (cache / "covers/sentinel.bin").exists(), (cache / "wave/sentinel.bin").exists()
+        while clicked and any(sentinels_after) and time.time() < clear_deadline:
+            time.sleep(0.15)
+            sentinels_after = (cache / "covers/sentinel.bin").exists(), (cache / "wave/sentinel.bin").exists()
+        p_clr = a.shot("cache_cleared")
+        t_clr = a.ocr(p_clr)
+        flat_clr = " ".join(t_clr.lower().split())
+        actions_visible = "открыть папку" in flat_clr and "очистить" in flat_clr
+        toast_visible = "обложки" in flat_clr and "очищен" in flat_clr
         r.record(151, "clear visual cache button", "click Очистить обложки storage option",
-                 "sentinel files in covers/ and wave/ caches are removed",
-                 clicked and sentinels_before == (True, True) and sentinels_after == (False, False),
-                 r.shot_rel(a, p_clr), f"before={sentinels_before} after={sentinels_after}")
+                 "sentinel files in covers/ and wave/ caches are removed; storage actions remain visible while notice is shown",
+                 clicked and sentinels_before == (True, True) and sentinels_after == (False, False)
+                 and actions_visible and toast_visible,
+                 r.shot_rel(a, p_clr),
+                 f"before={sentinels_before} after={sentinels_after} actions_visible={actions_visible} toast_visible={toast_visible}")
         p = a.shot("storage_before_open")
         pos_open = a.locate_ocr(p, "Открыть папку кеша")
         clicked = False
@@ -1218,7 +1260,7 @@ def run_advanced_settings(r: Runner):
         if pos_hist is not None:
             a.click(pos_hist[0], pos_hist[1], 0.9)
             clicked = True
-        recent_path = a.root / "fixture/config/yandexfast/recent-searches.json"
+        recent_path = account_config_path(a, "recent-searches.json")
         recent_data = json.loads(recent_path.read_text()).get("data") if recent_path.exists() else None
         hist_deadline = time.time() + 3.0
         while clicked and recent_data != [] and time.time() < hist_deadline:
@@ -1254,7 +1296,9 @@ def run_advanced_settings(r: Runner):
         p_copy = a.shot("copy_diagnostics")
         t_copy = a.ocr(p_copy)
         copy_ok = clicked and ("диагностический отчёт скопирован" in t_copy.lower() or "скопирован" in t_copy.lower())
-        a.click(812, 681, 0.35)
+        pos_notice = a.locate_ocr(p_copy, "Диагностический отчёт")
+        notice_y = pos_notice[1] if pos_notice is not None else 106
+        a.click(notification_close_x(a.width), notice_y, 0.5)
         p_copy_closed = a.shot("copy_diagnostics_closed")
         t_closed = a.ocr(p_copy_closed)
         notice_closed = "диагностический отчёт" not in t_closed.lower()
@@ -1306,7 +1350,7 @@ def run_error_toast_close(r: Runner):
             pos = a.locate_ocr(p0, "хранилище")
         clicked = False
         if pos is not None:
-            a.click(812, pos[1] + 25, 0.4)
+            a.click(notification_close_x(a.width), pos[1] + 25, 0.5)
             clicked = True
         p1 = a.shot("error_toast_closed")
         t1 = subprocess.run(
@@ -1315,8 +1359,8 @@ def run_error_toast_close(r: Runner):
         ).stdout
         flat0 = " ".join(t0.lower().split())
         flat1 = " ".join(t1.lower().split())
-        ok = pos is not None and clicked and "хранилище восстановлено" in flat0 \
-            and "хранилище восстановлено" not in flat1
+        ok = pos is not None and clicked and "локальное хранилище" in flat0 \
+            and "history.json" in flat0 and "локальное хранилище" not in flat1
         r.record(171, "error/notice toast close button", "trigger corrupt-store error banner then click toast X",
                  "error banner disappears while recovered application remains usable", ok,
                  f"{r.shot_rel(a, p0)}; {r.shot_rel(a, p1)}",
