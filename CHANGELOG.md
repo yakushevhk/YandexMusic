@@ -33,6 +33,7 @@
 - Focused search input-state follow-up matrix: `22 PASS / 1 PARTIAL / 0 FAIL` across 23 rows; evidence in `docs/screenshots/second-polish-20261226/night-closure/search-state/` and `docs/audit-evidence/second-polish-20261226/night-closure/search-state/`.
 - Final release audit exact Linux binary: physical all-controls `254 PASS / 6 BLOCKED / 2 UNSUPPORTED / 0 FAIL/PARTIAL` across 262 rows, dynamic local controls `33/33 PASS`, token-removal retry `3/3 PASS`, locale matrix `112/112 PASS`, geometry/reference matrix `82/82 PASS`, playback recovery `2/2 PASS`, extracted package launch `2/2 PASS`; evidence/checksums in `docs/audit-evidence/final-release-20261228/` and report `docs/FINAL_RELEASE_AUDIT_2026-12-28.md`.
 - Final source/control inventory: 16 pages, 44 keyboard actions, 171 button-like sites, 10 input states, 3 slider states; control evidence `163 PASS / 7 BLOCKED / 1 UNSUPPORTED / 0 PARTIAL`, zero dynamic-review/source-only gaps.
+- Clean reproducible clone validation of exact audited commit passed fmt, 146/146 tests, clippy, i18n, shell/Python checks and fresh release build (`3m29s` build); log in `docs/audit-evidence/final-release-20261228/clean-clone.log`.
 - Owner-authorized real-account verification remained strictly read-only metadata/navigation with aggregate counts only; no protected playback, mutations, account identifiers, catalog titles, tokens, cookies, cover URLs or protected artwork/audio were published.
 
 ## [1.0.3] - 2026-12-27

@@ -16,9 +16,9 @@
 - merge-base с main: `4afbcc87286ccef0fb9e37e9c7bed7a129d4b078`; candidate был `0 behind`, то есть integration conflict отсутствовал на момент проверки
 - main и closure tip являются ancestors candidate; stack не был переписан
 - PR #14 добавляет 5 prerequisite commits; PR #15 до final audit добавлял 16 commits
-- exact final branch SHA is reported in the PR description and owner summary after push; the report file cannot reliably embed its own commit hash
+- audited implementation/evidence commit: `720e5af02435d27ccb05c82cee0e795685287cb6`; exact final branch SHA after the docs-only clean-clone follow-up is reported in the PR description and owner summary
 
-`git diff origin/main...HEAD` перед final audit содержал 1698 paths: 1684 additions/14 modifications; 1371 binary evidence files; 1635 docs paths. Non-doc scope: `.gitignore`, `README.md`, `CHANGELOG.md`, 16 audit scripts и 5 Rust source files. Final audit добавляет только licensing metadata/artifact, release packaging include, accessibility-label fix, focused regression scripts/docs/evidence. Это большой evidence-heavy stack, но не unrelated main work; generated release binaries, real credentials и protected service media в diff отсутствуют.
+`git diff origin/main...HEAD` перед final audit содержал 1698 paths: 1684 additions/14 modifications; 1371 binary evidence files; 1635 docs paths. Non-doc scope: `.gitignore`, `README.md`, `CHANGELOG.md`, 16 audit scripts и 5 Rust source files. После final audit commit `720e5af` scoped full diff составляет 2241 paths / `+150841/-702`: 2224 additions, 17 modifications; 2209 paths under `docs/` (1837 PNG, 269 JSON, 56 Markdown plus logs/checksums), 19 script paths, 5 Rust source files, workflow/package/licensing/docs metadata. Non-doc paths: 32. Это большой evidence-heavy stack, но не unrelated main work; generated release binaries, real credentials и protected service media в diff отсутствуют.
 
 ## Product capability/control inventory
 
@@ -162,7 +162,7 @@ Directly resolvable `zbus 6.6.0` lock entry was updated to patched `zbus 6.9.0`.
 - `souvlaki 0.9.3 → zbus 5.19.0`
 - additional upstream `ashpd/oo7/atspi` chains also resolve to zbus 5.x
 
-Crates.io inspection found no patched `zbus 5.x`; `accesskit_unix 0.24.2` is already the latest 0.x line inspected and still depends on zbus 5. Migrating those upstream stacks is outside the scoped final release patch and would be a large untested dependency/platform migration. Because the owner explicitly said not to integrate with an unresolved security advisory, main integration is **BLOCKED** even though local gates are green.
+Crates.io inspection found no patched `zbus 5.x`; `accesskit_unix 0.24.2` is already the latest 0.x line inspected and still depends on zbus 5. A scratch dependency resolution against even the newer `gpui-kit 1.1.0` still resolves zbus 5.19 through `gpui_platform_linux 0.3.0/accesskit_unix`; latest `tray-icon 0.29.0` still uses `ksni ^0.3.9`, and `souvlaki 0.9.3` is newest. Migrating those upstream stacks is outside the scoped final release patch and would not by itself remove zbus 5 today. Because the owner explicitly said not to integrate with an unresolved security advisory, main integration is **BLOCKED** even though local gates are green.
 
 ## Licensing and asset review
 
@@ -188,7 +188,7 @@ Live official-client visual comparison remains region-blocked on this VM. No exa
 | validation tar `/tmp/yf-final2-validation.tar.gz` | `ce3e88b46f22456a4c56c59673b1d546aa3565da46196a66a0bdec94905e9924` | extracted binary hash equals audited binary; X11 launch PASS |
 | `THIRD_PARTY_LICENSES.html` | `2fff29f1cb89345ed98e7c41b7411b5f72e461affc98ffb90a5372a0fd44c04a` | generated and included in package workflow |
 
-Per-file evidence checksums: [SHA256SUMS.txt](audit-evidence/final-release-20261228/SHA256SUMS.txt), 533 entries; checksum-list SHA-256 `9dfdb86ee54a67078b9ae551bf9177203b377763c00e3deda0d0847c2cb17a20`. The validation tar itself is not committed because it is a generated binary package; source evidence and hashes are committed.
+Per-file evidence checksums: [SHA256SUMS.txt](audit-evidence/final-release-20261228/SHA256SUMS.txt), 535 entries; checksum-list SHA-256 `1afcef3db077e84c918b1b2d311a15f2f36495072daa495afc788328d0abb705`. The validation tar itself is not committed because it is a generated binary package; source evidence and hashes are committed.
 
 ## Reproducibility checks
 
@@ -208,7 +208,7 @@ cargo about generate --locked --config about.toml licenses.hbs -o THIRD_PARTY_LI
 
 Results before final commit: fmt PASS; tests 146/146 PASS; clippy PASS; i18n PASS (`412` strings, `504` Kazakh entries, `504` Uzbek entries); shell/Python compile PASS; release build PASS; `cargo audit` intentionally nonzero because of the one documented zbus advisory.
 
-Clean-clone reproducible result: pending at initial report commit; the exact post-commit clone result is appended in the follow-up docs commit and PR description. Runtime content is unchanged by that docs-only follow-up.
+Clean-clone reproducible result: PASS on exact commit `720e5af02435d27ccb05c82cee0e795685287cb6` in `/tmp/yf-clean-clone`; fmt PASS, tests 146/146 PASS, clippy PASS, i18n PASS, shell syntax PASS, Python compile PASS, fresh release build PASS in 3m29s; full clone/checkout/validation wall time was about 6m04s. Log: `audit-evidence/final-release-20261228/clean-clone.log`. Runtime content is unchanged by this docs-only follow-up.
 
 ## Remaining honest limitations
 
@@ -219,6 +219,13 @@ Clean-clone reproducible result: pending at initial report commit; the exact pos
 - `BLOCKED`: Windows/macOS native GUI, VoiceOver/Narrator, hardware media keys and hardware audio behavior; hosted CI validates build/test/lint only
 - `BLOCKED FOR MAIN INTEGRATION`: `RUSTSEC-2026-0724` in transitive `zbus 5.19.0` until upstream patched chain or owner-approved risk acceptance exists
 - synthetic fixture evidence does not prove commercial Yandex service behavior; it proves local UI/transport/storage/error handling only
+
+## Main-target integration readiness
+
+- PR #14 (`devin/1798316204-parity-closure → main`) is open, mergeable/no-conflict at `2f4aa8701afeb27e78615d2a1c59b4d97966ae73`; its hosted CI is 3/3 PASS (`ubuntu-latest`, `windows-latest`, `macos-15-intel`).
+- PR #15 is stacked on PR #14, open and mergeable/no-conflict. The candidate contains both PR #14 and PR #15 commits linearly; latest `origin/main` is merge-base and candidate is 0 behind.
+- Required integration order, if the security blocker is ever cleared, is the normal reviewed stack: integrate PR #14 first or retarget/merge the stack only after re-fetching latest main, revalidating exact candidate CI, and confirming no unrelated concurrent changes. Directly pushing the whole evidence-heavy stack around PR review would not be appropriate.
+- No production deployment workflow is triggered by ordinary branch push; release workflow is tag/manual-gated. Main push triggers CI/cache warm only. This was verified from workflow YAML, not by performing integration.
 
 ## Integration decision
 
