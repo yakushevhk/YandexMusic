@@ -15,7 +15,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
       - name: Verify exact tag, Cargo version, unpublished release and green CI
@@ -77,14 +77,14 @@ jobs:
           - os: windows-latest
             artifact: yandexfast-windows-x86_64
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch pinned
       - name: Linux build dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev pkg-config libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig1-dev
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2 (peeled tag)
         with:
           # Cargo сам проверяет fingerprints зависимостей, поэтому изменение
           # только version в Cargo.toml не должно сбрасывать весь macOS/Linux cache.
@@ -106,7 +106,7 @@ jobs:
           Copy-Item target/release/yandexfast.exe dist/
           Copy-Item README.md, LICENSE, THIRD_PARTY_LICENSES.html, assets/fonts/Inter-LICENSE.txt dist/
           Compress-Archive -Path dist/* -DestinationPath "${{ matrix.artifact }}.zip" -Force
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ matrix.artifact }}
           path: |
@@ -128,9 +128,9 @@ jobs:
             binary: yandexfast-x86_64
             artifact: intermediate-macos-x86_64
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch pinned
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2 (peeled tag)
         with:
           shared-key: macos-${{ matrix.target }}-warm
           add-rust-environment-hash-key: false
@@ -139,7 +139,7 @@ jobs:
       - run: |
           mkdir -p dist
           cp "target/${{ matrix.target }}/release/yandexfast" "dist/${{ matrix.binary }}"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ matrix.artifact }}
           path: dist/${{ matrix.binary }}
@@ -150,15 +150,15 @@ jobs:
     needs: build-macos
     runs-on: macos-15-intel
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: intermediate-macos-*
           path: macos-binaries
           merge-multiple: true
       - run: chmod +x macos-binaries/yandexfast-*
       - run: ./scripts/package-macos.sh yandexfast-macos-universal.zip yandexfast-macos-universal.dmg macos-binaries/yandexfast-aarch64 macos-binaries/yandexfast-x86_64
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: yandexfast-macos-universal
           path: |
@@ -172,8 +172,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: yandexfast-*
           path: release-assets
@@ -265,7 +265,7 @@ jobs:
           } >> RELEASE_NOTES.md
           cat RELEASE_NOTES.md
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           body_path: RELEASE_NOTES.md
           files: |
