@@ -1,0 +1,1 @@
+Before this fix the track modal rendered raw [mm:ss.xx] synced LRC tags; regression is covered by lyric parser/modal code and unit suite.

@@ -1,0 +1,59 @@
+{
+  "base": "f84d3683d494d26647291c2662328fc1ae02c5ef",
+  "branch": "audit-fixes/go-20261228",
+  "binary": "target/release/yandexfast",
+  "binary_sha256": "8ed40dda2b773a090eacab4174aff776effa5f2b3c32bf552b267359ea991844",
+  "binary_bytes": 68410392,
+  "screenshots_total": 153,
+  "themes": {
+    "dark": {
+      "count": 53,
+      "resize_persistence": {
+        "requested": [
+          800,
+          800
+        ],
+        "saved_width": 800.0,
+        "saved_height": 800.0,
+        "persisted": true
+      },
+      "resource_sample": {
+        "rss_mb": 304.1,
+        "utime": 4547,
+        "stime": 364
+      }
+    },
+    "light": {
+      "count": 53,
+      "resize_persistence": {
+        "requested": [
+          800,
+          800
+        ],
+        "saved_width": 800.0,
+        "saved_height": 800.0,
+        "persisted": true
+      },
+      "resource_sample": {
+        "rss_mb": 303.2,
+        "utime": 4516,
+        "stime": 372
+      }
+    }
+  },
+  "ux_assertions": "see ux-matrix.json",
+  "contact_sheet": "selection-contact-sheet.png",
+  "before_after_dir": "before-after",
+  "checks": {
+    "cargo_test": "pass 158/158",
+    "ui_xvfb": "106 full captures + 31 UX assertions",
+    "cargo_audit": "blocked advisory DB unavailable",
+    "cargo_clippy": "pass -D warnings"
+  },
+  "note": "All synthetic local WAV/PNG + loopback metadata; no live service/account.",
+  "ux_assertions_summary": {
+    "pass": 31,
+    "fail": 0,
+    "total": 31
+  }
+}

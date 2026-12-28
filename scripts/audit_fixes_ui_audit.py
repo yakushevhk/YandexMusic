@@ -96,8 +96,12 @@ class Audit:
         print(f"[capture] {name} {self.width}x{self.height} {path.stat().st_size} bytes")
 
     def key(self, key: str, settle: float = 0.55):
+        spec = key
+        parts = spec.split("+")
+        specials = {"escape": "Escape", "enter": "Return", "return": "Return", "tab": "Tab", "space": "space", "up": "Up", "down": "Down", "left": "Left", "right": "Right", "backspace": "BackSpace", "delete": "Delete", "menu": "Menu"}
+        parts[-1] = specials.get(parts[-1].lower(), parts[-1])
         xd(["windowactivate", "--sync", str(self.wid)])
-        xd(["key", "--clearmodifiers", key])
+        xd(["key", "--clearmodifiers", "+".join(parts)])
         time.sleep(settle)
 
     def click(self, x: int, y: int, settle: float = 0.6, double: bool = False):

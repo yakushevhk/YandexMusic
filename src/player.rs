@@ -5,7 +5,8 @@
 
 use rodio::{
     cpal::traits::{DeviceTrait, HostTrait},
-    Decoder, DeviceSinkBuilder, MixerDeviceSink, Player,
+    source::SeekError,
+    ChannelCount, Decoder, DeviceSinkBuilder, MixerDeviceSink, Player, SampleRate,
 };
 use std::collections::VecDeque;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
@@ -1550,6 +1551,199 @@ fn open_sink(
     None
 }
 
+const MAX_PCM_BUFFER_SAMPLES: usize = 44_100 * 2 * 5;
+const PCM_PRODUCER_BATCH: usize = 512;
+
+struct PcmBufferState {
+    samples: VecDeque<f32>,
+    done: bool,
+    stop: bool,
+    seek_request: Option<Duration>,
+    seek_generation: u64,
+}
+
+/// Decodes on a producer thread into a bounded PCM ring and never blocks the
+/// cpal callback on network reads. Underruns emit silence instead of stalling
+/// rodio's periodic access (seek/volume/pause) path.
+struct BufferedPcmSource<S> {
+    state: Arc<(Mutex<PcmBufferState>, Condvar)>,
+    channels: ChannelCount,
+    sample_rate: SampleRate,
+    total_duration: Option<Duration>,
+    seek_generation: u64,
+    _source: std::marker::PhantomData<S>,
+}
+
+impl<S> BufferedPcmSource<S>
+where
+    S: rodio::Source<Item = rodio::Sample> + Send + 'static,
+{
+    fn new(mut source: S) -> Self {
+        let channels = source.channels();
+        let sample_rate = source.sample_rate();
+        let total_duration = source.total_duration();
+        let state = Arc::new((
+            Mutex::new(PcmBufferState {
+                samples: VecDeque::with_capacity(MAX_PCM_BUFFER_SAMPLES.min(64 * 1024)),
+                done: false,
+                stop: false,
+                seek_request: None,
+                seek_generation: 0,
+            }),
+            Condvar::new(),
+        ));
+        let producer_state = Arc::clone(&state);
+        let _ = thread::Builder::new()
+            .name("yf-pcm-producer".into())
+            .spawn(move || {
+                let (lock, available) = &*producer_state;
+                loop {
+                    let pending_seek = {
+                        let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+                        if guard.stop {
+                            break;
+                        }
+                        if let Some(seek) = guard.seek_request.take() {
+                            guard.samples.clear();
+                            Some(seek)
+                        } else {
+                            while guard.samples.len() >= MAX_PCM_BUFFER_SAMPLES
+                                && guard.seek_request.is_none()
+                                && !guard.stop
+                            {
+                                let (next, _) = available
+                                    .wait_timeout(guard, Duration::from_millis(50))
+                                    .unwrap_or_else(|e| e.into_inner());
+                                guard = next;
+                            }
+                            if guard.stop {
+                                break;
+                            }
+                            if let Some(seek) = guard.seek_request.take() {
+                                guard.samples.clear();
+                                Some(seek)
+                            } else {
+                                None
+                            }
+                        }
+                    };
+                    if let Some(position) = pending_seek {
+                        let result = source.try_seek(position);
+                        let (lock, available) = &*producer_state;
+                        let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+                        match result {
+                            Ok(()) => {
+                                guard.done = false;
+                                available.notify_all();
+                            }
+                            Err(_) => {
+                                guard.done = true;
+                                guard.samples.clear();
+                                available.notify_all();
+                                break;
+                            }
+                        }
+                        continue;
+                    }
+
+                    let mut batch = Vec::with_capacity(PCM_PRODUCER_BATCH);
+                    let mut reached_end = false;
+                    for _ in 0..PCM_PRODUCER_BATCH {
+                        match source.next() {
+                            Some(sample) => batch.push(sample),
+                            None => {
+                                reached_end = true;
+                                break;
+                            }
+                        }
+                    }
+                    let (lock, available) = &*producer_state;
+                    let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+                    if guard.stop {
+                        break;
+                    }
+                    if guard.seek_request.is_some() {
+                        continue;
+                    }
+                    guard.samples.extend(batch);
+                    if reached_end {
+                        guard.done = true;
+                        available.notify_all();
+                        break;
+                    }
+                    available.notify_all();
+                }
+            });
+        Self {
+            state,
+            channels,
+            sample_rate,
+            total_duration,
+            seek_generation: 0,
+            _source: std::marker::PhantomData,
+        }
+    }
+}
+
+impl<S> Iterator for BufferedPcmSource<S> {
+    type Item = f32;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let (lock, _) = &*self.state;
+        let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(sample) = guard.samples.pop_front() {
+            return Some(sample);
+        }
+        if guard.done || guard.stop {
+            None
+        } else {
+            // Keep the audio callback alive during a temporary network stall.
+            Some(0.0)
+        }
+    }
+}
+
+impl<S> rodio::Source for BufferedPcmSource<S> {
+    fn current_span_len(&self) -> Option<usize> {
+        None
+    }
+    fn channels(&self) -> ChannelCount {
+        self.channels
+    }
+    fn sample_rate(&self) -> SampleRate {
+        self.sample_rate
+    }
+    fn total_duration(&self) -> Option<Duration> {
+        self.total_duration
+    }
+    fn try_seek(&mut self, pos: Duration) -> Result<(), SeekError> {
+        let (lock, available) = &*self.state;
+        let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.stop {
+            return Err(SeekError::NotSupported {
+                underlying_source: "pcm buffer stopped",
+            });
+        }
+        self.seek_generation = self.seek_generation.wrapping_add(1).max(1);
+        guard.seek_generation = self.seek_generation;
+        guard.seek_request = Some(pos);
+        guard.samples.clear();
+        guard.done = false;
+        available.notify_all();
+        Ok(())
+    }
+}
+
+impl<S> Drop for BufferedPcmSource<S> {
+    fn drop(&mut self) {
+        let (lock, available) = &*self.state;
+        let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        guard.stop = true;
+        guard.samples.clear();
+        available.notify_all();
+    }
+}
+
 #[derive(Clone, Copy)]
 struct DecoderPlaybackConfig {
     volume: f32,
@@ -1588,8 +1782,9 @@ fn prepare_decoder_player(
     builder
         .build()
         .map(|source| {
+            let buffered = BufferedPcmSource::new(source);
             next_player.append(
-                EqSource::new(source, Arc::clone(eq_shared)).with_analysis(Arc::clone(analysis)),
+                EqSource::new(buffered, Arc::clone(eq_shared)).with_analysis(Arc::clone(analysis)),
             );
             next_player
         })
@@ -1833,6 +2028,16 @@ fn player_thread(
                         // Rebuild it lazily only when the user actually seeks: the seekable
                         // probe costs extra Range requests, but now it is off the critical
                         // play path and the old player keeps sounding during the rebuild.
+                        let was_paused = player
+                            .as_ref()
+                            .map(|player| player.is_paused())
+                            .unwrap_or(true);
+                        // Stop the old decoder before moving the shared progressive
+                        // buffer for a seekable rebuild. This prevents two active
+                        // readers from thrashing the shared restart target.
+                        if let Some(old_player) = player.take() {
+                            old_player.stop();
+                        }
                         let recovery =
                             current_audio.as_ref().and_then(|(data, audio_generation)| {
                                 if *audio_generation == generation {
@@ -1841,10 +2046,6 @@ fn player_thread(
                                     None
                                 }
                             });
-                        let was_paused = player
-                            .as_ref()
-                            .map(|player| player.is_paused())
-                            .unwrap_or(true);
                         let recovery_available = recovery.is_some();
                         let mut rebuilt = false;
                         if let (Some(data), Some((seek_sink, _))) = (recovery, sink.as_ref()) {
@@ -2729,5 +2930,37 @@ mod tests {
         let mut reader = ProgressiveReader::new(Cursor::new(vec![1_u8, 2, 3]), None);
         assert!(reader.seek(SeekFrom::End(0)).is_err());
         assert_eq!(reader.seek(SeekFrom::Start(2)).unwrap(), 2);
+    }
+
+    #[test]
+    fn buffered_pcm_source_preserves_samples_and_never_blocks_on_empty_producer() {
+        use std::num::{NonZeroU16, NonZeroU32};
+        let samples = vec![0.25_f32; 4096];
+        let input = rodio::buffer::SamplesBuffer::new(
+            NonZeroU16::new(1).unwrap(),
+            NonZeroU32::new(44_100).unwrap(),
+            samples.clone(),
+        );
+        let mut source = BufferedPcmSource::new(input);
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < deadline {
+            let (lock, _) = &*source.state;
+            let guard = lock.lock().unwrap();
+            if guard.samples.len() >= samples.len() && guard.done {
+                break;
+            }
+            drop(guard);
+            thread::sleep(Duration::from_millis(2));
+        }
+        let mut output = Vec::new();
+        while output.len() < samples.len() {
+            output.push(source.next().unwrap());
+        }
+        assert_eq!(output.len(), samples.len());
+        assert!(output.iter().all(|sample| (*sample - 0.25).abs() < 1e-6));
+        // Exhausted or stalled producer returns None/silence immediately, never blocks.
+        let started = Instant::now();
+        let _ = source.next();
+        assert!(started.elapsed() < Duration::from_millis(50));
     }
 }

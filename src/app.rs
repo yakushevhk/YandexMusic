@@ -15147,7 +15147,7 @@ impl YandexFast {
             return;
         }
         self.queue_return = Some((self.page, self.detail.clone()));
-        if self.current_track.is_some() {
+        if self.current_track.is_some() && self.viewport_width >= 960.0 {
             self.open_now_playing(cx);
             self.now_playing_play_queue = true;
         } else {
