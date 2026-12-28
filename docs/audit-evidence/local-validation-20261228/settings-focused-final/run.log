@@ -1,0 +1,196 @@
+HEAD-BASE: fbff2fa293b8d9b9308f35719425e9fe30089440
+TREE-WORKTREE-PRECOMMIT
+BINARY-SHA256: f323c785bda63ebd953d6df1e0aff3d2d0cfe2c009a829b6a554ee886db7574d
+COMMAND: python3 scripts/ui_polish_audit.py --binary target/release/yandexfast --out /tmp/yf-settings-validation --phase settings
+[  1.743] launch: pid=627177 viewport=1280x800 theme=dark locale=ru auth=True
+[  6.486] action: key ctrl+5
+[  7.375] capture: settings-01-top
+MATRIX PASS settings / top settings rows: missing=[]
+[  7.824] action: mouse-click 'Эквалайзер' occurrence=0 button=1 modifiers=none at=1123,799 extents=882,772,482,54
+[  8.683] action: mouse-click 'Эквалайзер' occurrence=1 button=1 modifiers=none at=1873,1200 extents=1857,1190,32,20
+[  9.280] capture: settings-02-eq-sliders
+MATRIX PASS settings / equalizer expanded sliders: sliders=13 unnamed=0
+[  9.382] action: key escape
+[ 10.081] action: mouse-click 'Горячие клавиши' occurrence=0 button=1 modifiers=none at=1123,938 extents=882,922,482,32
+[ 10.726] capture: settings-03-hotkeys-dialog
+MATRIX PASS settings / dialog Горячие клавиши: close=True marker=True
+[ 10.935] action: key escape
+[ 11.649] action: mouse-click 'О приложении' occurrence=0 button=1 modifiers=none at=1123,1013 extents=882,986,482,54
+[ 12.312] capture: settings-04-about-dialog
+MATRIX PASS settings / dialog О приложении: close=True marker=True
+[ 12.484] action: key escape
+[ 13.218] action: mouse-click 'Включить lite-версию' occurrence=0 button=1 modifiers=none at=1348,706 extents=1332,696,32,20
+[ 13.797] capture: settings-toggle-Включить lite-версию
+MATRIX PASS settings / toggle Включить lite-версию: pressed=False->True
+[ 14.129] action: mouse-click 'Включить lite-версию' occurrence=0 button=1 modifiers=none at=1348,706 extents=1332,696,32,20
+[ 14.780] action: mouse-click 'Плавные переходы между треками' occurrence=0 button=1 modifiers=none at=1348,874 extents=1332,864,32,20
+[ 15.345] capture: settings-toggle-Плавные переходы между треками
+MATRIX PASS settings / toggle Плавные переходы между треками: pressed=True->False
+[ 15.677] action: mouse-click 'Плавные переходы между треками' occurrence=0 button=1 modifiers=none at=1348,874 extents=1332,864,32,20
+[ 16.316] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1123,1099 extents=882,1072,482,54
+[ 17.108] capture: settings-05-advanced-top
+MATRIX PASS settings / advanced settings rows: missing=[]
+[ 18.356] action: scroll direction=5 clicks=4
+[ 19.476] action: scroll direction=5 clicks=4
+[ 20.423] action: mouse-click 'Светлая тема' occurrence=0 button=1 modifiers=none at=1348,1047 extents=1332,1037,32,20
+[ 21.109] capture: settings-06-theme-light
+MATRIX PASS settings / toggle Светлая тема: pressed=False->True
+[ 21.530] action: mouse-click 'Светлая тема' occurrence=0 button=1 modifiers=none at=1348,1047 extents=1332,1037,32,20
+[ 22.550] action: mouse-click 'Компактная панель' occurrence=0 button=1 modifiers=none at=1348,1095 extents=1332,1085,32,20
+[ 23.205] capture: settings-06-compact-sidebar
+MATRIX PASS settings / toggle Компактная панель: pressed=False->True
+[ 23.635] action: mouse-click 'Компактная панель' occurrence=0 button=1 modifiers=none at=1348,1095 extents=1332,1085,32,20
+[ 24.576] action: mouse-click 'Компактные треки' occurrence=0 button=1 modifiers=none at=1348,1143 extents=1332,1133,32,20
+[ 25.231] capture: settings-06-compact-tracks
+MATRIX PASS settings / toggle Компактные треки: pressed=False->True
+[ 25.664] action: mouse-click 'Компактные треки' occurrence=0 button=1 modifiers=none at=1348,1143 extents=1332,1133,32,20
+[ 26.791] action: scroll direction=5 clicks=4
+[ 27.736] action: mouse-click 'Подсказки клавиш' occurrence=0 button=1 modifiers=none at=1348,879 extents=1332,869,32,20
+[ 28.407] capture: settings-06-shortcut-hints
+MATRIX PASS settings / toggle Подсказки клавиш: pressed=True->False
+[ 28.843] action: mouse-click 'Подсказки клавиш' occurrence=0 button=1 modifiers=none at=1348,879 extents=1332,869,32,20
+[ 29.719] action: mouse-click 'Экономичное' occurrence=0 button=1 modifiers=none at=1190,1027 extents=1133,1011,115,32
+[ 30.257] capture: settings-07-quality-efficient
+MATRIX PASS settings / choice Экономичное: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 30.769] action: mouse-click 'Превосходное' occurrence=0 button=1 modifiers=none at=942,1027 extents=882,1011,121,32
+[ 31.316] capture: settings-07-quality-lossless
+MATRIX PASS settings / choice Превосходное: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 31.855] action: mouse-click 'Оптимальное' occurrence=0 button=1 modifiers=none at=1068,1027 extents=1011,1011,114,32
+[ 32.408] capture: settings-07-quality-balanced-restore
+MATRIX PASS settings / choice Оптимальное: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 33.184] action: scroll direction=5 clicks=4
+[ 34.096] action: mouse-click 'Минимум' occurrence=0 button=1 modifiers=none at=1146,917 extents=1103,901,87,32
+[ 34.630] capture: settings-07-animation-minimal
+MATRIX PASS settings / choice Минимум: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 35.148] action: mouse-click 'Авто' occurrence=0 button=1 modifiers=none at=908,917 extents=882,901,53,32
+[ 35.701] capture: settings-07-animation-auto-restore
+MATRIX PASS settings / choice Авто: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 36.204] action: mouse-click 'Neon' occurrence=0 button=1 modifiers=none at=978,1045 extents=950,1029,56,32
+[ 36.734] capture: settings-07-animation-style-neon
+MATRIX PASS settings / choice Neon: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 37.257] action: mouse-click 'Vapor' occurrence=0 button=1 modifiers=none at=912,1045 extents=882,1029,60,32
+[ 37.794] capture: settings-07-animation-style-vapor-restore
+MATRIX PASS settings / choice Vapor: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 38.561] action: scroll direction=5 clicks=4
+[ 39.448] action: mouse-click '1.25x' occurrence=0 button=1 modifiers=none at=1016,863 extents=989,847,55,32
+[ 39.994] capture: settings-07-speed-125
+MATRIX PASS settings / choice 1.25x: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 40.515] action: mouse-click '1x' occurrence=0 button=1 modifiers=none at=964,863 extents=947,847,34,32
+[ 41.047] capture: settings-07-speed-100-restore
+MATRIX PASS settings / choice 1x: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 41.552] action: mouse-click 'Рок' occurrence=0 button=1 modifiers=none at=1330,1058 extents=1308,1042,45,32
+[ 42.088] capture: settings-07-eq-preset-rock
+MATRIX PASS settings / choice Рок: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 42.607] action: mouse-click 'По умолчанию' occurrence=0 button=1 modifiers=none at=943,938 extents=882,922,123,32
+[ 43.144] capture: settings-07-eq-preset-default-restore
+MATRIX PASS settings / choice По умолчанию: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 43.908] action: scroll direction=5 clicks=4
+[ 44.788] action: mouse-click '3с' occurrence=0 button=1 modifiers=none at=1186,892 extents=1168,876,37,32
+[ 45.337] capture: settings-07-crossfade-3s
+MATRIX PASS settings / choice 3с: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 45.831] action: mouse-click '1.5с' occurrence=0 button=1 modifiers=none at=1137,892 extents=1114,876,46,32
+[ 46.386] capture: settings-07-crossfade-15-restore
+MATRIX PASS settings / choice 1.5с: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 46.957] action: mouse-click 'Быстрый' occurrence=0 button=1 modifiers=none at=1173,936 extents=1132,920,82,32
+[ 47.503] capture: settings-07-prefetch-fast
+MATRIX PASS settings / choice Быстрый: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 48.078] action: mouse-click 'Баланс' occurrence=1 button=1 modifiers=none at=1089,936 extents=1054,920,70,32
+[ 48.626] capture: settings-07-prefetch-balance-restore
+MATRIX PASS settings / choice Баланс: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 49.128] action: mouse-click '100%' occurrence=0 button=1 modifiers=none at=1170,980 extents=1141,964,58,32
+[ 49.672] capture: settings-07-background-100
+MATRIX PASS settings / choice 100%: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 50.192] action: mouse-click '130%' occurrence=0 button=1 modifiers=none at=1235,980 extents=1207,964,57,32
+[ 50.729] capture: settings-07-background-130-restore
+MATRIX PASS settings / choice 130%: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 51.481] action: scroll direction=5 clicks=4
+[ 52.345] action: mouse-click 'PulseAudio' occurrence=0 button=1 modifiers=none at=1034,885 extents=987,869,94,32
+[ 52.882] capture: settings-07-output-pulse
+MATRIX PASS settings / choice PulseAudio: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 53.414] action: mouse-click 'Системное' occurrence=0 button=1 modifiers=none at=930,885 extents=882,869,97,32
+[ 53.981] capture: settings-07-output-system-restore
+MATRIX PASS settings / choice Системное: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 54.532] action: mouse-click '15 мин' occurrence=0 button=1 modifiers=none at=1030,991 extents=997,975,66,32
+[ 55.088] capture: settings-07-sleep-15
+MATRIX PASS settings / choice 15 мин: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 55.636] action: mouse-click 'После трека' occurrence=0 button=1 modifiers=none at=1278,991 extents=1225,975,106,32
+[ 56.192] capture: settings-07-sleep-after-track
+MATRIX PASS settings / choice После трека: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 56.693] action: mouse-click 'Без таймера' occurrence=0 button=1 modifiers=none at=935,991 extents=882,975,107,32
+[ 57.268] capture: settings-07-sleep-off-restore
+MATRIX PASS settings / choice Без таймера: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 57.815] action: mouse-click '30 мин' occurrence=0 button=1 modifiers=none at=1105,991 extents=1071,975,69,32
+[ 58.350] capture: settings-07-sleep-30
+MATRIX PASS settings / choice 30 мин: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 58.822] action: mouse-click 'Без таймера' occurrence=0 button=1 modifiers=none at=935,991 extents=882,975,107,32
+[ 59.635] action: mouse-click '60 мин' occurrence=0 button=1 modifiers=none at=1182,991 extents=1148,975,69,32
+[ 60.179] capture: settings-07-sleep-60
+MATRIX PASS settings / choice 60 мин: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 60.606] action: mouse-click 'Без таймера' occurrence=0 button=1 modifiers=none at=935,991 extents=882,975,107,32
+[ 61.489] action: mouse-click 'Уведомления смены трека' occurrence=0 button=1 modifiers=none at=1348,721 extents=1332,711,32,20
+[ 62.048] capture: settings-08-Уведомления смены трека
+MATRIX PASS settings / toggle Уведомления смены трека: pressed=True->False active-name='Уведомления смены трека'
+[ 62.470] action: mouse-click 'Уведомления смены трека' occurrence=0 button=1 modifiers=none at=1348,721 extents=1332,711,32,20
+[ 63.295] action: mouse-click 'Точная подсветка слов' occurrence=0 button=1 modifiers=none at=1348,792 extents=1332,782,32,20
+[ 63.866] capture: settings-08-Точная подсветка слов
+MATRIX PASS settings / toggle Точная подсветка слов: pressed=False->True active-name='Точная подсветка слов'
+[ 64.289] action: mouse-click 'Точная подсветка слов' occurrence=0 button=1 modifiers=none at=1348,792 extents=1332,782,32,20
+[ 65.301] action: scroll direction=5 clicks=4
+[ 66.250] action: mouse-click 'Автообновление' occurrence=0 button=1 modifiers=none at=1348,1053 extents=1332,1043,32,20
+[ 66.824] capture: settings-08-Автообновление
+MATRIX PASS settings / toggle Автообновление: pressed=True->False active-name='Автообновление'
+[ 67.251] action: mouse-click 'Автообновление' occurrence=0 button=1 modifiers=none at=1348,1053 extents=1332,1043,32,20
+[ 68.301] action: scroll direction=5 clicks=4
+[ 69.424] action: scroll direction=5 clicks=4
+[ 70.352] action: mouse-click 'Отладочная панель' occurrence=0 button=1 modifiers=none at=1142,886 extents=1065,870,154,32
+[ 70.913] capture: settings-08-Отладочная панель
+MATRIX PASS settings / toggle Отладочная панель: pressed=False->True active-name='Отладочная панель: вкл'
+[ 71.332] action: mouse-click 'Отладочная панель: вкл' occurrence=0 button=1 modifiers=none at=1158,886 extents=1065,870,186,32
+[ 72.343] action: scroll direction=4 clicks=4
+[ 73.445] action: scroll direction=4 clicks=4
+[ 74.296] action: mouse-click 'Очистить обложки' occurrence=0 button=1 modifiers=none at=1125,857 extents=1051,841,149,32
+[ 75.041] capture: settings-09-Очистить обложки
+MATRIX PASS settings / action Очистить обложки: clicked=True nodes=120
+[ 75.791] action: mouse-click 'Очистить историю' occurrence=0 button=1 modifiers=none at=1282,857 extents=1208,841,149,32
+[ 76.535] capture: settings-09-Очистить историю
+MATRIX PASS settings / action Очистить историю: clicked=True nodes=120
+[ 77.573] action: scroll direction=5 clicks=4
+[ 78.721] action: scroll direction=5 clicks=4
+[ 79.578] action: mouse-click 'Скопировать диагностику' occurrence=0 button=1 modifiers=none at=1086,846 extents=986,830,200,32
+[ 80.328] capture: settings-09-Скопировать диагностику
+MATRIX PASS settings / action Скопировать диагностику: clicked=True nodes=120
+[ 81.351] action: scroll direction=4 clicks=4
+[ 82.233] action: mouse-click 'Проверить' occurrence=0 button=1 modifiers=none at=929,807 extents=882,791,95,32
+[ 82.978] capture: settings-09-Проверить
+MATRIX PASS settings / action Проверить: clicked=True nodes=120
+[ 83.991] action: scroll direction=5 clicks=4
+[ 84.850] action: mouse-click 'Что нового' occurrence=0 button=1 modifiers=none at=930,846 extents=882,830,96,32
+[ 85.612] capture: settings-09-Что нового
+MATRIX PASS settings / action Что нового: clicked=True nodes=122
+[ 85.933] action: key escape
+[ 86.647] action: scroll direction=4 clicks=2
+[ 87.778] action: scroll direction=4 clicks=4
+[ 88.242] debug: external-before 'Открыть папку кеша' active='YandexFast' pointer='x:1413 y:971 screen:0 window:56623105'
+[ 89.138] action: mouse-click 'Открыть папку кеша' occurrence=0 button=1 modifiers=none at=962,701 extents=882,685,161,32
+[ 89.698] debug: external-after 'Открыть папку кеша' active='YandexFast' pointer='x:962 y:701 screen:0 window:56623105'
+[ 89.784] capture: settings-09-external-Открыть папку кеша
+MATRIX PASS settings / external action Открыть папку кеша: clicked=True opened=['/tmp/yandexfast-ui-fixture-e_t1h_vc/fixture/cache/yandexfast']
+[ 90.590] action: scroll direction=5 clicks=4
+[ 91.042] debug: external-before 'Сообщить о проблеме' active='YandexFast' pointer='x:1413 y:971 screen:0 window:56623105'
+[ 91.937] action: mouse-click 'Сообщить о проблеме' occurrence=0 button=1 modifiers=none at=969,1042 extents=882,1026,175,32
+[ 92.497] debug: external-after 'Сообщить о проблеме' active='YandexFast' pointer='x:969 y:1042 screen:0 window:56623105'
+[ 92.587] capture: settings-09-external-Сообщить о проблеме
+MATRIX PASS settings / external action Сообщить о проблеме: clicked=True opened=['https://github.com/yakushevhk/YandexMusic/issues/new?title=YandexFast%20issue&body=%D0%9E%D0%BF%D0%B8%D1%88%D0%B8%D1%82%D0%B5+%D0%BF%D1%80%D0%BE%D0%B1%D0%BB%D0%B5%D0%BC%D1%83+%D0%B8+%D1%88%D0%B0%D0%B3%D0%B8+%D0%B2%D0%BE%D1%81%D0%BF%D1%80%D0%BE%D0%B8%D0%B7%D0%B2%D0%B5%D0%B4%D0%B5%D0%BD%D0%B8%D1%8F+%D0%B2%D1%8B%D1%88%D0%B5+%D1%8D%D1%82%D0%BE%D0%B3%D0%BE+%D0%B1%D0%BB%D0%BE%D0%BA%D0%B0.%0A%0A%60%60%60text%0AYandexFast+diagnostics%0Aversion%3A+1.0.3%0Apackage%3A+1.0.3%0Aos%3A+linux%0Aarch%3A+x86_64%0Asoftware+rendering%3A+true%0Aanimation%3A+Auto%2FNebula%0Afps%3A+5.0%0Acpu%3A+5.7%25%0Amemory%3A+204.5+MiB%0Aaudio+output%3A+system+default%0Astream%3A+n%2Fa%0Aplayback%3A+idle%0Aposition%3A+0.0%2F0.0s%0Abuffer%3A+100%25%0Aprefetch%3A+0+ready%2C+0+pending%0Anetwork%3A+3+requests%2C+0+errors%2C+0.0+MiB%0Acache%3A+0.1+MiB+%28path+redacted%29%0Aupdate+status%3A+%D0%90%D0%B2%D1%82%D0%BE%D0%BE%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5+%D0%BE%D1%82%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%BE+%D0%B2+dev-%D1%81%D0%B1%D0%BE%D1%80%D0%BA%D0%B5%0A%0A%60%60%60']
+[ 93.356] action: scroll direction=5 clicks=4
+[ 94.481] action: scroll direction=5 clicks=4
+[ 94.945] debug: external-before 'Открыть GitHub Issues' active='YandexFast' pointer='x:1413 y:971 screen:0 window:56623105'
+[ 95.826] action: mouse-click 'Открыть GitHub Issues' occurrence=0 button=1 modifiers=none at=1123,1118 extents=902,1102,442,32
+[ 96.387] debug: external-after 'Открыть GitHub Issues' active='YandexFast' pointer='x:1123 y:1118 screen:0 window:56623105'
+[ 96.491] capture: settings-09-external-Открыть GitHub Issues
+MATRIX PASS settings / external action Открыть GitHub Issues: clicked=True opened=['https://github.com/yakushevhk/YandexMusic/issues']
+[ 97.029] action: mouse-click 'Выйти' occurrence=0 button=1 modifiers=none at=913,626 extents=882,610,63,32
+[ 97.982] capture: settings-10-synthetic-logout
+MATRIX PASS settings / synthetic fixture logout: login-visible=True
+[ 99.605] finish: checks=0 failed=0 exit=-15
+MATRIX COUNTS {'PASS': 48} total 48
+EXIT:0

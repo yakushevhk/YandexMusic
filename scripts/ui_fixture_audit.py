@@ -225,6 +225,7 @@ class FakeMetadataServer:
         self.fresh_visual_episode = False
         self.canonical_home_enabled = True
         self.include_dynamic_nonmusic_block = False
+        self.wave_session_counter = 0
         self.requests: list[dict[str, Any]] = []
         outer = self
 
@@ -240,6 +241,14 @@ class FakeMetadataServer:
                 self.end_headers()
                 self.wfile.write(body)
 
+            def send_text(self, status: int, text: str) -> None:
+                body = text.encode()
+                self.send_response(status)
+                self.send_header("content-type", "text/plain; charset=utf-8")
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
             def do_GET(self) -> None:  # noqa: N802 - stdlib handler API
                 parsed = urllib.parse.urlparse(self.path)
                 params = urllib.parse.parse_qs(parsed.query)
@@ -249,6 +258,15 @@ class FakeMetadataServer:
                     track_delay = outer.track_delay
                 if offline:
                     self.send_json(503, {"error": "fixture metadata offline"})
+                    return
+                if parsed.path == "/fixture-lyrics.lrc":
+                    self.send_text(200, "\n".join([
+                        "[00:00.00]Synthetic lyric line alpha",
+                        "[00:02.00]Synthetic lyric line beta",
+                        "[00:04.00]Synthetic lyric line gamma",
+                        "[00:06.00]Synthetic lyric line delta",
+                        "",
+                    ]))
                     return
                 if parsed.path == "/landing/skeleton/main":
                     def shelf_block(block_id: str) -> dict[str, Any]:
@@ -498,6 +516,12 @@ class FakeMetadataServer:
                     }
                     self.send_json(200, {"result": result})
                     return
+                lyrics_match = re.fullmatch(r"/tracks/([^/]+)/lyrics", parsed.path)
+                if lyrics_match:
+                    self.send_json(200, {"result": {
+                        "downloadUrl": f"http://127.0.0.1:{outer.port}/fixture-lyrics.lrc",
+                    }})
+                    return
                 if parsed.path.startswith("/tracks/"):
                     time.sleep(track_delay)
                     track_id = parsed.path.rsplit("/", 1)[-1]
@@ -515,6 +539,25 @@ class FakeMetadataServer:
                     offline = outer.offline
                 if offline:
                     self.send_json(503, {"error": "fixture metadata offline"})
+                    return
+                if parsed.path == "/rotor/session/new" or re.fullmatch(r"/rotor/session/[^/]+/tracks", parsed.path):
+                    with outer.lock:
+                        # Session ids are deterministic per fixture process but unique per request.
+                        outer.wave_session_counter += 1
+                        session_number = outer.wave_session_counter
+                    sequence = []
+                    for index in range(3):
+                        track = outer.track_json(f"synthetic-wave-{session_number}-{index}", f"Synthetic Wave Tone {session_number}-{index}")
+                        track["lyricsInfo"] = {"hasAvailableSyncLyrics": True, "hasAvailableTextLyrics": True}
+                        sequence.append({"track": track})
+                    self.send_json(200, {"result": {
+                        "radioSessionId": f"fixture-wave-session-{session_number}",
+                        "batchId": f"fixture-wave-batch-{session_number}",
+                        "sequence": sequence,
+                    }})
+                    return
+                if re.fullmatch(r"/rotor/session/[^/]+/feedback/", parsed.path):
+                    self.send_json(200, {"result": "ok"})
                     return
                 if (
                     parsed.path.endswith("/likes/albums/add")
@@ -762,7 +805,7 @@ class CoverServer:
         self.thread.join(timeout=2)
 
 
-def make_fixture(root: Path, cover_port: int, width: int, height: int, theme: str, language: str, authenticated: bool, changelog_version: str = "1.0.3", fixture_track_limit: int | None = None, cover_edge_cases: bool = False) -> dict[str, Path]:
+def make_fixture(root: Path, cover_port: int, width: int, height: int, theme: str, language: str, authenticated: bool, changelog_version: str = "1.0.3", fixture_track_limit: int | None = None, cover_edge_cases: bool = False, lyrics_fixture: bool = False) -> dict[str, Path]:
     root.mkdir(parents=True, exist_ok=True)
     audio = root / "audio"
     covers = root / "covers"
@@ -795,7 +838,7 @@ def make_fixture(root: Path, cover_port: int, width: int, height: int, theme: st
             "duration_ms": seconds * 1000,
             "cover_uri": f"http://127.0.0.1:{cover_port}/{track_id}.png",
             "available": True,
-            "lyrics_available": False,
+            "lyrics_available": lyrics_fixture and track_id == "tone-alpha",
             "explicit": False,
             "content_type": "" if kind == "music" else kind,
             "remember_position": kind in ("podcast", "audiobook"),
@@ -1135,7 +1178,7 @@ class A11yDriver:
 
 
 class AppHarness:
-    def __init__(self, binary: Path, output: Path, width: int, height: int, theme: str, language: str, authenticated: bool, keep_tmp: bool = False, changelog_version: str = "1.0.3", metadata_server: FakeMetadataServer | None = None, fixture_track_limit: int | None = None, progressive_audio: bool = False, show_onboarding: bool = False, cover_edge_cases: bool = False, reuse_fixture_root: bool = False):
+    def __init__(self, binary: Path, output: Path, width: int, height: int, theme: str, language: str, authenticated: bool, keep_tmp: bool = False, changelog_version: str = "1.0.3", metadata_server: FakeMetadataServer | None = None, fixture_track_limit: int | None = None, progressive_audio: bool = False, show_onboarding: bool = False, cover_edge_cases: bool = False, reuse_fixture_root: bool = False, wave_loopback: bool = False, lyrics_fixture: bool = False):
         self.binary = binary
         self.output = output
         self.width = width
@@ -1157,6 +1200,8 @@ class AppHarness:
         self.progressive_audio = progressive_audio
         self.cover_edge_cases = cover_edge_cases
         self.reuse_fixture_root = reuse_fixture_root
+        self.wave_loopback = wave_loopback
+        self.lyrics_fixture = lyrics_fixture
         self.audio_server: ThrottledAudioServer | None = None
         self.a11y: A11yDriver | None = None
         self.initial_a11y_enabled = False
@@ -1212,6 +1257,7 @@ class AppHarness:
                 changelog_version=self.changelog_version,
                 fixture_track_limit=self.fixture_track_limit,
                 cover_edge_cases=self.cover_edge_cases,
+                lyrics_fixture=self.lyrics_fixture,
             )
         if self.show_onboarding:
             settings_path = paths["config"] / "yandexfast" / "settings.json"
@@ -1247,6 +1293,8 @@ class AppHarness:
         if self.metadata_server is not None:
             env["YANDEXFAST_TEST_API_BASE"] = f"http://127.0.0.1:{self.metadata_server.port}"
             env["YANDEXFAST_TEST_SEARCH_DEBOUNCE_MS"] = "1000"
+            if self.wave_loopback:
+                env["YANDEXFAST_TEST_WAVE_LOOPBACK"] = "1"
         pulse_server = pulse_server_address()
         if pulse_server:
             # Isolated XDG_CONFIG_HOME would otherwise make libpulse follow a stale
@@ -1297,7 +1345,8 @@ class AppHarness:
     def activate(self) -> None:
         try:
             wid = self.wait_window()
-            xdotool(["windowactivate", str(wid)], timeout=2)
+            xdotool(["windowraise", str(wid)], timeout=2)
+            xdotool(["windowactivate", "--sync", str(wid)], timeout=2)
         except Exception:
             pass
 
@@ -1321,6 +1370,7 @@ class AppHarness:
         return path
 
     def scroll(self, direction: int = 5, clicks: int = 5, settle: float = 0.5) -> None:
+        self.activate()
         wid = self.wait_window()
         proc = xdotool(["getwindowgeometry", "--shell", str(wid)], timeout=2)
         values: dict[str, int] = {}
@@ -1379,7 +1429,7 @@ class AppHarness:
         x, y, width, height = extents
         return (x + origin_x, y + origin_y, width, height)
 
-    def mouse_click_object(self, name: str, occurrence: int = 0, button: int = 1, settle: float = 0.7, modifiers: tuple[str, ...] = ()) -> bool:
+    def mouse_click_object(self, name: str, occurrence: int = 0, button: int = 1, settle: float = 0.7, modifiers: tuple[str, ...] = (), hover_settle: float = 0.0) -> bool:
         extents = self.object_extents(name, occurrence=occurrence)
         if extents is None:
             self.log("action", f"mouse-click {name!r} occurrence={occurrence} -> missing")
@@ -1392,6 +1442,22 @@ class AppHarness:
         cy = y + height // 2
         self.activate()
         xdotool(["mousemove", str(cx), str(cy)], timeout=2)
+        if hover_settle > 0:
+            time.sleep(hover_settle)
+        else:
+            # Virtualized GPUI rows can keep moving briefly after wheel input.
+            # Re-read the same accessible object just before the physical click
+            # so stale AT-SPI extents do not turn a valid control into a miss.
+            time.sleep(0.12)
+            fresh_extents = self.object_extents(name, occurrence=occurrence)
+            if fresh_extents is not None:
+                fx, fy, fwidth, fheight = fresh_extents
+                if fwidth > 0 and fheight > 0 and (abs(fx - x) > 4 or abs(fy - y) > 4):
+                    x, y, width, height = fx, fy, fwidth, fheight
+                    cx = x + width // 2
+                    cy = y + height // 2
+                    xdotool(["mousemove", str(cx), str(cy)], timeout=2)
+                    time.sleep(0.08)
         for modifier in modifiers:
             xdotool(["keydown", modifier], timeout=2)
         try:
@@ -1400,7 +1466,7 @@ class AppHarness:
             for modifier in reversed(modifiers):
                 xdotool(["keyup", modifier], timeout=2)
         mod_text = "+".join(modifiers) or "none"
-        self.log("action", f"mouse-click {name!r} occurrence={occurrence} button={button} modifiers={mod_text} at={cx},{cy}")
+        self.log("action", f"mouse-click {name!r} occurrence={occurrence} button={button} modifiers={mod_text} at={cx},{cy} extents={x},{y},{width},{height}")
         time.sleep(settle)
         return True
 

@@ -1,0 +1,5 @@
+TREE-WORKTREE-PRECOMMIT
+HEAD-BASE: fbff2fa293b8d9b9308f35719425e9fe30089440
+COMMAND: python3 scripts/check_i18n.py
+i18n coverage ok: 412 translated UI strings, 504 Kazakh entries, 504 Uzbek entries
+EXIT:0

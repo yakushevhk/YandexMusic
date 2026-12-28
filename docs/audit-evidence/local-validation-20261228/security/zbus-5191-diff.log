@@ -1,0 +1,669 @@
+COMMAND: git fetch --tags origin zbus-5
+From https://git-manager.devin.ai/proxy/github.com/z-galaxy/zbus
+ * branch              zbus-5                     -> FETCH_HEAD
+ * [new tag]           2.0.2                      -> 2.0.2
+ * [new tag]           book-2.0-faq-update        -> book-2.0-faq-update
+ * [new tag]           book-2.0-update            -> book-2.0-update
+ * [new tag]           book-update-dummy          -> book-update-dummy
+ * [new tag]           book-update-for-2.0.0-beta.6 -> book-update-for-2.0.0-beta.6
+ * [new tag]           book-update-for-2.0.0-beta.6-2 -> book-update-for-2.0.0-beta.6-2
+ * [new tag]           zbus-1.0.0                 -> zbus-1.0.0
+ * [new tag]           zbus-1.1.0                 -> zbus-1.1.0
+ * [new tag]           zbus-1.1.1                 -> zbus-1.1.1
+ * [new tag]           zbus-1.2.0                 -> zbus-1.2.0
+ * [new tag]           zbus-1.2.1                 -> zbus-1.2.1
+ * [new tag]           zbus-1.3.0                 -> zbus-1.3.0
+ * [new tag]           zbus-1.4.0                 -> zbus-1.4.0
+ * [new tag]           zbus-1.5.0                 -> zbus-1.5.0
+ * [new tag]           zbus-1.6.0                 -> zbus-1.6.0
+ * [new tag]           zbus-1.7.0                 -> zbus-1.7.0
+ * [new tag]           zbus-1.8.0                 -> zbus-1.8.0
+ * [new tag]           zbus-1.9.0                 -> zbus-1.9.0
+ * [new tag]           zbus-1.9.1                 -> zbus-1.9.1
+ * [new tag]           zbus-1.9.2                 -> zbus-1.9.2
+ * [new tag]           zbus-1.9.3                 -> zbus-1.9.3
+ * [new tag]           zbus-2.0.0                 -> zbus-2.0.0
+ * [new tag]           zbus-2.0.0-beta            -> zbus-2.0.0-beta
+ * [new tag]           zbus-2.0.0-beta.2          -> zbus-2.0.0-beta.2
+ * [new tag]           zbus-2.0.0-beta.3          -> zbus-2.0.0-beta.3
+ * [new tag]           zbus-2.0.0-beta.4          -> zbus-2.0.0-beta.4
+ * [new tag]           zbus-2.0.0-beta.5          -> zbus-2.0.0-beta.5
+ * [new tag]           zbus-2.0.0-beta.6          -> zbus-2.0.0-beta.6
+ * [new tag]           zbus-2.0.0-beta.7          -> zbus-2.0.0-beta.7
+ * [new tag]           zbus-2.0.0-beta.7-book-fix -> zbus-2.0.0-beta.7-book-fix
+ * [new tag]           zbus-2.0.0-beta.8          -> zbus-2.0.0-beta.8
+ * [new tag]           zbus-2.0.1                 -> zbus-2.0.1
+ * [new tag]           zbus-2.1.0                 -> zbus-2.1.0
+ * [new tag]           zbus-2.1.1                 -> zbus-2.1.1
+ * [new tag]           zbus-2.2.0                 -> zbus-2.2.0
+ * [new tag]           zbus-2.3.0                 -> zbus-2.3.0
+ * [new tag]           zbus-2.3.1                 -> zbus-2.3.1
+ * [new tag]           zbus-2.3.2                 -> zbus-2.3.2
+ * [new tag]           zbus-3.0.0                 -> zbus-3.0.0
+ * [new tag]           zbus-3.1.0                 -> zbus-3.1.0
+ * [new tag]           zbus-3.10.0                -> zbus-3.10.0
+ * [new tag]           zbus-3.11.0                -> zbus-3.11.0
+ * [new tag]           zbus-3.11.1                -> zbus-3.11.1
+ * [new tag]           zbus-3.12.0                -> zbus-3.12.0
+ * [new tag]           zbus-3.13.0                -> zbus-3.13.0
+ * [new tag]           zbus-3.13.1                -> zbus-3.13.1
+ * [new tag]           zbus-3.14.0                -> zbus-3.14.0
+ * [new tag]           zbus-3.14.1                -> zbus-3.14.1
+ * [new tag]           zbus-3.15.0                -> zbus-3.15.0
+ * [new tag]           zbus-3.15.1                -> zbus-3.15.1
+ * [new tag]           zbus-3.15.2                -> zbus-3.15.2
+ * [new tag]           zbus-3.2.0                 -> zbus-3.2.0
+ * [new tag]           zbus-3.3.0                 -> zbus-3.3.0
+ * [new tag]           zbus-3.4.0                 -> zbus-3.4.0
+ * [new tag]           zbus-3.5.0                 -> zbus-3.5.0
+ * [new tag]           zbus-3.6.0                 -> zbus-3.6.0
+ * [new tag]           zbus-3.6.1                 -> zbus-3.6.1
+ * [new tag]           zbus-3.6.2                 -> zbus-3.6.2
+ * [new tag]           zbus-3.7.0                 -> zbus-3.7.0
+ * [new tag]           zbus-3.8.0                 -> zbus-3.8.0
+ * [new tag]           zbus-3.9.0                 -> zbus-3.9.0
+ * [new tag]           zbus-4.0.0                 -> zbus-4.0.0
+ * [new tag]           zbus-4.0.1                 -> zbus-4.0.1
+ * [new tag]           zbus-4.1.0                 -> zbus-4.1.0
+ * [new tag]           zbus-4.1.1                 -> zbus-4.1.1
+ * [new tag]           zbus-4.1.2                 -> zbus-4.1.2
+ * [new tag]           zbus-4.2.0                 -> zbus-4.2.0
+ * [new tag]           zbus-4.2.1                 -> zbus-4.2.1
+ * [new tag]           zbus-4.2.2                 -> zbus-4.2.2
+ * [new tag]           zbus-4.3.0                 -> zbus-4.3.0
+ * [new tag]           zbus-4.3.1                 -> zbus-4.3.1
+ * [new tag]           zbus-4.4.0                 -> zbus-4.4.0
+ * [new tag]           zbus-5.0.0                 -> zbus-5.0.0
+ * [new tag]           zbus-5.0.1                 -> zbus-5.0.1
+ * [new tag]           zbus-5.1.0                 -> zbus-5.1.0
+ * [new tag]           zbus-5.1.1                 -> zbus-5.1.1
+ * [new tag]           zbus-5.10.0                -> zbus-5.10.0
+ * [new tag]           zbus-5.11.0                -> zbus-5.11.0
+ * [new tag]           zbus-5.12.0                -> zbus-5.12.0
+ * [new tag]           zbus-5.13.0                -> zbus-5.13.0
+ * [new tag]           zbus-5.13.1                -> zbus-5.13.1
+ * [new tag]           zbus-5.13.2                -> zbus-5.13.2
+ * [new tag]           zbus-5.14.0                -> zbus-5.14.0
+ * [new tag]           zbus-5.15.0                -> zbus-5.15.0
+ * [new tag]           zbus-5.16.0                -> zbus-5.16.0
+ * [new tag]           zbus-5.17.0                -> zbus-5.17.0
+ * [new tag]           zbus-5.18.0                -> zbus-5.18.0
+ * [new tag]           zbus-5.19.1                -> zbus-5.19.1
+ * [new tag]           zbus-5.2.0                 -> zbus-5.2.0
+ * [new tag]           zbus-5.3.0                 -> zbus-5.3.0
+ * [new tag]           zbus-5.3.1                 -> zbus-5.3.1
+ * [new tag]           zbus-5.4.0                 -> zbus-5.4.0
+ * [new tag]           zbus-5.5.0                 -> zbus-5.5.0
+ * [new tag]           zbus-5.6.0                 -> zbus-5.6.0
+ * [new tag]           zbus-5.7.0                 -> zbus-5.7.0
+ * [new tag]           zbus-5.7.1                 -> zbus-5.7.1
+ * [new tag]           zbus-5.8.0                 -> zbus-5.8.0
+ * [new tag]           zbus-5.9.0                 -> zbus-5.9.0
+ * [new tag]           zbus-6.0.0                 -> zbus-6.0.0
+ * [new tag]           zbus-6.1.0                 -> zbus-6.1.0
+ * [new tag]           zbus-6.2.0                 -> zbus-6.2.0
+ * [new tag]           zbus-6.2.1                 -> zbus-6.2.1
+ * [new tag]           zbus-6.3.0                 -> zbus-6.3.0
+ * [new tag]           zbus-6.4.0                 -> zbus-6.4.0
+ * [new tag]           zbus-6.5.0                 -> zbus-6.5.0
+ * [new tag]           zbus-6.6.0                 -> zbus-6.6.0
+ * [new tag]           zbus-6.7.0                 -> zbus-6.7.0
+ * [new tag]           zbus-6.8.0                 -> zbus-6.8.0
+ * [new tag]           zbus-6.9.0                 -> zbus-6.9.0
+ * [new tag]           zbus_derive-2.0.0-beta.6   -> zbus_derive-2.0.0-beta.6
+ * [new tag]           zbus_macros-1.0.0          -> zbus_macros-1.0.0
+ * [new tag]           zbus_macros-1.1.0          -> zbus_macros-1.1.0
+ * [new tag]           zbus_macros-1.1.1          -> zbus_macros-1.1.1
+ * [new tag]           zbus_macros-1.2.0          -> zbus_macros-1.2.0
+ * [new tag]           zbus_macros-1.2.1          -> zbus_macros-1.2.1
+ * [new tag]           zbus_macros-1.3.0          -> zbus_macros-1.3.0
+ * [new tag]           zbus_macros-1.4.0          -> zbus_macros-1.4.0
+ * [new tag]           zbus_macros-1.5.0          -> zbus_macros-1.5.0
+ * [new tag]           zbus_macros-1.6.0          -> zbus_macros-1.6.0
+ * [new tag]           zbus_macros-1.7.0          -> zbus_macros-1.7.0
+ * [new tag]           zbus_macros-1.8.0          -> zbus_macros-1.8.0
+ * [new tag]           zbus_macros-1.9.0          -> zbus_macros-1.9.0
+ * [new tag]           zbus_macros-1.9.1          -> zbus_macros-1.9.1
+ * [new tag]           zbus_macros-1.9.2          -> zbus_macros-1.9.2
+ * [new tag]           zbus_macros-1.9.3          -> zbus_macros-1.9.3
+ * [new tag]           zbus_macros-2.0.0          -> zbus_macros-2.0.0
+ * [new tag]           zbus_macros-2.0.0-beta     -> zbus_macros-2.0.0-beta
+ * [new tag]           zbus_macros-2.0.0-beta.2   -> zbus_macros-2.0.0-beta.2
+ * [new tag]           zbus_macros-2.0.0-beta.3   -> zbus_macros-2.0.0-beta.3
+ * [new tag]           zbus_macros-2.0.0-beta.4   -> zbus_macros-2.0.0-beta.4
+ * [new tag]           zbus_macros-2.0.0-beta.5   -> zbus_macros-2.0.0-beta.5
+ * [new tag]           zbus_macros-2.0.0-beta.6   -> zbus_macros-2.0.0-beta.6
+ * [new tag]           zbus_macros-2.0.0-beta.7   -> zbus_macros-2.0.0-beta.7
+ * [new tag]           zbus_macros-2.0.0-beta.8   -> zbus_macros-2.0.0-beta.8
+ * [new tag]           zbus_macros-2.0.1          -> zbus_macros-2.0.1
+ * [new tag]           zbus_macros-2.1.0          -> zbus_macros-2.1.0
+ * [new tag]           zbus_macros-2.1.1          -> zbus_macros-2.1.1
+ * [new tag]           zbus_macros-2.2.0          -> zbus_macros-2.2.0
+ * [new tag]           zbus_macros-2.3.0          -> zbus_macros-2.3.0
+ * [new tag]           zbus_macros-2.3.1          -> zbus_macros-2.3.1
+ * [new tag]           zbus_macros-2.3.2          -> zbus_macros-2.3.2
+ * [new tag]           zbus_macros-3.0.0          -> zbus_macros-3.0.0
+ * [new tag]           zbus_macros-3.1.0          -> zbus_macros-3.1.0
+ * [new tag]           zbus_macros-3.10.0         -> zbus_macros-3.10.0
+ * [new tag]           zbus_macros-3.11.0         -> zbus_macros-3.11.0
+ * [new tag]           zbus_macros-3.11.1         -> zbus_macros-3.11.1
+ * [new tag]           zbus_macros-3.12.0         -> zbus_macros-3.12.0
+ * [new tag]           zbus_macros-3.13.0         -> zbus_macros-3.13.0
+ * [new tag]           zbus_macros-3.13.1         -> zbus_macros-3.13.1
+ * [new tag]           zbus_macros-3.14.0         -> zbus_macros-3.14.0
+ * [new tag]           zbus_macros-3.14.1         -> zbus_macros-3.14.1
+ * [new tag]           zbus_macros-3.15.0         -> zbus_macros-3.15.0
+ * [new tag]           zbus_macros-3.15.1         -> zbus_macros-3.15.1
+ * [new tag]           zbus_macros-3.15.2         -> zbus_macros-3.15.2
+ * [new tag]           zbus_macros-3.2.0          -> zbus_macros-3.2.0
+ * [new tag]           zbus_macros-3.3.0          -> zbus_macros-3.3.0
+ * [new tag]           zbus_macros-3.4.0          -> zbus_macros-3.4.0
+ * [new tag]           zbus_macros-3.5.0          -> zbus_macros-3.5.0
+ * [new tag]           zbus_macros-3.6.0          -> zbus_macros-3.6.0
+ * [new tag]           zbus_macros-3.6.1          -> zbus_macros-3.6.1
+ * [new tag]           zbus_macros-3.6.2          -> zbus_macros-3.6.2
+ * [new tag]           zbus_macros-3.7.0          -> zbus_macros-3.7.0
+ * [new tag]           zbus_macros-3.8.0          -> zbus_macros-3.8.0
+ * [new tag]           zbus_macros-3.9.0          -> zbus_macros-3.9.0
+ * [new tag]           zbus_macros-4.0.0          -> zbus_macros-4.0.0
+ * [new tag]           zbus_macros-4.0.1          -> zbus_macros-4.0.1
+ * [new tag]           zbus_macros-4.1.0          -> zbus_macros-4.1.0
+ * [new tag]           zbus_macros-4.1.1          -> zbus_macros-4.1.1
+ * [new tag]           zbus_macros-4.1.2          -> zbus_macros-4.1.2
+ * [new tag]           zbus_macros-5.13.0         -> zbus_macros-5.13.0
+ * [new tag]           zbus_macros-5.13.1         -> zbus_macros-5.13.1
+ * [new tag]           zbus_macros-5.13.2         -> zbus_macros-5.13.2
+ * [new tag]           zbus_macros-5.14.0         -> zbus_macros-5.14.0
+ * [new tag]           zbus_macros-5.15.0         -> zbus_macros-5.15.0
+ * [new tag]           zbus_macros-5.16.0         -> zbus_macros-5.16.0
+ * [new tag]           zbus_macros-5.17.0         -> zbus_macros-5.17.0
+ * [new tag]           zbus_macros-5.18.0         -> zbus_macros-5.18.0
+ * [new tag]           zbus_macros-5.19.1         -> zbus_macros-5.19.1
+ * [new tag]           zbus_macros-6.0.0          -> zbus_macros-6.0.0
+ * [new tag]           zbus_macros-6.1.0          -> zbus_macros-6.1.0
+ * [new tag]           zbus_macros-6.2.0          -> zbus_macros-6.2.0
+ * [new tag]           zbus_macros-6.2.1          -> zbus_macros-6.2.1
+ * [new tag]           zbus_macros-6.3.0          -> zbus_macros-6.3.0
+ * [new tag]           zbus_macros-6.4.0          -> zbus_macros-6.4.0
+ * [new tag]           zbus_macros-6.5.0          -> zbus_macros-6.5.0
+ * [new tag]           zbus_macros-6.6.0          -> zbus_macros-6.6.0
+ * [new tag]           zbus_macros-6.7.0          -> zbus_macros-6.7.0
+ * [new tag]           zbus_macros-6.8.0          -> zbus_macros-6.8.0
+ * [new tag]           zbus_macros-6.9.0          -> zbus_macros-6.9.0
+ * [new tag]           zbus_names-1.0.0           -> zbus_names-1.0.0
+ * [new tag]           zbus_names-1.1.0           -> zbus_names-1.1.0
+ * [new tag]           zbus_names-2.0.0           -> zbus_names-2.0.0
+ * [new tag]           zbus_names-2.1.0           -> zbus_names-2.1.0
+ * [new tag]           zbus_names-2.2.0           -> zbus_names-2.2.0
+ * [new tag]           zbus_names-2.3.0           -> zbus_names-2.3.0
+ * [new tag]           zbus_names-2.4.0           -> zbus_names-2.4.0
+ * [new tag]           zbus_names-2.5.0           -> zbus_names-2.5.0
+ * [new tag]           zbus_names-2.5.1           -> zbus_names-2.5.1
+ * [new tag]           zbus_names-2.6.0           -> zbus_names-2.6.0
+ * [new tag]           zbus_names-2.6.1           -> zbus_names-2.6.1
+ * [new tag]           zbus_names-3.0.0           -> zbus_names-3.0.0
+ * [new tag]           zbus_names-4.0.0           -> zbus_names-4.0.0
+ * [new tag]           zbus_names-4.1.0           -> zbus_names-4.1.0
+ * [new tag]           zbus_names-4.1.1           -> zbus_names-4.1.1
+ * [new tag]           zbus_names-4.2.0           -> zbus_names-4.2.0
+ * [new tag]           zbus_names-4.3.0           -> zbus_names-4.3.0
+ * [new tag]           zbus_names-4.3.1           -> zbus_names-4.3.1
+ * [new tag]           zbus_names-4.3.2           -> zbus_names-4.3.2
+ * [new tag]           zbus_names-4.3.3           -> zbus_names-4.3.3
+ * [new tag]           zbus_names-4.3.4           -> zbus_names-4.3.4
+ * [new tag]           zbus_polkit-1.0.0          -> zbus_polkit-1.0.0
+ * [new tag]           zbus_polkit-1.0.1          -> zbus_polkit-1.0.1
+ * [new tag]           zbus_polkit-1.1.0          -> zbus_polkit-1.1.0
+ * [new tag]           zbus_polkit-1.2.0          -> zbus_polkit-1.2.0
+ * [new tag]           zbus_polkit-2.0.0          -> zbus_polkit-2.0.0
+ * [new tag]           zbus_polkit-2.0.0-beta.4   -> zbus_polkit-2.0.0-beta.4
+ * [new tag]           zbus_polkit-2.0.0-beta.5   -> zbus_polkit-2.0.0-beta.5
+ * [new tag]           zbus_polkit-2.0.0-beta.6   -> zbus_polkit-2.0.0-beta.6
+ * [new tag]           zbus_polkit-2.0.0-beta.7   -> zbus_polkit-2.0.0-beta.7
+ * [new tag]           zbus_polkit-2.0.0-beta.8   -> zbus_polkit-2.0.0-beta.8
+ * [new tag]           zbus_polkit-2.0.1          -> zbus_polkit-2.0.1
+ * [new tag]           zbus_polkit-2.0.2          -> zbus_polkit-2.0.2
+ * [new tag]           zbus_polkit-3.0.0          -> zbus_polkit-3.0.0
+ * [new tag]           zbus_polkit-3.0.1          -> zbus_polkit-3.0.1
+ * [new tag]           zbus_utils-6.0.0           -> zbus_utils-6.0.0
+ * [new tag]           zbus_utils-6.1.0           -> zbus_utils-6.1.0
+ * [new tag]           zbus_utils-6.2.0           -> zbus_utils-6.2.0
+ * [new tag]           zbus_xml-4.0.0             -> zbus_xml-4.0.0
+ * [new tag]           zbus_xml-5.0.0             -> zbus_xml-5.0.0
+ * [new tag]           zbus_xml-5.0.1             -> zbus_xml-5.0.1
+ * [new tag]           zbus_xml-5.0.2             -> zbus_xml-5.0.2
+ * [new tag]           zbus_xml-5.1.0             -> zbus_xml-5.1.0
+ * [new tag]           zbus_xml-5.1.1             -> zbus_xml-5.1.1
+ * [new tag]           zbus_xml-5.2.0             -> zbus_xml-5.2.0
+ * [new tag]           zbus_xml-5.2.1             -> zbus_xml-5.2.1
+ * [new tag]           zbus_xml-6.0.0             -> zbus_xml-6.0.0
+ * [new tag]           zbus_xml-6.1.0             -> zbus_xml-6.1.0
+ * [new tag]           zbus_xml-6.2.0             -> zbus_xml-6.2.0
+ * [new tag]           zbus_xmlgen-1.0.0          -> zbus_xmlgen-1.0.0
+ * [new tag]           zbus_xmlgen-2.0.0          -> zbus_xmlgen-2.0.0
+ * [new tag]           zbus_xmlgen-2.0.0-beta.3   -> zbus_xmlgen-2.0.0-beta.3
+ * [new tag]           zbus_xmlgen-2.0.0-beta.4   -> zbus_xmlgen-2.0.0-beta.4
+ * [new tag]           zbus_xmlgen-2.0.0-beta.5   -> zbus_xmlgen-2.0.0-beta.5
+ * [new tag]           zbus_xmlgen-2.0.0-beta.6   -> zbus_xmlgen-2.0.0-beta.6
+ * [new tag]           zbus_xmlgen-2.0.0-beta.7   -> zbus_xmlgen-2.0.0-beta.7
+ * [new tag]           zbus_xmlgen-2.0.0-beta.8   -> zbus_xmlgen-2.0.0-beta.8
+ * [new tag]           zbus_xmlgen-2.0.1          -> zbus_xmlgen-2.0.1
+ * [new tag]           zbus_xmlgen-3.0.0          -> zbus_xmlgen-3.0.0
+ * [new tag]           zbus_xmlgen-3.1.0          -> zbus_xmlgen-3.1.0
+ * [new tag]           zbus_xmlgen-3.1.1          -> zbus_xmlgen-3.1.1
+ * [new tag]           zbus_xmlgen-4.0.1          -> zbus_xmlgen-4.0.1
+ * [new tag]           zbus_xmlgen-4.1.0          -> zbus_xmlgen-4.1.0
+ * [new tag]           zbus_xmlgen-5.0.0          -> zbus_xmlgen-5.0.0
+ * [new tag]           zbus_xmlgen-5.0.1          -> zbus_xmlgen-5.0.1
+ * [new tag]           zbus_xmlgen-5.0.2          -> zbus_xmlgen-5.0.2
+ * [new tag]           zbus_xmlgen-5.1.0          -> zbus_xmlgen-5.1.0
+ * [new tag]           zbus_xmlgen-5.2.0          -> zbus_xmlgen-5.2.0
+ * [new tag]           zbus_xmlgen-5.3.0          -> zbus_xmlgen-5.3.0
+ * [new tag]           zbus_xmlgen-5.3.1          -> zbus_xmlgen-5.3.1
+ * [new tag]           zbus_xmlgen-5.4.0          -> zbus_xmlgen-5.4.0
+ * [new tag]           zbus_xmlgen-5.4.1          -> zbus_xmlgen-5.4.1
+ * [new tag]           zbus_xmlgen-6.0.0          -> zbus_xmlgen-6.0.0
+ * [new tag]           zbus_xmlgen-6.0.1          -> zbus_xmlgen-6.0.1
+ * [new tag]           zbus_xmlgen-6.0.2          -> zbus_xmlgen-6.0.2
+ * [new tag]           zbus_xmlgen-6.0.3          -> zbus_xmlgen-6.0.3
+ * [new tag]           zvariant-1.0.0             -> zvariant-1.0.0
+ * [new tag]           zvariant-1.0.1             -> zvariant-1.0.1
+ * [new tag]           zvariant-1.0.2             -> zvariant-1.0.2
+ * [new tag]           zvariant-2.0.0             -> zvariant-2.0.0
+ * [new tag]           zvariant-2.0.1             -> zvariant-2.0.1
+ * [new tag]           zvariant-2.1.0             -> zvariant-2.1.0
+ * [new tag]           zvariant-2.10.0            -> zvariant-2.10.0
+ * [new tag]           zvariant-2.2.0             -> zvariant-2.2.0
+ * [new tag]           zvariant-2.3.0             -> zvariant-2.3.0
+ * [new tag]           zvariant-2.4.0             -> zvariant-2.4.0
+ * [new tag]           zvariant-2.5.0             -> zvariant-2.5.0
+ * [new tag]           zvariant-2.6.0             -> zvariant-2.6.0
+ * [new tag]           zvariant-2.7.0             -> zvariant-2.7.0
+ * [new tag]           zvariant-2.8.0             -> zvariant-2.8.0
+ * [new tag]           zvariant-2.9.0             -> zvariant-2.9.0
+ * [new tag]           zvariant-3.0.0             -> zvariant-3.0.0
+ * [new tag]           zvariant-3.1.0             -> zvariant-3.1.0
+ * [new tag]           zvariant-3.1.1             -> zvariant-3.1.1
+ * [new tag]           zvariant-3.1.2             -> zvariant-3.1.2
+ * [new tag]           zvariant-3.10.0            -> zvariant-3.10.0
+ * [new tag]           zvariant-3.11.0            -> zvariant-3.11.0
+ * [new tag]           zvariant-3.12.0            -> zvariant-3.12.0
+ * [new tag]           zvariant-3.13.0            -> zvariant-3.13.0
+ * [new tag]           zvariant-3.14.0            -> zvariant-3.14.0
+ * [new tag]           zvariant-3.15.0            -> zvariant-3.15.0
+ * [new tag]           zvariant-3.15.1            -> zvariant-3.15.1
+ * [new tag]           zvariant-3.15.2            -> zvariant-3.15.2
+ * [new tag]           zvariant-3.2.0             -> zvariant-3.2.0
+ * [new tag]           zvariant-3.2.1             -> zvariant-3.2.1
+ * [new tag]           zvariant-3.3.0             -> zvariant-3.3.0
+ * [new tag]           zvariant-3.3.1             -> zvariant-3.3.1
+ * [new tag]           zvariant-3.4.0             -> zvariant-3.4.0
+ * [new tag]           zvariant-3.4.1             -> zvariant-3.4.1
+ * [new tag]           zvariant-3.5.0             -> zvariant-3.5.0
+ * [new tag]           zvariant-3.6.0             -> zvariant-3.6.0
+ * [new tag]           zvariant-3.7.0             -> zvariant-3.7.0
+ * [new tag]           zvariant-3.7.1             -> zvariant-3.7.1
+ * [new tag]           zvariant-3.8.0             -> zvariant-3.8.0
+ * [new tag]           zvariant-3.9.0             -> zvariant-3.9.0
+ * [new tag]           zvariant-4.0.0             -> zvariant-4.0.0
+ * [new tag]           zvariant-4.0.1             -> zvariant-4.0.1
+ * [new tag]           zvariant-4.0.2             -> zvariant-4.0.2
+ * [new tag]           zvariant-4.0.3             -> zvariant-4.0.3
+ * [new tag]           zvariant-4.1.0             -> zvariant-4.1.0
+ * [new tag]           zvariant-4.1.1             -> zvariant-4.1.1
+ * [new tag]           zvariant-4.1.2             -> zvariant-4.1.2
+ * [new tag]           zvariant-4.2.0             -> zvariant-4.2.0
+ * [new tag]           zvariant-5.0.0             -> zvariant-5.0.0
+ * [new tag]           zvariant-5.0.1             -> zvariant-5.0.1
+ * [new tag]           zvariant-5.1.0             -> zvariant-5.1.0
+ * [new tag]           zvariant-5.10.0            -> zvariant-5.10.0
+ * [new tag]           zvariant-5.10.1            -> zvariant-5.10.1
+ * [new tag]           zvariant-5.11.0            -> zvariant-5.11.0
+ * [new tag]           zvariant-5.12.0            -> zvariant-5.12.0
+ * [new tag]           zvariant-5.13.0            -> zvariant-5.13.0
+ * [new tag]           zvariant-5.13.1            -> zvariant-5.13.1
+ * [new tag]           zvariant-5.2.0             -> zvariant-5.2.0
+ * [new tag]           zvariant-5.3.0             -> zvariant-5.3.0
+ * [new tag]           zvariant-5.4.0             -> zvariant-5.4.0
+ * [new tag]           zvariant-5.5.0             -> zvariant-5.5.0
+ * [new tag]           zvariant-5.5.1             -> zvariant-5.5.1
+ * [new tag]           zvariant-5.5.2             -> zvariant-5.5.2
+ * [new tag]           zvariant-5.5.3             -> zvariant-5.5.3
+ * [new tag]           zvariant-5.6.0             -> zvariant-5.6.0
+ * [new tag]           zvariant-5.7.0             -> zvariant-5.7.0
+ * [new tag]           zvariant-5.8.0             -> zvariant-5.8.0
+ * [new tag]           zvariant-5.9.0             -> zvariant-5.9.0
+ * [new tag]           zvariant-5.9.1             -> zvariant-5.9.1
+ * [new tag]           zvariant-5.9.2             -> zvariant-5.9.2
+ * [new tag]           zvariant_derive-2.0.0      -> zvariant_derive-2.0.0
+ * [new tag]           zvariant_derive-2.1.0      -> zvariant_derive-2.1.0
+ * [new tag]           zvariant_derive-2.10.0     -> zvariant_derive-2.10.0
+ * [new tag]           zvariant_derive-2.2.0      -> zvariant_derive-2.2.0
+ * [new tag]           zvariant_derive-2.3.0      -> zvariant_derive-2.3.0
+ * [new tag]           zvariant_derive-2.4.0      -> zvariant_derive-2.4.0
+ * [new tag]           zvariant_derive-2.5.0      -> zvariant_derive-2.5.0
+ * [new tag]           zvariant_derive-2.6.0      -> zvariant_derive-2.6.0
+ * [new tag]           zvariant_derive-2.7.0      -> zvariant_derive-2.7.0
+ * [new tag]           zvariant_derive-2.8.0      -> zvariant_derive-2.8.0
+ * [new tag]           zvariant_derive-2.9.0      -> zvariant_derive-2.9.0
+ * [new tag]           zvariant_derive-3.0.0      -> zvariant_derive-3.0.0
+ * [new tag]           zvariant_derive-3.1.0      -> zvariant_derive-3.1.0
+ * [new tag]           zvariant_derive-3.1.1      -> zvariant_derive-3.1.1
+ * [new tag]           zvariant_derive-3.1.2      -> zvariant_derive-3.1.2
+ * [new tag]           zvariant_derive-3.10.0     -> zvariant_derive-3.10.0
+ * [new tag]           zvariant_derive-3.11.0     -> zvariant_derive-3.11.0
+ * [new tag]           zvariant_derive-3.12.0     -> zvariant_derive-3.12.0
+ * [new tag]           zvariant_derive-3.13.0     -> zvariant_derive-3.13.0
+ * [new tag]           zvariant_derive-3.14.0     -> zvariant_derive-3.14.0
+ * [new tag]           zvariant_derive-3.15.0     -> zvariant_derive-3.15.0
+ * [new tag]           zvariant_derive-3.15.1     -> zvariant_derive-3.15.1
+ * [new tag]           zvariant_derive-3.15.2     -> zvariant_derive-3.15.2
+ * [new tag]           zvariant_derive-3.2.0      -> zvariant_derive-3.2.0
+ * [new tag]           zvariant_derive-3.2.1      -> zvariant_derive-3.2.1
+ * [new tag]           zvariant_derive-3.3.0      -> zvariant_derive-3.3.0
+ * [new tag]           zvariant_derive-3.3.1      -> zvariant_derive-3.3.1
+ * [new tag]           zvariant_derive-3.4.0      -> zvariant_derive-3.4.0
+ * [new tag]           zvariant_derive-3.4.1      -> zvariant_derive-3.4.1
+ * [new tag]           zvariant_derive-3.5.0      -> zvariant_derive-3.5.0
+ * [new tag]           zvariant_derive-3.6.0      -> zvariant_derive-3.6.0
+ * [new tag]           zvariant_derive-3.7.0      -> zvariant_derive-3.7.0
+ * [new tag]           zvariant_derive-3.7.1      -> zvariant_derive-3.7.1
+ * [new tag]           zvariant_derive-3.8.0      -> zvariant_derive-3.8.0
+ * [new tag]           zvariant_derive-3.9.0      -> zvariant_derive-3.9.0
+ * [new tag]           zvariant_derive-4.0.0      -> zvariant_derive-4.0.0
+ * [new tag]           zvariant_derive-4.0.1      -> zvariant_derive-4.0.1
+ * [new tag]           zvariant_derive-4.0.2      -> zvariant_derive-4.0.2
+ * [new tag]           zvariant_derive-5.10.0     -> zvariant_derive-5.10.0
+ * [new tag]           zvariant_derive-5.10.1     -> zvariant_derive-5.10.1
+ * [new tag]           zvariant_derive-5.11.0     -> zvariant_derive-5.11.0
+ * [new tag]           zvariant_derive-5.12.0     -> zvariant_derive-5.12.0
+ * [new tag]           zvariant_derive-5.13.0     -> zvariant_derive-5.13.0
+ * [new tag]           zvariant_derive-5.13.1     -> zvariant_derive-5.13.1
+ * [new tag]           zvariant_derive-5.9.0      -> zvariant_derive-5.9.0
+ * [new tag]           zvariant_derive-5.9.1      -> zvariant_derive-5.9.1
+ * [new tag]           zvariant_derive-5.9.2      -> zvariant_derive-5.9.2
+ * [new tag]           zvariant_utils-1.0.0       -> zvariant_utils-1.0.0
+ * [new tag]           zvariant_utils-1.0.1       -> zvariant_utils-1.0.1
+ * [new tag]           zvariant_utils-1.1.0       -> zvariant_utils-1.1.0
+ * [new tag]           zvariant_utils-1.1.1       -> zvariant_utils-1.1.1
+ * [new tag]           zvariant_utils-2.0.0       -> zvariant_utils-2.0.0
+ * [new tag]           zvariant_utils-2.1.0       -> zvariant_utils-2.1.0
+ * [new tag]           zvariant_utils-3.0.0       -> zvariant_utils-3.0.0
+ * [new tag]           zvariant_utils-3.0.1       -> zvariant_utils-3.0.1
+ * [new tag]           zvariant_utils-3.0.2       -> zvariant_utils-3.0.2
+ * [new tag]           zvariant_utils-3.1.0       -> zvariant_utils-3.1.0
+ * [new tag]           zvariant_utils-3.2.0       -> zvariant_utils-3.2.0
+ * [new tag]           zvariant_utils-3.3.0       -> zvariant_utils-3.3.0
+ * [new tag]           zvariant_utils-3.3.1       -> zvariant_utils-3.3.1
+ * [new tag]           zvariant_utils-3.4.0       -> zvariant_utils-3.4.0
+ * [new tag]           zvariant_utils-3.5.0       -> zvariant_utils-3.5.0
+   40dadcf7..b3af732d  zbus-5                     -> origin/zbus-5
+EXIT:0
+COMMAND: git diff zbus-5.19.0 zbus-5.19.1 -- zbus/src/message
+diff --git a/zbus/src/message/field_code.rs b/zbus/src/message/field_code.rs
+index 56f49ea5..b23f0e11 100644
+--- a/zbus/src/message/field_code.rs
++++ b/zbus/src/message/field_code.rs
+@@ -14,6 +14,8 @@ use zvariant::Type;
+ #[repr(u8)]
+ #[derive(Copy, Clone, Debug, Deserialize_repr, PartialEq, Eq, Serialize_repr, Type)]
+ pub(crate) enum FieldCode {
++    /// Not a valid code: it's an error for a message to have a field with it.
++    Invalid = 0,
+     /// Code for [`Field::Path`](enum.Field.html#variant.Path).
+     Path = 1,
+     /// Code for [`Field::Interface`](enum.Field.html#variant.Interface).
+@@ -32,4 +34,7 @@ pub(crate) enum FieldCode {
+     Signature = 8,
+     /// Code for [`Field::UnixFDs`](enum.Field.html#variant.UnixFDs).
+     UnixFDs = 9,
++    /// Any other code: that of a field that zbus ignores.
++    #[serde(other)]
++    Unknown,
+ }
+diff --git a/zbus/src/message/fields.rs b/zbus/src/message/fields.rs
+index c49d7ceb..3d883c05 100644
+--- a/zbus/src/message/fields.rs
++++ b/zbus/src/message/fields.rs
+@@ -1,13 +1,27 @@
+ use serde::{
+     Deserialize, Deserializer, Serialize, Serializer,
+-    de::{Error, SeqAccess, Visitor},
++    de::{Error, SeqAccess, Unexpected, Visitor},
+     ser::{SerializeSeq, SerializeStruct},
+ };
+ use std::{borrow::Cow, num::NonZeroU32};
++use winnow::{
++    LocatingSlice, Parser,
++    binary::length_take,
++    combinator::{repeat, terminated},
++    error::EmptyError,
++    stream::{Location, Stream},
++    token::{any, take},
++};
+ use zbus_names::{BusName, ErrorName, InterfaceName, MemberName, UniqueName};
+-use zvariant::{ObjectPath, Signature, Type, Value};
++use zvariant::{
++    Endian, ObjectPath, Signature, Type, Value,
++    serialized::{self, Format},
++};
+ 
+-use crate::message::{FieldCode, Header, Message};
++use crate::{
++    message::{FieldCode, Message, header::MIN_MESSAGE_SIZE},
++    utils::{padding_for_8_bytes, padding_for_n_bytes},
++};
+ 
+ /// A collection of [`Field`] instances.
+ ///
+@@ -152,6 +166,13 @@ impl<'de> Visitor<'de> for FieldsVisitor {
+                 FieldCode::UnixFDs => {
+                     fields.unix_fds = Some(u32::try_from(value).map_err(V::Error::custom)?)
+                 }
++                FieldCode::Invalid => {
++                    return Err(V::Error::invalid_value(
++                        Unexpected::Unsigned(0),
++                        &"the code of a header field",
++                    ));
++                }
++                FieldCode::Unknown => (),
+             }
+         }
+ 
+@@ -187,13 +208,11 @@ impl FieldPos {
+         }
+     }
+ 
+-    pub fn new<T>(msg_buf: &[u8], field: Option<&T>) -> Self
++    pub fn new<T>(msg_buf: &[u8], field: &T) -> Self
+     where
+         T: std::ops::Deref<Target = str>,
+     {
+-        field
+-            .and_then(|f| Self::build(msg_buf, f.deref()))
+-            .unwrap_or_else(Self::new_not_present)
++        Self::build(msg_buf, field).unwrap_or_else(Self::new_not_present)
+     }
+ 
+     /// Reassemble a previously cached field.
+@@ -237,18 +256,61 @@ pub(crate) struct QuickFields {
+ }
+ 
+ impl QuickFields {
+-    pub fn new(buf: &[u8], header: &Header<'_>) -> Self {
+-        Self {
+-            path: FieldPos::new(buf, header.path()),
+-            interface: FieldPos::new(buf, header.interface()),
+-            member: FieldPos::new(buf, header.member()),
+-            error_name: FieldPos::new(buf, header.error_name()),
+-            reply_serial: header.reply_serial(),
+-            destination: FieldPos::new(buf, header.destination()),
+-            sender: FieldPos::new(buf, header.sender()),
+-            signature: header.signature().clone(),
+-            unix_fds: header.unix_fds(),
++    /// Read the header fields, which take `fields_len` bytes, of the message whose bytes are `msg`.
++    ///
++    /// Those with unknown codes are ignored, as the D-Bus specification requires.
++    pub fn read(msg: &serialized::Data<'_, '_>, fields_len: u32) -> crate::Result<Self> {
++        let end = MIN_MESSAGE_SIZE.saturating_add(fields_len as usize);
++        if end > msg.len() {
++            return Err(crate::Error::InvalidField);
++        }
++
++        let mut fields = Self::default();
++        let mut pos = MIN_MESSAGE_SIZE;
++        while pos < end {
++            let code = msg.get(pos + padding_for_8_bytes(pos));
++            if code.is_some_and(|code| *code > FieldCode::UnixFDs as u8) {
++                pos = skip_field(&msg.slice(..end), pos)?;
++                continue;
++            }
++
++            let field = msg.slice(pos..end);
++            let ((code, value), len) = field.deserialize::<(FieldCode, Value<'_>)>()?;
++            pos += len;
++            match code {
++                FieldCode::Path => fields.path = FieldPos::new(msg, &ObjectPath::try_from(value)?),
++                FieldCode::Interface => {
++                    fields.interface = FieldPos::new(msg, &InterfaceName::try_from(value)?)
++                }
++                FieldCode::Member => {
++                    fields.member = FieldPos::new(msg, &MemberName::try_from(value)?)
++                }
++                FieldCode::ErrorName => {
++                    fields.error_name = FieldPos::new(msg, &ErrorName::try_from(value)?)
++                }
++                FieldCode::ReplySerial => {
++                    let serial = NonZeroU32::new(value.try_into()?);
++                    fields.reply_serial = Some(serial.ok_or(crate::Error::InvalidSerial)?)
++                }
++                FieldCode::Destination => {
++                    fields.destination = FieldPos::new(msg, &BusName::try_from(value)?)
++                }
++                FieldCode::Sender => {
++                    fields.sender = FieldPos::new(msg, &UniqueName::try_from(value)?)
++                }
++                FieldCode::Signature => fields.signature = value.try_into()?,
++                FieldCode::UnixFDs => fields.unix_fds = Some(value.try_into()?),
++                // Code 0 is invalid, and those with unknown codes are skipped above.
++                FieldCode::Invalid | FieldCode::Unknown => return Err(crate::Error::InvalidField),
++            }
+         }
++        // zvariant takes a string whose last byte, the 0 that ends it, is past the end of its
++        // input.
++        if pos > end {
++            return Err(crate::Error::InvalidField);
++        }
++
++        Ok(fields)
+     }
+ 
+     pub fn path<'m>(&self, msg: &'m Message) -> Option<ObjectPath<'m>> {
+@@ -287,3 +349,87 @@ impl QuickFields {
+         self.unix_fds
+     }
+ }
++
++/// Skip the field at `pos` in `header`, whatever the type of its value, and return where it ends.
++///
++/// The value isn't decoded, as zvariant fails to decode some of the values that a bus passes on,
++/// such as a handle whose file descriptor doesn't come with the message.
++fn skip_field(header: &serialized::Data<'_, '_>, pos: usize) -> crate::Result<usize> {
++    let mut input = LocatingSlice::new(header.bytes());
++    input.next_slice(pos);
++    // The variant is in the array of the fields, and in the structure of its field.
++    let variant = |input: &mut _| skip_variant(input, header.context().endian(), 2);
++
++    (padding(8), any, variant)
++        .parse_next(&mut input)
++        .map(|_| input.current_token_start())
++        .map_err(|_| crate::Error::InvalidField)
++}
++
++/// Skip a variant in `depth` containers: the signature of its value, then the value.
++fn skip_variant(input: &mut Input<'_>, endian: Endian, depth: u8) -> Result<(), EmptyError> {
++    let signature = terminated(length_take(any), 0)
++        .try_map(std::str::from_utf8)
++        // zvariant only has a type for handles on Unix. They have the size and alignment of a `u`.
++        .try_map(|signature| signature.replace('h', "u").parse::<Signature>())
++        // An empty signature is of no type, and D-Bus doesn't have the maybe type.
++        .verify(|signature| *signature != Signature::Unit && !signature.contains_maybe())
++        .parse_next(input)?;
++
++    skip_value(input, &signature, endian, depth + 1)
++}
++
++/// Skip a value of the type of `signature`, in `depth` containers. An array is skipped as a whole,
++/// without a look at its elements.
++fn skip_value(
++    input: &mut Input<'_>,
++    signature: &Signature,
++    endian: Endian,
++    depth: u8,
+EXIT:0
+COMMAND: git log --oneline zbus-5.19.0..zbus-5.19.1
+b3af732d Merge pull request #2269 from z-galaxy/ai/project-thread-d0xgbx
+e1f9c204 🔖 zb,zm: Add the changelogs of 5.19.1
+6da6778a 🔖 zb,zm: Bump versions to 5.19.1
+5860fe39 🔥 CI: Do not deploy the book from zbus-5
+88373384 👷 CI: Release from zbus-5
+56380391 Merge pull request #2267 from z-galaxy/ai/project-thread-d0xgbx
+1f11de9a 🐛 zb: Ignore unknown flags in message headers
+3d2d1e67 🐛 zb: Ignore header fields with unknown codes
+4cd19e99 ♻️ zb: Tell the invalid header field code from unknown ones
+9dea2ba3 ♻️ zb: Read the header fields of a message one at a time
+52a2b84a 👷 CI: Check the pushes and pull requests to zbus-5
+48c37ce5 👷 CI: Run the Linux tests on Ubuntu 24.04
+bdcfa223 👷 CI: Pin the stable toolchain to Rust 1.98.1
+40dadcf7 Merge pull request #2057 from zeenix/ai/sleepy-wright-25jxki
+5d10f113 🔖 zv,zd,zn: Add the changelogs of the final releases
+f00ec81d 🔖 zv,zd,zn: Bump versions
+f2c311e9 📦️ zv,zd,zn: Mark the crates deprecated in their package metadata
+d1312fbb 📝 zv,zd,zn: Point at zbus 6, which these crates are merged into
+0ab25fb0 Merge pull request #1979 from zeenix/claude/issue-1977-fix-299u0o-zbus-5
+5f32837f ✅ zv: Don't assume little-endian host in dict_value test
+5384db0e Merge pull request #1918 from olkva/fix-docs-warnings
+87a90e7e 📝 zm: Document the signals trait generated by `#[interface]`
+4c5866ea Merge pull request #1923 from z-galaxy/renovate/blocking-1.x-lockfile
+efb8b381 ⬆️ Update blocking to v1.7.0
+ca4e8c2a Merge pull request #1920 from z-galaxy/claude/release-plz-emoji-prefix-fncy5k
+67d36c77 🔧 Show changelog emojis on section headings only
+d6a14545 Merge pull request #1921 from z-galaxy/renovate/uuid-1.x-lockfile
+4b31735b ⬆️ Update uuid to v1.25.0
+32011439 Merge pull request #1917 from zeenix/prune-empty-ancestors
+6c98f058 🚨 zb: Fix clippy drain_collect lints
+97e846bb ♻️ zb: Deduplicate the default-interface name checks
+94ac0a4a 🐛 zb: Don't leak auto-created nodes when interface addition fails
+0d3183e4 🐛 zb: Don't destroy objects still in use on interface removal
+f5b96ae1 🐛 zb: Prune empty ancestor nodes on interface removal
+e8bd7329 Merge pull request #1914 from z-galaxy/claude/zbus-issue-1819-9nga6v
+3f4f9940 💬 zv: Name the expected signature in as_value errors
+0f4db698 Merge pull request #1911 from zeenix/releases
+ce010acb 🔖 zv,zd,zu: New releases to deprecate GVariant API
+683fc6a4 ⬆️  zb,zm,zx: Bump zvariant to 5.15
+121b399e Merge pull request #1905 from zeenix/deprecate-gvariant
+51d21326 🔖 zv,zd,zu: Bump versions
+e7146caf 🐛 zv,zu: Support zvariant_utils/gvariant being enabled externally
+d798734f 📝 zv,zm: Point GVariant users to the zgvariant crate
+4d1e6b7d 🗑️ zv,zu: Deprecate GVariant support in zvariant
+19410a85 🔥 zv: Remove the gvariant fuzz target
+bb8c3ce9 🔥 zv: Remove gvariant benches, ostree tests and test data
+6c7a32b2 Merge pull request #1909 from zeenix/zu-release
+4b55fed1 🔖 zu: Release 4.1.0
+2db13c5f Merge pull request #1904 from zeenix/zvariant-utils-derive-codegen
+310fd462 🥅 zu: Propagate field-attribute errors in dict Value codegen
+58434d7f 🔖 zu: Bump minor version
+d0b90a56 ♻️ zu,zd: Move Value & Dict derive codegen to zvariant_utils
+c0630c21 ♻️ zu,zd: Move Type derive & signature! codegen to zvariant_utils
+182dad13 ✨ zu: Parameterize attribute parsing by list names
+f303d520 ⬆️ micro: Update uuid to v1.24.1 (#1903)
+934ddda3 ⬆️ micro: Update futures-util to v0.3.34 (#1902)
+3ecb76f9 ⬆️ micro: Update futures-core to v0.3.34 (#1901)
+9062b57b Merge pull request #1895 from z-galaxy/renovate/zcheapstr-1.x-lockfile
+7e814fa4 ⬆️ Update zcheapstr to v1.1.0
+41c27730 Merge pull request #1899 from z-galaxy/changelog-skip-trailer
+abd290d3 📝 Document the changelog-skip trailer convention
+6888a208 🔧 Support skipping the changelog via a commit trailer
+a1c24c6e Merge pull request #1898 from z-galaxy/nightly-fmt-workaround
+444eb784 💚 zv: Work around nightly rustfmt macro mangling
+EXIT:0

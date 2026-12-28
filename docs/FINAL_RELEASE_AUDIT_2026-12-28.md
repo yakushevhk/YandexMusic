@@ -6,6 +6,8 @@
 
 **Main integration не выполняется в этой ревизии** из-за explicit owner stop condition: unresolved security advisory `RUSTSEC-2026-0724` в transitive `zbus 5.19.0`. Это не скрытый test failure и не functional regression; точная dependency chain и доступные remediation проверены ниже. Safe branch содержит весь audited candidate; force-push/deploy/publication не выполнялись.
 
+> **Superseding local-validation update, 2026-12-28:** zbus `5.19.0` был заменён на upstream-patched `5.19.1`, exact six BLOCKED controls были re-audited, and current integration status is reported in [LOCAL_VALIDATION_2026-12-28.md](LOCAL_VALIDATION_2026-12-28.md). Этот файл сохраняет исходный audit snapshot; не используйте его dependency-blocker verdict без более нового local-validation report.
+
 ## Exact source and ancestry state
 
 Проверка выполнялась в `/home/ubuntu/repos/YandexMusic`, branch `devin/1798320000-second-polish`.

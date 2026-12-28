@@ -1,0 +1,6 @@
+HEAD-BASE: fbff2fa293b8d9b9308f35719425e9fe30089440
+TREE-WORKTREE-PRECOMMIT
+COMMAND: cargo clippy --locked --all-targets -- -D warnings
+    Checking yandexfast v1.0.3 (/home/ubuntu/repos/YandexMusic)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.33s
+EXIT:0

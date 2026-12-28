@@ -1,0 +1,17 @@
+COMMAND: gh api repos/yakushevhk/YandexMusic/branches/main/protection
+gh: Branch not protected (HTTP 404)
+{"message":"Branch not protected","documentation_url":"https://docs.github.com/rest/branches/branch-protection#get-branch-protection","status":"404"}EXIT:1
+COMMAND: workflow trigger/path scan
+.github/workflows/ci.yml
+  push:
+  branches: [main]
+  pull_request:
+.github/workflows/release.yml
+  push:
+  tags: ['v*']
+  workflow_dispatch:
+.github/workflows/warm-macos-cache.yml
+  workflow_dispatch:
+  push:
+  branches: [main]
+EXIT:0

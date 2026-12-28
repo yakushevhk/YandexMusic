@@ -1,0 +1,1531 @@
+COMMAND: git log --format=fuller --stat zbus-5.19.0..zbus-5.19.1
+commit b3af732dcebcdb42deac9574013059d6bfe3adff
+Merge: 56380391 e1f9c204
+Author:     Zeeshan Ali Khan <zeenix@z-gala.xyz>
+AuthorDate: Mon Dec 28 01:53:03 2026 +0100
+Commit:     GitHub <noreply@github.com>
+CommitDate: Mon Dec 28 01:53:03 2026 +0100
+
+    Merge pull request #2269 from z-galaxy/ai/project-thread-d0xgbx
+    
+    🔖 zb,zm: Release 5.19.1
+
+commit e1f9c20489e13f14779f5e2488dba7b557e40ecf
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Dec 28 00:40:02 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Mon Dec 28 00:40:02 2026 +0000
+
+    🔖 zb,zm: Add the changelogs of 5.19.1
+    
+    These entries are based on what `release-plz update` generates when it
+    compares this branch with 5.19.0. The commits that change nothing for
+    users have no entry. The entry for unknown header fields follows the
+    6.9.0 changelog. A separate entry covers unknown flags in 5.x.
+    
+    Assisted-by: Claude Opus 5.6 (claude-opus-5-6)
+
+ zbus/CHANGELOG.md        | 18 ++++++++++++++++++
+ zbus_macros/CHANGELOG.md |  9 +++++++++
+ 2 files changed, 27 insertions(+)
+
+commit 6da6778a2720377e91c262107b4b53619019137a
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Dec 28 00:40:02 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Mon Dec 28 00:40:02 2026 +0000
+
+    🔖 zb,zm: Bump versions to 5.19.1
+    
+    This is a patch release that contains only fixes. Its reason is the fix
+    of RUSTSEC-2026-0724: zbus now ignores header fields with unknown codes,
+    and unknown flags. It also contains the fixes of the object server that
+    were made on this branch in August.
+    
+    release-plz proposes 5.20.0, because zbus now requires zvariant 5.15.
+    But that adds nothing to the API of zbus, so it is no reason for a new
+    minor version here.
+    
+    Assisted-by: Claude Opus 5.6 (claude-opus-5-6)
+
+ Cargo.lock             | 4 ++--
+ zbus/Cargo.toml        | 4 ++--
+ zbus_macros/Cargo.toml | 2 +-
+ 3 files changed, 5 insertions(+), 5 deletions(-)
+
+commit 5860fe39b66aee57e5ab2e3bb7ab2f382a2a4b9b
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Dec 28 00:40:00 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Mon Dec 28 00:40:00 2026 +0000
+
+    🔥 CI: Do not deploy the book from zbus-5
+    
+    For each tag of a zbus 5 release, a workflow published the book of this
+    branch. The workflow of `main` publishes the book of zbus 6 to the same
+    place, so a release of zbus 5 would replace that book.
+    
+    This branch now has no workflow that publishes its book.
+    
+    Assisted-by: Claude Opus 5.6 (claude-opus-5-6)
+
+ .github/workflows/deploy.yml | 47 --------------------------------------------
+ 1 file changed, 47 deletions(-)
+
+commit 88373384a67753132a7e72edd8095c2bfb305bf4
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Dec 28 00:40:00 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Mon Dec 28 00:40:00 2026 +0000
+
+    👷 CI: Release from zbus-5
+    
+    Nothing could release zbus 5 any more. The workflow that publishes the
+    crates is on `main` only, runs for `main` only, and publishes zbus 6.
+    
+    This branch now has a workflow that reuses the publishing job of `main`.
+    A push to the branch publishes the packages whose versions are not on
+    crates.io yet, if it changes a changelog and one of its commit messages
+    contains 🔖, as the merge of a release pull request does. Release pull
+    requests are prepared by hand, because release-plz would compare the
+    packages of this branch with those of zbus 6.
+    
+    GitHub does not mark a release that this branch makes as the latest one
+    of the project.
+    
+    Assisted-by: Claude Opus 5.6 (claude-opus-5-6)
+
+ .github/workflows/release.yml | 77 +++++++++++++++++++++++++++++++++++++++++++
+ release-plz.toml              |  2 ++
+ 2 files changed, 79 insertions(+)
+
+commit 56380391d1949c10f7d9f1ae47739a4337a1b1e4
+Merge: 40dadcf7 1f11de9a
+Author:     Zeeshan Ali Khan <zeenix@z-gala.xyz>
+AuthorDate: Mon Dec 28 01:32:34 2026 +0100
+Commit:     GitHub <noreply@github.com>
+CommitDate: Mon Dec 28 01:32:34 2026 +0100
+
+    Merge pull request #2267 from z-galaxy/ai/project-thread-d0xgbx
+    
+    🐛 zb: Ignore unknown header fields and flags in 5.x
+
+commit 1f11de9af6b221fb6f2143712baa32936d6e6573
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Dec 28 00:21:05 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Mon Dec 28 00:21:05 2026 +0000
+
+    🐛 zb: Ignore unknown flags in message headers
+    
+    The D-Bus specification requires implementations to ignore the flags of
+    a message that they do not know. zbus failed to read a message with such
+    a flag, and ended the connection that it came in on.
+    
+    zbus now leaves these flags out of the header that it reads. The bytes
+    of the message still have them. zbus 6 keeps them in the header, but the
+    type that it has for that would break the API of 5.x.
+    
+    Assisted-by: Claude Opus 5.6 (claude-opus-5-6)
+
+ zbus/src/message/header.rs | 25 +++++++++++++++++++++++--
+ 1 file changed, 23 insertions(+), 2 deletions(-)
+
+commit 3d2d1e6710d2c07cee79e3146999215a43f772e0
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Dec 28 00:21:05 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Mon Dec 28 00:21:05 2026 +0000
+
+    🐛 zb: Ignore header fields with unknown codes
+    
+    The D-Bus specification requires implementations to accept and ignore a
+    header field whose code they do not know. zbus failed to read a message
+    with such a field, and ended the connection that it came in on. Some
+    buses, such as dbus-broker and dbus-daemon before 1.13, pass these
+    fields on. With a single message, any client of such a bus could cut off
+    a program that uses zbus from the bus. This is RUSTSEC-2026-0724.
+    
+    zbus now skips these fields. It does not decode their values through
+    zvariant, as that fails for some values that a bus passes on: a handle
+    whose file descriptor is not with the message, any handle on Windows, 32
+    nested arrays, or variants that are nested as deep as the specification
+    allows.
+    
+    A `Header` that is deserialized through serde also ignores these fields,
+    but only if zvariant can decode their values.
+    
+    zbus 6.9.0 has this fix already.
+    
+    Fixes #2264
+    
+    Co-authored-by: Hamza Gouda <hraafat357@gmail.com>
+    Assisted-by: Claude Opus 5.6 (claude-opus-5-6)
+
+ zbus/src/connection/socket/mod.rs |  33 +++++++++++
+ zbus/src/message/field_code.rs    |   3 +
+ zbus/src/message/fields.rs        | 114 +++++++++++++++++++++++++++++++++++++-
+ zbus/src/message/mod.rs           | 112 ++++++++++++++++++++++++++++++++++++-
+ 4 files changed, 257 insertions(+), 5 deletions(-)
+
+commit 4cd19e9917f51851c264ac6673529bafcf1b4087
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Dec 28 00:21:05 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Mon Dec 28 00:21:05 2026 +0000
+
+    ♻️ zb: Tell the invalid header field code from unknown ones
+    
+    In the D-Bus specification, code 0 is an invalid one, and it is an error
+    for a message to have a field with it. A field with a code that an
+    implementation does not know, on the other hand, is one to ignore. zbus
+    rejects both, and does not tell one from the other.
+    
+    `FieldCode` now has a variant for code 0, and both ways to read a header
+    reject it explicitly. It thus stays an error once zbus ignores the
+    fields with unknown codes.
+    
+    Co-authored-by: Hamza Gouda <hraafat357@gmail.com>
+    Assisted-by: Claude Opus 5.6 (claude-opus-5-6)
+
+ zbus/src/message/field_code.rs |  2 ++
+ zbus/src/message/fields.rs     |  9 ++++++++-
+ zbus/src/message/mod.rs        | 27 +++++++++++++++++++++++++--
+ 3 files changed, 35 insertions(+), 3 deletions(-)
+
+commit 9dea2ba3cadfa1ff59d09c5f74da4b7dacd5fcba
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Dec 28 00:21:04 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Mon Dec 28 00:21:04 2026 +0000
+
+    ♻️ zb: Read the header fields of a message one at a time
+    
+    zbus read all the header fields of a received message through serde, as
+    one array, and then looked up where in the message each of them is. If
+    it could not read one of them, it could not read the message.
+    
+    `QuickFields::read` now reads the fields one by one, and notes the place
+    of each as it goes. That makes it possible to skip a field without
+    reading its value. zbus accepts the same messages as before.
+    
+    Assisted-by: Claude Opus 5.6 (claude-opus-5-6)
+
+ zbus/src/connection/socket/mod.rs | 10 +++---
+ zbus/src/message/fields.rs        | 65 +++++++++++++++++++++++++++++----------
+ zbus/src/message/mod.rs           | 15 +++------
+ 3 files changed, 57 insertions(+), 33 deletions(-)
+
+commit 52a2b84a1bc2c64216c8a2b237111b66055f3aa2
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Dec 28 00:21:04 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Mon Dec 28 00:21:04 2026 +0000
+
+    👷 CI: Check the pushes and pull requests to zbus-5
+    
+    The workflow that checks, lints and tests the crates ran for `main`
+    only, so a fix for the 5.x series got none of these checks. The
+    benchmark workflow ran on pull requests but never on pushes to `zbus-5`.
+    Without a baseline for that branch, CodSpeed compared 5.x pull requests
+    with `main` (zbus 6).
+    
+    On this branch, both workflows now run for `zbus-5`.
+    
+    Assisted-by: Claude Opus 5.6 (claude-opus-5-6)
+
+ .github/workflows/bench.yml | 2 +-
+ .github/workflows/rust.yml  | 4 ++--
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+commit 48c37ce5c3e01926122a49543e7bee9eb04ffd33
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Dec 28 00:21:04 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Mon Dec 28 00:21:04 2026 +0000
+
+    👷 CI: Run the Linux tests on Ubuntu 24.04
+    
+    Two tests connect over VSOCK to the machine that they run on. They pass
+    on the Ubuntu 24.04 runners. On the Ubuntu 26.04 runners, which
+    `ubuntu-latest` now selects, that address does not exist, and the tests
+    fail with "Cannot assign requested address".
+    
+    The Linux tests now run on Ubuntu 24.04.
+    
+    Assisted-by: Claude Opus 5.6 (claude-opus-5-6)
+
+ .github/workflows/rust.yml | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+commit bdcfa2235d2daae4e0ce1c7335c7eadfe6f6cb25
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Dec 28 00:21:03 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Mon Dec 28 00:21:03 2026 +0000
+
+    👷 CI: Pin the stable toolchain to Rust 1.98.1
+    
+    Newer releases of Rust have lints and deprecations that make jobs fail
+    on this branch. Rust 1.99 deprecates `max_value()` of the integer types,
+    which some documentation examples call. Clippy of Rust 1.101 warns about
+    code in zvariant. The 5.x series only gets fixes now, so its code is not
+    adapted to newer releases of Rust.
+    
+    The jobs that used the latest stable release now use Rust 1.98.1.
+    
+    Assisted-by: Claude Opus 5.6 (claude-opus-5-6)
+
+ .github/workflows/rust.yml | 13 +++++++++----
+ 1 file changed, 9 insertions(+), 4 deletions(-)
+
+commit 40dadcf73f849abbcfb71b0f54202e9178ab9099
+Merge: 0ab25fb0 5d10f113
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Fri Oct 16 16:44:28 2026 +0200
+Commit:     GitHub <noreply@github.com>
+CommitDate: Fri Oct 16 16:44:28 2026 +0200
+
+    Merge pull request #2057 from zeenix/ai/sleepy-wright-25jxki
+    
+    🔖 zv,zd,zn: Final releases pointing users at zbus 6
+
+commit 5d10f11346fc23bb005c0733e8d4a5dca2786ce5
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Fri Oct 16 13:48:38 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Fri Oct 16 14:39:02 2026 +0000
+
+    🔖 zv,zd,zn: Add the changelogs of the final releases
+    
+    For zvariant and zvariant_derive 5.15.1 and zbus_names 4.3.5. The
+    sections are what `release-plz update` generates, with two changes.
+    It found the earlier commits on this branch but not the two that add
+    the deprecation notices, so their entries are added by hand, worded
+    for the single crate each changelog belongs to.
+    
+    It also proposed releases of zbus, zbus_macros, zbus_xml and
+    zbus_xmlgen, and raising zbus_names' zvariant requirement to 5.15.1.
+    None of that is part of these final releases, so it is left out.
+    
+    Assisted-by: Claude Opus 5.5 (claude-opus-5-5)
+
+ zbus_names/CHANGELOG.md      | 11 +++++++++++
+ zvariant/CHANGELOG.md        | 12 ++++++++++++
+ zvariant_derive/CHANGELOG.md |  8 ++++++++
+ 3 files changed, 31 insertions(+)
+
+commit f00ec81d91d6a491abdf5e68734866148eba5340
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Fri Oct 16 13:43:25 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Fri Oct 16 14:39:02 2026 +0000
+
+    🔖 zv,zd,zn: Bump versions
+    
+    zvariant and zvariant_derive to 5.15.1 and zbus_names to 4.3.5, for the
+    final releases of the three crates that zbus 6.0 merged into zbus.
+    Besides the deprecation notices, these releases carry what the 5.x
+    branch gained since the previous ones: a more helpful error message
+    from zvariant's `as_value` deserializer, and zbus_names' zvariant
+    requirement raised to 5.15.
+    
+    The requirements between the three crates stay as they are, since each
+    already accepts the new patch releases of the others.
+    
+    Assisted-by: Claude Opus 5.5 (claude-opus-5-5)
+
+ Cargo.lock                 | 6 +++---
+ zbus_names/Cargo.toml      | 2 +-
+ zvariant/Cargo.toml        | 2 +-
+ zvariant/fuzz/Cargo.lock   | 4 ++--
+ zvariant_derive/Cargo.toml | 2 +-
+ 5 files changed, 8 insertions(+), 8 deletions(-)
+
+commit f2c311e98280aab83bf3d81dc3cd878c7f2a1cdb
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Fri Oct 16 13:41:06 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Fri Oct 16 14:39:01 2026 +0000
+
+    📦️ zv,zd,zn: Mark the crates deprecated in their package metadata
+    
+    Suffix each description with "(deprecated: merged into zbus)" and add
+    the `deprecated` keyword, so that a crates.io search result says it
+    before anyone opens the crate page. Also set the `maintenance` badge to
+    `deprecated`, which is the manifest's own field for this. crates.io no
+    longer shows it, but other registry front-ends, such as lib.rs, do.
+    
+    Assisted-by: Claude Opus 5.5 (claude-opus-5-5)
+
+ zbus_names/Cargo.toml      | 7 +++++--
+ zvariant/Cargo.toml        | 7 +++++--
+ zvariant_derive/Cargo.toml | 7 +++++--
+ 3 files changed, 15 insertions(+), 6 deletions(-)
+
+commit d1312fbbbdf39491b928479145fe2d4e16bf4743
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Fri Oct 16 13:41:06 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Fri Oct 16 14:39:01 2026 +0000
+
+    📝 zv,zd,zn: Point at zbus 6, which these crates are merged into
+    
+    zbus 6.0 merged zvariant, zvariant_derive and zbus_names into zbus, as
+    its `wire` and `names` modules, and these crates receive no further
+    releases. Their READMEs, which are also their crate-level docs, now
+    open with a banner saying so. It names the dependency to switch to:
+    `zbus` with its default features off, which is the wire format and the
+    name types without the D-Bus communication API. It also names the
+    paths to use instead and links to the book's upgrade guide. zvariant's
+    banner points GVariant users at the zgvariant crate as well, since
+    zbus 6 has no GVariant support.
+    
+    The status lines change from stable to deprecated to match.
+    
+    Assisted-by: Claude Opus 5.5 (claude-opus-5-5)
+
+ zbus_names/README.md      |  8 +++++++-
+ zvariant/README.md        | 11 ++++++++++-
+ zvariant_derive/README.md | 10 +++++++++-
+ 3 files changed, 26 insertions(+), 3 deletions(-)
+
+commit 0ab25fb0a0b0a7c5ea291ff481ab7ec030189e16
+Merge: 5384db0e 5f32837f
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Wed Sep 23 21:55:23 2026 +0200
+Commit:     GitHub <noreply@github.com>
+CommitDate: Wed Sep 23 21:55:23 2026 +0200
+
+    Merge pull request #1979 from zeenix/claude/issue-1977-fix-299u0o-zbus-5
+    
+    ✅ zv: Don't assume little-endian host in dict_value test
+
+commit 5f32837fa1f4829c2b66aa606ee9674990116f05
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Wed Sep 23 19:46:06 2026 +0000
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Wed Sep 23 19:52:21 2026 +0000
+
+    ✅ zv: Don't assume little-endian host in dict_value test
+    
+    The tests compared the encoding of a `HashMap<u32, u8>` against
+    hardcoded little-endian bytes while serializing it with the native byte
+    order, so they failed on big-endian targets. Serialize with an explicit
+    little-endian context instead.
+    
+    Fixes https://github.com/z-galaxy/zbus/issues/1977.
+    
+    Assisted-by: Claude Opus 5.5 (claude-opus-5-5)
+
+ zvariant/tests/dict_value.rs | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+commit 5384db0e4ed296aa86d4340ad931137b9f532b24
+Merge: 4c5866ea 87a90e7e
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Aug 24 17:56:24 2026 +0300
+Commit:     GitHub <noreply@github.com>
+CommitDate: Mon Aug 24 17:56:24 2026 +0300
+
+    Merge pull request #1918 from olkva/fix-docs-warnings
+    
+    📝 zm: Document the signals trait generated by `#[interface]`
+
+commit 87a90e7e1973b0836c347e55dd5dfbaa7ea901cc
+Author:     Oleksii Kvasnikov <oleksii.kvasnikov@kinav.com>
+AuthorDate: Mon Aug 24 14:19:26 2026 +0200
+Commit:     Oleksii Kvasnikov <oleksii.kvasnikov@kinav.com>
+CommitDate: Mon Aug 24 14:19:26 2026 +0200
+
+    📝 zm: Document the signals trait generated by `#[interface]`
+
+ zbus_macros/src/iface.rs          |  8 ++++++++
+ zbus_macros/tests/missing_docs.rs | 22 ++++++++++++++++++++++
+ 2 files changed, 30 insertions(+)
+
+commit 4c5866ea91113343db5403d31bd50f4a2ecacbd3
+Merge: ca4e8c2a efb8b381
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sun Aug 23 15:58:37 2026 +0300
+Commit:     GitHub <noreply@github.com>
+CommitDate: Sun Aug 23 15:58:37 2026 +0300
+
+    Merge pull request #1923 from z-galaxy/renovate/blocking-1.x-lockfile
+    
+    ⬆️ Update blocking to v1.7.0
+
+commit efb8b3810068b8cae05ff3bfafdc1305ca978ac3
+Author:     renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>
+AuthorDate: Sun Aug 23 12:45:19 2026 +0000
+Commit:     GitHub <noreply@github.com>
+CommitDate: Sun Aug 23 12:45:19 2026 +0000
+
+    ⬆️ Update blocking to v1.7.0
+
+ Cargo.lock | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit ca4e8c2adee616af7726a84391dd606b6d01b62c
+Merge: d6a14545 67d36c77
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sun Aug 23 14:43:55 2026 +0200
+Commit:     GitHub <noreply@github.com>
+CommitDate: Sun Aug 23 14:43:55 2026 +0200
+
+    Merge pull request #1920 from z-galaxy/claude/release-plz-emoji-prefix-fncy5k
+    
+    🔧 Show changelog emojis on section headings only
+
+commit 67d36c77e831c84e423fcd0ae4e27491bed92098
+Author:     Claude <noreply@anthropic.com>
+AuthorDate: Sat Aug 22 13:37:45 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Sat Aug 22 22:34:56 2026 +0000
+
+    🔧 Show changelog emojis on section headings only
+    
+    Every changelog entry repeated the emoji from its commit message, right under a
+    section heading that already said the same thing in words. That is one emoji per
+    line for no added information.
+    
+    Move the emoji up to the heading instead: each group name now carries the emoji
+    for its category, and the body template strips the leading emoji off each entry.
+    
+    One regex both recognises and removes the prefix, so the two cannot disagree about
+    where it ends. It strips exactly one gimoji and the whitespace after it, matching the
+    commit contract: a subject carries one prefix emoji, and everything after it — another
+    emoji included — is title text. So "🩹 🚸 zv: `Signature` equality …" keeps its 🚸, and
+    subjects with no separator after the prefix ("⚰️a Drop …") stay visibly malformed rather
+    than being mangled into "a Drop …". The alternation lists exactly the emoji this file
+    routes to a group; any other emoji lands in the catch-all, where nothing is stripped.
+    
+    `upper_first` applies only when nothing was stripped. The emoji used to shield the
+    rest of the subject from it; without a guard it would rewrite "zbus_macros shouldn't …"
+    to "Zbus_macros shouldn't …" and "signature::Fields::len()" to "Signature::Fields::len()".
+    
+    The catch-all group keeps its entry emoji. Its heading stands for no category, so
+    those emoji carry information rather than repeating the heading, and they are the
+    only ones that do. Those entries render exactly as they did before.
+    
+    The dependency heading is 📦 rather than ⬆️. That group also collects ➖ and ⬇️, and
+    an upward arrow over "Drop now redundant nix dep" states the opposite of the entry.
+    
+    Group names also gained an "<!-- NN -->" ordering prefix, which `striptags`
+    removes from the rendered heading. It keeps the sections in the order they
+    already appeared in, now stated explicitly rather than falling out of the
+    alphabetical sort of the group names.
+    
+    👷 commits move from Added to CI as part of this. They were listed under both
+    groups and the Features entry won, so CI work was filed as a feature while the
+    CI section only ever collected 💚. That was invisible while the headings were
+    bare words; with the heading carrying 👷 it had to be resolved.
+    
+    Co-Authored-By: Claude <noreply@anthropic.com>
+    Claude-Session: https://claude.ai/code/session_016iaTmaTUYJK5yuq86tGSuJ
+
+ release-plz.toml | 91 ++++++++++++++++++++++++++++++++++++--------------------
+ 1 file changed, 58 insertions(+), 33 deletions(-)
+
+commit d6a14545512c401a407e57f6ac73025b6c641e5e
+Merge: 32011439 4b31735b
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sat Aug 22 21:14:25 2026 +0200
+Commit:     GitHub <noreply@github.com>
+CommitDate: Sat Aug 22 21:14:25 2026 +0200
+
+    Merge pull request #1921 from z-galaxy/renovate/uuid-1.x-lockfile
+    
+    ⬆️ Update uuid to v1.25.0
+
+commit 4b31735b8d35b961577cbad221137a99fb055c64
+Author:     renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>
+AuthorDate: Sat Aug 22 13:53:48 2026 +0000
+Commit:     GitHub <noreply@github.com>
+CommitDate: Sat Aug 22 13:53:48 2026 +0000
+
+    ⬆️ Update uuid to v1.25.0
+
+ Cargo.lock | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 3201143980f897beb67a42b36400323c2da528b3
+Merge: e8bd7329 6c98f058
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Fri Aug 21 15:53:22 2026 +0300
+Commit:     GitHub <noreply@github.com>
+CommitDate: Fri Aug 21 15:53:22 2026 +0300
+
+    Merge pull request #1917 from zeenix/prune-empty-ancestors
+    
+    🐛 zb: Prune empty ancestor nodes on interface removal
+
+commit 6c98f058c432c4b11d7c094849c897e711154bf9
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Thu Aug 20 20:38:16 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Thu Aug 20 22:55:02 2026 +0300
+
+    🚨 zb: Fix clippy drain_collect lints
+    
+    Clippy 1.98 in CI flags `drain(..).collect()` into the same collection
+    type; `mem::take` does the job without the new allocation.
+    
+    Assisted-by: Claude Fable 5 (claude-fable-5)
+
+ zbus/src/connection/builder.rs | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+commit 97e846bbc0c1075daec3d0eef9e15d54579813f6
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Thu Aug 20 20:12:28 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Thu Aug 20 22:55:02 2026 +0300
+
+    ♻️ zb: Deduplicate the default-interface name checks
+    
+    The set of interfaces every node gets on creation was enumerated by
+    hand in multiple predicates, which have to be kept in sync for
+    pruning and `GetManagedObjects` to agree on what a default interface
+    is. Give the check a single home instead.
+    
+    Assisted-by: Claude Fable 5 (claude-fable-5)
+
+ zbus/src/object_server/node.rs | 56 ++++++++++++++++++++++++++++++++++--------
+ 1 file changed, 46 insertions(+), 10 deletions(-)
+
+commit 94ac0a4a06ec86b86929dfe5d2a23cd7479842fa
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Thu Aug 20 20:11:28 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Thu Aug 20 22:55:02 2026 +0300
+
+    🐛 zb: Don't leak auto-created nodes when interface addition fails
+    
+    `ObjectServer::at` creates any missing nodes on the path before it
+    finds out whether the interface can actually be added. When the
+    addition is refused (e.g. the name collides with a default interface
+    like `org.freedesktop.DBus.Properties`), those fresh nodes stayed in
+    the tree with no way to ever remove them, since interface removal is
+    the only trigger for pruning.
+    
+    Undo the auto-creation with `Node::remove_node` on the failure path:
+    it only removes nodes that nothing needs, so a pre-existing node that
+    is still in use is unaffected.
+    
+    Assisted-by: Claude Fable 5 (claude-fable-5)
+
+ zbus/src/object_server/mod.rs  | 64 ++++++++++++++++++++++--------------------
+ zbus/tests/issue/issue_1916.rs | 33 ++++++++++++++++++++++
+ 2 files changed, 67 insertions(+), 30 deletions(-)
+
+commit 0d3183e4325ee06b82cd0a351c0ed0c03eb7fa27
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Thu Aug 20 20:09:56 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Thu Aug 20 22:55:02 2026 +0300
+
+    🐛 zb: Don't destroy objects still in use on interface removal
+    
+    Removing the last user interface at a path used to destroy the node
+    unconditionally, taking down things that were still in use behind the
+    user's back: any live descendant objects (which also became silently
+    unreachable, with no `InterfacesRemoved` emitted for them) and any
+    `ObjectManager` registered at the very path (`Node::is_empty` treated
+    it as ignorable, in contradiction with the ancestor pruning which
+    deliberately keeps `ObjectManager` nodes alive).
+    
+    Both emptiness predicates are now unified into a single rule in
+    `Node::remove_node`: a node is only removed if it has no children and
+    nothing but the default interfaces. `remove` returns `Ok(false)` in
+    the cases where the object is kept alive.
+    
+    Assisted-by: Claude Fable 5 (claude-fable-5)
+
+ zbus/src/blocking/object_server.rs |  7 ++++---
+ zbus/src/object_server/mod.rs      | 20 +++++++++-----------
+ zbus/src/object_server/node.rs     | 25 ++++++++++---------------
+ zbus/tests/issue/issue_1916.rs     | 33 +++++++++++++++++++++++++++++++++
+ 4 files changed, 56 insertions(+), 29 deletions(-)
+
+commit f5b96ae1ff7476de96054e25b3476696f6a8b462
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Thu Aug 20 19:43:26 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Thu Aug 20 22:55:02 2026 +0300
+
+    🐛 zb: Prune empty ancestor nodes on interface removal
+    
+    `ObjectServer::at` auto-creates ancestor nodes as needed but
+    `ObjectServer::remove` only unlinked the leaf node, so the ancestors
+    stayed in the tree for the lifetime of the connection, showing up in
+    `Introspect` and `GetManagedObjects` results. Now removal also prunes
+    ancestors that are left childless with only the default interfaces.
+    
+    Ancestors serving an `ObjectManager` are deliberately kept: it is
+    explicitly registered by the user and pruning it would silently stop
+    the `InterfacesAdded`/`InterfacesRemoved` signals.
+    
+    The pruning happens before the `InterfacesRemoved` emission, so that
+    an emission failure can't leave empty nodes behind. The node walk is
+    iterative on purpose: recursing per path component could blow the
+    stack on absurdly deep (yet valid) object paths. The same applies to
+    disposing of the removed nodes: the detached chain is dismantled link
+    by link, since dropping it in one go would recurse just the same.
+    
+    This also fixes a panic when removing the last interface at the root
+    path, which made the parent-path computation come up empty. The root
+    node is now simply never destroyed and `remove` returns `Ok(false)`
+    for it.
+    
+    Fixes #1916.
+    
+    Assisted-by: Claude Fable 5 (claude-fable-5)
+
+ zbus/src/blocking/object_server.rs |   5 +-
+ zbus/src/object_server/mod.rs      |  32 +++++-----
+ zbus/src/object_server/node.rs     |  58 ++++++++++++++++-
+ zbus/tests/issue/issue_1916.rs     | 123 +++++++++++++++++++++++++++++++++++++
+ zbus/tests/issue/mod.rs            |   1 +
+ 5 files changed, 198 insertions(+), 21 deletions(-)
+
+commit e8bd73293307c1d7bdceb566e518572427d21d5c
+Merge: 0f4db698 3f4f9940
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Thu Aug 20 15:08:11 2026 +0200
+Commit:     GitHub <noreply@github.com>
+CommitDate: Thu Aug 20 15:08:11 2026 +0200
+
+    Merge pull request #1914 from z-galaxy/claude/zbus-issue-1819-9nga6v
+    
+    💬 zv: Name the expected signature in as_value errors
+
+commit 3f4f994032e9485ded27a18c2f2d969a3f9bf195
+Author:     Claude <noreply@anthropic.com>
+AuthorDate: Wed Aug 19 09:21:50 2026 +0000
+Commit:     Claude <noreply@anthropic.com>
+CommitDate: Wed Aug 19 10:22:21 2026 +0000
+
+    💬 zv: Name the expected signature in as_value errors
+    
+    When a peer sends a variant whose contained signature doesn't match the
+    field type, the error only said "expected the value signature", without
+    saying which one. That left users guessing: the two reports in #1819 both
+    hit `invalid value: string "v", expected the value signature` because the
+    service (RAUC) wraps its nested `a{sv}` dicts in a variant twice, and
+    nothing in the message pointed at the `a{sv}` we were actually after.
+    
+    Include `T::SIGNATURE` so it now reads:
+    
+        invalid value: string "v", expected a value of signature `a{sv}`
+    
+    Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+    Claude-Session: https://claude.ai/code/session_01S3GPtmz7fTcdueTquhZp7B
+
+ zvariant/src/as_value/deserialize.rs |  3 ++-
+ zvariant/tests/issue/issue_1819.rs   | 37 ++++++++++++++++++++++++++++++++++++
+ zvariant/tests/issue/mod.rs          |  1 +
+ 3 files changed, 40 insertions(+), 1 deletion(-)
+
+commit 0f4db6980bc1566278618a46c9ffa7f5f025c18a
+Merge: 121b399e ce010acb
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Tue Aug 18 14:32:44 2026 +0300
+Commit:     GitHub <noreply@github.com>
+CommitDate: Tue Aug 18 14:32:44 2026 +0300
+
+    Merge pull request #1911 from zeenix/releases
+    
+    🔖 zv,zd,zu: New releases to deprecate GVariant API
+
+commit ce010acb9f4c1ab344fe9c6a54510a0118ad50fe
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Tue Aug 18 14:08:09 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Tue Aug 18 14:16:19 2026 +0300
+
+    🔖 zv,zd,zu: New releases to deprecate GVariant API
+
+ zvariant/CHANGELOG.md        | 18 ++++++++++++++++++
+ zvariant_derive/CHANGELOG.md |  6 ++++++
+ zvariant_derive/Cargo.toml   |  2 +-
+ zvariant_utils/CHANGELOG.md  |  8 ++++++++
+ 4 files changed, 33 insertions(+), 1 deletion(-)
+
+commit 683fc6a43afec95d7f95deb51d5fdcb6d1a0d43f
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Tue Aug 18 14:15:06 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Tue Aug 18 14:16:19 2026 +0300
+
+    ⬆️  zb,zm,zx: Bump zvariant to 5.15
+
+ zbus/Cargo.toml        | 2 +-
+ zbus_macros/Cargo.toml | 2 +-
+ zbus_names/Cargo.toml  | 2 +-
+ zbus_xml/Cargo.toml    | 2 +-
+ 4 files changed, 4 insertions(+), 4 deletions(-)
+
+commit 121b399eb75dc088425134f7e59a93ed488455bf
+Merge: 6c7a32b2 51d21326
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Aug 17 17:48:16 2026 +0300
+Commit:     GitHub <noreply@github.com>
+CommitDate: Mon Aug 17 17:48:16 2026 +0300
+
+    Merge pull request #1905 from zeenix/deprecate-gvariant
+    
+    🗑️ zv: Deprecate GVariant support
+
+commit 51d213261d23f438b52e8153cc533eed722095c3
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sun Aug 16 01:07:03 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Mon Aug 17 16:37:28 2026 +0300
+
+    🔖 zv,zd,zu: Bump versions
+    
+    zvariant to 5.15.0 (the deprecation and coexistence fixes) and
+    zvariant_utils to 4.2.0 (it gained Signature::contains_maybe). zvariant
+    now requires that zvariant_utils, so raise its dependency floor to 4.2.0
+    — otherwise a lockfile could pair zvariant 5.15 with an older
+    zvariant_utils lacking the method.
+    
+    zvariant_derive is bumped to 5.15.0 too: it is version-locked with
+    zvariant (see the `zvariant` version_group in release-plz.toml), so the
+    two must move together even though it has no changes of its own.
+    
+    Assisted-by: Claude Fable 5 (claude-fable-5)
+
+ Cargo.lock                 | 6 +++---
+ zvariant/Cargo.toml        | 6 +++---
+ zvariant/fuzz/Cargo.lock   | 6 +++---
+ zvariant_derive/Cargo.toml | 2 +-
+ zvariant_utils/Cargo.toml  | 2 +-
+ 5 files changed, 11 insertions(+), 11 deletions(-)
+
+commit e7146cafdc53c8aed26b408cf1e91627d38df6dd
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sun Aug 16 01:06:45 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Mon Aug 17 16:15:56 2026 +0300
+
+    🐛 zv,zu: Support zvariant_utils/gvariant being enabled externally
+    
+    When another crate in the dependency graph (e.g. zgvariant) enables
+    zvariant_utils/gvariant while zvariant's own gvariant feature is off,
+    Cargo feature unification adds the GVariant variants to shared enums.
+    Two problems follow, both newly reachable because this is the graph of
+    every zbus + zgvariant co-user (which did not compile before):
+    
+      - zvariant's non-gvariant match arms stopped being exhaustive (5x
+        E0004). Wildcard arms now return a runtime error directing users to
+        zgvariant.
+    
+      - A D-Bus signature could then contain a maybe (`m`) type — parsed
+        but not representable in D-Bus — and computing its alignment hit an
+        unreachable!() and panicked. A malicious peer could thus crash any
+        such application. The D-Bus ser/de boundary now rejects maybe types:
+        a layout signature is checked recursively via
+        Signature::contains_maybe, and a signature carried dynamically as a
+        `g` (signature) or `v` (variant) value is checked by scanning its
+        string form for `m` (the maybe constructor, which appears nowhere
+        else in the grammar) — exact, and without re-parsing on the hot
+        path. Both return an error instead. Fixes #1910.
+    
+    The CI guard for this graph now runs the test suite (not just a check)
+    so the regression test exercises the mixed-feature configuration.
+    
+    Assisted-by: Claude Fable 5 (claude-fable-5)
+
+ .github/workflows/rust.yml             |   2 +
+ zvariant/src/dbus/de.rs                |   7 +++
+ zvariant/src/dbus/mod.rs               |  37 ++++++++++++
+ zvariant/src/dbus/ser.rs               |  13 +++-
+ zvariant/src/de.rs                     |  16 +++++
+ zvariant/src/ser.rs                    |  27 +++++++++
+ zvariant/src/serialized/data.rs        |  28 +++++++++
+ zvariant/tests/dbus_maybe_rejection.rs | 106 +++++++++++++++++++++++++++++++++
+ zvariant_utils/src/signature/mod.rs    |  16 +++++
+ 9 files changed, 250 insertions(+), 2 deletions(-)
+
+commit d798734f77c4400a1c3b223a23a8423f86e2122e
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sun Aug 16 00:03:31 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Mon Aug 17 16:15:56 2026 +0300
+
+    📝 zv,zm: Point GVariant users to the zgvariant crate
+    
+    GVariant support is deprecated in favour of the standalone zgvariant
+    crate. Point the crate docs, README, book and Cargo metadata there
+    rather than presenting the in-tree feature as a first-class option.
+    
+    Assisted-by: Claude Fable 5 (claude-fable-5)
+
+ AGENTS.md                |  2 +-
+ book/src/introduction.md |  3 ++-
+ zbus_macros/Cargo.toml   |  2 ++
+ zvariant/Cargo.toml      |  2 +-
+ zvariant/README.md       | 11 ++++++-----
+ 5 files changed, 12 insertions(+), 8 deletions(-)
+
+commit 4d1e6b7d894df415dd302096ef18fe75c0be3caf
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sun Aug 16 00:01:04 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Mon Aug 17 16:15:46 2026 +0300
+
+    🗑️ zv,zu: Deprecate GVariant support in zvariant
+    
+    GVariant support has moved to the new zgvariant crate; zvariant's
+    copy is frozen and will be removed in 6.0 (#1144). Value::Maybe gets a
+    real deprecation attribute since Value is zvariant-owned; enum variants
+    of shared types (Format::GVariant, Signature::Maybe) carry doc-notes
+    instead, as zgvariant itself actively uses them via zvariant_utils.
+    
+    Assisted-by: Claude Fable 5 (claude-fable-5)
+
+ zvariant/src/de.rs                     |  2 ++
+ zvariant/src/from_value.rs             | 16 +++++++++++-----
+ zvariant/src/gvariant/de.rs            |  4 ++++
+ zvariant/src/gvariant/ser.rs           | 24 ++++++++++++++++++++++++
+ zvariant/src/into_value.rs             | 14 +++++++++++---
+ zvariant/src/lib.rs                    |  6 ++++++
+ zvariant/src/maybe.rs                  |  8 ++++++++
+ zvariant/src/owned_value.rs            | 28 ++++++++++++++++++++++------
+ zvariant/src/ser.rs                    |  3 +++
+ zvariant/src/serialized/context.rs     |  5 +++++
+ zvariant/src/serialized/data.rs        |  4 ++++
+ zvariant/src/utils.rs                  | 10 ++++++++++
+ zvariant/src/value.rs                  | 16 ++++++++++++++++
+ zvariant/tests/array_value.rs          |  2 ++
+ zvariant/tests/dict_value.rs           |  2 ++
+ zvariant/tests/enums.rs                |  2 ++
+ zvariant/tests/issue/issue_99.rs       |  2 ++
+ zvariant/tests/number/bool_value.rs    |  2 ++
+ zvariant/tests/serde_bytes_gvariant.rs |  2 ++
+ zvariant/tests/struct_value.rs         |  2 ++
+ zvariant_utils/src/serialized.rs       |  3 +++
+ zvariant_utils/src/signature/mod.rs    |  2 ++
+ 22 files changed, 145 insertions(+), 14 deletions(-)
+
+commit 19410a8555af5d3d6b97fefd5ed008755b35b49d
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sun Aug 16 00:19:29 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Mon Aug 17 16:15:46 2026 +0300
+
+    🔥 zv: Remove the gvariant fuzz target
+    
+    zgvariant has its own fuzzing. The corpus was never tracked here
+    (fuzz/.gitignore excludes it), so only the target and its harness go.
+    The nested fuzz lockfile is refreshed too, picking up the
+    zvariant_utils 4.1.0 bump it had missed; a CI step now validates it
+    explicitly since cargo-fuzz does not propagate --locked to its inner
+    cargo invocation.
+    
+    Assisted-by: Claude Fable 5 (claude-fable-5)
+
+ .github/workflows/rust.yml             |  4 +++-
+ AGENTS.md                              |  1 -
+ zvariant/fuzz/Cargo.lock               | 37 ++++++++++++++++++++++++++--------
+ zvariant/fuzz/Cargo.toml               | 12 -----------
+ zvariant/fuzz/README.md                |  5 ++---
+ zvariant/fuzz/fuzz_targets/gvariant.rs | 13 ------------
+ 6 files changed, 34 insertions(+), 38 deletions(-)
+
+commit bb8c3ce9c4c982e1b8be4dab604f240cbc7425d5
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sun Aug 16 23:10:34 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Mon Aug 17 16:15:46 2026 +0300
+
+    🔥 zv: Remove gvariant benches, ostree tests and test data
+    
+    The heavy GVariant coverage (benchmarks, the 6.8M flatpak-summary
+    fixture and its ostree test) lives on in the zgvariant repo. The
+    regular gvariant test suite stays; CI now enables it via `gvariant`
+    directly since `ostree-tests` has no tests of its own left.
+    
+    Assisted-by: Claude Fable 5 (claude-fable-5)
+
+ .github/workflows/rust.yml     |   8 ++++----
+ test-data/flatpak-summary.dump | Bin 6834894 -> 0 bytes
+ zvariant/Cargo.toml            |   2 ++
+ zvariant/benches/benchmarks.rs |  24 ------------------------
+ zvariant/tests/ostree_de.rs    |  28 ----------------------------
+ 5 files changed, 6 insertions(+), 56 deletions(-)
+
+commit 6c7a32b221e8a9c3b18b5df23019b2fa66e930e1
+Merge: 2db13c5f 4b55fed1
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sun Aug 16 21:33:23 2026 +0300
+Commit:     GitHub <noreply@github.com>
+CommitDate: Sun Aug 16 21:33:23 2026 +0300
+
+    Merge pull request #1909 from zeenix/zu-release
+    
+    🔖 zu: Release 4.1.0
+
+commit 4b55fed19a0c6c12d3afab1228af36875f0a4b1b
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sun Aug 16 21:22:39 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Sun Aug 16 21:22:39 2026 +0300
+
+    🔖 zu: Release 4.1.0
+
+ zvariant_utils/CHANGELOG.md | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+commit 2db13c5f0c2b0d06ee74c51e1c475fd71a6e15b5
+Merge: f303d520 310fd462
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sun Aug 16 12:58:14 2026 +0300
+Commit:     GitHub <noreply@github.com>
+CommitDate: Sun Aug 16 12:58:14 2026 +0300
+
+    Merge pull request #1904 from zeenix/zvariant-utils-derive-codegen
+    
+    ♻️ zu,zd: Move derive codegen to zvariant_utils
+
+commit 310fd46221301d7fc50a58bed19d387c84d17d57
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sat Aug 15 18:16:59 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Sun Aug 16 12:48:34 2026 +0300
+
+    🥅 zu: Propagate field-attribute errors in dict Value codegen
+    
+    The dictionary-signature path of the Value/OwnedValue derive swallowed
+    field-attribute parse errors with unwrap_or_default(), silently
+    ignoring conflicts that every other path now rejects — including the
+    cross-namespace duplicate errors this branch introduces. Surfacing
+    them makes the duplicate-rejection contract uniform.
+    
+    Found by an independent Codex review.
+    
+    Assisted-by: Claude Sonnet 5 (claude-sonnet-5)
+
+ zvariant_utils/src/derive/value.rs | 54 +++++++++++++++++++++++++++++++++++---
+ 1 file changed, 51 insertions(+), 3 deletions(-)
+
+commit 58434d7fbb747cd636bf90063818bdf9a101230d
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sat Aug 15 17:21:16 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Sun Aug 16 12:48:34 2026 +0300
+
+    🔖 zu: Bump minor version
+    
+    We have new API (the shared derive codegen module).
+    
+    The dependent crates' version requirements move to 4.1.0 as a side
+    effect: path+version deps fail to resolve otherwise, and the floor
+    also keeps zbus_macros' attribute parsing on the new deterministic
+    merge semantics regardless of which version the registry picks.
+    
+    Assisted-by: Claude Sonnet 5 (claude-sonnet-5)
+
+ Cargo.lock                 | 2 +-
+ zbus_macros/Cargo.toml     | 2 +-
+ zvariant_derive/Cargo.toml | 2 +-
+ zvariant_utils/Cargo.toml  | 2 +-
+ 4 files changed, 4 insertions(+), 4 deletions(-)
+
+commit d0b90a56dc4d8432277525f810ea83ea3f212510
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sat Aug 15 17:14:41 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Sun Aug 16 12:35:40 2026 +0300
+
+    ♻️ zu,zd: Move Value & Dict derive codegen to zvariant_utils
+    
+    Completes the move of derive code generation into zvariant_utils.
+    zvariant_derive is now a thin shell: proc-macro entry points plus the
+    proc-macro-crate default-path detection.
+    
+    Assisted-by: Claude Sonnet 5 (claude-sonnet-5)
+
+ zvariant_derive/src/lib.rs                         | 26 +++++++-----
+ zvariant_derive/src/utils.rs                       | 44 --------------------
+ .../src => zvariant_utils/src/derive}/dict.rs      | 34 +++++++--------
+ zvariant_utils/src/derive/mod.rs                   |  6 +++
+ .../src => zvariant_utils/src/derive}/value.rs     | 48 +++++++++++++++-------
+ 5 files changed, 73 insertions(+), 85 deletions(-)
+
+commit c0630c214e5bc21328982880f0bfd2a753fa8365
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sat Aug 15 17:02:11 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Sun Aug 16 12:35:40 2026 +0300
+
+    ♻️ zu,zd: Move Type derive & signature! codegen to zvariant_utils
+    
+    First half of moving the derive code generation into zvariant_utils
+    so the upcoming zgvariant_derive can reuse it instead of forking it.
+    The generation is parameterized by a Config carrying the attribute
+    namespaces and the default crate path; zvariant_derive keeps its
+    proc-macro-crate-based default-path detection (dropping that is
+    issue #1365, a 6.0 break).
+    
+    Assisted-by: Claude Sonnet 5 (claude-sonnet-5)
+
+ zvariant_derive/src/dict.rs                        | 12 ++++--
+ zvariant_derive/src/lib.rs                         |  8 ++--
+ zvariant_derive/src/utils.rs                       | 19 +++++----
+ zvariant_derive/src/value.rs                       |  6 ++-
+ zvariant_utils/src/derive/attrs.rs                 | 49 ++++++++++++++++++++++
+ zvariant_utils/src/derive/mod.rs                   | 31 ++++++++++++++
+ .../src => zvariant_utils/src/derive}/signature.rs | 15 ++-----
+ .../src => zvariant_utils/src/derive}/type.rs      | 14 +++----
+ zvariant_utils/src/lib.rs                          |  1 +
+ 9 files changed, 120 insertions(+), 35 deletions(-)
+
+commit 182dad13ced13a8d71b99675f076840a363d6d80
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Sat Aug 15 16:39:46 2026 +0300
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Sun Aug 16 12:35:40 2026 +0300
+
+    ✨ zu: Parameterize attribute parsing by list names
+    
+    Add parse_with_lists to def_attrs-generated structs so derive crates
+    can choose their attribute namespaces at runtime. This is groundwork
+    for sharing the derive codegen with the upcoming zgvariant_derive,
+    which accepts both #[zgvariant(...)] and #[zvariant(...)].
+    
+    iter_meta_lists now merges all matching attribute lists instead of
+    silently taking the first, so conflicting values across namespaces
+    (e.g. #[zbus] + #[zvariant] on one item) are now duplicate errors
+    rather than silently ignored.
+    
+    Assisted-by: Claude Sonnet 5 (claude-sonnet-5)
+
+ zvariant_utils/src/macros.rs | 139 +++++++++++++++++++++++++++++++++----------
+ 1 file changed, 106 insertions(+), 33 deletions(-)
+
+commit f303d520e17c4af08af65bf6790e576efdedbe69
+Author:     renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>
+AuthorDate: Sat Aug 15 00:41:01 2026 +0000
+Commit:     GitHub <noreply@github.com>
+CommitDate: Sat Aug 15 00:41:01 2026 +0000
+
+    ⬆️ micro: Update uuid to v1.24.1 (#1903)
+    
+    This PR contains the following updates:
+    
+    | Package | Type | Update | Change |
+    |---|---|---|---|
+    | [uuid](https://redirect.github.com/uuid-rs/uuid) |
+    workspace.dependencies | patch | `1.24.0` → `1.24.1` |
+    
+    ---
+    
+    ### Release Notes
+    
+    <details>
+    <summary>uuid-rs/uuid (uuid)</summary>
+    
+    ###
+    [`v1.24.1`](https://redirect.github.com/uuid-rs/uuid/releases/tag/v1.24.1)
+    
+    [Compare
+    Source](https://redirect.github.com/uuid-rs/uuid/compare/v1.24.0...v1.24.1)
+    
+    #### What's Changed
+    
+    - Fix non-ASCII character handling in parse diagnostics by
+    [@&#8203;questfever](https://redirect.github.com/questfever) in
+    [#&#8203;899](https://redirect.github.com/uuid-rs/uuid/pull/899)
+    - Prepare for 1.24.1 release by
+    [@&#8203;KodrAus](https://redirect.github.com/KodrAus) in
+    [#&#8203;900](https://redirect.github.com/uuid-rs/uuid/pull/900)
+    
+    #### New Contributors
+    
+    - [@&#8203;questfever](https://redirect.github.com/questfever) made
+    their first contribution in
+    [#&#8203;899](https://redirect.github.com/uuid-rs/uuid/pull/899)
+    
+    **Full Changelog**:
+    <https://github.com/uuid-rs/uuid/compare/v1.24.0...v1.24.1>
+    
+    </details>
+    
+    ---
+    
+    ### Configuration
+    
+    📅 **Schedule**: (UTC)
+    
+    - Branch creation
+      - At any time (no schedule defined)
+    - Automerge
+      - At any time (no schedule defined)
+    
+    🚦 **Automerge**: Enabled.
+    
+    ♻ **Rebasing**: Whenever PR becomes conflicted, or you tick the
+    rebase/retry checkbox.
+    
+    🔕 **Ignore**: Close this PR and you won't be reminded about this update
+    again.
+    
+    ---
+    
+    - [ ] <!-- rebase-check -->If you want to rebase/retry this PR, check
+    this box
+    
+    ---
+    
+    This PR was generated by [Mend Renovate](https://mend.io/renovate/).
+    View the [repository job
+    log](https://developer.mend.io/github/z-galaxy/zbus).
+    
+    <!--renovate-debug:eyJjcmVhdGVkSW5WZXIiOiI0NC4yOS41IiwidXBkYXRlZEluVmVyIjoiNDQuMjkuNSIsInRhcmdldEJyYW5jaCI6Im1haW4iLCJsYWJlbHMiOltdfQ==-->
+    
+    Co-authored-by: renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>
+
+ Cargo.lock | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 934ddda32b6ceb982e2c6151421b04c4a01db264
+Author:     renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>
+AuthorDate: Wed Aug 12 01:51:16 2026 +0000
+Commit:     GitHub <noreply@github.com>
+CommitDate: Wed Aug 12 01:51:16 2026 +0000
+
+    ⬆️ micro: Update futures-util to v0.3.34 (#1902)
+    
+    This PR contains the following updates:
+    
+    | Package | Type | Update | Change |
+    |---|---|---|---|
+    | [futures-util](https://rust-lang.github.io/futures-rs)
+    ([source](https://redirect.github.com/rust-lang/futures-rs)) |
+    workspace.dependencies | patch | `0.3.33` → `0.3.34` |
+    
+    ---
+    
+    ### Release Notes
+    
+    <details>
+    <summary>rust-lang/futures-rs (futures-util)</summary>
+    
+    ###
+    [`v0.3.34`](https://redirect.github.com/rust-lang/futures-rs/blob/HEAD/CHANGELOG.md#0334---2026-08-11)
+    
+    [Compare
+    Source](https://redirect.github.com/rust-lang/futures-rs/compare/0.3.33...0.3.34)
+    
+    - Preserve cloned waker identity.
+    ([#&#8203;3032](https://redirect.github.com/rust-lang/futures-rs/issues/3032))
+    - Updato `syn` to 3.
+    ([#&#8203;3028](https://redirect.github.com/rust-lang/futures-rs/issues/3028))
+    
+    </details>
+    
+    ---
+    
+    ### Configuration
+    
+    📅 **Schedule**: (UTC)
+    
+    - Branch creation
+      - At any time (no schedule defined)
+    - Automerge
+      - At any time (no schedule defined)
+    
+    🚦 **Automerge**: Enabled.
+    
+    ♻ **Rebasing**: Whenever PR becomes conflicted, or you tick the
+    rebase/retry checkbox.
+    
+    🔕 **Ignore**: Close this PR and you won't be reminded about this update
+    again.
+    
+    ---
+    
+    - [ ] <!-- rebase-check -->If you want to rebase/retry this PR, check
+    this box
+    
+    ---
+    
+    This PR was generated by [Mend Renovate](https://mend.io/renovate/).
+    View the [repository job
+    log](https://developer.mend.io/github/z-galaxy/zbus).
+    
+    <!--renovate-debug:eyJjcmVhdGVkSW5WZXIiOiI0NC4yNC4wIiwidXBkYXRlZEluVmVyIjoiNDQuMjQuMCIsInRhcmdldEJyYW5jaCI6Im1haW4iLCJsYWJlbHMiOltdfQ==-->
+    
+    Co-authored-by: renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>
+
+ Cargo.lock | 26 +++++++++++++-------------
+ 1 file changed, 13 insertions(+), 13 deletions(-)
+
+commit 3ecb76f933a9bb30df5095ec1924f4c2b6b6c9de
+Author:     renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>
+AuthorDate: Wed Aug 12 01:50:35 2026 +0000
+Commit:     GitHub <noreply@github.com>
+CommitDate: Wed Aug 12 01:50:35 2026 +0000
+
+    ⬆️ micro: Update futures-core to v0.3.34 (#1901)
+    
+    This PR contains the following updates:
+    
+    | Package | Type | Update | Change |
+    |---|---|---|---|
+    | [futures-core](https://rust-lang.github.io/futures-rs)
+    ([source](https://redirect.github.com/rust-lang/futures-rs)) |
+    workspace.dependencies | patch | `0.3.33` → `0.3.34` |
+    
+    ---
+    
+    ### Release Notes
+    
+    <details>
+    <summary>rust-lang/futures-rs (futures-core)</summary>
+    
+    ###
+    [`v0.3.34`](https://redirect.github.com/rust-lang/futures-rs/blob/HEAD/CHANGELOG.md#0334---2026-08-11)
+    
+    [Compare
+    Source](https://redirect.github.com/rust-lang/futures-rs/compare/0.3.33...0.3.34)
+    
+    - Preserve cloned waker identity.
+    ([#&#8203;3032](https://redirect.github.com/rust-lang/futures-rs/issues/3032))
+    - Updato `syn` to 3.
+    ([#&#8203;3028](https://redirect.github.com/rust-lang/futures-rs/issues/3028))
+    
+    </details>
+    
+    ---
+    
+    ### Configuration
+    
+    📅 **Schedule**: (UTC)
+    
+    - Branch creation
+      - At any time (no schedule defined)
+    - Automerge
+      - At any time (no schedule defined)
+    
+    🚦 **Automerge**: Enabled.
+    
+    ♻ **Rebasing**: Whenever PR becomes conflicted, or you tick the
+    rebase/retry checkbox.
+    
+    🔕 **Ignore**: Close this PR and you won't be reminded about this update
+    again.
+    
+    ---
+    
+    - [ ] <!-- rebase-check -->If you want to rebase/retry this PR, check
+    this box
+    
+    ---
+    
+    This PR was generated by [Mend Renovate](https://mend.io/renovate/).
+    View the [repository job
+    log](https://developer.mend.io/github/z-galaxy/zbus).
+    
+    <!--renovate-debug:eyJjcmVhdGVkSW5WZXIiOiI0NC4yNC4wIiwidXBkYXRlZEluVmVyIjoiNDQuMjQuMCIsInRhcmdldEJyYW5jaCI6Im1haW4iLCJsYWJlbHMiOltdfQ==-->
+    
+    Co-authored-by: renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>
+
+ Cargo.lock | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 9062b57b89910d1e112021469b6bcac55ea7c6e4
+Merge: 41c27730 7e814fa4
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Aug 10 23:38:27 2026 +0200
+Commit:     GitHub <noreply@github.com>
+CommitDate: Mon Aug 10 23:38:27 2026 +0200
+
+    Merge pull request #1895 from z-galaxy/renovate/zcheapstr-1.x-lockfile
+    
+    ⬆️ Update zcheapstr to v1.1.0
+
+commit 7e814fa43f727ce29747752b9f4ad6f4fff993d7
+Author:     renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>
+AuthorDate: Mon Aug 10 21:19:03 2026 +0000
+Commit:     GitHub <noreply@github.com>
+CommitDate: Mon Aug 10 21:19:03 2026 +0000
+
+    ⬆️ Update zcheapstr to v1.1.0
+
+ Cargo.lock | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 41c27730394f185fd066dbc14e4d6a9c542bd1eb
+Merge: a1c24c6e abd290d3
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Aug 10 20:56:26 2026 +0200
+Commit:     GitHub <noreply@github.com>
+CommitDate: Mon Aug 10 20:56:26 2026 +0200
+
+    Merge pull request #1899 from z-galaxy/changelog-skip-trailer
+    
+    🔧 Support skipping the changelog via a commit trailer
+
+commit abd290d3930e022b5cc83ceada9dd42b72cf7d76
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Aug 10 18:49:16 2026 +0200
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Mon Aug 10 20:45:39 2026 +0200
+
+    📝 Document the changelog-skip trailer convention
+    
+    Assisted-by: Claude Fable 5 (claude-fable-5)
+    
+    Changelog: skip
+
+ AGENTS.md | 3 +++
+ 1 file changed, 3 insertions(+)
+
+commit 6888a208e122117c1962c3fb519f2b1a262d358b
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Aug 10 18:48:58 2026 +0200
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Mon Aug 10 20:45:39 2026 +0200
+
+    🔧 Support skipping the changelog via a commit trailer
+    
+    Commits for AI-workflow artifacts (design docs, implementation plans) don't
+    belong in the user-facing changelog and had to be pruned by hand at release
+    time. End a commit message with a "Changelog: skip" trailer to drop it from
+    the changelog.
+    
+    git-cliff's commit parsers only see conventional-commit parts, which gimoji
+    commits don't have, so the trailer is detected via git in a preprocessor
+    and the message replaced with a sentinel that a parser then drops.
+    Path-based filtering (exclude_paths) is not available in released
+    release-plz/git-cliff.
+    
+    Assisted-by: Claude Fable 5 (claude-fable-5)
+
+ release-plz.toml | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+commit a1c24c6e87ea4bbd7faed9fed8cc1a2a044c332e
+Merge: 7518d73d 444eb784
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Aug 10 20:45:36 2026 +0200
+Commit:     GitHub <noreply@github.com>
+CommitDate: Mon Aug 10 20:45:36 2026 +0200
+
+    Merge pull request #1898 from z-galaxy/nightly-fmt-workaround
+    
+    💚 zv: Work around nightly rustfmt macro mangling
+
+commit 444eb784d4fc063be55c6143b6bda897237f7cf4
+Author:     Zeeshan Ali Khan <zeenix@gmail.com>
+AuthorDate: Mon Aug 10 19:46:32 2026 +0200
+Commit:     Zeeshan Ali Khan <zeenix@gmail.com>
+CommitDate: Mon Aug 10 20:32:37 2026 +0200
+
+    💚 zv: Work around nightly rustfmt macro mangling
+    
+    Recent nightly rustfmt parses `method(n: usize)`-style macro args as
+    parenthesized generic arguments (Fn-sugar types) and re-emits them without
+    the parameter names — but deserialize_method!'s matcher needs the
+    `ident: ty` pairs, so applying that would break the build. Brace-delimited
+    invocations are exempt from rustfmt's expression/type formatting, so use
+    those for the arg-taking methods.
+    
+    This is a rustfmt regression, tracked upstream:
+    https://github.com/rust-lang/rustfmt/issues/7021
+    
+    Assisted-by: Claude Fable 5 (claude-fable-5)
+
+ zvariant/src/de.rs | 20 ++++++++------------
+ 1 file changed, 8 insertions(+), 12 deletions(-)
+EXIT:0
+COMMAND: git diff --stat zbus-5.19.0 zbus-5.19.1
+ .github/workflows/bench.yml                        |   2 +-
+ .github/workflows/deploy.yml                       |  47 -----
+ .github/workflows/release.yml                      |  77 +++++++++
+ .github/workflows/rust.yml                         |  34 ++--
+ AGENTS.md                                          |   6 +-
+ Cargo.lock                                         |  54 +++---
+ book/src/introduction.md                           |   3 +-
+ release-plz.toml                                   |  98 +++++++----
+ test-data/flatpak-summary.dump                     | Bin 6834894 -> 0 bytes
+ zbus/CHANGELOG.md                                  |  18 ++
+ zbus/Cargo.toml                                    |   6 +-
+ zbus/src/blocking/object_server.rs                 |   6 +-
+ zbus/src/connection/builder.rs                     |   6 +-
+ zbus/src/connection/socket/mod.rs                  |  43 ++++-
+ zbus/src/message/field_code.rs                     |   5 +
+ zbus/src/message/fields.rs                         | 182 ++++++++++++++++++--
+ zbus/src/message/header.rs                         |  25 ++-
+ zbus/src/message/mod.rs                            | 150 ++++++++++++++--
+ zbus/src/object_server/mod.rs                      |  94 +++++-----
+ zbus/src/object_server/node.rs                     | 117 +++++++++++--
+ zbus/tests/issue/issue_1916.rs                     | 189 +++++++++++++++++++++
+ zbus/tests/issue/mod.rs                            |   1 +
+ zbus_macros/CHANGELOG.md                           |   9 +
+ zbus_macros/Cargo.toml                             |   8 +-
+ zbus_macros/src/iface.rs                           |   8 +
+ zbus_macros/tests/missing_docs.rs                  |  22 +++
+ zbus_names/CHANGELOG.md                            |  11 ++
+ zbus_names/Cargo.toml                              |  11 +-
+ zbus_names/README.md                               |   8 +-
+ zbus_xml/Cargo.toml                                |   2 +-
+ zvariant/CHANGELOG.md                              |  30 ++++
+ zvariant/Cargo.toml                                |  17 +-
+ zvariant/README.md                                 |  22 ++-
+ zvariant/benches/benchmarks.rs                     |  24 ---
+ zvariant/fuzz/Cargo.lock                           |  37 +++-
+ zvariant/fuzz/Cargo.toml                           |  12 --
+ zvariant/fuzz/README.md                            |   5 +-
+ zvariant/fuzz/fuzz_targets/gvariant.rs             |  13 --
+ zvariant/src/as_value/deserialize.rs               |   3 +-
+ zvariant/src/dbus/de.rs                            |   7 +
+ zvariant/src/dbus/mod.rs                           |  37 ++++
+ zvariant/src/dbus/ser.rs                           |  13 +-
+ zvariant/src/de.rs                                 |  38 +++--
+ zvariant/src/from_value.rs                         |  16 +-
+ zvariant/src/gvariant/de.rs                        |   4 +
+ zvariant/src/gvariant/ser.rs                       |  24 +++
+ zvariant/src/into_value.rs                         |  14 +-
+ zvariant/src/lib.rs                                |   6 +
+ zvariant/src/maybe.rs                              |   8 +
+ zvariant/src/owned_value.rs                        |  28 ++-
+ zvariant/src/ser.rs                                |  30 ++++
+ zvariant/src/serialized/context.rs                 |   5 +
+ zvariant/src/serialized/data.rs                    |  32 ++++
+ zvariant/src/utils.rs                              |  10 ++
+ zvariant/src/value.rs                              |  16 ++
+ zvariant/tests/array_value.rs                      |   2 +
+ zvariant/tests/dbus_maybe_rejection.rs             | 106 ++++++++++++
+ zvariant/tests/dict_value.rs                       |  12 +-
+ zvariant/tests/enums.rs                            |   2 +
+ zvariant/tests/issue/issue_1819.rs                 |  37 ++++
+ zvariant/tests/issue/issue_99.rs                   |   2 +
+ zvariant/tests/issue/mod.rs                        |   1 +
+ zvariant/tests/number/bool_value.rs                |   2 +
+ zvariant/tests/ostree_de.rs                        |  28 ---
+ zvariant/tests/serde_bytes_gvariant.rs             |   2 +
+ zvariant/tests/struct_value.rs                     |   2 +
+ zvariant_derive/CHANGELOG.md                       |  14 ++
+ zvariant_derive/Cargo.toml                         |  11 +-
+ zvariant_derive/README.md                          |  10 +-
+ zvariant_derive/src/lib.rs                         |  34 ++--
+ zvariant_derive/src/utils.rs                       |  57 +------
+ zvariant_utils/CHANGELOG.md                        |  20 +++
+ zvariant_utils/Cargo.toml                          |   2 +-
+ zvariant_utils/src/derive/attrs.rs                 |  49 ++++++
+ .../src => zvariant_utils/src/derive}/dict.rs      |  30 ++--
+ zvariant_utils/src/derive/mod.rs                   |  37 ++++
+ .../src => zvariant_utils/src/derive}/signature.rs |  15 +-
+ .../src => zvariant_utils/src/derive}/type.rs      |  14 +-
+ .../src => zvariant_utils/src/derive}/value.rs     |  96 +++++++++--
+ zvariant_utils/src/lib.rs                          |   1 +
+ zvariant_utils/src/macros.rs                       | 139 +++++++++++----
+ zvariant_utils/src/serialized.rs                   |   3 +
+ zvariant_utils/src/signature/mod.rs                |  18 ++
+ 83 files changed, 1920 insertions(+), 519 deletions(-)
+EXIT:0

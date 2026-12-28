@@ -1,0 +1,3 @@
+COMMAND: diff -qr non-doc source/scripts current working tree vs clean copy
+RESULT: no differences outside docs/target/.git/__pycache__
+EXIT:0

@@ -1,0 +1,29 @@
+COMMAND: dbus-daemon --version
+D-Bus Message Bus Daemon 1.12.20
+Copyright (C) 2002, 2003 Red Hat, Inc., CodeFactory AB, and others
+This is free software; see the source for copying conditions.
+There is NO warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+EXIT:0
+COMMAND: dbus-broker --version
+bash: line 1: dbus-broker: command not found
+EXIT:127
+COMMAND: ls -l /dev/snd
+ls: cannot access '/dev/snd': No such file or directory
+EXIT:2
+COMMAND: pactl info short
+Server String: /tmp/pulse-UcTg9MSW1rnX/native
+Library Protocol Version: 35
+Server Protocol Version: 35
+Is Local: yes
+Client Index: 1830
+Tile Size: 65472
+User Name: ubuntu
+Host Name: devin-box
+Server Name: pulseaudio
+Server Version: 15.99.1
+Default Sample Specification: s16le 2ch 44100Hz
+Default Channel Map: front-left,front-right
+Default Sink: devin_output
+Default Source: devin_output.monitor
+Cookie: b5a4:6e92
+EXIT:0

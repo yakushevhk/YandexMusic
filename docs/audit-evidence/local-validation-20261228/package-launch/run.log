@@ -1,0 +1,11 @@
+HEAD-BASE: fbff2fa293b8d9b9308f35719425e9fe30089440
+TREE-WORKTREE-PRECOMMIT
+BINARY-SHA256: f323c785bda63ebd953d6df1e0aff3d2d0cfe2c009a829b6a554ee886db7574d
+COMMAND: python3 scripts/ui_package_launch_audit.py --binary target/release/yandexfast --out /tmp/yf-package-final-current
+[  1.292] launch: pid=624504 viewport=1024x800 theme=dark locale=ru auth=True
+[  6.406] capture: package-launch-fixture-home
+PASS extracted package binary maps a real X11 window startup=1.221s sha256=f323c785bda63ebd953d6df1e0aff3d2d0cfe2c009a829b6a554ee886db7574d
+PASS packaged binary reaches synthetic fixture shell shell=True
+[  6.963] finish: checks=0 failed=0 exit=-15
+COUNTS {'PASS': 2}
+EXIT:0

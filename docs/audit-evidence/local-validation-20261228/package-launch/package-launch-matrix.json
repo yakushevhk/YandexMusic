@@ -1,0 +1,21 @@
+{
+  "binary_sha256": "f323c785bda63ebd953d6df1e0aff3d2d0cfe2c009a829b6a554ee886db7574d",
+  "counts": {
+    "PASS": 2
+  },
+  "rows": [
+    {
+      "name": "extracted package binary maps a real X11 window",
+      "status": "PASS",
+      "detail": "startup=1.221s sha256=f323c785bda63ebd953d6df1e0aff3d2d0cfe2c009a829b6a554ee886db7574d",
+      "capture": "package-launch-fixture-home.png"
+    },
+    {
+      "name": "packaged binary reaches synthetic fixture shell",
+      "status": "PASS",
+      "detail": "shell=True",
+      "capture": "package-launch-fixture-home.png"
+    }
+  ],
+  "method": "extracted local validation tar binary launched with isolated generated fixture; no external service/account"
+}

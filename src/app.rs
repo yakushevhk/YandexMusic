@@ -13130,21 +13130,28 @@ impl YandexFast {
             return;
         }
         self.wave_seed = seed.clone();
-        if let Some(tracks) = fixture_tracks_if_configured() {
-            self.wave_loading = false;
-            self.wave_session_id = None;
-            self.wave_batch_by_track = tracks
-                .iter()
-                .map(|track| (track.id.clone(), "fixture-wave".to_string()))
-                .collect();
-            self.wave_radio_started = false;
-            self.wave_tracks = tracks;
-            if autoplay {
-                let tracks = self.wave_tracks.clone();
-                self.play_tracks_with_mode(tracks, 0, true, cx);
+        // The normal queue fixture intentionally bypasses Rotor metadata. Focused
+        // loopback audits can opt into the real client-side session/feedback path
+        // while still using only the validated local metadata server.
+        let loopback_wave_fixture = std::env::var_os("YANDEXFAST_TEST_WAVE_LOOPBACK").is_some()
+            && test_loopback_api_base_override_active();
+        if !loopback_wave_fixture {
+            if let Some(tracks) = fixture_tracks_if_configured() {
+                self.wave_loading = false;
+                self.wave_session_id = None;
+                self.wave_batch_by_track = tracks
+                    .iter()
+                    .map(|track| (track.id.clone(), "fixture-wave".to_string()))
+                    .collect();
+                self.wave_radio_started = false;
+                self.wave_tracks = tracks;
+                if autoplay {
+                    let tracks = self.wave_tracks.clone();
+                    self.play_tracks_with_mode(tracks, 0, true, cx);
+                }
+                cx.notify();
+                return;
             }
-            cx.notify();
-            return;
         }
         self.wave_loading = true;
         cx.notify();
@@ -28132,6 +28139,9 @@ impl YandexFast {
                 let is_next = active.is_some_and(|active| index == active + 1);
                 let lyric_size = (self.viewport_width * 0.025).max(32.0);
                 let row = div()
+                    .id(ElementId::named_usize("now-playing-lyrics-line", index))
+                    .role(Role::Label)
+                    .aria_value(line.text.clone())
                     .w(relative(0.8))
                     .text_size(px(if is_active {
                         lyric_size * 1.2
@@ -28844,13 +28854,22 @@ impl YandexFast {
                     .gap_2()
                     .flex_wrap()
                     .items_center()
-                    .child(muted(format!(
-                        "Сдвиг синхронизации: {:+.1} с",
-                        self.current_track
-                            .as_ref()
-                            .and_then(|track| self.lyrics_offsets.get(&track.id).copied())
-                            .unwrap_or(0.0)
-                    )))
+                    .child({
+                        let offset_text = format!(
+                            "Сдвиг синхронизации: {:+.1} с",
+                            self.current_track
+                                .as_ref()
+                                .and_then(|track| self.lyrics_offsets.get(&track.id).copied())
+                                .unwrap_or(0.0)
+                        );
+                        div()
+                            .id("lyrics-offset-value")
+                            .role(Role::Label)
+                            .aria_value(offset_text.clone())
+                            .text_sm()
+                            .text_color(color_muted())
+                            .child(offset_text)
+                    })
                     .child(
                         Button::new("lyrics-offset-minus")
                             .ghost()
@@ -28989,6 +29008,9 @@ impl YandexFast {
                             .children(lyrics.iter().enumerate().map(|(index, line)| {
                                 let is_active = active == Some(index);
                                 let row = div()
+                                    .id(ElementId::named_usize("lyrics-line", index))
+                                    .role(Role::Label)
+                                    .aria_value(line.text.clone())
                                     .text_size(px(if self.lyrics_large_mode { 21. } else { 16. }))
                                     .line_height(px(if self.lyrics_large_mode { 31. } else { 24. }))
                                     .text_color(if is_active {

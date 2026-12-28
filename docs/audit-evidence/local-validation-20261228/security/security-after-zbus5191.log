@@ -1,0 +1,130 @@
+TREE: 935be452f010bb82bd45dc4fe48eb6b753f8b1f6
+HEAD: fbff2fa293b8d9b9308f35719425e9fe30089440
+COMMAND: cargo tree -i zbus@5.19.1
+zbus v5.19.1
+├── accesskit_unix v0.24.2
+│   └── gpui-pre-linux v0.3.16
+│       └── gpui-pre-platform v0.3.16
+│           └── gpui-kit v0.13.0
+│               └── yandexfast v1.0.3 (/home/ubuntu/repos/YandexMusic)
+├── ashpd v0.13.13
+│   ├── gpui-base v0.13.0
+│   │   ├── gpui-component v0.13.0
+│   │   │   └── gpui-kit v0.13.0 (*)
+│   │   └── gpui-kit v0.13.0 (*)
+│   ├── gpui-pre-linux v0.3.16 (*)
+│   └── oo7 v0.6.0
+│       └── gpui-pre-linux v0.3.16 (*)
+├── atspi-common v0.13.0
+│   ├── accesskit_atspi_common v0.21.2
+│   │   └── accesskit_unix v0.24.2 (*)
+│   ├── atspi v0.29.0
+│   │   └── accesskit_unix v0.24.2 (*)
+│   └── atspi-proxies v0.13.0
+│       └── atspi v0.29.0 (*)
+├── atspi-proxies v0.13.0 (*)
+├── ksni v0.3.9
+│   └── tray-icon v0.28.0
+│       └── yandexfast v1.0.3 (/home/ubuntu/repos/YandexMusic)
+├── oo7 v0.6.0 (*)
+└── souvlaki v0.9.3
+    └── yandexfast v1.0.3 (/home/ubuntu/repos/YandexMusic)
+EXIT:0
+COMMAND: cargo tree -i zbus@6.9.0
+zbus v6.9.0
+└── notify-rust v4.19.0
+    ├── gpui-pre-linux v0.3.16
+    │   └── gpui-pre-platform v0.3.16
+    │       └── gpui-kit v0.13.0
+    │           └── yandexfast v1.0.3 (/home/ubuntu/repos/YandexMusic)
+    └── yandexfast v1.0.3 (/home/ubuntu/repos/YandexMusic)
+EXIT:0
+COMMAND: cargo audit
+    Fetching advisory database from `https://github.com/RustSec/advisory-db.git`
+      Loaded 1695 security advisories (from /home/ubuntu/.cargo/advisory-db)
+    Updating crates.io index
+    Scanning Cargo.lock for vulnerabilities (898 crate dependencies)
+Crate:     zbus
+Version:   5.19.1
+Title:     A message with an unknown header field can cut a program off from D-Bus
+Date:      2026-12-26
+ID:        RUSTSEC-2026-0724
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0724
+Severity:  5.5 (medium)
+Solution:  Upgrade to >=6.9.0 (patched)
+
+Crate:     chrono
+Version:   0.4.46
+Warning:   unmaintained
+Title:     chrono is unmaintained
+Date:      2026-09-14
+ID:        RUSTSEC-2026-0543
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0543
+Solution:  No fixed upgrade is available!
+
+Crate:     instant
+Version:   0.1.13
+Warning:   unmaintained
+Title:     `instant` is unmaintained
+Date:      2024-09-01
+ID:        RUSTSEC-2024-0384
+URL:       https://rustsec.org/advisories/RUSTSEC-2024-0384
+Solution:  No fixed upgrade is available!
+
+Crate:     paste
+Version:   1.0.15
+Warning:   unmaintained
+Title:     paste - no longer maintained
+Date:      2024-10-07
+ID:        RUSTSEC-2024-0436
+URL:       https://rustsec.org/advisories/RUSTSEC-2024-0436
+Solution:  No fixed upgrade is available!
+
+Crate:     rustls-pemfile
+Version:   2.2.0
+Warning:   unmaintained
+Title:     rustls-pemfile is unmaintained
+Date:      2025-11-28
+ID:        RUSTSEC-2025-0134
+URL:       https://rustsec.org/advisories/RUSTSEC-2025-0134
+Solution:  No fixed upgrade is available!
+
+Crate:     ttf-parser
+Version:   0.25.1
+Warning:   unmaintained
+Title:     `ttf-parser` is unmaintained
+Date:      2026-06-28
+ID:        RUSTSEC-2026-0192
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0192
+Solution:  No fixed upgrade is available!
+
+Crate:     zbus_names
+Version:   4.3.5
+Warning:   unmaintained
+Title:     `zbus_names` is unmaintained
+Date:      2026-10-16
+ID:        RUSTSEC-2026-0371
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0371
+Solution:  No fixed upgrade is available!
+
+Crate:     zvariant
+Version:   5.15.1
+Warning:   unmaintained
+Title:     `zvariant` is unmaintained
+Date:      2026-10-16
+ID:        RUSTSEC-2026-0370
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0370
+Solution:  No fixed upgrade is available!
+
+Crate:     zvariant_derive
+Version:   5.15.1
+Warning:   unmaintained
+Title:     `zvariant_derive` is unmaintained
+Date:      2026-10-16
+ID:        RUSTSEC-2026-0372
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0372
+Solution:  No fixed upgrade is available!
+
+error: 1 vulnerability found!
+warning: 8 allowed warnings found
+EXIT:1

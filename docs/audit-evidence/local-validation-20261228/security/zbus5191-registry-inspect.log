@@ -1,0 +1,7 @@
+COMMAND: inspect locked crates.io zbus 5.19.1 source for unknown-field backport
+DIR:/home/ubuntu/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/zbus-5.19.1
+39:    Unknown,
+261:    /// Those with unknown codes are ignored, as the D-Bus specification requires.
+273:                pos = skip_field(&msg.slice(..end), pos)?;
+357:fn skip_field(header: &serialized::Data<'_, '_>, pos: usize) -> crate::Result<usize> {
+EXIT:0

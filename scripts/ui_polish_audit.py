@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -159,22 +160,47 @@ def window_geometry(h: AppHarness) -> dict[str, int]:
     return values
 
 
+def extents_visible_in_window(h: AppHarness, ext: tuple[int, int, int, int] | None) -> bool:
+    if ext is None:
+        return False
+    geom = window_geometry(h)
+    x, y, _width, height = ext
+    top = geom.get("Y", 0) + 50
+    bottom = geom.get("Y", 0) + geom.get("HEIGHT", h.height) - 190
+    center_y = y + height / 2
+    return center_y > top and center_y < bottom and x >= geom.get("X", 0)
+
+
 def ensure_visible(h: AppHarness, name: str, occurrence: int = 0, attempts: int = 12) -> bool:
+    last_extents: tuple[int, int, int, int] | None = None
+    unchanged_scrolls = 0
     for _ in range(attempts):
         ext = h.object_extents(name, occurrence=occurrence)
         geom = window_geometry(h)
         if ext is not None:
-            x, y, width, height = ext
-            top = geom.get("Y", 0) + 50
-            bottom = geom.get("Y", 0) + geom.get("HEIGHT", h.height) - 190
-            center_y = y + height / 2
-            if center_y > top and center_y < bottom and x >= geom.get("X", 0):
+            _x, y, _width, height = ext
+            if extents_visible_in_window(h, ext):
                 return True
+            center_y = y + height / 2
+            bottom = geom.get("Y", 0) + geom.get("HEIGHT", h.height) - 190
             direction = 5 if center_y >= bottom else 4
         else:
             direction = 5
+        current_extents = tuple(ext) if ext is not None else None
+        if current_extents == last_extents:
+            unchanged_scrolls += 1
+        else:
+            unchanged_scrolls = 0
         h.scroll(direction=direction, clicks=4, settle=0.35)
-    return h.object_extents(name, occurrence=occurrence) is not None
+        if unchanged_scrolls >= 2:
+            # Long virtualized settings pages occasionally stop forwarding wheel
+            # events after many independently launched harness phases. Physical
+            # paging keys exercise the same application scroll path without
+            # synthesizing the target control state.
+            h.key("Page_Down" if direction == 5 else "Page_Up", settle=0.35)
+            unchanged_scrolls = 0
+        last_extents = current_extents
+    return extents_visible_in_window(h, h.object_extents(name, occurrence=occurrence))
 
 
 def mouse(h: AppHarness, name: str, occurrence: int = 0, button: int = 1, settle: float = 0.65, modifiers: tuple[str, ...] = ()) -> bool:
@@ -1588,11 +1614,28 @@ def run_settings(h: AppHarness, m: PolishMatrix) -> None:
             # window. Move only a small step upward so the storage row is genuinely
             # inside the visible viewport before the physical click.
             h.scroll(direction=4, clicks=2, settle=0.35)
-        if not ensure_visible(h, name, attempts=8):
+        if not ensure_visible(h, name, attempts=18):
             m.add("settings", f"external action {name}", "external action visible for physical click", "control not reachable in current advanced scroll viewport", "FAIL")
             continue
         before_lines = h.open_log.read_text().splitlines() if h.open_log.exists() else []
+        try:
+            active = subprocess.run(["xdotool", "getactivewindow", "getwindowname"], capture_output=True, text=True, timeout=2).stdout.strip()
+            pointer = subprocess.run(["xdotool", "getmouselocation"], capture_output=True, text=True, timeout=2).stdout.strip()
+            h.log("debug", f"external-before {name!r} active={active!r} pointer={pointer!r}")
+        except Exception as exc:
+            h.log("debug", f"external-before {name!r} probe-error={exc!r}")
+        # Smooth virtualized scrolling can expose final AT-SPI extents slightly
+        # before the hit-tested visual row finishes settling. External actions
+        # are the only rows whose side effect proves whether the physical click
+        # really landed, so give these three controls a short additional settle.
+        time.sleep(0.45)
         clicked = mouse(h, name, settle=0.55)
+        try:
+            active = subprocess.run(["xdotool", "getactivewindow", "getwindowname"], capture_output=True, text=True, timeout=2).stdout.strip()
+            pointer = subprocess.run(["xdotool", "getmouselocation"], capture_output=True, text=True, timeout=2).stdout.strip()
+            h.log("debug", f"external-after {name!r} active={active!r} pointer={pointer!r}")
+        except Exception as exc:
+            h.log("debug", f"external-after {name!r} probe-error={exc!r}")
         deadline = time.time() + 2.0
         opened_lines = before_lines
         while time.time() < deadline:

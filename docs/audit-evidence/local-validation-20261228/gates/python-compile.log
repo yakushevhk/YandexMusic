@@ -1,0 +1,4 @@
+HEAD-BASE: fbff2fa293b8d9b9308f35719425e9fe30089440
+TREE-WORKTREE-PRECOMMIT
+COMMAND: python3 -m py_compile scripts/ui_fixture_audit.py scripts/ui_polish_audit.py scripts/ui_blocked_controls_reaudit.py scripts/build_ui_inventory.py scripts/check_i18n.py scripts/ui_package_launch_audit.py scripts/ui_playback_recovery_audit.py scripts/fixture_performance_probe.py
+EXIT:0
