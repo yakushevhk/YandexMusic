@@ -105,6 +105,7 @@ class Audit:
         time.sleep(settle)
 
     def click(self, x: int, y: int, settle: float = 0.6, double: bool = False):
+        xd(["windowactivate", str(self.wid)])
         xd(["mousemove", "--window", str(self.wid), str(x), str(y)])
         if double:
             xd(["click", "--repeat", "2", "--delay", "120", "1"])

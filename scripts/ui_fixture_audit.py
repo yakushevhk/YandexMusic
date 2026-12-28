@@ -265,6 +265,7 @@ class FakeMetadataServer:
                         "[00:02.00]Synthetic lyric line beta",
                         "[00:04.00]Synthetic lyric line gamma",
                         "[00:06.00]Synthetic lyric line delta",
+                        "[00:08.00]Synthetic lyric line epsilon",
                         "",
                     ]))
                     return

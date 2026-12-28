@@ -1,0 +1,106 @@
+{
+  "milestone": "OWNER-YANDEXMUSIC-FIX3-1228-1149",
+  "branch": "audit-fixes/go-20261228",
+  "base_commit": "dddea5f024beff87b2908109e74416ff27cc2e9a",
+  "source_commits": [
+    "1fbcbca30ad662d0c547519692f8b4918cbac2af",
+    "79caf7093c375cd71f28731053e889777d3a54d7"
+  ],
+  "binary": "target/release/yandexfast",
+  "binary_sha256": "86c5a65070fcefbb87dd4436b4ddd17e5fbf3f6f82c1eacdc7c43055eb4573a0",
+  "binary_bytes": 68580888,
+  "themes": {
+    "dark": {
+      "captures": 53,
+      "resize_persistence": {
+        "requested": [
+          800,
+          800
+        ],
+        "saved_width": 800.0,
+        "saved_height": 800.0,
+        "persisted": true
+      },
+      "resource_sample": {
+        "rss_mb": 291.5,
+        "utime": 4277,
+        "stime": 438
+      }
+    },
+    "light": {
+      "captures": 53,
+      "resize_persistence": {
+        "requested": [
+          800,
+          800
+        ],
+        "saved_width": 800.0,
+        "saved_height": 800.0,
+        "persisted": true
+      },
+      "resource_sample": {
+        "rss_mb": 291.2,
+        "utime": 4083,
+        "stime": 381
+      }
+    }
+  },
+  "ux_assertions": {
+    "dark": {
+      "pass": 73,
+      "fail": 0,
+      "total": 73,
+      "matrix": "ux-dark/ux-matrix.json"
+    },
+    "light": {
+      "pass": 73,
+      "fail": 0,
+      "total": 73,
+      "matrix": "ux-light/ux-matrix.json"
+    }
+  },
+  "control_inventory": {
+    "path": "control-inventory.json",
+    "total_button_like_sites": 171,
+    "status_counts": {
+      "BLOCKED_FIXTURE_STATE": 62,
+      "BLOCKED_LIVE": 5,
+      "BLOCKED_OPERATOR": 3,
+      "BLOCKED_PLATFORM": 4,
+      "NONINTERACTIVE": 5,
+      "TESTED_DIRECT": 33,
+      "TESTED_SHARED_COMPONENT": 59
+    },
+    "ux_matrix_rows_dark": 73,
+    "rows_with_unverified_assertions": []
+  },
+  "rustsec_audit": {
+    "command": "cargo audit --db /tmp/opencode/advisory-db --no-fetch",
+    "exit_status": 1,
+    "advisory_db": "https://github.com/rustsec/advisory-db",
+    "advisory_db_commit": "a2b2d223778c83426a56eee2f20ae3eb3127c50e",
+    "advisory_db_date": "2026-12-27T00:01:30Z",
+    "vulnerabilities": [
+      "RUSTSEC-2026-0724 zbus 5.19.1 (patched >=6.9.0; transitive via gpui/accesskit/souvlaki/tray; not bypassed)"
+    ],
+    "warnings": "8 unmaintained warnings (chrono, instant, paste, rustls-pemfile, ttf-parser, zbus_names, zvariant, zvariant_derive)",
+    "log": "rustsec-audit.log",
+    "status": "blocked/flagged, not green"
+  },
+  "before_after_dir": "before-after",
+  "contact_sheet": "selection-contact-sheet.png",
+  "checks": {
+    "cargo_fmt_check": "exit 0",
+    "cargo_test_locked_offline": "164 passed, 0 failed",
+    "cargo_clippy_all_targets_d_offline": "exit 0",
+    "cargo_build_release_locked_offline": "exit 0",
+    "check_i18n": "exit 0 (412/504/504)",
+    "bash_n_scripts": "exit 0",
+    "py_compile_scripts": "exit 0",
+    "git_diff_check": "exit 0",
+    "ux_matrix_dark": "73 PASS / 0 FAIL / 73",
+    "ux_matrix_light": "73 PASS / 0 FAIL / 73",
+    "full_capture_matrix": "53 dark + 53 light = 106 captures across 1440/1024/800/600/460"
+  },
+  "note": "Synthetic original WAV tones/PNG covers + loopback http metadata only; no live account/protected media/network/credentials. AT-SPI unavailable and not claimed."
+}
