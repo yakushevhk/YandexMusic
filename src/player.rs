@@ -10,7 +10,7 @@ use rodio::{
 };
 use std::collections::VecDeque;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -1379,6 +1379,20 @@ impl PlayerHandle {
 }
 
 pub fn output_devices() -> Vec<(String, bool)> {
+    if let Ok(raw) = std::env::var("YANDEXFAST_TEST_OUTPUT_DEVICES") {
+        return raw
+            .split(';')
+            .filter_map(|entry| {
+                let (name, default) = entry.rsplit_once(',')?;
+                let name = name.trim();
+                if name.is_empty() {
+                    None
+                } else {
+                    Some((name.to_string(), default.trim() == "1"))
+                }
+            })
+            .collect();
+    }
     let host = rodio::cpal::default_host();
     let default = host.default_output_device().and_then(|device| {
         device
@@ -1568,6 +1582,7 @@ struct PcmBufferState {
 /// rodio's periodic access (seek/volume/pause) path.
 struct BufferedPcmSource<S> {
     state: Arc<(Mutex<PcmBufferState>, Condvar)>,
+    heartbeat: Arc<AtomicU64>,
     channels: ChannelCount,
     sample_rate: SampleRate,
     total_duration: Option<Duration>,
@@ -1583,8 +1598,13 @@ where
         Self::new_with_capacity(source, MAX_PCM_BUFFER_SAMPLES)
     }
 
+    fn heartbeat(&self) -> Arc<AtomicU64> {
+        Arc::clone(&self.heartbeat)
+    }
+
     fn new_with_capacity(mut source: S, capacity: usize) -> Self {
         let capacity = capacity.max(1);
+        let heartbeat = Arc::new(AtomicU64::new(0));
         let channels = source.channels();
         let sample_rate = source.sample_rate();
         let total_duration = source.total_duration();
@@ -1691,6 +1711,7 @@ where
             });
         Self {
             state,
+            heartbeat,
             channels,
             sample_rate,
             total_duration,
@@ -1704,6 +1725,7 @@ impl<S> Iterator for BufferedPcmSource<S> {
     type Item = f32;
 
     fn next(&mut self) -> Option<Self::Item> {
+        self.heartbeat.fetch_add(1, Ordering::Relaxed);
         let (lock, _) = &*self.state;
         let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(sample) = guard.samples.pop_front() {
@@ -1767,13 +1789,18 @@ struct DecoderPlaybackConfig {
     seekable: bool,
 }
 
+struct PreparedDecoderPlayer {
+    player: Arc<Player>,
+    heartbeat: Arc<AtomicU64>,
+}
+
 fn prepare_decoder_player(
     sink: &MixerDeviceSink,
     data: AudioData,
     eq_shared: &Arc<EqShared>,
     analysis: &Arc<LiveAudioAnalysis>,
     config: DecoderPlaybackConfig,
-) -> Result<Arc<Player>, String> {
+) -> Result<PreparedDecoderPlayer, String> {
     let next_player = Arc::new(Player::connect_new(sink.mixer()));
     next_player.set_volume(config.volume * config.fade);
     next_player.set_speed(config.speed);
@@ -1798,10 +1825,14 @@ fn prepare_decoder_player(
         .build()
         .map(|source| {
             let buffered = BufferedPcmSource::new(source);
+            let heartbeat = buffered.heartbeat();
             next_player.append(
                 EqSource::new(buffered, Arc::clone(eq_shared)).with_analysis(Arc::clone(analysis)),
             );
-            next_player
+            PreparedDecoderPlayer {
+                player: next_player,
+                heartbeat,
+            }
         })
         .map_err(|err| format!("Не удалось декодировать аудио: {err}"))
 }
@@ -1816,32 +1847,128 @@ fn sleep_fade_scale(state: Option<(Instant, Duration)>) -> f32 {
 }
 
 const SEEK_CONFIRM_TIMEOUT: Duration = Duration::from_millis(750);
+const MAX_IN_FLIGHT_SEEK_WORKERS: usize = 2;
+// PulseAudio/CPAL buffer periods can exceed 40 ms in software-rendered VMs;
+// probe long enough to span at least one full callback period while staying
+// bounded for a genuinely dead callback.
+const CALLBACK_HEARTBEAT_PROBE: Duration = Duration::from_millis(250);
 
-/// Run rodio's seek on a helper thread and wait only a bounded time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SeekFailure {
+    Timeout,
+    CallbackStalled,
+    Busy,
+}
+
+struct SeekCoordinator {
+    in_flight: Arc<AtomicUsize>,
+}
+
+impl SeekCoordinator {
+    fn new() -> Self {
+        Self {
+            in_flight: Arc::new(AtomicUsize::new(0)),
+        }
+    }
+
+    #[cfg(test)]
+    fn in_flight(&self) -> usize {
+        self.in_flight.load(Ordering::Acquire)
+    }
+
+    fn try_acquire(&self) -> Option<SeekPermit> {
+        loop {
+            let current = self.in_flight.load(Ordering::Acquire);
+            if current >= MAX_IN_FLIGHT_SEEK_WORKERS {
+                return None;
+            }
+            if self
+                .in_flight
+                .compare_exchange_weak(current, current + 1, Ordering::AcqRel, Ordering::Acquire)
+                .is_ok()
+            {
+                return Some(SeekPermit {
+                    in_flight: Arc::clone(&self.in_flight),
+                });
+            }
+        }
+    }
+}
+
+struct SeekPermit {
+    in_flight: Arc<AtomicUsize>,
+}
+
+impl Drop for SeekPermit {
+    fn drop(&mut self) {
+        self.in_flight.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+fn callback_heartbeat_alive(heartbeat: &Arc<AtomicU64>, wait: Duration) -> bool {
+    let before = heartbeat.load(Ordering::Relaxed);
+    let deadline = Instant::now() + wait;
+    while Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(2));
+        if heartbeat.load(Ordering::Relaxed) != before {
+            return true;
+        }
+    }
+    false
+}
+
+/// Run rodio's seek on a bounded helper worker and wait only a bounded time.
 ///
 /// `rodio::Player::try_seek` waits for its audio callback to acknowledge the
 /// seek. If the output callback stops without setting the stream error flag,
-/// that wait is unbounded. This wrapper keeps the player thread responsive,
-/// reports a timeout, and lets the stale seek finish or be dropped on its own.
+/// that wait is unbounded. This wrapper first checks the producer heartbeat
+/// observed from the audio callback, caps the number of in-flight workers with
+/// RAII permits, marks timed-out calls cancelled, and lets the player thread
+/// keep ownership of all audio/UI state without blocking.
 fn try_seek_with_timeout(
     player: &Arc<Player>,
     pos: Duration,
     timeout: Duration,
-) -> Result<Result<(), SeekError>, ()> {
+    heartbeat: Option<&Arc<AtomicU64>>,
+    player_age: Option<Duration>,
+    coordinator: &SeekCoordinator,
+) -> Result<Result<(), SeekError>, SeekFailure> {
+    // A freshly connected player may not have reached its first PulseAudio/CPAL
+    // callback yet. Give that startup window the bounded worker timeout instead
+    // of rejecting a healthy resume seek on the preflight probe.
+    let startup_grace = player_age.is_some_and(|age| age < Duration::from_millis(500));
+    if !startup_grace {
+        if let Some(heartbeat) = heartbeat {
+            if !callback_heartbeat_alive(heartbeat, CALLBACK_HEARTBEAT_PROBE) {
+                return Err(SeekFailure::CallbackStalled);
+            }
+        }
+    }
+    let permit = coordinator.try_acquire().ok_or(SeekFailure::Busy)?;
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
     let player = Arc::clone(player);
+    let cancelled = Arc::new(AtomicBool::new(false));
+    let worker_cancelled = Arc::clone(&cancelled);
     let spawn = thread::Builder::new()
         .name("yf-seek".into())
         .spawn(move || {
-            let result = player.try_seek(pos);
+            let result = if worker_cancelled.load(Ordering::Acquire) {
+                Ok(())
+            } else {
+                player.try_seek(pos)
+            };
             let _ = tx.send(result);
+            drop(permit);
         });
     if spawn.is_err() {
-        return Err(());
+        return Err(SeekFailure::Busy);
     }
     match rx.recv_timeout(timeout) {
         Ok(result) => Ok(result),
-        Err(_) => Err(()),
+        Err(_) => {
+            cancelled.store(true, Ordering::Release);
+            Err(SeekFailure::Timeout)
+        }
     }
 }
 
@@ -1853,6 +1980,9 @@ fn player_thread(
 ) {
     let mut sink: Option<(MixerDeviceSink, Arc<AtomicBool>)> = None;
     let mut player: Option<Arc<Player>> = None;
+    let mut player_heartbeat: Option<Arc<AtomicU64>> = None;
+    let mut player_started_at: Option<Instant> = None;
+    let seek_coordinator = SeekCoordinator::new();
     let mut fading_out: Vec<(Arc<Player>, f32)> = Vec::new();
     let mut active_fade = 1.0_f32;
     let mut crossfade_enabled = true;
@@ -1890,6 +2020,8 @@ fn player_thread(
                 .unwrap_or(true);
             let failed_empty = player.as_ref().map(|player| player.empty()).unwrap_or(true);
             player.take();
+            player_heartbeat = None;
+            player_started_at = None;
             for (old_player, _) in fading_out.drain(..) {
                 old_player.stop();
             }
@@ -1925,7 +2057,9 @@ fn player_thread(
                                 seekable: recovery_seekable,
                             },
                         ) {
-                            Ok(recovered_player) => {
+                            Ok(recovered) => {
+                                let recovered_player = recovered.player;
+                                let recovered_heartbeat = recovered.heartbeat;
                                 let mut recovery_seek_ok = true;
                                 if failed_position > 0.15 {
                                     recovery_seek_ok = matches!(
@@ -1933,6 +2067,12 @@ fn player_thread(
                                             &recovered_player,
                                             Duration::from_secs_f64(failed_position),
                                             SEEK_CONFIRM_TIMEOUT,
+                                            // A freshly connected player has not been
+                                            // polled by the callback yet; the bounded
+                                            // worker timeout protects this seek instead.
+                                            None,
+                                            None,
+                                            &seek_coordinator,
                                         ),
                                         Ok(Ok(()))
                                     );
@@ -1950,6 +2090,8 @@ fn player_thread(
                                 }
                                 was_empty = false;
                                 player_seekable = recovery_seekable && recovery_seek_ok;
+                                player_heartbeat = Some(recovered_heartbeat);
+                                player_started_at = Some(Instant::now());
                                 player = Some(recovered_player);
                             }
                             Err(err) => {
@@ -2015,7 +2157,10 @@ fn player_thread(
                             seekable: false,
                         },
                     ) {
-                        Ok(next_player) => {
+                        Ok(prepared) => {
+                            let next_player = prepared.player;
+                            player_heartbeat = Some(prepared.heartbeat);
+                            player_started_at = Some(Instant::now());
                             next_player.play();
                             playback_state.empty.store(false, Ordering::Relaxed);
                             was_empty = false;
@@ -2024,6 +2169,8 @@ fn player_thread(
                         }
                         Err(err) => {
                             player = None;
+                            player_heartbeat = None;
+                            player_started_at = None;
                             player_seekable = false;
                             current_audio = None;
                             events.send(PlayerEvent::Error(err));
@@ -2046,6 +2193,8 @@ fn player_thread(
                     if let Some(player) = player.take() {
                         player.stop();
                     }
+                    player_heartbeat = None;
+                    player_started_at = None;
                     playback_state.empty.store(true, Ordering::Relaxed);
                     player_seekable = false;
                     for (player, _) in fading_out.drain(..) {
@@ -2059,104 +2208,160 @@ fn player_thread(
                     // reported as forward-only during probing; such a seek is unreliable
                     // for MP3 and can end the stream. Track how the active decoder was
                     // built instead of trusting try_seek to reject non-seekable mode.
+                    let mut skip_rebuild = false;
                     let direct_error = if player_seekable {
                         player.as_ref().and_then(|player| {
                             if player.empty() {
                                 // rodio returns Ok(()) for seeks on an empty player.
                                 return Some("empty player".to_string());
                             }
-                            player
-                                .try_seek(seek_position)
-                                .err()
-                                .map(|err| err.to_string())
+                            let heartbeat = if player.is_paused() {
+                                None
+                            } else {
+                                player_heartbeat.as_ref()
+                            };
+                            match try_seek_with_timeout(
+                                player,
+                                seek_position,
+                                SEEK_CONFIRM_TIMEOUT,
+                                heartbeat,
+                                player_started_at.map(|started| started.elapsed()),
+                                &seek_coordinator,
+                            ) {
+                                Ok(Ok(())) => None,
+                                Ok(Err(err)) => Some(err.to_string()),
+                                Err(SeekFailure::Timeout | SeekFailure::CallbackStalled) => {
+                                    events.send(PlayerEvent::Error(
+                                        "Перемотка не подтверждена аудиовыходом (таймаут)".into(),
+                                    ));
+                                    if let Some((_, failed)) = sink.as_ref() {
+                                        failed.store(true, Ordering::Relaxed);
+                                    }
+                                    skip_rebuild = true;
+                                    None
+                                }
+                                Err(SeekFailure::Busy) => {
+                                    events.send(PlayerEvent::Error(
+                                        "Предыдущая перемотка ещё ожидает подтверждения аудиовыхода"
+                                            .into(),
+                                    ));
+                                    skip_rebuild = true;
+                                    None
+                                }
+                            }
                         })
                     } else {
                         player.as_ref().map(|_| "sequential decoder".to_string())
                     };
-                    if let Some(original_error) = direct_error {
-                        // The first decoder is intentionally non-seekable for fast startup.
-                        // Rebuild it lazily only when the user actually seeks: the seekable
-                        // probe costs extra Range requests, but now it is off the critical
-                        // play path and the old player keeps sounding during the rebuild.
-                        let was_paused = player
-                            .as_ref()
-                            .map(|player| player.is_paused())
-                            .unwrap_or(true);
-                        // Stop the old decoder before moving the shared progressive
-                        // buffer for a seekable rebuild. This prevents two active
-                        // readers from thrashing the shared restart target.
-                        if let Some(old_player) = player.take() {
-                            old_player.stop();
-                        }
-                        let recovery =
-                            current_audio.as_ref().and_then(|(data, audio_generation)| {
-                                if *audio_generation == generation {
-                                    data.try_clone_with_restart()
-                                } else {
-                                    None
-                                }
-                            });
-                        let recovery_available = recovery.is_some();
-                        let mut rebuilt = false;
-                        if let (Some(data), Some((seek_sink, _))) = (recovery, sink.as_ref()) {
-                            match prepare_decoder_player(
-                                seek_sink,
-                                data,
-                                &eq_shared,
-                                &analysis,
-                                DecoderPlaybackConfig {
-                                    volume,
-                                    speed,
-                                    fade: active_fade * sleep_fade_scale(sleep_fade),
-                                    seekable: true,
-                                },
-                            ) {
-                                Ok(seek_player) => match try_seek_with_timeout(
-                                    &seek_player,
-                                    seek_position,
-                                    SEEK_CONFIRM_TIMEOUT,
+                    if !skip_rebuild {
+                        if let Some(original_error) = direct_error {
+                            // The first decoder is intentionally non-seekable for fast startup.
+                            // Rebuild it lazily only when the user actually seeks: the seekable
+                            // probe costs extra Range requests, but now it is off the critical
+                            // play path and the old player keeps sounding during the rebuild.
+                            let was_paused = player
+                                .as_ref()
+                                .map(|player| player.is_paused())
+                                .unwrap_or(true);
+                            // Stop the old decoder before moving the shared progressive
+                            // buffer for a seekable rebuild. This prevents two active
+                            // readers from thrashing the shared restart target.
+                            if let Some(old_player) = player.take() {
+                                old_player.stop();
+                            }
+                            let recovery =
+                                current_audio.as_ref().and_then(|(data, audio_generation)| {
+                                    if *audio_generation == generation {
+                                        data.try_clone_with_restart()
+                                    } else {
+                                        None
+                                    }
+                                });
+                            let recovery_available = recovery.is_some();
+                            let mut rebuilt = false;
+                            if let (Some(data), Some((seek_sink, _))) = (recovery, sink.as_ref()) {
+                                match prepare_decoder_player(
+                                    seek_sink,
+                                    data,
+                                    &eq_shared,
+                                    &analysis,
+                                    DecoderPlaybackConfig {
+                                        volume,
+                                        speed,
+                                        fade: active_fade * sleep_fade_scale(sleep_fade),
+                                        seekable: true,
+                                    },
                                 ) {
-                                    Ok(Ok(())) => {
-                                        if was_paused {
-                                            seek_player.pause();
-                                        } else {
-                                            seek_player.play();
+                                    Ok(prepared) => {
+                                        let seek_player = prepared.player;
+                                        let seek_heartbeat = prepared.heartbeat;
+                                        match try_seek_with_timeout(
+                                            &seek_player,
+                                            seek_position,
+                                            SEEK_CONFIRM_TIMEOUT,
+                                            // New rebuild player is not playing yet; do not
+                                            // reject it on the pre-play heartbeat probe.
+                                            None,
+                                            None,
+                                            &seek_coordinator,
+                                        ) {
+                                            Ok(Ok(())) => {
+                                                if was_paused {
+                                                    seek_player.pause();
+                                                } else {
+                                                    seek_player.play();
+                                                }
+                                                if let Some(old_player) = player.take() {
+                                                    old_player.stop();
+                                                }
+                                                was_empty = false;
+                                                player_seekable = true;
+                                                player_heartbeat = Some(seek_heartbeat);
+                                                player_started_at = Some(Instant::now());
+                                                player = Some(seek_player);
+                                                rebuilt = true;
+                                            }
+                                            Ok(Err(err)) => {
+                                                seek_player.stop();
+                                                events.send(PlayerEvent::Error(format!(
+                                                    "Seek не поддержан потоком: {err}"
+                                                )));
+                                            }
+                                            Err(SeekFailure::Busy) => {
+                                                seek_player.stop();
+                                                events.send(PlayerEvent::Error(
+                                                "Предыдущая перемотка ещё ожидает подтверждения аудиовыхода"
+                                                    .into(),
+                                            ));
+                                            }
+                                            Err(
+                                                SeekFailure::Timeout | SeekFailure::CallbackStalled,
+                                            ) => {
+                                                seek_player.stop();
+                                                events.send(PlayerEvent::Error(
+                                                "Перемотка не подтверждена аудиовыходом (таймаут)"
+                                                    .into(),
+                                            ));
+                                                if let Some((_, failed)) = sink.as_ref() {
+                                                    failed.store(true, Ordering::Relaxed);
+                                                }
+                                            }
                                         }
-                                        if let Some(old_player) = player.take() {
-                                            old_player.stop();
-                                        }
-                                        was_empty = false;
-                                        player_seekable = true;
-                                        player = Some(seek_player);
-                                        rebuilt = true;
                                     }
-                                    Ok(Err(err)) => {
-                                        seek_player.stop();
-                                        events.send(PlayerEvent::Error(format!(
-                                            "Seek не поддержан потоком: {err}"
-                                        )));
+                                    Err(err) => {
+                                        events.send(PlayerEvent::Error(err));
                                     }
-                                    Err(()) => {
-                                        seek_player.stop();
-                                        events.send(PlayerEvent::Error(
-                                            "Перемотка не подтверждена аудиовыходом (таймаут)"
-                                                .into(),
-                                        ));
-                                    }
-                                },
-                                Err(err) => {
-                                    events.send(PlayerEvent::Error(err));
                                 }
                             }
-                        }
-                        if !rebuilt && player.is_some() {
-                            // Если decoder уже сообщил конкретную ошибку, а rebuild даже не
-                            // мог начаться (нет живого source/output), показываем исходную
-                            // понятную причину вместо молчаливого отказа.
-                            if !recovery_available || sink.is_none() {
-                                events.send(PlayerEvent::Error(format!(
-                                    "Seek не поддержан потоком: {original_error}"
-                                )));
+                            if !rebuilt && player.is_some() {
+                                // Если decoder уже сообщил конкретную ошибку, а rebuild даже не
+                                // мог начаться (нет живого source/output), показываем исходную
+                                // понятную причину вместо молчаливого отказа.
+                                if !recovery_available || sink.is_none() {
+                                    events.send(PlayerEvent::Error(format!(
+                                        "Seek не поддержан потоком: {original_error}"
+                                    )));
+                                }
                             }
                         }
                     }
@@ -3257,20 +3462,94 @@ mod tests {
             vec![0.25_f32; 2048],
         ));
         let player = Arc::new(player);
+        let coordinator = SeekCoordinator::new();
         let started = Instant::now();
         let result = try_seek_with_timeout(
             &player,
             Duration::from_millis(100),
             Duration::from_millis(80),
+            None,
+            None,
+            &coordinator,
         );
-        assert!(result.is_err(), "seek without callback must time out");
+        assert!(matches!(result, Err(SeekFailure::Timeout)));
         assert!(started.elapsed() < Duration::from_millis(500));
-        // Drain the queue briefly so the detached seek worker can observe the
-        // acknowledgement and exit instead of lingering in the test process.
+        assert_eq!(coordinator.in_flight(), 1);
+        // The in-flight worker remains bounded/owned by its permit; spawning is
+        // still capped, and a second seek cannot stack an unbounded leak.
+        assert_eq!(coordinator.in_flight(), 1);
+        // Revive the synthetic callback by draining the queued player source; the
+        // stuck worker then observes acknowledgement and releases its permit.
         for _ in 0..4096 {
             if queue_rx.next().is_none() {
                 break;
             }
         }
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while coordinator.in_flight() != 0 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            coordinator.in_flight(),
+            0,
+            "seek permit must be released when the callback acknowledges"
+        );
+        // A static heartbeat simulates a dead callback: reject before spawning.
+        let stalled = Arc::new(AtomicU64::new(7));
+        let result = try_seek_with_timeout(
+            &player,
+            Duration::from_millis(100),
+            Duration::from_millis(40),
+            Some(&stalled),
+            None,
+            &coordinator,
+        );
+        assert!(matches!(result, Err(SeekFailure::CallbackStalled)));
+        assert_eq!(coordinator.in_flight(), 0);
+    }
+
+    #[test]
+    fn callback_heartbeat_reports_progress_from_audio_source_polling() {
+        struct OneSample;
+        impl Iterator for OneSample {
+            type Item = f32;
+            fn next(&mut self) -> Option<f32> {
+                Some(0.0)
+            }
+        }
+        impl Source for OneSample {
+            fn current_span_len(&self) -> Option<usize> {
+                None
+            }
+            fn channels(&self) -> ChannelCount {
+                NonZeroU16::new(1).unwrap()
+            }
+            fn sample_rate(&self) -> SampleRate {
+                NonZeroU32::new(44_100).unwrap()
+            }
+            fn total_duration(&self) -> Option<Duration> {
+                None
+            }
+        }
+        let mut source = BufferedPcmSource::new_with_capacity(OneSample, 4);
+        let heartbeat = source.heartbeat();
+        assert!(!callback_heartbeat_alive(
+            &heartbeat,
+            Duration::from_millis(30)
+        ));
+        let polled = Arc::clone(&heartbeat);
+        thread::spawn(move || {
+            for _ in 0..20 {
+                let _ = polled.load(Ordering::Relaxed);
+                thread::sleep(Duration::from_millis(5));
+            }
+        });
+        // Pulling BufferedPcmSource::next simulates the audio callback consuming samples.
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while heartbeat.load(Ordering::Relaxed) == 0 && Instant::now() < deadline {
+            let _ = source.next();
+            thread::sleep(Duration::from_millis(2));
+        }
+        assert!(heartbeat.load(Ordering::Relaxed) > 0);
     }
 }
