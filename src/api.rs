@@ -2966,9 +2966,13 @@ impl YandexClient {
             .first()
             .cloned()
             .unwrap_or_else(|| track.artist_line());
+        let lrclib_base = std::env::var("YANDEXFAST_TEST_LRCLIB_BASE")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| "https://lrclib.net".to_string());
         let response = self
             .http
-            .get("https://lrclib.net/api/get")
+            .get(format!("{}/api/get", lrclib_base.trim_end_matches('/')))
             .header(
                 reqwest::header::USER_AGENT,
                 format!(

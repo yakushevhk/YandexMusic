@@ -225,6 +225,10 @@ class FakeMetadataServer:
         self.fresh_visual_episode = False
         self.canonical_home_enabled = True
         self.include_dynamic_nonmusic_block = False
+        self.include_empty_nonmusic_tab = False
+        self.include_concert_block = False
+        self.include_nonmusic_mixes_link = False
+        self.cover_port = 0
         self.wave_session_counter = 0
         self.requests: list[dict[str, Any]] = []
         outer = self
@@ -293,6 +297,20 @@ class FakeMetadataServer:
                     else:
                         tab_blocks = [shelf_block("synthetic-carousel")] if outer.include_carousel else []
                         tabs = [{"title": "Synthetic Home", "blocks": tab_blocks}]
+                    if outer.include_concert_block:
+                        concert_block = {
+                            "id": "synthetic-concerts",
+                            "type": "CONCERTS_TOP",
+                            "data": {
+                                "title": "Synthetic Concerts",
+                                "description": "Loopback concert fixture",
+                                "source": {"uri": "/landing/block/synthetic-concerts", "countWeb": 0},
+                            },
+                        }
+                        if tabs:
+                            tabs[0].setdefault("blocks", []).append(concert_block)
+                        else:
+                            tabs = [{"title": "Synthetic Home", "blocks": [concert_block]}]
                     self.send_json(200, {"blocks": [{"type": "TABS", "data": {"selectedTabIndex": 0, "tabs": tabs}}]})
                     return
                 if parsed.path == "/landing3":
@@ -324,6 +342,64 @@ class FakeMetadataServer:
                         tabs.append({"title": "Synthetic Trends", "subtitle": "Deterministic chart fixture", "covers": []})
                     self.send_json(200, {"tabs": tabs})
                     return
+                if parsed.path == "/landing/block/synthetic-concerts":
+                    cover_uri = (
+                        f"http://127.0.0.1:{outer.cover_port}/tone-alpha.png"
+                        if outer.cover_port
+                        else ""
+                    )
+                    self.send_json(200, {"concerts": [{
+                        "id": "synthetic-concert",
+                        "concertTitle": "Synthetic Concert Night",
+                        "city": "Synthetic City",
+                        "place": "Synthetic Hall",
+                        "datetime": "2027-01-15T20:00:00+03:00",
+                        "cover": {"uri": cover_uri},
+                        "contentRating": "12+",
+                        "rank": 1,
+                        "eventInfo": {"type": "concert"},
+                    }]})
+                    return
+                concert_info = re.fullmatch(r"/concerts/([^/]+)/info", parsed.path)
+                if concert_info:
+                    cid = concert_info.group(1)
+                    cover_uri = (
+                        f"http://127.0.0.1:{outer.cover_port}/tone-alpha.png"
+                        if outer.cover_port
+                        else ""
+                    )
+                    self.send_json(200, {
+                        "concert": {
+                            "id": cid,
+                            "concertTitle": "Synthetic Concert Night",
+                            "city": "Synthetic City",
+                            "place": "Synthetic Hall",
+                            "datetime": "2027-01-15T20:00:00+03:00",
+                            "cover": {"uri": cover_uri},
+                            "contentRating": "12+",
+                            "eventInfo": {"type": "concert"},
+                        },
+                        "description": {"text": "Synthetic original concert description used only by the local fixture."},
+                        "minPrice": {"value": 1200, "currencySymbol": "₽"},
+                        "leadArtistId": 0,
+                    })
+                    return
+                concert_place = re.fullmatch(r"/concerts/([^/]+)/blocks/place", parsed.path)
+                if concert_place:
+                    self.send_json(200, {
+                        "place": "Synthetic Hall",
+                        "city": "Synthetic City",
+                        "address": "Fixture Avenue 1",
+                        "map": {"imageUrl": ""},
+                    })
+                    return
+                if parsed.path == "/lrclib/api/get":
+                    self.send_json(200, {
+                        "id": 1,
+                        "trackName": "Synthetic Tone Alpha",
+                        "lyricsfile": "version: '1.0'\nlines:\n- text: Synthetic lyric line alpha\n  start_ms: 0\n  words:\n  - text: Synthetic \n    start_ms: 0\n  - text: lyric\n    start_ms: 500\n  - text: line\n    start_ms: 1000\n  - text: alpha\n    start_ms: 1500\n- text: Synthetic lyric line beta\n  start_ms: 2000\n",
+                    })
+                    return
                 if parsed.path == "/landing/skeleton/non_music":
                     dynamic_blocks = []
                     if outer.include_dynamic_nonmusic_block:
@@ -334,14 +410,17 @@ class FakeMetadataServer:
                                 "title": "Synthetic Dynamic Shelf",
                                 "description": "Loopback generated local controls",
                                 "source": {"uri": "/landing/block/synthetic-dynamic-nonmusic"},
-                                "viewAllAction": {"weblink": ""},
+                                "viewAllAction": {"weblink": "https://music.yandex.ru/mixes" if outer.include_nonmusic_mixes_link else ""},
                             },
                         })
+                    nonmusic_tabs = [{"id": "all", "title": "Synthetic Books", "blocks": dynamic_blocks}]
+                    if outer.include_empty_nonmusic_tab:
+                        nonmusic_tabs.append({"id": "podcasts", "title": "Synthetic Podcasts", "blocks": []})
                     self.send_json(200, {"result": {
                         "title": "Synthetic Books",
                         "blocks": [
                             {"type": "CONTINUE_LISTEN", "data": {"source": {"uri": "/landing/continue-listen"}}},
-                            {"type": "TABS", "data": {"selectedTabIndex": 0, "tabs": [{"id": "all", "title": "Synthetic Books", "blocks": dynamic_blocks}]}},
+                            {"type": "TABS", "data": {"selectedTabIndex": 0, "tabs": nonmusic_tabs}},
                         ],
                     }})
                     return
@@ -350,7 +429,7 @@ class FakeMetadataServer:
                         {"type": "mix", "data": {
                             "id": "synthetic-grid-mix",
                             "title": "Synthetic Grid Mix",
-                            "action": {"weblink": f"http://127.0.0.1:{outer.port}/grid-mix-target"},
+                            "action": {"weblink": "https://example.invalid/grid-mix-target"},
                             "style": {"imagesLayoutType": "STACK"},
                             "covers": ["", "", ""],
                         }},
@@ -394,7 +473,7 @@ class FakeMetadataServer:
                         return {"type": "mix", "data": {
                             "id": mix_id,
                             "title": title,
-                            "action": {"weblink": f"http://127.0.0.1:{outer.port}/{slug}"},
+                            "action": {"weblink": f"https://example.invalid/{slug}"},
                             "style": {"imagesLayoutType": layout},
                             "covers": ["", "", ""],
                         }}

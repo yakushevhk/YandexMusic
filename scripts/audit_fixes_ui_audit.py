@@ -135,13 +135,24 @@ class Audit:
             self.args.widths[0],
             900 if self.args.widths[0] >= 1024 else (600 if self.args.widths[0] == 600 else 520),
             self.args.theme,
-            "ru",
-            True,
-            fixture_track_limit=24,
+            getattr(self.args, "language", "ru"),
+            getattr(self.args, "authenticated", True),
+            fixture_track_limit=getattr(self.args, "fixture_track_limit", 24),
             lyrics_fixture=True,
         )
+        self.server.cover_port = self.cover.port
+        for key, value in getattr(self.args, "server_flags", {}).items():
+            setattr(self.server, key, value)
+        settings_path = fixture["config"] / "yandexfast" / "settings.json"
+        if settings_path.exists():
+            payload = json.loads(settings_path.read_text())
+            payload.setdefault("data", {}).update(getattr(self.args, "settings_patch", {}))
+            settings_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2))
         # Keep a synthetic lyric fixture available for search/lyrics routes.
         self.server.scenarios["fixturelyrics"] = {"kind": "tracks"}
+        hook = getattr(self, "after_fixture", None)
+        if callable(hook):
+            hook(fixture)
         fakebin = self.root / "fakebin"
         fakebin.mkdir(parents=True, exist_ok=True)
         opener = fakebin / "xdg-open"
@@ -159,8 +170,10 @@ class Audit:
             "YANDEXFAST_TEST_SEARCH_DEBOUNCE_MS": "550",
             "YANDEXFAST_ENABLE_UPDATER": "0",
             "YANDEXFAST_FAKE_OPEN_LOG": str(self.root / "opened.log"),
+            "YANDEXFAST_TEST_LRCLIB_BASE": f"http://127.0.0.1:{self.server.port}/lrclib",
             "PATH": str(fakebin) + os.pathsep + env.get("PATH", ""),
         })
+        env.update(getattr(self.args, "env_patch", {}))
         log = (self.out / "app.log").open("w")
         self.proc = subprocess.Popen(
             [str(self.binary)],
@@ -208,6 +221,19 @@ class Audit:
                 height = 900 if width >= 1024 else (800 if width == 800 else 600)
                 self.resize(width, height)
                 self.key("ctrl+1", 0.8)
+                if width == self.args.widths[0]:
+                    # Wait for startup restore/auth to settle before the first capture.
+                    deadline = time.time() + 8.0
+                    while time.time() < deadline:
+                        probe = self.out / "startup-probe.png"
+                        res = run(["import", "-window", str(self.wid), str(probe)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                        if res.returncode == 0 and probe.exists():
+                            import subprocess as _sp
+                            txt = _sp.run(["tesseract", str(probe), "stdout", "-l", "rus+eng", "--psm", "6"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.lower()
+                            if any(k in txt for k in ("synthetic home", "тренды", "коллекция", "моя волна")):
+                                break
+                        time.sleep(0.3)
+                    self.key("ctrl+1", 0.7)
                 self.capture(f"{theme}-{width}-home", "home")
                 self.key("ctrl+2", 0.7)
                 self.capture(f"{theme}-{width}-wave", "wave")

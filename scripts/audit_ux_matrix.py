@@ -303,9 +303,17 @@ class UXAudit(Audit):
                 ("ctrl+6", "nav-stations", "Stations", ["станции"]),
             ]:
                 self.key(key, 0.7)
-                path = self.shot(ident)
-                text = self.content_ocr(path).lower()
-                missing = [n for n in needles if n not in text]
+                # Route transitions briefly render the animated background before
+                # the destination content; poll OCR until the expected content is
+                # visible (bounded) instead of treating that first frame as final.
+                nav_deadline = time.time() + 4.0
+                while True:
+                    path = self.shot(ident)
+                    text = self.content_ocr(path).lower()
+                    missing = [n for n in needles if n not in text]
+                    if not missing or time.time() >= nav_deadline:
+                        break
+                    time.sleep(0.3)
                 if ident == "nav-wave" and "synthetic home" in text:
                     missing.append("wave-route-distinct-from-home")
                 self.check(ident, route, "sidebar/keyboard navigation", f"xdotool key {key}", "content OCR contains " + ", ".join(f"'{n}'" for n in needles), not missing, path.name + (f" missing={missing}" if missing else ""))
@@ -415,9 +423,16 @@ class UXAudit(Audit):
             self.wait_for_text("track-modal", "Synthetic Tone Alpha", "Synthetic Tone Alpha")
             path, text = self.capture_ocr("track-modal-ocr")
             modal_text = self.content_ocr(path).lower()
+            # Tesseract occasionally drops/mangles glyphs in the synthetic fixture
+            # wordmark (e.g. "sy\"thetic"); strip punctuation before matching while
+            # still requiring both lyric lines and no raw LRC timestamps.
+            import re as _re
+            modal_clean = _re.sub(r"[^a-z0-9 ]+", "", modal_text)
+            lyric_alpha = _re.search(r"sy\w*thetic lyric line alpha", modal_clean) is not None
+            lyric_beta = _re.search(r"sy\w*thetic lyric line beta", modal_clean) is not None
             lyrics_clean = (
-                "synthetic lyric line alpha" in modal_text
-                and "synthetic lyric line beta" in modal_text
+                lyric_alpha
+                and lyric_beta
                 and "[00:" not in modal_text
                 and "00:00" not in modal_text
             )
@@ -653,12 +668,16 @@ class UXAudit(Audit):
             like_diff1 = ImageChops.difference(Image.open(pl0).convert("RGB").crop(like_box), Image.open(pl1).convert("RGB").crop(like_box)).getbbox()
             like_diff2 = ImageChops.difference(Image.open(pl1).convert("RGB").crop(like_box), Image.open(pl2).convert("RGB").crop(like_box)).getbbox()
             self.check("mini-like", "Mini player", "mini-like heart button", "click like twice", "heart button pixels change on unlike and restore", like_diff1 is not None and like_diff2 is not None, f"diff1={like_diff1}, diff2={like_diff2}")
-            # Next twice (avoiding longform resume >4s restart on first previous) then previous returns to the first new track.
-            self.click(181, 138, 0.8)
+            # Next twice then previous returns to the first new track. Pause after
+            # each next so OCR latency cannot let the 4-second restart threshold
+            # turn the previous click into a same-track restart.
+            self.click(181, 138, 0.5)
+            self.click(150, 138, 0.4)
             pn = self.shot("mini-next")
             next_text = self.ocr(pn).lower()
             title1 = next_text.splitlines()[0].strip() if next_text.splitlines() else ""
-            self.click(181, 138, 0.8)
+            self.click(181, 138, 0.5)
+            self.click(150, 138, 0.4)
             pn2 = self.shot("mini-next2")
             next2_text = self.ocr(pn2).lower()
             title2 = next2_text.splitlines()[0].strip() if next2_text.splitlines() else ""
@@ -829,12 +848,19 @@ class UXAudit(Audit):
                 self.click(90, 658, 0.6)
                 self.shot("logout-click")
                 self.click(200, 593, 1.0)
-                deadline = time.time() + 3.0
+                deadline = time.time() + 5.0
                 path, text = self.capture_ocr("login-after-logout")
-                while self.token_exists() and time.time() < deadline:
-                    time.sleep(0.2)
+                def login_visible(value: str) -> bool:
+                    low = value.lower()
+                    return "войти" in low or "войдите" in low or "log in" in low
+                # The click removes the token immediately, but the GTK/GPUI
+                # redraw can lag behind filesystem assertions on a busy host.
+                # Keep capturing until both the token removal and login screen
+                # are observed instead of stopping once the token disappears.
+                while (self.token_exists() or not login_visible(text)) and time.time() < deadline:
+                    time.sleep(0.25)
                     path, text = self.capture_ocr("login-after-logout")
-                self.check("logout-synthetic", "Account", "logout", "click logout row", "token file removed and login screen shown", token_before and not self.token_exists() and ("войти" in text.lower() or "войдите" in text.lower() or "log in" in text.lower()), path.name)
+                self.check("logout-synthetic", "Account", "logout", "click logout row", "token file removed and login screen shown", token_before and not self.token_exists() and login_visible(text), path.name)
 
             self.resource = self.read_proc(self.proc.pid) if hasattr(self, "read_proc") else {}
         finally:
