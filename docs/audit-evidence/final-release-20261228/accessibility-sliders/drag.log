@@ -1,0 +1,105 @@
+[  1.497] launch: pid=503087 viewport=1024x800 theme=dark locale=ru auth=True
+[  7.025] action: vertical-drag 'Громкость' 0.35->0.15 y=1133->1109
+[  7.443] action: key ctrl+5
+[  8.402] action: mouse-click 'Эквалайзер' occurrence=0 button=1 modifiers=none at=1251,799
+[  9.069] action: mouse-click 'Эквалайзер' occurrence=1 button=1 modifiers=none at=1745,1200
+[ 10.114] action: vertical-drag 'Уровень эквалайзера' 0.55->0.25 y=1055->1019
+[ 10.821] action: vertical-drag 'Эквалайзер 60 Hz' 0.55->0.25 y=1055->1019
+[ 11.555] action: vertical-drag 'Эквалайзер 170 Hz' 0.55->0.25 y=1055->1019
+[ 12.296] action: vertical-drag 'Эквалайзер 310 Hz' 0.55->0.25 y=1055->1019
+[ 13.031] action: vertical-drag 'Эквалайзер 600 Hz' 0.55->0.25 y=1055->1019
+[ 13.775] action: vertical-drag 'Эквалайзер 1 kHz' 0.55->0.25 y=1055->1019
+[ 14.500] action: vertical-drag 'Эквалайзер 3 kHz' 0.55->0.25 y=1055->1019
+[ 15.215] action: vertical-drag 'Эквалайзер 6 kHz' 0.55->0.25 y=1055->1019
+[ 15.992] action: vertical-drag 'Эквалайзер 12 kHz' 0.55->0.25 y=1055->1019
+[ 16.699] action: vertical-drag 'Эквалайзер 14 kHz' 0.55->0.25 y=1055->1019
+[ 17.416] action: vertical-drag 'Эквалайзер 16 kHz' 0.55->0.25 y=1055->1019
+[ 17.904] capture: eq-slider-drag-final
+[ 18.278] finish: checks=0 failed=0 exit=-15
+[
+  {
+    "name": "Громкость",
+    "before": 82.0,
+    "after": 85.0,
+    "dragged": true,
+    "pass": true
+  },
+  {
+    "name": "Уровень эквалайзера",
+    "before": 1.0,
+    "after": 1.25,
+    "dragged": true,
+    "pass": true
+  },
+  {
+    "name": "Эквалайзер 60 Hz",
+    "before": 0.0,
+    "after": 6.0,
+    "dragged": true,
+    "pass": true
+  },
+  {
+    "name": "Эквалайзер 170 Hz",
+    "before": 0.0,
+    "after": 6.0,
+    "dragged": true,
+    "pass": true
+  },
+  {
+    "name": "Эквалайзер 310 Hz",
+    "before": 0.0,
+    "after": 6.0,
+    "dragged": true,
+    "pass": true
+  },
+  {
+    "name": "Эквалайзер 600 Hz",
+    "before": 0.0,
+    "after": 6.0,
+    "dragged": true,
+    "pass": true
+  },
+  {
+    "name": "Эквалайзер 1 kHz",
+    "before": 0.0,
+    "after": 6.0,
+    "dragged": true,
+    "pass": true
+  },
+  {
+    "name": "Эквалайзер 3 kHz",
+    "before": 0.0,
+    "after": 6.0,
+    "dragged": true,
+    "pass": true
+  },
+  {
+    "name": "Эквалайзер 6 kHz",
+    "before": 0.0,
+    "after": 6.0,
+    "dragged": true,
+    "pass": true
+  },
+  {
+    "name": "Эквалайзер 12 kHz",
+    "before": 0.0,
+    "after": 6.0,
+    "dragged": true,
+    "pass": true
+  },
+  {
+    "name": "Эквалайзер 14 kHz",
+    "before": 0.0,
+    "after": 6.0,
+    "dragged": true,
+    "pass": true
+  },
+  {
+    "name": "Эквалайзер 16 kHz",
+    "before": 0.0,
+    "after": 6.0,
+    "dragged": true,
+    "pass": true
+  }
+]
+PASS 12 FAIL 0 TOTAL 12

@@ -22,6 +22,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 import wave
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -163,6 +164,8 @@ def xdotool_key_name(spec: str) -> str:
         "backspace": "BackSpace",
         "delete": "Delete",
         "menu": "Menu",
+        "[": "bracketleft",
+        "]": "bracketright",
     }
     if len(key) == 1 and key.isalpha():
         mapped = key.lower()
@@ -204,17 +207,593 @@ def make_cover(path: Path, label: str, index: int) -> None:
     image.save(path)
 
 
-class CoverServer:
-    def __init__(self, directory: Path):
-        handler = functools.partial(
-            http.server.SimpleHTTPRequestHandler,
-            directory=str(directory),
-        )
-        class ReuseServer(socketserver.TCPServer):
-            allow_reuse_address = True
-        self.server = ReuseServer(("127.0.0.1", 0), handler)
+class FakeMetadataServer:
+    """Loopback-only deterministic metadata transport used by the fixture harness.
+
+    Scenarios are keyed by exact search text and may define delay, error, empty,
+    or artist-only responses. The service emits only synthetic metadata and never
+    proxies to an external music service.
+    """
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.scenarios: dict[str, dict[str, Any]] = {}
+        self.offline = False
+        self.track_delay = 0.0
+        self.include_carousel = False
+        self.include_sticky_tabs = False
+        self.fresh_visual_episode = False
+        self.canonical_home_enabled = True
+        self.include_dynamic_nonmusic_block = False
+        self.wave_session_counter = 0
+        self.requests: list[dict[str, Any]] = []
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, _format: str, *args: object) -> None:
+                return
+
+            def send_json(self, status: int, payload: dict[str, Any]) -> None:
+                body = json.dumps(payload, ensure_ascii=False).encode()
+                self.send_response(status)
+                self.send_header("content-type", "application/json; charset=utf-8")
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def send_text(self, status: int, text: str) -> None:
+                body = text.encode()
+                self.send_response(status)
+                self.send_header("content-type", "text/plain; charset=utf-8")
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self) -> None:  # noqa: N802 - stdlib handler API
+                parsed = urllib.parse.urlparse(self.path)
+                params = urllib.parse.parse_qs(parsed.query)
+                with outer.lock:
+                    outer.requests.append({"path": parsed.path, "query": params, "time": time.time()})
+                    offline = outer.offline
+                    track_delay = outer.track_delay
+                if offline:
+                    self.send_json(503, {"error": "fixture metadata offline"})
+                    return
+                if parsed.path == "/fixture-lyrics.lrc":
+                    self.send_text(200, "\n".join([
+                        "[00:00.00]Synthetic lyric line alpha",
+                        "[00:02.00]Synthetic lyric line beta",
+                        "[00:04.00]Synthetic lyric line gamma",
+                        "[00:06.00]Synthetic lyric line delta",
+                        "",
+                    ]))
+                    return
+                if parsed.path == "/landing/skeleton/main":
+                    def shelf_block(block_id: str) -> dict[str, Any]:
+                        return {
+                            "id": block_id,
+                            "type": "NEW_PLAYLISTS",
+                            "data": {
+                                "title": "Synthetic Carousel Shelf" if block_id == "synthetic-carousel" else f"Synthetic Shelf {block_id.rsplit('-', 1)[-1]}",
+                                "description": "Loopback generated albums",
+                                "source": {"uri": f"/landing/block/{block_id}", "countWeb": 12},
+                                "viewAllAction": {"weblink": f"/entities?blockId={block_id}"},
+                            },
+                        }
+                    if not outer.canonical_home_enabled:
+                        tabs = []
+                    elif outer.include_sticky_tabs:
+                        first_blocks = [shelf_block(f"synthetic-carousel-{index}") for index in range(5)]
+                        second_blocks = [shelf_block(f"synthetic-carousel-{index}") for index in range(5, 8)]
+                        tabs = [
+                            {"title": "Synthetic Home", "blocks": first_blocks},
+                            {"title": "Synthetic Trends", "blocks": second_blocks},
+                        ]
+                    else:
+                        tab_blocks = [shelf_block("synthetic-carousel")] if outer.include_carousel else []
+                        tabs = [{"title": "Synthetic Home", "blocks": tab_blocks}]
+                    self.send_json(200, {"blocks": [{"type": "TABS", "data": {"selectedTabIndex": 0, "tabs": tabs}}]})
+                    return
+                if parsed.path == "/landing3":
+                    self.send_json(200, {"result": {"blocks": []}})
+                    return
+                indexed_block = re.fullmatch(r"/landing/block/synthetic-carousel-(\d+)", parsed.path)
+                if parsed.path == "/landing/block/synthetic-carousel" or indexed_block:
+                    items = []
+                    shelf_index = indexed_block.group(1) if indexed_block else None
+                    for index in range(12):
+                        title = (
+                            f"Shelf {shelf_index} Album {index:02d}"
+                            if shelf_index is not None
+                            else f"Synthetic Carousel Album {index:02d}"
+                        )
+                        items.append({"type": "album", "data": {
+                            "id": f"synthetic-carousel-album-{shelf_index or 'base'}-{index}",
+                            "title": title,
+                            "artists": [{"id": "fixture-artist", "name": "Synthetic Fixture"}],
+                            "year": "2026",
+                            "coverUri": "",
+                            "trackCount": 1,
+                        }})
+                    self.send_json(200, {"items": items})
+                    return
+                if parsed.path == "/landing/skeleton/main/tabs":
+                    tabs = [{"title": "Synthetic Home", "subtitle": "Loopback fixture", "covers": []}]
+                    if outer.include_sticky_tabs:
+                        tabs.append({"title": "Synthetic Trends", "subtitle": "Deterministic chart fixture", "covers": []})
+                    self.send_json(200, {"tabs": tabs})
+                    return
+                if parsed.path == "/landing/skeleton/non_music":
+                    dynamic_blocks = []
+                    if outer.include_dynamic_nonmusic_block:
+                        dynamic_blocks.append({
+                            "id": "synthetic-dynamic-nonmusic",
+                            "type": "DYNAMIC_LOCAL_GRID",
+                            "data": {
+                                "title": "Synthetic Dynamic Shelf",
+                                "description": "Loopback generated local controls",
+                                "source": {"uri": "/landing/block/synthetic-dynamic-nonmusic"},
+                                "viewAllAction": {"weblink": ""},
+                            },
+                        })
+                    self.send_json(200, {"result": {
+                        "title": "Synthetic Books",
+                        "blocks": [
+                            {"type": "CONTINUE_LISTEN", "data": {"source": {"uri": "/landing/continue-listen"}}},
+                            {"type": "TABS", "data": {"selectedTabIndex": 0, "tabs": [{"id": "all", "title": "Synthetic Books", "blocks": dynamic_blocks}]}},
+                        ],
+                    }})
+                    return
+                if parsed.path == "/landing/block/synthetic-dynamic-nonmusic":
+                    self.send_json(200, {"result": {"items": [
+                        {"type": "mix", "data": {
+                            "id": "synthetic-grid-mix",
+                            "title": "Synthetic Grid Mix",
+                            "action": {"weblink": f"http://127.0.0.1:{outer.port}/grid-mix-target"},
+                            "style": {"imagesLayoutType": "STACK"},
+                            "covers": ["", "", ""],
+                        }},
+                        {"type": "album", "data": {
+                            "album": {
+                                "id": "fixture-album",
+                                "title": "Synthetic Chart Fixture Album",
+                                "artists": [{"id": "fixture-artist", "name": "Synthetic Fixture"}],
+                                "year": "2026",
+                                "coverUri": "",
+                                "trackCount": 1,
+                                "type": "music",
+                            },
+                            "chart": {"position": 1, "progress": "up"},
+                            "likesCount": 42,
+                        }},
+                    ]}})
+                    return
+                if parsed.path == "/landing/continue-listen":
+                    track = outer.track_json("episode-alpha", "Synthetic Episode Alpha")
+                    track["type"] = "podcast"
+                    track["durationMs"] = 90000
+                    track["rememberPosition"] = True
+                    track["streamProgress"] = {"endPositionSec": 0.0 if outer.fresh_visual_episode else 20.0, "everFinished": False}
+                    self.send_json(200, {"result": {
+                        "bookshelf": {"title": "Synthetic Shelf", "covers": [], "bookCount": 1, "podcastCount": 1, "trackCount": 1},
+                        "newEpisodes": {"title": "Synthetic New Episodes", "covers": [], "bookCount": 0, "podcastCount": 1, "trackCount": 1},
+                        "lastPlayed": {"type": "podcast", "data": {
+                            "track": track,
+                            "album": {"id": "fixture-podcast", "title": "Synthetic Podcast", "type": "podcast"},
+                            "durationTotal": 90.0,
+                            "durationLeft": 70.0,
+                        }},
+                    }})
+                    return
+                if parsed.path == "/landing3/chart":
+                    self.send_json(200, {"result": {"chart": {"tracks": [{"track": outer.track_json("fixture-chart-tone", "Synthetic Chart Tone")}]}}})
+                    return
+                if parsed.path == "/landing/block/mixes":
+                    def mix(mix_id: str, title: str, slug: str, layout: str) -> dict[str, Any]:
+                        return {"type": "mix", "data": {
+                            "id": mix_id,
+                            "title": title,
+                            "action": {"weblink": f"http://127.0.0.1:{outer.port}/{slug}"},
+                            "style": {"imagesLayoutType": layout},
+                            "covers": ["", "", ""],
+                        }}
+                    self.send_json(200, {"result": {"items": [
+                        mix("synthetic-activities", "Synthetic Activities", "mix-activity", "STACK"),
+                        mix("synthetic-focus", "Synthetic Focus Mix", "mix-focus", "RADIAL"),
+                    ]}})
+                    return
+                if parsed.path == "/rotor/wave/settings":
+                    def value(key: str, name: str, seed: str) -> dict[str, Any]:
+                        return {"value": key, "name": name, "serializedSeed": seed, "imageUrl": ""}
+                    self.send_json(200, {"result": {
+                        "settingRestrictions": {
+                            "diversity": {
+                                "name": "По характеру",
+                                "possibleValues": [
+                                    value("favorite", "Любимое", "settingDiversity:favorite"),
+                                    value("discover", "Незнакомое", "settingDiversity:discover"),
+                                    value("popular", "Популярное", "settingDiversity:popular"),
+                                ],
+                            },
+                            "moodEnergy": {
+                                "name": "Под настроение",
+                                "possibleValues": [
+                                    value("active", "Бодрое", "settingMoodEnergy:active"),
+                                    value("fun", "Весёлое", "settingMoodEnergy:fun"),
+                                    value("calm", "Спокойное", "settingMoodEnergy:calm"),
+                                    value("sad", "Грустное", "settingMoodEnergy:sad"),
+                                ],
+                            },
+                            "language": {
+                                "name": "По языку",
+                                "possibleValues": [
+                                    value("any", "Любой", "settingLanguage:any"),
+                                    value("rus", "Русский", "settingLanguage:rus"),
+                                ],
+                            },
+                        },
+                        "blocks": [{"type": "contexts", "items": [
+                            {"id": {"type": "activity", "tag": "workout"}, "name": "Тренировка", "specialContextImage": ""},
+                            {"id": {"type": "activity", "tag": "road-trip"}, "name": "В дороге", "specialContextImage": ""},
+                        ]}],
+                    }})
+                    return
+                if parsed.path == "/rotor/stations/list":
+                    self.send_json(200, {"result": [{
+                        "station": {
+                            "id": {"type": "genre", "tag": "synthetic"},
+                            "name": "Synthetic Station",
+                            "fullImageUrl": "",
+                        },
+                        "rupTitle": "Synthetic Station",
+                        "rupDescription": "Deterministic loopback station metadata",
+                    }]})
+                    return
+                if parsed.path == "/search/suggest":
+                    part = params.get("part", [""])[0]
+                    scenario = outer.scenario(part)
+                    time.sleep(float(scenario.get("delay", 0.0)))
+                    if scenario.get("error"):
+                        status = int(scenario.get("status", 503))
+                        self.send_json(status, {"message": "deterministic connectivity fixture"})
+                        return
+                    self.send_json(200, {"result": {"suggestions": [part, f"{part} synthetic"] if part else []}})
+                    return
+                if parsed.path == "/search":
+                    text = params.get("text", [""])[0]
+                    scenario = outer.scenario(text)
+                    time.sleep(float(scenario.get("delay", 0.0)))
+                    if scenario.get("error"):
+                        status = int(scenario.get("status", 503))
+                        self.send_json(status, {"message": "deterministic connectivity fixture"})
+                        return
+                    mode = str(scenario.get("mode", "mixed"))
+                    empty = bool(scenario.get("empty", False)) or mode == "empty"
+                    track = outer.track_json(f"search-track-{text}", f"Synthetic Search {text}")
+                    album = {
+                        "id": f"search-album-{text}",
+                        "title": f"Synthetic Album {text}",
+                        "artists": [{"id": "fixture-artist", "name": "Synthetic Fixture"}],
+                        "year": "2026",
+                        "trackCount": 1,
+                        "type": "music",
+                    }
+                    artist = {
+                        "id": f"search-artist-{text}",
+                        "name": f"Synthetic Artist {text}",
+                        "genres": ["synthetic"],
+                        "cover": {},
+                    }
+                    playlist = {
+                        "uid": 42,
+                        "kind": 4242,
+                        "title": f"Synthetic Playlist {text}",
+                        "owner": {"name": "Fixture"},
+                        "trackCount": 1,
+                        "revision": 1,
+                    }
+                    sections: dict[str, list[dict[str, Any]]] = {
+                        "tracks": [],
+                        "albums": [],
+                        "artists": [],
+                        "playlists": [],
+                        "podcast_episodes": [],
+                        "podcasts": [],
+                    }
+                    if not empty:
+                        if mode == "artist-only":
+                            sections["artists"] = [artist]
+                        elif mode == "tracks-only":
+                            sections["tracks"] = [track]
+                        else:
+                            sections["tracks"] = [track]
+                            sections["albums"] = [album]
+                            sections["artists"] = [artist]
+                            sections["playlists"] = [playlist]
+                    result = {
+                        name: {"results": values, "total": len(values)}
+                        for name, values in sections.items()
+                    }
+                    self.send_json(200, {"result": result})
+                    return
+                lyrics_match = re.fullmatch(r"/tracks/([^/]+)/lyrics", parsed.path)
+                if lyrics_match:
+                    self.send_json(200, {"result": {
+                        "downloadUrl": f"http://127.0.0.1:{outer.port}/fixture-lyrics.lrc",
+                    }})
+                    return
+                if parsed.path.startswith("/tracks/"):
+                    time.sleep(track_delay)
+                    track_id = parsed.path.rsplit("/", 1)[-1]
+                    self.send_json(200, {"result": [outer.track_json(track_id, "Synthetic Linked Track")]})
+                    return
+                self.send_json(404, {"error": "unknown fixture endpoint"})
+
+            def do_POST(self) -> None:  # noqa: N802 - stdlib handler API
+                parsed = urllib.parse.urlparse(self.path)
+                params = urllib.parse.parse_qs(parsed.query)
+                length = int(self.headers.get("content-length", "0") or 0)
+                body = self.rfile.read(length).decode("utf-8", "replace") if length else ""
+                with outer.lock:
+                    outer.requests.append({"method": "POST", "path": parsed.path, "query": params, "form": body, "time": time.time()})
+                    offline = outer.offline
+                if offline:
+                    self.send_json(503, {"error": "fixture metadata offline"})
+                    return
+                if parsed.path == "/rotor/session/new" or re.fullmatch(r"/rotor/session/[^/]+/tracks", parsed.path):
+                    with outer.lock:
+                        # Session ids are deterministic per fixture process but unique per request.
+                        outer.wave_session_counter += 1
+                        session_number = outer.wave_session_counter
+                    sequence = []
+                    for index in range(3):
+                        track = outer.track_json(f"synthetic-wave-{session_number}-{index}", f"Synthetic Wave Tone {session_number}-{index}")
+                        track["lyricsInfo"] = {"hasAvailableSyncLyrics": True, "hasAvailableTextLyrics": True}
+                        sequence.append({"track": track})
+                    self.send_json(200, {"result": {
+                        "radioSessionId": f"fixture-wave-session-{session_number}",
+                        "batchId": f"fixture-wave-batch-{session_number}",
+                        "sequence": sequence,
+                    }})
+                    return
+                if re.fullmatch(r"/rotor/session/[^/]+/feedback/", parsed.path):
+                    self.send_json(200, {"result": "ok"})
+                    return
+                if (
+                    parsed.path.endswith("/likes/albums/add")
+                    or ("/likes/albums/" in parsed.path and parsed.path.endswith("/remove"))
+                    or parsed.path.endswith("/likes/artists/add")
+                    or ("/likes/artists/" in parsed.path and parsed.path.endswith("/remove"))
+                ):
+                    self.send_json(200, {"result": "ok"})
+                    return
+                if parsed.path.endswith("/likes/playlists/add-multiple") or parsed.path.endswith("/likes/playlists/remove"):
+                    self.send_json(200, {"result": "ok"})
+                    return
+                if parsed.path.endswith("/playlists/create"):
+                    title = params.get("title", ["Synthetic Imported Fixture"])[0]
+                    visibility = params.get("visibility", ["private"])[0]
+                    self.send_json(200, {"result": {
+                        "uid": 42,
+                        "kind": 4321,
+                        "title": title,
+                        "owner": {"name": "Local Fixture"},
+                        "trackCount": 0,
+                        "revision": 1,
+                        "visibility": visibility,
+                        "cover": {"uri": ""},
+                    }})
+                    return
+                if "/playlists/" in parsed.path and parsed.path.endswith("/change-relative"):
+                    self.send_json(200, {"result": "ok"})
+                    return
+                form_values = urllib.parse.parse_qs(body)
+                path_parts = parsed.path.split("/")
+                playlist_uid = 42
+                playlist_kind = 4321
+                if "users" in path_parts and "playlists" in path_parts:
+                    try:
+                        user_index = path_parts.index("users")
+                        playlist_index = path_parts.index("playlists")
+                        playlist_uid = int(path_parts[user_index + 1])
+                        playlist_kind = int(path_parts[playlist_index + 1])
+                    except (ValueError, IndexError):
+                        pass
+                def playlist_response(**updates: Any) -> dict[str, Any]:
+                    playlist = {
+                        "uid": playlist_uid,
+                        "kind": playlist_kind,
+                        "title": "Synthetic Fixture Playlist",
+                        "owner": {"name": "Local Fixture"},
+                        "trackCount": 3,
+                        "revision": 3,
+                        "visibility": "private",
+                        "description": "",
+                        "cover": {"uri": ""},
+                    }
+                    playlist.update(updates)
+                    return playlist
+                if "/playlists/" in parsed.path and parsed.path.endswith("/name"):
+                    title = form_values.get("value", ["Synthetic Renamed Fixture"])[0]
+                    self.send_json(200, {"result": playlist_response(title=title)})
+                    return
+                if "/playlists/" in parsed.path and parsed.path.endswith("/description"):
+                    description = form_values.get("value", [""])[0]
+                    self.send_json(200, {"result": playlist_response(description=description)})
+                    return
+                if "/playlists/" in parsed.path and parsed.path.endswith("/visibility"):
+                    visibility = form_values.get("value", ["private"])[0]
+                    self.send_json(200, {"result": playlist_response(visibility=visibility)})
+                    return
+                if "/playlists/" in parsed.path and parsed.path.endswith("/cover/upload"):
+                    self.send_json(200, {"result": "ok"})
+                    return
+                if "/playlists/" in parsed.path and parsed.path.endswith("/delete"):
+                    self.send_json(200, {"result": "ok"})
+                    return
+                self.send_json(404, {"error": "unknown fixture write endpoint"})
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
         self.port = self.server.server_address[1]
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.started = False
+
+    def scenario(self, query: str) -> dict[str, Any]:
+        with self.lock:
+            return dict(self.scenarios.get(query, {}))
+
+    def set_scenario(self, query: str, **scenario: Any) -> None:
+        with self.lock:
+            self.scenarios[query] = dict(scenario)
+
+    def clear_scenarios(self) -> None:
+        with self.lock:
+            self.scenarios.clear()
+
+    def requests_snapshot(self) -> list[dict[str, Any]]:
+        with self.lock:
+            return [dict(row) for row in self.requests]
+
+    def set_offline(self, offline: bool) -> None:
+        with self.lock:
+            self.offline = offline
+
+    def set_track_delay(self, delay: float) -> None:
+        with self.lock:
+            self.track_delay = delay
+
+    def start(self) -> "FakeMetadataServer":
+        if not self.started:
+            self.thread.start()
+            self.started = True
+        return self
+
+    def stop(self) -> None:
+        if self.started:
+            self.server.shutdown()
+            self.server.server_close()
+            self.thread.join(timeout=2)
+            self.started = False
+
+    @staticmethod
+    def track_json(track_id: str, title: str) -> dict[str, Any]:
+        return {
+            "id": track_id,
+            "title": title,
+            "artists": [{"id": "fixture-artist", "name": "Synthetic Fixture"}],
+            "albums": [{"id": "fixture-album", "title": "Synthetic Fixture Album"}],
+            "durationMs": 45000,
+            "available": True,
+        }
+
+
+class ThrottledAudioServer:
+    """Loopback-only chunked/range WAV server for progressive-player fixture tests."""
+
+    def __init__(self, directory: Path, chunk_bytes: int = 8192, chunk_delay: float = 0.25):
+        self.directory = directory
+        self.chunk_bytes = chunk_bytes
+        self.chunk_delay = chunk_delay
+        self.lock = threading.Lock()
+        self.requests: list[dict[str, Any]] = []
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, _format: str, *args: object) -> None:
+                return
+
+            def do_GET(self) -> None:  # noqa: N802 - stdlib handler API
+                with outer.lock:
+                    outer.requests.append({"path": self.path, "range": self.headers.get("range", ""), "time": time.time()})
+                name = urllib.parse.unquote(urllib.parse.urlparse(self.path).path).rsplit("/", 1)[-1]
+                safe = re.sub(r"[^A-Za-z0-9_.-]", "_", name)
+                path = outer.directory / safe
+                if not path.exists():
+                    path = outer.directory / "tone-alpha.wav"
+                if not path.exists():
+                    self.send_error(404)
+                    return
+                data = path.read_bytes()
+                offset = 0
+                range_header = self.headers.get("range", "")
+                match = re.fullmatch(r"bytes=(\d+)-", range_header.strip())
+                if match:
+                    offset = min(int(match.group(1)), len(data))
+                body = data[offset:]
+                status = 206 if offset else 200
+                self.send_response(status)
+                self.send_header("content-type", "audio/wav")
+                self.send_header("accept-ranges", "bytes")
+                self.send_header("content-length", str(len(body)))
+                if offset:
+                    self.send_header("content-range", f"bytes {offset}-{len(data) - 1}/{len(data)}")
+                self.end_headers()
+                for index in range(0, len(body), outer.chunk_bytes):
+                    try:
+                        self.wfile.write(body[index:index + outer.chunk_bytes])
+                        self.wfile.flush()
+                    except (BrokenPipeError, ConnectionResetError):
+                        return
+                    time.sleep(outer.chunk_delay)
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.started = False
+
+    def requests_snapshot(self) -> list[dict[str, Any]]:
+        with self.lock:
+            return [dict(row) for row in self.requests]
+
+    def start(self) -> "ThrottledAudioServer":
+        if not self.started:
+            self.thread.start()
+            self.started = True
+        return self
+
+    def stop(self) -> None:
+        if self.started:
+            self.server.shutdown()
+            self.server.server_close()
+            self.thread.join(timeout=2)
+            self.started = False
+
+
+class CoverServer:
+    def __init__(self, directory: Path):
+        requests: list[dict[str, Any]] = []
+        requests_lock = threading.Lock()
+        class FixtureCoverHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args: Any, **kwargs: Any):
+                super().__init__(*args, directory=str(directory), **kwargs)
+
+            def log_message(self, _format: str, *args: object) -> None:
+                return
+
+            def do_GET(self) -> None:  # noqa: N802 - stdlib handler API
+                with requests_lock:
+                    requests.append({"path": self.path, "time": time.time()})
+                if urllib.parse.urlparse(self.path).path.endswith("/slow-cover.png"):
+                    time.sleep(7.0)
+                    self.path = "/tone-alpha.png"
+                super().do_GET()
+
+        handler = FixtureCoverHandler
+        class ReuseServer(socketserver.ThreadingTCPServer):
+            allow_reuse_address = True
+            daemon_threads = True
+        self.server = ReuseServer(("127.0.0.1", 0), handler)
+        self.requests = requests
+        self.requests_lock = requests_lock
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+
+    def requests_snapshot(self) -> list[dict[str, Any]]:
+        with self.requests_lock:
+            return [dict(row) for row in self.requests]
 
     def __enter__(self) -> "CoverServer":
         self.thread.start()
@@ -226,7 +805,7 @@ class CoverServer:
         self.thread.join(timeout=2)
 
 
-def make_fixture(root: Path, cover_port: int, width: int, height: int, theme: str, language: str, authenticated: bool, changelog_version: str = "1.0.3") -> dict[str, Path]:
+def make_fixture(root: Path, cover_port: int, width: int, height: int, theme: str, language: str, authenticated: bool, changelog_version: str = "1.0.3", fixture_track_limit: int | None = None, cover_edge_cases: bool = False, lyrics_fixture: bool = False) -> dict[str, Path]:
     root.mkdir(parents=True, exist_ok=True)
     audio = root / "audio"
     covers = root / "covers"
@@ -259,14 +838,37 @@ def make_fixture(root: Path, cover_port: int, width: int, height: int, theme: st
             "duration_ms": seconds * 1000,
             "cover_uri": f"http://127.0.0.1:{cover_port}/{track_id}.png",
             "available": True,
-            "lyrics_available": False,
+            "lyrics_available": lyrics_fixture and track_id == "tone-alpha",
             "explicit": False,
-            "content_type": kind,
+            "content_type": "" if kind == "music" else kind,
             "remember_position": kind in ("podcast", "audiobook"),
             "stream_position_sec": None,
             "stream_finished": False,
             "pub_date": "2026-01-01",
         })
+    if cover_edge_cases:
+        edge_rows = []
+        for track_id, title, cover_name in [
+            ("tone-loading-cover", "Synthetic Loading Cover", "slow-cover.png"),
+            ("tone-missing-cover", "Synthetic Missing Cover", "missing-cover.png"),
+        ]:
+            shutil.copyfile(audio / "tone-alpha.wav", audio / f"{track_id}.wav")
+            row = dict(tracks[0])
+            row["id"] = track_id
+            row["title"] = title
+            row["cover_uri"] = f"http://127.0.0.1:{cover_port}/{cover_name}"
+            edge_rows.append(row)
+        tracks = edge_rows + tracks
+    if fixture_track_limit is not None:
+        template = tracks[0]
+        while len(tracks) < fixture_track_limit:
+            index = len(tracks)
+            row = dict(template)
+            row["id"] = f"fixture-row-{index:04d}"
+            row["title"] = f"Synthetic Row {index:04d} " + ("Very Long Ellipsis Stress Title " if index % 17 == 0 else "")
+            row["duration_ms"] = 45_000 + (index % 7) * 1000
+            tracks.append(row)
+        tracks = tracks[:fixture_track_limit]
     queue = root / "queue.json"
     queue.write_text(json.dumps(tracks, ensure_ascii=False, indent=2))
     config = root / "config" / "yandexfast"
@@ -286,9 +888,13 @@ def make_fixture(root: Path, cover_port: int, width: int, height: int, theme: st
             "window_height": float(height),
             "interface_language": language,
             "light_theme": theme == "light",
+            "pinned_playlists": ["0:1"],
+            "pinned_albums": ["fixture-album"],
+            "pinned_artists": ["fixture-artist"],
         },
     }
     write_private(config / "settings.json", json.dumps(settings, ensure_ascii=False, indent=2))
+    write_private(config / "positions.json", json.dumps({"longform:episode-alpha": 20.0}))
     return {"queue": queue, "audio": audio, "config": root / "config", "cache": cache}
 
 
@@ -343,16 +949,26 @@ def a11y_state_names(states) -> list[str]:
 
 
 class A11yDriver:
-    def __init__(self, atspi_address: str):
+    def __init__(self, atspi_address: str, process_id: int | None = None):
         os.environ["AT_SPI_BUS_ADDRESS"] = atspi_address
+        self.process_id = process_id
         self.desktop = pyatspi.Registry.getDesktop(0)
 
     def application(self):
+        fallback = None
         for index in range(self.desktop.childCount):
             app = self.desktop.getChildAtIndex(index)
-            if app and app.name == APP_NAME:
-                return app
-        return None
+            if not app or app.name != APP_NAME:
+                continue
+            if fallback is None:
+                fallback = app
+            if self.process_id is not None:
+                try:
+                    if app.get_process_id() == self.process_id:
+                        return app
+                except Exception:
+                    pass
+        return fallback
 
     def wait_application(self, timeout: float = 10.0):
         deadline = time.time() + timeout
@@ -472,6 +1088,16 @@ class A11yDriver:
         except Exception:
             return []
 
+    def extents_of(self, name: str, occurrence: int = 0) -> tuple[int, int, int, int] | None:
+        try:
+            obj = self._find_live(name, occurrence=occurrence)
+            if obj is None:
+                return None
+            box = obj.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+            return (int(box.x), int(box.y), int(box.width), int(box.height))
+        except Exception:
+            return None
+
     def wait_name(self, name: str, timeout: float = 3.0, role: str | None = None) -> bool:
         deadline = time.time() + timeout
         while time.time() < deadline:
@@ -539,9 +1165,20 @@ class A11yDriver:
                 time.sleep(0.2)
         return False
 
+    def set_entry_text(self, name: str, text: str) -> bool:
+        for _ in range(3):
+            try:
+                entry = self._find_live(name, role="entry")
+                if entry is None:
+                    return False
+                return bool(entry.queryEditableText().setTextContents(text))
+            except Exception:
+                time.sleep(0.2)
+        return False
+
 
 class AppHarness:
-    def __init__(self, binary: Path, output: Path, width: int, height: int, theme: str, language: str, authenticated: bool, keep_tmp: bool = False, changelog_version: str = "1.0.3"):
+    def __init__(self, binary: Path, output: Path, width: int, height: int, theme: str, language: str, authenticated: bool, keep_tmp: bool = False, changelog_version: str = "1.0.3", metadata_server: FakeMetadataServer | None = None, fixture_track_limit: int | None = None, progressive_audio: bool = False, show_onboarding: bool = False, cover_edge_cases: bool = False, reuse_fixture_root: bool = False, wave_loopback: bool = False, lyrics_fixture: bool = False):
         self.binary = binary
         self.output = output
         self.width = width
@@ -550,6 +1187,7 @@ class AppHarness:
         self.language = language
         self.authenticated = authenticated
         self.changelog_version = changelog_version
+        self.show_onboarding = show_onboarding
         self.keep_tmp = keep_tmp
         self.output.mkdir(parents=True, exist_ok=True)
         self.tmp = Path(tempfile.mkdtemp(prefix="yandexfast-ui-fixture-"))
@@ -557,8 +1195,17 @@ class AppHarness:
         self.records: list[dict[str, Any]] = []
         self.checks: list[dict[str, Any]] = []
         self.cover_server: CoverServer | None = None
+        self.metadata_server = metadata_server
+        self.fixture_track_limit = fixture_track_limit
+        self.progressive_audio = progressive_audio
+        self.cover_edge_cases = cover_edge_cases
+        self.reuse_fixture_root = reuse_fixture_root
+        self.wave_loopback = wave_loopback
+        self.lyrics_fixture = lyrics_fixture
+        self.audio_server: ThrottledAudioServer | None = None
         self.a11y: A11yDriver | None = None
         self.initial_a11y_enabled = False
+        self.open_log = self.tmp / "opened-urls.log"
         self.session_bus = ""
         self.atspi_bus = ""
         self.started_at = time.time()
@@ -587,19 +1234,45 @@ class AppHarness:
         self.cover_server.__enter__()
         # Generate directly into the served directory while keeping queue/audio/config in tmp.
         fixture_root = self.tmp / "fixture"
-        shutil.rmtree(fixture_root, ignore_errors=True)
-        fixture_root.mkdir(parents=True, exist_ok=True)
-        (fixture_root / "covers").symlink_to(fixture_cover_dir, target_is_directory=True)
-        paths = make_fixture(
-            fixture_root,
-            self.cover_server.port,
-            self.width,
-            self.height,
-            self.theme,
-            self.language,
-            self.authenticated,
-            changelog_version=self.changelog_version,
-        )
+        reuse_existing = self.reuse_fixture_root and (fixture_root / "config" / "yandexfast" / "settings.json").exists()
+        if reuse_existing:
+            paths = {
+                "queue": fixture_root / "queue.json",
+                "audio": fixture_root / "audio",
+                "config": fixture_root / "config",
+                "cache": fixture_root / "cache",
+            }
+        else:
+            shutil.rmtree(fixture_root, ignore_errors=True)
+            fixture_root.mkdir(parents=True, exist_ok=True)
+            (fixture_root / "covers").symlink_to(fixture_cover_dir, target_is_directory=True)
+            paths = make_fixture(
+                fixture_root,
+                self.cover_server.port,
+                self.width,
+                self.height,
+                self.theme,
+                self.language,
+                self.authenticated,
+                changelog_version=self.changelog_version,
+                fixture_track_limit=self.fixture_track_limit,
+                cover_edge_cases=self.cover_edge_cases,
+                lyrics_fixture=self.lyrics_fixture,
+            )
+        if self.show_onboarding:
+            settings_path = paths["config"] / "yandexfast" / "settings.json"
+            settings = json.loads(settings_path.read_text())
+            settings.setdefault("data", {})["onboarding_seen"] = False
+            write_private(settings_path, json.dumps(settings, ensure_ascii=False, indent=2))
+        if self.metadata_server is not None:
+            self.metadata_server.start()
+        if self.progressive_audio:
+            self.audio_server = ThrottledAudioServer(paths["audio"]).start()
+        fakebin = self.tmp / "fakebin"
+        fakebin.mkdir(parents=True, exist_ok=True)
+        opener = fakebin / "xdg-open"
+        opener.write_text("#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$YANDEXFAST_FAKE_OPEN_LOG\"\n")
+        opener.chmod(0o755)
         env = os.environ.copy()
         env.update({
             "DISPLAY": os.environ.get("DISPLAY", ":0"),
@@ -609,9 +1282,19 @@ class AppHarness:
             "XDG_CACHE_HOME": str(paths["cache"]),
             "YANDEXFAST_TEST_QUEUE_FIXTURE": str(paths["queue"]),
             "YANDEXFAST_TEST_AUDIO_FIXTURE": str(paths["audio"]),
+            "YANDEXFAST_TEST_FIXTURE_LIMIT": str(self.fixture_track_limit or 32),
             "YANDEXFAST_DEVICE_AUTH_TRANSPORT": "fixture-success",
             "YANDEXFAST_ENABLE_UPDATER": "0",
+            "YANDEXFAST_FAKE_OPEN_LOG": str(self.open_log),
+            "PATH": str(fakebin) + os.pathsep + os.environ.get("PATH", ""),
         })
+        if self.audio_server is not None:
+            env["YANDEXFAST_TEST_AUDIO_PROGRESSIVE_URL"] = f"http://127.0.0.1:{self.audio_server.port}/{{track}}.wav"
+        if self.metadata_server is not None:
+            env["YANDEXFAST_TEST_API_BASE"] = f"http://127.0.0.1:{self.metadata_server.port}"
+            env["YANDEXFAST_TEST_SEARCH_DEBOUNCE_MS"] = "1000"
+            if self.wave_loopback:
+                env["YANDEXFAST_TEST_WAVE_LOOPBACK"] = "1"
         pulse_server = pulse_server_address()
         if pulse_server:
             # Isolated XDG_CONFIG_HOME would otherwise make libpulse follow a stale
@@ -632,7 +1315,7 @@ class AppHarness:
         time.sleep(1.2)
         # accesskit_unix currently activates on the IsEnabled transition rather than the initial value.
         set_a11y_enabled(self.session_bus, True)
-        self.a11y = A11yDriver(self.atspi_bus)
+        self.a11y = A11yDriver(self.atspi_bus, self.proc.pid if self.proc is not None else None)
         self.a11y.wait_application(timeout=10)
         self.wait_window()
         if self.launch_started_at is not None:
@@ -640,7 +1323,7 @@ class AppHarness:
         time.sleep(0.8)
         # Dismiss release-note/onboarding overlays when a clean profile exposes them.
         # The release-notes evidence scenario intentionally keeps the dialog visible.
-        if self.changelog_version == "1.0.3":
+        if self.changelog_version == "1.0.3" and not self.show_onboarding:
             for label in ("Понятно, начать", "Понятно", "Got it", "Түсінікті", "Tushunarli"):
                 if self.a11y.click(label, timeout=0.4):
                     self.log("action", f"dismissed {label}")
@@ -662,7 +1345,8 @@ class AppHarness:
     def activate(self) -> None:
         try:
             wid = self.wait_window()
-            xdotool(["windowactivate", str(wid)], timeout=2)
+            xdotool(["windowraise", str(wid)], timeout=2)
+            xdotool(["windowactivate", "--sync", str(wid)], timeout=2)
         except Exception:
             pass
 
@@ -676,7 +1360,7 @@ class AppHarness:
         time.sleep(settle)
 
     def capture(self, label: str) -> Path:
-        safe = re.sub(r"[^A-Za-z0-9_.-]+", "-", label).strip("-") or "capture"
+        safe = re.sub(r"[^\w().-]+", "-", label, flags=re.UNICODE).strip("-") or "capture"
         path = self.output / f"{safe}.png"
         wid = self.wait_window()
         proc = run_quiet(["import", "-window", str(wid), str(path)], timeout=8)
@@ -686,6 +1370,7 @@ class AppHarness:
         return path
 
     def scroll(self, direction: int = 5, clicks: int = 5, settle: float = 0.5) -> None:
+        self.activate()
         wid = self.wait_window()
         proc = xdotool(["getwindowgeometry", "--shell", str(wid)], timeout=2)
         values: dict[str, int] = {}
@@ -718,6 +1403,99 @@ class AppHarness:
         self.log("action", f"mousemove fraction={x_fraction},{y_fraction}")
         time.sleep(settle)
 
+    def window_origin(self) -> tuple[int, int]:
+        try:
+            wid = self.wait_window()
+            proc = xdotool(["getwindowgeometry", "--shell", str(wid)], timeout=2)
+            values: dict[str, int] = {}
+            for line in proc.stdout.splitlines():
+                if "=" in line:
+                    key, value = line.split("=", 1)
+                    if key in ("X", "Y") and value.lstrip("-").isdigit():
+                        values[key] = int(value)
+            return (values.get("X", 0), values.get("Y", 0))
+        except Exception:
+            return (0, 0)
+
+    def object_extents(self, name: str, occurrence: int = 0) -> tuple[int, int, int, int] | None:
+        assert self.a11y is not None
+        extents = self.a11y.extents_of(name, occurrence=occurrence)
+        if extents is None:
+            return None
+        # accesskit_unix currently reports AT-SPI extents relative to the client
+        # window even when DESKTOP_COORDS is requested, so physical xdotool input
+        # must add the X11 window origin explicitly.
+        origin_x, origin_y = self.window_origin()
+        x, y, width, height = extents
+        return (x + origin_x, y + origin_y, width, height)
+
+    def mouse_click_object(self, name: str, occurrence: int = 0, button: int = 1, settle: float = 0.7, modifiers: tuple[str, ...] = (), hover_settle: float = 0.0) -> bool:
+        extents = self.object_extents(name, occurrence=occurrence)
+        if extents is None:
+            self.log("action", f"mouse-click {name!r} occurrence={occurrence} -> missing")
+            return False
+        x, y, width, height = extents
+        if width <= 0 or height <= 0:
+            self.log("action", f"mouse-click {name!r} occurrence={occurrence} -> empty extents")
+            return False
+        cx = x + width // 2
+        cy = y + height // 2
+        self.activate()
+        xdotool(["mousemove", str(cx), str(cy)], timeout=2)
+        if hover_settle > 0:
+            time.sleep(hover_settle)
+        else:
+            # Virtualized GPUI rows can keep moving briefly after wheel input.
+            # Re-read the same accessible object just before the physical click
+            # so stale AT-SPI extents do not turn a valid control into a miss.
+            time.sleep(0.12)
+            fresh_extents = self.object_extents(name, occurrence=occurrence)
+            if fresh_extents is not None:
+                fx, fy, fwidth, fheight = fresh_extents
+                if fwidth > 0 and fheight > 0 and (abs(fx - x) > 4 or abs(fy - y) > 4):
+                    x, y, width, height = fx, fy, fwidth, fheight
+                    cx = x + width // 2
+                    cy = y + height // 2
+                    xdotool(["mousemove", str(cx), str(cy)], timeout=2)
+                    time.sleep(0.08)
+        for modifier in modifiers:
+            xdotool(["keydown", modifier], timeout=2)
+        try:
+            xdotool(["click", str(button)], timeout=2)
+        finally:
+            for modifier in reversed(modifiers):
+                xdotool(["keyup", modifier], timeout=2)
+        mod_text = "+".join(modifiers) or "none"
+        self.log("action", f"mouse-click {name!r} occurrence={occurrence} button={button} modifiers={mod_text} at={cx},{cy} extents={x},{y},{width},{height}")
+        time.sleep(settle)
+        return True
+
+    def drag_object_horizontal(self, name: str, start_fraction: float, end_fraction: float, settle: float = 0.7) -> bool:
+        extents = self.object_extents(name)
+        if extents is None:
+            self.log("action", f"drag {name!r} -> missing")
+            return False
+        x, y, width, height = extents
+        if width <= 4 or height <= 0:
+            self.log("action", f"drag {name!r} -> bad extents {extents}")
+            return False
+        cy = y + height // 2
+        start_x = x + max(1, min(width - 1, int(width * start_fraction)))
+        end_x = x + max(1, min(width - 1, int(width * end_fraction)))
+        self.activate()
+        xdotool(["mousemove", str(start_x), str(cy)], timeout=2)
+        xdotool(["mousedown", "1"], timeout=2)
+        time.sleep(0.12)
+        midpoint = int((start_x + end_x) / 2)
+        xdotool(["mousemove", str(midpoint), str(cy)], timeout=2)
+        time.sleep(0.12)
+        xdotool(["mousemove", str(end_x), str(cy)], timeout=2)
+        time.sleep(0.12)
+        xdotool(["mouseup", "1"], timeout=2)
+        self.log("action", f"drag {name!r} {start_fraction}->{end_fraction} x={start_x}->{end_x}")
+        time.sleep(settle)
+        return True
+
     def click(self, name: str, occurrence: int = 0, role: str | None = None, settle: float = 0.7) -> bool:
         assert self.a11y is not None
         ok = self.a11y.click(name, occurrence=occurrence, role=role)
@@ -734,11 +1512,31 @@ class AppHarness:
 
     def type_text(self, text: str, settle: float = 0.7) -> None:
         assert self.a11y is not None
-        if not self.a11y.set_first_entry_text(text):
-            self.activate()
-            xdotool(["type", "--delay", "12", text], timeout=5)
+        # Use real editing keys rather than the AT-SPI setter: the fixture is
+        # intentionally a physical-input regression harness, and replacing the
+        # whole field prevents one query from being appended to the previous
+        # query when a prior response or completion moves focus/caret state.
+        self.activate()
+        xdotool(["key", "ctrl+a"], timeout=2)
+        xdotool(["key", "BackSpace"], timeout=2)
+        if text:
+            xdotool(["type", "--delay", "12", text], timeout=max(8.0, len(text) * 0.15))
         self.log("action", f"type {text!r}")
         time.sleep(settle)
+
+    def type_entry(self, name: str, text: str, settle: float = 0.7) -> bool:
+        assert self.a11y is not None
+        ok = self.a11y.set_entry_text(name, text)
+        self.log("action", f"type-entry {name!r} {text!r} -> {ok}")
+        time.sleep(settle)
+        return ok
+
+    def find_name_containing(self, fragment: str) -> str | None:
+        assert self.a11y is not None
+        for name in self.a11y.names():
+            if fragment in name:
+                return name
+        return None
 
     def expect(self, name: str, present: bool = True, timeout: float = 2.0) -> bool:
         assert self.a11y is not None
@@ -753,16 +1551,26 @@ class AppHarness:
         assert self.a11y is not None
         return self.a11y.states_of(name, occurrence=occurrence)
 
-    def wait_seek_position_above(self, threshold: float, timeout: float = 4.0) -> float | None:
+    def seek_fraction(self) -> float | None:
         assert self.a11y is not None
+        value = self.a11y.value_of("Перемотка трека")
+        if value is None:
+            return None
+        return max(0.0, min(1.0, value / 1000.0))
+
+    def seek_position_seconds(self, duration: float = 45.0) -> float | None:
+        fraction = self.seek_fraction()
+        return None if fraction is None else fraction * duration
+
+    def wait_seek_position_above(self, threshold: float, timeout: float = 4.0, duration: float = 45.0) -> float | None:
         deadline = time.time() + timeout
-        position = self.a11y.value_of("Перемотка трека")
+        fraction = self.seek_fraction()
         while time.time() < deadline:
-            position = self.a11y.value_of("Перемотка трека")
-            if position is not None and position > threshold:
-                return position
+            fraction = self.seek_fraction()
+            if fraction is not None and fraction * duration > threshold:
+                return fraction * duration
             time.sleep(0.2)
-        return position
+        return None if fraction is None else fraction * duration
 
     def tree_row(self, name: str) -> dict[str, Any] | None:
         assert self.a11y is not None
@@ -799,8 +1607,12 @@ class AppHarness:
             stdout, stderr = self.proc.communicate()
         if self.session_bus:
             set_a11y_enabled(self.session_bus, self.initial_a11y_enabled)
+        if self.audio_server is not None:
+            self.audio_server.stop()
         if self.cover_server is not None:
             self.cover_server.__exit__()
+        if self.metadata_server is not None:
+            self.metadata_server.stop()
         exit_code = self.proc.returncode if self.proc is not None else None
         summary = {
             "binary": str(self.binary),
@@ -815,6 +1627,7 @@ class AppHarness:
             "stdout_bytes": len(stdout.encode()),
             "stderr_bytes": len(stderr.encode()),
             "stderr_tail": stderr[-2000:],
+            "audio_http_requests": self.audio_server.requests_snapshot() if self.audio_server is not None else [],
         }
         (self.output / "manifest.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2))
         failed = [row for row in self.checks if row["status"] == "FAIL"]
@@ -895,15 +1708,15 @@ def run_core_flow(harness: AppHarness) -> None:
     harness.check("fixture playback position advances", playing_pos is not None and playing_pos > 1.0, f"position={playing_pos}")
     harness.key("k", settle=0.7)
     harness.capture("12-fixture-paused")
-    paused_pos = harness.a11y.value_of("Перемотка трека")
+    paused_pos = harness.seek_position_seconds()
     time.sleep(0.55)
-    paused_later = harness.a11y.value_of("Перемотка трека")
+    paused_later = harness.seek_position_seconds()
     harness.check("pause freezes fixture position", paused_pos is not None and paused_later is not None and abs(paused_later - paused_pos) < 2.0, f"{paused_pos}->{paused_later}")
     harness.key("space", settle=0.5)
     harness.key("right", settle=0.5)
     harness.capture("13-fixture-seek-forward")
-    seek_pos = harness.a11y.value_of("Перемотка трека")
-    harness.check("forward seek moves fixture position", seek_pos is not None and paused_pos is not None and seek_pos > paused_pos + 100.0, f"{paused_pos}->{seek_pos}")
+    seek_pos = harness.seek_position_seconds()
+    harness.check("forward seek moves fixture position", seek_pos is not None and paused_pos is not None and seek_pos > paused_pos + 5.0, f"{paused_pos}->{seek_pos}")
     harness.key("n", settle=0.8)
     harness.capture("14-fixture-next")
     harness.key("p", settle=0.8)
@@ -1022,14 +1835,32 @@ def run_responsive_flow(harness: AppHarness) -> None:
     assert harness.a11y is not None
     pos = harness.wait_seek_position_above(1.0, timeout=4.0)
     harness.check("responsive fixture playback starts", pos is not None and pos > 1.0, f"position={pos}")
+    nonmusic_label = "Книги и подкасты" if harness.language == "ru" else "Books and podcasts"
+    playlists_label = "Плейлисты" if harness.language == "ru" else "Playlists"
+    back_label = "Назад" if harness.language == "ru" else "Back"
     for width in widths:
         harness.resize_to(width, 800)
         harness.key("ctrl+1", settle=0.45)
         harness.capture(f"responsive-{width}-home-player")
+        harness.key("ctrl+2", settle=0.55)
+        harness.capture(f"responsive-{width}-wave-player")
         harness.key("ctrl+f", settle=0.45)
         harness.capture(f"responsive-{width}-search")
         harness.key("ctrl+3", settle=0.45)
         harness.capture(f"responsive-{width}-library-player")
+        harness.key("ctrl+4", settle=0.55)
+        harness.capture(f"responsive-{width}-chart")
+        harness.key("ctrl+6", settle=0.55)
+        harness.capture(f"responsive-{width}-stations")
+        harness.mouse_click_object(nonmusic_label, settle=0.55)
+        harness.capture(f"responsive-{width}-nonmusic")
+        harness.key("ctrl+3", settle=0.45)
+        harness.mouse_click_object(playlists_label, settle=0.45)
+        playlist_name = harness.find_name_containing("Synthetic Fixture Playlist")
+        if playlist_name:
+            harness.mouse_click_object(playlist_name, settle=0.65)
+            harness.capture(f"responsive-{width}-playlist-detail")
+            harness.mouse_click_object(back_label, settle=0.4)
         harness.key("ctrl+q", settle=0.7)
         harness.capture(f"responsive-{width}-queue-player")
         harness.key("escape", settle=0.35)

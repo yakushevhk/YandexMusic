@@ -1,0 +1,6 @@
+TREE: 935be452f010bb82bd45dc4fe48eb6b753f8b1f6
+HEAD: fbff2fa293b8d9b9308f35719425e9fe30089440
+COMMAND: cargo build --release --locked
+   Compiling yandexfast v1.0.3 (/home/ubuntu/repos/YandexMusic)
+    Finished `release` profile [optimized] target(s) in 1m 20s
+EXIT:0

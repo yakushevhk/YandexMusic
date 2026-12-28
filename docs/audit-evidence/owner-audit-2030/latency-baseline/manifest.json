@@ -1,0 +1,30 @@
+{
+  "binary": "/tmp/yf-baseline-bin/yandexfast",
+  "viewport": [
+    1280,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2252769470214844,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.43,
+      "kind": "launch",
+      "message": "pid=354726 viewport=1280x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 24.548,
+      "kind": "capture",
+      "message": "latency-probe-final-shell",
+      "file": "latency-probe-final-shell.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

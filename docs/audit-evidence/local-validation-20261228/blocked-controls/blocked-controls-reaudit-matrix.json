@@ -1,0 +1,106 @@
+[
+  {
+    "id": "P021a-local",
+    "control": "wave open / Rotor session loopback",
+    "expected": "opening Wave creates a loopback Rotor session and exposes the start surface",
+    "observed": "session-posts=1 refresh-visible=False",
+    "status": "PASS",
+    "evidence": "/tmp/yf-blocked-reaudit-final/01-wave-loopback-session-loaded.png"
+  },
+  {
+    "id": "WAVE-start-local",
+    "control": "wave title start control",
+    "expected": "physical mouse start plays the loopback synthetic wave and reaches radioStarted feedback",
+    "observed": "occurrence=1/2 clicked=True radioStarted=True",
+    "status": "PASS",
+    "evidence": "/tmp/yf-blocked-reaudit-final/01b-wave-start-loopback-physical.png"
+  },
+  {
+    "id": "P021b-local",
+    "control": "wave refresh control",
+    "expected": "physical mouse refresh starts a new loopback Rotor session and reaches radioStarted feedback",
+    "observed": "clicked=True sessions=1->2 radioStarted=True",
+    "status": "PASS",
+    "evidence": "/tmp/yf-blocked-reaudit-final/02-wave-refresh-loopback-physical.png"
+  },
+  {
+    "id": "P021-external",
+    "control": "real Rotor streaming",
+    "expected": "real external Rotor session/stream playback",
+    "observed": "still BLOCKED by policy: no live service/account/protected stream was contacted; loopback evidence does not claim service parity",
+    "status": "BLOCKED",
+    "evidence": "/tmp/yf-blocked-reaudit-final/02-wave-refresh-loopback-physical.png"
+  },
+  {
+    "id": "P259a-local",
+    "control": "Ctrl+T track radio",
+    "expected": "physical Ctrl+T creates a loopback Rotor session seeded by the current synthetic track",
+    "observed": "sessions=2->3 seeds=['track:synthetic-wave-2-0'] track-seed=True",
+    "status": "PASS",
+    "evidence": "/tmp/yf-blocked-reaudit-final/03-ctrl-t-track-radio-loopback.png"
+  },
+  {
+    "id": "P259-external",
+    "control": "track radio from real service metadata",
+    "expected": "real service radio metadata/stream",
+    "observed": "still BLOCKED by policy: external protected metadata/streaming was not contacted",
+    "status": "BLOCKED",
+    "evidence": "/tmp/yf-blocked-reaudit-final/03-ctrl-t-track-radio-loopback.png"
+  },
+  {
+    "id": "P170a-local",
+    "control": "expanded mini lyrics control",
+    "expected": "physical mouse lyrics click leaves mini player, opens Lyrics, fetches loopback original synthetic LRC and exposes it accessibly",
+    "observed": "expanded=True control-visible=True clicked=True lyric-endpoint=True lrc=True accessible-line=True",
+    "status": "PASS",
+    "evidence": "/tmp/yf-blocked-reaudit-final/04-mini-lyrics-loopback-open.png"
+  },
+  {
+    "id": "P170-external",
+    "control": "protected service lyrics",
+    "expected": "real protected/synced service lyrics",
+    "observed": "still BLOCKED by policy: protected lyrics were not fetched or reproduced; only original synthetic fixture text was used",
+    "status": "BLOCKED",
+    "evidence": "/tmp/yf-blocked-reaudit-final/04-mini-lyrics-loopback-open.png"
+  },
+  {
+    "id": "LYR-offset-local",
+    "control": "lyrics offset controls",
+    "expected": "physical −0.5/+0.5 buttons change and restore local sync offset state",
+    "observed": "initial0=True minus-click=True minus-state=True plus-click=True restored=True",
+    "status": "PASS",
+    "evidence": "/tmp/yf-blocked-reaudit-final/05-lyrics-offset-loopback-controls.png"
+  },
+  {
+    "id": "NPSYNC-local",
+    "control": "now-playing synced lyrics toggle",
+    "expected": "physical command-palette Now Playing + mouse synced-lyrics toggle exposes pressed state and synthetic lyric panel",
+    "observed": "now-click=True visible=True clicked=True pressed=True line=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "/tmp/yf-blocked-reaudit-final/06-now-playing-sync-lyrics-loopback.png"
+  },
+  {
+    "id": "P128-external",
+    "control": "real catalog object mutation",
+    "expected": "pin/like/rename server persistence on a real account",
+    "observed": "still BLOCKED by policy: real account mutation is forbidden; existing loopback synthetic write evidence is separate",
+    "status": "BLOCKED",
+    "evidence": ""
+  },
+  {
+    "id": "P176-external",
+    "control": "protected streaming parity",
+    "expected": "real subscription protected stream playback",
+    "observed": "still BLOCKED by policy: protected music streaming/downloading is forbidden; synthetic WAV evidence is not service parity",
+    "status": "BLOCKED",
+    "evidence": ""
+  },
+  {
+    "id": "P180-hardware",
+    "control": "physical output-device loss/switch",
+    "expected": "physical device loss and non-default hardware output switching",
+    "observed": "still BLOCKED by hardware: /dev/snd exists=False; VM exposes a virtual Pulse sink, not switchable physical audio hardware; not simulated",
+    "status": "BLOCKED",
+    "evidence": ""
+  }
+]

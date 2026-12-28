@@ -1,0 +1,88 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1120,
+    1100
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.4485259056091309,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.5,
+      "kind": "launch",
+      "message": "pid=362997 viewport=1120x1100 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.567,
+      "kind": "capture",
+      "message": "carousel-01-initial-left-boundary",
+      "file": "carousel-01-initial-left-boundary.png"
+    },
+    {
+      "time": 6.926,
+      "kind": "action",
+      "message": "mouse-click 'Previous items' occurrence=0 button=1 modifiers=none at=1738,1175"
+    },
+    {
+      "time": 7.631,
+      "kind": "action",
+      "message": "mouse-click 'Next items' occurrence=0 button=1 modifiers=none at=1784,1175"
+    },
+    {
+      "time": 8.869,
+      "kind": "capture",
+      "message": "carousel-02-forward-scroll",
+      "file": "carousel-02-forward-scroll.png"
+    },
+    {
+      "time": 9.592,
+      "kind": "action",
+      "message": "mouse-click 'Next items' occurrence=0 button=1 modifiers=none at=1784,1175"
+    },
+    {
+      "time": 10.761,
+      "kind": "action",
+      "message": "mouse-click 'Next items' occurrence=0 button=1 modifiers=none at=1784,1175"
+    },
+    {
+      "time": 11.99,
+      "kind": "action",
+      "message": "mouse-click 'Next items' occurrence=0 button=1 modifiers=none at=1784,1175"
+    },
+    {
+      "time": 13.17,
+      "kind": "action",
+      "message": "mouse-click 'Next items' occurrence=0 button=1 modifiers=none at=1784,1175"
+    },
+    {
+      "time": 14.285,
+      "kind": "action",
+      "message": "mouse-click 'Next items' occurrence=0 button=1 modifiers=none at=1784,1175"
+    },
+    {
+      "time": 15.184,
+      "kind": "capture",
+      "message": "carousel-03-right-boundary",
+      "file": "carousel-03-right-boundary.png"
+    },
+    {
+      "time": 15.461,
+      "kind": "action",
+      "message": "mouse-click 'Previous items' occurrence=0 button=1 modifiers=none at=1738,1175"
+    },
+    {
+      "time": 16.817,
+      "kind": "capture",
+      "message": "carousel-04-backward-scroll",
+      "file": "carousel-04-backward-scroll.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

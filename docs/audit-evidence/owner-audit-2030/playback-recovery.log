@@ -1,0 +1,11 @@
+[  1.438] launch: pid=356310 viewport=1024x800 theme=dark locale=ru auth=True
+[  6.115] action: key ctrl+3
+[  7.088] action: mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1093,693
+[  7.741] action: mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1382,771
+[  9.102] capture: playback-error-malformed-local-fixture
+PASS malformed local fixture surfaces truthful playback error clicked=True error='Не удалось декодировать аудио: The format of the data has not been recognized.'
+[  9.261] action: mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1382,771
+[ 11.980] capture: playback-recovered-local-tone
+PASS restored local non-musical WAV reconnects playback after error clicked=True position=2.214999961853027
+[ 12.242] finish: checks=0 failed=0 exit=-15
+COUNTS {'PASS': 2} total 2

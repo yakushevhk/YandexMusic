@@ -1,0 +1,141 @@
+{
+  "binary": "target/release/yandexfast",
+  "viewport": [
+    1280,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2196934223175049,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.294,
+      "kind": "launch",
+      "message": "pid=595712 viewport=1280x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.031,
+      "kind": "action",
+      "message": "key ctrl+2"
+    },
+    {
+      "time": 10.833,
+      "kind": "capture",
+      "message": "01-wave-loopback-session-loaded",
+      "file": "01-wave-loopback-session-loaded.png"
+    },
+    {
+      "time": 11.012,
+      "kind": "action",
+      "message": "mouse-click 'Моя волна' occurrence=1 button=1 modifiers=none at=1382,899 extents=1197,875,370,48"
+    },
+    {
+      "time": 13.167,
+      "kind": "capture",
+      "message": "01b-wave-start-loopback-physical",
+      "file": "01b-wave-start-loopback-physical.png"
+    },
+    {
+      "time": 13.304,
+      "kind": "action",
+      "message": "mouse-click 'Обновить волну' occurrence=0 button=1 modifiers=none at=1838,598 extents=1821,581,34,34"
+    },
+    {
+      "time": 15.265,
+      "kind": "capture",
+      "message": "02-wave-refresh-loopback-physical",
+      "file": "02-wave-refresh-loopback-physical.png"
+    },
+    {
+      "time": 15.304,
+      "kind": "action",
+      "message": "key ctrl+t"
+    },
+    {
+      "time": 16.846,
+      "kind": "capture",
+      "message": "03-ctrl-t-track-radio-loopback",
+      "file": "03-ctrl-t-track-radio-loopback.png"
+    },
+    {
+      "time": 16.898,
+      "kind": "action",
+      "message": "key ctrl+shift+m"
+    },
+    {
+      "time": 17.843,
+      "kind": "action",
+      "message": "mouse-click 'Расширенный mini player' occurrence=0 button=1 modifiers=none at=987,609 extents=971,593,32,32"
+    },
+    {
+      "time": 18.581,
+      "kind": "action",
+      "message": "mouse-click 'Текст' occurrence=0 button=1 modifiers=none at=989,738 extents=977,726,24,24"
+    },
+    {
+      "time": 19.899,
+      "kind": "capture",
+      "message": "04-mini-lyrics-loopback-open",
+      "file": "04-mini-lyrics-loopback-open.png"
+    },
+    {
+      "time": 20.065,
+      "kind": "action",
+      "message": "mouse-click '−0.5 с' occurrence=0 button=1 modifiers=none at=1113,653 extents=1091,643,44,20"
+    },
+    {
+      "time": 20.774,
+      "kind": "action",
+      "message": "mouse-click '+0.5 с' occurrence=0 button=1 modifiers=none at=1162,653 extents=1140,643,44,20"
+    },
+    {
+      "time": 21.438,
+      "kind": "capture",
+      "message": "05-lyrics-offset-loopback-controls",
+      "file": "05-lyrics-offset-loopback-controls.png"
+    },
+    {
+      "time": 21.481,
+      "kind": "action",
+      "message": "key ctrl+k"
+    },
+    {
+      "time": 22.641,
+      "kind": "action",
+      "message": "type 'сейчас'"
+    },
+    {
+      "time": 23.614,
+      "kind": "action",
+      "message": "mouse-click 'Сейчас играет' occurrence=0 button=1 modifiers=none at=1280,686 extents=993,668,574,36"
+    },
+    {
+      "time": 25.322,
+      "kind": "action",
+      "message": "mouse-click 'Синхронный текст' occurrence=0 button=1 modifiers=none at=1301,1057 extents=1285,1041,32,32"
+    },
+    {
+      "time": 26.137,
+      "kind": "action",
+      "message": "mousemove fraction=0.22,0.38"
+    },
+    {
+      "time": 26.832,
+      "kind": "capture",
+      "message": "06-now-playing-sync-lyrics-loopback",
+      "file": "06-now-playing-sync-lyrics-loopback.png"
+    },
+    {
+      "time": 27.408,
+      "kind": "finish",
+      "message": "checks=0 failed=0 exit=-15"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

@@ -1,0 +1,63 @@
+[  1.362] launch: pid=626286 viewport=1280x800 theme=dark locale=ru auth=True
+[  6.124] action: key ctrl+5
+[  7.159] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1123,1099 extents=882,1072,482,54
+[  8.633] action: scroll direction=5 clicks=4
+[  9.659] action: scroll direction=5 clicks=4
+[ 10.697] action: scroll direction=5 clicks=4
+[ 11.722] action: scroll direction=5 clicks=4
+[ 12.766] action: scroll direction=5 clicks=4
+[ 13.783] action: scroll direction=5 clicks=4
+[ 14.822] action: scroll direction=5 clicks=4
+[ 15.855] action: scroll direction=5 clicks=4
+y850 pre (882, 841, 161, 32) center 857.0
+[ 16.708] action: mouse-click 'Открыть папку кеша' occurrence=0 button=1 modifiers=none at=962,857 extents=882,841,161,32
+y850 click True
+y850 opened ['/tmp/yandexfast-ui-fixture-duggnkkt/fixture/cache/yandexfast']
+[ 19.045] capture: cache-y850
+[ 19.648] finish: checks=0 failed=0 exit=-15
+[  1.574] launch: pid=626515 viewport=1280x800 theme=dark locale=ru auth=True
+[  6.553] action: key ctrl+5
+[  7.596] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1123,1099 extents=882,1072,482,54
+[  9.053] action: scroll direction=5 clicks=4
+[ 10.095] action: scroll direction=5 clicks=4
+[ 11.121] action: scroll direction=5 clicks=4
+[ 12.144] action: scroll direction=5 clicks=4
+[ 13.171] action: scroll direction=5 clicks=4
+[ 14.195] action: scroll direction=5 clicks=4
+[ 15.244] action: scroll direction=5 clicks=4
+[ 16.275] action: scroll direction=5 clicks=4
+[ 17.305] action: scroll direction=4 clicks=4
+[ 18.348] action: scroll direction=5 clicks=4
+[ 19.372] action: scroll direction=4 clicks=4
+[ 20.418] action: scroll direction=5 clicks=4
+[ 21.441] action: scroll direction=4 clicks=4
+[ 22.467] action: scroll direction=5 clicks=4
+y700 pre (882, 841, 161, 32) center 857.0
+[ 23.244] action: mouse-click 'Открыть папку кеша' occurrence=0 button=1 modifiers=none at=962,857 extents=882,841,161,32
+y700 click True
+y700 opened ['/tmp/yandexfast-ui-fixture-5mhw6v71/fixture/cache/yandexfast']
+[ 25.553] capture: cache-y700
+[ 26.402] finish: checks=0 failed=0 exit=-15
+[  1.278] launch: pid=626810 viewport=1280x800 theme=dark locale=ru auth=True
+[  6.246] action: key ctrl+5
+[  7.298] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1123,1099 extents=882,1072,482,54
+[  8.749] action: scroll direction=5 clicks=4
+[  9.771] action: scroll direction=5 clicks=4
+[ 10.787] action: scroll direction=5 clicks=4
+[ 11.820] action: scroll direction=5 clicks=4
+[ 12.850] action: scroll direction=5 clicks=4
+[ 13.867] action: scroll direction=5 clicks=4
+[ 14.882] action: scroll direction=5 clicks=4
+[ 15.910] action: scroll direction=5 clicks=4
+[ 16.935] action: scroll direction=4 clicks=4
+[ 17.964] action: scroll direction=5 clicks=4
+[ 18.988] action: scroll direction=4 clicks=4
+[ 20.020] action: scroll direction=5 clicks=4
+[ 21.049] action: scroll direction=4 clicks=4
+[ 22.096] action: scroll direction=5 clicks=4
+y990 pre (882, 841, 161, 32) center 857.0
+[ 22.867] action: mouse-click 'Открыть папку кеша' occurrence=0 button=1 modifiers=none at=962,857 extents=882,841,161,32
+y990 click True
+y990 opened ['/tmp/yandexfast-ui-fixture-8hh4gvyu/fixture/cache/yandexfast']
+[ 25.167] capture: cache-y990
+[ 26.033] finish: checks=0 failed=0 exit=-15

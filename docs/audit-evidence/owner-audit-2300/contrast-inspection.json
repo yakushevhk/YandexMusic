@@ -1,0 +1,17 @@
+{
+  "method": "Representative imported-window PNG crops; exact pixel colors inspected. Text uses subpixel antialiasing, so colored fringe pixels are expected; contrast reported for repeated neutral glyph core pixels against the exact neighboring panel/background color. This is a bounded local inspection, not a full design certification.",
+  "dark": {
+    "screenshot": "compact-mouse/settings-mouse-animation_quality-auto.png",
+    "inactive_animation_option_text": "rgb(250,250,250) core on rgb(18,18,18) panel, contrast 17.95:1; subpixel antialiasing fringes present",
+    "animation_description_text": "rgb(136-137,136-137,136-137) core on rgb(18,18,18) panel, contrast approximately 5.36:1",
+    "inactive_sidebar_text": "rgb(128,128,128) core on rgb(0-1,0-1,0-1) sidebar, contrast approximately 5.3:1",
+    "selected_animation_option_text": "rgb(250,250,250) core on rgb(33,33,33) selected pill, contrast 15.43:1"
+  },
+  "light": {
+    "screenshot": "narrow-geometry/narrow-animation-quality.png",
+    "inactive_animation_option_text": "rgb(23,23,23) core on rgb(255,255,255) panel, contrast 17.93:1",
+    "animation_description_text": "rgb(102,102,102) core on rgb(255,255,255) panel, contrast 5.74:1",
+    "selected_animation_option_text": "rgb(23,23,23) core on rgb(212,212,212) selected pill, contrast 12.09:1"
+  },
+  "conclusion": "No verified low-contrast defect in the target animation quality/style/background-intensity controls or inspected inactive secondary/header text; no source change made for contrast."
+}

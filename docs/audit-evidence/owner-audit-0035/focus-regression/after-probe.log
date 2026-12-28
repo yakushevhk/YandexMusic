@@ -1,0 +1,17 @@
+[  1.315] launch: pid=438670 viewport=1120x700 theme=dark locale=ru auth=True
+[  6.255] action: mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,873
+[  7.509] action: scroll direction=5 clicks=1
+[  7.981] action: scroll direction=5 clicks=1
+[  8.453] action: scroll direction=5 clicks=1
+[  8.927] action: scroll direction=5 clicks=1
+[  9.415] action: scroll direction=5 clicks=1
+[  9.883] action: scroll direction=5 clicks=1
+[ 10.283] action: mouse-click 'Synthetic Chart Fixture Album, Альбом · Synthetic Fixture' occurrence=0 button=1 modifiers=none at=1067,1033
+[ 11.252] action: mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=978,658
+[ 12.096] action: key ctrl+f
+after ctrl-f names containing input/ничего/search/synthetic: ['Трек, альбом, исполнитель']
+[ 13.649] action: type 'emptyquery'
+empty-like ['Ничего не найдено. По этому запросу Яндекс не вернул треки, альбомы, книги или плейлисты.']
+focused ['Трек, альбом, исполнитель']
+[ 15.593] capture: after-ctrlf-fixed
+[ 16.095] finish: checks=0 failed=0 exit=-15

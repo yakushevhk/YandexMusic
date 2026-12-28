@@ -1,0 +1,1316 @@
+[  1.467] launch: pid=419718 viewport=1120x700 theme=dark locale=ru auth=True
+[  6.211] action: key ctrl+5
+[  7.384] action: scroll direction=5 clicks=1
+[  7.789] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1203,1071
+[  8.412] capture: settings-00-compact-height-initial
+MATRIX PASS settings compact/advanced animation groups visible after physical scrolling: advanced settings opened
+[  8.769] action: scroll direction=5 clicks=1
+[  9.325] action: scroll direction=5 clicks=1
+[  9.878] action: scroll direction=5 clicks=1
+[ 10.468] action: scroll direction=5 clicks=1
+[ 11.019] action: scroll direction=5 clicks=1
+[ 11.587] action: scroll direction=5 clicks=1
+[ 12.147] action: scroll direction=5 clicks=1
+[ 12.713] action: scroll direction=5 clicks=1
+[ 13.320] action: scroll direction=5 clicks=1
+[ 13.898] action: scroll direction=5 clicks=1
+[ 14.507] action: scroll direction=5 clicks=1
+[ 15.095] action: scroll direction=5 clicks=1
+[ 15.710] action: scroll direction=5 clicks=1
+[ 16.280] action: scroll direction=5 clicks=1
+[ 16.909] action: mouse-click 'Полные' occurrence=0 button=1 modifiers=none at=1060,1045
+[ 17.608] capture: settings-mouse-animation_quality-full
+MATRIX PASS settings mouse/animation quality Полные: clicked=True exclusive=True value='full' extents=(1023, 1029, 74, 32) states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 18.111] action: mouse-click 'Баланс' occurrence=0 button=1 modifiers=none at=1140,1045
+[ 18.921] capture: settings-mouse-animation_quality-balanced
+MATRIX PASS settings mouse/animation quality Баланс: clicked=True exclusive=True value='balanced' extents=(1105, 1029, 70, 32) states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 19.414] action: mouse-click 'Минимум' occurrence=0 button=1 modifiers=none at=1226,1045
+[ 20.194] capture: settings-mouse-animation_quality-minimal
+MATRIX PASS settings mouse/animation quality Минимум: clicked=True exclusive=True value='minimal' extents=(1183, 1029, 87, 32) states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 20.650] action: mouse-click 'Эконом' occurrence=0 button=1 modifiers=none at=1315,1045
+[ 21.368] capture: settings-mouse-animation_quality-eco
+MATRIX PASS settings mouse/animation quality Эконом: clicked=True exclusive=True value='eco' extents=(1278, 1029, 74, 32) states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 21.931] action: mouse-click 'Авто' occurrence=0 button=1 modifiers=none at=988,1045
+[ 22.623] capture: settings-mouse-animation_quality-auto
+MATRIX PASS settings mouse/animation quality Авто: clicked=True exclusive=True value='auto' extents=(962, 1029, 53, 32) states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 23.036] action: scroll direction=5 clicks=1
+[ 23.692] action: mouse-click 'Neon' occurrence=0 button=1 modifiers=none at=1058,1095
+[ 24.382] capture: settings-mouse-animation_style-aurora
+MATRIX PASS settings mouse/animation style Neon: clicked=True exclusive=True value='aurora' extents=(1030, 1079, 56, 32) states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 24.857] action: mouse-click 'Cinema' occurrence=0 button=1 modifiers=none at=1129,1095
+[ 25.562] capture: settings-mouse-animation_style-comet
+MATRIX PASS settings mouse/animation style Cinema: clicked=True exclusive=True value='comet' extents=(1094, 1079, 71, 32) states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 26.034] action: mouse-click 'Mist' occurrence=0 button=1 modifiers=none at=1197,1095
+[ 26.702] capture: settings-mouse-animation_style-mist
+MATRIX PASS settings mouse/animation style Mist: clicked=True exclusive=True value='mist' extents=(1173, 1079, 49, 32) states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 27.178] action: mouse-click 'Halo' occurrence=0 button=1 modifiers=none at=1255,1095
+[ 27.900] capture: settings-mouse-animation_style-halo
+MATRIX PASS settings mouse/animation style Halo: clicked=True exclusive=True value='halo' extents=(1230, 1079, 51, 32) states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 28.371] action: mouse-click 'Vapor' occurrence=0 button=1 modifiers=none at=992,1095
+[ 29.093] capture: settings-mouse-animation_style-nebula
+MATRIX PASS settings mouse/animation style Vapor: clicked=True exclusive=True value='nebula' extents=(962, 1079, 60, 32) states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 29.481] action: scroll direction=5 clicks=1
+[ 30.062] action: scroll direction=5 clicks=1
+[ 30.625] action: scroll direction=5 clicks=1
+[ 31.211] action: scroll direction=5 clicks=1
+[ 31.782] action: scroll direction=5 clicks=1
+[ 32.351] action: scroll direction=5 clicks=1
+[ 32.911] action: scroll direction=5 clicks=1
+[ 33.480] action: scroll direction=5 clicks=1
+[ 34.162] action: mouse-click '60%' occurrence=0 button=1 modifiers=none at=1187,1030
+[ 34.762] capture: settings-mouse-background_intensity-0.6
+MATRIX PASS settings mouse/background intensity 60%: clicked=True exclusive=True value=0.6 extents=(1161, 1014, 52, 32) states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 35.249] action: mouse-click '130%' occurrence=0 button=1 modifiers=none at=1315,1030
+[ 35.852] capture: settings-mouse-background_intensity-1.3
+MATRIX PASS settings mouse/background intensity 130%: clicked=True exclusive=True value=1.3 extents=(1287, 1014, 57, 32) states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 36.325] action: mouse-click '100%' occurrence=0 button=1 modifiers=none at=1250,1030
+[ 36.891] capture: settings-mouse-background_intensity-1.0
+MATRIX PASS settings mouse/background intensity 100%: clicked=True exclusive=True value=1.0 extents=(1221, 1014, 58, 32) states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 37.815] finish: checks=0 failed=0 exit=-15
+[  0.018] launch: pid=420424 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.919] action: key ctrl+5
+[  6.077] action: scroll direction=5 clicks=1
+[  6.487] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.374] action: scroll direction=5 clicks=1
+[  7.942] action: scroll direction=5 clicks=1
+[  8.513] action: scroll direction=5 clicks=1
+[  9.069] action: scroll direction=5 clicks=1
+[  9.624] action: scroll direction=5 clicks=1
+[ 10.160] action: scroll direction=5 clicks=1
+[ 10.713] action: scroll direction=5 clicks=1
+[ 11.257] action: scroll direction=5 clicks=1
+[ 11.848] action: scroll direction=5 clicks=1
+[ 12.401] action: scroll direction=5 clicks=1
+[ 12.956] action: scroll direction=5 clicks=1
+[ 13.509] action: scroll direction=5 clicks=1
+[ 14.103] action: scroll direction=5 clicks=1
+[ 14.501] capture: keyboard-animation_quality-before-focus
+[ 14.530] action: key tab
+[ 14.600] action: key tab
+[ 14.672] action: key tab
+[ 14.750] action: key tab
+[ 14.820] action: key tab
+[ 14.889] action: key tab
+[ 14.967] action: key tab
+[ 15.036] action: key tab
+[ 15.105] action: key tab
+[ 15.175] action: key tab
+[ 15.248] action: key tab
+[ 15.320] action: key tab
+[ 15.390] action: key tab
+[ 15.464] action: key tab
+[ 15.537] action: key tab
+[ 15.606] action: key tab
+[ 15.677] action: key tab
+[ 15.750] action: key tab
+[ 15.819] action: key tab
+[ 15.889] action: key tab
+[ 16.132] capture: keyboard-animation_quality-focused
+[ 16.231] action: key enter
+[ 16.697] capture: keyboard-animation_quality-after-enter
+MATRIX PASS settings keyboard/animation quality Авто: tabs=20 activation=True exclusive=True value='auto' focused=['Авто'] focus-diff=11.6498/0.1266 states=['enabled', 'focusable', 'focused', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] pressed={"Авто": true, "Баланс": false, "Минимум": false, "Полные": false, "Эконом": false}
+[ 17.878] finish: checks=0 failed=0 exit=-15
+[  0.019] launch: pid=420793 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.912] action: key ctrl+5
+[  6.066] action: scroll direction=5 clicks=1
+[  6.466] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.348] action: scroll direction=5 clicks=1
+[  7.906] action: scroll direction=5 clicks=1
+[  8.463] action: scroll direction=5 clicks=1
+[  9.007] action: scroll direction=5 clicks=1
+[  9.550] action: scroll direction=5 clicks=1
+[ 10.104] action: scroll direction=5 clicks=1
+[ 10.677] action: scroll direction=5 clicks=1
+[ 11.235] action: scroll direction=5 clicks=1
+[ 11.783] action: scroll direction=5 clicks=1
+[ 12.350] action: scroll direction=5 clicks=1
+[ 12.918] action: scroll direction=5 clicks=1
+[ 13.481] action: scroll direction=5 clicks=1
+[ 14.055] action: scroll direction=5 clicks=1
+[ 14.473] capture: keyboard-animation_quality-before-focus
+[ 14.500] action: key tab
+[ 14.572] action: key tab
+[ 14.642] action: key tab
+[ 14.712] action: key tab
+[ 14.786] action: key tab
+[ 14.856] action: key tab
+[ 14.936] action: key tab
+[ 15.024] action: key tab
+[ 15.102] action: key tab
+[ 15.175] action: key tab
+[ 15.247] action: key tab
+[ 15.320] action: key tab
+[ 15.392] action: key tab
+[ 15.462] action: key tab
+[ 15.537] action: key tab
+[ 15.607] action: key tab
+[ 15.677] action: key tab
+[ 15.746] action: key tab
+[ 15.819] action: key tab
+[ 15.893] action: key tab
+[ 15.964] action: key tab
+[ 16.280] capture: keyboard-animation_quality-focused
+[ 16.372] action: key enter
+[ 16.829] capture: keyboard-animation_quality-after-enter
+MATRIX PASS settings keyboard/animation quality Полные: tabs=21 activation=True exclusive=True value='full' focused=['Полные'] focus-diff=11.4723/0.1224 states=['enabled', 'focusable', 'focused', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] pressed={"Авто": false, "Баланс": false, "Минимум": false, "Полные": true, "Эконом": false}
+[ 17.813] finish: checks=0 failed=0 exit=-15
+[  0.017] launch: pid=421164 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.925] action: key ctrl+5
+[  6.070] action: scroll direction=5 clicks=1
+[  6.498] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.458] action: scroll direction=5 clicks=1
+[  8.036] action: scroll direction=5 clicks=1
+[  8.606] action: scroll direction=5 clicks=1
+[  9.214] action: scroll direction=5 clicks=1
+[  9.772] action: scroll direction=5 clicks=1
+[ 10.326] action: scroll direction=5 clicks=1
+[ 10.890] action: scroll direction=5 clicks=1
+[ 11.454] action: scroll direction=5 clicks=1
+[ 12.008] action: scroll direction=5 clicks=1
+[ 12.559] action: scroll direction=5 clicks=1
+[ 13.127] action: scroll direction=5 clicks=1
+[ 13.689] action: scroll direction=5 clicks=1
+[ 14.252] action: scroll direction=5 clicks=1
+[ 14.640] capture: keyboard-animation_quality-before-focus
+[ 14.662] action: key tab
+[ 14.734] action: key tab
+[ 14.806] action: key tab
+[ 14.878] action: key tab
+[ 14.950] action: key tab
+[ 15.019] action: key tab
+[ 15.087] action: key tab
+[ 15.155] action: key tab
+[ 15.231] action: key tab
+[ 15.299] action: key tab
+[ 15.368] action: key tab
+[ 15.436] action: key tab
+[ 15.506] action: key tab
+[ 15.574] action: key tab
+[ 15.648] action: key tab
+[ 15.722] action: key tab
+[ 15.793] action: key tab
+[ 15.866] action: key tab
+[ 15.937] action: key tab
+[ 16.006] action: key tab
+[ 16.076] action: key tab
+[ 16.149] action: key tab
+[ 16.408] capture: keyboard-animation_quality-focused
+[ 16.492] action: key enter
+[ 16.954] capture: keyboard-animation_quality-after-enter
+MATRIX PASS settings keyboard/animation quality Баланс: tabs=22 activation=True exclusive=True value='balanced' focused=['Баланс'] focus-diff=11.5000/0.1231 states=['enabled', 'focusable', 'focused', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] pressed={"Авто": false, "Баланс": true, "Минимум": false, "Полные": false, "Эконом": false}
+[ 17.800] finish: checks=0 failed=0 exit=-15
+[  0.016] launch: pid=421581 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.912] action: key ctrl+5
+[  6.057] action: scroll direction=5 clicks=1
+[  6.460] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.350] action: scroll direction=5 clicks=1
+[  7.923] action: scroll direction=5 clicks=1
+[  8.496] action: scroll direction=5 clicks=1
+[  9.053] action: scroll direction=5 clicks=1
+[  9.624] action: scroll direction=5 clicks=1
+[ 10.170] action: scroll direction=5 clicks=1
+[ 10.712] action: scroll direction=5 clicks=1
+[ 11.256] action: scroll direction=5 clicks=1
+[ 11.807] action: scroll direction=5 clicks=1
+[ 12.364] action: scroll direction=5 clicks=1
+[ 12.934] action: scroll direction=5 clicks=1
+[ 13.499] action: scroll direction=5 clicks=1
+[ 14.063] action: scroll direction=5 clicks=1
+[ 14.435] capture: keyboard-animation_quality-before-focus
+[ 14.458] action: key tab
+[ 14.528] action: key tab
+[ 14.598] action: key tab
+[ 14.668] action: key tab
+[ 14.741] action: key tab
+[ 14.812] action: key tab
+[ 14.881] action: key tab
+[ 14.950] action: key tab
+[ 15.017] action: key tab
+[ 15.085] action: key tab
+[ 15.156] action: key tab
+[ 15.228] action: key tab
+[ 15.297] action: key tab
+[ 15.367] action: key tab
+[ 15.441] action: key tab
+[ 15.512] action: key tab
+[ 15.580] action: key tab
+[ 15.648] action: key tab
+[ 15.721] action: key tab
+[ 15.792] action: key tab
+[ 15.861] action: key tab
+[ 15.930] action: key tab
+[ 15.999] action: key tab
+[ 16.258] capture: keyboard-animation_quality-focused
+[ 16.337] action: key enter
+[ 16.804] capture: keyboard-animation_quality-after-enter
+MATRIX PASS settings keyboard/animation quality Минимум: tabs=23 activation=True exclusive=True value='minimal' focused=['Минимум'] focus-diff=11.3961/0.1207 states=['enabled', 'focusable', 'focused', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] pressed={"Авто": false, "Баланс": false, "Минимум": true, "Полные": false, "Эконом": false}
+[ 17.805] finish: checks=0 failed=0 exit=-15
+[  0.017] launch: pid=421959 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.956] action: key ctrl+5
+[  6.098] action: scroll direction=5 clicks=1
+[  6.503] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.374] action: scroll direction=5 clicks=1
+[  7.950] action: scroll direction=5 clicks=1
+[  8.523] action: scroll direction=5 clicks=1
+[  9.103] action: scroll direction=5 clicks=1
+[  9.658] action: scroll direction=5 clicks=1
+[ 10.204] action: scroll direction=5 clicks=1
+[ 10.761] action: scroll direction=5 clicks=1
+[ 11.310] action: scroll direction=5 clicks=1
+[ 11.862] action: scroll direction=5 clicks=1
+[ 12.417] action: scroll direction=5 clicks=1
+[ 12.994] action: scroll direction=5 clicks=1
+[ 13.582] action: scroll direction=5 clicks=1
+[ 14.166] action: scroll direction=5 clicks=1
+[ 14.562] capture: keyboard-animation_quality-before-focus
+[ 14.587] action: key tab
+[ 14.658] action: key tab
+[ 14.731] action: key tab
+[ 14.803] action: key tab
+[ 14.873] action: key tab
+[ 14.943] action: key tab
+[ 15.016] action: key tab
+[ 15.086] action: key tab
+[ 15.159] action: key tab
+[ 15.236] action: key tab
+[ 15.305] action: key tab
+[ 15.375] action: key tab
+[ 15.446] action: key tab
+[ 15.523] action: key tab
+[ 15.600] action: key tab
+[ 15.669] action: key tab
+[ 15.737] action: key tab
+[ 15.806] action: key tab
+[ 15.879] action: key tab
+[ 15.949] action: key tab
+[ 16.020] action: key tab
+[ 16.096] action: key tab
+[ 16.167] action: key tab
+[ 16.237] action: key tab
+[ 16.485] capture: keyboard-animation_quality-focused
+[ 16.573] action: key enter
+[ 17.020] capture: keyboard-animation_quality-after-enter
+MATRIX PASS settings keyboard/animation quality Эконом: tabs=24 activation=True exclusive=True value='eco' focused=['Эконом'] focus-diff=11.4723/0.1224 states=['enabled', 'focusable', 'focused', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] pressed={"Авто": false, "Баланс": false, "Минимум": false, "Полные": false, "Эконом": true}
+[ 17.797] finish: checks=0 failed=0 exit=-15
+[  0.016] launch: pid=422332 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.929] action: key ctrl+5
+[  6.088] action: scroll direction=5 clicks=1
+[  6.493] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.381] action: scroll direction=5 clicks=1
+[  7.972] action: scroll direction=5 clicks=1
+[  8.550] action: scroll direction=5 clicks=1
+[  9.109] action: scroll direction=5 clicks=1
+[  9.649] action: scroll direction=5 clicks=1
+[ 10.192] action: scroll direction=5 clicks=1
+[ 10.756] action: scroll direction=5 clicks=1
+[ 11.330] action: scroll direction=5 clicks=1
+[ 11.890] action: scroll direction=5 clicks=1
+[ 12.457] action: scroll direction=5 clicks=1
+[ 12.998] action: scroll direction=5 clicks=1
+[ 13.536] action: scroll direction=5 clicks=1
+[ 14.088] action: scroll direction=5 clicks=1
+[ 14.631] action: scroll direction=5 clicks=1
+[ 15.195] action: scroll direction=5 clicks=1
+[ 15.600] capture: keyboard-animation_style-before-focus
+[ 15.622] action: key tab
+[ 15.694] action: key tab
+[ 15.764] action: key tab
+[ 15.837] action: key tab
+[ 15.908] action: key tab
+[ 15.978] action: key tab
+[ 16.047] action: key tab
+[ 16.115] action: key tab
+[ 16.186] action: key tab
+[ 16.258] action: key tab
+[ 16.329] action: key tab
+[ 16.397] action: key tab
+[ 16.470] action: key tab
+[ 16.541] action: key tab
+[ 16.613] action: key tab
+[ 16.693] action: key tab
+[ 16.762] action: key tab
+[ 16.831] action: key tab
+[ 16.903] action: key tab
+[ 16.975] action: key tab
+[ 17.045] action: key tab
+[ 17.120] action: key tab
+[ 17.190] action: key tab
+[ 17.262] action: key tab
+[ 17.333] action: key tab
+[ 17.579] capture: keyboard-animation_style-focused
+[ 17.663] action: key enter
+[ 18.106] capture: keyboard-animation_style-after-enter
+MATRIX PASS settings keyboard/animation style Vapor: tabs=25 activation=True exclusive=True value='nebula' focused=['Vapor'] focus-diff=11.5808/0.1250 states=['enabled', 'focusable', 'focused', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] pressed={"Cinema": false, "Halo": false, "Mist": false, "Neon": false, "Vapor": true}
+[ 18.811] finish: checks=0 failed=0 exit=-15
+[  0.020] launch: pid=422733 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.933] action: key ctrl+5
+[  6.086] action: scroll direction=5 clicks=1
+[  6.478] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.374] action: scroll direction=5 clicks=1
+[  7.945] action: scroll direction=5 clicks=1
+[  8.501] action: scroll direction=5 clicks=1
+[  9.044] action: scroll direction=5 clicks=1
+[  9.695] action: scroll direction=5 clicks=1
+[ 10.259] action: scroll direction=5 clicks=1
+[ 10.819] action: scroll direction=5 clicks=1
+[ 11.392] action: scroll direction=5 clicks=1
+[ 11.932] action: scroll direction=5 clicks=1
+[ 12.490] action: scroll direction=5 clicks=1
+[ 13.059] action: scroll direction=5 clicks=1
+[ 13.621] action: scroll direction=5 clicks=1
+[ 14.198] action: scroll direction=5 clicks=1
+[ 14.751] action: scroll direction=5 clicks=1
+[ 15.328] action: scroll direction=5 clicks=1
+[ 15.722] capture: keyboard-animation_style-before-focus
+[ 15.748] action: key tab
+[ 15.818] action: key tab
+[ 15.888] action: key tab
+[ 15.957] action: key tab
+[ 16.031] action: key tab
+[ 16.117] action: key tab
+[ 16.186] action: key tab
+[ 16.255] action: key tab
+[ 16.337] action: key tab
+[ 16.407] action: key tab
+[ 16.481] action: key tab
+[ 16.551] action: key tab
+[ 16.620] action: key tab
+[ 16.700] action: key tab
+[ 16.771] action: key tab
+[ 16.841] action: key tab
+[ 16.921] action: key tab
+[ 16.992] action: key tab
+[ 17.071] action: key tab
+[ 17.142] action: key tab
+[ 17.213] action: key tab
+[ 17.284] action: key tab
+[ 17.353] action: key tab
+[ 17.423] action: key tab
+[ 17.498] action: key tab
+[ 17.572] action: key tab
+[ 17.806] capture: keyboard-animation_style-focused
+[ 17.898] action: key enter
+[ 18.387] capture: keyboard-animation_style-after-enter
+MATRIX PASS settings keyboard/animation style Neon: tabs=26 activation=True exclusive=True value='aurora' focused=['Neon'] focus-diff=11.6188/0.1259 states=['enabled', 'focusable', 'focused', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] pressed={"Cinema": false, "Halo": false, "Mist": false, "Neon": true, "Vapor": false}
+[ 19.310] finish: checks=0 failed=0 exit=-15
+[  0.020] launch: pid=423156 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.893] action: key ctrl+5
+[  6.036] action: scroll direction=5 clicks=1
+[  6.463] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.344] action: scroll direction=5 clicks=1
+[  7.914] action: scroll direction=5 clicks=1
+[  8.455] action: scroll direction=5 clicks=1
+[  9.006] action: scroll direction=5 clicks=1
+[  9.574] action: scroll direction=5 clicks=1
+[ 10.154] action: scroll direction=5 clicks=1
+[ 10.700] action: scroll direction=5 clicks=1
+[ 11.284] action: scroll direction=5 clicks=1
+[ 11.826] action: scroll direction=5 clicks=1
+[ 12.397] action: scroll direction=5 clicks=1
+[ 12.958] action: scroll direction=5 clicks=1
+[ 13.501] action: scroll direction=5 clicks=1
+[ 14.069] action: scroll direction=5 clicks=1
+[ 14.611] action: scroll direction=5 clicks=1
+[ 15.189] action: scroll direction=5 clicks=1
+[ 15.582] capture: keyboard-animation_style-before-focus
+[ 15.606] action: key tab
+[ 15.677] action: key tab
+[ 15.747] action: key tab
+[ 15.819] action: key tab
+[ 15.889] action: key tab
+[ 15.958] action: key tab
+[ 16.026] action: key tab
+[ 16.099] action: key tab
+[ 16.170] action: key tab
+[ 16.240] action: key tab
+[ 16.313] action: key tab
+[ 16.387] action: key tab
+[ 16.457] action: key tab
+[ 16.525] action: key tab
+[ 16.593] action: key tab
+[ 16.670] action: key tab
+[ 16.740] action: key tab
+[ 16.813] action: key tab
+[ 16.883] action: key tab
+[ 16.954] action: key tab
+[ 17.026] action: key tab
+[ 17.103] action: key tab
+[ 17.184] action: key tab
+[ 17.257] action: key tab
+[ 17.328] action: key tab
+[ 17.403] action: key tab
+[ 17.472] action: key tab
+[ 17.784] capture: keyboard-animation_style-focused
+[ 17.885] action: key enter
+[ 18.346] capture: keyboard-animation_style-after-enter
+MATRIX PASS settings keyboard/animation style Cinema: tabs=27 activation=True exclusive=True value='comet' focused=['Cinema'] focus-diff=11.4929/0.1229 states=['enabled', 'focusable', 'focused', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] pressed={"Cinema": true, "Halo": false, "Mist": false, "Neon": false, "Vapor": false}
+[ 19.326] finish: checks=0 failed=0 exit=-15
+[  0.017] launch: pid=423557 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.889] action: key ctrl+5
+[  6.027] action: scroll direction=5 clicks=1
+[  6.429] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.320] action: scroll direction=5 clicks=1
+[  7.884] action: scroll direction=5 clicks=1
+[  8.423] action: scroll direction=5 clicks=1
+[  8.968] action: scroll direction=5 clicks=1
+[  9.526] action: scroll direction=5 clicks=1
+[ 10.076] action: scroll direction=5 clicks=1
+[ 10.639] action: scroll direction=5 clicks=1
+[ 11.199] action: scroll direction=5 clicks=1
+[ 11.766] action: scroll direction=5 clicks=1
+[ 12.371] action: scroll direction=5 clicks=1
+[ 12.926] action: scroll direction=5 clicks=1
+[ 13.476] action: scroll direction=5 clicks=1
+[ 14.071] action: scroll direction=5 clicks=1
+[ 14.629] action: scroll direction=5 clicks=1
+[ 15.181] action: scroll direction=5 clicks=1
+[ 15.587] capture: keyboard-animation_style-before-focus
+[ 15.616] action: key tab
+[ 15.686] action: key tab
+[ 15.757] action: key tab
+[ 15.828] action: key tab
+[ 15.902] action: key tab
+[ 15.973] action: key tab
+[ 16.046] action: key tab
+[ 16.117] action: key tab
+[ 16.189] action: key tab
+[ 16.266] action: key tab
+[ 16.338] action: key tab
+[ 16.406] action: key tab
+[ 16.480] action: key tab
+[ 16.552] action: key tab
+[ 16.625] action: key tab
+[ 16.696] action: key tab
+[ 16.767] action: key tab
+[ 16.837] action: key tab
+[ 16.907] action: key tab
+[ 16.981] action: key tab
+[ 17.050] action: key tab
+[ 17.119] action: key tab
+[ 17.188] action: key tab
+[ 17.256] action: key tab
+[ 17.335] action: key tab
+[ 17.403] action: key tab
+[ 17.471] action: key tab
+[ 17.544] action: key tab
+[ 17.814] capture: keyboard-animation_style-focused
+[ 17.908] action: key enter
+[ 18.370] capture: keyboard-animation_style-after-enter
+MATRIX PASS settings keyboard/animation style Mist: tabs=28 activation=True exclusive=True value='mist' focused=['Mist'] focus-diff=11.6952/0.1277 states=['enabled', 'focusable', 'focused', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] pressed={"Cinema": false, "Halo": false, "Mist": true, "Neon": false, "Vapor": false}
+[ 19.314] finish: checks=0 failed=0 exit=-15
+[  0.016] launch: pid=423967 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.969] action: key ctrl+5
+[  6.118] action: scroll direction=5 clicks=1
+[  6.523] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.414] action: scroll direction=5 clicks=1
+[  7.982] action: scroll direction=5 clicks=1
+[  8.533] action: scroll direction=5 clicks=1
+[  9.109] action: scroll direction=5 clicks=1
+[  9.672] action: scroll direction=5 clicks=1
+[ 10.244] action: scroll direction=5 clicks=1
+[ 10.815] action: scroll direction=5 clicks=1
+[ 11.364] action: scroll direction=5 clicks=1
+[ 11.908] action: scroll direction=5 clicks=1
+[ 12.451] action: scroll direction=5 clicks=1
+[ 12.993] action: scroll direction=5 clicks=1
+[ 13.540] action: scroll direction=5 clicks=1
+[ 14.099] action: scroll direction=5 clicks=1
+[ 14.648] action: scroll direction=5 clicks=1
+[ 15.199] action: scroll direction=5 clicks=1
+[ 15.621] capture: keyboard-animation_style-before-focus
+[ 15.656] action: key tab
+[ 15.729] action: key tab
+[ 15.799] action: key tab
+[ 15.873] action: key tab
+[ 15.945] action: key tab
+[ 16.015] action: key tab
+[ 16.085] action: key tab
+[ 16.155] action: key tab
+[ 16.229] action: key tab
+[ 16.298] action: key tab
+[ 16.367] action: key tab
+[ 16.436] action: key tab
+[ 16.509] action: key tab
+[ 16.578] action: key tab
+[ 16.652] action: key tab
+[ 16.727] action: key tab
+[ 16.796] action: key tab
+[ 16.864] action: key tab
+[ 16.933] action: key tab
+[ 17.001] action: key tab
+[ 17.078] action: key tab
+[ 17.156] action: key tab
+[ 17.231] action: key tab
+[ 17.300] action: key tab
+[ 17.368] action: key tab
+[ 17.440] action: key tab
+[ 17.512] action: key tab
+[ 17.580] action: key tab
+[ 17.649] action: key tab
+[ 17.917] capture: keyboard-animation_style-focused
+[ 17.997] action: key enter
+[ 18.441] capture: keyboard-animation_style-after-enter
+MATRIX PASS settings keyboard/animation style Halo: tabs=29 activation=True exclusive=True value='halo' focused=['Halo'] focus-diff=11.6719/0.1271 states=['enabled', 'focusable', 'focused', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] pressed={"Cinema": false, "Halo": true, "Mist": false, "Neon": false, "Vapor": false}
+[ 19.308] finish: checks=0 failed=0 exit=-15
+[  0.019] launch: pid=424376 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.909] action: key ctrl+5
+[  6.057] action: scroll direction=5 clicks=1
+[  6.457] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.348] action: scroll direction=5 clicks=1
+[  7.913] action: scroll direction=5 clicks=1
+[  8.468] action: scroll direction=5 clicks=1
+[  9.043] action: scroll direction=5 clicks=1
+[  9.610] action: scroll direction=5 clicks=1
+[ 10.224] action: scroll direction=5 clicks=1
+[ 10.765] action: scroll direction=5 clicks=1
+[ 11.339] action: scroll direction=5 clicks=1
+[ 11.909] action: scroll direction=5 clicks=1
+[ 12.474] action: scroll direction=5 clicks=1
+[ 13.020] action: scroll direction=5 clicks=1
+[ 13.577] action: scroll direction=5 clicks=1
+[ 14.128] action: scroll direction=5 clicks=1
+[ 14.697] action: scroll direction=5 clicks=1
+[ 15.274] action: scroll direction=5 clicks=1
+[ 15.828] action: scroll direction=5 clicks=1
+[ 16.384] action: scroll direction=5 clicks=1
+[ 16.957] action: scroll direction=5 clicks=1
+[ 17.502] action: scroll direction=5 clicks=1
+[ 18.046] action: scroll direction=5 clicks=1
+[ 18.606] action: scroll direction=5 clicks=1
+[ 19.180] action: scroll direction=5 clicks=1
+[ 19.604] capture: keyboard-background_intensity-before-focus
+[ 19.635] action: key tab
+[ 19.710] action: key tab
+[ 19.785] action: key tab
+[ 19.860] action: key tab
+[ 19.945] action: key tab
+[ 20.023] action: key tab
+[ 20.102] action: key tab
+[ 20.188] action: key tab
+[ 20.273] action: key tab
+[ 20.353] action: key tab
+[ 20.433] action: key tab
+[ 20.511] action: key tab
+[ 20.598] action: key tab
+[ 20.677] action: key tab
+[ 20.759] action: key tab
+[ 20.866] action: key tab
+[ 20.950] action: key tab
+[ 21.030] action: key tab
+[ 21.110] action: key tab
+[ 21.195] action: key tab
+[ 21.271] action: key tab
+[ 21.350] action: key tab
+[ 21.424] action: key tab
+[ 21.510] action: key tab
+[ 21.582] action: key tab
+[ 21.653] action: key tab
+[ 21.723] action: key tab
+[ 21.798] action: key tab
+[ 21.868] action: key tab
+[ 21.937] action: key tab
+[ 22.010] action: key tab
+[ 22.083] action: key tab
+[ 22.154] action: key tab
+[ 22.233] action: key tab
+[ 22.303] action: key tab
+[ 22.372] action: key tab
+[ 22.445] action: key tab
+[ 22.517] action: key tab
+[ 22.586] action: key tab
+[ 22.654] action: key tab
+[ 22.729] action: key tab
+[ 22.801] action: key tab
+[ 22.870] action: key tab
+[ 22.947] action: key tab
+[ 23.018] action: key tab
+[ 23.087] action: key tab
+[ 23.155] action: key tab
+[ 23.230] action: key tab
+[ 23.300] action: key tab
+[ 23.371] action: key tab
+[ 23.446] action: key tab
+[ 23.516] action: key tab
+[ 23.586] action: key tab
+[ 23.655] action: key tab
+[ 23.725] action: key tab
+[ 23.800] action: key tab
+[ 23.870] action: key tab
+[ 23.940] action: key tab
+[ 24.011] action: key tab
+[ 24.083] action: key tab
+[ 24.152] action: key tab
+[ 24.221] action: key tab
+[ 24.495] capture: keyboard-background_intensity-focused
+[ 24.586] action: key enter
+[ 25.054] capture: keyboard-background_intensity-after-enter
+MATRIX PASS settings keyboard/background intensity 60%: tabs=62 activation=True exclusive=True value=0.6 focused=['60%'] focus-diff=11.6607/0.1269 states=['enabled', 'focusable', 'focused', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] pressed={"100%": false, "130%": false, "60%": true}
+[ 25.838] finish: checks=0 failed=0 exit=-15
+[  0.018] launch: pid=424988 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.911] action: key ctrl+5
+[  6.070] action: scroll direction=5 clicks=1
+[  6.477] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.391] action: scroll direction=5 clicks=1
+[  7.965] action: scroll direction=5 clicks=1
+[  8.535] action: scroll direction=5 clicks=1
+[  9.110] action: scroll direction=5 clicks=1
+[  9.667] action: scroll direction=5 clicks=1
+[ 10.230] action: scroll direction=5 clicks=1
+[ 10.776] action: scroll direction=5 clicks=1
+[ 11.339] action: scroll direction=5 clicks=1
+[ 11.895] action: scroll direction=5 clicks=1
+[ 12.478] action: scroll direction=5 clicks=1
+[ 13.028] action: scroll direction=5 clicks=1
+[ 13.600] action: scroll direction=5 clicks=1
+[ 14.173] action: scroll direction=5 clicks=1
+[ 14.759] action: scroll direction=5 clicks=1
+[ 15.320] action: scroll direction=5 clicks=1
+[ 15.880] action: scroll direction=5 clicks=1
+[ 16.433] action: scroll direction=5 clicks=1
+[ 16.980] action: scroll direction=5 clicks=1
+[ 17.551] action: scroll direction=5 clicks=1
+[ 18.091] action: scroll direction=5 clicks=1
+[ 18.641] action: scroll direction=5 clicks=1
+[ 19.180] action: scroll direction=5 clicks=1
+[ 19.570] capture: keyboard-background_intensity-before-focus
+[ 19.596] action: key tab
+[ 19.666] action: key tab
+[ 19.743] action: key tab
+[ 19.816] action: key tab
+[ 19.894] action: key tab
+[ 19.965] action: key tab
+[ 20.040] action: key tab
+[ 20.111] action: key tab
+[ 20.181] action: key tab
+[ 20.251] action: key tab
+[ 20.325] action: key tab
+[ 20.398] action: key tab
+[ 20.471] action: key tab
+[ 20.544] action: key tab
+[ 20.615] action: key tab
+[ 20.687] action: key tab
+[ 20.758] action: key tab
+[ 20.830] action: key tab
+[ 20.899] action: key tab
+[ 20.976] action: key tab
+[ 21.047] action: key tab
+[ 21.124] action: key tab
+[ 21.199] action: key tab
+[ 21.267] action: key tab
+[ 21.341] action: key tab
+[ 21.414] action: key tab
+[ 21.482] action: key tab
+[ 21.559] action: key tab
+[ 21.630] action: key tab
+[ 21.699] action: key tab
+[ 21.776] action: key tab
+[ 21.846] action: key tab
+[ 21.915] action: key tab
+[ 21.984] action: key tab
+[ 22.059] action: key tab
+[ 22.128] action: key tab
+[ 22.197] action: key tab
+[ 22.265] action: key tab
+[ 22.336] action: key tab
+[ 22.407] action: key tab
+[ 22.479] action: key tab
+[ 22.550] action: key tab
+[ 22.623] action: key tab
+[ 22.704] action: key tab
+[ 22.780] action: key tab
+[ 22.857] action: key tab
+[ 22.929] action: key tab
+[ 22.997] action: key tab
+[ 23.073] action: key tab
+[ 23.150] action: key tab
+[ 23.227] action: key tab
+[ 23.297] action: key tab
+[ 23.370] action: key tab
+[ 23.444] action: key tab
+[ 23.515] action: key tab
+[ 23.587] action: key tab
+[ 23.658] action: key tab
+[ 23.731] action: key tab
+[ 23.805] action: key tab
+[ 23.880] action: key tab
+[ 23.950] action: key tab
+[ 24.024] action: key tab
+[ 24.100] action: key tab
+[ 24.377] capture: keyboard-background_intensity-focused
+[ 24.461] action: key enter
+[ 24.915] capture: keyboard-background_intensity-after-enter
+MATRIX PASS settings keyboard/background intensity 100%: tabs=63 activation=True exclusive=True value=1.0 focused=['100%'] focus-diff=11.5993/0.1254 states=['enabled', 'focusable', 'focused', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] pressed={"100%": true, "130%": false, "60%": false}
+[ 25.870] finish: checks=0 failed=0 exit=-15
+[  0.017] launch: pid=425587 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.659] action: key ctrl+5
+[  5.862] action: scroll direction=5 clicks=1
+[  6.302] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.213] action: scroll direction=5 clicks=1
+[  7.784] action: scroll direction=5 clicks=1
+[  8.347] action: scroll direction=5 clicks=1
+[  8.909] action: scroll direction=5 clicks=1
+[  9.470] action: scroll direction=5 clicks=1
+[ 10.035] action: scroll direction=5 clicks=1
+[ 10.593] action: scroll direction=5 clicks=1
+[ 11.206] action: scroll direction=5 clicks=1
+[ 11.786] action: scroll direction=5 clicks=1
+[ 12.340] action: scroll direction=5 clicks=1
+[ 12.906] action: scroll direction=5 clicks=1
+[ 13.460] action: scroll direction=5 clicks=1
+[ 14.017] action: scroll direction=5 clicks=1
+[ 14.592] action: scroll direction=5 clicks=1
+[ 15.130] action: scroll direction=5 clicks=1
+[ 15.753] action: scroll direction=5 clicks=1
+[ 16.312] action: scroll direction=5 clicks=1
+[ 16.898] action: scroll direction=5 clicks=1
+[ 17.465] action: scroll direction=5 clicks=1
+[ 18.020] action: scroll direction=5 clicks=1
+[ 18.626] action: scroll direction=5 clicks=1
+[ 19.194] action: scroll direction=5 clicks=1
+[ 19.604] capture: keyboard-background_intensity-before-focus
+[ 19.628] action: key tab
+[ 19.700] action: key tab
+[ 19.779] action: key tab
+[ 19.850] action: key tab
+[ 19.920] action: key tab
+[ 19.989] action: key tab
+[ 20.068] action: key tab
+[ 20.143] action: key tab
+[ 20.214] action: key tab
+[ 20.283] action: key tab
+[ 20.363] action: key tab
+[ 20.433] action: key tab
+[ 20.503] action: key tab
+[ 20.576] action: key tab
+[ 20.648] action: key tab
+[ 20.718] action: key tab
+[ 20.787] action: key tab
+[ 20.858] action: key tab
+[ 20.928] action: key tab
+[ 20.997] action: key tab
+[ 21.066] action: key tab
+[ 21.135] action: key tab
+[ 21.211] action: key tab
+[ 21.286] action: key tab
+[ 21.360] action: key tab
+[ 21.431] action: key tab
+[ 21.499] action: key tab
+[ 21.568] action: key tab
+[ 21.640] action: key tab
+[ 21.713] action: key tab
+[ 21.786] action: key tab
+[ 21.857] action: key tab
+[ 21.930] action: key tab
+[ 21.998] action: key tab
+[ 22.070] action: key tab
+[ 22.148] action: key tab
+[ 22.217] action: key tab
+[ 22.290] action: key tab
+[ 22.362] action: key tab
+[ 22.437] action: key tab
+[ 22.508] action: key tab
+[ 22.577] action: key tab
+[ 22.653] action: key tab
+[ 22.725] action: key tab
+[ 22.800] action: key tab
+[ 22.870] action: key tab
+[ 22.942] action: key tab
+[ 23.014] action: key tab
+[ 23.085] action: key tab
+[ 23.160] action: key tab
+[ 23.233] action: key tab
+[ 23.310] action: key tab
+[ 23.383] action: key tab
+[ 23.452] action: key tab
+[ 23.531] action: key tab
+[ 23.599] action: key tab
+[ 23.671] action: key tab
+[ 23.747] action: key tab
+[ 23.816] action: key tab
+[ 23.891] action: key tab
+[ 23.971] action: key tab
+[ 24.044] action: key tab
+[ 24.114] action: key tab
+[ 24.185] action: key tab
+[ 24.415] capture: keyboard-background_intensity-focused
+[ 24.498] action: key enter
+[ 24.983] capture: keyboard-background_intensity-after-enter
+MATRIX PASS settings keyboard/background intensity 130%: tabs=64 activation=True exclusive=True value=1.3 focused=['130%'] focus-diff=11.6089/0.1257 states=['enabled', 'focusable', 'focused', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] pressed={"100%": false, "130%": true, "60%": false}
+[ 25.861] finish: checks=0 failed=0 exit=-15
+[  1.447] launch: pid=426192 viewport=700x620 theme=light locale=ru auth=True
+[  6.278] action: key ctrl+5
+[  7.392] action: scroll direction=5 clicks=1
+[  7.852] action: scroll direction=5 clicks=1
+[  8.253] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1273,1033
+[  9.141] action: scroll direction=5 clicks=1
+[  9.677] action: scroll direction=5 clicks=1
+[ 10.212] action: scroll direction=5 clicks=1
+[ 10.760] action: scroll direction=5 clicks=1
+[ 11.304] action: scroll direction=5 clicks=1
+[ 11.862] action: scroll direction=5 clicks=1
+[ 12.412] action: scroll direction=5 clicks=1
+[ 12.962] action: scroll direction=5 clicks=1
+[ 13.505] action: scroll direction=5 clicks=1
+[ 14.062] action: scroll direction=5 clicks=1
+[ 14.605] action: scroll direction=5 clicks=1
+[ 15.214] action: scroll direction=5 clicks=1
+[ 15.763] action: scroll direction=5 clicks=1
+[ 16.358] action: scroll direction=5 clicks=1
+[ 17.975] capture: narrow-animation-quality
+MATRIX PASS settings narrow/animation quality compact geometry: wrapped-rows=False ys=[991, 991, 991, 991, 991] records={'Авто': {'extents': (1032, 991, 53, 32), 'states': ['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible'], 'line': 29398}, 'Полные': {'extents': (1093, 991, 74, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29398}, 'Баланс': {'extents': (1175, 991, 70, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29398}, 'Минимум': {'extents': (1253, 991, 87, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29398}, 'Эконом': {'extents': (1348, 991, 74, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29398}}
+[ 18.290] action: scroll direction=5 clicks=1
+[ 19.947] capture: narrow-animation-style
+MATRIX PASS settings narrow/animation style compact geometry: wrapped-rows=False ys=[1041, 1041, 1041, 1041, 1041] records={'Авто': {'extents': (1032, 991, 53, 32), 'states': ['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible'], 'line': 29398}, 'Полные': {'extents': (1093, 991, 74, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29398}, 'Баланс': {'extents': (1175, 991, 70, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29398}, 'Минимум': {'extents': (1253, 991, 87, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29398}, 'Эконом': {'extents': (1348, 991, 74, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29398}, 'Vapor': {'extents': (1032, 1041, 60, 32), 'states': ['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible'], 'line': 29417}, 'Neon': {'extents': (1100, 1041, 56, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29417}, 'Cinema': {'extents': (1164, 1041, 71, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29417}, 'Mist': {'extents': (1243, 1041, 49, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29417}, 'Halo': {'extents': (1300, 1041, 51, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29417}}
+[ 20.258] action: scroll direction=5 clicks=1
+[ 20.787] action: scroll direction=5 clicks=1
+[ 21.337] action: scroll direction=5 clicks=1
+[ 21.888] action: scroll direction=5 clicks=1
+[ 22.437] action: scroll direction=5 clicks=1
+[ 22.989] action: scroll direction=5 clicks=1
+[ 23.537] action: scroll direction=5 clicks=1
+[ 24.088] action: scroll direction=5 clicks=1
+[ 25.150] capture: narrow-background-intensity
+MATRIX PASS settings narrow/background intensity compact geometry: wrapped-rows=False ys=[976, 976, 976] records={'Авто': {'extents': (1032, 991, 53, 32), 'states': ['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible'], 'line': 29398}, 'Полные': {'extents': (1093, 991, 74, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29398}, 'Баланс': {'extents': (1175, 991, 70, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29398}, 'Минимум': {'extents': (1253, 991, 87, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29398}, 'Эконом': {'extents': (1348, 991, 74, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29398}, 'Vapor': {'extents': (1032, 1041, 60, 32), 'states': ['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible'], 'line': 29417}, 'Neon': {'extents': (1100, 1041, 56, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29417}, 'Cinema': {'extents': (1164, 1041, 71, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29417}, 'Mist': {'extents': (1243, 1041, 49, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29417}, 'Halo': {'extents': (1300, 1041, 51, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29417}, '60%': {'extents': (1231, 976, 52, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29522}, '100%': {'extents': (1291, 976, 58, 32), 'states': ['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible'], 'line': 29522}, '130%': {'extents': (1357, 976, 57, 32), 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'line': 29522}}
+[ 25.709] finish: checks=0 failed=0 exit=-15
+[  0.018] launch: pid=426729 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.946] action: key ctrl+5
+[  6.108] action: scroll direction=5 clicks=1
+[  6.511] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.549] capture: restart-animation_quality-auto
+MATRIX PASS settings restart persistence/animation quality Авто: pressed=True exclusive=True value='auto' states={"Авто": true, "Баланс": false, "Минимум": false, "Полные": false, "Эконом": false}
+[  8.269] finish: checks=0 failed=0 exit=-15
+[  0.021] launch: pid=426863 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.989] action: key ctrl+5
+[  6.143] action: scroll direction=5 clicks=1
+[  6.554] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.563] capture: restart-animation_quality-full
+MATRIX PASS settings restart persistence/animation quality Полные: pressed=True exclusive=True value='full' states={"Авто": false, "Баланс": false, "Минимум": false, "Полные": true, "Эконом": false}
+[  8.261] finish: checks=0 failed=0 exit=-15
+[  0.021] launch: pid=427009 viewport=1120x700 theme=dark locale=ru auth=True
+[  5.012] action: key ctrl+5
+[  6.159] action: scroll direction=5 clicks=1
+[  6.588] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.639] capture: restart-animation_quality-balanced
+MATRIX PASS settings restart persistence/animation quality Баланс: pressed=True exclusive=True value='balanced' states={"Авто": false, "Баланс": true, "Минимум": false, "Полные": false, "Эконом": false}
+[  8.258] finish: checks=0 failed=0 exit=-15
+[  0.017] launch: pid=427142 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.897] action: key ctrl+5
+[  6.026] action: scroll direction=5 clicks=1
+[  6.445] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.465] capture: restart-animation_quality-minimal
+MATRIX PASS settings restart persistence/animation quality Минимум: pressed=True exclusive=True value='minimal' states={"Авто": false, "Баланс": false, "Минимум": true, "Полные": false, "Эконом": false}
+[  7.795] finish: checks=0 failed=0 exit=-15
+[  0.020] launch: pid=427256 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.933] action: key ctrl+5
+[  6.104] action: scroll direction=5 clicks=1
+[  6.500] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.532] capture: restart-animation_quality-eco
+MATRIX PASS settings restart persistence/animation quality Эконом: pressed=True exclusive=True value='eco' states={"Авто": false, "Баланс": false, "Минимум": false, "Полные": false, "Эконом": true}
+[  8.311] finish: checks=0 failed=0 exit=-15
+[  0.030] launch: pid=427366 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.883] action: key ctrl+5
+[  6.028] action: scroll direction=5 clicks=1
+[  6.441] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.482] capture: restart-animation_style-nebula
+MATRIX PASS settings restart persistence/animation style Vapor: pressed=True exclusive=True value='nebula' states={"Cinema": false, "Halo": false, "Mist": false, "Neon": false, "Vapor": true}
+[  7.803] finish: checks=0 failed=0 exit=-15
+[  0.019] launch: pid=427486 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.909] action: key ctrl+5
+[  6.025] action: scroll direction=5 clicks=1
+[  6.421] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.410] capture: restart-animation_style-aurora
+MATRIX PASS settings restart persistence/animation style Neon: pressed=True exclusive=True value='aurora' states={"Cinema": false, "Halo": false, "Mist": false, "Neon": true, "Vapor": false}
+[  7.749] finish: checks=0 failed=0 exit=-15
+[  0.017] launch: pid=427593 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.934] action: key ctrl+5
+[  6.073] action: scroll direction=5 clicks=1
+[  6.473] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.508] capture: restart-animation_style-comet
+MATRIX PASS settings restart persistence/animation style Cinema: pressed=True exclusive=True value='comet' states={"Cinema": true, "Halo": false, "Mist": false, "Neon": false, "Vapor": false}
+[  7.743] finish: checks=0 failed=0 exit=-15
+[  0.017] launch: pid=427700 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.983] action: key ctrl+5
+[  6.138] action: scroll direction=5 clicks=1
+[  6.605] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.925] capture: restart-animation_style-mist
+MATRIX PASS settings restart persistence/animation style Mist: pressed=True exclusive=True value='mist' states={"Cinema": false, "Halo": false, "Mist": true, "Neon": false, "Vapor": false}
+[  8.252] finish: checks=0 failed=0 exit=-15
+[  0.033] launch: pid=427806 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.953] action: key ctrl+5
+[  6.093] action: scroll direction=5 clicks=1
+[  6.499] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.531] capture: restart-animation_style-halo
+MATRIX PASS settings restart persistence/animation style Halo: pressed=True exclusive=True value='halo' states={"Cinema": false, "Halo": true, "Mist": false, "Neon": false, "Vapor": false}
+[  7.956] finish: checks=0 failed=0 exit=-15
+[  0.021] launch: pid=427924 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.905] action: key ctrl+5
+[  6.075] action: scroll direction=5 clicks=1
+[  6.476] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.353] capture: restart-background_intensity-0.6
+MATRIX PASS settings restart persistence/background intensity 60%: pressed=True exclusive=True value=0.6 states={"100%": false, "130%": false, "60%": true}
+[  7.758] finish: checks=0 failed=0 exit=-15
+[  0.023] launch: pid=428040 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.943] action: key ctrl+5
+[  6.104] action: scroll direction=5 clicks=1
+[  6.527] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.452] capture: restart-background_intensity-1.0
+MATRIX PASS settings restart persistence/background intensity 100%: pressed=True exclusive=True value=1.0 states={"100%": true, "130%": false, "60%": false}
+[  7.777] finish: checks=0 failed=0 exit=-15
+[  0.019] launch: pid=428171 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.906] action: key ctrl+5
+[  6.057] action: scroll direction=5 clicks=1
+[  6.451] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051
+[  7.375] capture: restart-background_intensity-1.3
+MATRIX PASS settings restart persistence/background intensity 130%: pressed=True exclusive=True value=1.3 states={"100%": false, "130%": true, "60%": false}
+[  7.754] finish: checks=0 failed=0 exit=-15
+[  1.285] launch: pid=428284 viewport=1120x800 theme=dark locale=ru auth=True
+[  6.097] action: mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,823
+[  7.402] action: mouse-click 'Слушать — Synthetic Episode Alpha' occurrence=0 button=1 modifiers=none at=1210,752
+[ 11.241] action: key ctrl+1
+[ 11.857] action: mousemove fraction=0.98,0.98
+[ 12.293] capture: visual-00-playing-fixture
+MATRIX PASS visual fixture/deterministic synthetic playback active: started=True
+[ 12.332] action: key ctrl+5
+[ 13.057] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1203,1099
+[ 13.864] action: scroll direction=5 clicks=1
+[ 14.425] action: scroll direction=5 clicks=1
+[ 14.987] action: scroll direction=5 clicks=1
+[ 15.537] action: scroll direction=5 clicks=1
+[ 16.111] action: scroll direction=5 clicks=1
+[ 16.697] action: scroll direction=5 clicks=1
+[ 17.271] action: scroll direction=5 clicks=1
+[ 17.829] action: scroll direction=5 clicks=1
+[ 18.396] action: scroll direction=5 clicks=1
+[ 18.947] action: scroll direction=5 clicks=1
+[ 19.524] action: scroll direction=5 clicks=1
+[ 20.094] action: scroll direction=5 clicks=1
+[ 20.651] action: scroll direction=5 clicks=1
+[ 21.211] action: scroll direction=5 clicks=1
+[ 21.758] action: scroll direction=5 clicks=1
+[ 22.254] action: mouse-click 'Neon' occurrence=0 button=1 modifiers=none at=1058,1123
+[ 22.844] action: mouse-click 'Баланс' occurrence=0 button=1 modifiers=none at=1140,995
+[ 23.182] action: key ctrl+1
+[ 23.751] action: mousemove fraction=0.98,0.98
+[ 23.943] action: key ctrl+5
+[ 24.809] action: scroll direction=5 clicks=1
+[ 25.393] action: scroll direction=5 clicks=1
+[ 25.968] action: scroll direction=5 clicks=1
+[ 26.544] action: scroll direction=5 clicks=1
+[ 27.107] action: scroll direction=5 clicks=1
+[ 27.671] action: scroll direction=5 clicks=1
+[ 28.238] action: scroll direction=5 clicks=1
+[ 28.789] action: scroll direction=5 clicks=1
+[ 29.346] action: scroll direction=5 clicks=1
+[ 29.910] action: scroll direction=5 clicks=1
+[ 30.478] action: scroll direction=5 clicks=1
+[ 31.054] action: scroll direction=5 clicks=1
+[ 31.638] action: scroll direction=5 clicks=1
+[ 32.155] action: mouse-click 'Авто' occurrence=0 button=1 modifiers=none at=988,1151
+[ 32.480] action: key ctrl+1
+[ 33.046] action: mousemove fraction=0.98,0.98
+MATRIX PASS visual cadence/quality Авто: {"active_pairs": 0, "active_ratio": 0.0, "changes_per_sec": 0.0, "max_diff": 0.0, "mean_diff": 0.0, "pairs": 119}
+[ 36.264] action: key ctrl+5
+[ 37.078] action: scroll direction=5 clicks=1
+[ 37.636] action: scroll direction=5 clicks=1
+[ 38.208] action: scroll direction=5 clicks=1
+[ 38.812] action: scroll direction=5 clicks=1
+[ 39.381] action: scroll direction=5 clicks=1
+[ 39.949] action: scroll direction=5 clicks=1
+[ 40.513] action: scroll direction=5 clicks=1
+[ 41.082] action: scroll direction=5 clicks=1
+[ 41.628] action: scroll direction=5 clicks=1
+[ 42.203] action: scroll direction=5 clicks=1
+[ 42.770] action: scroll direction=5 clicks=1
+[ 43.358] action: scroll direction=5 clicks=1
+[ 43.914] action: scroll direction=5 clicks=1
+[ 44.432] action: mouse-click 'Полные' occurrence=0 button=1 modifiers=none at=1060,1151
+[ 44.757] action: key ctrl+1
+[ 45.322] action: mousemove fraction=0.98,0.98
+MATRIX PASS visual cadence/quality Полные: {"active_pairs": 60, "active_ratio": 0.5042016806722689, "changes_per_sec": 30.252100840336134, "max_diff": 0.14491173998318857, "mean_diff": 0.04784314510337618, "pairs": 119}
+[ 48.624] action: key ctrl+5
+[ 49.475] action: scroll direction=5 clicks=1
+[ 50.078] action: scroll direction=5 clicks=1
+[ 50.648] action: scroll direction=5 clicks=1
+[ 51.244] action: scroll direction=5 clicks=1
+[ 51.817] action: scroll direction=5 clicks=1
+[ 52.358] action: scroll direction=5 clicks=1
+[ 52.927] action: scroll direction=5 clicks=1
+[ 53.628] action: scroll direction=5 clicks=1
+[ 54.186] action: scroll direction=5 clicks=1
+[ 54.790] action: scroll direction=5 clicks=1
+[ 55.354] action: scroll direction=5 clicks=1
+[ 55.919] action: scroll direction=5 clicks=1
+[ 56.488] action: scroll direction=5 clicks=1
+[ 57.058] action: mouse-click 'Баланс' occurrence=0 button=1 modifiers=none at=1140,1151
+[ 57.381] action: key ctrl+1
+[ 57.946] action: mousemove fraction=0.98,0.98
+MATRIX PASS visual cadence/quality Баланс: {"active_pairs": 59, "active_ratio": 0.4957983193277311, "changes_per_sec": 29.747899159663863, "max_diff": 0.1275063042869151, "mean_diff": 0.046754710850437114, "pairs": 119}
+[ 61.324] action: key ctrl+5
+[ 62.186] action: scroll direction=5 clicks=1
+[ 62.767] action: scroll direction=5 clicks=1
+[ 63.336] action: scroll direction=5 clicks=1
+[ 63.910] action: scroll direction=5 clicks=1
+[ 64.455] action: scroll direction=5 clicks=1
+[ 65.039] action: scroll direction=5 clicks=1
+[ 65.619] action: scroll direction=5 clicks=1
+[ 66.177] action: scroll direction=5 clicks=1
+[ 66.746] action: scroll direction=5 clicks=1
+[ 67.311] action: scroll direction=5 clicks=1
+[ 67.883] action: scroll direction=5 clicks=1
+[ 68.445] action: scroll direction=5 clicks=1
+[ 68.995] action: scroll direction=5 clicks=1
+[ 69.503] action: mouse-click 'Минимум' occurrence=0 button=1 modifiers=none at=1226,1151
+[ 69.823] action: key ctrl+1
+[ 70.397] action: mousemove fraction=0.98,0.98
+MATRIX PASS visual cadence/quality Минимум: {"active_pairs": 12, "active_ratio": 0.10084033613445378, "changes_per_sec": 6.050420168067227, "max_diff": 0.41438498178761557, "mean_diff": 0.03459571332035196, "pairs": 119}
+[ 73.708] action: key ctrl+5
+[ 74.531] action: scroll direction=5 clicks=1
+[ 75.116] action: scroll direction=5 clicks=1
+[ 75.665] action: scroll direction=5 clicks=1
+[ 76.233] action: scroll direction=5 clicks=1
+[ 76.795] action: scroll direction=5 clicks=1
+[ 77.365] action: scroll direction=5 clicks=1
+[ 77.916] action: scroll direction=5 clicks=1
+[ 78.479] action: scroll direction=5 clicks=1
+[ 79.046] action: scroll direction=5 clicks=1
+[ 79.591] action: scroll direction=5 clicks=1
+[ 80.144] action: scroll direction=5 clicks=1
+[ 80.706] action: scroll direction=5 clicks=1
+[ 81.276] action: scroll direction=5 clicks=1
+[ 81.768] action: mouse-click 'Эконом' occurrence=0 button=1 modifiers=none at=1315,1151
+[ 82.088] action: key ctrl+1
+[ 82.655] action: mousemove fraction=0.98,0.98
+MATRIX PASS visual cadence/quality Эконом: {"active_pairs": 0, "active_ratio": 0.0, "changes_per_sec": 0.0, "max_diff": 0.0, "mean_diff": 0.0, "pairs": 119}
+MATRIX PASS visual cadence/quality cadence floor and software Auto still-state: changes/s full=30.25 balanced=29.75 minimal=6.05 eco=0.00 auto=0.00
+MATRIX BLOCKED visual cadence/Full 60 fps versus Balanced 30 fps separation: measured full=30.25/s balanced=29.75/s on software-rendered /dev/dri-absent VM; only upper-bound max-fps behavior is proven
+[ 86.124] action: key ctrl+5
+[ 86.929] action: scroll direction=5 clicks=1
+[ 87.509] action: scroll direction=5 clicks=1
+[ 88.063] action: scroll direction=5 clicks=1
+[ 88.638] action: scroll direction=5 clicks=1
+[ 89.212] action: scroll direction=5 clicks=1
+[ 89.774] action: scroll direction=5 clicks=1
+[ 90.329] action: scroll direction=5 clicks=1
+[ 90.928] action: scroll direction=5 clicks=1
+[ 91.494] action: scroll direction=5 clicks=1
+[ 92.068] action: scroll direction=5 clicks=1
+[ 92.648] action: scroll direction=5 clicks=1
+[ 93.221] action: scroll direction=5 clicks=1
+[ 93.785] action: scroll direction=5 clicks=1
+[ 94.390] action: scroll direction=5 clicks=1
+[ 94.988] action: scroll direction=5 clicks=1
+[ 95.482] action: mouse-click 'Vapor' occurrence=0 button=1 modifiers=none at=992,1123
+[ 95.803] action: key ctrl+1
+[ 96.369] action: mousemove fraction=0.98,0.98
+[ 97.182] capture: visual-style-nebula
+[ 97.233] action: key ctrl+5
+[ 98.011] action: scroll direction=5 clicks=1
+[ 98.566] action: scroll direction=5 clicks=1
+[ 99.140] action: scroll direction=5 clicks=1
+[ 99.723] action: scroll direction=5 clicks=1
+[100.274] action: scroll direction=5 clicks=1
+[100.817] action: scroll direction=5 clicks=1
+[101.394] action: scroll direction=5 clicks=1
+[101.968] action: scroll direction=5 clicks=1
+[102.534] action: scroll direction=5 clicks=1
+[103.123] action: scroll direction=5 clicks=1
+[103.688] action: scroll direction=5 clicks=1
+[104.251] action: scroll direction=5 clicks=1
+[104.836] action: scroll direction=5 clicks=1
+[105.407] action: scroll direction=5 clicks=1
+[105.984] action: scroll direction=5 clicks=1
+[106.491] action: mouse-click 'Neon' occurrence=0 button=1 modifiers=none at=1058,1123
+[106.816] action: key ctrl+1
+[107.382] action: mousemove fraction=0.98,0.98
+[108.213] capture: visual-style-aurora
+[108.270] action: key ctrl+5
+[109.070] action: scroll direction=5 clicks=1
+[109.619] action: scroll direction=5 clicks=1
+[110.200] action: scroll direction=5 clicks=1
+[110.758] action: scroll direction=5 clicks=1
+[111.341] action: scroll direction=5 clicks=1
+[111.903] action: scroll direction=5 clicks=1
+[112.462] action: scroll direction=5 clicks=1
+[113.037] action: scroll direction=5 clicks=1
+[113.597] action: scroll direction=5 clicks=1
+[114.182] action: scroll direction=5 clicks=1
+[114.772] action: scroll direction=5 clicks=1
+[115.321] action: scroll direction=5 clicks=1
+[115.879] action: scroll direction=5 clicks=1
+[116.512] action: scroll direction=5 clicks=1
+[117.086] action: scroll direction=5 clicks=1
+[117.612] action: mouse-click 'Cinema' occurrence=0 button=1 modifiers=none at=1129,1123
+[117.935] action: key ctrl+1
+[118.506] action: mousemove fraction=0.98,0.98
+[119.292] capture: visual-style-comet
+[119.344] action: key ctrl+5
+[120.157] action: scroll direction=5 clicks=1
+[120.733] action: scroll direction=5 clicks=1
+[121.290] action: scroll direction=5 clicks=1
+[121.868] action: scroll direction=5 clicks=1
+[122.426] action: scroll direction=5 clicks=1
+[123.028] action: scroll direction=5 clicks=1
+[123.589] action: scroll direction=5 clicks=1
+[124.145] action: scroll direction=5 clicks=1
+[124.711] action: scroll direction=5 clicks=1
+[125.281] action: scroll direction=5 clicks=1
+[125.835] action: scroll direction=5 clicks=1
+[126.425] action: scroll direction=5 clicks=1
+[126.982] action: scroll direction=5 clicks=1
+[127.554] action: scroll direction=5 clicks=1
+[128.116] action: scroll direction=5 clicks=1
+[128.640] action: mouse-click 'Mist' occurrence=0 button=1 modifiers=none at=1197,1123
+[128.966] action: key ctrl+1
+[129.532] action: mousemove fraction=0.98,0.98
+[130.334] capture: visual-style-mist
+[130.402] action: key ctrl+5
+[131.234] action: scroll direction=5 clicks=1
+[131.804] action: scroll direction=5 clicks=1
+[132.386] action: scroll direction=5 clicks=1
+[132.963] action: scroll direction=5 clicks=1
+[133.545] action: scroll direction=5 clicks=1
+[134.095] action: scroll direction=5 clicks=1
+[134.668] action: scroll direction=5 clicks=1
+[135.220] action: scroll direction=5 clicks=1
+[135.810] action: scroll direction=5 clicks=1
+[136.379] action: scroll direction=5 clicks=1
+[136.953] action: scroll direction=5 clicks=1
+[137.499] action: scroll direction=5 clicks=1
+[138.056] action: scroll direction=5 clicks=1
+[138.643] action: scroll direction=5 clicks=1
+[139.221] action: scroll direction=5 clicks=1
+[139.725] action: mouse-click 'Halo' occurrence=0 button=1 modifiers=none at=1255,1123
+[140.048] action: key ctrl+1
+[140.617] action: mousemove fraction=0.98,0.98
+[141.378] capture: visual-style-halo
+MATRIX PASS visual style/all five animation styles: min-pair-mean-diff=6.897 pairs={'nebula-aurora': 15.885141496217427, 'nebula-comet': 13.798307649201456, 'nebula-mist': 19.51953488372093, 'nebula-halo': 16.65275707481087, 'aurora-comet': 6.897444662370412, 'aurora-mist': 8.193880638834408, 'aurora-halo': 16.0396805827963, 'comet-mist': 12.86850938638274, 'comet-halo': 10.585825161109554, 'mist-halo': 19.329829083776968}
+[141.448] action: key ctrl+5
+[142.264] action: scroll direction=5 clicks=1
+[142.836] action: scroll direction=5 clicks=1
+[143.414] action: scroll direction=5 clicks=1
+[143.978] action: scroll direction=5 clicks=1
+[144.586] action: scroll direction=5 clicks=1
+[145.157] action: scroll direction=5 clicks=1
+[145.704] action: scroll direction=5 clicks=1
+[146.271] action: scroll direction=5 clicks=1
+[146.836] action: scroll direction=5 clicks=1
+[147.394] action: scroll direction=5 clicks=1
+[147.989] action: scroll direction=5 clicks=1
+[148.566] action: scroll direction=5 clicks=1
+[149.138] action: scroll direction=5 clicks=1
+[149.684] action: scroll direction=5 clicks=1
+[150.234] action: scroll direction=5 clicks=1
+[150.737] action: mouse-click 'Halo' occurrence=0 button=1 modifiers=none at=1255,1123
+[151.296] action: mouse-click 'Эконом' occurrence=0 button=1 modifiers=none at=1315,995
+[151.624] action: key ctrl+1
+[152.189] action: mousemove fraction=0.98,0.98
+[152.384] action: key ctrl+5
+[153.170] action: scroll direction=5 clicks=1
+[153.745] action: scroll direction=5 clicks=1
+[154.313] action: scroll direction=5 clicks=1
+[154.888] action: scroll direction=5 clicks=1
+[155.448] action: scroll direction=5 clicks=1
+[156.037] action: scroll direction=5 clicks=1
+[156.656] action: scroll direction=5 clicks=1
+[157.243] action: scroll direction=5 clicks=1
+[157.836] action: scroll direction=5 clicks=1
+[158.399] action: scroll direction=5 clicks=1
+[158.945] action: scroll direction=5 clicks=1
+[159.501] action: scroll direction=5 clicks=1
+[160.053] action: scroll direction=5 clicks=1
+[160.607] action: scroll direction=5 clicks=1
+[161.215] action: scroll direction=5 clicks=1
+[161.793] action: scroll direction=5 clicks=1
+[162.356] action: scroll direction=5 clicks=1
+[162.902] action: scroll direction=5 clicks=1
+[163.464] action: scroll direction=5 clicks=1
+[164.015] action: scroll direction=5 clicks=1
+[164.569] action: scroll direction=5 clicks=1
+[165.222] action: scroll direction=5 clicks=1
+[165.726] action: mouse-click '60%' occurrence=0 button=1 modifiers=none at=1187,1136
+[166.047] action: key ctrl+1
+[166.611] action: mousemove fraction=0.98,0.98
+[167.304] capture: visual-intensity-0.6
+[167.355] action: key ctrl+5
+[168.184] action: scroll direction=5 clicks=1
+[168.764] action: scroll direction=5 clicks=1
+[169.332] action: scroll direction=5 clicks=1
+[169.883] action: scroll direction=5 clicks=1
+[170.443] action: scroll direction=5 clicks=1
+[171.001] action: scroll direction=5 clicks=1
+[171.551] action: scroll direction=5 clicks=1
+[172.115] action: scroll direction=5 clicks=1
+[172.682] action: scroll direction=5 clicks=1
+[173.265] action: scroll direction=5 clicks=1
+[173.838] action: scroll direction=5 clicks=1
+[174.411] action: scroll direction=5 clicks=1
+[174.966] action: scroll direction=5 clicks=1
+[175.520] action: scroll direction=5 clicks=1
+[176.118] action: scroll direction=5 clicks=1
+[176.683] action: scroll direction=5 clicks=1
+[177.239] action: scroll direction=5 clicks=1
+[177.815] action: scroll direction=5 clicks=1
+[178.401] action: scroll direction=5 clicks=1
+[178.986] action: scroll direction=5 clicks=1
+[179.561] action: scroll direction=5 clicks=1
+[180.133] action: scroll direction=5 clicks=1
+[180.655] action: mouse-click '100%' occurrence=0 button=1 modifiers=none at=1250,1136
+[180.982] action: key ctrl+1
+[181.548] action: mousemove fraction=0.98,0.98
+[182.292] capture: visual-intensity-1.0
+[182.343] action: key ctrl+5
+[183.135] action: scroll direction=5 clicks=1
+[183.686] action: scroll direction=5 clicks=1
+[184.272] action: scroll direction=5 clicks=1
+[184.843] action: scroll direction=5 clicks=1
+[185.384] action: scroll direction=5 clicks=1
+[185.947] action: scroll direction=5 clicks=1
+[186.514] action: scroll direction=5 clicks=1
+[187.087] action: scroll direction=5 clicks=1
+[187.702] action: scroll direction=5 clicks=1
+[188.288] action: scroll direction=5 clicks=1
+[188.852] action: scroll direction=5 clicks=1
+[189.417] action: scroll direction=5 clicks=1
+[189.959] action: scroll direction=5 clicks=1
+[190.514] action: scroll direction=5 clicks=1
+[191.091] action: scroll direction=5 clicks=1
+[191.668] action: scroll direction=5 clicks=1
+[192.240] action: scroll direction=5 clicks=1
+[192.798] action: scroll direction=5 clicks=1
+[193.357] action: scroll direction=5 clicks=1
+[193.930] action: scroll direction=5 clicks=1
+[194.477] action: scroll direction=5 clicks=1
+[195.046] action: scroll direction=5 clicks=1
+[195.544] action: mouse-click '130%' occurrence=0 button=1 modifiers=none at=1315,1136
+[195.866] action: key ctrl+1
+[196.430] action: mousemove fraction=0.98,0.98
+[197.200] capture: visual-intensity-1.3
+MATRIX PASS visual intensity/background intensity 60/100/130: mean-luminance={'0.6': 37.96640515550575, '1.0': 45.73653684505464, '1.3': 50.93081815634631}
+[197.883] finish: checks=0 failed=0 exit=-15
+[  1.308] launch: pid=431810 viewport=1120x800 theme=dark locale=ru auth=True
+[  8.309] capture: sticky-00-initial-top
+MATRIX PASS home sticky tabs/sticky hidden at top: initial-sticky-occurrence=None normal-pressed=True/False rows={'home': [{'occurrence': 0, 'states': ['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible'], 'extents': (962, 1076, 204, 58), 'window_y': 568, 'window_x': 262}], 'trends': [{'occurrence': 0, 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'extents': (1174, 1076, 215, 58), 'window_y': 568, 'window_x': 474}]}
+[  8.324] action: mousemove fraction=0.55,0.22
+[  9.680] action: scroll direction=5 clicks=8
+[ 13.852] capture: sticky-01-after-scroll-for-you
+MATRIX PASS home sticky tabs/scroll reveals sticky row with selected state: occurrences=1/1 states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']/['enabled', 'focusable', 'sensitive', 'showing', 'visible'] rows={'home': [{'occurrence': 0, 'states': ['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible'], 'extents': (962, 452, 204, 58), 'window_y': -56, 'window_x': 262}, {'occurrence': 1, 'states': ['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible'], 'extents': (962, 584, 144, 40), 'window_y': 76, 'window_x': 262}], 'trends': [{'occurrence': 0, 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'extents': (1174, 452, 215, 58), 'window_y': -56, 'window_x': 474}, {'occurrence': 1, 'states': ['enabled', 'focusable', 'sensitive', 'showing', 'visible'], 'extents': (1114, 584, 151, 40), 'window_y': 76, 'window_x': 414}]}
+[ 14.106] action: mouse-click 'Synthetic Trends' occurrence=1 button=1 modifiers=none at=1189,604
+[ 16.763] capture: sticky-02-click-trends-reset-top
+MATRIX PASS home sticky tabs/physical Trends click switches content: clicked=True first-tab-card-present=False second-tab-card-present=True
+[ 16.779] action: mousemove fraction=0.55,0.22
+[ 18.140] action: scroll direction=5 clicks=8
+[ 20.948] capture: sticky-03-after-scroll-trends-selected
+MATRIX PASS home sticky tabs/sticky selected state after Trends activation: occurrences=1/1 states=['enabled', 'focusable', 'sensitive', 'showing', 'visible']/['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 21.184] action: mouse-click 'Synthetic Home' occurrence=1 button=1 modifiers=none at=1034,604
+[ 23.531] capture: sticky-04-click-home-reset-top
+MATRIX PASS home sticky tabs/physical For-you click switches back: clicked=True first-tab-card-present=True
+[ 23.706] finish: checks=0 failed=0 exit=-15
+{
+  "rows": 58,
+  "pass": 57,
+  "blocked": 1,
+  "unsupported": 0,
+  "fail": 0,
+  "seconds": 651.56,
+  "failed_rows": []
+}

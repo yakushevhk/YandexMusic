@@ -1,0 +1,717 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1280,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.4341390132904053,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.449,
+      "kind": "launch",
+      "message": "pid=272847 viewport=1280x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.359,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 7.275,
+      "kind": "capture",
+      "message": "settings-01-top",
+      "file": "settings-01-top.png"
+    },
+    {
+      "time": 7.633,
+      "kind": "action",
+      "message": "mouse-click 'Эквалайзер' occurrence=0 button=1 modifiers=none at=1123,799"
+    },
+    {
+      "time": 8.313,
+      "kind": "action",
+      "message": "mouse-click 'Эквалайзер' occurrence=1 button=1 modifiers=none at=1873,1200"
+    },
+    {
+      "time": 8.947,
+      "kind": "capture",
+      "message": "settings-02-eq-sliders",
+      "file": "settings-02-eq-sliders.png"
+    },
+    {
+      "time": 9.044,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 9.546,
+      "kind": "action",
+      "message": "mouse-click 'Горячие клавиши' occurrence=0 button=1 modifiers=none at=1123,938"
+    },
+    {
+      "time": 10.191,
+      "kind": "capture",
+      "message": "settings-03-hotkeys-dialog",
+      "file": "settings-03-hotkeys-dialog.png"
+    },
+    {
+      "time": 10.378,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 10.877,
+      "kind": "action",
+      "message": "mouse-click 'О приложении' occurrence=0 button=1 modifiers=none at=1123,1013"
+    },
+    {
+      "time": 11.539,
+      "kind": "capture",
+      "message": "settings-04-about-dialog",
+      "file": "settings-04-about-dialog.png"
+    },
+    {
+      "time": 11.673,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 12.194,
+      "kind": "action",
+      "message": "mouse-click 'Включить lite-версию' occurrence=0 button=1 modifiers=none at=1348,706"
+    },
+    {
+      "time": 12.765,
+      "kind": "capture",
+      "message": "settings-toggle-Включить lite-версию",
+      "file": "settings-toggle-Включить-lite-версию.png"
+    },
+    {
+      "time": 12.91,
+      "kind": "action",
+      "message": "mouse-click 'Включить lite-версию' occurrence=0 button=1 modifiers=none at=1348,706"
+    },
+    {
+      "time": 13.394,
+      "kind": "action",
+      "message": "mouse-click 'Плавные переходы между треками' occurrence=0 button=1 modifiers=none at=1348,874"
+    },
+    {
+      "time": 13.964,
+      "kind": "capture",
+      "message": "settings-toggle-Плавные переходы между треками",
+      "file": "settings-toggle-Плавные-переходы-между-треками.png"
+    },
+    {
+      "time": 14.114,
+      "kind": "action",
+      "message": "mouse-click 'Плавные переходы между треками' occurrence=0 button=1 modifiers=none at=1348,874"
+    },
+    {
+      "time": 14.559,
+      "kind": "action",
+      "message": "mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1123,1099"
+    },
+    {
+      "time": 15.402,
+      "kind": "capture",
+      "message": "settings-05-advanced-top",
+      "file": "settings-05-advanced-top.png"
+    },
+    {
+      "time": 16.617,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 17.732,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 18.416,
+      "kind": "action",
+      "message": "mouse-click 'Светлая тема' occurrence=0 button=1 modifiers=none at=1348,1047"
+    },
+    {
+      "time": 19.115,
+      "kind": "capture",
+      "message": "settings-06-theme-light",
+      "file": "settings-06-theme-light.png"
+    },
+    {
+      "time": 19.317,
+      "kind": "action",
+      "message": "mouse-click 'Светлая тема' occurrence=0 button=1 modifiers=none at=1348,1047"
+    },
+    {
+      "time": 20.043,
+      "kind": "action",
+      "message": "mouse-click 'Компактная панель' occurrence=0 button=1 modifiers=none at=1348,1095"
+    },
+    {
+      "time": 20.78,
+      "kind": "capture",
+      "message": "settings-06-compact-sidebar",
+      "file": "settings-06-compact-sidebar.png"
+    },
+    {
+      "time": 20.982,
+      "kind": "action",
+      "message": "mouse-click 'Компактная панель' occurrence=0 button=1 modifiers=none at=1348,1095"
+    },
+    {
+      "time": 21.669,
+      "kind": "action",
+      "message": "mouse-click 'Компактные треки' occurrence=0 button=1 modifiers=none at=1348,1143"
+    },
+    {
+      "time": 22.327,
+      "kind": "capture",
+      "message": "settings-06-compact-tracks",
+      "file": "settings-06-compact-tracks.png"
+    },
+    {
+      "time": 22.533,
+      "kind": "action",
+      "message": "mouse-click 'Компактные треки' occurrence=0 button=1 modifiers=none at=1348,1143"
+    },
+    {
+      "time": 23.6,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 24.331,
+      "kind": "action",
+      "message": "mouse-click 'Подсказки клавиш' occurrence=0 button=1 modifiers=none at=1348,879"
+    },
+    {
+      "time": 25.001,
+      "kind": "capture",
+      "message": "settings-06-shortcut-hints",
+      "file": "settings-06-shortcut-hints.png"
+    },
+    {
+      "time": 25.206,
+      "kind": "action",
+      "message": "mouse-click 'Подсказки клавиш' occurrence=0 button=1 modifiers=none at=1348,879"
+    },
+    {
+      "time": 25.862,
+      "kind": "action",
+      "message": "mouse-click 'Экономичное' occurrence=0 button=1 modifiers=none at=1190,1027"
+    },
+    {
+      "time": 26.426,
+      "kind": "capture",
+      "message": "settings-07-quality-efficient",
+      "file": "settings-07-quality-efficient.png"
+    },
+    {
+      "time": 26.707,
+      "kind": "action",
+      "message": "mouse-click 'Превосходное' occurrence=0 button=1 modifiers=none at=942,1027"
+    },
+    {
+      "time": 27.282,
+      "kind": "capture",
+      "message": "settings-07-quality-lossless",
+      "file": "settings-07-quality-lossless.png"
+    },
+    {
+      "time": 27.602,
+      "kind": "action",
+      "message": "mouse-click 'Оптимальное' occurrence=0 button=1 modifiers=none at=1068,1027"
+    },
+    {
+      "time": 28.153,
+      "kind": "capture",
+      "message": "settings-07-quality-balanced-restore",
+      "file": "settings-07-quality-balanced-restore.png"
+    },
+    {
+      "time": 28.897,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 29.602,
+      "kind": "action",
+      "message": "mouse-click 'Минимум' occurrence=0 button=1 modifiers=none at=1146,917"
+    },
+    {
+      "time": 30.173,
+      "kind": "capture",
+      "message": "settings-07-animation-minimal",
+      "file": "settings-07-animation-minimal.png"
+    },
+    {
+      "time": 30.481,
+      "kind": "action",
+      "message": "mouse-click 'Авто' occurrence=0 button=1 modifiers=none at=908,917"
+    },
+    {
+      "time": 31.098,
+      "kind": "capture",
+      "message": "settings-07-animation-auto-restore",
+      "file": "settings-07-animation-auto-restore.png"
+    },
+    {
+      "time": 31.384,
+      "kind": "action",
+      "message": "mouse-click 'Neon' occurrence=0 button=1 modifiers=none at=978,1045"
+    },
+    {
+      "time": 31.941,
+      "kind": "capture",
+      "message": "settings-07-animation-style-neon",
+      "file": "settings-07-animation-style-neon.png"
+    },
+    {
+      "time": 32.228,
+      "kind": "action",
+      "message": "mouse-click 'Vapor' occurrence=0 button=1 modifiers=none at=912,1045"
+    },
+    {
+      "time": 32.777,
+      "kind": "capture",
+      "message": "settings-07-animation-style-vapor-restore",
+      "file": "settings-07-animation-style-vapor-restore.png"
+    },
+    {
+      "time": 33.517,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 34.144,
+      "kind": "action",
+      "message": "mouse-click '1.25x' occurrence=0 button=1 modifiers=none at=1016,863"
+    },
+    {
+      "time": 34.707,
+      "kind": "capture",
+      "message": "settings-07-speed-125",
+      "file": "settings-07-speed-125.png"
+    },
+    {
+      "time": 34.986,
+      "kind": "action",
+      "message": "mouse-click '1x' occurrence=0 button=1 modifiers=none at=964,863"
+    },
+    {
+      "time": 35.539,
+      "kind": "capture",
+      "message": "settings-07-speed-100-restore",
+      "file": "settings-07-speed-100-restore.png"
+    },
+    {
+      "time": 35.826,
+      "kind": "action",
+      "message": "mouse-click 'Рок' occurrence=0 button=1 modifiers=none at=1330,1058"
+    },
+    {
+      "time": 36.38,
+      "kind": "capture",
+      "message": "settings-07-eq-preset-rock",
+      "file": "settings-07-eq-preset-rock.png"
+    },
+    {
+      "time": 36.676,
+      "kind": "action",
+      "message": "mouse-click 'По умолчанию' occurrence=0 button=1 modifiers=none at=943,938"
+    },
+    {
+      "time": 37.221,
+      "kind": "capture",
+      "message": "settings-07-eq-preset-default-restore",
+      "file": "settings-07-eq-preset-default-restore.png"
+    },
+    {
+      "time": 37.948,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 38.561,
+      "kind": "action",
+      "message": "mouse-click '3с' occurrence=0 button=1 modifiers=none at=1186,892"
+    },
+    {
+      "time": 39.128,
+      "kind": "capture",
+      "message": "settings-07-crossfade-3s",
+      "file": "settings-07-crossfade-3s.png"
+    },
+    {
+      "time": 39.409,
+      "kind": "action",
+      "message": "mouse-click '1.5с' occurrence=0 button=1 modifiers=none at=1137,892"
+    },
+    {
+      "time": 39.976,
+      "kind": "capture",
+      "message": "settings-07-crossfade-15-restore",
+      "file": "settings-07-crossfade-15-restore.png"
+    },
+    {
+      "time": 40.256,
+      "kind": "action",
+      "message": "mouse-click 'Быстрый' occurrence=0 button=1 modifiers=none at=1173,936"
+    },
+    {
+      "time": 40.819,
+      "kind": "capture",
+      "message": "settings-07-prefetch-fast",
+      "file": "settings-07-prefetch-fast.png"
+    },
+    {
+      "time": 41.093,
+      "kind": "action",
+      "message": "mouse-click 'Баланс' occurrence=1 button=1 modifiers=none at=1089,936"
+    },
+    {
+      "time": 41.637,
+      "kind": "capture",
+      "message": "settings-07-prefetch-balance-restore",
+      "file": "settings-07-prefetch-balance-restore.png"
+    },
+    {
+      "time": 41.954,
+      "kind": "action",
+      "message": "mouse-click '100%' occurrence=0 button=1 modifiers=none at=1170,980"
+    },
+    {
+      "time": 42.556,
+      "kind": "capture",
+      "message": "settings-07-background-100",
+      "file": "settings-07-background-100.png"
+    },
+    {
+      "time": 42.879,
+      "kind": "action",
+      "message": "mouse-click '130%' occurrence=0 button=1 modifiers=none at=1235,980"
+    },
+    {
+      "time": 43.425,
+      "kind": "capture",
+      "message": "settings-07-background-130-restore",
+      "file": "settings-07-background-130-restore.png"
+    },
+    {
+      "time": 44.148,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 44.784,
+      "kind": "action",
+      "message": "mouse-click 'PulseAudio' occurrence=0 button=1 modifiers=none at=1034,885"
+    },
+    {
+      "time": 45.345,
+      "kind": "capture",
+      "message": "settings-07-output-pulse",
+      "file": "settings-07-output-pulse.png"
+    },
+    {
+      "time": 45.631,
+      "kind": "action",
+      "message": "mouse-click 'Системное' occurrence=0 button=1 modifiers=none at=930,885"
+    },
+    {
+      "time": 46.222,
+      "kind": "capture",
+      "message": "settings-07-output-system-restore",
+      "file": "settings-07-output-system-restore.png"
+    },
+    {
+      "time": 46.515,
+      "kind": "action",
+      "message": "mouse-click '15 мин' occurrence=0 button=1 modifiers=none at=1030,991"
+    },
+    {
+      "time": 47.063,
+      "kind": "capture",
+      "message": "settings-07-sleep-15",
+      "file": "settings-07-sleep-15.png"
+    },
+    {
+      "time": 47.362,
+      "kind": "action",
+      "message": "mouse-click 'После трека' occurrence=0 button=1 modifiers=none at=1278,991"
+    },
+    {
+      "time": 47.942,
+      "kind": "capture",
+      "message": "settings-07-sleep-after-track",
+      "file": "settings-07-sleep-after-track.png"
+    },
+    {
+      "time": 48.236,
+      "kind": "action",
+      "message": "mouse-click 'Без таймера' occurrence=0 button=1 modifiers=none at=935,991"
+    },
+    {
+      "time": 48.799,
+      "kind": "capture",
+      "message": "settings-07-sleep-off-restore",
+      "file": "settings-07-sleep-off-restore.png"
+    },
+    {
+      "time": 49.078,
+      "kind": "action",
+      "message": "mouse-click '30 мин' occurrence=0 button=1 modifiers=none at=1105,991"
+    },
+    {
+      "time": 49.658,
+      "kind": "capture",
+      "message": "settings-07-sleep-30",
+      "file": "settings-07-sleep-30.png"
+    },
+    {
+      "time": 49.852,
+      "kind": "action",
+      "message": "mouse-click 'Без таймера' occurrence=0 button=1 modifiers=none at=935,991"
+    },
+    {
+      "time": 50.431,
+      "kind": "action",
+      "message": "mouse-click '60 мин' occurrence=0 button=1 modifiers=none at=1182,991"
+    },
+    {
+      "time": 50.999,
+      "kind": "capture",
+      "message": "settings-07-sleep-60",
+      "file": "settings-07-sleep-60.png"
+    },
+    {
+      "time": 51.196,
+      "kind": "action",
+      "message": "mouse-click 'Без таймера' occurrence=0 button=1 modifiers=none at=935,991"
+    },
+    {
+      "time": 51.846,
+      "kind": "action",
+      "message": "mouse-click 'Уведомления смены трека' occurrence=0 button=1 modifiers=none at=1348,721"
+    },
+    {
+      "time": 52.413,
+      "kind": "capture",
+      "message": "settings-08-Уведомления смены трека",
+      "file": "settings-08-Уведомления-смены-трека.png"
+    },
+    {
+      "time": 52.603,
+      "kind": "action",
+      "message": "mouse-click 'Уведомления смены трека' occurrence=0 button=1 modifiers=none at=1348,721"
+    },
+    {
+      "time": 53.236,
+      "kind": "action",
+      "message": "mouse-click 'Точная подсветка слов' occurrence=0 button=1 modifiers=none at=1348,792"
+    },
+    {
+      "time": 53.814,
+      "kind": "capture",
+      "message": "settings-08-Точная подсветка слов",
+      "file": "settings-08-Точная-подсветка-слов.png"
+    },
+    {
+      "time": 54.001,
+      "kind": "action",
+      "message": "mouse-click 'Точная подсветка слов' occurrence=0 button=1 modifiers=none at=1348,792"
+    },
+    {
+      "time": 54.975,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 55.7,
+      "kind": "action",
+      "message": "mouse-click 'Автообновление' occurrence=0 button=1 modifiers=none at=1348,1053"
+    },
+    {
+      "time": 56.282,
+      "kind": "capture",
+      "message": "settings-08-Автообновление",
+      "file": "settings-08-Автообновление.png"
+    },
+    {
+      "time": 56.481,
+      "kind": "action",
+      "message": "mouse-click 'Автообновление' occurrence=0 button=1 modifiers=none at=1348,1053"
+    },
+    {
+      "time": 57.476,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 58.544,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 59.277,
+      "kind": "action",
+      "message": "mouse-click 'Отладочная панель' occurrence=0 button=1 modifiers=none at=1142,886"
+    },
+    {
+      "time": 59.862,
+      "kind": "capture",
+      "message": "settings-08-Отладочная панель",
+      "file": "settings-08-Отладочная-панель.png"
+    },
+    {
+      "time": 60.079,
+      "kind": "action",
+      "message": "mouse-click 'Отладочная панель: вкл' occurrence=0 button=1 modifiers=none at=1158,886"
+    },
+    {
+      "time": 61.058,
+      "kind": "action",
+      "message": "scroll direction=4 clicks=4"
+    },
+    {
+      "time": 61.698,
+      "kind": "action",
+      "message": "mouse-click 'Очистить обложки' occurrence=0 button=1 modifiers=none at=1125,545"
+    },
+    {
+      "time": 62.453,
+      "kind": "capture",
+      "message": "settings-09-Очистить обложки",
+      "file": "settings-09-Очистить-обложки.png"
+    },
+    {
+      "time": 62.992,
+      "kind": "action",
+      "message": "mouse-click 'Очистить историю' occurrence=0 button=1 modifiers=none at=1282,545"
+    },
+    {
+      "time": 63.759,
+      "kind": "capture",
+      "message": "settings-09-Очистить историю",
+      "file": "settings-09-Очистить-историю.png"
+    },
+    {
+      "time": 64.314,
+      "kind": "action",
+      "message": "mouse-click 'Скопировать диагностику' occurrence=0 button=1 modifiers=none at=1086,1158"
+    },
+    {
+      "time": 65.071,
+      "kind": "capture",
+      "message": "settings-09-Скопировать диагностику",
+      "file": "settings-09-Скопировать-диагностику.png"
+    },
+    {
+      "time": 65.67,
+      "kind": "action",
+      "message": "mouse-click 'Проверить' occurrence=0 button=1 modifiers=none at=929,807"
+    },
+    {
+      "time": 66.439,
+      "kind": "capture",
+      "message": "settings-09-Проверить",
+      "file": "settings-09-Проверить.png"
+    },
+    {
+      "time": 66.951,
+      "kind": "action",
+      "message": "mouse-click 'Что нового' occurrence=0 button=1 modifiers=none at=930,1158"
+    },
+    {
+      "time": 67.765,
+      "kind": "capture",
+      "message": "settings-09-Что нового",
+      "file": "settings-09-Что-нового.png"
+    },
+    {
+      "time": 68.047,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 68.731,
+      "kind": "action",
+      "message": "scroll direction=4 clicks=2"
+    },
+    {
+      "time": 69.36,
+      "kind": "action",
+      "message": "mouse-click 'Открыть папку кеша' occurrence=0 button=1 modifiers=none at=962,701"
+    },
+    {
+      "time": 70.012,
+      "kind": "capture",
+      "message": "settings-09-external-Открыть папку кеша",
+      "file": "settings-09-external-Открыть-папку-кеша.png"
+    },
+    {
+      "time": 70.742,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 71.42,
+      "kind": "action",
+      "message": "mouse-click 'Сообщить о проблеме' occurrence=0 button=1 modifiers=none at=969,1042"
+    },
+    {
+      "time": 72.088,
+      "kind": "capture",
+      "message": "settings-09-external-Сообщить о проблеме",
+      "file": "settings-09-external-Сообщить-о-проблеме.png"
+    },
+    {
+      "time": 72.813,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 73.903,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=4"
+    },
+    {
+      "time": 74.564,
+      "kind": "action",
+      "message": "mouse-click 'Открыть GitHub Issues' occurrence=0 button=1 modifiers=none at=1123,1118"
+    },
+    {
+      "time": 75.212,
+      "kind": "capture",
+      "message": "settings-09-external-Открыть GitHub Issues",
+      "file": "settings-09-external-Открыть-GitHub-Issues.png"
+    },
+    {
+      "time": 75.482,
+      "kind": "action",
+      "message": "mouse-click 'Выйти' occurrence=0 button=1 modifiers=none at=913,626"
+    },
+    {
+      "time": 76.393,
+      "kind": "capture",
+      "message": "settings-10-synthetic-logout",
+      "file": "settings-10-synthetic-logout.png"
+    },
+    {
+      "time": 78.119,
+      "kind": "finish",
+      "message": "checks=0 failed=0 exit=-15"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

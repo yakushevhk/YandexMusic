@@ -143,21 +143,6 @@ pub fn parse_lrclib_lyricsfile(text: &str) -> Vec<LyricLine> {
 }
 
 pub fn humanize_error(error: String) -> String {
-    let lower = error.to_lowercase();
-    if lower.contains("429")
-        || lower.contains("too many requests")
-        || lower.contains("concurrency limit")
-    {
-        return "Яндекс временно ограничил частоту запросов. Подождите минуту и повторите.".into();
-    }
-    if lower.contains("network request failed")
-        || lower.contains("connection reset")
-        || lower.contains("error sending request")
-        || lower.contains("connection error")
-        || lower.contains("timed out")
-    {
-        return "Временная ошибка сети при обращении к Яндексу. Повторите действие через несколько секунд.".into();
-    }
     if let Some(start) = error.find("{\"") {
         if let Ok(json) = serde_json::from_str::<Value>(&error[start..]) {
             if let Some(err) = json.get("error") {
@@ -173,6 +158,30 @@ pub fn humanize_error(error: String) -> String {
                 };
             }
         }
+    }
+    let lower = error.to_lowercase();
+    if lower.contains("401") || lower.contains("unauthorized") {
+        return "Сессия недействительна или истекла. Войдите в аккаунт заново.".into();
+    }
+    if lower.contains("451") || lower.contains("unavailable for legal reasons") {
+        return "Сервис недоступен в текущем регионе. Обход региональных ограничений не выполняется.".into();
+    }
+    if lower.contains("403") || lower.contains("forbidden") || lower.contains("no rights") {
+        return "Яндекс API отклонил доступ к этому действию или контенту.".into();
+    }
+    if lower.contains("429")
+        || lower.contains("too many requests")
+        || lower.contains("concurrency limit")
+    {
+        return "Яндекс временно ограничил частоту запросов. Подождите минуту и повторите.".into();
+    }
+    if lower.contains("network request failed")
+        || lower.contains("connection reset")
+        || lower.contains("error sending request")
+        || lower.contains("connection error")
+        || lower.contains("timed out")
+    {
+        return "Временная ошибка сети при обращении к Яндексу. Повторите действие через несколько секунд.".into();
     }
     error
 }
@@ -203,6 +212,22 @@ mod tests {
         assert_eq!(
             humanize_error(raw),
             "Яндекс API: Invalid Sign — bad signature"
+        );
+    }
+
+    #[test]
+    fn humanizes_auth_region_and_rights_failures() {
+        assert_eq!(
+            humanize_error("HTTP 401: unauthorized".into()),
+            "Сессия недействительна или истекла. Войдите в аккаунт заново."
+        );
+        assert_eq!(
+            humanize_error("HTTP 403: no rights".into()),
+            "Яндекс API отклонил доступ к этому действию или контенту."
+        );
+        assert_eq!(
+            humanize_error("HTTP 451: unavailable for legal reasons".into()),
+            "Сервис недоступен в текущем регионе. Обход региональных ограничений не выполняется."
         );
     }
 

@@ -1,0 +1,75 @@
+[  1.367] launch: pid=513293 viewport=900x700 theme=dark locale=ru auth=True
+[  6.531] finish: checks=0 failed=0 exit=-15
+[  1.332] launch: pid=513376 viewport=900x700 theme=dark locale=en auth=True
+[  6.495] finish: checks=0 failed=0 exit=-15
+[  1.374] launch: pid=513472 viewport=900x700 theme=dark locale=kk auth=True
+[  6.520] finish: checks=0 failed=0 exit=-15
+[  1.339] launch: pid=513560 viewport=900x700 theme=dark locale=uz auth=True
+[  6.552] finish: checks=0 failed=0 exit=-15
+[
+  {
+    "locale": "ru",
+    "expected": "Громкость",
+    "value": 82.0,
+    "pass": true,
+    "sliders": [
+      [
+        "Громкость",
+        82.0
+      ],
+      [
+        "Перемотка трека",
+        0.0
+      ]
+    ]
+  },
+  {
+    "locale": "en",
+    "expected": "Volume",
+    "value": 82.0,
+    "pass": true,
+    "sliders": [
+      [
+        "Volume",
+        82.0
+      ],
+      [
+        "Track seek",
+        0.0
+      ]
+    ]
+  },
+  {
+    "locale": "kk",
+    "expected": "Дыбыс деңгейі",
+    "value": 82.0,
+    "pass": true,
+    "sliders": [
+      [
+        "Дыбыс деңгейі",
+        82.0
+      ],
+      [
+        "Тректі айналдыру",
+        0.0
+      ]
+    ]
+  },
+  {
+    "locale": "uz",
+    "expected": "Ovoz balandligi",
+    "value": 82.0,
+    "pass": true,
+    "sliders": [
+      [
+        "Ovoz balandligi",
+        82.0
+      ],
+      [
+        "Trekni aylantirish",
+        0.0
+      ]
+    ]
+  }
+]
+PASS 4 FAIL 0

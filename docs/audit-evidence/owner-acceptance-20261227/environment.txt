@@ -1,0 +1,15 @@
+date=2026-12-27T16:46:55+00:00
+Linux devin-box 6.8.0-1060-aws #63~22.04.1-Ubuntu SMP Tue Jun 30 02:32:53 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+rustc 1.101.0 (4fe83d837 2026-12-22)
+cargo 1.101.0 (6b5fa4792 2026-12-16)
+display=:0
+binary_sha256=8440e9ecc886159fb3c7149539db4c943a15b9130c0dc7911c7d133bc00d8f8c
+binary_size=69161712
+git_head=8d493566e3afa2f35ff01af6705cac91bd0a0251
+git_branch=devin/1798320000-second-polish
+owner_final_matrix=254 PASS / 6 BLOCKED / 2 UNSUPPORTED / 0 FAIL of 262 rows
+owner_geometry_matrix=64 PASS / 0 FAIL of 64 rows
+owner_locale_matrix=88 PASS / 0 FAIL of 88 rows
+owner_playback_recovery=2 PASS / 0 FAIL
+owner_package_launch=2 PASS / 0 FAIL
+physical_audio_device=absent (/dev/snd unavailable)

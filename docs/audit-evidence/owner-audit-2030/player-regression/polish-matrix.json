@@ -1,0 +1,479 @@
+[
+  {
+    "id": "P001",
+    "screen": "player",
+    "control": "start deterministic playback",
+    "expected": "synthetic WAV queue starts and seek position advances",
+    "observed": "position=1.329999990463257",
+    "status": "PASS",
+    "evidence": "player/player-01-fixture-playing.png"
+  },
+  {
+    "id": "P002",
+    "screen": "player",
+    "control": "physical pause button",
+    "expected": "mouse click pauses and position stops advancing",
+    "observed": "position=1.499999942779541->1.499999942779541",
+    "status": "PASS",
+    "evidence": "player/player-02-physical-pause.png"
+  },
+  {
+    "id": "P003",
+    "screen": "player",
+    "control": "physical resume button",
+    "expected": "second mouse click resumes playback control",
+    "observed": "position=1.499999942779541->2.129999942779541",
+    "status": "PASS",
+    "evidence": "player/player-03-physical-resume.png"
+  },
+  {
+    "id": "P004",
+    "screen": "player",
+    "control": "mouse drag seek slider",
+    "expected": "dragging seek slider commits a later deterministic position",
+    "observed": "input=True position=2.470000019073486->33.14499938964844",
+    "status": "PASS",
+    "evidence": "player/player-04-mouse-drag-seek.png"
+  },
+  {
+    "id": "P005",
+    "screen": "player",
+    "control": "Перемешать toggle",
+    "expected": "transport toggle changes pressed accessibility state",
+    "observed": "clicked=True pressed=False->True",
+    "status": "PASS",
+    "evidence": "player/player-05-shuffle-toggle.png"
+  },
+  {
+    "id": "P006",
+    "screen": "player",
+    "control": "Повтор toggle",
+    "expected": "transport toggle changes pressed accessibility state",
+    "observed": "clicked=True pressed=False->True",
+    "status": "PASS",
+    "evidence": "player/player-05-repeat-toggle.png"
+  },
+  {
+    "id": "P007",
+    "screen": "player",
+    "control": "Лайк текущего трека toggle",
+    "expected": "transport toggle changes pressed accessibility state",
+    "observed": "clicked=True pressed=True->False",
+    "status": "PASS",
+    "evidence": "player/player-05-like-toggle.png"
+  },
+  {
+    "id": "P008",
+    "screen": "player",
+    "control": "Не нравится action",
+    "expected": "dislike acts on synthetic fixture and skips to next queued track",
+    "observed": "clicked=True position=36.9->0.7899999904632568",
+    "status": "PASS",
+    "evidence": "player/player-05-dislike-skip.png"
+  },
+  {
+    "id": "P009",
+    "screen": "player",
+    "control": "mute toggle",
+    "expected": "mute button exposes/changes pressed state",
+    "observed": "states-before-volume=82.0 pressed=True",
+    "status": "PASS",
+    "evidence": "player/player-06-mute-toggle.png"
+  },
+  {
+    "id": "P010",
+    "screen": "player",
+    "control": "player more menu",
+    "expected": "quality choices and EQ control are exposed",
+    "observed": "missing=[]",
+    "status": "PASS",
+    "evidence": "player/player-07-more-menu.png"
+  },
+  {
+    "id": "P011",
+    "screen": "player",
+    "control": "stream quality choice",
+    "expected": "quality choice activates and exposes selected state",
+    "observed": "states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "player/player-08-quality-efficient.png"
+  },
+  {
+    "id": "P012",
+    "screen": "player",
+    "control": "player EQ toggle",
+    "expected": "EQ toggle changes pressed state",
+    "observed": "pressed=False->True",
+    "status": "PASS",
+    "evidence": "player/player-09-eq-toggle.png"
+  },
+  {
+    "id": "P013",
+    "screen": "player",
+    "control": "queue overlay open",
+    "expected": "queue button opens real queue rows and reorder controls",
+    "observed": "rows=7 reorder=True",
+    "status": "PASS",
+    "evidence": "player/player-10-queue-overlay.png"
+  },
+  {
+    "id": "P014",
+    "screen": "player",
+    "control": "queue ctrl-click selection controls",
+    "expected": "Ctrl+click selects a queue row and exposes remove/clear-selection controls",
+    "observed": "selected-click=True remove=True clear=True",
+    "status": "PASS",
+    "evidence": "player/player-10a-queue-selection.png"
+  },
+  {
+    "id": "P015",
+    "screen": "player",
+    "control": "queue clear selection",
+    "expected": "clear-selection button removes queue multi-selection bar without deleting rows",
+    "observed": "cleared=True",
+    "status": "PASS",
+    "evidence": "player/player-10b-queue-clear-selection.png"
+  },
+  {
+    "id": "P016",
+    "screen": "player",
+    "control": "queue remove selected",
+    "expected": "remove-selected deletes only the selected synthetic queue row",
+    "observed": "rows=7->6",
+    "status": "PASS",
+    "evidence": "player/player-10c-queue-remove-selected.png"
+  },
+  {
+    "id": "P017",
+    "screen": "player",
+    "control": "queue move-down control",
+    "expected": "move-down physically reorders first synthetic queue row",
+    "observed": "first='Synthetic Fixture — Synthetic Tone Beta'->'Synthetic Fixture — Synthetic Tone Gamma'",
+    "status": "PASS",
+    "evidence": "player/player-11-queue-move-down.png"
+  },
+  {
+    "id": "P018",
+    "screen": "player",
+    "control": "current track context menu",
+    "expected": "player ellipsis opens track actions",
+    "observed": "present=['Слушать', 'Играть следующим', 'Добавить в конец очереди', 'Радио по треку']",
+    "status": "PASS",
+    "evidence": "player/player-12-current-track-menu.png"
+  },
+  {
+    "id": "P019",
+    "screen": "player",
+    "control": "context-menu action focus restore",
+    "expected": "W hotkey still works after clicking a deferred-close context menu action",
+    "observed": "clicked=True sidebar-hidden=True",
+    "status": "PASS",
+    "evidence": "player/player-13-fullscreen.png"
+  },
+  {
+    "id": "P020",
+    "screen": "player",
+    "control": "fullscreen player controls",
+    "expected": "fullscreen hides normal sidebar and exposes transport/queue/like/close controls",
+    "observed": "missing=[] sidebar-hidden=True",
+    "status": "PASS",
+    "evidence": "player/player-13-fullscreen.png"
+  },
+  {
+    "id": "P021",
+    "screen": "player",
+    "control": "fullscreen poster hover controls",
+    "expected": "hover keeps fullscreen poster transport overlay visible",
+    "observed": "captured hover state after physical mouse move",
+    "status": "PASS",
+    "evidence": "player/player-14-fullscreen-hover-controls.png"
+  },
+  {
+    "id": "P022",
+    "screen": "player",
+    "control": "fullscreen pause control",
+    "expected": "fullscreen center pause button pauses synthetic playback",
+    "observed": "clicked=True status='s \"Paused\"'",
+    "status": "PASS",
+    "evidence": "player/player-14a-fullscreen-pause-control.png"
+  },
+  {
+    "id": "P023",
+    "screen": "player",
+    "control": "fullscreen resume control",
+    "expected": "same fullscreen center button resumes synthetic playback",
+    "observed": "clicked=True status='s \"Playing\"'",
+    "status": "PASS",
+    "evidence": "player/player-14b-fullscreen-resume-control.png"
+  },
+  {
+    "id": "P024",
+    "screen": "player",
+    "control": "fullscreen next control",
+    "expected": "fullscreen next button advances/restarts deterministic synthetic playback",
+    "observed": "clicked=True position=17.235->0.0 metadata-changed=False",
+    "status": "PASS",
+    "evidence": "player/player-14c-fullscreen-next-control.png"
+  },
+  {
+    "id": "P025",
+    "screen": "player",
+    "control": "fullscreen previous control",
+    "expected": "fullscreen previous button invokes previous/restart behavior on deterministic synthetic playback",
+    "observed": "clicked=True position=0.0->0.0 metadata-changed=False",
+    "status": "PASS",
+    "evidence": "player/player-14d-fullscreen-previous-control.png"
+  },
+  {
+    "id": "P026",
+    "screen": "player",
+    "control": "fullscreen shuffle control",
+    "expected": "fullscreen Перемешать button changes pressed state",
+    "observed": "pressed=False->True",
+    "status": "PASS",
+    "evidence": "player/player-14e-fullscreen-shuffle-control.png"
+  },
+  {
+    "id": "P027",
+    "screen": "player",
+    "control": "fullscreen repeat control",
+    "expected": "fullscreen Повтор button changes pressed state",
+    "observed": "pressed=False->True",
+    "status": "PASS",
+    "evidence": "player/player-14e-fullscreen-repeat-control.png"
+  },
+  {
+    "id": "P028",
+    "screen": "player",
+    "control": "fullscreen like control",
+    "expected": "fullscreen Лайк button changes pressed state",
+    "observed": "pressed=True->False",
+    "status": "PASS",
+    "evidence": "player/player-14e-fullscreen-like-control.png"
+  },
+  {
+    "id": "P029",
+    "screen": "player",
+    "control": "fullscreen more menu control",
+    "expected": "fullscreen track-actions button opens the current-track context menu",
+    "observed": "clicked=True menu=True",
+    "status": "PASS",
+    "evidence": "player/player-14f-fullscreen-more-menu.png"
+  },
+  {
+    "id": "P030",
+    "screen": "player",
+    "control": "fullscreen queue panel",
+    "expected": "fullscreen queue toggle opens side queue without overlap",
+    "observed": "queue-rows=7 occurrence=0/1 extents=[(1453, 705, 32, 32)]",
+    "status": "PASS",
+    "evidence": "player/player-15-fullscreen-queue-panel.png"
+  },
+  {
+    "id": "P031",
+    "screen": "player",
+    "control": "fullscreen close control",
+    "expected": "physical close button exits fullscreen and restores shell sidebar",
+    "observed": "clicked=True sidebar-visible=True",
+    "status": "PASS",
+    "evidence": "player/player-15a-fullscreen-close-control.png"
+  },
+  {
+    "id": "P032",
+    "screen": "player",
+    "control": "mini player mode",
+    "expected": "Ctrl+Shift+M switches to compact mini player window",
+    "observed": "geometry=460x168",
+    "status": "PASS",
+    "evidence": "player/player-16-mini-player.png"
+  },
+  {
+    "id": "P033",
+    "screen": "player",
+    "control": "mini pause control",
+    "expected": "compact mini pause button pauses synthetic playback",
+    "observed": "clicked=True status='s \"Paused\"'",
+    "status": "PASS",
+    "evidence": "player/player-16a-mini-pause-control.png"
+  },
+  {
+    "id": "P034",
+    "screen": "player",
+    "control": "mini resume control",
+    "expected": "compact mini play button resumes synthetic playback",
+    "observed": "clicked=True status='s \"Playing\"'",
+    "status": "PASS",
+    "evidence": "player/player-16b-mini-resume-control.png"
+  },
+  {
+    "id": "P035",
+    "screen": "player",
+    "control": "mini next control",
+    "expected": "compact mini next button advances/restarts deterministic synthetic playback",
+    "observed": "clicked=True position=9.67->0.0 metadata-changed=False",
+    "status": "PASS",
+    "evidence": "player/player-16c-mini-next-control.png"
+  },
+  {
+    "id": "P036",
+    "screen": "player",
+    "control": "mini previous control",
+    "expected": "compact mini previous button invokes previous/restart behavior on deterministic synthetic playback",
+    "observed": "clicked=True position=0.0->0.0 metadata-changed=False",
+    "status": "PASS",
+    "evidence": "player/player-16d-mini-previous-control.png"
+  },
+  {
+    "id": "P037",
+    "screen": "player",
+    "control": "mini like control",
+    "expected": "compact mini like button changes fixture-local pressed state",
+    "observed": "pressed=True->False",
+    "status": "PASS",
+    "evidence": "player/player-16e-mini-like-control.png"
+  },
+  {
+    "id": "P038",
+    "screen": "player",
+    "control": "mini expanded mode",
+    "expected": "expand control raises mini player and exposes transport/dislike/shuffle/repeat/lyrics/seek controls",
+    "observed": "clicked=True geometry=460x306 missing=[]",
+    "status": "PASS",
+    "evidence": "player/player-16f-mini-expanded.png"
+  },
+  {
+    "id": "P039",
+    "screen": "player",
+    "control": "mini dislike control",
+    "expected": "expanded mini dislike acts on synthetic fixture and advances/skips local playback",
+    "observed": "clicked=True position=2.1->0.0 metadata-changed=False",
+    "status": "PASS",
+    "evidence": "player/player-16g-mini-dislike-control.png"
+  },
+  {
+    "id": "P040",
+    "screen": "player",
+    "control": "mini shuffle control",
+    "expected": "expanded mini Перемешать button changes pressed state",
+    "observed": "pressed=False->True",
+    "status": "PASS",
+    "evidence": "player/player-16h-mini-shuffle-control.png"
+  },
+  {
+    "id": "P041",
+    "screen": "player",
+    "control": "mini repeat control",
+    "expected": "expanded mini Повтор button changes pressed state",
+    "observed": "pressed=False->True",
+    "status": "PASS",
+    "evidence": "player/player-16h-mini-repeat-control.png"
+  },
+  {
+    "id": "P042",
+    "screen": "player",
+    "control": "mini lyrics control",
+    "expected": "expanded mini lyrics button opens service lyrics",
+    "observed": "BLOCKED — synced lyrics require protected service content; control presence is included in expanded-mode evidence but protected lyrics are not opened",
+    "status": "BLOCKED",
+    "evidence": "player/player-16h-mini-repeat-control.png"
+  },
+  {
+    "id": "P043",
+    "screen": "player",
+    "control": "mini compact restore control",
+    "expected": "compact-mode control collapses expanded mini player",
+    "observed": "clicked=True geometry=460x168",
+    "status": "PASS",
+    "evidence": "player/player-16i-mini-compact-restored.png"
+  },
+  {
+    "id": "P044",
+    "screen": "player",
+    "control": "mini player keyboard restore",
+    "expected": "Ctrl+Shift+M still restores main window after mouse-clicking mini controls",
+    "observed": "geometry=1320x840",
+    "status": "PASS",
+    "evidence": "player/player-17-main-restored.png"
+  },
+  {
+    "id": "P045",
+    "screen": "player",
+    "control": "mini physical restore control",
+    "expected": "mini restore button returns to the main window",
+    "observed": "clicked=True geometry=1320x840",
+    "status": "PASS",
+    "evidence": "player/player-17a-mini-physical-restore.png"
+  },
+  {
+    "id": "P046",
+    "screen": "player",
+    "control": "MPRIS metadata/playback status",
+    "expected": "Linux platform media service exposes synthetic metadata and playback state",
+    "observed": "status='s \"Playing\"' metadata-len=338",
+    "status": "PASS",
+    "evidence": "player/player-18-mpris-state.png"
+  },
+  {
+    "id": "P047",
+    "screen": "player",
+    "control": "MPRIS PlayPause control",
+    "expected": "platform media PlayPause pauses app playback",
+    "observed": "call=True position=6.3700000762939455->6.6549998474121095->6.6549998474121095",
+    "status": "PASS",
+    "evidence": "player/player-19-mpris-playpause.png"
+  },
+  {
+    "id": "P048",
+    "screen": "player",
+    "control": "protected streaming parity",
+    "expected": "real subscription stream playback",
+    "observed": "protected music streaming/downloading is forbidden in this audit; deterministic synthetic WAV covers transport behavior",
+    "status": "BLOCKED",
+    "evidence": ""
+  },
+  {
+    "id": "P049",
+    "screen": "player",
+    "control": "bounded player queue transport semantics",
+    "expected": "bounded command/event queues, latest-wins volume/seek coalescing, transport causal ordering and stale seek refusal",
+    "observed": "PASS — unit regressions: command_queue_latest_wins_preserves_transport_causality, command_queue_is_bounded_but_still_accepts_latest_control_replacement, closed_command_queue_refuses_commands_and_seek_ack_is_zero, event_queue_coalesces_position_updates_and_preserves_errors",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "P050",
+    "screen": "player",
+    "control": "worker close/cancel/join",
+    "expected": "orderly stop and prompt idle worker join without UI deadlock",
+    "observed": "PASS — unit regression player_drop_closes_and_joins_idle_worker_promptly plus closed-queue terminal command refusal",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "P051",
+    "screen": "player",
+    "control": "progressive read truncation/timeout/memory cap",
+    "expected": "slow range restart, failed/truncated progressive reads and memory cap expose terminal/recoverable explicit states",
+    "observed": "PASS — unit regressions cover range restart/recovery, stale byte rejection, truncated EOF terminal error and memory bound",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "P052",
+    "screen": "player",
+    "control": "physical output-device loss/switch",
+    "expected": "device loss and non-default output switching",
+    "observed": "BLOCKED — Linux VM has no /dev/snd or switchable physical audio device; CI compile is not device evidence",
+    "status": "BLOCKED",
+    "evidence": ""
+  },
+  {
+    "id": "P053",
+    "screen": "player",
+    "control": "loopback progressive buffering/range transport",
+    "expected": "throttled local HTTP WAV is streamed progressively and physical seek emits byte-range restart",
+    "observed": "wav-requests=10 range-requests=1 ranges=['bytes=516140-']",
+    "status": "PASS",
+    "evidence": "player/player-20-loopback-progressive-range.png"
+  }
+]

@@ -1,0 +1,21 @@
+[  1.376] launch: pid=625931 viewport=1280x800 theme=dark locale=ru auth=True
+[  6.085] action: key ctrl+5
+geom 56623105 (620, 508)
+initial Открыть папку кеша None
+initial Сообщить о проблеме None
+initial Выйти None
+current scroll x62 down
+[  7.644] action: scroll direction=5 clicks=4
+after-x62 Открыть папку кеша None
+after-x62 Сообщить о проблеме None
+after-x62 Выйти None
+manual x45 down
+after-x45 Открыть папку кеша None
+after-x45 Сообщить о проблеме None
+after-x45 Выйти None
+manual x35 down
+after-x35 Открыть папку кеша None
+after-x35 Сообщить о проблеме None
+after-x35 Выйти None
+[ 10.783] capture: scroll-probe
+[ 11.609] finish: checks=0 failed=0 exit=-15

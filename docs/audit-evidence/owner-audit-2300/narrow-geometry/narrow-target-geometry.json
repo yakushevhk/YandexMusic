@@ -1,0 +1,213 @@
+{
+  "Авто": {
+    "extents": [
+      1032,
+      991,
+      53,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "pressed",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "line": 29398
+  },
+  "Полные": {
+    "extents": [
+      1093,
+      991,
+      74,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "line": 29398
+  },
+  "Баланс": {
+    "extents": [
+      1175,
+      991,
+      70,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "line": 29398
+  },
+  "Минимум": {
+    "extents": [
+      1253,
+      991,
+      87,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "line": 29398
+  },
+  "Эконом": {
+    "extents": [
+      1348,
+      991,
+      74,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "line": 29398
+  },
+  "Vapor": {
+    "extents": [
+      1032,
+      1041,
+      60,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "pressed",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "line": 29417
+  },
+  "Neon": {
+    "extents": [
+      1100,
+      1041,
+      56,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "line": 29417
+  },
+  "Cinema": {
+    "extents": [
+      1164,
+      1041,
+      71,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "line": 29417
+  },
+  "Mist": {
+    "extents": [
+      1243,
+      1041,
+      49,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "line": 29417
+  },
+  "Halo": {
+    "extents": [
+      1300,
+      1041,
+      51,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "line": 29417
+  },
+  "60%": {
+    "extents": [
+      1231,
+      976,
+      52,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "line": 29522
+  },
+  "100%": {
+    "extents": [
+      1291,
+      976,
+      58,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "pressed",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "line": 29522
+  },
+  "130%": {
+    "extents": [
+      1357,
+      976,
+      57,
+      32
+    ],
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "visible"
+    ],
+    "line": 29522
+  }
+}

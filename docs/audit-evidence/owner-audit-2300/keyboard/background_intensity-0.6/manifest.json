@@ -1,0 +1,482 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1120,
+    700
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.435011625289917,
+  "checks": [],
+  "records": [
+    {
+      "time": 0.019,
+      "kind": "launch",
+      "message": "pid=424376 viewport=1120x700 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 4.909,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 6.057,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 6.457,
+      "kind": "action",
+      "message": "mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1183,1051"
+    },
+    {
+      "time": 7.348,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 7.913,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 8.468,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 9.043,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 9.61,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 10.224,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 10.765,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 11.339,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 11.909,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 12.474,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 13.02,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 13.577,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 14.128,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 14.697,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 15.274,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 15.828,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 16.384,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 16.957,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 17.502,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 18.046,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 18.606,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 19.18,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 19.604,
+      "kind": "capture",
+      "message": "keyboard-background_intensity-before-focus",
+      "file": "keyboard-background_intensity-before-focus.png"
+    },
+    {
+      "time": 19.635,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 19.71,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 19.785,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 19.86,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 19.945,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 20.023,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 20.102,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 20.188,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 20.273,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 20.353,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 20.433,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 20.511,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 20.598,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 20.677,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 20.759,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 20.866,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 20.95,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 21.03,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 21.11,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 21.195,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 21.271,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 21.35,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 21.424,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 21.51,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 21.582,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 21.653,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 21.723,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 21.798,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 21.868,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 21.937,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 22.01,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 22.083,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 22.154,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 22.233,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 22.303,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 22.372,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 22.445,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 22.517,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 22.586,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 22.654,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 22.729,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 22.801,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 22.87,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 22.947,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.018,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.087,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.155,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.23,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.3,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.371,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.446,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.516,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.586,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.655,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.725,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.8,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.87,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 23.94,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 24.011,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 24.083,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 24.152,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 24.221,
+      "kind": "action",
+      "message": "key tab"
+    },
+    {
+      "time": 24.495,
+      "kind": "capture",
+      "message": "keyboard-background_intensity-focused",
+      "file": "keyboard-background_intensity-focused.png"
+    },
+    {
+      "time": 24.586,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 25.054,
+      "kind": "capture",
+      "message": "keyboard-background_intensity-after-enter",
+      "file": "keyboard-background_intensity-after-enter.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

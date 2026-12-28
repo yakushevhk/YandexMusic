@@ -1,0 +1,434 @@
+[
+  {
+    "id": "P001",
+    "screen": "settings",
+    "control": "top settings rows",
+    "expected": "lite/EQ/crossfade/hotkeys/about/advanced rows visible",
+    "observed": "missing=[]",
+    "status": "PASS",
+    "evidence": "settings/settings-01-top.png"
+  },
+  {
+    "id": "P002",
+    "screen": "settings",
+    "control": "equalizer expanded sliders",
+    "expected": "EQ expansion exposes named frequency/preamp sliders",
+    "observed": "sliders=13 unnamed=0",
+    "status": "PASS",
+    "evidence": "settings/settings-02-eq-sliders.png"
+  },
+  {
+    "id": "P003",
+    "screen": "settings",
+    "control": "dialog Горячие клавиши",
+    "expected": "dialog opens with visible content and close control",
+    "observed": "close=True marker=True",
+    "status": "PASS",
+    "evidence": "settings/settings-03-hotkeys-dialog.png"
+  },
+  {
+    "id": "P004",
+    "screen": "settings",
+    "control": "dialog О приложении",
+    "expected": "dialog opens with visible content and close control",
+    "observed": "close=True marker=True",
+    "status": "PASS",
+    "evidence": "settings/settings-04-about-dialog.png"
+  },
+  {
+    "id": "P005",
+    "screen": "settings",
+    "control": "toggle Включить lite-версию",
+    "expected": "mouse click changes pressed state",
+    "observed": "pressed=False->True",
+    "status": "PASS",
+    "evidence": "settings/settings-toggle-Включить-lite-версию.png"
+  },
+  {
+    "id": "P006",
+    "screen": "settings",
+    "control": "toggle Плавные переходы между треками",
+    "expected": "mouse click changes pressed state",
+    "observed": "pressed=True->False",
+    "status": "PASS",
+    "evidence": "settings/settings-toggle-Плавные-переходы-между-треками.png"
+  },
+  {
+    "id": "P007",
+    "screen": "settings",
+    "control": "advanced settings rows",
+    "expected": "advanced panel exposes appearance/interface/quality controls",
+    "observed": "missing=[]",
+    "status": "PASS",
+    "evidence": "settings/settings-05-advanced-top.png"
+  },
+  {
+    "id": "P008",
+    "screen": "settings",
+    "control": "toggle Светлая тема",
+    "expected": "advanced toggle changes pressed state and visual mode",
+    "observed": "pressed=False->True",
+    "status": "PASS",
+    "evidence": "settings/settings-06-theme-light.png"
+  },
+  {
+    "id": "P009",
+    "screen": "settings",
+    "control": "toggle Компактная панель",
+    "expected": "advanced toggle changes pressed state and visual mode",
+    "observed": "pressed=False->True",
+    "status": "PASS",
+    "evidence": "settings/settings-06-compact-sidebar.png"
+  },
+  {
+    "id": "P010",
+    "screen": "settings",
+    "control": "toggle Компактные треки",
+    "expected": "advanced toggle changes pressed state and visual mode",
+    "observed": "pressed=False->True",
+    "status": "PASS",
+    "evidence": "settings/settings-06-compact-tracks.png"
+  },
+  {
+    "id": "P011",
+    "screen": "settings",
+    "control": "toggle Подсказки клавиш",
+    "expected": "advanced toggle changes pressed state and visual mode",
+    "observed": "pressed=True->False",
+    "status": "PASS",
+    "evidence": "settings/settings-06-shortcut-hints.png"
+  },
+  {
+    "id": "P012",
+    "screen": "settings",
+    "control": "choice Экономичное",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-quality-efficient.png"
+  },
+  {
+    "id": "P013",
+    "screen": "settings",
+    "control": "choice Превосходное",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-quality-lossless.png"
+  },
+  {
+    "id": "P014",
+    "screen": "settings",
+    "control": "choice Оптимальное",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-quality-balanced-restore.png"
+  },
+  {
+    "id": "P015",
+    "screen": "settings",
+    "control": "choice Минимум",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-animation-minimal.png"
+  },
+  {
+    "id": "P016",
+    "screen": "settings",
+    "control": "choice Авто",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-animation-auto-restore.png"
+  },
+  {
+    "id": "P017",
+    "screen": "settings",
+    "control": "choice Neon",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-animation-style-neon.png"
+  },
+  {
+    "id": "P018",
+    "screen": "settings",
+    "control": "choice Vapor",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-animation-style-vapor-restore.png"
+  },
+  {
+    "id": "P019",
+    "screen": "settings",
+    "control": "choice 1.25x",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-speed-125.png"
+  },
+  {
+    "id": "P020",
+    "screen": "settings",
+    "control": "choice 1x",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-speed-100-restore.png"
+  },
+  {
+    "id": "P021",
+    "screen": "settings",
+    "control": "choice Рок",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-eq-preset-rock.png"
+  },
+  {
+    "id": "P022",
+    "screen": "settings",
+    "control": "choice По умолчанию",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-eq-preset-default-restore.png"
+  },
+  {
+    "id": "P023",
+    "screen": "settings",
+    "control": "choice 3с",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-crossfade-3s.png"
+  },
+  {
+    "id": "P024",
+    "screen": "settings",
+    "control": "choice 1.5с",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-crossfade-15-restore.png"
+  },
+  {
+    "id": "P025",
+    "screen": "settings",
+    "control": "choice Быстрый",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-prefetch-fast.png"
+  },
+  {
+    "id": "P026",
+    "screen": "settings",
+    "control": "choice Баланс",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-prefetch-balance-restore.png"
+  },
+  {
+    "id": "P027",
+    "screen": "settings",
+    "control": "choice 100%",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-background-100.png"
+  },
+  {
+    "id": "P028",
+    "screen": "settings",
+    "control": "choice 130%",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-background-130-restore.png"
+  },
+  {
+    "id": "P029",
+    "screen": "settings",
+    "control": "choice PulseAudio",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-output-pulse.png"
+  },
+  {
+    "id": "P030",
+    "screen": "settings",
+    "control": "choice Системное",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-output-system-restore.png"
+  },
+  {
+    "id": "P031",
+    "screen": "settings",
+    "control": "choice 15 мин",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-sleep-15.png"
+  },
+  {
+    "id": "P032",
+    "screen": "settings",
+    "control": "choice После трека",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-sleep-after-track.png"
+  },
+  {
+    "id": "P033",
+    "screen": "settings",
+    "control": "choice Без таймера",
+    "expected": "selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-sleep-off-restore.png"
+  },
+  {
+    "id": "P034",
+    "screen": "settings",
+    "control": "choice 30 мин",
+    "expected": "sleep selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-sleep-30.png"
+  },
+  {
+    "id": "P035",
+    "screen": "settings",
+    "control": "choice 60 мин",
+    "expected": "sleep selection activates and exposes pressed/selected state",
+    "observed": "clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "settings/settings-07-sleep-60.png"
+  },
+  {
+    "id": "P036",
+    "screen": "settings",
+    "control": "toggle Уведомления смены трека",
+    "expected": "advanced toggle changes pressed state",
+    "observed": "pressed=True->False active-name='Уведомления смены трека'",
+    "status": "PASS",
+    "evidence": "settings/settings-08-Уведомления-смены-трека.png"
+  },
+  {
+    "id": "P037",
+    "screen": "settings",
+    "control": "toggle Точная подсветка слов",
+    "expected": "advanced toggle changes pressed state",
+    "observed": "pressed=False->True active-name='Точная подсветка слов'",
+    "status": "PASS",
+    "evidence": "settings/settings-08-Точная-подсветка-слов.png"
+  },
+  {
+    "id": "P038",
+    "screen": "settings",
+    "control": "toggle Автообновление",
+    "expected": "advanced toggle changes pressed state",
+    "observed": "pressed=True->False active-name='Автообновление'",
+    "status": "PASS",
+    "evidence": "settings/settings-08-Автообновление.png"
+  },
+  {
+    "id": "P039",
+    "screen": "settings",
+    "control": "toggle Отладочная панель",
+    "expected": "advanced toggle changes pressed state",
+    "observed": "pressed=False->True active-name='Отладочная панель: вкл'",
+    "status": "PASS",
+    "evidence": "settings/settings-08-Отладочная-панель.png"
+  },
+  {
+    "id": "P040",
+    "screen": "settings",
+    "control": "action Очистить обложки",
+    "expected": "local/non-mutating settings action completes without losing shell",
+    "observed": "clicked=True nodes=120",
+    "status": "PASS",
+    "evidence": "settings/settings-09-Очистить-обложки.png"
+  },
+  {
+    "id": "P041",
+    "screen": "settings",
+    "control": "action Очистить историю",
+    "expected": "local/non-mutating settings action completes without losing shell",
+    "observed": "clicked=True nodes=120",
+    "status": "PASS",
+    "evidence": "settings/settings-09-Очистить-историю.png"
+  },
+  {
+    "id": "P042",
+    "screen": "settings",
+    "control": "action Скопировать диагностику",
+    "expected": "local/non-mutating settings action completes without losing shell",
+    "observed": "clicked=True nodes=120",
+    "status": "PASS",
+    "evidence": "settings/settings-09-Скопировать-диагностику.png"
+  },
+  {
+    "id": "P043",
+    "screen": "settings",
+    "control": "action Проверить",
+    "expected": "local/non-mutating settings action completes without losing shell",
+    "observed": "clicked=True nodes=120",
+    "status": "PASS",
+    "evidence": "settings/settings-09-Проверить.png"
+  },
+  {
+    "id": "P044",
+    "screen": "settings",
+    "control": "action Что нового",
+    "expected": "local/non-mutating settings action completes without losing shell",
+    "observed": "clicked=True nodes=122",
+    "status": "PASS",
+    "evidence": "settings/settings-09-Что-нового.png"
+  },
+  {
+    "id": "P045",
+    "screen": "settings",
+    "control": "external action Открыть папку кеша",
+    "expected": "browser/file-manager integration uses isolated fake xdg-open without external traffic",
+    "observed": "clicked=True opened=['/tmp/yandexfast-ui-fixture-e_t1h_vc/fixture/cache/yandexfast']",
+    "status": "PASS",
+    "evidence": "settings/settings-09-external-Открыть-папку-кеша.png"
+  },
+  {
+    "id": "P046",
+    "screen": "settings",
+    "control": "external action Сообщить о проблеме",
+    "expected": "browser/file-manager integration uses isolated fake xdg-open without external traffic",
+    "observed": "clicked=True opened=['https://github.com/yakushevhk/YandexMusic/issues/new?title=YandexFast%20issue&body=%D0%9E%D0%BF%D0%B8%D1%88%D0%B8%D1%82%D0%B5+%D0%BF%D1%80%D0%BE%D0%B1%D0%BB%D0%B5%D0%BC%D1%83+%D0%B8+%D1%88%D0%B0%D0%B3%D0%B8+%D0%B2%D0%BE%D1%81%D0%BF%D1%80%D0%BE%D0%B8%D0%B7%D0%B2%D0%B5%D0%B4%D0%B5%D0%BD%D0%B8%D1%8F+%D0%B2%D1%8B%D1%88%D0%B5+%D1%8D%D1%82%D0%BE%D0%B3%D0%BE+%D0%B1%D0%BB%D0%BE%D0%BA%D0%B0.%0A%0A%60%60%60text%0AYandexFast+diagnostics%0Aversion%3A+1.0.3%0Apackage%3A+1.0.3%0Aos%3A+linux%0Aarch%3A+x86_64%0Asoftware+rendering%3A+true%0Aanimation%3A+Auto%2FNebula%0Afps%3A+5.0%0Acpu%3A+5.7%25%0Amemory%3A+204.5+MiB%0Aaudio+output%3A+system+default%0Astream%3A+n%2Fa%0Aplayback%3A+idle%0Aposition%3A+0.0%2F0.0s%0Abuffer%3A+100%25%0Aprefetch%3A+0+ready%2C+0+pending%0Anetwork%3A+3+requests%2C+0+errors%2C+0.0+MiB%0Acache%3A+0.1+MiB+%28path+redacted%29%0Aupdate+status%3A+%D0%90%D0%B2%D1%82%D0%BE%D0%BE%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5+%D0%BE%D1%82%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%BE+%D0%B2+dev-%D1%81%D0%B1%D0%BE%D1%80%D0%BA%D0%B5%0A%0A%60%60%60']",
+    "status": "PASS",
+    "evidence": "settings/settings-09-external-Сообщить-о-проблеме.png"
+  },
+  {
+    "id": "P047",
+    "screen": "settings",
+    "control": "external action Открыть GitHub Issues",
+    "expected": "browser/file-manager integration uses isolated fake xdg-open without external traffic",
+    "observed": "clicked=True opened=['https://github.com/yakushevhk/YandexMusic/issues']",
+    "status": "PASS",
+    "evidence": "settings/settings-09-external-Открыть-GitHub-Issues.png"
+  },
+  {
+    "id": "P048",
+    "screen": "settings",
+    "control": "synthetic fixture logout",
+    "expected": "logout control returns isolated fixture profile to sign-in UI",
+    "observed": "login-visible=True",
+    "status": "PASS",
+    "evidence": "settings/settings-10-synthetic-logout.png"
+  }
+]

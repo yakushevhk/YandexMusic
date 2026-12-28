@@ -1,0 +1,79 @@
+HEAD-BASE: fbff2fa293b8d9b9308f35719425e9fe30089440
+TREE-WORKTREE-PRECOMMIT
+BINARY-SHA256: f323c785bda63ebd953d6df1e0aff3d2d0cfe2c009a829b6a554ee886db7574d
+COMMAND: python3 scripts/fixture_performance_probe.py --binary target/release/yandexfast --out /tmp/yf-performance-final-1000 --fixture-track-limit 1000
+[  1.304] launch: pid=625550 viewport=1280x800 theme=dark locale=ru auth=True
+[ 12.194] action: key ctrl+3
+[ 12.314] action: key ctrl+5
+[ 12.451] action: key ctrl+3
+[ 12.681] action: key ctrl+5
+[ 12.817] action: key ctrl+3
+[ 13.035] action: key ctrl+5
+[ 13.184] action: key ctrl+3
+[ 13.378] action: click 'Коллекция' occurrence=0 -> True
+[ 14.141] action: click 'Треки' occurrence=0 -> True
+[ 19.765] action: click 'Мне нравится' occurrence=1 -> True
+[ 28.506] action: key k
+[ 34.192] action: key ctrl+1
+[ 36.200] finish: checks=0 failed=0 exit=-15
+{
+  "platform": "linux-x11-software-vm",
+  "method": "synthetic non-musical fixture; /proc RSS/PSS sampled every 200ms; CPU is percent of one core; input latency includes X11 capture and is an upper bound",
+  "fixture_track_limit": 1000,
+  "startup_to_mapped_window_seconds": 1.225,
+  "home_idle": {
+    "pids": 1,
+    "rss_mib": 200.4,
+    "pss_mib": 153.1,
+    "cpu_percent_one_core": 0.6,
+    "seconds": 5.0
+  },
+  "navigation_input_latency": {
+    "samples": 7,
+    "p50_ms": 136.2,
+    "p95_ms": 225.1,
+    "max_ms": 225.1,
+    "peak_rss_mib": 223.6,
+    "peak_pss_mib": 174.7,
+    "note": "upper bound until Linux AT-SPI tree changes after Ctrl+3/Ctrl+5; includes accessibility query overhead"
+  },
+  "library_scroll": {
+    "samples": 7,
+    "input_capture_latency_ms_upper_bound": {
+      "p50": 210.0,
+      "p95": 221.0,
+      "max": 221.0
+    },
+    "cpu_percent_one_core": 40.05,
+    "end_rss_mib": 223.8,
+    "end_pss_mib": 174.8,
+    "peak_rss_mib": 223.8,
+    "peak_pss_mib": 174.8,
+    "note": "capture latency is an upper bound because X11 image capture itself is included"
+  },
+  "fixture_playback_position_after_start": 2.100000057220459,
+  "fixture_playing": {
+    "pids": 1,
+    "rss_mib": 227.3,
+    "pss_mib": 178.3,
+    "cpu_percent_one_core": 4.59,
+    "seconds": 5.0
+  },
+  "fixture_paused": {
+    "pids": 1,
+    "rss_mib": 227.3,
+    "pss_mib": 178.3,
+    "cpu_percent_one_core": 0.99,
+    "seconds": 5.0
+  },
+  "player_command_burst_32_volume": {
+    "dispatch_ms": 1294,
+    "settled_to_terminal_ms": 1342,
+    "initial_volume": 82.0,
+    "final_volume": 100.0,
+    "peak_rss_mib": 227.4,
+    "peak_pss_mib": 178.3
+  },
+  "status": "PASS"
+}
+EXIT:0

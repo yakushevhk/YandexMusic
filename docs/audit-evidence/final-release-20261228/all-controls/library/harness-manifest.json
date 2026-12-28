@@ -1,0 +1,895 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1280,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.4323148727416992,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.331,
+      "kind": "launch",
+      "message": "pid=508566 viewport=1280x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.257,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 7.233,
+      "kind": "action",
+      "message": "mouse-click 'Обзор' occurrence=0 button=1 modifiers=none at=1380,637"
+    },
+    {
+      "time": 8.331,
+      "kind": "capture",
+      "message": "library-01-tab-overview",
+      "file": "library-01-tab-overview.png"
+    },
+    {
+      "time": 8.606,
+      "kind": "action",
+      "message": "mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1429,637"
+    },
+    {
+      "time": 9.695,
+      "kind": "capture",
+      "message": "library-02-tab-tracks",
+      "file": "library-02-tab-tracks.png"
+    },
+    {
+      "time": 9.946,
+      "kind": "action",
+      "message": "mouse-click 'Плейлисты' occurrence=0 button=1 modifiers=none at=1492,637"
+    },
+    {
+      "time": 11.04,
+      "kind": "capture",
+      "message": "library-03-tab-playlists",
+      "file": "library-03-tab-playlists.png"
+    },
+    {
+      "time": 11.327,
+      "kind": "action",
+      "message": "mouse-click 'Альбомы' occurrence=0 button=1 modifiers=none at=1564,637"
+    },
+    {
+      "time": 12.427,
+      "kind": "capture",
+      "message": "library-04-tab-albums",
+      "file": "library-04-tab-albums.png"
+    },
+    {
+      "time": 12.727,
+      "kind": "action",
+      "message": "mouse-click 'Артисты' occurrence=0 button=1 modifiers=none at=1629,637"
+    },
+    {
+      "time": 13.83,
+      "kind": "capture",
+      "message": "library-05-tab-artists",
+      "file": "library-05-tab-artists.png"
+    },
+    {
+      "time": 14.072,
+      "kind": "action",
+      "message": "mouse-click 'Подкасты' occurrence=0 button=1 modifiers=none at=1695,637"
+    },
+    {
+      "time": 15.203,
+      "kind": "capture",
+      "message": "library-06-tab-podcasts",
+      "file": "library-06-tab-podcasts.png"
+    },
+    {
+      "time": 15.461,
+      "kind": "action",
+      "message": "mouse-click 'История' occurrence=0 button=1 modifiers=none at=1762,637"
+    },
+    {
+      "time": 16.556,
+      "kind": "capture",
+      "message": "library-07-tab-history",
+      "file": "library-07-tab-history.png"
+    },
+    {
+      "time": 16.793,
+      "kind": "action",
+      "message": "mouse-click 'Статистика' occurrence=0 button=1 modifiers=none at=1832,637"
+    },
+    {
+      "time": 17.891,
+      "kind": "capture",
+      "message": "library-08-tab-stats",
+      "file": "library-08-tab-stats.png"
+    },
+    {
+      "time": 18.125,
+      "kind": "action",
+      "message": "mouse-click 'Обзор' occurrence=0 button=1 modifiers=none at=1380,637"
+    },
+    {
+      "time": 18.908,
+      "kind": "action",
+      "message": "mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1382,731"
+    },
+    {
+      "time": 19.688,
+      "kind": "capture",
+      "message": "library-08a-liked-hero-open-tracks",
+      "file": "library-08a-liked-hero-open-tracks.png"
+    },
+    {
+      "time": 19.937,
+      "kind": "action",
+      "message": "mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1382,731"
+    },
+    {
+      "time": 20.703,
+      "kind": "capture",
+      "message": "library-08b-liked-hero-play",
+      "file": "library-08b-liked-hero-play.png"
+    },
+    {
+      "time": 20.854,
+      "kind": "action",
+      "message": "mouse-click 'Плейлисты' occurrence=0 button=1 modifiers=none at=1492,637"
+    },
+    {
+      "time": 21.665,
+      "kind": "action",
+      "message": "mouse-click 'А–Я' occurrence=0 button=1 modifiers=none at=1250,703"
+    },
+    {
+      "time": 22.41,
+      "kind": "capture",
+      "message": "library-09-sort-title",
+      "file": "library-09-sort-title.png"
+    },
+    {
+      "time": 22.611,
+      "kind": "action",
+      "message": "mouse-click 'по добавлению' occurrence=0 button=1 modifiers=none at=1177,703"
+    },
+    {
+      "time": 23.184,
+      "kind": "action",
+      "message": "mouse-click 'Фильтр коллекции' occurrence=0 button=1 modifiers=none at=1005,703"
+    },
+    {
+      "time": 24.645,
+      "kind": "action",
+      "message": "type 'zz-no-such-fixture'"
+    },
+    {
+      "time": 25.444,
+      "kind": "capture",
+      "message": "library-10-filter-empty",
+      "file": "library-10-filter-empty.png"
+    },
+    {
+      "time": 25.632,
+      "kind": "action",
+      "message": "mouse-click 'Фильтр коллекции' occurrence=0 button=1 modifiers=none at=996,703"
+    },
+    {
+      "time": 25.89,
+      "kind": "action",
+      "message": "type ''"
+    },
+    {
+      "time": 26.697,
+      "kind": "capture",
+      "message": "library-11-filter-restored",
+      "file": "library-11-filter-restored.png"
+    },
+    {
+      "time": 26.997,
+      "kind": "action",
+      "message": "mouse-click 'Приватный' occurrence=0 button=1 modifiers=none at=1230,755"
+    },
+    {
+      "time": 27.525,
+      "kind": "capture",
+      "message": "library-11a-create-visibility-toggle",
+      "file": "library-11a-create-visibility-toggle.png"
+    },
+    {
+      "time": 27.679,
+      "kind": "action",
+      "message": "mouse-click 'Публичный' occurrence=0 button=1 modifiers=none at=1231,755"
+    },
+    {
+      "time": 28.09,
+      "kind": "action",
+      "message": "mouse-click 'Название плейлиста' occurrence=0 button=1 modifiers=none at=1030,755"
+    },
+    {
+      "time": 29.969,
+      "kind": "action",
+      "message": "type 'Synthetic Created Fixture'"
+    },
+    {
+      "time": 30.485,
+      "kind": "action",
+      "message": "mouse-click 'Создать плейлист' occurrence=0 button=1 modifiers=none at=1375,755"
+    },
+    {
+      "time": 31.769,
+      "kind": "capture",
+      "message": "library-11b-create-playlist-loopback",
+      "file": "library-11b-create-playlist-loopback.png"
+    },
+    {
+      "time": 31.934,
+      "kind": "action",
+      "message": "mouse-click 'Путь к JSON/CSV/TXT плейлиста' occurrence=0 button=1 modifiers=none at=1030,807"
+    },
+    {
+      "time": 35.69,
+      "kind": "action",
+      "message": "type '/tmp/yandexfast-ui-fixture-q7l22792/fixture-import.txt'"
+    },
+    {
+      "time": 36.201,
+      "kind": "action",
+      "message": "mouse-click 'Импортировать JSON/CSV/TXT' occurrence=0 button=1 modifiers=none at=1312,807"
+    },
+    {
+      "time": 37.76,
+      "kind": "capture",
+      "message": "library-11c-import-playlist-loopback",
+      "file": "library-11c-import-playlist-loopback.png"
+    },
+    {
+      "time": 37.911,
+      "kind": "action",
+      "message": "mouse-click 'Подкасты' occurrence=0 button=1 modifiers=none at=1695,637"
+    },
+    {
+      "time": 38.798,
+      "kind": "action",
+      "message": "mouse-click 'Аудиокниги' occurrence=0 button=1 modifiers=none at=1090,1035"
+    },
+    {
+      "time": 39.493,
+      "kind": "capture",
+      "message": "library-12-podcast-filter-books",
+      "file": "library-12-podcast-filter-books.png"
+    },
+    {
+      "time": 39.77,
+      "kind": "action",
+      "message": "mouse-click 'Все' occurrence=0 button=1 modifiers=none at=913,1035"
+    },
+    {
+      "time": 40.396,
+      "kind": "action",
+      "message": "mouse-click 'Альбомы' occurrence=0 button=1 modifiers=none at=1564,637"
+    },
+    {
+      "time": 41.117,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Fixture Album, Альбом · Synthetic Fixture' occurrence=0 button=1 modifiers=none at=985,868"
+    },
+    {
+      "time": 41.967,
+      "kind": "capture",
+      "message": "library-detail-01-album",
+      "file": "library-detail-01-album.png"
+    },
+    {
+      "time": 42.217,
+      "kind": "action",
+      "message": "mouse-click 'Лайк — Synthetic Fixture Album' occurrence=0 button=1 modifiers=none at=1254,820"
+    },
+    {
+      "time": 42.684,
+      "kind": "capture",
+      "message": "library-detail-01-album-like-toggle",
+      "file": "library-detail-01-album-like-toggle.png"
+    },
+    {
+      "time": 42.877,
+      "kind": "action",
+      "message": "mouse-click 'Лайк — Synthetic Fixture Album' occurrence=0 button=1 modifiers=none at=1254,820"
+    },
+    {
+      "time": 43.412,
+      "kind": "action",
+      "message": "mouse-click 'Открепить — Synthetic Fixture Album' occurrence=0 button=1 modifiers=none at=1306,820"
+    },
+    {
+      "time": 43.98,
+      "kind": "capture",
+      "message": "library-detail-01-album-pin-toggle",
+      "file": "library-detail-01-album-pin-toggle.png"
+    },
+    {
+      "time": 44.478,
+      "kind": "action",
+      "message": "mouse-click 'Закрепить — Synthetic Fixture Album' occurrence=0 button=1 modifiers=none at=1306,820"
+    },
+    {
+      "time": 44.981,
+      "kind": "action",
+      "message": "mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=898,608"
+    },
+    {
+      "time": 45.644,
+      "kind": "action",
+      "message": "mouse-click 'Артисты' occurrence=0 button=1 modifiers=none at=1629,689"
+    },
+    {
+      "time": 46.345,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Fixture, ' occurrence=0 button=1 modifiers=none at=985,920"
+    },
+    {
+      "time": 47.197,
+      "kind": "capture",
+      "message": "library-detail-02-artist",
+      "file": "library-detail-02-artist.png"
+    },
+    {
+      "time": 47.471,
+      "kind": "action",
+      "message": "mouse-click 'Лайк — Synthetic Fixture' occurrence=0 button=1 modifiers=none at=1399,820"
+    },
+    {
+      "time": 47.952,
+      "kind": "capture",
+      "message": "library-detail-02-artist-like-toggle",
+      "file": "library-detail-02-artist-like-toggle.png"
+    },
+    {
+      "time": 48.124,
+      "kind": "action",
+      "message": "mouse-click 'Лайк — Synthetic Fixture' occurrence=0 button=1 modifiers=none at=1399,820"
+    },
+    {
+      "time": 48.673,
+      "kind": "action",
+      "message": "mouse-click 'Открепить — Synthetic Fixture' occurrence=0 button=1 modifiers=none at=1451,820"
+    },
+    {
+      "time": 49.259,
+      "kind": "capture",
+      "message": "library-detail-02-artist-pin-toggle",
+      "file": "library-detail-02-artist-pin-toggle.png"
+    },
+    {
+      "time": 49.779,
+      "kind": "action",
+      "message": "mouse-click 'Закрепить — Synthetic Fixture' occurrence=0 button=1 modifiers=none at=1451,820"
+    },
+    {
+      "time": 50.293,
+      "kind": "action",
+      "message": "mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=898,608"
+    },
+    {
+      "time": 50.964,
+      "kind": "action",
+      "message": "mouse-click 'Подкасты' occurrence=0 button=1 modifiers=none at=1695,689"
+    },
+    {
+      "time": 52.407,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=6"
+    },
+    {
+      "time": 53.083,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Podcast, Подкаст · Synthetic Fixture' occurrence=0 button=1 modifiers=none at=985,830"
+    },
+    {
+      "time": 53.921,
+      "kind": "capture",
+      "message": "library-detail-03-podcast",
+      "file": "library-detail-03-podcast.png"
+    },
+    {
+      "time": 54.15,
+      "kind": "action",
+      "message": "mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=898,608"
+    },
+    {
+      "time": 54.806,
+      "kind": "action",
+      "message": "mouse-click 'Следующий трек' occurrence=0 button=1 modifiers=none at=1322,1275"
+    },
+    {
+      "time": 55.511,
+      "kind": "action",
+      "message": "mouse-click 'Следующий трек' occurrence=0 button=1 modifiers=none at=1322,1275"
+    },
+    {
+      "time": 56.438,
+      "kind": "action",
+      "message": "mouse-click 'Плейлисты' occurrence=0 button=1 modifiers=none at=1492,689"
+    },
+    {
+      "time": 57.162,
+      "kind": "action",
+      "message": "mouse-click 'Плейлисты' occurrence=0 button=1 modifiers=none at=1492,689"
+    },
+    {
+      "time": 57.751,
+      "kind": "action",
+      "message": "mouse-click 'Плейлист Synthetic Fixture Playlist' occurrence=0 button=1 modifiers=none at=743,1039"
+    },
+    {
+      "time": 58.865,
+      "kind": "capture",
+      "message": "library-13-playlist-detail",
+      "file": "library-13-playlist-detail.png"
+    },
+    {
+      "time": 59.181,
+      "kind": "capture",
+      "message": "library-14-playlist-detail-controls",
+      "file": "library-14-playlist-detail-controls.png"
+    },
+    {
+      "time": 59.677,
+      "kind": "action",
+      "message": "mouse-click 'Экспорт JSON/CSV/TXT' occurrence=0 button=1 modifiers=none at=1674,789"
+    },
+    {
+      "time": 60.445,
+      "kind": "capture",
+      "message": "library-14a-playlist-export-local-files",
+      "file": "library-14a-playlist-export-local-files.png"
+    },
+    {
+      "time": 60.695,
+      "kind": "action",
+      "message": "mouse-click 'Открепить — Synthetic Fixture Playlist' occurrence=0 button=1 modifiers=none at=1811,789"
+    },
+    {
+      "time": 61.285,
+      "kind": "capture",
+      "message": "library-14b-playlist-pin-toggle",
+      "file": "library-14b-playlist-pin-toggle.png"
+    },
+    {
+      "time": 61.856,
+      "kind": "action",
+      "message": "mouse-click 'Закрепить — Synthetic Fixture Playlist' occurrence=0 button=1 modifiers=none at=1811,789"
+    },
+    {
+      "time": 62.415,
+      "kind": "action",
+      "message": "mouse-click 'Лайк — Synthetic Fixture Playlist' occurrence=0 button=1 modifiers=none at=1138,841"
+    },
+    {
+      "time": 62.905,
+      "kind": "capture",
+      "message": "library-14c-playlist-like-toggle",
+      "file": "library-14c-playlist-like-toggle.png"
+    },
+    {
+      "time": 63.116,
+      "kind": "action",
+      "message": "mouse-click 'Лайк — Synthetic Fixture Playlist' occurrence=0 button=1 modifiers=none at=1138,841"
+    },
+    {
+      "time": 63.675,
+      "kind": "action",
+      "message": "mouse-click 'Добавить играющий' occurrence=0 button=1 modifiers=none at=1315,841"
+    },
+    {
+      "time": 64.779,
+      "kind": "capture",
+      "message": "library-14d-playlist-add-current",
+      "file": "library-14d-playlist-add-current.png"
+    },
+    {
+      "time": 64.951,
+      "kind": "action",
+      "message": "mouse-click 'Убрать из плейлиста' occurrence=0 button=1 modifiers=none at=1758,1128"
+    },
+    {
+      "time": 65.909,
+      "kind": "capture",
+      "message": "library-14d2-playlist-add-current-undo",
+      "file": "library-14d2-playlist-add-current-undo.png"
+    },
+    {
+      "time": 66.127,
+      "kind": "action",
+      "message": "mouse-click 'Описание плейлиста' occurrence=0 button=1 modifiers=none at=1223,877"
+    },
+    {
+      "time": 68.255,
+      "kind": "action",
+      "message": "type 'Synthetic fixture description'"
+    },
+    {
+      "time": 68.782,
+      "kind": "action",
+      "message": "mouse-click 'Описание' occurrence=0 button=1 modifiers=none at=1392,877"
+    },
+    {
+      "time": 69.888,
+      "kind": "capture",
+      "message": "library-14e-playlist-description-write",
+      "file": "library-14e-playlist-description-write.png"
+    },
+    {
+      "time": 70.09,
+      "kind": "action",
+      "message": "mouse-click 'Приватный' occurrence=0 button=1 modifiers=none at=1516,900"
+    },
+    {
+      "time": 71.239,
+      "kind": "capture",
+      "message": "library-14f-playlist-visibility-write",
+      "file": "library-14f-playlist-visibility-write.png"
+    },
+    {
+      "time": 71.414,
+      "kind": "action",
+      "message": "mouse-click 'Публичный' occurrence=0 button=1 modifiers=none at=1517,877"
+    },
+    {
+      "time": 72.445,
+      "kind": "action",
+      "message": "mouse-click 'Путь к PNG/JPEG обложке' occurrence=0 button=1 modifiers=none at=1690,877"
+    },
+    {
+      "time": 76.925,
+      "kind": "action",
+      "message": "type '/tmp/yandexfast-ui-fixture-q7l22792/fixture-covers/tone-alpha.png'"
+    },
+    {
+      "time": 77.462,
+      "kind": "action",
+      "message": "mouse-click 'Обложка' occurrence=0 button=1 modifiers=none at=1171,917"
+    },
+    {
+      "time": 78.822,
+      "kind": "capture",
+      "message": "library-14g-playlist-cover-upload",
+      "file": "library-14g-playlist-cover-upload.png"
+    },
+    {
+      "time": 79.028,
+      "kind": "action",
+      "message": "mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=898,608"
+    },
+    {
+      "time": 79.771,
+      "kind": "capture",
+      "message": "library-15-back-to-playlists",
+      "file": "library-15-back-to-playlists.png"
+    },
+    {
+      "time": 80.592,
+      "kind": "action",
+      "message": "mouse-click 'Вперёд' occurrence=0 button=1 modifiers=none at=942,624"
+    },
+    {
+      "time": 81.344,
+      "kind": "capture",
+      "message": "library-16-forward-to-detail",
+      "file": "library-16-forward-to-detail.png"
+    },
+    {
+      "time": 81.592,
+      "kind": "action",
+      "message": "mouse-click 'Поиск в списке треков' occurrence=0 button=1 modifiers=none at=1099,984"
+    },
+    {
+      "time": 82.122,
+      "kind": "action",
+      "message": "type 'beta'"
+    },
+    {
+      "time": 82.869,
+      "kind": "capture",
+      "message": "library-17-detail-filter",
+      "file": "library-17-detail-filter.png"
+    },
+    {
+      "time": 83.091,
+      "kind": "action",
+      "message": "mouse-click 'Поиск в списке треков' occurrence=0 button=1 modifiers=none at=1090,984"
+    },
+    {
+      "time": 83.307,
+      "kind": "action",
+      "message": "type ''"
+    },
+    {
+      "time": 83.901,
+      "kind": "capture",
+      "message": "library-18-rename-dialog",
+      "file": "library-18-rename-dialog.png"
+    },
+    {
+      "time": 84.176,
+      "kind": "action",
+      "message": "mouse-click 'Новое название' occurrence=0 button=1 modifiers=none at=1329,789"
+    },
+    {
+      "time": 86.058,
+      "kind": "action",
+      "message": "type 'Synthetic Renamed Fixture'"
+    },
+    {
+      "time": 86.737,
+      "kind": "action",
+      "message": "mouse-click 'Переименовать' occurrence=0 button=1 modifiers=none at=1493,789"
+    },
+    {
+      "time": 87.49,
+      "kind": "capture",
+      "message": "library-19-rename-committed",
+      "file": "library-19-rename-committed.png"
+    },
+    {
+      "time": 87.794,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 button=1 modifiers=none at=1382,1148"
+    },
+    {
+      "time": 88.717,
+      "kind": "capture",
+      "message": "library-20-track-modal",
+      "file": "library-20-track-modal.png"
+    },
+    {
+      "time": 89.238,
+      "kind": "action",
+      "message": "mouse-click 'Слушать' occurrence=1 button=1 modifiers=none at=1631,800"
+    },
+    {
+      "time": 89.757,
+      "kind": "capture",
+      "message": "library-20a-track-modal-listen-control",
+      "file": "library-20a-track-modal-listen-control.png"
+    },
+    {
+      "time": 90.131,
+      "kind": "action",
+      "message": "mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=1732,800"
+    },
+    {
+      "time": 90.741,
+      "kind": "capture",
+      "message": "library-20b-track-modal-like-control",
+      "file": "library-20b-track-modal-like-control.png"
+    },
+    {
+      "time": 90.92,
+      "kind": "action",
+      "message": "mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=1732,800"
+    },
+    {
+      "time": 91.45,
+      "kind": "action",
+      "message": "mouse-click 'Ещё' occurrence=0 button=1 modifiers=none at=1788,800"
+    },
+    {
+      "time": 92.124,
+      "kind": "capture",
+      "message": "library-21-track-modal-more-menu",
+      "file": "library-21-track-modal-more-menu.png"
+    },
+    {
+      "time": 92.348,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 92.965,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Fixture Album' occurrence=0 button=1 modifiers=none at=1688,933"
+    },
+    {
+      "time": 93.816,
+      "kind": "capture",
+      "message": "library-21a-track-modal-album-navigation",
+      "file": "library-21a-track-modal-album-navigation.png"
+    },
+    {
+      "time": 94.375,
+      "kind": "action",
+      "message": "mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=898,608"
+    },
+    {
+      "time": 95.212,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 button=1 modifiers=none at=1382,1148"
+    },
+    {
+      "time": 96.158,
+      "kind": "action",
+      "message": "mouse-click 'Закрыть' occurrence=0 button=1 modifiers=none at=1854,620"
+    },
+    {
+      "time": 96.713,
+      "kind": "capture",
+      "message": "library-21b-track-modal-close-control",
+      "file": "library-21b-track-modal-close-control.png"
+    },
+    {
+      "time": 97.313,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 button=3 modifiers=none at=1382,1148"
+    },
+    {
+      "time": 98.071,
+      "kind": "capture",
+      "message": "library-22-track-right-click-menu",
+      "file": "library-22-track-right-click-menu.png"
+    },
+    {
+      "time": 98.296,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 98.973,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 button=1 modifiers=ctrl at=1382,1148"
+    },
+    {
+      "time": 99.475,
+      "kind": "capture",
+      "message": "library-24a-playlist-selection",
+      "file": "library-24a-playlist-selection.png"
+    },
+    {
+      "time": 99.739,
+      "kind": "action",
+      "message": "mouse-click 'Снять выбор' occurrence=0 button=1 modifiers=none at=1281,1072"
+    },
+    {
+      "time": 100.562,
+      "kind": "capture",
+      "message": "library-24b-playlist-clear-selection",
+      "file": "library-24b-playlist-clear-selection.png"
+    },
+    {
+      "time": 100.801,
+      "kind": "action",
+      "message": "mouse-click 'Переместить ниже' occurrence=0 button=1 modifiers=none at=1720,1148"
+    },
+    {
+      "time": 101.648,
+      "kind": "capture",
+      "message": "library-25a-playlist-move-down",
+      "file": "library-25a-playlist-move-down.png"
+    },
+    {
+      "time": 101.83,
+      "kind": "action",
+      "message": "mouse-click 'Переместить выше' occurrence=1 button=1 modifiers=none at=1688,1208"
+    },
+    {
+      "time": 102.571,
+      "kind": "capture",
+      "message": "library-25b-playlist-move-up-restore",
+      "file": "library-25b-playlist-move-up-restore.png"
+    },
+    {
+      "time": 102.596,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 103.039,
+      "kind": "capture",
+      "message": "library-23-keyboard-first-row-focus",
+      "file": "library-23-keyboard-first-row-focus.png"
+    },
+    {
+      "time": 103.104,
+      "kind": "action",
+      "message": "key down"
+    },
+    {
+      "time": 103.53,
+      "kind": "capture",
+      "message": "library-24-keyboard-row-down",
+      "file": "library-24-keyboard-row-down.png"
+    },
+    {
+      "time": 103.601,
+      "kind": "action",
+      "message": "key ctrl+enter"
+    },
+    {
+      "time": 104.094,
+      "kind": "action",
+      "message": "key shift+enter"
+    },
+    {
+      "time": 104.64,
+      "kind": "capture",
+      "message": "library-25-keyboard-queue-actions",
+      "file": "library-25-keyboard-queue-actions.png"
+    },
+    {
+      "time": 104.677,
+      "kind": "action",
+      "message": "key ctrl+q"
+    },
+    {
+      "time": 105.328,
+      "kind": "action",
+      "message": "key ctrl+q"
+    },
+    {
+      "time": 106.114,
+      "kind": "action",
+      "message": "mouse-click 'Убрать из плейлиста' occurrence=0 button=1 modifiers=none at=1758,1148"
+    },
+    {
+      "time": 107.078,
+      "kind": "capture",
+      "message": "library-26-playlist-remove-row",
+      "file": "library-26-playlist-remove-row.png"
+    },
+    {
+      "time": 107.243,
+      "kind": "action",
+      "message": "mouse-click 'Удалить' occurrence=0 button=1 modifiers=none at=1470,861"
+    },
+    {
+      "time": 109.111,
+      "kind": "capture",
+      "message": "library-27-playlist-delete-loopback",
+      "file": "library-27-playlist-delete-loopback.png"
+    },
+    {
+      "time": 109.656,
+      "kind": "finish",
+      "message": "checks=0 failed=0 exit=-15"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": [
+    {
+      "path": "/tone-alpha.wav",
+      "range": "",
+      "time": 1798414015.742115
+    },
+    {
+      "path": "/tone-beta.wav",
+      "range": "",
+      "time": 1798414018.24651
+    },
+    {
+      "path": "/tone-gamma.wav",
+      "range": "",
+      "time": 1798414051.317546
+    },
+    {
+      "path": "/tone-delta.wav",
+      "range": "",
+      "time": 1798414053.8203301
+    },
+    {
+      "path": "/tone-alpha.wav",
+      "range": "",
+      "time": 1798414085.0453105
+    },
+    {
+      "path": "/tone-beta.wav",
+      "range": "",
+      "time": 1798414087.5674784
+    }
+  ]
+}

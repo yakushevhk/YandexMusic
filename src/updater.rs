@@ -85,12 +85,10 @@ pub fn spawn_update_check(install: bool) -> mpsc::Receiver<UpdateEvent> {
 }
 
 fn updates_enabled() -> bool {
-    if !cfg!(debug_assertions) {
-        return true;
+    if let Ok(value) = std::env::var(ENABLE_UPDATER_ENV) {
+        return value != "0";
     }
-    std::env::var(ENABLE_UPDATER_ENV)
-        .map(|value| value != "0")
-        .unwrap_or(false)
+    !cfg!(debug_assertions)
 }
 
 fn current_version() -> String {
@@ -281,6 +279,15 @@ mod tests {
             all(target_os = "windows", target_arch = "x86_64")
         ))]
         assert!(release_target().is_some());
+    }
+
+    #[test]
+    fn explicit_updater_override_is_honored_in_release_mode_too() {
+        std::env::set_var(ENABLE_UPDATER_ENV, "0");
+        assert!(!updates_enabled());
+        std::env::set_var(ENABLE_UPDATER_ENV, "1");
+        assert!(updates_enabled());
+        std::env::remove_var(ENABLE_UPDATER_ENV);
     }
 
     #[test]

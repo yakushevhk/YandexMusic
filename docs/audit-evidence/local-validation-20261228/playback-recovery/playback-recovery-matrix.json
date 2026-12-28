@@ -1,0 +1,20 @@
+{
+  "method": "real X11 GPUI app; malformed then restored generated non-musical local WAV; no external media/service",
+  "counts": {
+    "PASS": 2
+  },
+  "rows": [
+    {
+      "name": "malformed local fixture surfaces truthful playback error",
+      "status": "PASS",
+      "detail": "clicked=True error='Не удалось декодировать аудио: The format of the data has not been recognized.'",
+      "capture": "playback-error-malformed-local-fixture.png"
+    },
+    {
+      "name": "restored local non-musical WAV reconnects playback after error",
+      "status": "PASS",
+      "detail": "clicked=True position=2.0899999237060545",
+      "capture": "playback-recovered-local-tone.png"
+    }
+  ]
+}

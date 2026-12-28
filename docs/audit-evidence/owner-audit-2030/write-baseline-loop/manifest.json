@@ -1,0 +1,24 @@
+{
+  "binary": "/tmp/yf-baseline-bin/yandexfast",
+  "viewport": [
+    1024,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2265033721923828,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.436,
+      "kind": "launch",
+      "message": "pid=354416 viewport=1024x800 theme=dark locale=ru auth=True"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

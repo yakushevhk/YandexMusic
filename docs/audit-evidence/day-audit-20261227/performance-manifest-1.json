@@ -1,0 +1,60 @@
+{
+  "platform": "linux-x11-software-vm",
+  "method": "synthetic non-musical fixture; /proc RSS/PSS sampled every 200ms; CPU is percent of one core; input latency includes X11 capture and is an upper bound",
+  "fixture_track_limit": 1,
+  "startup_to_mapped_window_seconds": 1.23,
+  "home_idle": {
+    "pids": 1,
+    "rss_mib": 199.5,
+    "pss_mib": 153.4,
+    "cpu_percent_one_core": 0.99,
+    "seconds": 5.0
+  },
+  "navigation_input_latency": {
+    "samples": 7,
+    "p50_ms": 129.9,
+    "p95_ms": 183.1,
+    "max_ms": 183.1,
+    "peak_rss_mib": 204.4,
+    "peak_pss_mib": 156.7,
+    "note": "upper bound until Linux AT-SPI tree changes after Ctrl+3/Ctrl+5; includes accessibility query overhead"
+  },
+  "library_scroll": {
+    "samples": 0,
+    "input_capture_latency_ms_upper_bound": {
+      "p50": null,
+      "p95": null,
+      "max": null
+    },
+    "cpu_percent_one_core": 48.14,
+    "end_rss_mib": 204.6,
+    "end_pss_mib": 156.9,
+    "peak_rss_mib": 204.6,
+    "peak_pss_mib": 156.9,
+    "note": "capture latency is an upper bound because X11 image capture itself is included"
+  },
+  "fixture_playback_position_after_start": 2.100000057220459,
+  "fixture_playing": {
+    "pids": 1,
+    "rss_mib": 210.2,
+    "pss_mib": 162.5,
+    "cpu_percent_one_core": 5.77,
+    "seconds": 5.0
+  },
+  "fixture_paused": {
+    "pids": 1,
+    "rss_mib": 210.3,
+    "pss_mib": 162.5,
+    "cpu_percent_one_core": 1.39,
+    "seconds": 5.0
+  },
+  "player_command_burst_32_volume": {
+    "dispatch_ms": 1725,
+    "settled_to_terminal_ms": 1785,
+    "initial_volume": 82.0,
+    "final_volume": 100.0,
+    "peak_rss_mib": 210.3,
+    "peak_pss_mib": 162.5
+  },
+  "status": "PASS"
+}

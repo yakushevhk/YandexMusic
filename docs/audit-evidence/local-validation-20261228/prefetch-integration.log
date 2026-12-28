@@ -1,0 +1,9 @@
+From https://git-manager.devin.ai/proxy/github.com/yakushevhk/YandexMusic
+ * branch            main       -> FETCH_HEAD
+ * branch            devin/1798320000-second-polish -> FETCH_HEAD
+ * branch            devin/1798316204-parity-closure -> FETCH_HEAD
+FETCH:0
+origin/main 4afbcc87286ccef0fb9e37e9c7bed7a129d4b078
+merge-base 4afbcc87286ccef0fb9e37e9c7bed7a129d4b078
+counts 0	23
+worktree-diff-files 9

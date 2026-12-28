@@ -1,0 +1,512 @@
+[  1.259] launch: pid=449676 viewport=1120x700 theme=dark locale=ru auth=True
+[  6.354] capture: home-00-smart-collection-desktop-dark
+MATRIX PASS home/smart collection card geometry/state: states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] extents=(962, 1494, 172, 224)
+[  6.593] action: scroll direction=5 clicks=1
+[  7.053] action: scroll direction=5 clicks=1
+[  7.513] action: scroll direction=5 clicks=1
+[  7.972] action: scroll direction=5 clicks=1
+[  8.451] action: scroll direction=5 clicks=1
+[  8.905] action: scroll direction=5 clicks=1
+[  9.368] action: scroll direction=5 clicks=1
+[  9.769] action: mouse-click 'Забытые любимые, Лайкнутые треки, которые давно не звучали' occurrence=0 button=1 modifiers=none at=1048,1060
+[ 13.695] capture: home-01-smart-mouse-playing
+MATRIX PASS home/smart collection mouse activation: position=2.214999961853027
+[ 14.993] action: key tab
+[ 15.096] action: key tab
+[ 15.202] action: key tab
+[ 15.310] action: key tab
+[ 15.408] action: key tab
+[ 15.512] action: key tab
+[ 15.612] action: key tab
+[ 15.716] action: key tab
+[ 15.819] action: key tab
+[ 15.935] action: key tab
+[ 16.034] action: key tab
+[ 16.135] action: key tab
+[ 16.273] action: key tab
+[ 16.397] action: key tab
+[ 16.527] action: key tab
+[ 16.658] action: key tab
+[ 16.760] action: key tab
+[ 16.873] action: key tab
+[ 16.983] action: key tab
+[ 17.080] action: key tab
+[ 17.193] action: key tab
+[ 17.302] action: key tab
+[ 17.427] action: key tab
+[ 17.530] action: key tab
+[ 17.627] action: key tab
+[ 17.744] action: key tab
+[ 17.851] action: key tab
+[ 17.961] action: key tab
+[ 18.059] action: key tab
+[ 18.183] action: key tab
+[ 18.298] action: key tab
+[ 18.396] action: key tab
+[ 18.495] action: key tab
+[ 18.590] action: key tab
+[ 18.683] action: key enter
+[ 19.686] capture: home-02-smart-keyboard-restarted
+MATRIX PASS home/smart collection keyboard activation: tabs=34 focused=['Забытые любимые, Лайкнутые треки, которые давно не звучали'] pre=2.214999961853027 post=0.0
+[ 19.827] action: mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,873
+[ 21.217] capture: nonmusic-00-dynamic-controls-desktop-dark
+MATRIX PASS nonmusic/continue base cards visible: Shelf states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] episodes=['enabled', 'focusable', 'sensitive', 'showing', 'visible']
+[ 21.450] action: mouse-click 'Synthetic Shelf' occurrence=0 button=1 modifiers=none at=1392,802
+[ 22.145] capture: nonmusic-01-continue-shelf-mouse-library-podcasts
+MATRIX PASS nonmusic/continue Shelf mouse navigation: podcasts_pressed=True synthetic_podcast=True
+[ 22.365] action: mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,873
+[ 23.723] action: key tab
+[ 23.827] action: key tab
+[ 23.931] action: key tab
+[ 24.042] action: key tab
+[ 24.150] action: key tab
+[ 24.265] action: key tab
+[ 24.367] action: key tab
+[ 24.472] action: key tab
+[ 24.583] action: key tab
+[ 24.683] action: key tab
+[ 24.810] action: key tab
+[ 24.916] action: key tab
+[ 25.026] action: key tab
+[ 25.126] action: key tab
+[ 25.229] action: key enter
+[ 25.931] capture: nonmusic-02-continue-episodes-keyboard-library-podcasts
+MATRIX PASS nonmusic/continue New Episodes keyboard navigation: tabs=14 focused=['Synthetic New Episodes'] nav=True
+[ 26.079] action: mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,873
+[ 27.611] action: scroll direction=5 clicks=1
+[ 28.045] action: mouse-click 'Synthetic Grid Mix' occurrence=0 button=1 modifiers=none at=1067,1077
+[ 28.673] capture: nonmusic-03-mix-grid-mouse-open
+MATRIX PASS nonmusic/canonical mix grid mouse activation: open-count=0->1
+[ 28.828] action: mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,873
+[ 30.173] action: key tab
+[ 30.293] action: key tab
+[ 30.394] action: key tab
+[ 30.499] action: key tab
+[ 30.595] action: key tab
+[ 30.692] action: key tab
+[ 30.796] action: key tab
+[ 30.895] action: key tab
+[ 31.001] action: key tab
+[ 31.110] action: key tab
+[ 31.250] action: key tab
+[ 31.363] action: key tab
+[ 31.461] action: key tab
+[ 31.562] action: key tab
+[ 31.660] action: key tab
+[ 31.761] action: key tab
+[ 31.853] action: key enter
+[ 32.481] capture: nonmusic-04-mix-grid-keyboard-open
+MATRIX PASS nonmusic/canonical mix grid keyboard activation: tabs=16 focused=['Synthetic Grid Mix'] open-count=1->2
+[ 32.627] action: mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,873
+[ 34.148] action: scroll direction=5 clicks=1
+[ 34.623] action: scroll direction=5 clicks=1
+[ 35.082] action: scroll direction=5 clicks=1
+[ 35.547] action: scroll direction=5 clicks=1
+[ 36.011] action: scroll direction=5 clicks=1
+[ 36.429] action: mouse-click 'Synthetic Chart Fixture Album, Альбом · Synthetic Fixture' occurrence=0 button=1 modifiers=none at=1067,1033
+[ 37.206] capture: nonmusic-05-chart-card-mouse-detail
+MATRIX PASS nonmusic/chart-sized card mouse detail navigation: detail_visible=True
+[ 37.444] action: mouse-click 'Слушать' occurrence=0 button=1 modifiers=none at=1250,870
+[ 39.740] capture: nonmusic-05b-play-all-mouse-playing
+MATRIX PASS detail/play-all mouse activation: pre=18.09500015258789 position=2.214999961853027 restarted=True
+[ 40.856] action: key tab
+[ 40.989] action: key tab
+[ 41.163] action: key tab
+[ 41.279] action: key tab
+[ 41.408] action: key tab
+[ 41.541] action: key tab
+[ 41.663] action: key tab
+[ 41.785] action: key tab
+[ 41.901] action: key tab
+[ 42.027] action: key tab
+[ 42.156] action: key tab
+[ 42.300] action: key tab
+[ 42.423] action: key tab
+[ 42.556] action: key enter
+[ 43.580] capture: nonmusic-05c-play-all-keyboard-restarted
+MATRIX PASS detail/play-all keyboard activation: tabs=13 focused=['Слушать'] pre=2.214999961853027 post=0.33500000953674314
+[ 43.746] action: mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=978,658
+[ 44.667] capture: nonmusic-06-chart-card-back
+MATRIX PASS nonmusic/chart-sized card nav-back: back_visible=True
+[ 44.809] action: mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=829,873
+[ 46.158] action: key tab
+[ 46.277] action: key tab
+[ 46.378] action: key tab
+[ 46.482] action: key tab
+[ 46.583] action: key tab
+[ 46.691] action: key tab
+[ 46.791] action: key tab
+[ 46.901] action: key tab
+[ 47.001] action: key tab
+[ 47.101] action: key tab
+[ 47.216] action: key tab
+[ 47.310] action: key tab
+[ 47.409] action: key tab
+[ 47.515] action: key tab
+[ 47.625] action: key tab
+[ 47.724] action: key tab
+[ 47.826] action: key tab
+[ 47.932] action: key tab
+[ 48.032] action: key enter
+[ 48.773] capture: nonmusic-07-chart-card-keyboard-detail
+MATRIX PASS nonmusic/chart-sized card keyboard detail navigation: tabs=18 focused=['Synthetic Chart Fixture Album, Альбом · Synthetic Fixture'] detail_visible=True
+[ 48.931] action: mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=978,658
+[ 49.575] action: key ctrl+f
+[ 50.798] action: type 'emptyquery'
+[ 52.739] capture: search-00-empty-state
+MATRIX PASS search/empty state accessible empty result: empty_present=True
+[ 52.777] action: key ctrl+a
+[ 53.542] action: type 'fullquery'
+[ 56.049] capture: search-01-populated-after-empty
+MATRIX PASS search/empty to populated synthetic transition: populated=True empty_gone=True
+[ 56.204] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=829,925
+[ 57.211] action: mouse-click 'Альбомы' occurrence=0 button=1 modifiers=none at=1484,687
+[ 57.898] capture: library-00-albums-mouse
+MATRIX PASS library/library Albums tab mouse selection: pressed=True album_visible=True
+[ 58.043] action: key tab
+[ 58.160] action: key tab
+[ 58.267] action: key tab
+[ 58.375] action: key tab
+[ 58.484] action: key tab
+[ 58.583] action: key tab
+[ 58.688] action: key tab
+[ 58.810] action: key tab
+[ 58.910] action: key tab
+[ 59.015] action: key tab
+[ 59.113] action: key tab
+[ 59.215] action: key tab
+[ 59.315] action: key tab
+[ 59.425] action: key tab
+[ 59.526] action: key tab
+[ 59.638] action: key tab
+[ 59.743] action: key enter
+[ 60.440] capture: library-01-artists-keyboard
+MATRIX PASS library/library Artists tab keyboard selection: tabs=16 focused=['Артисты'] pressed=True
+[ 60.650] action: mouse-click 'Альбомы' occurrence=0 button=1 modifiers=none at=1484,687
+[ 61.389] action: mouse-click 'А–Я' occurrence=0 button=1 modifiers=none at=1330,753
+[ 62.042] capture: library-02-sort-title-mouse
+MATRIX PASS library/library sort title mouse selection: pressed=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 62.141] action: key tab
+[ 62.248] action: key tab
+[ 62.358] action: key tab
+[ 62.493] action: key tab
+[ 62.611] action: key tab
+[ 62.714] action: key tab
+[ 62.817] action: key tab
+[ 62.943] action: key tab
+[ 63.060] action: key tab
+[ 63.166] action: key tab
+[ 63.267] action: key tab
+[ 63.376] action: key tab
+[ 63.488] action: key tab
+[ 63.597] action: key tab
+[ 63.716] action: key tab
+[ 63.832] action: key tab
+[ 63.941] action: key tab
+[ 64.042] action: key tab
+[ 64.166] action: key tab
+[ 64.286] action: key tab
+[ 64.412] action: key tab
+[ 64.515] action: key tab
+[ 64.646] action: key tab
+[ 64.762] action: key enter
+[ 65.431] capture: library-03-sort-reverse-keyboard
+MATRIX PASS library/library sort reverse keyboard and write: tabs=23 pressed=True settings_sort=ReverseAdded
+[ 65.471] action: key ctrl+5
+[ 66.753] action: scroll direction=5 clicks=1
+[ 67.155] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1203,1071
+[ 67.942] capture: settings-00-advanced-desktop-dark
+MATRIX PASS settings/settings disclosure row opens advanced panel: visible=True
+[ 67.982] action: key ctrl+5
+[ 68.462] action: key tab
+[ 68.646] action: key tab
+[ 68.816] action: key tab
+[ 68.979] action: key tab
+[ 69.141] action: key tab
+[ 69.311] action: key tab
+[ 69.492] action: key tab
+[ 69.678] action: key tab
+[ 69.850] action: key tab
+[ 70.014] action: key tab
+[ 70.183] action: key tab
+[ 70.350] action: key tab
+[ 70.528] action: key tab
+[ 70.696] action: key tab
+[ 70.890] action: key tab
+[ 71.061] action: key enter
+[ 71.800] capture: settings-01-hotkeys-keyboard-dialog
+MATRIX PASS settings/settings row keyboard opens hotkeys: tabs=15 focused=['Горячие клавиши'] dialog=True
+[ 71.827] action: key escape
+[ 72.368] action: key ctrl+5
+[ 73.478] action: mouse-click 'Включить lite-версию' occurrence=0 button=1 modifiers=none at=1428,756
+[ 74.082] action: mouse-click 'Включить lite-версию' occurrence=0 button=1 modifiers=none at=1428,756
+[ 74.727] action: mouse-click 'Плавные переходы между треками' occurrence=0 button=1 modifiers=none at=1428,924
+[ 75.332] action: mouse-click 'Плавные переходы между треками' occurrence=0 button=1 modifiers=none at=1428,924
+[ 75.930] action: scroll direction=5 clicks=1
+[ 76.485] action: scroll direction=5 clicks=1
+[ 77.128] action: scroll direction=5 clicks=1
+[ 77.669] action: scroll direction=5 clicks=1
+[ 78.223] action: scroll direction=5 clicks=1
+[ 78.838] action: scroll direction=5 clicks=1
+[ 79.451] action: scroll direction=5 clicks=1
+[ 80.093] action: scroll direction=5 clicks=1
+[ 80.685] action: mouse-click 'Светлая тема' occurrence=0 button=1 modifiers=none at=1428,1097
+[ 81.317] action: mouse-click 'Светлая тема' occurrence=0 button=1 modifiers=none at=1428,1097
+[ 81.991] action: scroll direction=5 clicks=1
+[ 82.587] action: mouse-click 'Компактная панель' occurrence=0 button=1 modifiers=none at=1428,1067
+[ 83.223] action: mouse-click 'Компактная панель' occurrence=0 button=1 modifiers=none at=1428,1067
+[ 83.823] action: scroll direction=5 clicks=1
+[ 84.395] action: mouse-click 'Компактные треки' occurrence=0 button=1 modifiers=none at=1428,1037
+[ 85.131] action: mouse-click 'Подсказки клавиш' occurrence=0 button=1 modifiers=none at=1428,1085
+[ 85.742] action: mouse-click 'Подсказки клавиш' occurrence=0 button=1 modifiers=none at=1428,1085
+[ 86.376] action: scroll direction=5 clicks=1
+[ 87.001] action: scroll direction=5 clicks=1
+[ 87.594] action: scroll direction=5 clicks=1
+[ 88.158] action: scroll direction=5 clicks=1
+[ 88.733] action: scroll direction=5 clicks=1
+[ 89.292] action: scroll direction=5 clicks=1
+[ 89.839] action: scroll direction=5 clicks=1
+[ 90.390] action: scroll direction=5 clicks=1
+[ 90.950] action: scroll direction=5 clicks=1
+[ 91.503] action: scroll direction=5 clicks=1
+[ 92.051] action: scroll direction=5 clicks=1
+[ 92.596] action: scroll direction=5 clicks=1
+[ 93.166] action: scroll direction=5 clicks=1
+[ 93.731] action: scroll direction=5 clicks=1
+[ 94.301] action: mouse-click 'Уведомления смены трека' occurrence=0 button=1 modifiers=none at=1428,1083
+[ 94.911] action: mouse-click 'Уведомления смены трека' occurrence=0 button=1 modifiers=none at=1428,1083
+[ 95.238] capture: settings-02-local-switches-mouse
+MATRIX PASS settings/local offline canonical switches mouse: {"Включить lite-версию": [true, true], "Компактная панель": [true, true], "Компактные треки": [true, true], "Плавные переходы между треками": [true, true], "Подсказки клавиш": [true, true], "Светлая тема": [true, true], "Уведомления смены трека": [true, true]}
+[ 95.278] action: key ctrl+5
+[ 96.433] action: scroll direction=5 clicks=1
+[ 96.983] action: scroll direction=5 clicks=1
+[ 97.538] action: scroll direction=5 clicks=1
+[ 98.085] action: scroll direction=5 clicks=1
+[ 98.666] action: scroll direction=5 clicks=1
+[ 99.216] action: scroll direction=5 clicks=1
+[ 99.776] action: scroll direction=5 clicks=1
+[100.370] action: scroll direction=5 clicks=1
+[100.936] action: scroll direction=5 clicks=1
+[101.270] action: key tab
+[101.443] action: key tab
+[101.609] action: key tab
+[101.813] action: key tab
+[101.976] action: key tab
+[102.162] action: key tab
+[102.327] action: key tab
+[102.495] action: key tab
+[102.671] action: key tab
+[102.849] action: key tab
+[103.059] action: key tab
+[103.249] action: key tab
+[103.436] action: key tab
+[103.608] action: key tab
+[103.808] action: key tab
+[103.980] action: key tab
+[104.191] action: key tab
+[104.392] action: key tab
+[104.575] action: key tab
+[104.764] action: key tab
+[104.948] action: key tab
+[105.137] action: key tab
+[105.308] action: key tab
+[105.506] action: key tab
+[105.675] action: key tab
+[105.875] action: key tab
+[106.105] action: key tab
+[106.295] action: key tab
+[106.469] action: key tab
+[106.673] action: key tab
+[106.862] action: key tab
+[107.036] action: key enter
+[107.854] action: mouse-click 'Компактная панель' occurrence=0 button=1 modifiers=none at=1428,1067
+[108.177] capture: settings-03-compact-sidebar-keyboard
+MATRIX PASS settings/canonical switch keyboard activation: tabs=31 focused=['Компактная панель'] pressed=False->True
+[108.217] action: key ctrl+5
+[109.311] action: scroll direction=5 clicks=1
+[109.889] action: scroll direction=5 clicks=1
+[110.434] action: scroll direction=5 clicks=1
+[110.775] action: key tab
+[110.948] action: key tab
+[111.115] action: key tab
+[111.299] action: key tab
+[111.498] action: key tab
+[111.674] action: key tab
+[111.857] action: key tab
+[112.030] action: key tab
+[112.192] action: key tab
+[112.353] action: key tab
+[112.524] action: key tab
+[112.708] action: key tab
+[112.897] action: key tab
+[113.122] action: key tab
+[113.289] action: key tab
+[113.486] action: key tab
+[113.665] action: key tab
+[113.855] action: key tab
+[114.025] action: key tab
+[114.195] action: key enter
+[115.007] capture: settings-04-language-english-keyboard
+MATRIX PASS settings/language English keyboard selection: tabs=19 pressed=True collection=True language=en
+[115.364] action: mouse-click 'Русский' occurrence=0 button=1 modifiers=none at=1000,1074
+[116.109] action: key ctrl+5
+[117.220] action: scroll direction=5 clicks=1
+[117.779] action: scroll direction=5 clicks=1
+[118.323] action: scroll direction=5 clicks=1
+[118.859] action: scroll direction=5 clicks=1
+[119.426] action: scroll direction=5 clicks=1
+[119.978] action: scroll direction=5 clicks=1
+[120.523] action: scroll direction=5 clicks=1
+[121.086] action: scroll direction=5 clicks=1
+[121.657] action: scroll direction=5 clicks=1
+[122.219] action: scroll direction=5 clicks=1
+[122.789] action: scroll direction=5 clicks=1
+[123.379] action: scroll direction=5 clicks=1
+[123.951] action: scroll direction=5 clicks=1
+[124.499] action: scroll direction=5 clicks=1
+[125.041] action: scroll direction=5 clicks=1
+[125.621] action: scroll direction=5 clicks=1
+[126.184] action: scroll direction=5 clicks=1
+[126.741] action: scroll direction=5 clicks=1
+[127.228] action: mouse-click '1.25x' occurrence=0 button=1 modifiers=none at=1096,1069
+[127.946] action: scroll direction=5 clicks=1
+[128.501] action: scroll direction=5 clicks=1
+[129.067] action: scroll direction=5 clicks=1
+[129.625] action: scroll direction=5 clicks=1
+[130.106] action: mouse-click '3с' occurrence=0 button=1 modifiers=none at=1266,1098
+[130.782] action: scroll direction=5 clicks=1
+[131.286] action: mouse-click 'Быстрый' occurrence=0 button=1 modifiers=none at=1253,1064
+[131.739] capture: settings-05-local-playback-choices-mouse
+MATRIX PASS settings/speed/crossfade/prefetch mouse selection: choices={'1.25x': True, '3с': True, 'Быстрый': True} speed=1.25 crossfade=3.0 prefetch=eager
+[131.855] action: key tab
+[132.041] action: key tab
+[132.212] action: key tab
+[132.407] action: key tab
+[132.585] action: key tab
+[132.768] action: key tab
+[132.945] action: key tab
+[133.139] action: key tab
+[133.342] action: key tab
+[133.525] action: key tab
+[133.691] action: key tab
+[133.885] action: key tab
+[134.095] action: key tab
+[134.288] action: key tab
+[134.458] action: key tab
+[134.646] action: key tab
+[134.814] action: key tab
+[135.009] action: key tab
+[135.177] action: key tab
+[135.346] action: key tab
+[135.542] action: key tab
+[135.718] action: key tab
+[135.911] action: key tab
+[136.092] action: key tab
+[136.261] action: key tab
+[136.430] action: key tab
+[136.608] action: key tab
+[136.789] action: key tab
+[137.010] action: key tab
+[137.193] action: key tab
+[137.366] action: key tab
+[137.531] action: key tab
+[137.720] action: key tab
+[137.906] action: key tab
+[138.097] action: key tab
+[138.309] action: key tab
+[138.503] action: key tab
+[138.714] action: key tab
+[138.912] action: key tab
+[139.093] action: key tab
+[139.259] action: key tab
+[139.437] action: key tab
+[139.611] action: key tab
+[139.780] action: key tab
+[139.962] action: key tab
+[140.147] action: key tab
+[140.318] action: key tab
+[140.487] action: key tab
+[140.680] action: key tab
+[140.844] action: key tab
+[141.031] action: key tab
+[141.212] action: key tab
+[141.399] action: key tab
+[141.579] action: key tab
+[141.764] action: key tab
+[141.963] action: key tab
+[142.174] action: key tab
+[142.339] action: key tab
+[142.527] action: key tab
+[142.747] action: key tab
+[142.946] action: key tab
+[143.125] action: key tab
+[143.296] action: key tab
+[143.489] action: key tab
+[143.671] action: key tab
+[143.841] action: key tab
+[144.007] action: key tab
+[144.218] action: key tab
+[144.388] action: key tab
+[144.588] action: key tab
+[144.792] action: key tab
+[144.993] action: key tab
+[145.171] action: key tab
+[145.342] action: key tab
+[145.525] action: key tab
+[145.710] action: key tab
+[145.916] action: key enter
+[146.623] capture: settings-06-prefetch-off-keyboard
+MATRIX PASS settings/prefetch off keyboard selection: tabs=76 focused=['Выкл'] pressed=True prefetch=off
+[146.905] action: mouse-click 'Баланс' occurrence=1 button=1 modifiers=none at=1169,1064
+[147.475] action: mouse-click '1x' occurrence=0 button=1 modifiers=none at=1044,679
+[147.995] action: mouse-click '1.5с' occurrence=0 button=1 modifiers=none at=1217,1020
+[148.263] action: resize 700x700
+[149.257] action: mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=757,869
+[150.622] capture: compact-700-nonmusic-dynamic-dark
+MATRIX PASS compact 700/dynamic nonmusic controls remain reachable: mix_states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] extents=(830, 666, 210, 210)
+[150.687] action: resize 900x700
+[151.644] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=829,925
+[152.655] action: mouse-click 'Альбомы' occurrence=0 button=1 modifiers=none at=1180,743
+[153.310] capture: compact-900-library-albums-dark
+MATRIX PASS compact 900/library tabs and cards remain usable: albums_pressed=True album_visible=True
+[153.685] finish: checks=0 failed=0 exit=-15
+[  0.016] launch: pid=452275 viewport=1120x700 theme=dark locale=ru auth=True
+[  4.950] action: key ctrl+5
+[  6.261] action: scroll direction=5 clicks=1
+[  6.678] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1313,1071
+[  7.649] capture: restart-00-settings-persistence
+MATRIX PASS restart/local settings choices persist across restart: compact_tracks=True speed1.25=True crossfade1.5=True prefetch_balanced=True settings_sort=ReverseAdded compact_setting=True
+[  7.860] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,925
+[  8.893] action: mouse-click 'Альбомы' occurrence=0 button=1 modifiers=none at=1290,743
+[  9.560] capture: restart-01-library-sort-persistence
+MATRIX PASS restart/library reverse sort persists across restart: reverse=True settings_sort=ReverseAdded
+[ 10.296] finish: checks=0 failed=0 exit=-15
+[  1.269] launch: pid=452421 viewport=700x700 theme=light locale=ru auth=True
+[  6.283] action: mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=967,869
+[  7.791] action: scroll direction=5 clicks=1
+[  8.248] action: scroll direction=5 clicks=1
+[  8.567] capture: visual-700x700-light-nonmusic
+MATRIX PASS visual/700x700 light nonmusic: relevant=True
+[  9.200] finish: checks=0 failed=0 exit=-15
+[  1.278] launch: pid=452571 viewport=900x700 theme=light locale=ru auth=True
+[  6.187] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,925
+[  7.232] action: mouse-click 'Альбомы' occurrence=0 button=1 modifiers=none at=1290,743
+[  7.847] capture: visual-900x700-light-library
+MATRIX PASS visual/900x700 light library: relevant=True
+[  7.944] finish: checks=0 failed=0 exit=-15
+[  1.266] launch: pid=452696 viewport=1120x700 theme=light locale=ru auth=True
+[  6.251] action: key ctrl+5
+[  7.558] action: scroll direction=5 clicks=1
+[  7.961] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1203,1071
+[  8.680] capture: visual-1120x700-light-settings
+MATRIX PASS visual/1120x700 light settings: relevant=True
+[  9.429] finish: checks=0 failed=0 exit=-15
+{
+  "rows": 33,
+  "pass": 33,
+  "fail": 0,
+  "blocked": 0,
+  "unsupported": 0,
+  "seconds": 190.56,
+  "failed_rows": []
+}

@@ -1,0 +1,969 @@
+HEAD-BASE: fbff2fa293b8d9b9308f35719425e9fe30089440
+TREE-WORKTREE-PRECOMMIT
+BINARY-SHA256: f323c785bda63ebd953d6df1e0aff3d2d0cfe2c009a829b6a554ee886db7574d
+COMMAND: python3 scripts/ui_polish_audit.py --binary target/release/yandexfast --out /tmp/yf-polish-final --phase all
+/home/ubuntu/repos/YandexMusic/scripts/ui_polish_audit.py:314: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels = list(crop.getdata())
+/home/ubuntu/repos/YandexMusic/scripts/ui_polish_audit.py:314: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels = list(crop.getdata())
+[  1.329] launch: pid=628930 viewport=1280x800 theme=dark locale=ru auth=True
+[  3.519] capture: shell-00-onboarding
+[  3.902] action: mouse-click 'Понятно, начать' occurrence=0 button=1 modifiers=none at=1280,1040 extents=1025,1024,510,32
+[  4.953] capture: shell-00-onboarding-dismissed
+MATRIX PASS shell / first-run onboarding start: visible=True button-ready=True clicked=True closed=True
+[  5.609] capture: shell-01-initial-wave
+MATRIX PASS shell / primary sidebar entries: missing=[]
+MATRIX PASS shell / sidebar dimensions: nav-extents=(653, 643, 192, 48)
+[  6.087] action: mouse-click 'Свернуть панель' occurrence=0 button=1 modifiers=none at=829,599 extents=821,585,16,28
+[  7.013] capture: shell-02-sidebar-collapsed
+[  7.026] action: mousemove fraction=0.03,0.12
+MATRIX PASS shell / sidebar collapse control: expand-present=True
+[  7.740] action: mouse-click 'Развернуть панель' occurrence=0 button=1 modifiers=none at=703,599 extents=695,585,16,28
+[  8.703] capture: shell-03-sidebar-restored
+MATRIX PASS shell / sidebar expand control: collapse-present=True
+[  9.054] action: mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=749,667 extents=653,643,192,48
+[ 10.045] capture: shell-04-nav-search
+MATRIX PASS shell / navigation entry Поиск: clicked=True predicate=True
+[ 10.457] action: mouse-click 'Моя волна' occurrence=0 button=1 modifiers=none at=749,719 extents=653,695,192,48
+[ 11.815] capture: shell-05-nav-wave
+MATRIX PASS shell / navigation entry Моя волна: clicked=True predicate=True
+[ 13.234] action: mouse-click 'Для вас и Тренды' occurrence=0 button=1 modifiers=none at=749,771 extents=653,747,192,48
+[ 14.457] capture: shell-06-nav-home
+MATRIX PASS shell / navigation entry Для вас и Тренды: clicked=True predicate=True
+[ 14.828] action: mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=749,823 extents=653,799,192,48
+[ 15.835] capture: shell-07-nav-nonmusic
+MATRIX PASS shell / navigation entry Книги и подкасты: clicked=True predicate=True
+[ 17.381] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=749,875 extents=653,851,192,48
+[ 18.414] capture: shell-08-nav-library
+MATRIX PASS shell / navigation entry Коллекция: clicked=True predicate=True
+[ 18.544] action: key ctrl+2
+[ 19.442] action: mouse-click 'Настроить' occurrence=0 button=1 modifiers=none at=1382,1064 extents=1309,1040,146,48
+[ 20.597] capture: shell-08a-wave-settings-open
+MATRIX PASS shell / wave settings deterministic controls: clicked=True missing=[]
+[ 21.280] action: mouse-click 'Закрыть' occurrence=0 button=1 modifiers=none at=1871,616 extents=1856,601,30,30
+[ 22.184] capture: shell-08b-wave-settings-close
+MATRIX PASS shell / wave settings close control: clicked=True closed=True
+[ 22.595] action: key ctrl+4
+[ 23.429] capture: shell-08b2-wave-close-focus-chart
+MATRIX PASS shell / wave settings close focus restore: chart-marker=True
+[ 23.533] action: key ctrl+2
+[ 24.434] action: mouse-click 'Настроить' occurrence=0 button=1 modifiers=none at=1382,1064 extents=1309,1040,146,48
+[ 25.446] action: mouse-click 'Спокойное' occurrence=0 button=1 modifiers=none at=1743,987 extents=1700,942,87,90
+[ 26.529] capture: shell-08c-wave-settings-mood-choice
+MATRIX PASS shell / wave settings mood choice: clicked=True closed=True
+[ 26.951] action: key ctrl+4
+[ 27.789] capture: shell-08c2-wave-choice-focus-chart
+MATRIX PASS shell / wave settings selection focus restore: chart-marker=True
+[ 27.903] action: key ctrl+2
+[ 29.145] action: mouse-click 'Настроить Мою волну' occurrence=0 button=1 modifiers=none at=1340,1167 extents=1234,1151,212,32
+[ 30.151] action: mouse-click 'Сбросить настройки волны' occurrence=0 button=1 modifiers=none at=1844,603 extents=1829,588,30,30
+[ 31.229] capture: shell-08d-wave-settings-reset
+MATRIX PASS shell / wave settings reset control: clicked=True closed=True
+[ 31.906] action: mouse-click 'Настройки волны' occurrence=0 button=1 modifiers=none at=1754,598 extents=1737,581,34,34
+[ 32.938] capture: shell-08e-wave-utility-settings
+MATRIX PASS shell / wave utility settings control: clicked=True open=True
+[ 33.316] action: mouse-click 'Закрыть' occurrence=0 button=1 modifiers=none at=1884,603 extents=1869,588,30,30
+[ 34.026] action: mouse-click 'Очередь волны' occurrence=0 button=1 modifiers=none at=1796,598 extents=1779,581,34,34
+[ 34.775] capture: shell-08f-wave-utility-queue
+MATRIX PASS shell / wave utility queue control: clicked=True open=True
+[ 36.069] action: key ctrl+2
+[ 36.881] action: mouse-click 'Переключить режим фокуса волны' occurrence=0 button=1 modifiers=none at=1880,598 extents=1863,581,34,34
+[ 38.568] capture: shell-08g-wave-focus-mode
+MATRIX PASS shell / wave focus mode toggle: before-sidebar=True hidden=True
+[ 38.911] action: mouse-click 'Переключить режим фокуса волны' occurrence=0 button=1 modifiers=none at=1880,598 extents=1863,581,34,34
+[ 40.244] capture: shell-08h-wave-focus-restored
+MATRIX PASS shell / wave focus mode restore: sidebar-visible=True
+[ 40.637] action: mouse-click 'Обновить волну' occurrence=0 button=1 modifiers=none at=1838,598 extents=1821,581,34,34
+[ 42.056] capture: shell-08i-wave-refresh-service-blocked
+MATRIX BLOCKED shell / wave refresh Rotor streaming: BLOCKED — Rotor session/stream is external service behavior; only safe click/no-crash shell evidence was captured (click observed, shell alive=True)
+[ 42.158] action: key ctrl+4
+[ 43.288] capture: shell-09-nav-chart
+MATRIX PASS shell / keyboard navigation Чарт: nodes=29 marker=Synthetic Chart Tone visible=True
+[ 43.464] action: key ctrl+6
+[ 44.588] capture: shell-10-nav-stations
+MATRIX PASS shell / keyboard navigation Радиостанции: nodes=28 marker=Synthetic Station visible=True
+[ 44.989] action: mouse-click 'Книги и подкасты' occurrence=0 button=1 modifiers=none at=749,823 extents=653,799,192,48
+[ 46.476] action: mouse-click 'Слушать — Synthetic Episode Alpha' occurrence=0 button=1 modifiers=none at=1183,752 extents=1167,736,32,32
+[ 47.645] capture: shell-10a-nonmusic-continue-listen
+MATRIX PASS shell / nonmusic continue-listen play control: nav=True visible=True clicked=True position=20.000000610351563 episode-metadata=True
+[ 47.988] action: mouse-click 'Пауза — Synthetic Episode Alpha' occurrence=0 button=1 modifiers=none at=1183,752 extents=1167,736,32,32
+[ 48.415] action: key ctrl+1
+[ 49.174] action: mouse-click 'Аккаунт' occurrence=0 button=1 modifiers=none at=743,1183 extents=653,1143,180,80
+[ 50.101] capture: shell-11-account-menu
+MATRIX PASS shell / account menu rows: missing=[]
+[ 50.590] action: mouse-click 'Внешний вид' occurrence=0 button=1 modifiers=none at=818,1101 extents=670,1079,296,44
+[ 51.533] capture: shell-12-account-appearance-submenu
+MATRIX PASS shell / account appearance submenu: theme-choice-visible=True
+[ 51.909] action: mouse-click 'Всегда светлый' occurrence=0 button=1 modifiers=none at=822,1066 extents=674,1042,296,48
+[ 52.872] capture: shell-12a-account-appearance-light
+MATRIX PASS shell / account appearance light choice: mean-luminance=214.9
+[ 53.229] action: mouse-click 'Аккаунт' occurrence=0 button=1 modifiers=none at=743,1183 extents=653,1143,180,80
+[ 54.008] action: mouse-click 'Внешний вид' occurrence=0 button=1 modifiers=none at=818,1101 extents=670,1079,296,44
+[ 54.770] action: mouse-click 'Всегда тёмный' occurrence=0 button=1 modifiers=none at=822,1114 extents=674,1090,296,48
+[ 55.760] capture: shell-12b-account-appearance-dark-restored
+MATRIX PASS shell / account appearance dark restore: mean-luminance=58.4
+[ 55.839] action: key escape
+[ 56.270] action: key ctrl+k
+[ 56.997] capture: shell-13-command-palette
+MATRIX PASS shell / command palette open/commands: entries=1 missing=[]
+[ 57.533] action: mouse-click 'Действие, трек, плейлист, настройка… · Ctrl+N/P' occurrence=0 button=1 modifiers=none at=1280,644 extents=1004,634,552,20
+[ 58.335] action: type 'настрой'
+[ 59.116] capture: shell-14-command-palette-filtered
+MATRIX PASS shell / command palette filtering: settings-command=True
+[ 59.477] action: mouse-click 'Перейти: Настройки' occurrence=0 button=1 modifiers=none at=1280,686 extents=993,668,574,36
+[ 60.216] capture: shell-15-command-palette-open-settings
+MATRIX PASS shell / command palette activation: settings-open=True
+[ 60.307] action: key ctrl+1
+[ 60.785] action: key ctrl+f
+[ 63.201] action: type 'synthetic shell error query'
+[ 63.467] action: key enter
+[ 64.747] capture: shell-15a-search-error
+MATRIX PASS shell / search error surface: retry-visible=True
+[ 65.134] action: mouse-click 'Повторить' occurrence=0 button=1 modifiers=none at=1381,844 extents=1335,828,93,32
+[ 66.474] capture: shell-15b-search-error-retry-recovery
+MATRIX PASS shell / search error retry/recovery: clicked=True recovered=True
+[ 68.336] action: type 'synthetic shell slow query'
+[ 68.526] action: key enter
+[ 68.790] capture: shell-15c-search-loading-transient
+MATRIX PASS shell / loading transient state: loading-visible=True
+[ 70.435] capture: shell-15d-search-loading-recovered
+MATRIX PASS shell / loading recovery: recovered=True
+[ 72.517] action: type 'synthetic shell offline query'
+[ 72.708] action: key enter
+[ 73.740] capture: shell-15e-search-simulated-offline
+MATRIX PASS shell / simulated offline state: retry-visible=True
+[ 74.118] action: mouse-click 'Повторить' occurrence=0 button=1 modifiers=none at=1381,824 extents=1335,808,93,32
+[ 75.304] capture: shell-15f-search-simulated-restored
+MATRIX PASS shell / simulated offline/restored transition: clicked=True restored=True
+[ 77.201] action: type 'synthetic shell status 401'
+[ 77.370] action: key enter
+[ 78.403] capture: shell-15g-connectivity-401
+MATRIX PASS shell / connectivity status 401: marker='Сессия недействительна' visible=True
+[ 80.282] action: type 'synthetic shell status 403'
+[ 80.445] action: key enter
+[ 81.482] capture: shell-15g-connectivity-403
+MATRIX PASS shell / connectivity status 403: marker='отклонил доступ' visible=True
+[ 83.398] action: type 'synthetic shell status 429'
+[ 83.567] action: key enter
+[ 84.610] capture: shell-15g-connectivity-429
+MATRIX PASS shell / connectivity status 429: marker='ограничил частоту запросов' visible=True
+[ 86.463] action: type 'synthetic shell status 451'
+[ 86.623] action: key enter
+[ 87.658] capture: shell-15g-connectivity-451
+MATRIX PASS shell / connectivity status 451: marker='недоступен в текущем регионе' visible=True
+[ 87.860] action: key ctrl+1
+[ 88.315] action: resize 900x800
+[ 89.301] capture: shell-16-resize-900
+MATRIX PASS shell / window resize 900x800: geometry=900x800 nodes=32
+[ 89.453] action: resize 1120x800
+[ 90.440] capture: shell-16-resize-1120
+MATRIX PASS shell / window resize 1120x800: geometry=1120x800 nodes=32
+[ 90.587] action: resize 1440x800
+[ 91.568] capture: shell-16-resize-1440
+MATRIX PASS shell / window resize 1440x800: geometry=1440x800 nodes=32
+[ 91.714] action: resize 1280x800
+[ 92.766] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=749,875 extents=653,851,192,48
+[ 94.063] capture: shell-17-nav-tooltip-hover
+MATRIX PASS shell / nav tooltips: hovered=True count=1->2
+[ 94.137] action: mousemove fraction=0.65,0.55
+MATRIX UNSUPPORTED shell / tray tooltip: tray tooltip remains unsupported in this headless VM; in-app nav tooltip is separately tested
+[ 95.403] finish: checks=0 failed=0 exit=-15
+[  1.338] launch: pid=630218 viewport=1280x800 theme=dark locale=ru auth=True
+[  6.273] action: key ctrl+f
+[  7.312] action: type 'race-a'
+[  7.430] action: key enter
+[  7.964] action: type 'race-b'
+[  8.085] action: key enter
+[  9.719] capture: search-01-delayed-a-newer-b
+MATRIX PASS search / delayed A then query B: a-visible=False b-visible=True
+[ 10.312] action: type 'chip-a'
+[ 10.463] action: key enter
+[ 11.093] capture: search-01a-suggestion-chips-populated
+MATRIX PASS search / suggestion chips populated for query A: a-chip-visible=True
+[ 11.612] action: type 'chip-b'
+[ 11.770] capture: search-01b-new-query-immediate-debouncing-state
+MATRIX PASS search / new query immediate transition: debounce-visible=True old-chip-visible=False false-empty=False
+[ 13.614] capture: search-01c-delayed-query-result-after-debounce
+MATRIX PASS search / delayed B result after debounce: b-visible=True old-chip-visible=False false-empty=False
+[ 14.414] action: type 'chip-fail'
+[ 14.574] capture: search-01d-failed-query-immediate-debouncing-state
+MATRIX PASS search / failed query immediate transition: debounce-visible=True old-chip-visible=False false-empty=False
+[ 15.997] capture: search-01e-failed-query-error-no-stale-chips
+MATRIX PASS search / failed query error without stale chips: retry-visible=True old-chip-visible=False
+[ 17.313] action: type 'clear-after-error'
+[ 17.458] action: key enter
+[ 18.447] capture: search-02-controlled-error
+MATRIX PASS search / controlled query error: retry-visible=True
+[ 18.566] action: type ''
+[ 19.201] capture: search-03-clear-after-error
+MATRIX PASS search / clear after error: retry-visible=False stale-results=False false-empty=False empty-prompt=True
+[ 19.845] action: type 'x'
+[ 20.271] capture: search-04-one-character-after-error
+MATRIX PASS search / one-character input after error: error-visible=False
+[ 21.987] action: type 'artist-only-filter'
+[ 22.148] action: key enter
+[ 23.034] capture: search-05-artist-only-all-filter
+MATRIX PASS search / artist-only all-filter result: artist-visible=True
+[ 23.191] action: key ctrl+tab
+[ 23.620] capture: search-06-tracks-filter-empty
+MATRIX PASS search / keyboard filter cycle tracks empty: tracks-empty=True
+[ 23.762] action: key ctrl+tab
+[ 24.193] capture: search-07-albums-filter-empty
+MATRIX PASS search / keyboard filter cycle albums empty: albums-empty=True
+[ 25.195] action: type 'debounce-away'
+[ 25.316] action: key ctrl+1
+[ 26.941] capture: search-08-navigate-away-before-debounce
+MATRIX PASS search / navigate away before debounce: search-fired=False entries=0
+[ 27.088] action: key ctrl+f
+[ 27.519] capture: search-09-return-after-cancelled-debounce
+MATRIX PASS search / return after cancelled debounce: stale-visible=False
+[ 30.013] action: type 'https://music.yandex.ru/track/12345'
+[ 30.126] action: key enter
+[ 30.255] action: key ctrl+1
+[ 32.028] capture: search-10-deep-link-cancelled-by-navigation
+MATRIX PASS search / deep-link stale completion cancellation: visible=False playback=False
+[ 32.180] action: key ctrl+f
+[ 34.898] action: type 'https://music.yandex.ru/track/12345'
+[ 35.047] action: key enter
+[ 36.854] capture: search-11-deep-link-current-playback-fixture
+MATRIX PASS search / deep-link current completion playback: metadata-has-track=True visible=False
+[ 36.986] action: key ctrl+3
+[ 37.926] action: mouse-click 'Подкасты' occurrence=0 button=1 modifiers=none at=1695,637 extents=1662,627,67,20
+[ 39.365] action: scroll direction=5 clicks=6
+[ 40.167] action: mouse-click 'Synthetic Podcast, Подкаст · Synthetic Fixture' occurrence=0 button=1 modifiers=none at=985,812 extents=890,683,191,259
+[ 41.345] action: mouse-click 'Продолжить с 1' occurrence=0 button=1 modifiers=none at=1310,840 extents=1234,824,152,32
+[ 42.893] capture: search-11a0-nonmusic-continue-control
+MATRIX PASS search / nonmusic continue control: label='Продолжить с 1' clicked=True position=20.10499969482422
+[ 43.036] capture: search-11a-nonmusic-podcast-playing
+MATRIX PASS search / deterministic nonmusic playback setup: card='Synthetic Podcast, Подкаст · Synthetic Fixture' opened=True played=True started=True
+[ 43.105] action: key ctrl+b
+[ 43.643] capture: search-11b-nonmusic-bookmark-hotkey
+MATRIX PASS search / Ctrl+B nonmusic bookmark: keys=1 saved=True
+[ 43.719] action: key ctrl+]
+[ 44.244] capture: search-11c-speed-up-hotkey
+MATRIX PASS search / Ctrl+] speed hotkey: speed-1.25-visible=True
+[ 44.316] action: key ctrl+[
+[ 44.786] capture: search-11d-speed-down-hotkey
+MATRIX PASS search / Ctrl+[ speed hotkey: speed-1-visible=True
+MATRIX PASS search / focus restoration after control mouse click: bookmark=True speed-up=True speed-restored=True
+[ 44.861] action: key ctrl+f
+[ 46.579] action: type 'account-switch-delay'
+[ 46.699] action: key enter
+[ 47.114] action: mouse-click 'Аккаунт' occurrence=0 button=1 modifiers=none at=743,1183 extents=653,1143,180,80
+[ 47.752] action: mouse-click 'Выйти' occurrence=0 button=1 modifiers=none at=818,1163 extents=670,1141,296,44
+[ 50.430] capture: search-12-synthetic-logout-invalidates-delayed-search
+MATRIX PASS search / synthetic logout invalidates delayed search: logout-clicked=True login-visible=True stale=False
+[ 52.220] action: type 'local-device-fixture-token'
+[ 52.780] action: mouse-click 'Подключить token' occurrence=0 button=1 modifiers=none at=1279,1299 extents=1221,1289,117,20
+[ 54.741] capture: search-13-synthetic-reconnect-no-stale-search
+MATRIX PASS search / synthetic account reconnect without stale completion: reconnect=True stale=False
+[ 55.740] finish: checks=0 failed=0 exit=-15
+[  1.252] launch: pid=630993 viewport=1280x800 theme=dark locale=ru auth=True
+[  6.155] action: key ctrl+3
+[  7.378] action: mouse-click 'Обзор' occurrence=0 button=1 modifiers=none at=1380,637 extents=1358,627,45,20
+[  8.474] capture: library-01-tab-overview
+MATRIX PASS library / tab Обзор: clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[  8.989] action: mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1429,637 extents=1407,627,44,20
+[ 10.086] capture: library-02-tab-tracks
+MATRIX PASS library / tab Треки: clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 10.535] action: mouse-click 'Плейлисты' occurrence=0 button=1 modifiers=none at=1492,637 extents=1455,627,74,20
+[ 11.635] capture: library-03-tab-playlists
+MATRIX PASS library / tab Плейлисты: clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 12.095] action: mouse-click 'Альбомы' occurrence=0 button=1 modifiers=none at=1564,637 extents=1533,627,63,20
+[ 13.211] capture: library-04-tab-albums
+MATRIX PASS library / tab Альбомы: clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 13.658] action: mouse-click 'Артисты' occurrence=0 button=1 modifiers=none at=1629,637 extents=1600,627,58,20
+[ 14.754] capture: library-05-tab-artists
+MATRIX PASS library / tab Артисты: clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 15.200] action: mouse-click 'Подкасты' occurrence=0 button=1 modifiers=none at=1695,637 extents=1662,627,67,20
+[ 16.327] capture: library-06-tab-podcasts
+MATRIX PASS library / tab Подкасты: clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 16.825] action: mouse-click 'История' occurrence=0 button=1 modifiers=none at=1762,637 extents=1733,627,58,20
+[ 17.926] capture: library-07-tab-history
+MATRIX PASS library / tab История: clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 18.334] action: mouse-click 'Статистика' occurrence=0 button=1 modifiers=none at=1832,637 extents=1795,627,75,20
+[ 19.427] capture: library-08-tab-stats
+MATRIX PASS library / tab Статистика: clicked=True predicate=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 19.854] action: mouse-click 'Обзор' occurrence=0 button=1 modifiers=none at=1380,637 extents=1358,627,45,20
+[ 20.854] action: mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1382,731 extents=890,687,984,88
+[ 21.639] capture: library-08a-liked-hero-open-tracks
+MATRIX PASS library / collection overview liked hero: clicked=True occurrence=1 tracks-states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 22.085] action: mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1382,731 extents=890,687,984,88
+[ 22.836] capture: library-08b-liked-hero-play
+MATRIX PASS library / collection liked hero play: clicked=True occurrence=1 status='s "Playing"'
+[ 23.198] action: mouse-click 'Плейлисты' occurrence=0 button=1 modifiers=none at=1492,637 extents=1455,627,74,20
+[ 24.210] action: mouse-click 'А–Я' occurrence=0 button=1 modifiers=none at=1250,703 extents=1235,693,31,20
+[ 24.950] capture: library-09-sort-title
+MATRIX PASS library / sort А–Я: states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 25.325] action: mouse-click 'по добавлению' occurrence=0 button=1 modifiers=none at=1177,703 extents=1128,693,99,20
+[ 26.094] action: mouse-click 'Фильтр коллекции' occurrence=0 button=1 modifiers=none at=1005,703 extents=901,693,208,20
+[ 27.602] action: type 'zz-no-such-fixture'
+[ 28.408] capture: library-10-filter-empty
+MATRIX PASS library / collection filter empty state: playlist-visible=False
+[ 28.805] action: mouse-click 'Фильтр коллекции' occurrence=0 button=1 modifiers=none at=996,703 extents=901,693,190,20
+[ 29.092] action: type ''
+[ 29.883] capture: library-11-filter-restored
+MATRIX PASS library / collection filter clear/restore: playlist-visible=True
+[ 30.399] action: mouse-click 'Приватный' occurrence=0 button=1 modifiers=none at=1230,755 extents=1182,739,97,32
+[ 30.927] capture: library-11a-create-visibility-toggle
+MATRIX PASS library / create playlist visibility toggle: clicked=True pressed=False->True
+[ 31.276] action: mouse-click 'Публичный' occurrence=0 button=1 modifiers=none at=1231,755 extents=1182,739,98,32
+[ 31.907] action: mouse-click 'Название плейлиста' occurrence=0 button=1 modifiers=none at=1030,755 extents=901,745,258,20
+[ 33.813] action: type 'Synthetic Created Fixture'
+[ 34.523] action: mouse-click 'Создать плейлист' occurrence=0 button=1 modifiers=none at=1375,755 extents=1291,739,169,32
+[ 35.769] capture: library-11b-create-playlist-loopback
+MATRIX PASS library / create playlist loopback write: clicked=True post=True visible=True
+[ 36.140] action: mouse-click 'Путь к JSON/CSV/TXT плейлиста' occurrence=0 button=1 modifiers=none at=1030,807 extents=901,797,258,20
+[ 39.925] action: type '/tmp/yandexfast-ui-fixture-5qpdh5w4/fixture-import.txt'
+[ 40.641] action: mouse-click 'Импортировать JSON/CSV/TXT' occurrence=0 button=1 modifiers=none at=1312,807 extents=1182,791,261,32
+[ 42.199] capture: library-11c-import-playlist-loopback
+MATRIX PASS library / import playlist loopback write: clicked=True create=True add=True notice=True
+[ 42.550] action: mouse-click 'Подкасты' occurrence=0 button=1 modifiers=none at=1695,637 extents=1662,627,67,20
+[ 43.603] action: mouse-click 'Аудиокниги' occurrence=0 button=1 modifiers=none at=1090,1035 extents=1040,1019,100,32
+[ 44.280] capture: library-12-podcast-filter-books
+MATRIX PASS library / podcast/audiobook shelf filter: nodes=42
+[ 44.772] action: mouse-click 'Все' occurrence=0 button=1 modifiers=none at=913,1035 extents=890,1019,46,32
+[ 45.590] action: mouse-click 'Альбомы' occurrence=0 button=1 modifiers=none at=1564,637 extents=1533,627,63,20
+[ 46.494] action: mouse-click 'Synthetic Fixture Album, Альбом · Synthetic Fixture' occurrence=0 button=1 modifiers=none at=985,868 extents=890,739,191,259
+[ 47.341] capture: library-detail-01-album
+MATRIX PASS library / album detail: card='Synthetic Fixture Album, Альбом · Synthetic Fixture' rows=5 expected-row=True
+MATRIX PASS library / album detail like accessibility state: name='Лайк — Synthetic Fixture Album' states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 47.797] action: mouse-click 'Лайк — Synthetic Fixture Album' occurrence=0 button=1 modifiers=none at=1254,820 extents=1234,800,40,40
+[ 48.282] capture: library-detail-01-album-like-toggle
+MATRIX PASS library / album detail like toggle: clicked=True pressed=True->False
+[ 48.647] action: mouse-click 'Лайк — Synthetic Fixture Album' occurrence=0 button=1 modifiers=none at=1254,820 extents=1234,800,40,40
+[ 49.419] action: mouse-click 'Открепить — Synthetic Fixture Album' occurrence=0 button=1 modifiers=none at=1306,820 extents=1286,800,40,40
+[ 49.996] capture: library-detail-01-album-pin-toggle
+MATRIX PASS library / album detail pin toggle: clicked=True pressed=True->False
+[ 50.726] action: mouse-click 'Закрепить — Synthetic Fixture Album' occurrence=0 button=1 modifiers=none at=1306,820 extents=1286,800,40,40
+[ 51.440] action: mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=898,608 extents=882,592,32,32
+[ 52.302] action: mouse-click 'Артисты' occurrence=0 button=1 modifiers=none at=1629,689 extents=1600,679,58,20
+[ 53.209] action: mouse-click 'Synthetic Fixture, ' occurrence=0 button=1 modifiers=none at=985,920 extents=890,791,191,259
+[ 54.058] capture: library-detail-02-artist
+MATRIX PASS library / artist detail: card='Synthetic Fixture, ' rows=7 expected-row=True
+MATRIX PASS library / artist detail like accessibility state: name='Лайк — Synthetic Fixture' states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 54.546] action: mouse-click 'Лайк — Synthetic Fixture' occurrence=0 button=1 modifiers=none at=1399,820 extents=1379,800,40,40
+[ 55.027] capture: library-detail-02-artist-like-toggle
+MATRIX PASS library / artist detail like toggle: clicked=True pressed=True->False
+[ 55.404] action: mouse-click 'Лайк — Synthetic Fixture' occurrence=0 button=1 modifiers=none at=1399,820 extents=1379,800,40,40
+[ 56.154] action: mouse-click 'Открепить — Synthetic Fixture' occurrence=0 button=1 modifiers=none at=1451,820 extents=1431,800,40,40
+[ 56.734] capture: library-detail-02-artist-pin-toggle
+MATRIX PASS library / artist detail pin toggle: clicked=True pressed=True->False
+[ 57.441] action: mouse-click 'Закрепить — Synthetic Fixture' occurrence=0 button=1 modifiers=none at=1451,820 extents=1431,800,40,40
+[ 58.155] action: mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=898,608 extents=882,592,32,32
+[ 59.037] action: mouse-click 'Подкасты' occurrence=0 button=1 modifiers=none at=1695,689 extents=1662,679,67,20
+[ 60.515] action: scroll direction=5 clicks=6
+[ 61.384] action: mouse-click 'Synthetic Podcast, Подкаст · Synthetic Fixture' occurrence=0 button=1 modifiers=none at=985,830 extents=890,701,191,259
+[ 62.222] capture: library-detail-03-podcast
+MATRIX PASS library / podcast detail: card='Synthetic Podcast, Подкаст · Synthetic Fixture' rows=2 expected-row=True
+[ 62.629] action: mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=898,608 extents=882,592,32,32
+[ 63.506] action: mouse-click 'Следующий трек' occurrence=0 button=1 modifiers=none at=1322,1275 extents=1300,1253,44,44
+[ 64.408] action: mouse-click 'Следующий трек' occurrence=0 button=1 modifiers=none at=1322,1275 extents=1300,1253,44,44
+[ 65.508] action: mouse-click 'Плейлисты' occurrence=0 button=1 modifiers=none at=1492,689 extents=1455,679,74,20
+[ 66.451] action: mouse-click 'Плейлисты' occurrence=0 button=1 modifiers=none at=1492,689 extents=1455,679,74,20
+[ 67.214] action: mouse-click 'Плейлист Synthetic Fixture Playlist' occurrence=0 button=1 modifiers=none at=743,1039 extents=647,1011,192,56
+[ 68.308] capture: library-13-playlist-detail
+MATRIX PASS library / playlist detail open: clicked=True rows=7
+[ 68.581] capture: library-14-playlist-detail-controls
+MATRIX PASS library / playlist detail controls: missing=[]
+[ 69.191] action: mouse-click 'Экспорт JSON/CSV/TXT' occurrence=0 button=1 modifiers=none at=1674,789 extents=1570,773,209,32
+[ 69.945] capture: library-14a-playlist-export-local-files
+MATRIX PASS library / playlist export local fixture files: clicked=True files=['Synthetic_Fixture_Playlist-1.csv', 'Synthetic_Fixture_Playlist-1.json', 'Synthetic_Fixture_Playlist-1.txt'] kinds=['.csv', '.json', '.txt']
+[ 70.439] action: mouse-click 'Открепить — Synthetic Fixture Playlist' occurrence=0 button=1 modifiers=none at=1811,789 extents=1791,769,40,40
+[ 71.028] capture: library-14b-playlist-pin-toggle
+MATRIX PASS library / playlist detail pin toggle: clicked=True pressed=True->False
+[ 71.840] action: mouse-click 'Закрепить — Synthetic Fixture Playlist' occurrence=0 button=1 modifiers=none at=1811,789 extents=1791,769,40,40
+[ 72.631] action: mouse-click 'Лайк — Synthetic Fixture Playlist' occurrence=0 button=1 modifiers=none at=1138,841 extents=1118,821,40,40
+[ 73.117] capture: library-14c-playlist-like-toggle
+MATRIX PASS library / playlist detail like toggle: clicked=True pressed=True->False
+[ 73.520] action: mouse-click 'Лайк — Synthetic Fixture Playlist' occurrence=0 button=1 modifiers=none at=1138,841 extents=1118,821,40,40
+[ 74.279] action: mouse-click 'Добавить играющий' occurrence=0 button=1 modifiers=none at=1315,841 extents=1222,825,186,32
+[ 75.371] capture: library-14d-playlist-add-current
+MATRIX PASS library / playlist add current loopback write: visible=True clicked=True post=True rows=['Synthetic Fixture — Synthetic Tone Gamma', 'Synthetic Fixture — Synthetic Tone Alpha'] metadata='a{sv} 6 "mpris:artUrl" s "file:///tmp/yandexfast-ui-fixture-5qpdh5w4/fixture/cache/yandexfast/covers/e268bd09947f035c54b'
+[ 75.769] action: mouse-click 'Убрать из плейлиста' occurrence=0 button=1 modifiers=none at=1758,1128 extents=1742,1112,32,32
+[ 76.729] capture: library-14d2-playlist-add-current-undo
+MATRIX PASS library / playlist inserted row undo: clicked=True rows=['Synthetic Fixture — Synthetic Tone Alpha', 'Synthetic Fixture — Synthetic Tone Beta', 'Synthetic Fixture — Synthetic Tone Gamma']
+[ 77.122] action: mouse-click 'Описание плейлиста' occurrence=0 button=1 modifiers=none at=1223,877 extents=1129,867,188,20
+[ 79.295] action: type 'Synthetic fixture description'
+[ 80.040] action: mouse-click 'Описание' occurrence=0 button=1 modifiers=none at=1392,877 extents=1336,861,112,32
+[ 81.140] capture: library-14e-playlist-description-write
+MATRIX PASS library / playlist description loopback write: clicked=True post=True
+[ 81.560] action: mouse-click 'Приватный' occurrence=0 button=1 modifiers=none at=1516,900 extents=1456,884,121,32
+[ 82.712] capture: library-14f-playlist-visibility-write
+MATRIX PASS library / playlist visibility loopback write: clicked=True label=Приватный->Публичный visible=True post=True
+[ 83.086] action: mouse-click 'Публичный' occurrence=0 button=1 modifiers=none at=1517,877 extents=1456,861,122,32
+[ 84.305] action: mouse-click 'Путь к PNG/JPEG обложке' occurrence=0 button=1 modifiers=none at=1690,877 extents=1596,867,188,20
+[ 88.788] action: type '/tmp/yandexfast-ui-fixture-5qpdh5w4/fixture-covers/tone-alpha.png'
+[ 89.514] action: mouse-click 'Обложка' occurrence=0 button=1 modifiers=none at=1171,917 extents=1118,901,106,32
+[ 90.876] capture: library-14g-playlist-cover-upload
+MATRIX PASS library / playlist cover upload loopback write: clicked=True post=True detail=True
+[ 91.311] action: mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=898,608 extents=882,592,32,32
+[ 92.057] capture: library-15-back-to-playlists
+MATRIX PASS library / detail back control: back-enabled=True detail-closed=True
+[ 93.271] action: mouse-click 'Вперёд' occurrence=0 button=1 modifiers=none at=942,624 extents=926,608,32,32
+[ 94.018] capture: library-16-forward-to-detail
+MATRIX PASS library / detail forward control: forward-enabled=True detail-open=True
+[ 94.488] action: mouse-click 'Поиск в списке треков' occurrence=0 button=1 modifiers=none at=1099,984 extents=905,974,388,20
+[ 95.044] action: type 'beta'
+[ 95.736] capture: library-17-detail-filter
+MATRIX PASS library / detail track filter: rows=['Synthetic Fixture — Synthetic Tone Beta']
+[ 96.191] action: mouse-click 'Поиск в списке треков' occurrence=0 button=1 modifiers=none at=1090,984 extents=905,974,370,20
+[ 96.431] action: type ''
+[ 97.022] capture: library-18-rename-dialog
+MATRIX PASS library / playlist rename inline editor: entries=4
+[ 97.516] action: mouse-click 'Новое название' occurrence=0 button=1 modifiers=none at=1329,789 extents=1245,779,168,20
+[ 99.415] action: type 'Synthetic Renamed Fixture'
+[100.314] action: mouse-click 'Переименовать' occurrence=0 button=1 modifiers=none at=1493,789 extents=1428,773,130,32
+[101.056] capture: library-19-rename-committed
+MATRIX PASS library / playlist rename synthetic commit: renamed-visible=True
+[101.594] action: mouse-click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 button=1 modifiers=none at=1382,1148 extents=874,1120,1016,56
+[102.496] capture: library-20-track-modal
+MATRIX PASS library / track row single-click modal: missing=[]
+[103.229] action: mouse-click 'Слушать' occurrence=1 button=1 modifiers=none at=1631,800 extents=1567,780,129,40
+[103.705] capture: library-20a-track-modal-listen-control
+MATRIX PASS library / track modal listen control: clicked=True occurrence=1 status='s "Playing"' position=38.015->0.0 metadata-changed=True
+[104.291] action: mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=1732,800 extents=1712,780,40,40
+[104.902] capture: library-20b-track-modal-like-control
+MATRIX PASS library / track modal like control: clicked=True pressed=True->False
+[105.290] action: mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=1732,800 extents=1712,780,40,40
+[106.074] action: mouse-click 'Ещё' occurrence=0 button=1 modifiers=none at=1788,800 extents=1768,780,40,40
+[106.736] capture: library-21-track-modal-more-menu
+MATRIX PASS library / track modal context menu: present=['Слушать', 'Играть следующим', 'Добавить в конец очереди', 'Радио по треку']
+[107.017] action: key escape
+[107.855] action: mouse-click 'Synthetic Fixture Album' occurrence=0 button=1 modifiers=none at=1688,933 extents=1506,904,364,58
+[108.719] capture: library-21a-track-modal-album-navigation
+MATRIX PASS library / track modal album navigation: clicked=True occurrence=0 rows=5
+[109.420] action: mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=898,608 extents=882,592,32,32
+[110.438] action: mouse-click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 button=1 modifiers=none at=1382,1148 extents=874,1120,1016,56
+[111.597] action: mouse-click 'Закрыть' occurrence=0 button=1 modifiers=none at=1854,620 extents=1838,604,32,32
+[112.163] capture: library-21b-track-modal-close-control
+MATRIX PASS library / track modal close control: clicked=True occurrence=0 closed=True
+[112.765] action: mouse-click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 button=3 modifiers=none at=1382,1148 extents=874,1120,1016,56
+[113.574] capture: library-22-track-right-click-menu
+MATRIX PASS library / track row right-click context menu: present=['Слушать', 'Играть следующим', 'Добавить в конец очереди', 'Радио по треку']
+[113.824] action: key escape
+[114.655] action: mouse-click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 button=1 modifiers=ctrl at=1382,1148 extents=874,1120,1016,56
+[115.159] capture: library-24a-playlist-selection
+MATRIX PASS library / playlist ctrl-click selection controls: selected-click=True controls=True
+[115.684] action: mouse-click 'Снять выбор' occurrence=0 button=1 modifiers=none at=1281,1072 extents=1227,1056,109,32
+[116.513] capture: library-24b-playlist-clear-selection
+MATRIX PASS library / playlist clear selection: cleared=True
+[116.945] action: mouse-click 'Переместить ниже' occurrence=0 button=1 modifiers=none at=1720,1148 extents=1710,1138,20,20
+[117.783] capture: library-25a-playlist-move-down
+MATRIX PASS library / playlist move-down row control: rows=['Synthetic Fixture — Synthetic Tone Alpha', 'Synthetic Fixture — Synthetic Tone Beta']->['Synthetic Fixture — Synthetic Tone Beta', 'Synthetic Fixture — Synthetic Tone Alpha']
+[118.161] action: mouse-click 'Переместить выше' occurrence=1 button=1 modifiers=none at=1688,1208 extents=1678,1198,20,20
+[118.921] capture: library-25b-playlist-move-up-restore
+MATRIX PASS library / playlist move-up row control: rows=['Synthetic Fixture — Synthetic Tone Alpha', 'Synthetic Fixture — Synthetic Tone Beta']
+[118.985] action: key enter
+[119.434] capture: library-23-keyboard-first-row-focus
+MATRIX PASS library / Enter initial row focus: states=['enabled', 'selectable', 'selected', 'sensitive', 'showing', 'visible']
+[119.552] action: key down
+[119.944] capture: library-24-keyboard-row-down
+MATRIX PASS library / Down row movement: states=['enabled', 'selectable', 'selected', 'sensitive', 'showing', 'visible']
+[120.073] action: key ctrl+enter
+[120.600] action: key shift+enter
+[121.141] capture: library-25-keyboard-queue-actions
+[121.213] action: key ctrl+q
+MATRIX PASS library / Ctrl/Shift+Enter queue actions: queue-rows=9
+[121.904] action: key ctrl+q
+[122.892] action: mouse-click 'Убрать из плейлиста' occurrence=0 button=1 modifiers=none at=1758,1148 extents=1742,1132,32,32
+[123.829] capture: library-26-playlist-remove-row
+MATRIX PASS library / playlist remove row control: detail-visible=True rows=6 first-present=False
+[124.194] action: mouse-click 'Удалить' occurrence=0 button=1 modifiers=none at=1470,861 extents=1420,845,101,32
+[126.058] capture: library-27-playlist-delete-loopback
+MATRIX PASS library / playlist delete loopback write: clicked=True post=True detail-closed=True
+MATRIX BLOCKED library / real catalog object mutation: mutations intentionally exercised only in isolated synthetic fixture; real account mutation remains forbidden
+[127.111] finish: checks=0 failed=0 exit=-15
+[  1.266] launch: pid=632701 viewport=1280x800 theme=dark locale=ru auth=True
+[  6.216] action: key ctrl+3
+[  7.307] action: mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1429,637 extents=1407,627,44,20
+[  8.153] action: mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1382,731 extents=890,687,984,88
+[ 10.811] capture: player-01-fixture-playing
+MATRIX PASS player / start deterministic playback: position=1.0199999713897705
+[ 11.175] action: mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=1276,1275 extents=1256,1255,40,40
+[ 12.424] capture: player-02-physical-pause
+MATRIX PASS player / physical pause button: position=1.4750000381469726->1.4750000381469726
+[ 12.762] action: mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=1276,1275 extents=1256,1255,40,40
+[ 13.580] capture: player-03-physical-resume
+MATRIX PASS player / physical resume button: position=1.4750000381469726->1.9899999618530273
+[ 14.056] action: drag 'Перемотка трека' 0.15->0.72 x=828->1563
+[ 14.973] capture: player-04-mouse-drag-seek
+MATRIX PASS player / mouse drag seek slider: input=True position=2.214999961853027->32.355
+[ 15.357] action: mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=1160,1275 extents=1144,1259,32,32
+[ 15.922] capture: player-05-shuffle-toggle
+MATRIX PASS player / Перемешать toggle: clicked=True pressed=False->True
+[ 16.260] action: mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=1160,1275 extents=1144,1259,32,32
+[ 16.996] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1392,1275 extents=1376,1259,32,32
+[ 17.574] capture: player-05-repeat-toggle
+MATRIX PASS player / Повтор toggle: clicked=True pressed=False->True
+[ 17.927] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1392,1275 extents=1376,1259,32,32
+[ 18.668] action: mouse-click 'Лайк текущего трека' occurrence=0 button=1 modifiers=none at=1462,1275 extents=1440,1253,44,44
+[ 19.239] capture: player-05-like-toggle
+MATRIX PASS player / Лайк текущего трека toggle: clicked=True pressed=True->False
+[ 19.580] action: mouse-click 'Лайк текущего трека' occurrence=0 button=1 modifiers=none at=1462,1275 extents=1440,1253,44,44
+[ 20.304] action: mouse-click 'Не нравится' occurrence=0 button=1 modifiers=none at=1090,1275 extents=1068,1253,44,44
+[ 21.170] capture: player-05-dislike-skip
+MATRIX PASS player / Не нравится action: clicked=True position=36.554999084472655->0.7899999904632568
+[ 21.596] action: mouse-click 'Выключить звук' occurrence=0 button=1 modifiers=none at=1874,1275 extents=1858,1259,32,32
+[ 22.131] capture: player-06-mute-toggle
+MATRIX PASS player / mute toggle: states-before-volume=82.0 pressed=True
+[ 22.492] action: mouse-click 'Включить звук' occurrence=0 button=1 modifiers=none at=1874,1275 extents=1858,1259,32,32
+[ 23.193] action: mouse-click 'Дополнительные кнопки плеера' occurrence=0 button=1 modifiers=none at=1826,1275 extents=1810,1259,32,32
+[ 23.845] capture: player-07-more-menu
+MATRIX PASS player / player more menu: missing=[]
+[ 24.290] action: mouse-click 'Экономичное' occurrence=0 button=1 modifiers=none at=1698,1133 extents=1483,1103,430,60
+[ 25.057] action: mouse-click 'Дополнительные кнопки плеера' occurrence=0 button=1 modifiers=none at=1826,1275 extents=1810,1259,32,32
+[ 25.652] capture: player-08-quality-efficient
+MATRIX PASS player / stream quality choice: states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 25.993] action: mouse-click 'Оптимальное' occurrence=0 button=1 modifiers=none at=1698,1067 extents=1483,1037,430,60
+[ 26.638] action: mouse-click 'Дополнительные кнопки плеера' occurrence=0 button=1 modifiers=none at=1826,1275 extents=1810,1259,32,32
+[ 27.475] action: mouse-click 'Эквалайзер' occurrence=0 button=1 modifiers=none at=1873,1200 extents=1857,1190,32,20
+[ 28.074] capture: player-09-eq-toggle
+MATRIX PASS player / player EQ toggle: pressed=False->True
+[ 28.458] action: mouse-click 'Эквалайзер' occurrence=0 button=1 modifiers=none at=1873,952 extents=1857,942,32,20
+[ 28.822] action: key escape
+[ 29.505] action: mouse-click 'Очередь' occurrence=0 button=1 modifiers=none at=1778,1275 extents=1762,1259,32,32
+[ 30.294] capture: player-10-queue-overlay
+MATRIX PASS player / queue overlay open: rows=7 reorder=True
+[ 30.787] action: mouse-click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 button=1 modifiers=ctrl at=1610,756 extents=1301,728,618,56
+[ 31.333] capture: player-10a-queue-selection
+MATRIX PASS player / queue ctrl-click selection controls: selected-click=True remove=True clear=True
+[ 31.774] action: mouse-click 'Снять выбор' occurrence=0 button=1 modifiers=none at=1864,744 extents=1810,728,109,32
+[ 32.636] capture: player-10b-queue-clear-selection
+MATRIX PASS player / queue clear selection: cleared=True
+[ 33.002] action: mouse-click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 button=1 modifiers=ctrl at=1610,756 extents=1301,728,618,56
+[ 33.729] action: mouse-click 'Убрать выбранные' occurrence=0 button=1 modifiers=none at=1714,744 extents=1627,728,175,32
+[ 34.402] capture: player-10c-queue-remove-selected
+MATRIX PASS player / queue remove selected: rows=7->6
+[ 34.771] action: mouse-click 'Переместить в очереди ниже' occurrence=0 button=1 modifiers=none at=1793,786 extents=1783,776,20,20
+[ 35.362] capture: player-11-queue-move-down
+MATRIX PASS player / queue move-down control: first='Synthetic Fixture — Synthetic Tone Beta'->'Synthetic Fixture — Synthetic Tone Gamma'
+[ 35.435] action: key ctrl+q
+[ 36.341] action: mouse-click 'Действия с треком' occurrence=0 button=1 modifiers=none at=885,1265 extents=869,1249,32,32
+[ 36.988] capture: player-12-current-track-menu
+MATRIX PASS player / current track context menu: present=['Слушать', 'Играть следующим', 'Добавить в конец очереди', 'Радио по треку']
+[ 37.472] action: mouse-click 'Играть следующим' occurrence=0 button=1 modifiers=none at=1043,887 extents=914,869,259,36
+[ 38.283] action: key w
+[ 39.186] capture: player-13-fullscreen
+MATRIX PASS player / context-menu action focus restore: clicked=True sidebar-hidden=True
+MATRIX PASS player / fullscreen player controls: missing=[] sidebar-hidden=True
+[ 39.614] action: mousemove fraction=0.5,0.45
+[ 40.113] capture: player-14-fullscreen-hover-controls
+MATRIX PASS player / fullscreen poster hover controls: captured hover state after physical mouse move
+[ 40.422] action: mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=1301,889 extents=1285,873,32,32
+[ 41.083] capture: player-14a-fullscreen-pause-control
+MATRIX PASS player / fullscreen pause control: clicked=True status='s "Paused"'
+[ 41.392] action: mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=1301,889 extents=1285,873,32,32
+[ 42.048] capture: player-14b-fullscreen-resume-control
+MATRIX PASS player / fullscreen resume control: clicked=True status='s "Playing"'
+[ 42.368] action: mouse-click 'Следующий трек' occurrence=0 button=1 modifiers=none at=1345,889 extents=1329,873,32,32
+[ 42.837] capture: player-14c-fullscreen-next-control
+MATRIX PASS player / fullscreen next control: clicked=True position=20.485->0.0 metadata-changed=False
+[ 43.149] action: mouse-click 'Предыдущий трек' occurrence=0 button=1 modifiers=none at=1257,889 extents=1241,873,32,32
+[ 43.618] capture: player-14d-fullscreen-previous-control
+MATRIX PASS player / fullscreen previous control: clicked=True position=0.0->0.0 metadata-changed=False
+[ 43.941] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1389,889 extents=1373,873,32,32
+[ 44.517] action: mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=1213,889 extents=1197,873,32,32
+[ 45.086] capture: player-14e-fullscreen-shuffle-control
+MATRIX PASS player / fullscreen shuffle control: pressed=False->True
+[ 45.413] action: mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=1213,889 extents=1197,873,32,32
+[ 45.958] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1389,889 extents=1373,873,32,32
+[ 46.524] capture: player-14e-fullscreen-repeat-control
+MATRIX PASS player / fullscreen repeat control: pressed=False->True
+[ 46.846] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1389,889 extents=1373,873,32,32
+[ 47.393] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1389,889 extents=1373,873,32,32
+[ 47.954] action: mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=1469,1057 extents=1453,1041,32,32
+[ 48.517] capture: player-14e-fullscreen-like-control
+MATRIX PASS player / fullscreen like control: pressed=True->False
+[ 48.836] action: mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=1469,1057 extents=1453,1041,32,32
+[ 49.384] action: mouse-click 'Действия с треком' occurrence=0 button=1 modifiers=none at=1133,1057 extents=1117,1041,32,32
+[ 50.021] capture: player-14f-fullscreen-more-menu
+MATRIX PASS player / fullscreen more menu control: clicked=True menu=True
+[ 50.115] action: key escape
+[ 51.239] action: mouse-click 'Очередь' occurrence=0 button=1 modifiers=none at=1469,721 extents=1453,705,32,32
+[ 51.880] capture: player-15-fullscreen-queue-panel
+MATRIX PASS player / fullscreen queue panel: queue-rows=7 occurrence=0/1 extents=[(1453, 705, 32, 32)]
+[ 52.290] action: mouse-click 'Очередь' occurrence=0 button=1 modifiers=none at=1139,721 extents=1123,705,32,32
+[ 52.977] action: mouse-click 'Закрыть' occurrence=0 button=1 modifiers=none at=1867,615 extents=1851,599,32,32
+[ 53.723] capture: player-15a-fullscreen-close-control
+MATRIX PASS player / fullscreen close control: clicked=True sidebar-visible=True
+[ 53.851] action: key ctrl+shift+m
+[ 54.684] capture: player-16-mini-player
+MATRIX PASS player / mini player mode: geometry=460x168
+[ 54.987] action: mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=791,647 extents=775,631,32,32
+[ 55.530] capture: player-16a-mini-pause-control
+MATRIX PASS player / mini pause control: clicked=True status='s "Paused"'
+[ 55.836] action: mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=791,647 extents=775,631,32,32
+[ 56.372] capture: player-16b-mini-resume-control
+MATRIX PASS player / mini resume control: clicked=True status='s "Playing"'
+[ 56.682] action: mouse-click 'Следующий трек' occurrence=0 button=1 modifiers=none at=823,647 extents=811,635,24,24
+[ 57.026] capture: player-16c-mini-next-control
+MATRIX PASS player / mini next control: clicked=True position=12.0->0.0 metadata-changed=False
+[ 57.335] action: mouse-click 'Предыдущий трек' occurrence=0 button=1 modifiers=none at=759,647 extents=747,635,24,24
+[ 57.694] capture: player-16d-mini-previous-control
+MATRIX PASS player / mini previous control: clicked=True position=0.0->0.0 metadata-changed=False
+[ 58.007] action: mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=851,647 extents=839,635,24,24
+[ 58.493] capture: player-16e-mini-like-control
+MATRIX PASS player / mini like control: pressed=True->False
+[ 58.806] action: mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=851,647 extents=839,635,24,24
+[ 59.348] action: mouse-click 'Расширенный mini player' occurrence=0 button=1 modifiers=none at=987,609 extents=971,593,32,32
+[ 60.032] capture: player-16f-mini-expanded
+MATRIX PASS player / mini expanded mode: clicked=True geometry=460x306 missing=[]
+[ 60.392] action: mouse-click 'Не нравится' occurrence=0 button=1 modifiers=none at=905,738 extents=893,726,24,24
+[ 60.741] capture: player-16g-mini-dislike-control
+MATRIX PASS player / mini dislike control: clicked=True position=2.215->0.0 metadata-changed=False
+[ 61.057] action: mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=933,738 extents=921,726,24,24
+[ 61.561] capture: player-16h-mini-shuffle-control
+MATRIX PASS player / mini shuffle control: pressed=False->True
+[ 61.869] action: mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=933,738 extents=921,726,24,24
+[ 62.430] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=961,738 extents=949,726,24,24
+[ 62.930] capture: player-16h-mini-repeat-control
+MATRIX PASS player / mini repeat control: pressed=False->True
+[ 63.248] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=961,738 extents=949,726,24,24
+[ 63.790] action: mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=961,738 extents=949,726,24,24
+MATRIX BLOCKED player / mini lyrics control: BLOCKED — synced lyrics require protected service content; control presence is included in expanded-mode evidence but protected lyrics are not opened
+[ 64.331] action: mouse-click 'Компактный mini player' occurrence=0 button=1 modifiers=none at=987,678 extents=971,662,32,32
+[ 64.963] capture: player-16i-mini-compact-restored
+MATRIX PASS player / mini compact restore control: clicked=True geometry=460x168
+[ 65.050] action: key ctrl+shift+m
+[ 65.951] capture: player-17-main-restored
+MATRIX PASS player / mini player keyboard restore: geometry=1320x840
+[ 66.041] action: key ctrl+shift+m
+[ 67.106] action: mouse-click 'Развернуть окно' occurrence=0 button=1 modifiers=none at=1031,609 extents=1015,593,32,32
+[ 67.959] capture: player-17a-mini-physical-restore
+MATRIX PASS player / mini physical restore control: clicked=True geometry=1320x840
+[ 68.054] capture: player-18-mpris-state
+MATRIX PASS player / MPRIS metadata/playback status: status='s "Playing"' metadata-len=338
+[ 69.281] capture: player-19-mpris-playpause
+MATRIX PASS player / MPRIS PlayPause control: call=True position=7.619999771118164->7.959999847412109->7.959999847412109
+MATRIX BLOCKED player / protected streaming parity: protected music streaming/downloading is forbidden in this audit; deterministic synthetic WAV covers transport behavior
+MATRIX PASS player / bounded player queue transport semantics: PASS — unit regressions: command_queue_latest_wins_preserves_transport_causality, command_queue_is_bounded_but_still_accepts_latest_control_replacement, closed_command_queue_refuses_commands_and_seek_ack_is_zero, event_queue_coalesces_position_updates_and_preserves_errors
+MATRIX PASS player / worker close/cancel/join: PASS — unit regression player_drop_closes_and_joins_idle_worker_promptly plus closed-queue terminal command refusal
+MATRIX PASS player / progressive read truncation/timeout/memory cap: PASS — unit regressions cover range restart/recovery, stale byte rejection, truncated EOF terminal error and memory bound
+MATRIX BLOCKED player / physical output-device loss/switch: BLOCKED — Linux VM has no /dev/snd or switchable physical audio device; CI compile is not device evidence
+[ 69.370] capture: player-20-loopback-progressive-range
+MATRIX PASS player / loopback progressive buffering/range transport: wav-requests=14 range-requests=2 ranges=['bytes=516140-', 'bytes=520748-']
+[ 70.193] finish: checks=0 failed=0 exit=-15
+[  1.275] launch: pid=633880 viewport=1280x800 theme=dark locale=ru auth=True
+[  6.163] action: key ctrl+5
+[  7.042] capture: settings-01-top
+MATRIX PASS settings / top settings rows: missing=[]
+[  7.471] action: mouse-click 'Эквалайзер' occurrence=0 button=1 modifiers=none at=1123,799 extents=882,772,482,54
+[  8.309] action: mouse-click 'Эквалайзер' occurrence=1 button=1 modifiers=none at=1873,1200 extents=1857,1190,32,20
+[  8.920] capture: settings-02-eq-sliders
+MATRIX PASS settings / equalizer expanded sliders: sliders=13 unnamed=0
+[  9.030] action: key escape
+[  9.724] action: mouse-click 'Горячие клавиши' occurrence=0 button=1 modifiers=none at=1123,938 extents=882,922,482,32
+[ 10.364] capture: settings-03-hotkeys-dialog
+MATRIX PASS settings / dialog Горячие клавиши: close=True marker=True
+[ 10.574] action: key escape
+[ 11.270] action: mouse-click 'О приложении' occurrence=0 button=1 modifiers=none at=1123,1013 extents=882,986,482,54
+[ 11.910] capture: settings-04-about-dialog
+MATRIX PASS settings / dialog О приложении: close=True marker=True
+[ 12.087] action: key escape
+[ 12.794] action: mouse-click 'Включить lite-версию' occurrence=0 button=1 modifiers=none at=1348,706 extents=1332,696,32,20
+[ 13.359] capture: settings-toggle-Включить lite-версию
+MATRIX PASS settings / toggle Включить lite-версию: pressed=False->True
+[ 13.698] action: mouse-click 'Включить lite-версию' occurrence=0 button=1 modifiers=none at=1348,706 extents=1332,696,32,20
+[ 14.354] action: mouse-click 'Плавные переходы между треками' occurrence=0 button=1 modifiers=none at=1348,874 extents=1332,864,32,20
+[ 14.927] capture: settings-toggle-Плавные переходы между треками
+MATRIX PASS settings / toggle Плавные переходы между треками: pressed=True->False
+[ 15.275] action: mouse-click 'Плавные переходы между треками' occurrence=0 button=1 modifiers=none at=1348,874 extents=1332,864,32,20
+[ 15.907] action: mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1123,1099 extents=882,1072,482,54
+[ 16.696] capture: settings-05-advanced-top
+MATRIX PASS settings / advanced settings rows: missing=[]
+[ 17.886] action: scroll direction=5 clicks=4
+[ 19.001] action: scroll direction=5 clicks=4
+[ 19.913] action: mouse-click 'Светлая тема' occurrence=0 button=1 modifiers=none at=1348,1047 extents=1332,1037,32,20
+[ 20.564] capture: settings-06-theme-light
+MATRIX PASS settings / toggle Светлая тема: pressed=False->True
+[ 21.029] action: mouse-click 'Светлая тема' occurrence=0 button=1 modifiers=none at=1348,1047 extents=1332,1037,32,20
+[ 21.958] action: mouse-click 'Компактная панель' occurrence=0 button=1 modifiers=none at=1348,1095 extents=1332,1085,32,20
+[ 22.622] capture: settings-06-compact-sidebar
+MATRIX PASS settings / toggle Компактная панель: pressed=False->True
+[ 23.046] action: mouse-click 'Компактная панель' occurrence=0 button=1 modifiers=none at=1348,1095 extents=1332,1085,32,20
+[ 23.994] action: mouse-click 'Компактные треки' occurrence=0 button=1 modifiers=none at=1348,1143 extents=1332,1133,32,20
+[ 24.652] capture: settings-06-compact-tracks
+MATRIX PASS settings / toggle Компактные треки: pressed=False->True
+[ 25.107] action: mouse-click 'Компактные треки' occurrence=0 button=1 modifiers=none at=1348,1143 extents=1332,1133,32,20
+[ 26.230] action: scroll direction=5 clicks=4
+[ 27.167] action: mouse-click 'Подсказки клавиш' occurrence=0 button=1 modifiers=none at=1348,879 extents=1332,869,32,20
+[ 27.825] capture: settings-06-shortcut-hints
+MATRIX PASS settings / toggle Подсказки клавиш: pressed=True->False
+[ 28.252] action: mouse-click 'Подсказки клавиш' occurrence=0 button=1 modifiers=none at=1348,879 extents=1332,869,32,20
+[ 29.108] action: mouse-click 'Экономичное' occurrence=0 button=1 modifiers=none at=1190,1027 extents=1133,1011,115,32
+[ 29.660] capture: settings-07-quality-efficient
+MATRIX PASS settings / choice Экономичное: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 30.185] action: mouse-click 'Превосходное' occurrence=0 button=1 modifiers=none at=942,1027 extents=882,1011,121,32
+[ 30.728] capture: settings-07-quality-lossless
+MATRIX PASS settings / choice Превосходное: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 31.262] action: mouse-click 'Оптимальное' occurrence=0 button=1 modifiers=none at=1068,1027 extents=1011,1011,114,32
+[ 31.794] capture: settings-07-quality-balanced-restore
+MATRIX PASS settings / choice Оптимальное: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 32.558] action: scroll direction=5 clicks=4
+[ 33.425] action: mouse-click 'Минимум' occurrence=0 button=1 modifiers=none at=1146,917 extents=1103,901,87,32
+[ 33.976] capture: settings-07-animation-minimal
+MATRIX PASS settings / choice Минимум: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 34.477] action: mouse-click 'Авто' occurrence=0 button=1 modifiers=none at=908,917 extents=882,901,53,32
+[ 35.027] capture: settings-07-animation-auto-restore
+MATRIX PASS settings / choice Авто: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 35.532] action: mouse-click 'Neon' occurrence=0 button=1 modifiers=none at=978,1045 extents=950,1029,56,32
+[ 36.086] capture: settings-07-animation-style-neon
+MATRIX PASS settings / choice Neon: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 36.601] action: mouse-click 'Vapor' occurrence=0 button=1 modifiers=none at=912,1045 extents=882,1029,60,32
+[ 37.141] capture: settings-07-animation-style-vapor-restore
+MATRIX PASS settings / choice Vapor: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 37.889] action: scroll direction=5 clicks=4
+[ 38.751] action: mouse-click '1.25x' occurrence=0 button=1 modifiers=none at=1016,863 extents=989,847,55,32
+[ 39.284] capture: settings-07-speed-125
+MATRIX PASS settings / choice 1.25x: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 39.816] action: mouse-click '1x' occurrence=0 button=1 modifiers=none at=964,863 extents=947,847,34,32
+[ 40.346] capture: settings-07-speed-100-restore
+MATRIX PASS settings / choice 1x: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 40.911] action: mouse-click 'Рок' occurrence=0 button=1 modifiers=none at=1330,1058 extents=1308,1042,45,32
+[ 41.442] capture: settings-07-eq-preset-rock
+MATRIX PASS settings / choice Рок: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 41.981] action: mouse-click 'По умолчанию' occurrence=0 button=1 modifiers=none at=943,938 extents=882,922,123,32
+[ 42.529] capture: settings-07-eq-preset-default-restore
+MATRIX PASS settings / choice По умолчанию: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 43.285] action: scroll direction=5 clicks=4
+[ 44.177] action: mouse-click '3с' occurrence=0 button=1 modifiers=none at=1186,892 extents=1168,876,37,32
+[ 44.743] capture: settings-07-crossfade-3s
+MATRIX PASS settings / choice 3с: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 45.283] action: mouse-click '1.5с' occurrence=0 button=1 modifiers=none at=1137,892 extents=1114,876,46,32
+[ 45.835] capture: settings-07-crossfade-15-restore
+MATRIX PASS settings / choice 1.5с: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 46.336] action: mouse-click 'Быстрый' occurrence=0 button=1 modifiers=none at=1173,936 extents=1132,920,82,32
+[ 46.880] capture: settings-07-prefetch-fast
+MATRIX PASS settings / choice Быстрый: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 47.423] action: mouse-click 'Баланс' occurrence=1 button=1 modifiers=none at=1089,936 extents=1054,920,70,32
+[ 47.961] capture: settings-07-prefetch-balance-restore
+MATRIX PASS settings / choice Баланс: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 48.485] action: mouse-click '100%' occurrence=0 button=1 modifiers=none at=1170,980 extents=1141,964,58,32
+[ 49.022] capture: settings-07-background-100
+MATRIX PASS settings / choice 100%: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 49.548] action: mouse-click '130%' occurrence=0 button=1 modifiers=none at=1235,980 extents=1207,964,57,32
+[ 50.098] capture: settings-07-background-130-restore
+MATRIX PASS settings / choice 130%: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 50.850] action: scroll direction=5 clicks=4
+[ 51.713] action: mouse-click 'PulseAudio' occurrence=0 button=1 modifiers=none at=1034,885 extents=987,869,94,32
+[ 52.251] capture: settings-07-output-pulse
+MATRIX PASS settings / choice PulseAudio: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 52.766] action: mouse-click 'Системное' occurrence=0 button=1 modifiers=none at=930,885 extents=882,869,97,32
+[ 53.300] capture: settings-07-output-system-restore
+MATRIX PASS settings / choice Системное: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 53.811] action: mouse-click '15 мин' occurrence=0 button=1 modifiers=none at=1030,991 extents=997,975,66,32
+[ 54.348] capture: settings-07-sleep-15
+MATRIX PASS settings / choice 15 мин: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 54.877] action: mouse-click 'После трека' occurrence=0 button=1 modifiers=none at=1278,991 extents=1225,975,106,32
+[ 55.427] capture: settings-07-sleep-after-track
+MATRIX PASS settings / choice После трека: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 55.983] action: mouse-click 'Без таймера' occurrence=0 button=1 modifiers=none at=935,991 extents=882,975,107,32
+[ 56.535] capture: settings-07-sleep-off-restore
+MATRIX PASS settings / choice Без таймера: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 57.083] action: mouse-click '30 мин' occurrence=0 button=1 modifiers=none at=1105,991 extents=1071,975,69,32
+[ 57.624] capture: settings-07-sleep-30
+MATRIX PASS settings / choice 30 мин: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 58.068] action: mouse-click 'Без таймера' occurrence=0 button=1 modifiers=none at=935,991 extents=882,975,107,32
+[ 58.915] action: mouse-click '60 мин' occurrence=0 button=1 modifiers=none at=1182,991 extents=1148,975,69,32
+[ 59.464] capture: settings-07-sleep-60
+MATRIX PASS settings / choice 60 мин: clicked=True states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 59.911] action: mouse-click 'Без таймера' occurrence=0 button=1 modifiers=none at=935,991 extents=882,975,107,32
+[ 60.867] action: mouse-click 'Уведомления смены трека' occurrence=0 button=1 modifiers=none at=1348,721 extents=1332,711,32,20
+[ 61.436] capture: settings-08-Уведомления смены трека
+MATRIX PASS settings / toggle Уведомления смены трека: pressed=True->False active-name='Уведомления смены трека'
+[ 61.880] action: mouse-click 'Уведомления смены трека' occurrence=0 button=1 modifiers=none at=1348,721 extents=1332,711,32,20
+[ 62.743] action: mouse-click 'Точная подсветка слов' occurrence=0 button=1 modifiers=none at=1348,792 extents=1332,782,32,20
+[ 63.304] capture: settings-08-Точная подсветка слов
+MATRIX PASS settings / toggle Точная подсветка слов: pressed=False->True active-name='Точная подсветка слов'
+[ 63.767] action: mouse-click 'Точная подсветка слов' occurrence=0 button=1 modifiers=none at=1348,792 extents=1332,782,32,20
+[ 64.771] action: scroll direction=5 clicks=4
+[ 65.707] action: mouse-click 'Автообновление' occurrence=0 button=1 modifiers=none at=1348,1053 extents=1332,1043,32,20
+[ 66.269] capture: settings-08-Автообновление
+MATRIX PASS settings / toggle Автообновление: pressed=True->False active-name='Автообновление'
+[ 66.706] action: mouse-click 'Автообновление' occurrence=0 button=1 modifiers=none at=1348,1053 extents=1332,1043,32,20
+[ 67.719] action: scroll direction=5 clicks=4
+[ 68.836] action: scroll direction=5 clicks=4
+[ 69.800] action: mouse-click 'Отладочная панель' occurrence=0 button=1 modifiers=none at=1142,886 extents=1065,870,154,32
+[ 70.375] capture: settings-08-Отладочная панель
+MATRIX PASS settings / toggle Отладочная панель: pressed=False->True active-name='Отладочная панель: вкл'
+[ 70.789] action: mouse-click 'Отладочная панель: вкл' occurrence=0 button=1 modifiers=none at=1158,886 extents=1065,870,186,32
+[ 71.801] action: scroll direction=4 clicks=4
+[ 72.924] action: scroll direction=4 clicks=4
+[ 73.800] action: mouse-click 'Очистить обложки' occurrence=0 button=1 modifiers=none at=1125,857 extents=1051,841,149,32
+[ 74.568] capture: settings-09-Очистить обложки
+MATRIX PASS settings / action Очистить обложки: clicked=True nodes=120
+[ 75.306] action: mouse-click 'Очистить историю' occurrence=0 button=1 modifiers=none at=1282,857 extents=1208,841,149,32
+[ 76.063] capture: settings-09-Очистить историю
+MATRIX PASS settings / action Очистить историю: clicked=True nodes=120
+[ 77.048] action: scroll direction=5 clicks=4
+[ 78.173] action: scroll direction=5 clicks=4
+[ 79.036] action: mouse-click 'Скопировать диагностику' occurrence=0 button=1 modifiers=none at=1086,846 extents=986,830,200,32
+[ 79.774] capture: settings-09-Скопировать диагностику
+MATRIX PASS settings / action Скопировать диагностику: clicked=True nodes=120
+[ 80.764] action: scroll direction=4 clicks=4
+[ 81.665] action: mouse-click 'Проверить' occurrence=0 button=1 modifiers=none at=929,807 extents=882,791,95,32
+[ 82.407] capture: settings-09-Проверить
+MATRIX PASS settings / action Проверить: clicked=True nodes=120
+[ 83.398] action: scroll direction=5 clicks=4
+[ 84.277] action: mouse-click 'Что нового' occurrence=0 button=1 modifiers=none at=930,846 extents=882,830,96,32
+[ 85.038] capture: settings-09-Что нового
+MATRIX PASS settings / action Что нового: clicked=True nodes=122
+[ 85.356] action: key escape
+[ 86.070] action: scroll direction=4 clicks=2
+[ 87.196] action: scroll direction=4 clicks=4
+[ 87.644] debug: external-before 'Открыть папку кеша' active='YandexFast' pointer='x:1413 y:971 screen:0 window:56623105'
+[ 88.528] action: mouse-click 'Открыть папку кеша' occurrence=0 button=1 modifiers=none at=962,701 extents=882,685,161,32
+[ 89.088] debug: external-after 'Открыть папку кеша' active='YandexFast' pointer='x:962 y:701 screen:0 window:56623105'
+[ 89.184] capture: settings-09-external-Открыть папку кеша
+MATRIX PASS settings / external action Открыть папку кеша: clicked=True opened=['/tmp/yandexfast-ui-fixture-f_378s1u/fixture/cache/yandexfast']
+[ 89.933] action: scroll direction=5 clicks=4
+[ 90.374] debug: external-before 'Сообщить о проблеме' active='YandexFast' pointer='x:1413 y:971 screen:0 window:56623105'
+[ 91.272] action: mouse-click 'Сообщить о проблеме' occurrence=0 button=1 modifiers=none at=969,1042 extents=882,1026,175,32
+[ 91.831] debug: external-after 'Сообщить о проблеме' active='YandexFast' pointer='x:969 y:1042 screen:0 window:56623105'
+[ 91.917] capture: settings-09-external-Сообщить о проблеме
+MATRIX PASS settings / external action Сообщить о проблеме: clicked=True opened=['https://github.com/yakushevhk/YandexMusic/issues/new?title=YandexFast%20issue&body=%D0%9E%D0%BF%D0%B8%D1%88%D0%B8%D1%82%D0%B5+%D0%BF%D1%80%D0%BE%D0%B1%D0%BB%D0%B5%D0%BC%D1%83+%D0%B8+%D1%88%D0%B0%D0%B3%D0%B8+%D0%B2%D0%BE%D1%81%D0%BF%D1%80%D0%BE%D0%B8%D0%B7%D0%B2%D0%B5%D0%B4%D0%B5%D0%BD%D0%B8%D1%8F+%D0%B2%D1%8B%D1%88%D0%B5+%D1%8D%D1%82%D0%BE%D0%B3%D0%BE+%D0%B1%D0%BB%D0%BE%D0%BA%D0%B0.%0A%0A%60%60%60text%0AYandexFast+diagnostics%0Aversion%3A+1.0.3%0Apackage%3A+1.0.3%0Aos%3A+linux%0Aarch%3A+x86_64%0Asoftware+rendering%3A+true%0Aanimation%3A+Auto%2FNebula%0Afps%3A+5.8%0Acpu%3A+6.7%25%0Amemory%3A+206.4+MiB%0Aaudio+output%3A+system+default%0Astream%3A+n%2Fa%0Aplayback%3A+idle%0Aposition%3A+0.0%2F0.0s%0Abuffer%3A+100%25%0Aprefetch%3A+0+ready%2C+0+pending%0Anetwork%3A+3+requests%2C+0+errors%2C+0.0+MiB%0Acache%3A+0.1+MiB+%28path+redacted%29%0Aupdate+status%3A+%D0%90%D0%B2%D1%82%D0%BE%D0%BE%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5+%D0%BE%D1%82%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%BE+%D0%B2+dev-%D1%81%D0%B1%D0%BE%D1%80%D0%BA%D0%B5%0A%0A%60%60%60']
+[ 92.680] action: scroll direction=5 clicks=4
+[ 93.814] action: scroll direction=5 clicks=4
+[ 94.282] debug: external-before 'Открыть GitHub Issues' active='YandexFast' pointer='x:1413 y:971 screen:0 window:56623105'
+[ 95.175] action: mouse-click 'Открыть GitHub Issues' occurrence=0 button=1 modifiers=none at=1123,1118 extents=902,1102,442,32
+[ 95.734] debug: external-after 'Открыть GitHub Issues' active='YandexFast' pointer='x:1123 y:1118 screen:0 window:56623105'
+[ 95.825] capture: settings-09-external-Открыть GitHub Issues
+MATRIX PASS settings / external action Открыть GitHub Issues: clicked=True opened=['https://github.com/yakushevhk/YandexMusic/issues']
+[ 96.318] action: mouse-click 'Выйти' occurrence=0 button=1 modifiers=none at=913,626 extents=882,610,63,32
+[ 97.210] capture: settings-10-synthetic-logout
+MATRIX PASS settings / synthetic fixture logout: login-visible=True
+[ 98.428] finish: checks=0 failed=0 exit=-15
+[  1.391] launch: pid=635578 viewport=1280x800 theme=dark locale=ru auth=True
+[  6.329] action: key ctrl+1
+[  6.842] action: key tab
+[  7.110] action: key tab
+[  7.378] action: key tab
+[  7.666] action: key tab
+[  7.943] action: key tab
+[  8.205] action: key tab
+[  8.495] action: key tab
+[  8.765] action: key tab
+[  9.028] action: key tab
+[  9.298] action: key tab
+[  9.575] action: key tab
+[  9.843] action: key tab
+[ 10.129] action: key shift+tab
+[ 10.420] action: key shift+tab
+[ 10.705] action: key shift+tab
+[ 10.995] action: key shift+tab
+[ 11.488] capture: keyboard-22-tab-shift-tab-shell-traversal
+MATRIX PASS keyboard / Tab/Shift+Tab shell traversal: forward=['Свернуть панель', 'Поиск', 'Моя волна', 'Для вас и Тренды', 'Книги и подкасты', 'Коллекция', 'Мне нравится', 'Плейлист Synthetic Fixture Playlist', 'Альбом Synthetic Fixture Album', 'Артист Synthetic Fixture', 'Аккаунт', 'Моя волна'] backward=['Аккаунт', 'Артист Synthetic Fixture', 'Альбом Synthetic Fixture Album', 'Плейлист Synthetic Fixture Playlist']
+[ 11.562] action: key ctrl+1
+[ 12.396] capture: keyboard-01-home
+MATRIX PASS keyboard / ctrl+1 navigation: nodes=28
+[ 12.524] action: key ctrl+2
+[ 13.519] capture: keyboard-01-wave
+MATRIX PASS keyboard / ctrl+2 navigation: nodes=26
+[ 13.660] action: key ctrl+3
+[ 14.303] capture: keyboard-01-library
+MATRIX PASS keyboard / ctrl+3 navigation: nodes=69
+[ 14.519] action: key ctrl+4
+[ 15.146] capture: keyboard-01-chart
+MATRIX PASS keyboard / ctrl+4 navigation: nodes=26
+[ 15.275] action: key ctrl+5
+[ 15.914] capture: keyboard-01-settings
+MATRIX PASS keyboard / ctrl+5 navigation: nodes=30
+[ 16.048] action: key ctrl+6
+[ 16.700] capture: keyboard-01-stations
+MATRIX PASS keyboard / ctrl+6 navigation: nodes=25
+[ 16.830] action: key ctrl+f
+[ 17.447] capture: keyboard-02-ctrl-f-search
+MATRIX PASS keyboard / Ctrl+F search focus: entries=1
+[ 19.196] action: type 'synthetic keyboard query'
+[ 19.723] action: key ctrl+tab
+[ 20.253] capture: keyboard-03-search-filter-cycled
+MATRIX PASS keyboard / Ctrl+Tab search filter: tracks-filter-states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']
+[ 20.381] action: key escape
+[ 20.755] action: key ctrl+3
+[ 21.837] action: mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1429,637 extents=1407,627,44,20
+[ 22.685] action: mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1382,731 extents=890,687,984,88
+[ 25.417] capture: keyboard-04-playback-started
+MATRIX PASS keyboard / fixture playback for hotkeys: started=True
+[ 25.476] action: key space
+[ 26.681] capture: keyboard-05-space-pause
+MATRIX PASS keyboard / Space pause: position=1.2899999713897705->1.2899999713897705
+[ 26.739] action: key k
+[ 27.407] capture: keyboard-06-k-resume
+MATRIX PASS keyboard / K resume/play toggle: position=1.2899999713897705->1.7450000381469726
+[ 27.495] action: key right
+[ 28.073] capture: keyboard-07-right-seek
+MATRIX PASS keyboard / Right seek forward: position=1.7450000381469726->16.74500015258789
+[ 28.131] action: key left
+[ 28.625] action: key up
+[ 29.025] action: key down
+[ 29.455] capture: keyboard-08-volume-up-down
+MATRIX PASS keyboard / Up/Down volume: volume=82.0->90.0->82.0
+[ 29.576] action: key ctrl+up
+[ 30.039] action: key ctrl+down
+[ 30.479] capture: keyboard-09-ctrl-volume
+MATRIX PASS keyboard / Ctrl+Up/Down volume: volume=82.0->90.0->82.0
+[ 30.560] action: key s
+[ 31.026] capture: keyboard-10-shuffle
+MATRIX PASS keyboard / s Перемешать: pressed=False->True active-control='Перемешать'
+[ 31.084] action: key s
+[ 31.433] action: key r
+[ 31.902] capture: keyboard-10-repeat
+MATRIX PASS keyboard / r Повтор: pressed=False->True active-control='Повтор'
+[ 31.958] action: key r
+[ 32.300] action: key m
+[ 32.837] capture: keyboard-10-mute
+MATRIX PASS keyboard / m Выключить звук: pressed=False->True active-control='Включить звук'
+[ 32.903] action: key m
+[ 33.259] action: key ctrl+l
+[ 33.779] capture: keyboard-10-like
+MATRIX PASS keyboard / ctrl+l Лайк текущего трека: pressed=True->False active-control='Лайк текущего трека'
+[ 33.853] action: key ctrl+l
+[ 34.190] action: key n
+[ 34.871] capture: keyboard-11-n-next
+MATRIX PASS keyboard / N next track: position=3.1699999237060545->0.28000000476837156; beta-metadata=True
+[ 34.927] action: key p
+[ 35.577] capture: keyboard-12-p-previous
+MATRIX PASS keyboard / P previous track: alpha-metadata=True
+[ 35.651] action: key ctrl+q
+[ 36.292] capture: keyboard-13-ctrl-q-queue
+MATRIX PASS keyboard / Ctrl+Q queue: rows=7
+[ 36.391] action: key escape
+[ 36.750] action: key w
+[ 37.394] capture: keyboard-14-w-fullscreen
+MATRIX PASS keyboard / W fullscreen player: close-visible=True
+[ 37.477] action: key w
+[ 37.919] action: key ctrl+shift+m
+[ 38.499] capture: keyboard-15-mini
+MATRIX PASS keyboard / Ctrl+Shift+M mini player: geometry=460x168
+[ 38.588] action: key ctrl+shift+m
+[ 39.164] action: key ctrl+3
+[ 39.937] action: mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1429,637 extents=1407,627,44,20
+[ 40.347] action: key enter
+[ 40.734] capture: keyboard-16-row-enter-focus
+MATRIX PASS keyboard / Enter row focus/activation: states=['enabled', 'selectable', 'selected', 'sensitive', 'showing', 'visible']
+[ 40.830] action: key down
+[ 41.211] capture: keyboard-17-row-down
+MATRIX PASS keyboard / Down row movement after focus: states=['enabled', 'selectable', 'selected', 'sensitive', 'showing', 'visible']
+[ 41.320] action: key menu
+[ 41.868] capture: keyboard-18-menu-key-context
+MATRIX PASS keyboard / Menu key row context: menu-open=True
+[ 41.957] action: key escape
+[ 42.336] action: key shift+f10
+[ 42.891] capture: keyboard-19-shift-f10-context
+MATRIX PASS keyboard / Shift+F10 row context: menu-open=True
+[ 42.981] action: key escape
+[ 43.361] action: key ctrl+enter
+[ 43.738] action: key shift+enter
+[ 44.135] capture: keyboard-20-row-queue-hotkeys
+[ 44.210] action: key ctrl+q
+MATRIX PASS keyboard / Ctrl/Shift+Enter row queue actions: queue-rows=9
+[ 44.908] action: key ctrl+t
+[ 45.958] capture: keyboard-21-track-radio-attempt
+MATRIX BLOCKED keyboard / Ctrl+T track radio: synthetic fixture has no authorized radio session; external protected streaming forbidden
+MATRIX PASS keyboard / Ctrl+B bookmark: covered deterministically in focused search/nonmusic fixture phase with local WAV and local bookmarks.json evidence
+MATRIX PASS keyboard / Ctrl+[ / Ctrl+] speed: covered deterministically in focused search/nonmusic fixture phase with local WAV and pressed speed state evidence
+MATRIX UNSUPPORTED keyboard / physical OS media keys: headless VM cannot inject physical multimedia keys; Linux MPRIS PlayPause is separately tested
+[ 46.925] finish: checks=0 failed=0 exit=-15
+MATRIX COUNTS {'PASS': 254, 'BLOCKED': 6, 'UNSUPPORTED': 2} total 262
+EXIT:0

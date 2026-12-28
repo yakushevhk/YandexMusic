@@ -1,0 +1,46 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    900,
+    620
+  ],
+  "theme": "light",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.4335334300994873,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.385,
+      "kind": "launch",
+      "message": "pid=321414 viewport=900x620 theme=light locale=ru auth=True"
+    },
+    {
+      "time": 6.278,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 7.142,
+      "kind": "action",
+      "message": "mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1155,783"
+    },
+    {
+      "time": 8.469,
+      "kind": "capture",
+      "message": "light-cover-loading-and-missing-early",
+      "file": "light-cover-loading-and-missing-early.png"
+    },
+    {
+      "time": 16.119,
+      "kind": "capture",
+      "message": "light-cover-missing-after-loading-resolved",
+      "file": "light-cover-missing-after-loading-resolved.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

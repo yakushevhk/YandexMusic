@@ -1,0 +1,84 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1280,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2244586944580078,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.358,
+      "kind": "launch",
+      "message": "pid=517393 viewport=1280x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 12.171,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 12.336,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 12.439,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 12.578,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 12.679,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 12.848,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 12.955,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 13.088,
+      "kind": "action",
+      "message": "click 'Коллекция' occurrence=0 -> True"
+    },
+    {
+      "time": 13.855,
+      "kind": "action",
+      "message": "click 'Треки' occurrence=0 -> True"
+    },
+    {
+      "time": 31.806,
+      "kind": "action",
+      "message": "click 'Мне нравится' occurrence=1 -> True"
+    },
+    {
+      "time": 40.701,
+      "kind": "action",
+      "message": "key k"
+    },
+    {
+      "time": 46.349,
+      "kind": "action",
+      "message": "key ctrl+1"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

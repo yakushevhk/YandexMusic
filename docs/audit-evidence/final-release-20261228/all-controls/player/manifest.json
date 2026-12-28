@@ -1,0 +1,696 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1280,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.4265892505645752,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.26,
+      "kind": "launch",
+      "message": "pid=510019 viewport=1280x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.182,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 7.055,
+      "kind": "action",
+      "message": "mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1429,637"
+    },
+    {
+      "time": 7.715,
+      "kind": "action",
+      "message": "mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1382,731"
+    },
+    {
+      "time": 10.62,
+      "kind": "capture",
+      "message": "player-01-fixture-playing",
+      "file": "player-01-fixture-playing.png"
+    },
+    {
+      "time": 10.808,
+      "kind": "action",
+      "message": "mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=1276,1275"
+    },
+    {
+      "time": 12.136,
+      "kind": "capture",
+      "message": "player-02-physical-pause",
+      "file": "player-02-physical-pause.png"
+    },
+    {
+      "time": 12.295,
+      "kind": "action",
+      "message": "mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=1276,1275"
+    },
+    {
+      "time": 13.111,
+      "kind": "capture",
+      "message": "player-03-physical-resume",
+      "file": "player-03-physical-resume.png"
+    },
+    {
+      "time": 13.56,
+      "kind": "action",
+      "message": "drag 'Перемотка трека' 0.15->0.72 x=828->1563"
+    },
+    {
+      "time": 14.494,
+      "kind": "capture",
+      "message": "player-04-mouse-drag-seek",
+      "file": "player-04-mouse-drag-seek.png"
+    },
+    {
+      "time": 14.68,
+      "kind": "action",
+      "message": "mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=1160,1275"
+    },
+    {
+      "time": 15.256,
+      "kind": "capture",
+      "message": "player-05-shuffle-toggle",
+      "file": "player-05-shuffle-toggle.png"
+    },
+    {
+      "time": 15.409,
+      "kind": "action",
+      "message": "mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=1160,1275"
+    },
+    {
+      "time": 15.937,
+      "kind": "action",
+      "message": "mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1392,1275"
+    },
+    {
+      "time": 16.504,
+      "kind": "capture",
+      "message": "player-05-repeat-toggle",
+      "file": "player-05-repeat-toggle.png"
+    },
+    {
+      "time": 16.654,
+      "kind": "action",
+      "message": "mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1392,1275"
+    },
+    {
+      "time": 17.202,
+      "kind": "action",
+      "message": "mouse-click 'Лайк текущего трека' occurrence=0 button=1 modifiers=none at=1462,1275"
+    },
+    {
+      "time": 17.771,
+      "kind": "capture",
+      "message": "player-05-like-toggle",
+      "file": "player-05-like-toggle.png"
+    },
+    {
+      "time": 17.914,
+      "kind": "action",
+      "message": "mouse-click 'Лайк текущего трека' occurrence=0 button=1 modifiers=none at=1462,1275"
+    },
+    {
+      "time": 18.455,
+      "kind": "action",
+      "message": "mouse-click 'Не нравится' occurrence=0 button=1 modifiers=none at=1090,1275"
+    },
+    {
+      "time": 19.373,
+      "kind": "capture",
+      "message": "player-05-dislike-skip",
+      "file": "player-05-dislike-skip.png"
+    },
+    {
+      "time": 19.644,
+      "kind": "action",
+      "message": "mouse-click 'Выключить звук' occurrence=0 button=1 modifiers=none at=1874,1275"
+    },
+    {
+      "time": 20.216,
+      "kind": "capture",
+      "message": "player-06-mute-toggle",
+      "file": "player-06-mute-toggle.png"
+    },
+    {
+      "time": 20.419,
+      "kind": "action",
+      "message": "mouse-click 'Включить звук' occurrence=0 button=1 modifiers=none at=1874,1275"
+    },
+    {
+      "time": 20.926,
+      "kind": "action",
+      "message": "mouse-click 'Дополнительные кнопки плеера' occurrence=0 button=1 modifiers=none at=1826,1275"
+    },
+    {
+      "time": 21.594,
+      "kind": "capture",
+      "message": "player-07-more-menu",
+      "file": "player-07-more-menu.png"
+    },
+    {
+      "time": 21.84,
+      "kind": "action",
+      "message": "mouse-click 'Экономичное' occurrence=0 button=1 modifiers=none at=1698,1133"
+    },
+    {
+      "time": 22.415,
+      "kind": "action",
+      "message": "mouse-click 'Дополнительные кнопки плеера' occurrence=0 button=1 modifiers=none at=1826,1275"
+    },
+    {
+      "time": 22.993,
+      "kind": "capture",
+      "message": "player-08-quality-efficient",
+      "file": "player-08-quality-efficient.png"
+    },
+    {
+      "time": 23.139,
+      "kind": "action",
+      "message": "mouse-click 'Оптимальное' occurrence=0 button=1 modifiers=none at=1698,1067"
+    },
+    {
+      "time": 23.595,
+      "kind": "action",
+      "message": "mouse-click 'Дополнительные кнопки плеера' occurrence=0 button=1 modifiers=none at=1826,1275"
+    },
+    {
+      "time": 24.276,
+      "kind": "action",
+      "message": "mouse-click 'Эквалайзер' occurrence=0 button=1 modifiers=none at=1873,1200"
+    },
+    {
+      "time": 24.891,
+      "kind": "capture",
+      "message": "player-09-eq-toggle",
+      "file": "player-09-eq-toggle.png"
+    },
+    {
+      "time": 25.051,
+      "kind": "action",
+      "message": "mouse-click 'Эквалайзер' occurrence=0 button=1 modifiers=none at=1873,952"
+    },
+    {
+      "time": 25.379,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 25.827,
+      "kind": "action",
+      "message": "mouse-click 'Очередь' occurrence=0 button=1 modifiers=none at=1778,1275"
+    },
+    {
+      "time": 26.618,
+      "kind": "capture",
+      "message": "player-10-queue-overlay",
+      "file": "player-10-queue-overlay.png"
+    },
+    {
+      "time": 26.919,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 button=1 modifiers=ctrl at=1610,756"
+    },
+    {
+      "time": 27.473,
+      "kind": "capture",
+      "message": "player-10a-queue-selection",
+      "file": "player-10a-queue-selection.png"
+    },
+    {
+      "time": 27.689,
+      "kind": "action",
+      "message": "mouse-click 'Снять выбор' occurrence=0 button=1 modifiers=none at=1864,744"
+    },
+    {
+      "time": 28.552,
+      "kind": "capture",
+      "message": "player-10b-queue-clear-selection",
+      "file": "player-10b-queue-clear-selection.png"
+    },
+    {
+      "time": 28.736,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Fixture — Synthetic Tone Alpha' occurrence=0 button=1 modifiers=ctrl at=1610,756"
+    },
+    {
+      "time": 29.273,
+      "kind": "action",
+      "message": "mouse-click 'Убрать выбранные' occurrence=0 button=1 modifiers=none at=1714,744"
+    },
+    {
+      "time": 29.947,
+      "kind": "capture",
+      "message": "player-10c-queue-remove-selected",
+      "file": "player-10c-queue-remove-selected.png"
+    },
+    {
+      "time": 30.12,
+      "kind": "action",
+      "message": "mouse-click 'Переместить в очереди ниже' occurrence=0 button=1 modifiers=none at=1793,786"
+    },
+    {
+      "time": 30.706,
+      "kind": "capture",
+      "message": "player-11-queue-move-down",
+      "file": "player-11-queue-move-down.png"
+    },
+    {
+      "time": 30.745,
+      "kind": "action",
+      "message": "key ctrl+q"
+    },
+    {
+      "time": 31.454,
+      "kind": "action",
+      "message": "mouse-click 'Действия с треком' occurrence=0 button=1 modifiers=none at=885,1265"
+    },
+    {
+      "time": 32.1,
+      "kind": "capture",
+      "message": "player-12-current-track-menu",
+      "file": "player-12-current-track-menu.png"
+    },
+    {
+      "time": 32.382,
+      "kind": "action",
+      "message": "mouse-click 'Играть следующим' occurrence=0 button=1 modifiers=none at=1043,887"
+    },
+    {
+      "time": 33.167,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 34.082,
+      "kind": "capture",
+      "message": "player-13-fullscreen",
+      "file": "player-13-fullscreen.png"
+    },
+    {
+      "time": 34.516,
+      "kind": "action",
+      "message": "mousemove fraction=0.5,0.45"
+    },
+    {
+      "time": 35.021,
+      "kind": "capture",
+      "message": "player-14-fullscreen-hover-controls",
+      "file": "player-14-fullscreen-hover-controls.png"
+    },
+    {
+      "time": 35.151,
+      "kind": "action",
+      "message": "mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=1301,889"
+    },
+    {
+      "time": 35.817,
+      "kind": "capture",
+      "message": "player-14a-fullscreen-pause-control",
+      "file": "player-14a-fullscreen-pause-control.png"
+    },
+    {
+      "time": 35.951,
+      "kind": "action",
+      "message": "mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=1301,889"
+    },
+    {
+      "time": 36.616,
+      "kind": "capture",
+      "message": "player-14b-fullscreen-resume-control",
+      "file": "player-14b-fullscreen-resume-control.png"
+    },
+    {
+      "time": 36.761,
+      "kind": "action",
+      "message": "mouse-click 'Следующий трек' occurrence=0 button=1 modifiers=none at=1345,889"
+    },
+    {
+      "time": 37.234,
+      "kind": "capture",
+      "message": "player-14c-fullscreen-next-control",
+      "file": "player-14c-fullscreen-next-control.png"
+    },
+    {
+      "time": 37.371,
+      "kind": "action",
+      "message": "mouse-click 'Предыдущий трек' occurrence=0 button=1 modifiers=none at=1257,889"
+    },
+    {
+      "time": 37.843,
+      "kind": "capture",
+      "message": "player-14d-fullscreen-previous-control",
+      "file": "player-14d-fullscreen-previous-control.png"
+    },
+    {
+      "time": 37.991,
+      "kind": "action",
+      "message": "mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1389,889"
+    },
+    {
+      "time": 38.386,
+      "kind": "action",
+      "message": "mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=1213,889"
+    },
+    {
+      "time": 38.956,
+      "kind": "capture",
+      "message": "player-14e-fullscreen-shuffle-control",
+      "file": "player-14e-fullscreen-shuffle-control.png"
+    },
+    {
+      "time": 39.097,
+      "kind": "action",
+      "message": "mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=1213,889"
+    },
+    {
+      "time": 39.485,
+      "kind": "action",
+      "message": "mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1389,889"
+    },
+    {
+      "time": 40.097,
+      "kind": "capture",
+      "message": "player-14e-fullscreen-repeat-control",
+      "file": "player-14e-fullscreen-repeat-control.png"
+    },
+    {
+      "time": 40.249,
+      "kind": "action",
+      "message": "mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1389,889"
+    },
+    {
+      "time": 40.632,
+      "kind": "action",
+      "message": "mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=1389,889"
+    },
+    {
+      "time": 41.008,
+      "kind": "action",
+      "message": "mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=1469,1057"
+    },
+    {
+      "time": 41.569,
+      "kind": "capture",
+      "message": "player-14e-fullscreen-like-control",
+      "file": "player-14e-fullscreen-like-control.png"
+    },
+    {
+      "time": 41.707,
+      "kind": "action",
+      "message": "mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=1469,1057"
+    },
+    {
+      "time": 42.074,
+      "kind": "action",
+      "message": "mouse-click 'Действия с треком' occurrence=0 button=1 modifiers=none at=1133,1057"
+    },
+    {
+      "time": 42.721,
+      "kind": "capture",
+      "message": "player-14f-fullscreen-more-menu",
+      "file": "player-14f-fullscreen-more-menu.png"
+    },
+    {
+      "time": 42.78,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 43.738,
+      "kind": "action",
+      "message": "mouse-click 'Очередь' occurrence=0 button=1 modifiers=none at=1469,721"
+    },
+    {
+      "time": 44.392,
+      "kind": "capture",
+      "message": "player-15-fullscreen-queue-panel",
+      "file": "player-15-fullscreen-queue-panel.png"
+    },
+    {
+      "time": 44.607,
+      "kind": "action",
+      "message": "mouse-click 'Очередь' occurrence=0 button=1 modifiers=none at=1139,721"
+    },
+    {
+      "time": 45.1,
+      "kind": "action",
+      "message": "mouse-click 'Закрыть' occurrence=0 button=1 modifiers=none at=1867,615"
+    },
+    {
+      "time": 45.861,
+      "kind": "capture",
+      "message": "player-15a-fullscreen-close-control",
+      "file": "player-15a-fullscreen-close-control.png"
+    },
+    {
+      "time": 45.991,
+      "kind": "action",
+      "message": "key ctrl+shift+m"
+    },
+    {
+      "time": 46.826,
+      "kind": "capture",
+      "message": "player-16-mini-player",
+      "file": "player-16-mini-player.png"
+    },
+    {
+      "time": 46.958,
+      "kind": "action",
+      "message": "mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=791,647"
+    },
+    {
+      "time": 47.492,
+      "kind": "capture",
+      "message": "player-16a-mini-pause-control",
+      "file": "player-16a-mini-pause-control.png"
+    },
+    {
+      "time": 47.618,
+      "kind": "action",
+      "message": "mouse-click 'Пауза или воспроизведение' occurrence=0 button=1 modifiers=none at=791,647"
+    },
+    {
+      "time": 48.153,
+      "kind": "capture",
+      "message": "player-16b-mini-resume-control",
+      "file": "player-16b-mini-resume-control.png"
+    },
+    {
+      "time": 48.288,
+      "kind": "action",
+      "message": "mouse-click 'Следующий трек' occurrence=0 button=1 modifiers=none at=823,647"
+    },
+    {
+      "time": 48.646,
+      "kind": "capture",
+      "message": "player-16c-mini-next-control",
+      "file": "player-16c-mini-next-control.png"
+    },
+    {
+      "time": 48.782,
+      "kind": "action",
+      "message": "mouse-click 'Предыдущий трек' occurrence=0 button=1 modifiers=none at=759,647"
+    },
+    {
+      "time": 49.126,
+      "kind": "capture",
+      "message": "player-16d-mini-previous-control",
+      "file": "player-16d-mini-previous-control.png"
+    },
+    {
+      "time": 49.257,
+      "kind": "action",
+      "message": "mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=851,647"
+    },
+    {
+      "time": 49.749,
+      "kind": "capture",
+      "message": "player-16e-mini-like-control",
+      "file": "player-16e-mini-like-control.png"
+    },
+    {
+      "time": 49.886,
+      "kind": "action",
+      "message": "mouse-click 'Лайк' occurrence=0 button=1 modifiers=none at=851,647"
+    },
+    {
+      "time": 50.246,
+      "kind": "action",
+      "message": "mouse-click 'Расширенный mini player' occurrence=0 button=1 modifiers=none at=987,609"
+    },
+    {
+      "time": 50.935,
+      "kind": "capture",
+      "message": "player-16f-mini-expanded",
+      "file": "player-16f-mini-expanded.png"
+    },
+    {
+      "time": 51.129,
+      "kind": "action",
+      "message": "mouse-click 'Не нравится' occurrence=0 button=1 modifiers=none at=905,738"
+    },
+    {
+      "time": 51.485,
+      "kind": "capture",
+      "message": "player-16g-mini-dislike-control",
+      "file": "player-16g-mini-dislike-control.png"
+    },
+    {
+      "time": 51.634,
+      "kind": "action",
+      "message": "mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=933,738"
+    },
+    {
+      "time": 52.138,
+      "kind": "capture",
+      "message": "player-16h-mini-shuffle-control",
+      "file": "player-16h-mini-shuffle-control.png"
+    },
+    {
+      "time": 52.292,
+      "kind": "action",
+      "message": "mouse-click 'Перемешать' occurrence=0 button=1 modifiers=none at=933,738"
+    },
+    {
+      "time": 52.674,
+      "kind": "action",
+      "message": "mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=961,738"
+    },
+    {
+      "time": 53.17,
+      "kind": "capture",
+      "message": "player-16h-mini-repeat-control",
+      "file": "player-16h-mini-repeat-control.png"
+    },
+    {
+      "time": 53.32,
+      "kind": "action",
+      "message": "mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=961,738"
+    },
+    {
+      "time": 53.691,
+      "kind": "action",
+      "message": "mouse-click 'Повтор' occurrence=0 button=1 modifiers=none at=961,738"
+    },
+    {
+      "time": 54.072,
+      "kind": "action",
+      "message": "mouse-click 'Компактный mini player' occurrence=0 button=1 modifiers=none at=987,678"
+    },
+    {
+      "time": 54.706,
+      "kind": "capture",
+      "message": "player-16i-mini-compact-restored",
+      "file": "player-16i-mini-compact-restored.png"
+    },
+    {
+      "time": 54.763,
+      "kind": "action",
+      "message": "key ctrl+shift+m"
+    },
+    {
+      "time": 55.665,
+      "kind": "capture",
+      "message": "player-17-main-restored",
+      "file": "player-17-main-restored.png"
+    },
+    {
+      "time": 55.719,
+      "kind": "action",
+      "message": "key ctrl+shift+m"
+    },
+    {
+      "time": 56.612,
+      "kind": "action",
+      "message": "mouse-click 'Развернуть окно' occurrence=0 button=1 modifiers=none at=1031,609"
+    },
+    {
+      "time": 57.462,
+      "kind": "capture",
+      "message": "player-17a-mini-physical-restore",
+      "file": "player-17a-mini-physical-restore.png"
+    },
+    {
+      "time": 57.564,
+      "kind": "capture",
+      "message": "player-18-mpris-state",
+      "file": "player-18-mpris-state.png"
+    },
+    {
+      "time": 58.828,
+      "kind": "capture",
+      "message": "player-19-mpris-playpause",
+      "file": "player-19-mpris-playpause.png"
+    },
+    {
+      "time": 58.921,
+      "kind": "capture",
+      "message": "player-20-loopback-progressive-range",
+      "file": "player-20-loopback-progressive-range.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": [
+    {
+      "path": "/tone-alpha.wav",
+      "range": "",
+      "time": 1798414113.1837773
+    },
+    {
+      "path": "/tone-beta.wav",
+      "range": "",
+      "time": 1798414115.6873066
+    },
+    {
+      "path": "/tone-alpha.wav",
+      "range": "bytes=516140-",
+      "time": 1798414119.219869
+    },
+    {
+      "path": "/tone-beta.wav",
+      "range": "",
+      "time": 1798414123.9412673
+    },
+    {
+      "path": "/tone-beta.wav",
+      "range": "",
+      "time": 1798414142.2307076
+    },
+    {
+      "path": "/tone-beta.wav",
+      "range": "",
+      "time": 1798414142.8369632
+    },
+    {
+      "path": "/tone-beta.wav",
+      "range": "",
+      "time": 1798414148.599253
+    },
+    {
+      "path": "/tone-beta.wav",
+      "range": "",
+      "time": 1798414154.2478166
+    },
+    {
+      "path": "/tone-beta.wav",
+      "range": "",
+      "time": 1798414156.5982995
+    },
+    {
+      "path": "/tone-delta.wav",
+      "range": "",
+      "time": 1798414161.6585224
+    }
+  ]
+}

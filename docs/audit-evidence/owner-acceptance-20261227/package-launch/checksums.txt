@@ -1,0 +1,2 @@
+cf744c9206bfd8798395b5644bbb49416309b5e790cc7c7d4892169f5b2b291c  /tmp/yandexfast-linux-x86_64-owner.tar.gz
+8440e9ecc886159fb3c7149539db4c943a15b9130c0dc7911c7d133bc00d8f8c  /tmp/yf-owner-package/extract/yandexfast

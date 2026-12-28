@@ -1,0 +1,4 @@
+COMMAND: python scoped sensitive literal scan over non-doc working diff and new audit scripts
+FILES: 9
+FINDINGS: 0
+EXIT:0

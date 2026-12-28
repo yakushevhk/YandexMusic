@@ -1,0 +1,29 @@
+TREE-WORKTREE-PRECOMMIT
+HEAD-BASE: fbff2fa293b8d9b9308f35719425e9fe30089440
+BINARY-SHA256: f323c785bda63ebd953d6df1e0aff3d2d0cfe2c009a829b6a554ee886db7574d
+COMMAND: python3 scripts/ui_blocked_controls_reaudit.py --binary target/release/yandexfast --out /tmp/yf-blocked-reaudit-final
+[  1.294] launch: pid=595712 viewport=1280x800 theme=dark locale=ru auth=True
+[  6.031] action: key ctrl+2
+[ 10.833] capture: 01-wave-loopback-session-loaded
+[ 11.012] action: mouse-click 'Моя волна' occurrence=1 button=1 modifiers=none at=1382,899 extents=1197,875,370,48
+[ 13.167] capture: 01b-wave-start-loopback-physical
+[ 13.304] action: mouse-click 'Обновить волну' occurrence=0 button=1 modifiers=none at=1838,598 extents=1821,581,34,34
+[ 15.265] capture: 02-wave-refresh-loopback-physical
+[ 15.304] action: key ctrl+t
+[ 16.846] capture: 03-ctrl-t-track-radio-loopback
+[ 16.898] action: key ctrl+shift+m
+[ 17.843] action: mouse-click 'Расширенный mini player' occurrence=0 button=1 modifiers=none at=987,609 extents=971,593,32,32
+[ 18.581] action: mouse-click 'Текст' occurrence=0 button=1 modifiers=none at=989,738 extents=977,726,24,24
+[ 19.899] capture: 04-mini-lyrics-loopback-open
+[ 20.065] action: mouse-click '−0.5 с' occurrence=0 button=1 modifiers=none at=1113,653 extents=1091,643,44,20
+[ 20.774] action: mouse-click '+0.5 с' occurrence=0 button=1 modifiers=none at=1162,653 extents=1140,643,44,20
+[ 21.438] capture: 05-lyrics-offset-loopback-controls
+[ 21.481] action: key ctrl+k
+[ 22.641] action: type 'сейчас'
+[ 23.614] action: mouse-click 'Сейчас играет' occurrence=0 button=1 modifiers=none at=1280,686 extents=993,668,574,36
+[ 25.322] action: mouse-click 'Синхронный текст' occurrence=0 button=1 modifiers=none at=1301,1057 extents=1285,1041,32,32
+[ 26.137] action: mousemove fraction=0.22,0.38
+[ 26.832] capture: 06-now-playing-sync-lyrics-loopback
+[ 27.408] finish: checks=0 failed=0 exit=-15
+blocked-controls-reaudit rows=13 failed=0
+EXIT:0

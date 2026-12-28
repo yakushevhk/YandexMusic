@@ -1,0 +1,79 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1120,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2249598503112793,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.35,
+      "kind": "launch",
+      "message": "pid=376545 viewport=1120x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 8.186,
+      "kind": "capture",
+      "message": "sticky-00-initial-top",
+      "file": "sticky-00-initial-top.png"
+    },
+    {
+      "time": 8.198,
+      "kind": "action",
+      "message": "mousemove fraction=0.55,0.22"
+    },
+    {
+      "time": 9.555,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=8"
+    },
+    {
+      "time": 13.941,
+      "kind": "capture",
+      "message": "sticky-01-after-scroll-for-you",
+      "file": "sticky-01-after-scroll-for-you.png"
+    },
+    {
+      "time": 14.17,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Trends' occurrence=1 button=1 modifiers=none at=1189,604"
+    },
+    {
+      "time": 16.027,
+      "kind": "capture",
+      "message": "sticky-02-click-trends-reset-top",
+      "file": "sticky-02-click-trends-reset-top.png"
+    },
+    {
+      "time": 16.04,
+      "kind": "action",
+      "message": "mousemove fraction=0.55,0.22"
+    },
+    {
+      "time": 17.397,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=8"
+    },
+    {
+      "time": 18.809,
+      "kind": "capture",
+      "message": "sticky-03-after-scroll-trends-selected",
+      "file": "sticky-03-after-scroll-trends-selected.png"
+    },
+    {
+      "time": 20.176,
+      "kind": "capture",
+      "message": "sticky-04-click-home-reset-top",
+      "file": "sticky-04-click-home-reset-top.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

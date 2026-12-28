@@ -1,0 +1,105 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1024,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2245471477508545,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.497,
+      "kind": "launch",
+      "message": "pid=503087 viewport=1024x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 7.025,
+      "kind": "action",
+      "message": "vertical-drag 'Громкость' 0.35->0.15 y=1133->1109"
+    },
+    {
+      "time": 7.443,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 8.402,
+      "kind": "action",
+      "message": "mouse-click 'Эквалайзер' occurrence=0 button=1 modifiers=none at=1251,799"
+    },
+    {
+      "time": 9.069,
+      "kind": "action",
+      "message": "mouse-click 'Эквалайзер' occurrence=1 button=1 modifiers=none at=1745,1200"
+    },
+    {
+      "time": 10.114,
+      "kind": "action",
+      "message": "vertical-drag 'Уровень эквалайзера' 0.55->0.25 y=1055->1019"
+    },
+    {
+      "time": 10.821,
+      "kind": "action",
+      "message": "vertical-drag 'Эквалайзер 60 Hz' 0.55->0.25 y=1055->1019"
+    },
+    {
+      "time": 11.555,
+      "kind": "action",
+      "message": "vertical-drag 'Эквалайзер 170 Hz' 0.55->0.25 y=1055->1019"
+    },
+    {
+      "time": 12.296,
+      "kind": "action",
+      "message": "vertical-drag 'Эквалайзер 310 Hz' 0.55->0.25 y=1055->1019"
+    },
+    {
+      "time": 13.031,
+      "kind": "action",
+      "message": "vertical-drag 'Эквалайзер 600 Hz' 0.55->0.25 y=1055->1019"
+    },
+    {
+      "time": 13.775,
+      "kind": "action",
+      "message": "vertical-drag 'Эквалайзер 1 kHz' 0.55->0.25 y=1055->1019"
+    },
+    {
+      "time": 14.5,
+      "kind": "action",
+      "message": "vertical-drag 'Эквалайзер 3 kHz' 0.55->0.25 y=1055->1019"
+    },
+    {
+      "time": 15.215,
+      "kind": "action",
+      "message": "vertical-drag 'Эквалайзер 6 kHz' 0.55->0.25 y=1055->1019"
+    },
+    {
+      "time": 15.992,
+      "kind": "action",
+      "message": "vertical-drag 'Эквалайзер 12 kHz' 0.55->0.25 y=1055->1019"
+    },
+    {
+      "time": 16.699,
+      "kind": "action",
+      "message": "vertical-drag 'Эквалайзер 14 kHz' 0.55->0.25 y=1055->1019"
+    },
+    {
+      "time": 17.416,
+      "kind": "action",
+      "message": "vertical-drag 'Эквалайзер 16 kHz' 0.55->0.25 y=1055->1019"
+    },
+    {
+      "time": 17.904,
+      "kind": "capture",
+      "message": "eq-slider-drag-final",
+      "file": "eq-slider-drag-final.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

@@ -1,0 +1,272 @@
+[
+  {
+    "id": "V001",
+    "screen": "home hero",
+    "control": "dark hero controls at 600x480-compact",
+    "expected": "customize control remains inside viewport and physically opens deterministic wave settings",
+    "observed": "clicked=True opened=True",
+    "status": "PASS",
+    "evidence": "dark-hero-600x480-compact.png"
+  },
+  {
+    "id": "V002",
+    "screen": "home hero",
+    "control": "dark hero controls at 900x620-compact",
+    "expected": "customize control remains inside viewport and physically opens deterministic wave settings",
+    "observed": "clicked=True opened=True",
+    "status": "PASS",
+    "evidence": "dark-hero-900x620-compact.png"
+  },
+  {
+    "id": "V003",
+    "screen": "home hero",
+    "control": "dark hero controls at 1280x800-desktop",
+    "expected": "customize control remains inside viewport and physically opens deterministic wave settings",
+    "observed": "clicked=True opened=True",
+    "status": "PASS",
+    "evidence": "dark-hero-1280x800-desktop.png"
+  },
+  {
+    "id": "V004",
+    "screen": "sidebar",
+    "control": "dark truncated nav hover tooltip",
+    "expected": "hovering clipped canonical 204px nav row reveals full-label visual tooltip over content",
+    "observed": "hovered=True changed-pixels=713 diff-width=156 bounds=(0, 155, 99, 139) a11y-count=1->2",
+    "status": "PASS",
+    "evidence": "dark-sidebar-nav-tooltip-hover.png"
+  },
+  {
+    "id": "V005",
+    "screen": "sidebar",
+    "control": "dark truncated nav accessible name",
+    "expected": "truncated sidebar row retains full accessible object name; keyboard focus-visible behavior remains covered by shell matrix",
+    "observed": "accessible-name=True",
+    "status": "PASS",
+    "evidence": "dark-sidebar-nav-tooltip-hover.png"
+  },
+  {
+    "id": "V006",
+    "screen": "home hero",
+    "control": "light hero controls at 600x480-compact",
+    "expected": "customize control remains inside viewport and physically opens deterministic wave settings",
+    "observed": "clicked=True opened=True",
+    "status": "PASS",
+    "evidence": "light-hero-600x480-compact.png"
+  },
+  {
+    "id": "V007",
+    "screen": "home hero",
+    "control": "light hero controls at 900x620-compact",
+    "expected": "customize control remains inside viewport and physically opens deterministic wave settings",
+    "observed": "clicked=True opened=True",
+    "status": "PASS",
+    "evidence": "light-hero-900x620-compact.png"
+  },
+  {
+    "id": "V008",
+    "screen": "home hero",
+    "control": "light hero controls at 1280x800-desktop",
+    "expected": "customize control remains inside viewport and physically opens deterministic wave settings",
+    "observed": "clicked=True opened=True",
+    "status": "PASS",
+    "evidence": "light-hero-1280x800-desktop.png"
+  },
+  {
+    "id": "V009",
+    "screen": "sidebar",
+    "control": "light truncated nav hover tooltip",
+    "expected": "hovering clipped canonical 204px nav row reveals full-label visual tooltip over content",
+    "observed": "hovered=True changed-pixels=702 diff-width=157 bounds=(0, 156, 99, 139) a11y-count=1->2",
+    "status": "PASS",
+    "evidence": "light-sidebar-nav-tooltip-hover.png"
+  },
+  {
+    "id": "V010",
+    "screen": "sidebar",
+    "control": "light truncated nav accessible name",
+    "expected": "truncated sidebar row retains full accessible object name; keyboard focus-visible behavior remains covered by shell matrix",
+    "observed": "accessible-name=True",
+    "status": "PASS",
+    "evidence": "light-sidebar-nav-tooltip-hover.png"
+  },
+  {
+    "id": "V011",
+    "screen": "notifications",
+    "control": "ru/dark simultaneous long error+notice",
+    "expected": "truthful localized error plus successful rename notice are theme readable, within min(500, viewport-32), and above navigation/player",
+    "observed": "tab=True card-visible=True card=True detail=True rename-visible=True error-click=True error=True input-visible=True input=True rename-visible=True rename=True notice-close-count=1 notice=True close-count=2 inside=[True, True] extents=[(1246, 952, 32, 32), (1246, 870, 32, 32)]",
+    "status": "PASS",
+    "evidence": "ru-dark-notifications-long-narrow.png"
+  },
+  {
+    "id": "V012",
+    "screen": "notifications",
+    "control": "ru/dark notification close control",
+    "expected": "notification close target is physically clickable and dismisses one overlay without blocking the other",
+    "observed": "clicked=True count=2->1",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "V013",
+    "screen": "notifications",
+    "control": "ru/light simultaneous long error+notice",
+    "expected": "truthful localized error plus successful rename notice are theme readable, within min(500, viewport-32), and above navigation/player",
+    "observed": "tab=True card-visible=True card=True detail=True rename-visible=True error-click=True error=True input-visible=True input=True rename-visible=True rename=True notice-close-count=1 notice=True close-count=2 inside=[True, True] extents=[(1246, 952, 32, 32), (1246, 870, 32, 32)]",
+    "status": "PASS",
+    "evidence": "ru-light-notifications-long-narrow.png"
+  },
+  {
+    "id": "V014",
+    "screen": "notifications",
+    "control": "ru/light notification close control",
+    "expected": "notification close target is physically clickable and dismisses one overlay without blocking the other",
+    "observed": "clicked=True count=2->1",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "V015",
+    "screen": "notifications",
+    "control": "en/dark simultaneous long error+notice",
+    "expected": "truthful localized error plus successful rename notice are theme readable, within min(500, viewport-32), and above navigation/player",
+    "observed": "tab=True card-visible=True card=True detail=True rename-visible=True error-click=True error=True input-visible=True input=True rename-visible=True rename=True notice-close-count=1 notice=True close-count=2 inside=[True, True] extents=[(1246, 952, 32, 32), (1246, 880, 32, 32)]",
+    "status": "PASS",
+    "evidence": "en-dark-notifications-long-narrow.png"
+  },
+  {
+    "id": "V016",
+    "screen": "notifications",
+    "control": "en/dark notification close control",
+    "expected": "notification close target is physically clickable and dismisses one overlay without blocking the other",
+    "observed": "clicked=True count=2->1",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "V017",
+    "screen": "notifications",
+    "control": "en/light simultaneous long error+notice",
+    "expected": "truthful localized error plus successful rename notice are theme readable, within min(500, viewport-32), and above navigation/player",
+    "observed": "tab=True card-visible=True card=True detail=True rename-visible=True error-click=True error=True input-visible=True input=True rename-visible=True rename=True notice-close-count=1 notice=True close-count=2 inside=[True, True] extents=[(1246, 952, 32, 32), (1246, 880, 32, 32)]",
+    "status": "PASS",
+    "evidence": "en-light-notifications-long-narrow.png"
+  },
+  {
+    "id": "V018",
+    "screen": "notifications",
+    "control": "en/light notification close control",
+    "expected": "notification close target is physically clickable and dismisses one overlay without blocking the other",
+    "observed": "clicked=True count=2->1",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "V019",
+    "screen": "notifications",
+    "control": "kk/dark simultaneous long error+notice",
+    "expected": "truthful localized error plus successful rename notice are theme readable, within min(500, viewport-32), and above navigation/player",
+    "observed": "tab=True card-visible=True card=True detail=True rename-visible=True error-click=True error=True input-visible=True input=True rename-visible=True rename=True notice-close-count=1 notice=True close-count=2 inside=[True, True] extents=[(1246, 952, 32, 32), (1246, 870, 32, 32)]",
+    "status": "PASS",
+    "evidence": "kk-dark-notifications-long-narrow.png"
+  },
+  {
+    "id": "V020",
+    "screen": "notifications",
+    "control": "kk/dark notification close control",
+    "expected": "notification close target is physically clickable and dismisses one overlay without blocking the other",
+    "observed": "clicked=True count=2->1",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "V021",
+    "screen": "notifications",
+    "control": "kk/light simultaneous long error+notice",
+    "expected": "truthful localized error plus successful rename notice are theme readable, within min(500, viewport-32), and above navigation/player",
+    "observed": "tab=True card-visible=True card=True detail=True rename-visible=True error-click=True error=True input-visible=True input=True rename-visible=True rename=True notice-close-count=1 notice=True close-count=2 inside=[True, True] extents=[(1246, 952, 32, 32), (1246, 870, 32, 32)]",
+    "status": "PASS",
+    "evidence": "kk-light-notifications-long-narrow.png"
+  },
+  {
+    "id": "V022",
+    "screen": "notifications",
+    "control": "kk/light notification close control",
+    "expected": "notification close target is physically clickable and dismisses one overlay without blocking the other",
+    "observed": "clicked=True count=2->1",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "V023",
+    "screen": "notifications",
+    "control": "uz/dark simultaneous long error+notice",
+    "expected": "truthful localized error plus successful rename notice are theme readable, within min(500, viewport-32), and above navigation/player",
+    "observed": "tab=True card-visible=True card=True detail=True rename-visible=True error-click=True error=True input-visible=True input=True rename-visible=True rename=True notice-close-count=1 notice=True close-count=2 inside=[True, True] extents=[(1246, 952, 32, 32), (1246, 880, 32, 32)]",
+    "status": "PASS",
+    "evidence": "uz-dark-notifications-long-narrow.png"
+  },
+  {
+    "id": "V024",
+    "screen": "notifications",
+    "control": "uz/dark notification close control",
+    "expected": "notification close target is physically clickable and dismisses one overlay without blocking the other",
+    "observed": "clicked=True count=2->1",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "V025",
+    "screen": "notifications",
+    "control": "uz/light simultaneous long error+notice",
+    "expected": "truthful localized error plus successful rename notice are theme readable, within min(500, viewport-32), and above navigation/player",
+    "observed": "tab=True card-visible=True card=True detail=True rename-visible=True error-click=True error=True input-visible=True input=True rename-visible=True rename=True notice-close-count=1 notice=True close-count=2 inside=[True, True] extents=[(1246, 952, 32, 32), (1246, 880, 32, 32)]",
+    "status": "PASS",
+    "evidence": "uz-light-notifications-long-narrow.png"
+  },
+  {
+    "id": "V026",
+    "screen": "notifications",
+    "control": "uz/light notification close control",
+    "expected": "notification close target is physically clickable and dismisses one overlay without blocking the other",
+    "observed": "clicked=True count=2->1",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "V027",
+    "screen": "covers",
+    "control": "dark generated loading/missing cover states",
+    "expected": "deterministic generated cover fixtures expose separate in-flight loading state and genuine missing/error state",
+    "observed": "loading-row=True missing-row=True slow-request=True missing-request=True",
+    "status": "PASS",
+    "evidence": "dark-cover-loading-and-missing-early.png"
+  },
+  {
+    "id": "V028",
+    "screen": "covers",
+    "control": "dark missing cover remains distinct after slow image resolves",
+    "expected": "slow valid image resolves while missing/error fallback remains a genuine error state instead of a blank same-shade square",
+    "observed": "missing-row=True slow-changed=1474 missing-changed=0 requests=[{'path': '/tone-beta.png', 'time': 1798388095.7556665}, {'path': '/tone-delta.png', 'time': 1798388095.7561173}, {'path': '/tone-gamma.png', 'time': 1798388095.7568374}, {'path': '/tone-long.png', 'time': 1798388095.757205}, {'path': '/episode-alpha.png', 'time': 1798388096.797676}, {'path': '/book-alpha.png', 'time': 1798388102.7828288}]",
+    "status": "PASS",
+    "evidence": "dark-cover-missing-after-loading-resolved.png"
+  },
+  {
+    "id": "V029",
+    "screen": "covers",
+    "control": "light generated loading/missing cover states",
+    "expected": "deterministic generated cover fixtures expose separate in-flight loading state and genuine missing/error state",
+    "observed": "loading-row=True missing-row=True slow-request=True missing-request=True",
+    "status": "PASS",
+    "evidence": "light-cover-loading-and-missing-early.png"
+  },
+  {
+    "id": "V030",
+    "screen": "covers",
+    "control": "light missing cover remains distinct after slow image resolves",
+    "expected": "slow valid image resolves while missing/error fallback remains a genuine error state instead of a blank same-shade square",
+    "observed": "missing-row=True slow-changed=1478 missing-changed=0 requests=[{'path': '/tone-gamma.png', 'time': 1798388111.8718433}, {'path': '/missing-cover.png', 'time': 1798388111.872163}, {'path': '/tone-delta.png', 'time': 1798388111.8726945}, {'path': '/episode-alpha.png', 'time': 1798388111.873117}, {'path': '/tone-long.png', 'time': 1798388112.9256592}, {'path': '/book-alpha.png', 'time': 1798388118.9071665}]",
+    "status": "PASS",
+    "evidence": "light-cover-missing-after-loading-resolved.png"
+  }
+]

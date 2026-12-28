@@ -4,10 +4,10 @@
 
 ## Среда измерения
 
-- Дата свежего closure-замера: 26 декабря 2026; исторические строки измерены 17–22 декабря 2026.
+- Дата свежего second-polish замера: 26 декабря 2026; первый closure-замер выполнен в тот же день раньше, а более старые строки измерены 17–22 декабря 2026.
 - ОС: Linux `x86_64`, X11 `2560×1920`, VM без `/dev/dri`; рендеринг идёт через программный `llvmpipe`.
 - CPU/RAM: 8 логических ядер, 32 ГиБ RAM.
-- Версия YandexFast: `1.0.3` + parity-closure patch, exact release build из audited source tree; исторические строки `0.4.x`–`1.0.x` оставлены для сравнения.
+- Версия YandexFast: `1.0.3` + parity-closure/second-polish patches, exact release build из audited source tree; исторические строки `0.4.x`–`1.0.x` оставлены для сравнения.
 - Версия официального клиента: `5.133.2`, публичный `Yandex_Music_amd64_5.133.2.deb`, SHA256 `5e26fe32548eb3f111fffe52b5612bf72cfab42b79eaec5988c8298bbe7e77af`.
 - CPU указан в процентах одного логического ядра: `100%` означает один полностью занятый поток/ядро, а не всю систему. Для строк `0.4.4` используется instantaneous sampling по `/proc/<pid>/stat`; простой `ps %cpu` показывает cumulative average за всю жизнь процесса и после скролла/загрузки обманчиво завышен.
 - RSS — суммарный resident memory всего дерева процессов; интервал замера — 5–8 секунд после стабилизации экрана.
@@ -34,15 +34,89 @@ YandexFast, для сравнения, использует Rust + `gpui-kit`/GP
 
 | Клиент | Артефакт | Скачиваемый размер | Установленный / распакованный размер |
 | --- | --- | ---: | ---: |
-| YandexFast `1.0.3` closure build | Linux tar.gz | `26,386,171` bytes / ~25.2 МиБ | extracted release binary `68,988,400` bytes / ~65.8 МиБ |
+| YandexFast `1.0.3` night-closure validation build | Linux tar.gz | `26,385,456` bytes / ~25.2 МиБ | extracted release binary `68,976,624` bytes / ~65.8 МиБ |
 | Официальный клиент `5.133.2` | Linux amd64 deb | `93,919,270` bytes / ~89.6 МиБ | extracted `/opt/Яндекс Музыка` `352,626,653` bytes / ~336.3 МиБ |
 | Официальный клиент `5.133.2` | macOS universal dmg | не измерялся на этой Linux VM | не измерялся на этой Linux VM |
 
-Локальный Linux archive structure check прошёл: tar содержит нужные `./yandexfast`, `./README.md`, `./LICENSE`, `./Inter-LICENSE.txt`; SHA256 локального проверочного архива `362b021e4d59b6fcb262e4e8e0e4cb9df63abbf28a0b10ef1ad77f860c089cf6`. Это не published-release hash, потому что audited source tree ещё не является release tag.
+Локальный Linux archive structure check прошёл: tar содержит нужные `./yandexfast`, `./README.md`, `./LICENSE`, `./Inter-LICENSE.txt`; SHA256 локального проверочного архива `dbc760b462e5e440ba72d1e5bd41ae31be0ff24d12a79fe143856b00f721076d`. Это не published-release hash, потому что audited source tree ещё не является release tag.
 
-## Свежий closure-замер YandexFast 1.0.3 + parity patch
+## Owner-acceptance замер exact final Linux release binary
 
-Метод: exact release binary, synthetic non-musical fixture, isolated config/cache, X11 `1280×800`; RSS/PSS читаются из `/proc` по дереву процессов, CPU — percent of one logical core. Полный machine-readable manifest: `docs/audit-evidence/parity-closure-20261226/performance-manifest.json`.
+Дата: 27 декабря 2026. Метод: synthetic non-musical fixture, isolated config/cache, loopback metadata/audio, X11 `1280×800`; RSS/PSS читаются из `/proc`, CPU — percent of one logical core. Machine-readable manifests/logs: `docs/audit-evidence/owner-acceptance-20261227/performance-1/` и `performance-1000/`.
+
+| Metric | 1 fixture row | 1000 fixture rows |
+|---|---:|---:|
+| startup to mapped window, s | 1.226 | 1.224 |
+| home idle RSS/PSS, MiB | 199.7/153.6 | 201.4/155.4 |
+| home idle CPU, % one core | 0.79 | 1.00 |
+| navigation input latency p50/p95/max ms | 93.5/154.7/154.7 | 151.1/242.8/242.8 |
+| library scroll input-capture p50/p95/max ms | n/a | 214.0/219.0/219.0 |
+| library scroll CPU, % one core | 40.1 (input with no scrollable rows) | 45.8 |
+| playing RSS/PSS, MiB | 207.5/159.8 | 227.0/179.3 |
+| playing CPU, % one core | 5.17 | 5.16 |
+| paused RSS/PSS, MiB | 207.5/159.8 | 227.0/179.3 |
+| paused CPU, % one core | 0.99 | 1.19 |
+| 32-volume burst dispatch/settle ms | 1664/1716 | 1748/1809 |
+| peak observed RSS/PSS MiB | 207.6/159.9 | 227.1/179.4 |
+
+Linux validation archive for this audited binary: `26,466,662` bytes, SHA256 `cf744c9206bfd8798395b5644bbb49416309b5e790cc7c7d4892169f5b2b291c`; extracted binary `69,161,712` bytes, SHA256 `8440e9ecc886159fb3c7149539db4c943a15b9130c0dc7911c7d133bc00d8f8c`. The extracted package launched a real X11 window in `1.422s` and reached the synthetic fixture shell. This is a validation artifact, not a published release.
+
+## OWNER-AUDIT 2030 latency decomposition and volume-write correction
+
+Дата: 27 декабря 2026. Baseline — exact binary `8440e9ecc886159fb3c7149539db4c943a15b9130c0dc7911c7d133bc00d8f8c`; candidate — `af8e42830c5d77df1e69afa59657e4574babbd206cc8aaa8f26fa65458993b85`. Метод и raw JSON: [OWNER_AUDIT_2030_2026-12-27.md](OWNER_AUDIT_2030_2026-12-27.md) и `docs/audit-evidence/owner-audit-2030/`.
+
+| Metric | baseline | candidate | interpretation |
+|---|---:|---:|---|
+| navigation post-input AT-SPI p50/p95, ms | 79.0/128.8 | 70.7/105.9 | noise-only comparison; navigation code unchanged, no speed-win claim |
+| navigation post-input pixel p50/p95, ms | 52.9/118.9 | 58.1/141.8 | capture-dominated/noisy; no speed-win claim |
+| no-op image capture p50/p95, ms | 162.9/180.3 | 162.8/194.5 | capture cost explains much of old pixel latency |
+| 32 separate xdotool processes dispatch, ms | 1592.2 | 1447.5 | harness scripting cadence, not app queue latency |
+| one batched xdotool process dispatch, ms | 64.4 | 34.5 | lower bound for scripted input delivery in same harness |
+| batch post-input terminal-volume upper bound, ms | 110.6 | 82.5 | observation upper bound including AT-SPI query completion, not exact app latency |
+| settings.json atomic replacements in batched burst | 33 | 4 | direct write-amplification reduction after boundary no-op fix |
+| settings.json atomic replacements in separate-process burst | 33 | 4 | same reduction independent of input cadence |
+| final volume | 100% | 100% | PASS |
+
+Исторические строки `32-volume burst dispatch/settle` выше остаются raw harness observations, но их нельзя интерпретировать как app-side queue latency: separate-process xdotool cadence уже занимает примерно `1.4–1.6s`. Exact end-to-end speed win для candidate не заявлен; доказанный результат — устранение redundant boundary writes и сохранение terminal volume/transport regressions.
+
+## Свежий DAY-AUDIT замер exact final Linux release binary
+
+Дата: 27 декабря 2026. Метод: synthetic non-musical fixture, isolated config/cache, loopback metadata/audio, X11 `1280×800`; RSS/PSS читаются из `/proc`, CPU — percent of one logical core. Machine-readable manifests: `docs/audit-evidence/day-audit-20261227/performance-manifest-1.json` и `performance-manifest-1000.json`.
+
+| Metric | 1 fixture row | 1000 fixture rows |
+|---|---:|---:|
+| startup to mapped window, s | 1.230 | 1.228 |
+| home idle RSS/PSS, MiB | 199.5/153.4 | 200.2/154.2 |
+| home idle CPU, % one core | 0.99 | 0.60 |
+| navigation latency p50/p95/max ms | 129.9/183.1/183.1 | 94.5/205.3/205.3 |
+| library scroll capture p50/p95/max ms | n/a | 224.0/243.0/243.0 |
+| library scroll CPU, % one core | 48.14 (input with no scrollable rows) | 53.74 |
+| playing RSS/PSS, MiB | 210.2/162.5 | 215.0/167.3 |
+| playing CPU, % one core | 5.77 | 5.77 |
+| paused RSS/PSS, MiB | 210.3/162.5 | 215.0/167.3 |
+| paused CPU, % one core | 1.39 | 1.39 |
+| 32-volume burst dispatch/settle ms | 1725/1785 | 1574/1632 |
+| peak observed RSS/PSS MiB | 210.3/162.5 | 215.0/167.3 |
+
+Linux validation archive for this audited binary: `26,422,690` bytes, SHA256 `a2783aa3c0ba1d45053efb66c92c1a09d3c090d42ea6e37520c408341263fc11`; extracted binary `69,058,288` bytes, SHA256 `ea8aa3e4821abc472cc538bca90a6c2dc5ed2b6228bd2d960ea845d23598a07f`. This is a validation artifact, not a published release.
+
+## Свежий second-polish замер YandexFast 1.0.3 + parity/second-polish patches
+
+Метод: exact release binary после второго polish-pass, corrected synthetic non-musical fixture, isolated config/cache, X11 `1280×800`; RSS/PSS читаются из `/proc` по дереву процессов, CPU — percent of one logical core. Полный machine-readable manifest: `docs/audit-evidence/second-polish-20261226/performance-manifest.json`.
+
+| Сценарий | Процессы | RSS | PSS | CPU | Дополнительно |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Startup to mapped X11 window | 1 | — | — | — | `1.257` секунды |
+| Home idle, 5 секунд | 1 | `206.1` МиБ | `159.2` МиБ | `1.20%` одного ядра | synthetic local fixture shell |
+| Library scroll burst | 1 | `207.3` МиБ | `160.3` МиБ | `52.41%` одного ядра | input-to-first-changed capture upper bound `220 ms`; capture cost включён |
+| Fixture playing, 5 секунд | 1 | `217.2` МиБ | `168.5` МиБ | `5.57%` одного ядра | generated non-musical WAV only |
+| Fixture paused, 5 секунд | 1 | `217.2` МиБ | `168.5` МиБ | `1.39%` одного ядра | generated non-musical WAV only |
+
+Scroll CPU вырос относительно первого closure probe потому что corrected fixture теперь классифицирует music tracks как music и detail/list data richer; это тот же метод и тот же host, но не официальный same-workload comparison. Официальный reference limitation ниже не изменился.
+
+## Первый closure-замер YandexFast 1.0.3 + parity patch
+
+Метод: exact release binary, synthetic non-musical fixture, isolated config/cache, X11 `1280×800`; RSS/PSS читаются из `/proc` по дереву процессов, CPU — percent of one logical core. Полный machine-readable manifest первого closure probe: `docs/audit-evidence/parity-closure-20261226/performance-manifest.json`.
 
 | Сценарий | Процессы | RSS | PSS | CPU | Дополнительно |
 | --- | ---: | ---: | ---: | ---: | --- |

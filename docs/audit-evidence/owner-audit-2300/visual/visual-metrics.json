@@ -1,0 +1,61 @@
+{
+  "quality": {
+    "auto": {
+      "pairs": 119,
+      "active_pairs": 0,
+      "active_ratio": 0.0,
+      "changes_per_sec": 0.0,
+      "mean_diff": 0.0,
+      "max_diff": 0.0
+    },
+    "full": {
+      "pairs": 119,
+      "active_pairs": 60,
+      "active_ratio": 0.5042016806722689,
+      "changes_per_sec": 30.252100840336134,
+      "mean_diff": 0.04784314510337618,
+      "max_diff": 0.14491173998318857
+    },
+    "balanced": {
+      "pairs": 119,
+      "active_pairs": 59,
+      "active_ratio": 0.4957983193277311,
+      "changes_per_sec": 29.747899159663863,
+      "mean_diff": 0.046754710850437114,
+      "max_diff": 0.1275063042869151
+    },
+    "minimal": {
+      "pairs": 119,
+      "active_pairs": 12,
+      "active_ratio": 0.10084033613445378,
+      "changes_per_sec": 6.050420168067227,
+      "mean_diff": 0.03459571332035196,
+      "max_diff": 0.41438498178761557
+    },
+    "eco": {
+      "pairs": 119,
+      "active_pairs": 0,
+      "active_ratio": 0.0,
+      "changes_per_sec": 0.0,
+      "mean_diff": 0.0,
+      "max_diff": 0.0
+    }
+  },
+  "style_pair_diffs": {
+    "nebula-aurora": 15.885141496217427,
+    "nebula-comet": 13.798307649201456,
+    "nebula-mist": 19.51953488372093,
+    "nebula-halo": 16.65275707481087,
+    "aurora-comet": 6.897444662370412,
+    "aurora-mist": 8.193880638834408,
+    "aurora-halo": 16.0396805827963,
+    "comet-mist": 12.86850938638274,
+    "comet-halo": 10.585825161109554,
+    "mist-halo": 19.329829083776968
+  },
+  "intensity": {
+    "0.6": 37.96640515550575,
+    "1.0": 45.73653684505464,
+    "1.3": 50.93081815634631
+  }
+}

@@ -1,0 +1,223 @@
+[  1.449] launch: pid=335767 viewport=1024x800 theme=dark locale=ru auth=True
+[  6.107] action: resize 1024x800
+PASS dark 1024 shell sidebar geometry geom=1024x800 nav=(33, 343, 192, 48); canonical expanded nav row 192x48 inside intentional 204 px sidebar
+[  6.953] action: key ctrl+1
+[  7.906] capture: 1024x800-home
+PASS dark 1024 home route renders marker='Тренды' visible=True forbidden=None:False nodes=27
+[  8.015] action: key ctrl+2
+[  9.018] capture: 1024x800-wave
+PASS dark 1024 wave route renders marker='Настроить' visible=True forbidden='Тренды':False nodes=25
+[  9.286] action: key ctrl+3
+[ 10.038] capture: 1024x800-library
+PASS dark 1024 library route renders marker='Обзор' visible=True forbidden=None:False nodes=63
+[ 10.159] action: key ctrl+f
+[ 10.882] capture: 1024x800-search
+PASS dark 1024 search route renders marker='Трек, альбом, исполнитель' visible=True forbidden=None:False nodes=25
+[ 10.957] action: key ctrl+4
+[ 11.676] capture: 1024x800-chart
+PASS dark 1024 chart route renders marker='Synthetic Fixture — Synthetic Chart Tone' visible=True forbidden=None:False nodes=25
+[ 11.755] action: key ctrl+5
+[ 12.481] capture: 1024x800-settings
+PASS dark 1024 settings route renders marker='Включить lite-версию' visible=True forbidden=None:False nodes=29
+[ 12.570] action: key ctrl+6
+[ 13.315] capture: 1024x800-stations
+PASS dark 1024 stations route renders marker='Synthetic Station' visible=True forbidden=None:False nodes=24
+[ 13.396] action: key ctrl+1
+[ 13.775] action: key tab
+[ 14.461] capture: 1024x800-keyboard-focus
+PASS dark 1024 shell keyboard focus visible focused=['Свернуть панель']
+[ 14.479] action: resize 1440x900
+PASS dark 1440 shell sidebar geometry geom=1440x900 nav=(33, 343, 192, 48); canonical expanded nav row 192x48 inside intentional 204 px sidebar
+[ 15.312] action: key ctrl+1
+[ 16.287] capture: 1440x900-home
+PASS dark 1440 home route renders marker='Тренды' visible=True forbidden=None:False nodes=27
+[ 16.377] action: key ctrl+2
+[ 17.590] capture: 1440x900-wave
+PASS dark 1440 wave route renders marker='Настроить' visible=True forbidden='Тренды':False nodes=25
+[ 17.853] action: key ctrl+3
+[ 18.688] capture: 1440x900-library
+PASS dark 1440 library route renders marker='Обзор' visible=True forbidden=None:False nodes=68
+[ 18.839] action: key ctrl+f
+[ 19.682] capture: 1440x900-search
+PASS dark 1440 search route renders marker='Трек, альбом, исполнитель' visible=True forbidden=None:False nodes=25
+[ 19.775] action: key ctrl+4
+[ 20.575] capture: 1440x900-chart
+PASS dark 1440 chart route renders marker='Synthetic Fixture — Synthetic Chart Tone' visible=True forbidden=None:False nodes=25
+[ 20.651] action: key ctrl+5
+[ 21.409] capture: 1440x900-settings
+PASS dark 1440 settings route renders marker='Включить lite-версию' visible=True forbidden=None:False nodes=29
+[ 21.501] action: key ctrl+6
+[ 22.268] capture: 1440x900-stations
+PASS dark 1440 stations route renders marker='Synthetic Station' visible=True forbidden=None:False nodes=24
+[ 22.349] action: key ctrl+1
+[ 22.725] action: key tab
+[ 23.422] capture: 1440x900-keyboard-focus
+PASS dark 1440 shell keyboard focus visible focused=['Свернуть панель']
+[ 23.446] action: resize 600x520
+PASS dark 600 shell sidebar geometry geom=600x520 nav=(29, 275, 48, 36); compact sidebar/nav geometry remains inside window
+[ 24.273] action: key ctrl+1
+[ 25.022] capture: 600x520-home
+PASS dark 600 home route renders marker='Тренды' visible=True forbidden=None:False nodes=21
+[ 25.106] action: key ctrl+2
+[ 25.937] capture: 600x520-wave
+PASS dark 600 wave route renders marker='Настроить' visible=True forbidden='Тренды':False nodes=19
+[ 26.197] action: key ctrl+3
+[ 26.906] capture: 600x520-library
+PASS dark 600 library route renders marker='Обзор' visible=True forbidden=None:False nodes=49
+[ 27.051] action: key ctrl+f
+[ 27.758] capture: 600x520-search
+PASS dark 600 search route renders marker='Трек, альбом, исполнитель' visible=True forbidden=None:False nodes=19
+[ 27.906] action: key ctrl+4
+[ 28.636] capture: 600x520-chart
+PASS dark 600 chart route renders marker='Synthetic Fixture — Synthetic Chart Tone' visible=True forbidden=None:False nodes=19
+[ 28.878] action: key ctrl+5
+[ 29.627] capture: 600x520-settings
+PASS dark 600 settings route renders marker='Включить lite-версию' visible=True forbidden=None:False nodes=23
+[ 29.841] action: key ctrl+6
+[ 30.599] capture: 600x520-stations
+PASS dark 600 stations route renders marker='Synthetic Station' visible=True forbidden=None:False nodes=18
+[ 30.694] action: key ctrl+1
+[ 31.089] action: key tab
+[ 31.666] capture: 600x520-keyboard-focus
+PASS dark 600 shell keyboard focus visible focused=['Развернуть панель']
+[ 31.712] action: resize 1024x800
+[ 32.481] action: key ctrl+3
+[ 33.707] action: mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1093,693
+[ 34.641] action: scroll direction=5 clicks=2
+[ 35.379] action: scroll direction=4 clicks=2
+[ 36.159] action: mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1362,771
+[ 38.800] capture: 1024-player-local-tone
+PASS dark 1024 player local tone playback and bottom-strip geometry liked-hero-click=True position=1.0199999713897705 next=(545, 705, 44, 44) height=800
+[ 38.883] action: key escape
+[ 39.287] action: key ctrl+q
+[ 40.119] capture: 1024-play-queue
+PASS dark 1024 play queue play queue opens over the same player scenario visible=True rows=7
+[ 40.273] action: key escape
+[ 40.731] action: key ctrl+3
+[ 41.413] action: mouse-click 'Плейлисты' occurrence=0 button=1 modifiers=none at=1156,693
+[ 42.567] action: scroll direction=5 clicks=4
+[ 43.198] action: mouse-click 'Synthetic Fixture Playlist, 7 треков' occurrence=0 button=1 modifiers=none at=1123,745
+[ 44.261] capture: 1024-playlist-detail
+PASS dark 1024 playlist playlist detail route and controls card='Synthetic Fixture Playlist, 7 треков' clicked=True
+[ 44.551] action: mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=1026,608
+[ 45.266] action: mouse-click 'Артисты' occurrence=0 button=1 modifiers=none at=1293,745
+[ 45.952] action: mouse-click 'Synthetic Fixture, ' occurrence=0 button=1 modifiers=none at=1123,970
+[ 46.885] capture: 1024-artist-detail
+PASS dark 1024 artists artist detail route and controls card='Synthetic Fixture, ' clicked=True
+[ 47.844] finish: checks=0 failed=0 exit=-15
+[  1.457] launch: pid=336350 viewport=1024x800 theme=dark locale=ru auth=True
+[  3.848] capture: dark-1024-onboarding
+PASS dark 1024 onboarding first-run onboarding dialog and theme color visible=True modal-luminance=40.7
+[  4.197] finish: checks=0 failed=0 exit=-15
+[  1.638] launch: pid=336455 viewport=1024x800 theme=light locale=ru auth=True
+[  6.512] action: resize 1024x800
+PASS light 1024 shell sidebar geometry geom=1024x800 nav=(33, 343, 192, 48); canonical expanded nav row 192x48 inside intentional 204 px sidebar
+[  7.341] action: key ctrl+1
+[  8.283] capture: 1024x800-home
+PASS light 1024 home route renders marker='Тренды' visible=True forbidden=None:False nodes=27
+[  8.385] action: key ctrl+2
+[  9.376] capture: 1024x800-wave
+PASS light 1024 wave route renders marker='Настроить' visible=True forbidden='Тренды':False nodes=25
+[  9.648] action: key ctrl+3
+[ 10.382] capture: 1024x800-library
+PASS light 1024 library route renders marker='Обзор' visible=True forbidden=None:False nodes=63
+[ 10.525] action: key ctrl+f
+[ 11.257] capture: 1024x800-search
+PASS light 1024 search route renders marker='Трек, альбом, исполнитель' visible=True forbidden=None:False nodes=25
+[ 11.343] action: key ctrl+4
+[ 12.086] capture: 1024x800-chart
+PASS light 1024 chart route renders marker='Synthetic Fixture — Synthetic Chart Tone' visible=True forbidden=None:False nodes=25
+[ 12.164] action: key ctrl+5
+[ 12.892] capture: 1024x800-settings
+PASS light 1024 settings route renders marker='Включить lite-версию' visible=True forbidden=None:False nodes=29
+[ 12.990] action: key ctrl+6
+[ 13.755] capture: 1024x800-stations
+PASS light 1024 stations route renders marker='Synthetic Station' visible=True forbidden=None:False nodes=24
+[ 13.829] action: key ctrl+1
+[ 14.213] action: key tab
+[ 14.880] capture: 1024x800-keyboard-focus
+PASS light 1024 shell keyboard focus visible focused=['Свернуть панель']
+[ 14.897] action: resize 1440x900
+PASS light 1440 shell sidebar geometry geom=1440x900 nav=(33, 343, 192, 48); canonical expanded nav row 192x48 inside intentional 204 px sidebar
+[ 15.728] action: key ctrl+1
+[ 16.657] capture: 1440x900-home
+PASS light 1440 home route renders marker='Тренды' visible=True forbidden=None:False nodes=27
+[ 16.742] action: key ctrl+2
+[ 17.924] capture: 1440x900-wave
+PASS light 1440 wave route renders marker='Настроить' visible=True forbidden='Тренды':False nodes=25
+[ 18.187] action: key ctrl+3
+[ 18.971] capture: 1440x900-library
+PASS light 1440 library route renders marker='Обзор' visible=True forbidden=None:False nodes=68
+[ 19.131] action: key ctrl+f
+[ 19.875] capture: 1440x900-search
+PASS light 1440 search route renders marker='Трек, альбом, исполнитель' visible=True forbidden=None:False nodes=25
+[ 19.966] action: key ctrl+4
+[ 20.706] capture: 1440x900-chart
+PASS light 1440 chart route renders marker='Synthetic Fixture — Synthetic Chart Tone' visible=True forbidden=None:False nodes=25
+[ 20.803] action: key ctrl+5
+[ 21.559] capture: 1440x900-settings
+PASS light 1440 settings route renders marker='Включить lite-версию' visible=True forbidden=None:False nodes=29
+[ 21.649] action: key ctrl+6
+[ 22.434] capture: 1440x900-stations
+PASS light 1440 stations route renders marker='Synthetic Station' visible=True forbidden=None:False nodes=24
+[ 22.522] action: key ctrl+1
+[ 22.901] action: key tab
+[ 23.568] capture: 1440x900-keyboard-focus
+PASS light 1440 shell keyboard focus visible focused=['Свернуть панель']
+[ 23.592] action: resize 600x520
+PASS light 600 shell sidebar geometry geom=600x520 nav=(29, 275, 48, 36); compact sidebar/nav geometry remains inside window
+[ 24.420] action: key ctrl+1
+[ 25.153] capture: 600x520-home
+PASS light 600 home route renders marker='Тренды' visible=True forbidden=None:False nodes=21
+[ 25.230] action: key ctrl+2
+[ 26.021] capture: 600x520-wave
+PASS light 600 wave route renders marker='Настроить' visible=True forbidden='Тренды':False nodes=19
+[ 26.268] action: key ctrl+3
+[ 26.969] capture: 600x520-library
+PASS light 600 library route renders marker='Обзор' visible=True forbidden=None:False nodes=49
+[ 27.102] action: key ctrl+f
+[ 27.834] capture: 600x520-search
+PASS light 600 search route renders marker='Трек, альбом, исполнитель' visible=True forbidden=None:False nodes=19
+[ 27.906] action: key ctrl+4
+[ 28.603] capture: 600x520-chart
+PASS light 600 chart route renders marker='Synthetic Fixture — Synthetic Chart Tone' visible=True forbidden=None:False nodes=19
+[ 28.687] action: key ctrl+5
+[ 29.380] capture: 600x520-settings
+PASS light 600 settings route renders marker='Включить lite-версию' visible=True forbidden=None:False nodes=23
+[ 29.457] action: key ctrl+6
+[ 30.286] capture: 600x520-stations
+PASS light 600 stations route renders marker='Synthetic Station' visible=True forbidden=None:False nodes=18
+[ 30.372] action: key ctrl+1
+[ 30.751] action: key tab
+[ 31.208] capture: 600x520-keyboard-focus
+PASS light 600 shell keyboard focus visible focused=['Развернуть панель']
+[ 31.223] action: resize 1024x800
+[ 31.969] action: key ctrl+3
+[ 33.150] action: mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1093,693
+[ 34.073] action: scroll direction=5 clicks=2
+[ 34.799] action: scroll direction=4 clicks=2
+[ 35.563] action: mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1362,771
+[ 38.394] capture: 1024-player-local-tone
+PASS light 1024 player local tone playback and bottom-strip geometry liked-hero-click=True position=1.1099999713897706 next=(545, 705, 44, 44) height=800
+[ 38.469] action: key escape
+[ 38.865] action: key ctrl+q
+[ 39.644] capture: 1024-play-queue
+PASS light 1024 play queue play queue opens over the same player scenario visible=True rows=7
+[ 39.711] action: key escape
+[ 40.157] action: key ctrl+3
+[ 40.814] action: mouse-click 'Плейлисты' occurrence=0 button=1 modifiers=none at=1156,693
+[ 41.946] action: scroll direction=5 clicks=4
+[ 42.564] action: mouse-click 'Synthetic Fixture Playlist, 7 треков' occurrence=0 button=1 modifiers=none at=1123,745
+[ 43.546] capture: 1024-playlist-detail
+PASS light 1024 playlist playlist detail route and controls card='Synthetic Fixture Playlist, 7 треков' clicked=True
+[ 43.748] action: mouse-click 'Назад' occurrence=0 button=1 modifiers=none at=1026,608
+[ 44.415] action: mouse-click 'Артисты' occurrence=0 button=1 modifiers=none at=1293,745
+[ 45.112] action: mouse-click 'Synthetic Fixture, ' occurrence=0 button=1 modifiers=none at=1123,970
+[ 45.995] capture: 1024-artist-detail
+PASS light 1024 artists artist detail route and controls card='Synthetic Fixture, ' clicked=True
+[ 46.914] finish: checks=0 failed=0 exit=-15
+[  1.432] launch: pid=337020 viewport=1024x800 theme=light locale=ru auth=True
+[  3.829] capture: light-1024-onboarding
+PASS light 1024 onboarding first-run onboarding dialog and theme color visible=True modal-luminance=225.2
+[  4.122] finish: checks=0 failed=0 exit=-15
+COUNTS {'PASS': 64} total 64

@@ -1,0 +1,61 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1120,
+    700
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2242543697357178,
+  "checks": [],
+  "records": [
+    {
+      "time": 0.016,
+      "kind": "launch",
+      "message": "pid=516510 viewport=1120x700 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 4.734,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 6.026,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=1"
+    },
+    {
+      "time": 6.443,
+      "kind": "action",
+      "message": "mouse-click 'Дополнительные настройки' occurrence=0 button=1 modifiers=none at=1313,1071"
+    },
+    {
+      "time": 7.414,
+      "kind": "capture",
+      "message": "restart-00-settings-persistence",
+      "file": "restart-00-settings-persistence.png"
+    },
+    {
+      "time": 7.614,
+      "kind": "action",
+      "message": "mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,925"
+    },
+    {
+      "time": 8.64,
+      "kind": "action",
+      "message": "mouse-click 'Альбомы' occurrence=0 button=1 modifiers=none at=1290,743"
+    },
+    {
+      "time": 9.306,
+      "kind": "capture",
+      "message": "restart-01-library-sort-persistence",
+      "file": "restart-01-library-sort-persistence.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

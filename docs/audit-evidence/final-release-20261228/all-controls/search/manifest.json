@@ -1,0 +1,408 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1280,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2414419651031494,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.625,
+      "kind": "launch",
+      "message": "pid=507752 viewport=1280x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.442,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 7.463,
+      "kind": "action",
+      "message": "type 'race-a'"
+    },
+    {
+      "time": 7.558,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 8.082,
+      "kind": "action",
+      "message": "type 'race-b'"
+    },
+    {
+      "time": 8.181,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 10.008,
+      "kind": "capture",
+      "message": "search-01-delayed-a-newer-b",
+      "file": "search-01-delayed-a-newer-b.png"
+    },
+    {
+      "time": 10.692,
+      "kind": "action",
+      "message": "type 'chip-a'"
+    },
+    {
+      "time": 10.821,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 11.531,
+      "kind": "capture",
+      "message": "search-01a-suggestion-chips-populated",
+      "file": "search-01a-suggestion-chips-populated.png"
+    },
+    {
+      "time": 12.087,
+      "kind": "action",
+      "message": "type 'chip-b'"
+    },
+    {
+      "time": 12.253,
+      "kind": "capture",
+      "message": "search-01b-new-query-immediate-debouncing-state",
+      "file": "search-01b-new-query-immediate-debouncing-state.png"
+    },
+    {
+      "time": 14.1,
+      "kind": "capture",
+      "message": "search-01c-delayed-query-result-after-debounce",
+      "file": "search-01c-delayed-query-result-after-debounce.png"
+    },
+    {
+      "time": 14.882,
+      "kind": "action",
+      "message": "type 'chip-fail'"
+    },
+    {
+      "time": 15.052,
+      "kind": "capture",
+      "message": "search-01d-failed-query-immediate-debouncing-state",
+      "file": "search-01d-failed-query-immediate-debouncing-state.png"
+    },
+    {
+      "time": 16.508,
+      "kind": "capture",
+      "message": "search-01e-failed-query-error-no-stale-chips",
+      "file": "search-01e-failed-query-error-no-stale-chips.png"
+    },
+    {
+      "time": 17.786,
+      "kind": "action",
+      "message": "type 'clear-after-error'"
+    },
+    {
+      "time": 17.896,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 18.885,
+      "kind": "capture",
+      "message": "search-02-controlled-error",
+      "file": "search-02-controlled-error.png"
+    },
+    {
+      "time": 18.974,
+      "kind": "action",
+      "message": "type ''"
+    },
+    {
+      "time": 19.61,
+      "kind": "capture",
+      "message": "search-03-clear-after-error",
+      "file": "search-03-clear-after-error.png"
+    },
+    {
+      "time": 20.172,
+      "kind": "action",
+      "message": "type 'x'"
+    },
+    {
+      "time": 20.632,
+      "kind": "capture",
+      "message": "search-04-one-character-after-error",
+      "file": "search-04-one-character-after-error.png"
+    },
+    {
+      "time": 22.354,
+      "kind": "action",
+      "message": "type 'artist-only-filter'"
+    },
+    {
+      "time": 22.479,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 23.376,
+      "kind": "capture",
+      "message": "search-05-artist-only-all-filter",
+      "file": "search-05-artist-only-all-filter.png"
+    },
+    {
+      "time": 23.461,
+      "kind": "action",
+      "message": "key ctrl+tab"
+    },
+    {
+      "time": 23.922,
+      "kind": "capture",
+      "message": "search-06-tracks-filter-empty",
+      "file": "search-06-tracks-filter-empty.png"
+    },
+    {
+      "time": 24.029,
+      "kind": "action",
+      "message": "key ctrl+tab"
+    },
+    {
+      "time": 24.478,
+      "kind": "capture",
+      "message": "search-07-albums-filter-empty",
+      "file": "search-07-albums-filter-empty.png"
+    },
+    {
+      "time": 25.47,
+      "kind": "action",
+      "message": "type 'debounce-away'"
+    },
+    {
+      "time": 25.553,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 27.174,
+      "kind": "capture",
+      "message": "search-08-navigate-away-before-debounce",
+      "file": "search-08-navigate-away-before-debounce.png"
+    },
+    {
+      "time": 27.282,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 27.729,
+      "kind": "capture",
+      "message": "search-09-return-after-cancelled-debounce",
+      "file": "search-09-return-after-cancelled-debounce.png"
+    },
+    {
+      "time": 30.234,
+      "kind": "action",
+      "message": "type 'https://music.yandex.ru/track/12345'"
+    },
+    {
+      "time": 30.321,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 30.428,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 32.167,
+      "kind": "capture",
+      "message": "search-10-deep-link-cancelled-by-navigation",
+      "file": "search-10-deep-link-cancelled-by-navigation.png"
+    },
+    {
+      "time": 32.251,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 34.925,
+      "kind": "action",
+      "message": "type 'https://music.yandex.ru/track/12345'"
+    },
+    {
+      "time": 35.023,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 36.823,
+      "kind": "capture",
+      "message": "search-11-deep-link-current-playback-fixture",
+      "file": "search-11-deep-link-current-playback-fixture.png"
+    },
+    {
+      "time": 36.927,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 37.684,
+      "kind": "action",
+      "message": "mouse-click 'Подкасты' occurrence=0 button=1 modifiers=none at=1695,637"
+    },
+    {
+      "time": 39.082,
+      "kind": "action",
+      "message": "scroll direction=5 clicks=6"
+    },
+    {
+      "time": 39.719,
+      "kind": "action",
+      "message": "mouse-click 'Synthetic Podcast, Подкаст · Synthetic Fixture' occurrence=0 button=1 modifiers=none at=985,812"
+    },
+    {
+      "time": 40.724,
+      "kind": "action",
+      "message": "mouse-click 'Продолжить с 1' occurrence=0 button=1 modifiers=none at=1310,840"
+    },
+    {
+      "time": 42.293,
+      "kind": "capture",
+      "message": "search-11a0-nonmusic-continue-control",
+      "file": "search-11a0-nonmusic-continue-control.png"
+    },
+    {
+      "time": 42.445,
+      "kind": "capture",
+      "message": "search-11a-nonmusic-podcast-playing",
+      "file": "search-11a-nonmusic-podcast-playing.png"
+    },
+    {
+      "time": 42.484,
+      "kind": "action",
+      "message": "key ctrl+b"
+    },
+    {
+      "time": 43.044,
+      "kind": "capture",
+      "message": "search-11b-nonmusic-bookmark-hotkey",
+      "file": "search-11b-nonmusic-bookmark-hotkey.png"
+    },
+    {
+      "time": 43.085,
+      "kind": "action",
+      "message": "key ctrl+]"
+    },
+    {
+      "time": 43.609,
+      "kind": "capture",
+      "message": "search-11c-speed-up-hotkey",
+      "file": "search-11c-speed-up-hotkey.png"
+    },
+    {
+      "time": 43.652,
+      "kind": "action",
+      "message": "key ctrl+["
+    },
+    {
+      "time": 44.145,
+      "kind": "capture",
+      "message": "search-11d-speed-down-hotkey",
+      "file": "search-11d-speed-down-hotkey.png"
+    },
+    {
+      "time": 44.186,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 45.87,
+      "kind": "action",
+      "message": "type 'account-switch-delay'"
+    },
+    {
+      "time": 45.949,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 46.173,
+      "kind": "action",
+      "message": "mouse-click 'Аккаунт' occurrence=0 button=1 modifiers=none at=743,1183"
+    },
+    {
+      "time": 46.584,
+      "kind": "action",
+      "message": "mouse-click 'Выйти' occurrence=0 button=1 modifiers=none at=818,1163"
+    },
+    {
+      "time": 49.281,
+      "kind": "capture",
+      "message": "search-12-synthetic-logout-invalidates-delayed-search",
+      "file": "search-12-synthetic-logout-invalidates-delayed-search.png"
+    },
+    {
+      "time": 51.029,
+      "kind": "action",
+      "message": "type 'local-device-fixture-token'"
+    },
+    {
+      "time": 51.419,
+      "kind": "action",
+      "message": "mouse-click 'Подключить token' occurrence=0 button=1 modifiers=none at=1279,1299"
+    },
+    {
+      "time": 53.391,
+      "kind": "capture",
+      "message": "search-13-synthetic-reconnect-no-stale-search",
+      "file": "search-13-synthetic-reconnect-no-stale-search.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": [
+    {
+      "path": "/12345.wav",
+      "range": "",
+      "time": 1798413976.9117808
+    },
+    {
+      "path": "/episode-alpha.wav",
+      "range": "",
+      "time": 1798413982.5244496
+    },
+    {
+      "path": "/episode-alpha.wav",
+      "range": "bytes=317996-",
+      "time": 1798413982.7786098
+    },
+    {
+      "path": "/episode-alpha.wav",
+      "range": "",
+      "time": 1798413983.0333867
+    },
+    {
+      "path": "/episode-alpha.wav",
+      "range": "bytes=322604-",
+      "time": 1798413984.291967
+    },
+    {
+      "path": "/episode-alpha.wav",
+      "range": "",
+      "time": 1798413984.5452867
+    },
+    {
+      "path": "/book-alpha.wav",
+      "range": "",
+      "time": 1798413985.028605
+    },
+    {
+      "path": "/episode-alpha.wav",
+      "range": "bytes=327212-",
+      "time": 1798413986.3067837
+    }
+  ]
+}

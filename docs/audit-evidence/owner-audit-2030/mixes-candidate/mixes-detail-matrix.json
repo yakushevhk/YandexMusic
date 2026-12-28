@@ -1,0 +1,32 @@
+{
+  "method": "real X11 GPUI app, physical mouse/keyboard, loopback-only synthetic mixes metadata and harmless loopback open targets",
+  "counts": {
+    "PASS": 4
+  },
+  "rows": [
+    {
+      "name": "synthetic mixes deep-link renders deterministic cards",
+      "status": "PASS",
+      "detail": "first=True second=True",
+      "capture": "mixes-01-synthetic-page.png"
+    },
+    {
+      "name": "mixes route uses loopback fixture endpoint only",
+      "status": "PASS",
+      "detail": "endpoint=True requests=32",
+      "capture": "mixes-01-synthetic-page.png"
+    },
+    {
+      "name": "physical mix card click opens harmless loopback fixture link",
+      "status": "PASS",
+      "detail": "clicked=True opened=True",
+      "capture": "mixes-02-activity-click.png"
+    },
+    {
+      "name": "second synthetic mix card remains independently clickable",
+      "status": "PASS",
+      "detail": "clicked=True opened=True",
+      "capture": "mixes-03-focus-click.png"
+    }
+  ]
+}

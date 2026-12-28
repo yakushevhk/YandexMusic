@@ -1,0 +1,30 @@
+{
+  "binary": "/tmp/yf-final2-package-extract/yandexfast",
+  "viewport": [
+    1024,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2251129150390625,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.314,
+      "kind": "launch",
+      "message": "pid=517112 viewport=1024x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.243,
+      "kind": "capture",
+      "message": "package-launch-fixture-home",
+      "file": "package-launch-fixture-home.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}

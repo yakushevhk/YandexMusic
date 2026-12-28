@@ -1,0 +1,528 @@
+{
+  "method": "same app instance; separate iterations for pixel and AT-SPI detection so measurement backends do not inflate each other; subtraction values are conservative upper-bound decompositions, not exact kernel/input timestamps",
+  "rounds": 20,
+  "capture_noop_ms": {
+    "samples": 6,
+    "p50_ms": 157.7,
+    "p95_ms": 181.6,
+    "max_ms": 181.6
+  },
+  "atspi_query_noop_ms": {
+    "samples": 6,
+    "p50_ms": 26.3,
+    "p95_ms": 27.7,
+    "max_ms": 27.7
+  },
+  "navigation_rows": [
+    {
+      "backend": "pixel",
+      "key": "ctrl+5",
+      "input_process_ms": 29.7,
+      "detected_ms": 90.9,
+      "post_input_detect_ms": 61.0,
+      "measurement_operation_ms": 61.0,
+      "baseline_capture_ms": 154.6
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+5",
+      "input_process_ms": 39.0,
+      "detected_ms": 89.6,
+      "post_input_detect_ms": 50.5,
+      "measurement_operation_ms": 50.5,
+      "baseline_capture_ms": 42.4
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+3",
+      "input_process_ms": 29.5,
+      "detected_ms": 189.6,
+      "post_input_detect_ms": 160.1,
+      "measurement_operation_ms": 85.8,
+      "baseline_capture_ms": 45.5
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+3",
+      "input_process_ms": 39.4,
+      "detected_ms": 134.6,
+      "post_input_detect_ms": 95.2,
+      "measurement_operation_ms": 95.2,
+      "baseline_capture_ms": 55.8
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+5",
+      "input_process_ms": 29.1,
+      "detected_ms": 69.9,
+      "post_input_detect_ms": 40.7,
+      "measurement_operation_ms": 40.7,
+      "baseline_capture_ms": 58.0
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+5",
+      "input_process_ms": 32.9,
+      "detected_ms": 92.6,
+      "post_input_detect_ms": 59.6,
+      "measurement_operation_ms": 59.6,
+      "baseline_capture_ms": 50.8
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+3",
+      "input_process_ms": 31.6,
+      "detected_ms": 130.5,
+      "post_input_detect_ms": 98.9,
+      "measurement_operation_ms": 46.0,
+      "baseline_capture_ms": 52.3
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+3",
+      "input_process_ms": 31.3,
+      "detected_ms": 115.3,
+      "post_input_detect_ms": 84.0,
+      "measurement_operation_ms": 84.0,
+      "baseline_capture_ms": 48.0
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+5",
+      "input_process_ms": 35.6,
+      "detected_ms": 134.8,
+      "post_input_detect_ms": 99.2,
+      "measurement_operation_ms": 43.5,
+      "baseline_capture_ms": 43.1
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+5",
+      "input_process_ms": 31.6,
+      "detected_ms": 63.5,
+      "post_input_detect_ms": 31.8,
+      "measurement_operation_ms": 31.8,
+      "baseline_capture_ms": 59.5
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+3",
+      "input_process_ms": 30.5,
+      "detected_ms": 136.6,
+      "post_input_detect_ms": 106.1,
+      "measurement_operation_ms": 48.3,
+      "baseline_capture_ms": 51.2
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+3",
+      "input_process_ms": 30.5,
+      "detected_ms": 156.2,
+      "post_input_detect_ms": 125.6,
+      "measurement_operation_ms": 125.6,
+      "baseline_capture_ms": 73.4
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+5",
+      "input_process_ms": 28.9,
+      "detected_ms": 137.4,
+      "post_input_detect_ms": 108.5,
+      "measurement_operation_ms": 48.8,
+      "baseline_capture_ms": 50.0
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+5",
+      "input_process_ms": 30.2,
+      "detected_ms": 72.6,
+      "post_input_detect_ms": 42.4,
+      "measurement_operation_ms": 42.4,
+      "baseline_capture_ms": 42.7
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+3",
+      "input_process_ms": 33.4,
+      "detected_ms": 82.7,
+      "post_input_detect_ms": 49.3,
+      "measurement_operation_ms": 49.2,
+      "baseline_capture_ms": 41.5
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+3",
+      "input_process_ms": 33.9,
+      "detected_ms": 153.0,
+      "post_input_detect_ms": 119.1,
+      "measurement_operation_ms": 119.1,
+      "baseline_capture_ms": 45.2
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+5",
+      "input_process_ms": 28.7,
+      "detected_ms": 70.3,
+      "post_input_detect_ms": 41.5,
+      "measurement_operation_ms": 41.5,
+      "baseline_capture_ms": 46.1
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+5",
+      "input_process_ms": 32.5,
+      "detected_ms": 67.8,
+      "post_input_detect_ms": 35.3,
+      "measurement_operation_ms": 35.3,
+      "baseline_capture_ms": 42.3
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+3",
+      "input_process_ms": 36.5,
+      "detected_ms": 137.0,
+      "post_input_detect_ms": 100.6,
+      "measurement_operation_ms": 51.9,
+      "baseline_capture_ms": 43.8
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+3",
+      "input_process_ms": 34.5,
+      "detected_ms": 130.8,
+      "post_input_detect_ms": 96.3,
+      "measurement_operation_ms": 96.2,
+      "baseline_capture_ms": 46.6
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+5",
+      "input_process_ms": 33.3,
+      "detected_ms": 138.8,
+      "post_input_detect_ms": 105.4,
+      "measurement_operation_ms": 44.5,
+      "baseline_capture_ms": 45.2
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+5",
+      "input_process_ms": 34.6,
+      "detected_ms": 95.6,
+      "post_input_detect_ms": 61.0,
+      "measurement_operation_ms": 60.9,
+      "baseline_capture_ms": 47.4
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+3",
+      "input_process_ms": 30.7,
+      "detected_ms": 72.0,
+      "post_input_detect_ms": 41.2,
+      "measurement_operation_ms": 41.2,
+      "baseline_capture_ms": 49.5
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+3",
+      "input_process_ms": 36.3,
+      "detected_ms": 188.0,
+      "post_input_detect_ms": 151.7,
+      "measurement_operation_ms": 151.7,
+      "baseline_capture_ms": 44.0
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+5",
+      "input_process_ms": 34.7,
+      "detected_ms": 152.3,
+      "post_input_detect_ms": 117.6,
+      "measurement_operation_ms": 51.0,
+      "baseline_capture_ms": 53.0
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+5",
+      "input_process_ms": 35.8,
+      "detected_ms": 81.6,
+      "post_input_detect_ms": 45.8,
+      "measurement_operation_ms": 45.8,
+      "baseline_capture_ms": 53.0
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+3",
+      "input_process_ms": 31.4,
+      "detected_ms": 75.8,
+      "post_input_detect_ms": 44.4,
+      "measurement_operation_ms": 44.4,
+      "baseline_capture_ms": 42.8
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+3",
+      "input_process_ms": 36.5,
+      "detected_ms": 147.0,
+      "post_input_detect_ms": 110.5,
+      "measurement_operation_ms": 110.5,
+      "baseline_capture_ms": 47.9
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+5",
+      "input_process_ms": 30.9,
+      "detected_ms": 139.2,
+      "post_input_detect_ms": 108.2,
+      "measurement_operation_ms": 48.3,
+      "baseline_capture_ms": 44.1
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+5",
+      "input_process_ms": 36.0,
+      "detected_ms": 116.7,
+      "post_input_detect_ms": 80.7,
+      "measurement_operation_ms": 80.7,
+      "baseline_capture_ms": 42.7
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+3",
+      "input_process_ms": 33.8,
+      "detected_ms": 86.9,
+      "post_input_detect_ms": 53.0,
+      "measurement_operation_ms": 53.0,
+      "baseline_capture_ms": 57.7
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+3",
+      "input_process_ms": 28.8,
+      "detected_ms": 151.1,
+      "post_input_detect_ms": 122.3,
+      "measurement_operation_ms": 122.3,
+      "baseline_capture_ms": 48.9
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+5",
+      "input_process_ms": 30.9,
+      "detected_ms": 187.6,
+      "post_input_detect_ms": 156.7,
+      "measurement_operation_ms": 51.9,
+      "baseline_capture_ms": 44.4
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+5",
+      "input_process_ms": 31.6,
+      "detected_ms": 88.8,
+      "post_input_detect_ms": 57.2,
+      "measurement_operation_ms": 57.2,
+      "baseline_capture_ms": 44.8
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+3",
+      "input_process_ms": 29.4,
+      "detected_ms": 161.9,
+      "post_input_detect_ms": 132.5,
+      "measurement_operation_ms": 50.7,
+      "baseline_capture_ms": 40.9
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+3",
+      "input_process_ms": 34.5,
+      "detected_ms": 143.4,
+      "post_input_detect_ms": 108.9,
+      "measurement_operation_ms": 108.9,
+      "baseline_capture_ms": 43.5
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+5",
+      "input_process_ms": 32.0,
+      "detected_ms": 71.3,
+      "post_input_detect_ms": 39.2,
+      "measurement_operation_ms": 39.2,
+      "baseline_capture_ms": 44.6
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+5",
+      "input_process_ms": 33.3,
+      "detected_ms": 90.0,
+      "post_input_detect_ms": 56.7,
+      "measurement_operation_ms": 56.7,
+      "baseline_capture_ms": 41.6
+    },
+    {
+      "backend": "pixel",
+      "key": "ctrl+3",
+      "input_process_ms": 30.9,
+      "detected_ms": 139.9,
+      "post_input_detect_ms": 108.9,
+      "measurement_operation_ms": 57.6,
+      "baseline_capture_ms": 42.8
+    },
+    {
+      "backend": "atspi",
+      "key": "ctrl+3",
+      "input_process_ms": 29.8,
+      "detected_ms": 127.8,
+      "post_input_detect_ms": 97.9,
+      "measurement_operation_ms": 97.9,
+      "baseline_capture_ms": 56.8
+    }
+  ],
+  "navigation": {
+    "pixel": {
+      "input_process_ms": {
+        "samples": 20,
+        "p50_ms": 30.9,
+        "p95_ms": 35.6,
+        "max_ms": 36.5
+      },
+      "detected_ms": {
+        "samples": 20,
+        "p50_ms": 135.7,
+        "p95_ms": 187.6,
+        "max_ms": 189.6
+      },
+      "post_input_detect_ms": {
+        "samples": 20,
+        "p50_ms": 99.9,
+        "p95_ms": 156.7,
+        "max_ms": 160.1
+      },
+      "measurement_operation_ms": {
+        "samples": 20,
+        "p50_ms": 48.5,
+        "p95_ms": 61.0,
+        "max_ms": 85.8
+      },
+      "post_input_minus_noop_measurement_ms": {
+        "samples": 20,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "max_ms": 2.4
+      },
+      "note": "post-input minus no-op measurement is a conservative app-side/rendering upper-bound approximation"
+    },
+    "atspi": {
+      "input_process_ms": {
+        "samples": 20,
+        "p50_ms": 33.6,
+        "p95_ms": 39.0,
+        "max_ms": 39.4
+      },
+      "detected_ms": {
+        "samples": 20,
+        "p50_ms": 116.0,
+        "p95_ms": 156.2,
+        "max_ms": 188.0
+      },
+      "post_input_detect_ms": {
+        "samples": 20,
+        "p50_ms": 82.3,
+        "p95_ms": 125.6,
+        "max_ms": 151.7
+      },
+      "measurement_operation_ms": {
+        "samples": 20,
+        "p50_ms": 82.3,
+        "p95_ms": 125.6,
+        "max_ms": 151.7
+      },
+      "post_input_minus_noop_measurement_ms": {
+        "samples": 20,
+        "p50_ms": 56.1,
+        "p95_ms": 99.3,
+        "max_ms": 125.4
+      },
+      "note": "post-input minus no-op measurement is a conservative app-side/rendering upper-bound approximation"
+    }
+  },
+  "volume_bursts": [
+    {
+      "mode": "32-separate-processes",
+      "initial_volume": 82.0,
+      "final_volume": 100.0,
+      "initial_query_ms": 95.4,
+      "per_key_process_ms": [
+        33.5,
+        32.3,
+        34.0,
+        33.9,
+        64.6,
+        33.1,
+        34.0,
+        66.2,
+        67.5,
+        33.3,
+        32.9,
+        33.0,
+        31.9,
+        31.9,
+        31.9,
+        65.2,
+        64.6,
+        32.4,
+        67.9,
+        64.4,
+        35.1,
+        33.9,
+        35.7,
+        69.0,
+        67.0,
+        32.2,
+        32.1,
+        65.7,
+        67.0,
+        70.0,
+        33.1,
+        66.9
+      ],
+      "dispatch_ms": 1496.4,
+      "terminal_from_burst_start_ms": 1620.0,
+      "post_input_terminal_ms": 123.7,
+      "terminal_query_ms": 123.7,
+      "poll_query_ms": {
+        "samples": 1,
+        "p50_ms": 123.7,
+        "p95_ms": 123.7,
+        "max_ms": 123.7
+      },
+      "median_per_key_process_ms": 34.0,
+      "keys_per_second_scripted_upper_bound": 21.4
+    },
+    {
+      "mode": "one-xdotool-repeat-process",
+      "initial_volume": 68.00000762939453,
+      "final_volume": 100.0,
+      "initial_query_ms": 105.1,
+      "per_key_process_ms": [
+        65.1
+      ],
+      "dispatch_ms": 65.1,
+      "terminal_from_burst_start_ms": 171.6,
+      "post_input_terminal_ms": 106.5,
+      "terminal_query_ms": 106.5,
+      "poll_query_ms": {
+        "samples": 1,
+        "p50_ms": 106.5,
+        "p95_ms": 106.5,
+        "max_ms": 106.5
+      },
+      "median_per_key_process_ms": 65.1,
+      "keys_per_second_scripted_upper_bound": 491.7
+    }
+  ],
+  "volume_decomposition": {
+    "old_loop_extra_scripting_ms_vs_batch": 1431.3,
+    "batch_post_input_terminal_ms": 106.5,
+    "batch_post_input_minus_atspi_query_ms": 80.2,
+    "note": "positive old-loop time is mostly process/cadence cost before the app can receive later keys; batch post-input minus query is a conservative app-side upper bound"
+  },
+  "status": "PASS"
+}

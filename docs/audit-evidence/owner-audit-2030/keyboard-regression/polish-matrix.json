@@ -1,0 +1,299 @@
+[
+  {
+    "id": "P001",
+    "screen": "keyboard",
+    "control": "Tab/Shift+Tab shell traversal",
+    "expected": "physical Tab traverses deterministic shell controls in order and Shift+Tab reverses",
+    "observed": "forward=['Свернуть панель', 'Поиск', 'Моя волна', 'Для вас и Тренды', 'Книги и подкасты', 'Коллекция', 'Мне нравится', 'Плейлист Synthetic Fixture Playlist', 'Альбом Synthetic Fixture Album', 'Артист Synthetic Fixture', 'Аккаунт', 'Моя волна'] backward=['Аккаунт', 'Артист Synthetic Fixture', 'Альбом Synthetic Fixture Album', 'Плейлист Synthetic Fixture Playlist']",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-22-tab-shift-tab-shell-traversal.png"
+  },
+  {
+    "id": "P002",
+    "screen": "keyboard",
+    "control": "ctrl+1 navigation",
+    "expected": "documented navigation hotkey changes screen without crashing",
+    "observed": "nodes=27",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-01-home.png"
+  },
+  {
+    "id": "P003",
+    "screen": "keyboard",
+    "control": "ctrl+2 navigation",
+    "expected": "documented navigation hotkey changes screen without crashing",
+    "observed": "nodes=25",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-01-wave.png"
+  },
+  {
+    "id": "P004",
+    "screen": "keyboard",
+    "control": "ctrl+3 navigation",
+    "expected": "documented navigation hotkey changes screen without crashing",
+    "observed": "nodes=68",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-01-library.png"
+  },
+  {
+    "id": "P005",
+    "screen": "keyboard",
+    "control": "ctrl+4 navigation",
+    "expected": "documented navigation hotkey changes screen without crashing",
+    "observed": "nodes=25",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-01-chart.png"
+  },
+  {
+    "id": "P006",
+    "screen": "keyboard",
+    "control": "ctrl+5 navigation",
+    "expected": "documented navigation hotkey changes screen without crashing",
+    "observed": "nodes=29",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-01-settings.png"
+  },
+  {
+    "id": "P007",
+    "screen": "keyboard",
+    "control": "ctrl+6 navigation",
+    "expected": "documented navigation hotkey changes screen without crashing",
+    "observed": "nodes=24",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-01-stations.png"
+  },
+  {
+    "id": "P008",
+    "screen": "keyboard",
+    "control": "Ctrl+F search focus",
+    "expected": "Ctrl+F focuses search input",
+    "observed": "entries=1",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-02-ctrl-f-search.png"
+  },
+  {
+    "id": "P009",
+    "screen": "keyboard",
+    "control": "Ctrl+Tab search filter",
+    "expected": "Ctrl+Tab cycles search result filter to Tracks and exposes selected state",
+    "observed": "tracks-filter-states=['enabled', 'focusable', 'pressed', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-03-search-filter-cycled.png"
+  },
+  {
+    "id": "P010",
+    "screen": "keyboard",
+    "control": "fixture playback for hotkeys",
+    "expected": "synthetic playback starts before keyboard transport checks",
+    "observed": "started=True",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-04-playback-started.png"
+  },
+  {
+    "id": "P011",
+    "screen": "keyboard",
+    "control": "Space pause",
+    "expected": "Space toggles pause",
+    "observed": "position=1.2899999713897705->1.2899999713897705",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-05-space-pause.png"
+  },
+  {
+    "id": "P012",
+    "screen": "keyboard",
+    "control": "K resume/play toggle",
+    "expected": "K toggles playback back on",
+    "observed": "position=1.2899999713897705->1.7450000381469726",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-06-k-resume.png"
+  },
+  {
+    "id": "P013",
+    "screen": "keyboard",
+    "control": "Right seek forward",
+    "expected": "Right seeks forward when list focus is inactive",
+    "observed": "position=1.7450000381469726->16.74500015258789",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-07-right-seek.png"
+  },
+  {
+    "id": "P014",
+    "screen": "keyboard",
+    "control": "Up/Down volume",
+    "expected": "plain Up/Down adjust volume before list keyboard focus",
+    "observed": "volume=82.0->90.0->82.0",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-08-volume-up-down.png"
+  },
+  {
+    "id": "P015",
+    "screen": "keyboard",
+    "control": "Ctrl+Up/Down volume",
+    "expected": "Ctrl+Up/Down adjust volume",
+    "observed": "volume=82.0->90.0->82.0",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-09-ctrl-volume.png"
+  },
+  {
+    "id": "P016",
+    "screen": "keyboard",
+    "control": "s Перемешать",
+    "expected": "hotkey changes pressed toggle state",
+    "observed": "pressed=False->True active-control='Перемешать'",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-10-shuffle.png"
+  },
+  {
+    "id": "P017",
+    "screen": "keyboard",
+    "control": "r Повтор",
+    "expected": "hotkey changes pressed toggle state",
+    "observed": "pressed=False->True active-control='Повтор'",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-10-repeat.png"
+  },
+  {
+    "id": "P018",
+    "screen": "keyboard",
+    "control": "m Выключить звук",
+    "expected": "hotkey changes pressed toggle state",
+    "observed": "pressed=False->True active-control='Включить звук'",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-10-mute.png"
+  },
+  {
+    "id": "P019",
+    "screen": "keyboard",
+    "control": "ctrl+l Лайк текущего трека",
+    "expected": "hotkey changes pressed toggle state",
+    "observed": "pressed=True->False active-control='Лайк текущего трека'",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-10-like.png"
+  },
+  {
+    "id": "P020",
+    "screen": "keyboard",
+    "control": "N next track",
+    "expected": "N advances queue from synthetic Alpha to Beta",
+    "observed": "position=3.3200000381469725->0.5649999904632568; beta-metadata=True",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-11-n-next.png"
+  },
+  {
+    "id": "P021",
+    "screen": "keyboard",
+    "control": "P previous track",
+    "expected": "P returns from synthetic Beta to Alpha",
+    "observed": "alpha-metadata=True",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-12-p-previous.png"
+  },
+  {
+    "id": "P022",
+    "screen": "keyboard",
+    "control": "Ctrl+Q queue",
+    "expected": "Ctrl+Q opens queue",
+    "observed": "rows=7",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-13-ctrl-q-queue.png"
+  },
+  {
+    "id": "P023",
+    "screen": "keyboard",
+    "control": "W fullscreen player",
+    "expected": "W opens fullscreen now-playing",
+    "observed": "close-visible=True",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-14-w-fullscreen.png"
+  },
+  {
+    "id": "P024",
+    "screen": "keyboard",
+    "control": "Ctrl+Shift+M mini player",
+    "expected": "mini-player hotkey compacts window",
+    "observed": "geometry=460x168",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-15-mini.png"
+  },
+  {
+    "id": "P025",
+    "screen": "keyboard",
+    "control": "Enter row focus/activation",
+    "expected": "Enter establishes row keyboard focus before activation",
+    "observed": "states=['enabled', 'selectable', 'selected', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-16-row-enter-focus.png"
+  },
+  {
+    "id": "P026",
+    "screen": "keyboard",
+    "control": "Down row movement after focus",
+    "expected": "Down moves row focus after initial Enter",
+    "observed": "states=['enabled', 'selectable', 'selected', 'sensitive', 'showing', 'visible']",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-17-row-down.png"
+  },
+  {
+    "id": "P027",
+    "screen": "keyboard",
+    "control": "Menu key row context",
+    "expected": "Menu key opens focused row context menu",
+    "observed": "menu-open=True",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-18-menu-key-context.png"
+  },
+  {
+    "id": "P028",
+    "screen": "keyboard",
+    "control": "Shift+F10 row context",
+    "expected": "Shift+F10 opens focused row context menu",
+    "observed": "menu-open=True",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-19-shift-f10-context.png"
+  },
+  {
+    "id": "P029",
+    "screen": "keyboard",
+    "control": "Ctrl/Shift+Enter row queue actions",
+    "expected": "focused track is queued next/end",
+    "observed": "queue-rows=9",
+    "status": "PASS",
+    "evidence": "keyboard/keyboard-20-row-queue-hotkeys.png"
+  },
+  {
+    "id": "P030",
+    "screen": "keyboard",
+    "control": "Ctrl+T track radio",
+    "expected": "track radio starts from service metadata",
+    "observed": "synthetic fixture has no authorized radio session; external protected streaming forbidden",
+    "status": "BLOCKED",
+    "evidence": "keyboard/keyboard-21-track-radio-attempt.png"
+  },
+  {
+    "id": "P031",
+    "screen": "keyboard",
+    "control": "Ctrl+B bookmark",
+    "expected": "podcast/book bookmark hotkey",
+    "observed": "covered deterministically in focused search/nonmusic fixture phase with local WAV and local bookmarks.json evidence",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "P032",
+    "screen": "keyboard",
+    "control": "Ctrl+[ / Ctrl+] speed",
+    "expected": "playback speed adjustment",
+    "observed": "covered deterministically in focused search/nonmusic fixture phase with local WAV and pressed speed state evidence",
+    "status": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "P033",
+    "screen": "keyboard",
+    "control": "physical OS media keys",
+    "expected": "hardware/media-key events",
+    "observed": "headless VM cannot inject physical multimedia keys; Linux MPRIS PlayPause is separately tested",
+    "status": "UNSUPPORTED",
+    "evidence": ""
+  }
+]

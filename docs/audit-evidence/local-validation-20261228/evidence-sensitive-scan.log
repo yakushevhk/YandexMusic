@@ -1,0 +1,4 @@
+COMMAND: python sensitive literal scan over local-validation evidence
+SCANNED: 70
+FINDINGS: 0
+EXIT:0

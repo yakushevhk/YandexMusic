@@ -1,0 +1,200 @@
+[
+  {
+    "path": "/landing/skeleton/main",
+    "query": {},
+    "time": 1798423706.1063044
+  },
+  {
+    "path": "/landing/skeleton/main/tabs",
+    "query": {},
+    "time": 1798423706.107633
+  },
+  {
+    "path": "/landing3/chart",
+    "query": {},
+    "time": 1798423706.11254
+  },
+  {
+    "method": "POST",
+    "path": "/rotor/session/new",
+    "query": {},
+    "form": "{\"seeds\":[\"user:onyourwave\"],\"queue\":[],\"includeTracksInResponse\":true}",
+    "time": 1798423710.0591407
+  },
+  {
+    "path": "/tracks/synthetic-wave-1-0/lyrics",
+    "query": {
+      "format": [
+        "LRC"
+      ],
+      "timeStamp": [
+        "1798423714"
+      ],
+      "sign": [
+        "dKvAD1xvxDQiMNMG31m37xG0LX91m2rJl+VP7clQ0HQ="
+      ]
+    },
+    "time": 1798423714.9551673
+  },
+  {
+    "path": "/tracks/synthetic-wave-1-0/lyrics",
+    "query": {
+      "format": [
+        "LRC"
+      ],
+      "timeStamp": [
+        "1798423714"
+      ],
+      "sign": [
+        "dKvAD1xvxDQiMNMG31m37xG0LX91m2rJl+VP7clQ0HQ="
+      ]
+    },
+    "time": 1798423714.9557211
+  },
+  {
+    "method": "POST",
+    "path": "/rotor/session/fixture-wave-session-1/feedback/",
+    "query": {},
+    "form": "{\"event\":{\"type\":\"radioStarted\",\"timestamp\":\"2026-12-28T02:08:34.954Z\"}}",
+    "time": 1798423714.956182
+  },
+  {
+    "method": "POST",
+    "path": "/rotor/session/fixture-wave-session-1/feedback/",
+    "query": {},
+    "form": "{\"event\":{\"type\":\"trackStarted\",\"timestamp\":\"2026-12-28T02:08:34.954Z\",\"trackId\":\"synthetic-wave-1-0:fixture-album\"},\"batchId\":\"fixture-wave-batch-1\"}",
+    "time": 1798423714.9566078
+  },
+  {
+    "path": "/fixture-lyrics.lrc",
+    "query": {},
+    "time": 1798423714.9570303
+  },
+  {
+    "path": "/fixture-lyrics.lrc",
+    "query": {},
+    "time": 1798423714.9575293
+  },
+  {
+    "method": "POST",
+    "path": "/rotor/session/new",
+    "query": {},
+    "form": "{\"seeds\":[\"user:onyourwave\"],\"queue\":[],\"includeTracksInResponse\":true}",
+    "time": 1798423717.2504675
+  },
+  {
+    "path": "/tracks/synthetic-wave-2-0/lyrics",
+    "query": {
+      "format": [
+        "LRC"
+      ],
+      "timeStamp": [
+        "1798423717"
+      ],
+      "sign": [
+        "iC29H750g8x68r/IowdN4VwmiWc4yGHShd5MWlmUHto="
+      ]
+    },
+    "time": 1798423717.251454
+  },
+  {
+    "path": "/tracks/synthetic-wave-2-0/lyrics",
+    "query": {
+      "format": [
+        "LRC"
+      ],
+      "timeStamp": [
+        "1798423717"
+      ],
+      "sign": [
+        "iC29H750g8x68r/IowdN4VwmiWc4yGHShd5MWlmUHto="
+      ]
+    },
+    "time": 1798423717.2519925
+  },
+  {
+    "path": "/fixture-lyrics.lrc",
+    "query": {},
+    "time": 1798423717.2523994
+  },
+  {
+    "path": "/fixture-lyrics.lrc",
+    "query": {},
+    "time": 1798423717.252696
+  },
+  {
+    "method": "POST",
+    "path": "/rotor/session/fixture-wave-session-2/feedback/",
+    "query": {},
+    "form": "{\"event\":{\"type\":\"radioStarted\",\"timestamp\":\"2026-12-28T02:08:37.253Z\"}}",
+    "time": 1798423717.2542772
+  },
+  {
+    "method": "POST",
+    "path": "/rotor/session/fixture-wave-session-2/feedback/",
+    "query": {},
+    "form": "{\"event\":{\"type\":\"trackStarted\",\"timestamp\":\"2026-12-28T02:08:37.253Z\",\"trackId\":\"synthetic-wave-2-0:fixture-album\"},\"batchId\":\"fixture-wave-batch-2\"}",
+    "time": 1798423717.2545986
+  },
+  {
+    "method": "POST",
+    "path": "/rotor/session/new",
+    "query": {},
+    "form": "{\"seeds\":[\"track:synthetic-wave-2-0\"],\"queue\":[],\"includeTracksInResponse\":true}",
+    "time": 1798423719.3819044
+  },
+  {
+    "path": "/tracks/synthetic-wave-3-0/lyrics",
+    "query": {
+      "format": [
+        "LRC"
+      ],
+      "timeStamp": [
+        "1798423719"
+      ],
+      "sign": [
+        "1m0/r6RPZ3CSS1jkjEyBJgXLIJqcoSGtfKjq2yB5txg="
+      ]
+    },
+    "time": 1798423719.3830564
+  },
+  {
+    "path": "/tracks/synthetic-wave-3-0/lyrics",
+    "query": {
+      "format": [
+        "LRC"
+      ],
+      "timeStamp": [
+        "1798423719"
+      ],
+      "sign": [
+        "1m0/r6RPZ3CSS1jkjEyBJgXLIJqcoSGtfKjq2yB5txg="
+      ]
+    },
+    "time": 1798423719.3834553
+  },
+  {
+    "path": "/fixture-lyrics.lrc",
+    "query": {},
+    "time": 1798423719.383731
+  },
+  {
+    "path": "/fixture-lyrics.lrc",
+    "query": {},
+    "time": 1798423719.3843114
+  },
+  {
+    "method": "POST",
+    "path": "/rotor/session/fixture-wave-session-3/feedback/",
+    "query": {},
+    "form": "{\"event\":{\"type\":\"radioStarted\",\"timestamp\":\"2026-12-28T02:08:39.384Z\"}}",
+    "time": 1798423719.3852813
+  },
+  {
+    "method": "POST",
+    "path": "/rotor/session/fixture-wave-session-3/feedback/",
+    "query": {},
+    "form": "{\"event\":{\"type\":\"trackStarted\",\"timestamp\":\"2026-12-28T02:08:39.384Z\",\"trackId\":\"synthetic-wave-3-0:fixture-album\"},\"batchId\":\"fixture-wave-batch-3\"}",
+    "time": 1798423719.3856435
+  }
+]

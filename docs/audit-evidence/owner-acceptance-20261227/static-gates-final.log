@@ -1,0 +1,42 @@
+== fmt ==
+FMT_PASS
+== i18n ==
+i18n coverage ok: 410 translated UI strings, 502 Kazakh entries, 502 Uzbek entries
+== test ==
+test local::tests::track_and_longform_fixture_ids_are_separate ... ok
+test player::tests::progressive_memory_limit_is_bounded_and_explicit ... ok
+test local::tests::unicode_case_and_normalization_variants_deduplicate ... ok
+test player::tests::progressive_reader_uses_range_restart_for_far_seek ... ok
+test player::tests::progressive_truncated_eof_is_explicit_terminal_error ... ok
+test player::tests::seek_command_revisions_are_monotonic ... ok
+test player::tests::synthetic_pcm_fixture_decodes_without_external_media ... ok
+test player::tests::live_analysis_separates_low_and_high_frequency_energy ... ok
+test player::tests::transient_stream_errors_do_not_invalidate_output ... ok
+test text::tests::humanizes_network_failures_without_urls_or_signatures ... ok
+test text::tests::humanizes_rate_limits_without_technical_noise ... ok
+test player::tests::progressive_reader_reads_prefix_and_seeks_back_before_completion ... ok
+test text::tests::humanizes_yandex_json_errors ... ok
+test text::tests::parses_lrclib_word_timing_yaml ... ok
+test text::tests::parses_synced_lrc_lines ... ok
+test text::tests::plain_lyrics_never_count_as_synced ... ok
+test updater::tests::explicit_updater_override_is_honored_in_release_mode_too ... ok
+test updater::tests::github_rate_limit_is_humanized ... ok
+test updater::tests::release_target_names_match_release_assets ... ok
+test updater::tests::supported_desktop_platforms_have_release_targets ... ok
+test text::tests::humanizes_auth_region_and_rights_failures ... ok
+test updater::tests::synthetic_update_failures_are_explicit_and_not_successes ... ok
+test player::tests::canonical_bass_boost_shapes_low_and_high_bands ... ok
+test app::tests::fixture_parser_limit_supports_large_local_regression_rows ... ok
+test player::tests::progressive_range_failure_is_explicit_and_different_offset_can_recover ... ok
+test player::tests::progressive_source_error_parks_worker_and_restart_can_recover ... ok
+test player::tests::progressive_failed_restart_does_not_append_stale_source_bytes ... ok
+
+test result: ok. 145 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+== clippy ==
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.43s
+== debug build ==
+   Compiling yandexfast v1.0.3 (/home/ubuntu/repos/YandexMusic)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.91s
+== bash ==
+BASH_PASS

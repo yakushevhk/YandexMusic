@@ -1,0 +1,12 @@
+COMMAND: cargo update -p zbus@5.19.0 --precise 5.19.1
+    Updating crates.io index
+    Updating zbus v5.19.0 -> v5.19.1
+    Updating zbus_macros v5.19.0 -> v5.19.1
+note: pass `--verbose` to see 72 unchanged dependencies behind latest
+EXIT:0
+COMMAND: grep zbus versions
+name = "zbus" version = "5.19.1"
+name = "zbus" version = "6.9.0"
+name = "zbus_macros" version = "5.19.1"
+name = "zbus_macros" version = "6.9.0"
+EXIT:0

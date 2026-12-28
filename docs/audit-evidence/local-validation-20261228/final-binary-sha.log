@@ -1,0 +1,8 @@
+TREE: 935be452f010bb82bd45dc4fe48eb6b753f8b1f6
+HEAD: fbff2fa293b8d9b9308f35719425e9fe30089440
+COMMAND: sha256sum target/release/yandexfast
+96655acef613ff63f1d06a1e9195dbc0e1a287d2a46c444af15b08ca5d03a36d  target/release/yandexfast
+EXIT:0
+COMMAND: ls -l target/release/yandexfast
+-rwxr-xr-x 2 ubuntu ubuntu 68735600 Dec 28 01:24 target/release/yandexfast
+EXIT:0

@@ -39,6 +39,29 @@ pub fn test_api_base_lock() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(|err| err.into_inner())
 }
 
+fn validated_loopback_api_base(
+    queue_fixture_configured: bool,
+    value: Option<&str>,
+) -> Option<String> {
+    if !queue_fixture_configured {
+        return None;
+    }
+    let base = value?.trim().trim_end_matches('/');
+    (base.starts_with("http://127.0.0.1:") || base.starts_with("http://localhost:"))
+        .then(|| base.to_string())
+}
+
+fn configured_loopback_api_base() -> Option<String> {
+    validated_loopback_api_base(
+        std::env::var_os("YANDEXFAST_TEST_QUEUE_FIXTURE").is_some(),
+        std::env::var("YANDEXFAST_TEST_API_BASE").ok().as_deref(),
+    )
+}
+
+pub(crate) fn test_loopback_api_base_override_active() -> bool {
+    configured_loopback_api_base().is_some()
+}
+
 fn api_base() -> String {
     #[cfg(test)]
     if let Some(base) = TEST_API_BASE
@@ -46,6 +69,12 @@ fn api_base() -> String {
         .unwrap_or_else(|err| err.into_inner())
         .clone()
     {
+        return base;
+    }
+    // The UI audit harness can inject a loopback metadata service only together
+    // with its explicit local playback fixture. A normal user launch never reads
+    // this override, so the deterministic test transport cannot leak into the real path.
+    if let Some(base) = configured_loopback_api_base() {
         return base;
     }
     API_BASE.to_string()
@@ -4002,5 +4031,19 @@ mod tests {
         assert!(home.landing.is_some());
         assert_eq!(home.chart.len(), 1);
         assert_eq!(home.chart[0].id, "1");
+    }
+    #[test]
+    fn loopback_api_override_requires_fixture_and_loopback_host() {
+        assert_eq!(
+            validated_loopback_api_base(true, Some("http://127.0.0.1:43210/")),
+            Some("http://127.0.0.1:43210".to_string())
+        );
+        assert_eq!(
+            validated_loopback_api_base(true, Some("http://localhost:43210")),
+            Some("http://localhost:43210".to_string())
+        );
+        assert!(validated_loopback_api_base(false, Some("http://127.0.0.1:43210")).is_none());
+        assert!(validated_loopback_api_base(true, Some("https://example.invalid")).is_none());
+        assert!(validated_loopback_api_base(true, None).is_none());
     }
 }

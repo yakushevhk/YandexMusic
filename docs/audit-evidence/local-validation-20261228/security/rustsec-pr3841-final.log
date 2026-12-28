@@ -1,0 +1,3 @@
+COMMAND: gh api repos/RustSec/advisory-db/pulls/3841
+{"mergeable":true,"merged_at":null,"state":"open","title":"zbus: Add 5.19.1 to the patched versions of RUSTSEC-2026-0724","user":"zeenix"}
+EXIT:0

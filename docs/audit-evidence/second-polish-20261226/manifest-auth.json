@@ -1,0 +1,120 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/debug/yandexfast",
+  "viewport": [
+    1280,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": false,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.43033766746521,
+  "checks": [
+    {
+      "name": "accessibility has 'Войти'",
+      "status": "PASS",
+      "detail": "found=True"
+    },
+    {
+      "name": "accessibility has 'Повторить'",
+      "status": "PASS",
+      "detail": "found=True"
+    },
+    {
+      "name": "auth retry control activates",
+      "status": "PASS",
+      "detail": "clicked=True"
+    },
+    {
+      "name": "accessibility has 'Поиск'",
+      "status": "PASS",
+      "detail": "found=True"
+    }
+  ],
+  "records": [
+    {
+      "time": 1.753,
+      "kind": "launch",
+      "message": "pid=107853 viewport=1280x800 theme=dark locale=ru auth=False"
+    },
+    {
+      "time": 7.535,
+      "kind": "capture",
+      "message": "auth-01-login-initial",
+      "file": "auth-01-login-initial.png"
+    },
+    {
+      "time": 7.572,
+      "kind": "tree",
+      "message": "auth-01-login-initial",
+      "file": "auth-01-login-initial-tree.json",
+      "nodes": 8
+    },
+    {
+      "time": 7.589,
+      "kind": "check",
+      "message": "PASS accessibility has 'Войти'",
+      "detail": "found=True"
+    },
+    {
+      "time": 7.607,
+      "kind": "action",
+      "message": "click 'Войти' occurrence=0 -> True"
+    },
+    {
+      "time": 9.898,
+      "kind": "capture",
+      "message": "auth-02-device-code-redacted",
+      "file": "auth-02-device-code-redacted.png"
+    },
+    {
+      "time": 10.198,
+      "kind": "action",
+      "message": "click 'Отмена' occurrence=0 -> True"
+    },
+    {
+      "time": 11.808,
+      "kind": "capture",
+      "message": "auth-03-cancelled",
+      "file": "auth-03-cancelled.png"
+    },
+    {
+      "time": 11.823,
+      "kind": "check",
+      "message": "PASS accessibility has 'Повторить'",
+      "detail": "found=True"
+    },
+    {
+      "time": 11.85,
+      "kind": "action",
+      "message": "click 'Повторить' occurrence=0 -> True"
+    },
+    {
+      "time": 12.653,
+      "kind": "check",
+      "message": "PASS auth retry control activates",
+      "detail": "clicked=True"
+    },
+    {
+      "time": 13.617,
+      "kind": "capture",
+      "message": "auth-04-retry-device-code-redacted",
+      "file": "auth-04-retry-device-code-redacted.png"
+    },
+    {
+      "time": 30.08,
+      "kind": "check",
+      "message": "PASS accessibility has 'Поиск'",
+      "detail": "found=True"
+    },
+    {
+      "time": 30.184,
+      "kind": "capture",
+      "message": "auth-05-fixture-success-shell",
+      "file": "auth-05-fixture-success-shell.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": ""
+}

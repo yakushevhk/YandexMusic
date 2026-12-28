@@ -1,0 +1,364 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/debug/yandexfast",
+  "viewport": [
+    1280,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.4409639835357666,
+  "checks": [],
+  "records": [
+    {
+      "time": 2.198,
+      "kind": "launch",
+      "message": "pid=120357 viewport=1280x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 7.059,
+      "kind": "capture",
+      "message": "shell-01-initial-wave",
+      "file": "shell-01-initial-wave.png"
+    },
+    {
+      "time": 7.664,
+      "kind": "action",
+      "message": "mouse-click 'Свернуть панель' occurrence=0 button=1 at=829,599"
+    },
+    {
+      "time": 8.662,
+      "kind": "capture",
+      "message": "shell-02-sidebar-collapsed",
+      "file": "shell-02-sidebar-collapsed.png"
+    },
+    {
+      "time": 8.679,
+      "kind": "action",
+      "message": "mousemove fraction=0.03,0.12"
+    },
+    {
+      "time": 9.282,
+      "kind": "action",
+      "message": "mouse-click 'Развернуть панель' occurrence=0 button=1 at=703,599"
+    },
+    {
+      "time": 10.283,
+      "kind": "capture",
+      "message": "shell-03-sidebar-restored",
+      "file": "shell-03-sidebar-restored.png"
+    },
+    {
+      "time": 10.516,
+      "kind": "action",
+      "message": "mouse-click 'Поиск' occurrence=0 button=1 at=749,667"
+    },
+    {
+      "time": 11.528,
+      "kind": "capture",
+      "message": "shell-04-nav-search",
+      "file": "shell-04-nav-search.png"
+    },
+    {
+      "time": 11.86,
+      "kind": "action",
+      "message": "mouse-click 'Моя волна' occurrence=0 button=1 at=749,719"
+    },
+    {
+      "time": 13.3,
+      "kind": "capture",
+      "message": "shell-05-nav-wave",
+      "file": "shell-05-nav-wave.png"
+    },
+    {
+      "time": 13.591,
+      "kind": "action",
+      "message": "mouse-click 'Для вас и Тренды' occurrence=0 button=1 at=749,771"
+    },
+    {
+      "time": 14.86,
+      "kind": "capture",
+      "message": "shell-06-nav-home",
+      "file": "shell-06-nav-home.png"
+    },
+    {
+      "time": 15.144,
+      "kind": "action",
+      "message": "mouse-click 'Книги и подкасты' occurrence=0 button=1 at=749,823"
+    },
+    {
+      "time": 16.162,
+      "kind": "capture",
+      "message": "shell-07-nav-nonmusic",
+      "file": "shell-07-nav-nonmusic.png"
+    },
+    {
+      "time": 17.762,
+      "kind": "action",
+      "message": "mouse-click 'Коллекция' occurrence=0 button=1 at=749,875"
+    },
+    {
+      "time": 18.851,
+      "kind": "capture",
+      "message": "shell-08-nav-library",
+      "file": "shell-08-nav-library.png"
+    },
+    {
+      "time": 19.069,
+      "kind": "action",
+      "message": "key ctrl+4"
+    },
+    {
+      "time": 20.073,
+      "kind": "capture",
+      "message": "shell-09-nav-chart",
+      "file": "shell-09-nav-chart.png"
+    },
+    {
+      "time": 20.569,
+      "kind": "action",
+      "message": "key ctrl+6"
+    },
+    {
+      "time": 21.588,
+      "kind": "capture",
+      "message": "shell-10-nav-stations",
+      "file": "shell-10-nav-stations.png"
+    },
+    {
+      "time": 22.088,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 22.679,
+      "kind": "action",
+      "message": "mouse-click 'Аккаунт' occurrence=0 button=1 at=743,1183"
+    },
+    {
+      "time": 23.747,
+      "kind": "capture",
+      "message": "shell-11-account-menu",
+      "file": "shell-11-account-menu.png"
+    },
+    {
+      "time": 24.925,
+      "kind": "action",
+      "message": "mouse-click 'Внешний вид' occurrence=0 button=1 at=818,1101"
+    },
+    {
+      "time": 26.045,
+      "kind": "capture",
+      "message": "shell-12-account-appearance-submenu",
+      "file": "shell-12-account-appearance-submenu.png"
+    },
+    {
+      "time": 26.583,
+      "kind": "action",
+      "message": "mouse-click 'Всегда светлый' occurrence=0 button=1 at=822,1066"
+    },
+    {
+      "time": 27.641,
+      "kind": "capture",
+      "message": "shell-12a-account-appearance-light",
+      "file": "shell-12a-account-appearance-light.png"
+    },
+    {
+      "time": 27.835,
+      "kind": "action",
+      "message": "mouse-click 'Аккаунт' occurrence=0 button=1 at=743,1183"
+    },
+    {
+      "time": 28.431,
+      "kind": "action",
+      "message": "mouse-click 'Внешний вид' occurrence=0 button=1 at=818,1101"
+    },
+    {
+      "time": 29.025,
+      "kind": "action",
+      "message": "mouse-click 'Всегда тёмный' occurrence=0 button=1 at=822,1114"
+    },
+    {
+      "time": 30.094,
+      "kind": "capture",
+      "message": "shell-12b-account-appearance-dark-restored",
+      "file": "shell-12b-account-appearance-dark-restored.png"
+    },
+    {
+      "time": 30.141,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 30.536,
+      "kind": "action",
+      "message": "key ctrl+k"
+    },
+    {
+      "time": 31.296,
+      "kind": "capture",
+      "message": "shell-13-command-palette",
+      "file": "shell-13-command-palette.png"
+    },
+    {
+      "time": 31.801,
+      "kind": "action",
+      "message": "type 'настрой'"
+    },
+    {
+      "time": 32.619,
+      "kind": "capture",
+      "message": "shell-14-command-palette-filtered",
+      "file": "shell-14-command-palette-filtered.png"
+    },
+    {
+      "time": 32.873,
+      "kind": "action",
+      "message": "mouse-click 'Перейти: Настройки' occurrence=0 button=1 at=1280,686"
+    },
+    {
+      "time": 33.629,
+      "kind": "capture",
+      "message": "shell-15-command-palette-open-settings",
+      "file": "shell-15-command-palette-open-settings.png"
+    },
+    {
+      "time": 33.739,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 34.185,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 34.755,
+      "kind": "action",
+      "message": "type 'synthetic shell error query'"
+    },
+    {
+      "time": 34.987,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 36.324,
+      "kind": "capture",
+      "message": "shell-15a-search-error",
+      "file": "shell-15a-search-error.png"
+    },
+    {
+      "time": 36.568,
+      "kind": "action",
+      "message": "mouse-click 'Повторить' occurrence=0 button=1 at=1381,828"
+    },
+    {
+      "time": 37.931,
+      "kind": "capture",
+      "message": "shell-15b-search-error-retry-recovery",
+      "file": "shell-15b-search-error-retry-recovery.png"
+    },
+    {
+      "time": 38.135,
+      "kind": "action",
+      "message": "type 'synthetic shell slow query'"
+    },
+    {
+      "time": 38.295,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 38.59,
+      "kind": "capture",
+      "message": "shell-15c-search-loading-transient",
+      "file": "shell-15c-search-loading-transient.png"
+    },
+    {
+      "time": 40.361,
+      "kind": "capture",
+      "message": "shell-15d-search-loading-recovered",
+      "file": "shell-15d-search-loading-recovered.png"
+    },
+    {
+      "time": 40.526,
+      "kind": "action",
+      "message": "type 'synthetic shell offline query'"
+    },
+    {
+      "time": 40.674,
+      "kind": "action",
+      "message": "key enter"
+    },
+    {
+      "time": 41.691,
+      "kind": "capture",
+      "message": "shell-15e-search-simulated-offline",
+      "file": "shell-15e-search-simulated-offline.png"
+    },
+    {
+      "time": 41.966,
+      "kind": "action",
+      "message": "mouse-click 'Повторить' occurrence=0 button=1 at=1381,828"
+    },
+    {
+      "time": 43.18,
+      "kind": "capture",
+      "message": "shell-15f-search-simulated-restored",
+      "file": "shell-15f-search-simulated-restored.png"
+    },
+    {
+      "time": 43.438,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 43.865,
+      "kind": "action",
+      "message": "resize 900x800"
+    },
+    {
+      "time": 44.925,
+      "kind": "capture",
+      "message": "shell-16-resize-900",
+      "file": "shell-16-resize-900.png"
+    },
+    {
+      "time": 45.129,
+      "kind": "action",
+      "message": "resize 1120x800"
+    },
+    {
+      "time": 46.175,
+      "kind": "capture",
+      "message": "shell-16-resize-1120",
+      "file": "shell-16-resize-1120.png"
+    },
+    {
+      "time": 46.383,
+      "kind": "action",
+      "message": "resize 1440x800"
+    },
+    {
+      "time": 47.499,
+      "kind": "capture",
+      "message": "shell-16-resize-1440",
+      "file": "shell-16-resize-1440.png"
+    },
+    {
+      "time": 47.719,
+      "kind": "action",
+      "message": "resize 1280x800"
+    },
+    {
+      "time": 49.097,
+      "kind": "finish",
+      "message": "checks=0 failed=0 exit=-15"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": ""
+}

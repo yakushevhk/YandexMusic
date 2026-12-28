@@ -1,0 +1,189 @@
+[  1.331] launch: pid=502957 viewport=1024x800 theme=dark locale=ru auth=True
+[  6.075] action: key ctrl+5
+initial sliders [('Громкость', 82.0), ('Перемотка трека', 0.0)]
+[  7.070] action: mouse-click 'Эквалайзер' occurrence=0 button=1 modifiers=none at=1251,799
+[  7.728] action: mouse-click 'Эквалайзер' occurrence=1 button=1 modifiers=none at=1745,1200
+[
+  {
+    "name": "Громкость",
+    "value": 9.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "Перемотка трека",
+    "value": 0.0,
+    "states": [
+      "horizontal",
+      "showing",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "Уровень эквалайзера",
+    "value": 1.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "Эквалайзер 60 Hz",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "Эквалайзер 170 Hz",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "Эквалайзер 310 Hz",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "Эквалайзер 600 Hz",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "Эквалайзер 1 kHz",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "Эквалайзер 3 kHz",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "Эквалайзер 6 kHz",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "Эквалайзер 12 kHz",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "Эквалайзер 14 kHz",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  },
+  {
+    "name": "Эквалайзер 16 kHz",
+    "value": 0.0,
+    "states": [
+      "enabled",
+      "focusable",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+    ],
+    "actions": [],
+    "text": ""
+  }
+]
+unnamed 0 total 13
+[  8.585] capture: eq-slider-probe
+[  9.039] finish: checks=0 failed=0 exit=-15

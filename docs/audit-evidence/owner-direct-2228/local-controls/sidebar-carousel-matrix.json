@@ -1,0 +1,98 @@
+{
+  "method": "real X11 GPUI app; physical mouse/keyboard; loopback-only synthetic metadata; restart persistence through retained isolated fixture config",
+  "control_mapping": {
+    "src/app.rs:29278": "sidebar-up-{key}; runtime accessibility label Раздел выше",
+    "src/app.rs:29289": "sidebar-down-{key}; runtime accessibility label Раздел ниже",
+    "src/app.rs:4862": "{key}-carousel-backward/forward; runtime labels Previous items/Next items; synthetic key home-synthetic-carousel",
+    "src/app.rs:16225,16644": "render_context_menu row/id; runtime row context item Играть следующим cancelled by Escape"
+  },
+  "counts": {
+    "PASS": 14
+  },
+  "rows": [
+    {
+      "name": "sidebar initial order",
+      "status": "PASS",
+      "detail": "order=['search', 'wave', 'home', 'nonmusic', 'library']",
+      "capture": "sidebar-01-wide-dark-initial.png"
+    },
+    {
+      "name": "sidebar min/max disabled boundaries",
+      "status": "PASS",
+      "detail": "first-up-enabled=False last-down-enabled=False visible=True/True clicks=True/True unchanged=True",
+      "capture": "sidebar-02-wide-dark-disabled-boundaries.png"
+    },
+    {
+      "name": "sidebar keyboard reorder",
+      "status": "PASS",
+      "detail": "key=enter order=['wave', 'search', 'home', 'nonmusic', 'library']",
+      "capture": "sidebar-03-wide-dark-keyboard-reorder.png"
+    },
+    {
+      "name": "sidebar mouse reorder",
+      "status": "PASS",
+      "detail": "visible=True clicked=True order=['wave', 'home', 'search', 'nonmusic', 'library']",
+      "capture": "sidebar-04-wide-dark-mouse-reorder.png"
+    },
+    {
+      "name": "sidebar order written locally",
+      "status": "PASS",
+      "detail": "settings=['wave', 'home', 'search', 'nonmusic', 'library']",
+      "capture": "sidebar-04-wide-dark-mouse-reorder.png"
+    },
+    {
+      "name": "sidebar order persists across restart",
+      "status": "PASS",
+      "detail": "order=['wave', 'home', 'search', 'nonmusic', 'library']",
+      "capture": "sidebar-05-restart-compact-dark-persisted.png"
+    },
+    {
+      "name": "sidebar compact-width dark reorder",
+      "status": "PASS",
+      "detail": "visible=True clicked=True order=['wave', 'search', 'home', 'nonmusic', 'library']",
+      "capture": "sidebar-06-compact-dark-reorder.png"
+    },
+    {
+      "name": "sidebar compact-width light reorder",
+      "status": "PASS",
+      "detail": "theme-visible=True light-visible=True theme=['enabled', 'focusable', 'sensitive', 'showing', 'visible']->['enabled', 'focusable', 'focused', 'pressed', 'sensitive', 'showing', 'visible'] clicked=True order=['wave', 'home', 'search', 'nonmusic', 'library']",
+      "capture": "sidebar-07-compact-light-reorder.png"
+    },
+    {
+      "name": "context menu opens from local row",
+      "status": "PASS",
+      "detail": "open=True",
+      "capture": "context-01-menu-open.png"
+    },
+    {
+      "name": "context menu escape cancel preserves row focus",
+      "status": "PASS",
+      "detail": "closed=True next-row-states=['enabled', 'selectable', 'selected', 'sensitive', 'showing', 'visible']",
+      "capture": "context-02-escape-cancel-focus.png"
+    },
+    {
+      "name": "carousel left boundary disabled/no-op",
+      "status": "PASS",
+      "detail": "loaded=True prev-enabled=False next-enabled=True x=(962, 1216, 210, 278)->(962, 1216, 210, 278) clicked=True",
+      "capture": "carousel-01-initial-left-boundary.png"
+    },
+    {
+      "name": "carousel forward arrow scrolls synthetic cards",
+      "status": "PASS",
+      "detail": "clicked=True x=(962, 1216, 210, 278)->(510, 1216, 210, 278)",
+      "capture": "carousel-02-forward-scroll.png"
+    },
+    {
+      "name": "carousel right boundary disabled/no-op",
+      "status": "PASS",
+      "detail": "next-enabled=False end-pos=(-894, 1216, 210, 278) noop=True",
+      "capture": "carousel-03-right-boundary.png"
+    },
+    {
+      "name": "carousel backward arrow scrolls back",
+      "status": "PASS",
+      "detail": "clicked=True x=(-894, 1216, 210, 278)->(-394, 1216, 210, 278)",
+      "capture": "carousel-04-backward-scroll.png"
+    }
+  ]
+}

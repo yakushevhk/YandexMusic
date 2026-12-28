@@ -1,0 +1,3 @@
+49e5d2ffa9a8bed1de45630be6088223b521a09387809b63039928ba813f1dbe  target/release/yandexfast
+ce3e88b46f22456a4c56c59673b1d546aa3565da46196a66a0bdec94905e9924  validation-tar/yf-final2-validation.tar.gz
+2fff29f1cb89345ed98e7c41b7411b5f72e461affc98ffb90a5372a0fd44c04a  THIRD_PARTY_LICENSES.html

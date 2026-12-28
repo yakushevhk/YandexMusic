@@ -1,0 +1,79 @@
+{
+  "method": "inotify IN_MOVED_TO/IN_CLOSE_WRITE/IN_CREATE on isolated fixture settings.json during ctrl+Up burst",
+  "mode": "one-xdotool-repeat-process",
+  "input_dispatch_ms": 64.4,
+  "per_key_process_ms": [
+    64.4
+  ],
+  "settings_moved_to_count": 4,
+  "settings_close_write_count": 4,
+  "settings_create_count": 4,
+  "first_settings_move_from_burst_start_ms": 6.8,
+  "last_settings_move_from_burst_start_ms": 23.7,
+  "last_settings_move_after_input_ms": -40.7,
+  "final_volume": 100.0,
+  "terminal_volume_observation_query_ms": 36.8,
+  "events": [
+    {
+      "from_burst_start_ms": 6.2,
+      "mask": "0x100",
+      "name": ".settings.json.ilsfVX"
+    },
+    {
+      "from_burst_start_ms": 6.8,
+      "mask": "0x80",
+      "name": "settings.json"
+    },
+    {
+      "from_burst_start_ms": 7.1,
+      "mask": "0x8",
+      "name": "settings.json"
+    },
+    {
+      "from_burst_start_ms": 11.1,
+      "mask": "0x100",
+      "name": ".settings.json.rC1x9n"
+    },
+    {
+      "from_burst_start_ms": 12.6,
+      "mask": "0x80",
+      "name": "settings.json"
+    },
+    {
+      "from_burst_start_ms": 13.1,
+      "mask": "0x8",
+      "name": "settings.json"
+    },
+    {
+      "from_burst_start_ms": 17.5,
+      "mask": "0x100",
+      "name": ".settings.json.NdMKiE"
+    },
+    {
+      "from_burst_start_ms": 18.1,
+      "mask": "0x80",
+      "name": "settings.json"
+    },
+    {
+      "from_burst_start_ms": 18.2,
+      "mask": "0x8",
+      "name": "settings.json"
+    },
+    {
+      "from_burst_start_ms": 23.1,
+      "mask": "0x100",
+      "name": ".settings.json.7ozvmv"
+    },
+    {
+      "from_burst_start_ms": 23.7,
+      "mask": "0x80",
+      "name": "settings.json"
+    },
+    {
+      "from_burst_start_ms": 24.3,
+      "mask": "0x8",
+      "name": "settings.json"
+    }
+  ],
+  "status": "PASS"
+}

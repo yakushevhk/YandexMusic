@@ -1,0 +1,257 @@
+[  1.900] launch: pid=277195 viewport=900x800 theme=dark locale=ru auth=True
+[  7.179] capture: 00-home-900-dark-ru
+PASS ru dark 900 localized sidebar labels visible missing=[]
+PASS ru dark 900 theme luminance matches selected mode mean=34.0
+[  7.226] action: resize 900x800
+[  8.498] capture: 900-home
+PASS ru dark 900 home renders at viewport width=900
+[  8.713] action: mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=939,667
+[  9.332] capture: 900-search
+PASS ru dark 900 search route opens by physical click clicked=True
+[  9.509] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,875
+[ 10.103] capture: 900-library
+PASS ru dark 900 library route opens by physical click clicked=True
+[ 10.123] action: resize 1120x800
+[ 11.021] capture: 1120-home
+PASS ru dark 1120 home renders at viewport width=1120
+[ 11.310] action: mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=939,667
+[ 11.897] capture: 1120-search
+PASS ru dark 1120 search route opens by physical click clicked=True
+[ 12.065] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,875
+[ 12.682] capture: 1120-library
+PASS ru dark 1120 library route opens by physical click clicked=True
+[ 12.708] action: resize 1440x800
+[ 13.612] capture: 1440-home
+PASS ru dark 1440 home renders at viewport width=1440
+[ 13.853] action: mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=939,667
+[ 14.443] capture: 1440-search
+PASS ru dark 1440 search route opens by physical click clicked=True
+[ 14.610] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,875
+[ 15.219] capture: 1440-library
+PASS ru dark 1440 library route opens by physical click clicked=True
+[ 15.812] finish: checks=0 failed=0 exit=-15
+[  1.465] launch: pid=277415 viewport=900x800 theme=dark locale=en auth=True
+[  6.826] capture: 00-home-900-dark-en
+PASS en dark 900 localized sidebar labels visible missing=[]
+PASS en dark 900 theme luminance matches selected mode mean=34.0
+[  6.861] action: resize 900x800
+[  8.114] capture: 900-home
+PASS en dark 900 home renders at viewport width=900
+[  8.322] action: mouse-click 'Search' occurrence=0 button=1 modifiers=none at=939,667
+[  8.960] capture: 900-search
+PASS en dark 900 search route opens by physical click clicked=True
+[  9.182] action: mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=939,875
+[  9.759] capture: 900-library
+PASS en dark 900 library route opens by physical click clicked=True
+[  9.780] action: resize 1120x800
+[ 10.674] capture: 1120-home
+PASS en dark 1120 home renders at viewport width=1120
+[ 10.912] action: mouse-click 'Search' occurrence=0 button=1 modifiers=none at=939,667
+[ 11.515] capture: 1120-search
+PASS en dark 1120 search route opens by physical click clicked=True
+[ 11.686] action: mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=939,875
+[ 12.285] capture: 1120-library
+PASS en dark 1120 library route opens by physical click clicked=True
+[ 12.305] action: resize 1440x800
+[ 13.246] capture: 1440-home
+PASS en dark 1440 home renders at viewport width=1440
+[ 13.516] action: mouse-click 'Search' occurrence=0 button=1 modifiers=none at=939,667
+[ 14.122] capture: 1440-search
+PASS en dark 1440 search route opens by physical click clicked=True
+[ 14.287] action: mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=939,875
+[ 14.914] capture: 1440-library
+PASS en dark 1440 library route opens by physical click clicked=True
+[ 15.336] finish: checks=0 failed=0 exit=-15
+[  1.764] launch: pid=277632 viewport=900x800 theme=dark locale=kk auth=True
+[  7.308] capture: 00-home-900-dark-kk
+PASS kk dark 900 localized sidebar labels visible missing=[]
+PASS kk dark 900 theme luminance matches selected mode mean=34.5
+[  7.351] action: resize 900x800
+[  8.625] capture: 900-home
+PASS kk dark 900 home renders at viewport width=900
+[  8.803] action: mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=939,667
+[  9.373] capture: 900-search
+PASS kk dark 900 search route opens by physical click clicked=True
+[  9.543] action: mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=939,875
+[ 10.148] capture: 900-library
+PASS kk dark 900 library route opens by physical click clicked=True
+[ 10.167] action: resize 1120x800
+[ 11.076] capture: 1120-home
+PASS kk dark 1120 home renders at viewport width=1120
+[ 11.308] action: mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=939,667
+[ 11.882] capture: 1120-search
+PASS kk dark 1120 search route opens by physical click clicked=True
+[ 12.056] action: mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=939,875
+[ 12.641] capture: 1120-library
+PASS kk dark 1120 library route opens by physical click clicked=True
+[ 12.672] action: resize 1440x800
+[ 13.594] capture: 1440-home
+PASS kk dark 1440 home renders at viewport width=1440
+[ 13.875] action: mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=939,667
+[ 14.459] capture: 1440-search
+PASS kk dark 1440 search route opens by physical click clicked=True
+[ 14.639] action: mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=939,875
+[ 15.234] capture: 1440-library
+PASS kk dark 1440 library route opens by physical click clicked=True
+[ 15.741] finish: checks=0 failed=0 exit=-15
+[  1.451] launch: pid=277861 viewport=900x800 theme=dark locale=uz auth=True
+[  6.847] capture: 00-home-900-dark-uz
+PASS uz dark 900 localized sidebar labels visible missing=[]
+PASS uz dark 900 theme luminance matches selected mode mean=34.2
+[  6.883] action: resize 900x800
+[  8.083] capture: 900-home
+PASS uz dark 900 home renders at viewport width=900
+[  8.264] action: mouse-click 'Qidiruv' occurrence=0 button=1 modifiers=none at=939,667
+[  8.838] capture: 900-search
+PASS uz dark 900 search route opens by physical click clicked=True
+[  9.008] action: mouse-click 'Terma' occurrence=0 button=1 modifiers=none at=939,875
+[  9.583] capture: 900-library
+PASS uz dark 900 library route opens by physical click clicked=True
+[  9.601] action: resize 1120x800
+[ 10.512] capture: 1120-home
+PASS uz dark 1120 home renders at viewport width=1120
+[ 10.762] action: mouse-click 'Qidiruv' occurrence=0 button=1 modifiers=none at=939,667
+[ 11.355] capture: 1120-search
+PASS uz dark 1120 search route opens by physical click clicked=True
+[ 11.555] action: mouse-click 'Terma' occurrence=0 button=1 modifiers=none at=939,875
+[ 12.140] capture: 1120-library
+PASS uz dark 1120 library route opens by physical click clicked=True
+[ 12.158] action: resize 1440x800
+[ 13.063] capture: 1440-home
+PASS uz dark 1440 home renders at viewport width=1440
+[ 13.290] action: mouse-click 'Qidiruv' occurrence=0 button=1 modifiers=none at=939,667
+[ 13.923] capture: 1440-search
+PASS uz dark 1440 search route opens by physical click clicked=True
+[ 14.106] action: mouse-click 'Terma' occurrence=0 button=1 modifiers=none at=939,875
+[ 14.715] capture: 1440-library
+PASS uz dark 1440 library route opens by physical click clicked=True
+[ 15.445] finish: checks=0 failed=0 exit=-15
+[  1.522] launch: pid=278097 viewport=900x800 theme=light locale=ru auth=True
+[  6.719] capture: 00-home-900-light-ru
+PASS ru light 900 localized sidebar labels visible missing=[]
+PASS ru light 900 theme luminance matches selected mode mean=207.0
+[  6.754] action: resize 900x800
+[  7.921] capture: 900-home
+PASS ru light 900 home renders at viewport width=900
+[  8.107] action: mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=939,667
+[  8.692] capture: 900-search
+PASS ru light 900 search route opens by physical click clicked=True
+[  8.877] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,875
+[  9.469] capture: 900-library
+PASS ru light 900 library route opens by physical click clicked=True
+[  9.487] action: resize 1120x800
+[ 10.395] capture: 1120-home
+PASS ru light 1120 home renders at viewport width=1120
+[ 10.639] action: mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=939,667
+[ 11.221] capture: 1120-search
+PASS ru light 1120 search route opens by physical click clicked=True
+[ 11.402] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,875
+[ 11.985] capture: 1120-library
+PASS ru light 1120 library route opens by physical click clicked=True
+[ 12.006] action: resize 1440x800
+[ 12.913] capture: 1440-home
+PASS ru light 1440 home renders at viewport width=1440
+[ 13.161] action: mouse-click 'Поиск' occurrence=0 button=1 modifiers=none at=939,667
+[ 13.752] capture: 1440-search
+PASS ru light 1440 search route opens by physical click clicked=True
+[ 13.915] action: mouse-click 'Коллекция' occurrence=0 button=1 modifiers=none at=939,875
+[ 14.517] capture: 1440-library
+PASS ru light 1440 library route opens by physical click clicked=True
+[ 14.859] finish: checks=0 failed=0 exit=-15
+[  1.564] launch: pid=278329 viewport=900x800 theme=light locale=en auth=True
+[  6.877] capture: 00-home-900-light-en
+PASS en light 900 localized sidebar labels visible missing=[]
+PASS en light 900 theme luminance matches selected mode mean=207.2
+[  6.907] action: resize 900x800
+[  8.015] capture: 900-home
+PASS en light 900 home renders at viewport width=900
+[  8.191] action: mouse-click 'Search' occurrence=0 button=1 modifiers=none at=939,667
+[  8.758] capture: 900-search
+PASS en light 900 search route opens by physical click clicked=True
+[  8.942] action: mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=939,875
+[  9.518] capture: 900-library
+PASS en light 900 library route opens by physical click clicked=True
+[  9.535] action: resize 1120x800
+[ 10.460] capture: 1120-home
+PASS en light 1120 home renders at viewport width=1120
+[ 10.695] action: mouse-click 'Search' occurrence=0 button=1 modifiers=none at=939,667
+[ 11.299] capture: 1120-search
+PASS en light 1120 search route opens by physical click clicked=True
+[ 11.462] action: mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=939,875
+[ 12.102] capture: 1120-library
+PASS en light 1120 library route opens by physical click clicked=True
+[ 12.131] action: resize 1440x800
+[ 13.031] capture: 1440-home
+PASS en light 1440 home renders at viewport width=1440
+[ 13.276] action: mouse-click 'Search' occurrence=0 button=1 modifiers=none at=939,667
+[ 13.887] capture: 1440-search
+PASS en light 1440 search route opens by physical click clicked=True
+[ 14.073] action: mouse-click 'My Collection' occurrence=0 button=1 modifiers=none at=939,875
+[ 14.665] capture: 1440-library
+PASS en light 1440 library route opens by physical click clicked=True
+[ 15.921] finish: checks=0 failed=0 exit=-15
+[  1.527] launch: pid=278560 viewport=900x800 theme=light locale=kk auth=True
+[  6.822] capture: 00-home-900-light-kk
+PASS kk light 900 localized sidebar labels visible missing=[]
+PASS kk light 900 theme luminance matches selected mode mean=206.6
+[  6.856] action: resize 900x800
+[  7.959] capture: 900-home
+PASS kk light 900 home renders at viewport width=900
+[  8.129] action: mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=939,667
+[  8.726] capture: 900-search
+PASS kk light 900 search route opens by physical click clicked=True
+[  8.892] action: mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=939,875
+[  9.473] capture: 900-library
+PASS kk light 900 library route opens by physical click clicked=True
+[  9.491] action: resize 1120x800
+[ 10.445] capture: 1120-home
+PASS kk light 1120 home renders at viewport width=1120
+[ 10.671] action: mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=939,667
+[ 11.288] capture: 1120-search
+PASS kk light 1120 search route opens by physical click clicked=True
+[ 11.455] action: mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=939,875
+[ 12.056] capture: 1120-library
+PASS kk light 1120 library route opens by physical click clicked=True
+[ 12.081] action: resize 1440x800
+[ 13.108] capture: 1440-home
+PASS kk light 1440 home renders at viewport width=1440
+[ 13.452] action: mouse-click 'Іздеу' occurrence=0 button=1 modifiers=none at=939,667
+[ 14.160] capture: 1440-search
+PASS kk light 1440 search route opens by physical click clicked=True
+[ 14.359] action: mouse-click 'Топтама' occurrence=0 button=1 modifiers=none at=939,875
+[ 15.047] capture: 1440-library
+PASS kk light 1440 library route opens by physical click clicked=True
+[ 15.878] finish: checks=0 failed=0 exit=-15
+[  1.948] launch: pid=278805 viewport=900x800 theme=light locale=uz auth=True
+[  7.669] capture: 00-home-900-light-uz
+PASS uz light 900 localized sidebar labels visible missing=[]
+PASS uz light 900 theme luminance matches selected mode mean=207.0
+[  7.750] action: resize 900x800
+[  9.060] capture: 900-home
+PASS uz light 900 home renders at viewport width=900
+[  9.313] action: mouse-click 'Qidiruv' occurrence=0 button=1 modifiers=none at=939,667
+[  9.919] capture: 900-search
+PASS uz light 900 search route opens by physical click clicked=True
+[ 10.135] action: mouse-click 'Terma' occurrence=0 button=1 modifiers=none at=939,875
+[ 11.571] capture: 900-library
+PASS uz light 900 library route opens by physical click clicked=True
+[ 11.591] action: resize 1120x800
+[ 12.491] capture: 1120-home
+PASS uz light 1120 home renders at viewport width=1120
+[ 12.783] action: mouse-click 'Qidiruv' occurrence=0 button=1 modifiers=none at=939,667
+[ 13.379] capture: 1120-search
+PASS uz light 1120 search route opens by physical click clicked=True
+[ 13.542] action: mouse-click 'Terma' occurrence=0 button=1 modifiers=none at=939,875
+[ 14.129] capture: 1120-library
+PASS uz light 1120 library route opens by physical click clicked=True
+[ 14.150] action: resize 1440x800
+[ 15.084] capture: 1440-home
+PASS uz light 1440 home renders at viewport width=1440
+[ 15.363] action: mouse-click 'Qidiruv' occurrence=0 button=1 modifiers=none at=939,667
+[ 15.949] capture: 1440-search
+PASS uz light 1440 search route opens by physical click clicked=True
+[ 16.122] action: mouse-click 'Terma' occurrence=0 button=1 modifiers=none at=939,875
+[ 16.800] capture: 1440-library
+PASS uz light 1440 library route opens by physical click clicked=True
+[ 17.413] finish: checks=0 failed=0 exit=-15
+COUNTS {'PASS': 88} total 88

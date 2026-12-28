@@ -1,0 +1,541 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/debug/yandexfast",
+  "viewport": [
+    1440,
+    800
+  ],
+  "theme": "light",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.4305951595306396,
+  "checks": [
+    {
+      "name": "responsive fixture playback starts",
+      "status": "PASS",
+      "detail": "position=3.555555582046509"
+    },
+    {
+      "name": "responsive widths completed",
+      "status": "PASS",
+      "detail": "900,1120,1440"
+    }
+  ],
+  "records": [
+    {
+      "time": 1.49,
+      "kind": "launch",
+      "message": "pid=108596 viewport=1280x800 theme=light locale=ru auth=True"
+    },
+    {
+      "time": 6.274,
+      "kind": "capture",
+      "message": "responsive-00-initial-loading-or-home",
+      "file": "responsive-00-initial-loading-or-home.png"
+    },
+    {
+      "time": 6.346,
+      "kind": "action",
+      "message": "click 'Коллекция' occurrence=0 -> True"
+    },
+    {
+      "time": 7.192,
+      "kind": "action",
+      "message": "click 'Треки' occurrence=0 -> True"
+    },
+    {
+      "time": 7.898,
+      "kind": "capture",
+      "message": "responsive-01-library-short-and-long-text",
+      "file": "responsive-01-library-short-and-long-text.png"
+    },
+    {
+      "time": 7.997,
+      "kind": "action",
+      "message": "click 'Мне нравится' occurrence=1 -> True"
+    },
+    {
+      "time": 9.971,
+      "kind": "check",
+      "message": "PASS responsive fixture playback starts",
+      "detail": "position=3.555555582046509"
+    },
+    {
+      "time": 9.991,
+      "kind": "action",
+      "message": "resize 900x800"
+    },
+    {
+      "time": 10.834,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 11.622,
+      "kind": "capture",
+      "message": "responsive-900-home-player",
+      "file": "responsive-900-home-player.png"
+    },
+    {
+      "time": 11.667,
+      "kind": "action",
+      "message": "key ctrl+2"
+    },
+    {
+      "time": 12.533,
+      "kind": "capture",
+      "message": "responsive-900-wave-player",
+      "file": "responsive-900-wave-player.png"
+    },
+    {
+      "time": 12.585,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 13.102,
+      "kind": "capture",
+      "message": "responsive-900-search",
+      "file": "responsive-900-search.png"
+    },
+    {
+      "time": 13.14,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 13.675,
+      "kind": "capture",
+      "message": "responsive-900-library-player",
+      "file": "responsive-900-library-player.png"
+    },
+    {
+      "time": 13.716,
+      "kind": "action",
+      "message": "key ctrl+4"
+    },
+    {
+      "time": 14.334,
+      "kind": "capture",
+      "message": "responsive-900-chart",
+      "file": "responsive-900-chart.png"
+    },
+    {
+      "time": 14.379,
+      "kind": "action",
+      "message": "key ctrl+6"
+    },
+    {
+      "time": 15.025,
+      "kind": "capture",
+      "message": "responsive-900-stations",
+      "file": "responsive-900-stations.png"
+    },
+    {
+      "time": 15.22,
+      "kind": "action",
+      "message": "mouse-click 'Книги и подкасты' occurrence=0 button=1 at=749,823"
+    },
+    {
+      "time": 15.876,
+      "kind": "capture",
+      "message": "responsive-900-nonmusic",
+      "file": "responsive-900-nonmusic.png"
+    },
+    {
+      "time": 15.914,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 16.58,
+      "kind": "action",
+      "message": "mouse-click 'Плейлисты' occurrence=0 button=1 at=1028,693"
+    },
+    {
+      "time": 17.404,
+      "kind": "action",
+      "message": "mouse-click 'Плейлист Synthetic Fixture Playlist' occurrence=0 button=1 at=743,1039"
+    },
+    {
+      "time": 18.133,
+      "kind": "capture",
+      "message": "responsive-900-playlist-detail",
+      "file": "responsive-900-playlist-detail.png"
+    },
+    {
+      "time": 18.391,
+      "kind": "action",
+      "message": "mouse-click 'Назад' occurrence=0 button=1 at=898,608"
+    },
+    {
+      "time": 18.833,
+      "kind": "action",
+      "message": "key ctrl+q"
+    },
+    {
+      "time": 19.607,
+      "kind": "capture",
+      "message": "responsive-900-queue-player",
+      "file": "responsive-900-queue-player.png"
+    },
+    {
+      "time": 19.63,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 20.007,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 20.796,
+      "kind": "capture",
+      "message": "responsive-900-now-playing",
+      "file": "responsive-900-now-playing.png"
+    },
+    {
+      "time": 20.827,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 21.217,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 21.998,
+      "kind": "capture",
+      "message": "responsive-900-settings",
+      "file": "responsive-900-settings.png"
+    },
+    {
+      "time": 22.034,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 22.555,
+      "kind": "action",
+      "message": "resize 1120x800"
+    },
+    {
+      "time": 23.399,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 24.138,
+      "kind": "capture",
+      "message": "responsive-1120-home-player",
+      "file": "responsive-1120-home-player.png"
+    },
+    {
+      "time": 24.176,
+      "kind": "action",
+      "message": "key ctrl+2"
+    },
+    {
+      "time": 25.224,
+      "kind": "capture",
+      "message": "responsive-1120-wave-player",
+      "file": "responsive-1120-wave-player.png"
+    },
+    {
+      "time": 25.268,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 25.815,
+      "kind": "capture",
+      "message": "responsive-1120-search",
+      "file": "responsive-1120-search.png"
+    },
+    {
+      "time": 25.858,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 26.396,
+      "kind": "capture",
+      "message": "responsive-1120-library-player",
+      "file": "responsive-1120-library-player.png"
+    },
+    {
+      "time": 26.436,
+      "kind": "action",
+      "message": "key ctrl+4"
+    },
+    {
+      "time": 27.093,
+      "kind": "capture",
+      "message": "responsive-1120-chart",
+      "file": "responsive-1120-chart.png"
+    },
+    {
+      "time": 27.133,
+      "kind": "action",
+      "message": "key ctrl+6"
+    },
+    {
+      "time": 27.764,
+      "kind": "capture",
+      "message": "responsive-1120-stations",
+      "file": "responsive-1120-stations.png"
+    },
+    {
+      "time": 27.946,
+      "kind": "action",
+      "message": "mouse-click 'Книги и подкасты' occurrence=0 button=1 at=749,823"
+    },
+    {
+      "time": 28.582,
+      "kind": "capture",
+      "message": "responsive-1120-nonmusic",
+      "file": "responsive-1120-nonmusic.png"
+    },
+    {
+      "time": 28.62,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 29.293,
+      "kind": "action",
+      "message": "mouse-click 'Плейлисты' occurrence=0 button=1 at=1292,637"
+    },
+    {
+      "time": 30.12,
+      "kind": "action",
+      "message": "mouse-click 'Плейлист Synthetic Fixture Playlist' occurrence=0 button=1 at=743,1039"
+    },
+    {
+      "time": 30.949,
+      "kind": "capture",
+      "message": "responsive-1120-playlist-detail",
+      "file": "responsive-1120-playlist-detail.png"
+    },
+    {
+      "time": 31.237,
+      "kind": "action",
+      "message": "mouse-click 'Назад' occurrence=0 button=1 at=898,608"
+    },
+    {
+      "time": 31.683,
+      "kind": "action",
+      "message": "key ctrl+q"
+    },
+    {
+      "time": 32.495,
+      "kind": "capture",
+      "message": "responsive-1120-queue-player",
+      "file": "responsive-1120-queue-player.png"
+    },
+    {
+      "time": 32.52,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 32.896,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 33.664,
+      "kind": "capture",
+      "message": "responsive-1120-now-playing",
+      "file": "responsive-1120-now-playing.png"
+    },
+    {
+      "time": 33.692,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 34.085,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 34.874,
+      "kind": "capture",
+      "message": "responsive-1120-settings",
+      "file": "responsive-1120-settings.png"
+    },
+    {
+      "time": 34.917,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 35.439,
+      "kind": "action",
+      "message": "resize 1440x800"
+    },
+    {
+      "time": 36.289,
+      "kind": "action",
+      "message": "key ctrl+1"
+    },
+    {
+      "time": 37.024,
+      "kind": "capture",
+      "message": "responsive-1440-home-player",
+      "file": "responsive-1440-home-player.png"
+    },
+    {
+      "time": 37.063,
+      "kind": "action",
+      "message": "key ctrl+2"
+    },
+    {
+      "time": 38.056,
+      "kind": "capture",
+      "message": "responsive-1440-wave-player",
+      "file": "responsive-1440-wave-player.png"
+    },
+    {
+      "time": 38.096,
+      "kind": "action",
+      "message": "key ctrl+f"
+    },
+    {
+      "time": 38.629,
+      "kind": "capture",
+      "message": "responsive-1440-search",
+      "file": "responsive-1440-search.png"
+    },
+    {
+      "time": 38.67,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 39.226,
+      "kind": "capture",
+      "message": "responsive-1440-library-player",
+      "file": "responsive-1440-library-player.png"
+    },
+    {
+      "time": 39.27,
+      "kind": "action",
+      "message": "key ctrl+4"
+    },
+    {
+      "time": 39.958,
+      "kind": "capture",
+      "message": "responsive-1440-chart",
+      "file": "responsive-1440-chart.png"
+    },
+    {
+      "time": 40.002,
+      "kind": "action",
+      "message": "key ctrl+6"
+    },
+    {
+      "time": 40.649,
+      "kind": "capture",
+      "message": "responsive-1440-stations",
+      "file": "responsive-1440-stations.png"
+    },
+    {
+      "time": 40.843,
+      "kind": "action",
+      "message": "mouse-click 'Книги и подкасты' occurrence=0 button=1 at=749,823"
+    },
+    {
+      "time": 41.503,
+      "kind": "capture",
+      "message": "responsive-1440-nonmusic",
+      "file": "responsive-1440-nonmusic.png"
+    },
+    {
+      "time": 41.542,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 42.217,
+      "kind": "action",
+      "message": "mouse-click 'Плейлисты' occurrence=0 button=1 at=1612,637"
+    },
+    {
+      "time": 43.021,
+      "kind": "action",
+      "message": "mouse-click 'Плейлист Synthetic Fixture Playlist' occurrence=0 button=1 at=743,1039"
+    },
+    {
+      "time": 43.786,
+      "kind": "capture",
+      "message": "responsive-1440-playlist-detail",
+      "file": "responsive-1440-playlist-detail.png"
+    },
+    {
+      "time": 44.054,
+      "kind": "action",
+      "message": "mouse-click 'Назад' occurrence=0 button=1 at=898,608"
+    },
+    {
+      "time": 44.497,
+      "kind": "action",
+      "message": "key ctrl+q"
+    },
+    {
+      "time": 45.315,
+      "kind": "capture",
+      "message": "responsive-1440-queue-player",
+      "file": "responsive-1440-queue-player.png"
+    },
+    {
+      "time": 45.339,
+      "kind": "action",
+      "message": "key escape"
+    },
+    {
+      "time": 45.716,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 46.483,
+      "kind": "capture",
+      "message": "responsive-1440-now-playing",
+      "file": "responsive-1440-now-playing.png"
+    },
+    {
+      "time": 46.506,
+      "kind": "action",
+      "message": "key w"
+    },
+    {
+      "time": 46.897,
+      "kind": "action",
+      "message": "key ctrl+5"
+    },
+    {
+      "time": 47.738,
+      "kind": "capture",
+      "message": "responsive-1440-settings",
+      "file": "responsive-1440-settings.png"
+    },
+    {
+      "time": 47.779,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 48.282,
+      "kind": "check",
+      "message": "PASS responsive widths completed",
+      "detail": "900,1120,1440"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": ""
+}

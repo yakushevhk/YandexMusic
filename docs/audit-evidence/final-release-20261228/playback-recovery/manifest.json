@@ -1,0 +1,56 @@
+{
+  "binary": "/home/ubuntu/repos/YandexMusic/target/release/yandexfast",
+  "viewport": [
+    1024,
+    800
+  ],
+  "theme": "dark",
+  "language": "ru",
+  "authenticated_fixture": true,
+  "exit_code": -15,
+  "window_mapped_seconds": 1.2275121212005615,
+  "checks": [],
+  "records": [
+    {
+      "time": 1.361,
+      "kind": "launch",
+      "message": "pid=517227 viewport=1024x800 theme=dark locale=ru auth=True"
+    },
+    {
+      "time": 6.016,
+      "kind": "action",
+      "message": "key ctrl+3"
+    },
+    {
+      "time": 6.989,
+      "kind": "action",
+      "message": "mouse-click 'Треки' occurrence=0 button=1 modifiers=none at=1093,693"
+    },
+    {
+      "time": 7.641,
+      "kind": "action",
+      "message": "mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1382,771"
+    },
+    {
+      "time": 9.013,
+      "kind": "capture",
+      "message": "playback-error-malformed-local-fixture",
+      "file": "playback-error-malformed-local-fixture.png"
+    },
+    {
+      "time": 9.158,
+      "kind": "action",
+      "message": "mouse-click 'Мне нравится' occurrence=1 button=1 modifiers=none at=1382,771"
+    },
+    {
+      "time": 11.656,
+      "kind": "capture",
+      "message": "playback-recovered-local-tone",
+      "file": "playback-recovered-local-tone.png"
+    }
+  ],
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stderr_tail": "",
+  "audio_http_requests": []
+}
