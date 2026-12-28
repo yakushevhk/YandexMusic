@@ -350,7 +350,7 @@ fn color_accent_text() -> gpui_kit::Hsla {
     gpui_kit::Hsla {
         h: 1.0 / 6.0,
         s: 1.0,
-        l: if light_theme() { 0.28 } else { 0.5 },
+        l: if light_theme() { 0.22 } else { 0.5 },
         a: 1.0,
     }
 }
@@ -449,13 +449,53 @@ fn color_dim() -> gpui_kit::Hsla {
     gpui_kit::Hsla {
         h: 0.0,
         s: 0.0,
-        l: if light_theme() { 0.4 } else { 0.302 },
+        l: if light_theme() { 0.4 } else { 0.52 },
         a: 1.0,
     }
 }
 
 fn color_brand() -> gpui_kit::Hsla {
     color_yellow()
+}
+
+fn focus_ring_color() -> gpui_kit::Hsla {
+    if light_theme() {
+        color_accent_text()
+    } else {
+        color_yellow()
+    }
+}
+
+fn focus_surface() -> gpui_kit::Hsla {
+    if light_theme() {
+        color_accent_text().opacity(0.16)
+    } else {
+        color_yellow().opacity(0.18)
+    }
+}
+
+fn wave_ink(alpha: f32) -> gpui_kit::Hsla {
+    if light_theme() {
+        color_fg().opacity(alpha)
+    } else {
+        ON_VIVID.opacity(alpha)
+    }
+}
+
+fn wave_solid_ink() -> gpui_kit::Hsla {
+    if light_theme() {
+        color_fg()
+    } else {
+        ON_VIVID
+    }
+}
+
+fn wave_accent() -> gpui_kit::Hsla {
+    if light_theme() {
+        color_accent_text()
+    } else {
+        color_yellow()
+    }
 }
 
 static COVER_PREFETCH_IN_FLIGHT: LazyLock<Mutex<HashSet<String>>> =
@@ -3740,7 +3780,11 @@ fn continue_base_card(
         .overflow_hidden()
         .bg(background)
         .cursor_pointer()
-        .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
+        .focus_visible(|this| {
+            this.bg(focus_surface())
+                .border_1()
+                .border_color(focus_ring_color())
+        })
         .child(
             div()
                 .absolute()
@@ -3954,7 +3998,11 @@ fn continue_last_played_card(
                         .cursor_pointer()
                         .bg(color_yellow())
                         .text_color(ON_YELLOW)
-                        .focus_visible(|this| this.bg(color_yellow_hover()))
+                        .focus_visible(|this| {
+                            this.bg(color_yellow_hover())
+                                .border_1()
+                                .border_color(ON_YELLOW)
+                        })
                         .child(
                             svg()
                                 .data(if playing {
@@ -4489,7 +4537,11 @@ fn canonical_switch(
         })
         .border_1()
         .border_color(color_fg().opacity(0.0))
-        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+        .focus_visible(|this| {
+            this.bg(focus_surface())
+                .border_1()
+                .border_color(focus_ring_color())
+        })
         .relative()
         .cursor_pointer()
         .child(
@@ -4746,7 +4798,9 @@ fn canonical_player_icon_button(
         .hover(|style| style.text_color(color_fg()))
         .focus_visible(|style| {
             style
-                .bg(color_yellow().opacity(0.18))
+                .bg(focus_surface())
+                .border_1()
+                .border_color(focus_ring_color())
                 .text_color(color_fg())
         })
         .child(if let Some(data) = canonical_player_icon_data(icon) {
@@ -4804,7 +4858,11 @@ fn canonical_player_play_button(
             color_yellow()
         })
         .text_color(foreground)
-        .focus_visible(|this| this.bg(color_yellow_hover()))
+        .focus_visible(|this| {
+            this.bg(color_yellow_hover())
+                .border_1()
+                .border_color(ON_YELLOW)
+        })
         .child(if loading {
             gpui_kit::component::spinner::Spinner::new()
                 .with_size(px(20.))
@@ -4850,7 +4908,12 @@ fn canonical_player_speed_button(
         .cursor_pointer()
         .text_color(color_muted())
         .hover(|this| this.text_color(color_fg()))
-        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)).text_color(color_fg()))
+        .focus_visible(|this| {
+            this.bg(focus_surface())
+                .border_1()
+                .border_color(focus_ring_color())
+                .text_color(color_fg())
+        })
         .child(
             div()
                 .text_size(px(14.))
@@ -4907,8 +4970,8 @@ fn carousel_arrow_button(
             }
         })
         .focus_visible(|this| {
-            this.border_color(color_yellow())
-                .bg(color_yellow().opacity(0.18))
+            this.border_color(focus_ring_color())
+                .bg(focus_surface())
                 .text_color(color_fg())
         })
         .on_click(move |_, window, cx| {
@@ -5328,11 +5391,11 @@ fn karaoke_word_row(
                 .line_height(px(size + 8.0))
                 .font_bold()
                 .text_color(if word_progress >= 0.92 {
-                    color_yellow()
+                    wave_accent()
                 } else if word_progress > 0.0 {
-                    color_yellow().opacity(0.58)
+                    wave_accent().opacity(0.62)
                 } else {
-                    color_accent_text().opacity(0.38)
+                    wave_ink(0.42)
                 })
                 .child(word)
         }))
@@ -5368,7 +5431,7 @@ fn wave_karaoke_block(
             .truncate()
             .text_size(px(side_size))
             .line_height(px(side_size + 4.0))
-            .text_color(ON_VIVID.opacity(opacity))
+            .text_color(wave_ink(opacity))
             .child(text)
     };
     div()
@@ -5431,11 +5494,11 @@ fn wave_karaoke_block(
                                 .line_height(px(current_size + 5.0))
                                 .font_bold()
                                 .text_color(if word_progress >= 0.92 {
-                                    color_yellow()
+                                    wave_accent()
                                 } else if word_progress > 0.0 {
-                                    color_yellow().opacity(0.58)
+                                    wave_accent().opacity(0.62)
                                 } else {
-                                    ON_VIVID.opacity(0.42)
+                                    wave_ink(0.42)
                                 })
                                 .child(word)
                         }))
@@ -5446,13 +5509,13 @@ fn wave_karaoke_block(
                             .w(px(max_width * 0.42))
                             .h(px(2.))
                             .rounded_full()
-                            .bg(ON_VIVID.opacity(0.12))
+                            .bg(wave_ink(0.12))
                             .child(
                                 div()
                                     .h_full()
                                     .w(relative(line_progress.clamp(0.02, 1.0)))
                                     .rounded_full()
-                                    .bg(color_yellow().opacity(0.82)),
+                                    .bg(wave_accent().opacity(0.82)),
                             ),
                     )
                 }),
@@ -5524,31 +5587,31 @@ fn wave_circle_control(
         .rounded_full()
         .cursor_pointer()
         .bg(if emphasized {
-            color_yellow().opacity(0.18)
+            wave_accent().opacity(0.18)
         } else {
-            ON_VIVID.opacity(0.07)
+            wave_ink(0.07)
         })
         .border_1()
         .border_color(if emphasized {
-            color_yellow().opacity(0.42)
+            wave_accent().opacity(0.42)
         } else {
-            ON_VIVID.opacity(0.11)
+            wave_ink(0.11)
         })
         .child(Icon::new(icon).small().text_color(if emphasized {
-            color_yellow()
+            wave_accent()
         } else {
-            ON_VIVID.opacity(0.84)
+            wave_ink(0.84)
         }))
         .hover(|this| {
             this.bg(if emphasized {
-                color_yellow().opacity(0.25)
+                wave_accent().opacity(0.25)
             } else {
-                ON_VIVID.opacity(0.13)
+                wave_ink(0.13)
             })
         })
         .focus_visible(|this| {
-            this.bg(color_yellow().opacity(0.2))
-                .border_color(color_yellow())
+            this.bg(wave_accent().opacity(0.2))
+                .border_color(wave_accent())
         })
 }
 
@@ -6813,7 +6876,12 @@ fn canonical_mix_grid_card(
         .h(px(width))
         .flex_shrink_0()
         .cursor_pointer()
-        .focus_visible(|this| this.bg(color_yellow().opacity(0.14)).rounded(px(8.)))
+        .focus_visible(|this| {
+            this.bg(focus_surface())
+                .border_1()
+                .border_color(focus_ring_color())
+                .rounded(px(8.))
+        })
         .child(
             div()
                 .v_flex()
@@ -6946,7 +7014,7 @@ fn canonical_mixes_page_card(
         .bg(color_fg().opacity(if light_theme() { 0.07 } else { 0.08 }))
         .hover(|this| this.bg(color_fg().opacity(if light_theme() { 0.1 } else { 0.12 })))
         .cursor_pointer()
-        .focus_visible(|this| this.border_color(color_yellow()))
+        .focus_visible(|this| this.border_color(focus_ring_color()))
         .v_flex()
         .items_center()
         .px(px(10.))
@@ -8174,13 +8242,25 @@ impl YandexFast {
             theme.button_primary_hover = color_yellow_hover();
             theme.button_primary_active = color_yellow_pressed();
             theme.button_primary_foreground = ON_YELLOW;
-            theme.accent = color_yellow().opacity(0.18);
+            theme.accent = if light_theme() {
+                color_accent_text().opacity(0.16)
+            } else {
+                color_yellow().opacity(0.18)
+            };
             theme.accent_foreground = color_accent_text();
             theme.link = color_accent_text();
             theme.caret = color_accent_text();
-            theme.ring = color_yellow().opacity(0.55);
-            theme.selection = color_yellow().opacity(0.28);
-            theme.progress_bar = color_yellow();
+            theme.ring = focus_ring_color();
+            theme.selection = if light_theme() {
+                color_accent_text().opacity(0.22)
+            } else {
+                color_yellow().opacity(0.28)
+            };
+            theme.progress_bar = if light_theme() {
+                color_accent_text()
+            } else {
+                color_yellow()
+            };
             theme.list_hover = color_fg().opacity(0.08);
             theme.radius = px(8.);
             theme.radius_lg = px(16.);
@@ -10365,70 +10445,12 @@ impl YandexFast {
                         };
                         this.set_page(Page::Home);
                         if local_fixture {
-                            if let Some(tracks) = fixture_tracks_if_configured() {
-                                let liked_track_ids = tracks
-                                    .iter()
-                                    .map(|track| track.id.clone())
-                                    .collect::<Vec<_>>();
-                                let liked_tracks_cursor = liked_track_ids.len();
-                                this.library = Some(Arc::new(LibraryData {
-                                    liked_tracks: tracks.clone(),
-                                    liked_track_ids,
-                                    liked_tracks_cursor,
-                                    playlists: vec![Playlist {
-                                        uid: 0,
-                                        kind: 1,
-                                        title: "Synthetic Fixture Playlist".into(),
-                                        owner: "local-fixture".into(),
-                                        track_count: tracks.len() as u32,
-                                        cover_uri: fixture_detail_cover(&tracks),
-                                        revision: 1,
-                                        ..Default::default()
-                                    }],
-                                    albums: vec![Album {
-                                        id: "fixture-album".into(),
-                                        title: "Synthetic Fixture Album".into(),
-                                        artists: vec!["Synthetic Fixture".into()],
-                                        year: "2026".into(),
-                                        cover_uri: fixture_detail_cover(&tracks),
-                                        track_count: tracks
-                                            .iter()
-                                            .filter(|track| track.content_type.is_empty())
-                                            .count()
-                                            as u32,
-                                        ..Default::default()
-                                    }],
-                                    artists: vec![Artist {
-                                        id: "fixture-artist".into(),
-                                        name: "Synthetic Fixture".into(),
-                                        cover_uri: fixture_detail_cover(&tracks),
-                                        ..Default::default()
-                                    }],
-                                    podcasts: vec![Album {
-                                        id: "fixture-podcast".into(),
-                                        title: "Synthetic Podcast".into(),
-                                        artists: vec!["Synthetic Fixture".into()],
-                                        year: "2026".into(),
-                                        cover_uri: fixture_detail_cover(&tracks),
-                                        track_count: tracks
-                                            .iter()
-                                            .filter(|track| !track.content_type.is_empty())
-                                            .count()
-                                            as u32,
-                                        content_type: "podcast".into(),
-                                        ..Default::default()
-                                    }],
-                                }));
-                                this.liked_ids = tracks.iter().map(|track| track.id.clone()).collect();
+                            if std::env::var_os("YANDEXFAST_TEST_LIBRARY_FAIL_ONCE").is_some() {
+                                this.library = None;
                                 this.library_loading = false;
-                                this.library_failed = false;
-                                let cover_urls: Vec<String> = cover_urls_for_tracks(&tracks)
-                                    .into_iter()
-                                    .filter(|url| fixture_loopback_http_url(url))
-                                    .collect();
-                                if !cover_urls.is_empty() {
-                                    this.prefetch_covers(cover_urls, cx);
-                                }
+                                this.library_failed = true;
+                            } else if let Some(tracks) = fixture_tracks_if_configured() {
+                                this.apply_local_fixture_library(tracks, cx);
                             }
                         }
                         if !local_fixture || std::env::var_os("YANDEXFAST_TEST_API_BASE").is_some() {
@@ -11225,8 +11247,85 @@ impl YandexFast {
         }
     }
 
+    fn apply_local_fixture_library(&mut self, tracks: Vec<Track>, cx: &mut Context<Self>) {
+        let liked_track_ids = tracks
+            .iter()
+            .map(|track| track.id.clone())
+            .collect::<Vec<_>>();
+        let liked_tracks_cursor = liked_track_ids.len();
+        self.library = Some(Arc::new(LibraryData {
+            liked_tracks: tracks.clone(),
+            liked_track_ids,
+            liked_tracks_cursor,
+            playlists: vec![Playlist {
+                uid: 0,
+                kind: 1,
+                title: "Synthetic Fixture Playlist".into(),
+                owner: "local-fixture".into(),
+                track_count: tracks.len() as u32,
+                cover_uri: fixture_detail_cover(&tracks),
+                revision: 1,
+                ..Default::default()
+            }],
+            albums: vec![Album {
+                id: "fixture-album".into(),
+                title: "Synthetic Fixture Album".into(),
+                artists: vec!["Synthetic Fixture".into()],
+                year: "2026".into(),
+                cover_uri: fixture_detail_cover(&tracks),
+                track_count: tracks
+                    .iter()
+                    .filter(|track| track.content_type.is_empty())
+                    .count() as u32,
+                ..Default::default()
+            }],
+            artists: vec![Artist {
+                id: "fixture-artist".into(),
+                name: "Synthetic Fixture".into(),
+                cover_uri: fixture_detail_cover(&tracks),
+                ..Default::default()
+            }],
+            podcasts: vec![Album {
+                id: "fixture-podcast".into(),
+                title: "Synthetic Podcast".into(),
+                artists: vec!["Synthetic Fixture".into()],
+                year: "2026".into(),
+                cover_uri: fixture_detail_cover(&tracks),
+                track_count: tracks
+                    .iter()
+                    .filter(|track| !track.content_type.is_empty())
+                    .count() as u32,
+                content_type: "podcast".into(),
+                ..Default::default()
+            }],
+        }));
+        self.liked_ids = tracks.iter().map(|track| track.id.clone()).collect();
+        self.library_loading = false;
+        self.library_failed = false;
+        let cover_urls: Vec<String> = cover_urls_for_tracks(&tracks)
+            .into_iter()
+            .filter(|url| fixture_loopback_http_url(url))
+            .collect();
+        if !cover_urls.is_empty() {
+            self.prefetch_covers(cover_urls, cx);
+        }
+    }
+
     fn load_library(&mut self, cx: &mut Context<Self>) {
         if self.token.is_empty() || self.library_loading {
+            return;
+        }
+        if self.token == "local-device-fixture-token" {
+            self.library_loading = true;
+            self.library_failed = false;
+            cx.notify();
+            if let Some(tracks) = fixture_tracks_if_configured() {
+                self.apply_local_fixture_library(tracks, cx);
+            } else {
+                self.library_loading = false;
+                self.library_failed = true;
+            }
+            cx.notify();
             return;
         }
         let Some(account) = self.account.clone() else {
@@ -16183,7 +16282,11 @@ impl YandexFast {
                             this.bg(hover_bg)
                         }
                     })
-                    .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
+                    .focus_visible(|this| {
+                        this.bg(focus_surface())
+                            .border_1()
+                            .border_color(focus_ring_color())
+                    })
                     .child(Icon::new($icon).with_size(px(24.)).text_color(fg))
                     .child($label)
                     .on_click(move |event, window, cx| {
@@ -16486,7 +16589,11 @@ impl YandexFast {
                         .justify_start()
                         .when(selected, |this| this.bg(fg.opacity(0.1)))
                         .hover(|this| this.bg(fg.opacity(if selected { 0.1 } else { 0.08 })))
-                        .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
+                        .focus_visible(|this| {
+                            this.bg(focus_surface())
+                                .border_1()
+                                .border_color(focus_ring_color())
+                        })
                         .child(
                             div()
                                 .h_flex()
@@ -16566,7 +16673,11 @@ impl YandexFast {
                         .justify_start()
                         .when(selected, |this| this.bg(fg.opacity(0.1)))
                         .hover(|this| this.bg(fg.opacity(if selected { 0.1 } else { 0.08 })))
-                        .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
+                        .focus_visible(|this| {
+                            this.bg(focus_surface())
+                                .border_1()
+                                .border_color(focus_ring_color())
+                        })
                         .child(
                             div()
                                 .h_flex()
@@ -16776,7 +16887,10 @@ impl YandexFast {
                     .text_color(color_muted())
                     .hover(|this| this.bg(color_fg().opacity(0.08)).text_color(color_fg()))
                     .focus_visible(|this| {
-                        this.bg(color_yellow().opacity(0.18)).text_color(color_fg())
+                        this.bg(focus_surface())
+                            .border_1()
+                            .border_color(focus_ring_color())
+                            .text_color(color_fg())
                     })
                     .when_some(icon, |this, icon| {
                         this.child(Icon::new(icon).size_5().text_color(color_muted()))
@@ -17196,7 +17310,7 @@ impl YandexFast {
                         .py_3()
                         .cursor_pointer()
                         .hover(|this| this.bg(color_fg().opacity(0.08)))
-                        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+                        .focus_visible(|this| this.bg(focus_surface()).border_1().border_color(focus_ring_color()))
                         .child(
                             div()
                                 .h_flex()
@@ -17522,7 +17636,11 @@ impl YandexFast {
                         .line_height(px(18.))
                         .text_color(color_fg())
                         .hover(|this| this.bg(color_fg().opacity(0.08)))
-                        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+                        .focus_visible(|this| {
+                            this.bg(focus_surface())
+                                .border_1()
+                                .border_color(focus_ring_color())
+                        })
                         .child(self.eq_preset_label(preset))
                         .when(selected, |this| {
                             this.child(Icon::new(IconName::Check).size_5().text_color(color_fg()))
@@ -17639,7 +17757,12 @@ impl YandexFast {
             .bg(color_fg().opacity(0.08))
             .text_color(color_fg())
             .hover(|this| this.bg(color_fg().opacity(0.12)).text_color(color_fg()))
-            .focus_visible(|this| this.bg(color_yellow().opacity(0.22)).text_color(color_fg()))
+            .focus_visible(|this| {
+                this.bg(focus_surface())
+                    .border_1()
+                    .border_color(focus_ring_color())
+                    .text_color(color_fg())
+            })
             .child(Icon::new(IconName::Close).size_5())
             .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
                 cx.stop_propagation();
@@ -17659,18 +17782,22 @@ impl YandexFast {
             .justify_center()
             .cursor_pointer()
             .bg(color_yellow())
-            .text_color(color_black())
+            .text_color(ON_YELLOW)
             .text_size(px(14.))
             .line_height(px(20.))
             .font_medium()
             .hover(|this| this.bg(color_yellow_hover()))
-            .focus_visible(|this| this.bg(color_yellow_hover()))
+            .focus_visible(|this| {
+                this.bg(color_yellow_hover())
+                    .border_1()
+                    .border_color(ON_YELLOW)
+            })
             .child(
                 div()
                     .h_flex()
                     .items_center()
                     .gap_2()
-                    .child(Icon::new(IconName::Play).size_5().text_color(color_black()))
+                    .child(Icon::new(IconName::Play).size_5().text_color(ON_YELLOW))
                     .child(listen_label),
             )
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
@@ -17699,7 +17826,12 @@ impl YandexFast {
             .bg(color_fg().opacity(0.08))
             .text_color(color_fg())
             .hover(|this| this.bg(color_fg().opacity(0.12)).text_color(color_fg()))
-            .focus_visible(|this| this.bg(color_yellow().opacity(0.22)).text_color(color_fg()))
+            .focus_visible(|this| {
+                this.bg(focus_surface())
+                    .border_1()
+                    .border_color(focus_ring_color())
+                    .text_color(color_fg())
+            })
             .child(Icon::new(IconName::Heart).size_5())
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 cx.stop_propagation();
@@ -17722,7 +17854,12 @@ impl YandexFast {
             .bg(color_fg().opacity(0.08))
             .text_color(color_fg())
             .hover(|this| this.bg(color_fg().opacity(0.12)).text_color(color_fg()))
-            .focus_visible(|this| this.bg(color_yellow().opacity(0.22)).text_color(color_fg()))
+            .focus_visible(|this| {
+                this.bg(focus_surface())
+                    .border_1()
+                    .border_color(focus_ring_color())
+                    .text_color(color_fg())
+            })
             .child(Icon::new(IconName::Ellipsis).size_5())
             .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 cx.stop_propagation();
@@ -17768,7 +17905,11 @@ impl YandexFast {
                     .items_center()
                     .gap_4()
                     .cursor_pointer()
-                    .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+                    .focus_visible(|this| {
+                        this.bg(focus_surface())
+                            .border_1()
+                            .border_color(focus_ring_color())
+                    })
                     .child(cover(album_cover_url, 58.0, false))
                     .child(
                         div()
@@ -19132,7 +19273,11 @@ impl YandexFast {
                     })
                     .cursor_pointer()
                     .justify_start()
-                    .focus_visible(|this| this.bg(color_yellow().opacity(0.2)))
+                    .focus_visible(|this| {
+                        this.bg(focus_surface())
+                            .border_1()
+                            .border_color(focus_ring_color())
+                    })
                     .text_color(color_fg())
                     .child(
                         div()
@@ -19229,7 +19374,11 @@ impl YandexFast {
             .rounded_3xl()
             .cursor_pointer()
             .hover(|this| this.bg(color_fg().opacity(0.08)))
-            .focus_visible(|this| this.bg(color_fg().opacity(0.08)))
+            .focus_visible(|this| {
+                this.bg(focus_surface())
+                    .border_1()
+                    .border_color(focus_ring_color())
+            })
             .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
                 let y: f32 = event.position.y.into();
                 if this.nav_tooltip_label != Some(label) || (this.nav_tooltip_y - y).abs() > 2.0 {
@@ -19256,14 +19405,14 @@ impl YandexFast {
                 .pl(px(if very_short_nav { 6.0 } else { 12.0 }))
                 .pr(px(if very_short_nav { 6.0 } else { 12.0 }))
         } else {
-            item.w_full().pl_3().pr_6()
+            item.w_full().pl_2().pr_2()
         };
         item.child(
             div()
                 .relative()
                 .h_flex()
                 .w_full()
-                .gap_3()
+                .gap_2()
                 .items_center()
                 .when(collapsed, |this| this.justify_center())
                 .text_color(color_fg())
@@ -19491,7 +19640,12 @@ impl YandexFast {
             .w(px(172.))
             .flex_shrink_0()
             .accessibility_label(format!("{title}, {subtitle}"))
-            .focus_visible(|this| this.bg(color_yellow().opacity(0.14)).rounded(px(8.)))
+            .focus_visible(|this| {
+                this.bg(focus_surface())
+                    .border_1()
+                    .border_color(focus_ring_color())
+                    .rounded(px(8.))
+            })
             .child(
                 div()
                     .v_flex()
@@ -19900,7 +20054,12 @@ impl YandexFast {
             .w(px(card_width))
             .flex_shrink_0()
             .accessibility_label(accessibility_label)
-            .focus_visible(|this| this.bg(color_yellow().opacity(0.14)).rounded(px(8.)))
+            .focus_visible(|this| {
+                this.bg(focus_surface())
+                    .border_1()
+                    .border_color(focus_ring_color())
+                    .rounded(px(8.))
+            })
             .child(
                 div()
                     .v_flex()
@@ -20921,7 +21080,11 @@ impl YandexFast {
         .rounded_lg();
         let item = item.py_2().w_full().justify_start();
         item.accessibility_label(format!("Плейлист {}", playlist.title))
-            .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+            .focus_visible(|this| {
+                this.bg(focus_surface())
+                    .border_1()
+                    .border_color(focus_ring_color())
+            })
             .child(
                 div()
                     .h_flex()
@@ -20983,7 +21146,11 @@ impl YandexFast {
             .w_full()
             .justify_start()
             .accessibility_label(format!("Альбом {}", album.title))
-            .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+            .focus_visible(|this| {
+                this.bg(focus_surface())
+                    .border_1()
+                    .border_color(focus_ring_color())
+            })
             .child(
                 div()
                     .h_flex()
@@ -21047,7 +21214,11 @@ impl YandexFast {
             .w_full()
             .justify_start()
             .accessibility_label(format!("Артист {}", artist.name))
-            .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+            .focus_visible(|this| {
+                this.bg(focus_surface())
+                    .border_1()
+                    .border_color(focus_ring_color())
+            })
             .child(
                 div()
                     .h_flex()
@@ -21183,7 +21354,11 @@ impl YandexFast {
             .rounded_lg()
             .cursor_pointer()
             .hover(|this| this.bg(color_fg().opacity(0.055)))
-            .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+            .focus_visible(|this| {
+                this.bg(focus_surface())
+                    .border_1()
+                    .border_color(focus_ring_color())
+            })
             .child(cover(
                 liked_cover_url,
                 if dense_sidebar { 32.0 } else { 40.0 },
@@ -21342,7 +21517,10 @@ impl YandexFast {
                                 .cursor_pointer()
                                 .opacity(if self.sidebar_hovered { 1.0 } else { 0.0 })
                                 .focus_visible(|this| {
-                                    this.opacity(1.0).bg(color_yellow().opacity(0.22))
+                                    this.opacity(1.0)
+                                        .bg(focus_surface())
+                                        .border_1()
+                                        .border_color(focus_ring_color())
                                 })
                                 .child(
                                     Icon::new(if collapsed {
@@ -21377,7 +21555,12 @@ impl YandexFast {
                         .justify_center()
                         .cursor_pointer()
                         .opacity(if self.sidebar_hovered { 1.0 } else { 0.0 })
-                        .focus_visible(|this| this.opacity(1.0).bg(color_yellow().opacity(0.22)))
+                        .focus_visible(|this| {
+                            this.opacity(1.0)
+                                .bg(focus_surface())
+                                .border_1()
+                                .border_color(focus_ring_color())
+                        })
                         .child(
                             Icon::new(IconName::ChevronRight)
                                 .with_size(px(14.))
@@ -21502,7 +21685,11 @@ impl YandexFast {
                         .cursor_pointer()
                         .justify_start()
                         .hover(|this| this.bg(color_fg().opacity(0.055)))
-                        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+                        .focus_visible(|this| {
+                            this.bg(focus_surface())
+                                .border_1()
+                                .border_color(focus_ring_color())
+                        })
                         .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
                             this.overlay_return_focus = window.focused(cx);
                             this.open_context_menu(
@@ -22001,7 +22188,12 @@ impl YandexFast {
             .w(px(card_width))
             .flex_shrink_0()
             .cursor_pointer()
-            .focus_visible(|this| this.bg(color_yellow().opacity(0.14)).rounded(px(8.)))
+            .focus_visible(|this| {
+                this.bg(focus_surface())
+                    .border_1()
+                    .border_color(focus_ring_color())
+                    .rounded(px(8.))
+            })
             .child(
                 div()
                     .relative()
@@ -22053,7 +22245,7 @@ impl YandexFast {
                                             .text_size(px(12.))
                                             .line_height(px(16.))
                                             .font_bold()
-                                            .text_color(color_black().opacity(0.5))
+                                            .text_color(ON_YELLOW.opacity(0.72))
                                             .child(month.to_uppercase()),
                                     )
                                     .child(
@@ -22061,7 +22253,7 @@ impl YandexFast {
                                             .text_size(px(26.))
                                             .line_height(px(28.))
                                             .font_bold()
-                                            .text_color(color_black().opacity(0.9))
+                                            .text_color(ON_YELLOW)
                                             .child(day),
                                     )
                                     .child(
@@ -22069,7 +22261,7 @@ impl YandexFast {
                                             .text_size(px(12.))
                                             .line_height(px(16.))
                                             .font_bold()
-                                            .text_color(color_black().opacity(0.5))
+                                            .text_color(ON_YELLOW.opacity(0.72))
                                             .child(weekday.to_uppercase()),
                                     ),
                             ),
@@ -22306,7 +22498,11 @@ impl YandexFast {
                 .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
                 .cursor_pointer()
                 .hover(|this| this.bg(color_fg().opacity(0.12)))
-                .focus_visible(|this| this.bg(color_yellow().opacity(0.2)))
+                .focus_visible(|this| {
+                    this.bg(focus_surface())
+                        .border_1()
+                        .border_color(focus_ring_color())
+                })
                 .child(
                     div()
                         .truncate()
@@ -22504,7 +22700,11 @@ impl YandexFast {
                                     .rounded_full()
                                     .px_3()
                                     .py_1()
-                                    .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+                                    .focus_visible(|this| {
+                                        this.bg(focus_surface())
+                                            .border_1()
+                                            .border_color(focus_ring_color())
+                                    })
                                     .child(
                                         svg()
                                             .data(if hero_wave_active {
@@ -22549,7 +22749,11 @@ impl YandexFast {
                                     .bg(color_fg().opacity(0.08))
                                     .cursor_pointer()
                                     .hover(|this| this.bg(color_fg().opacity(0.12)))
-                                    .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
+                                    .focus_visible(|this| {
+                                        this.bg(focus_surface())
+                                            .border_1()
+                                            .border_color(focus_ring_color())
+                                    })
                                     .child(Icon::new(IconName::ListFilter).size_4().text_color(
                                         vivid.opacity(if light_theme() { 0.9 } else { 0.86 }),
                                     ))
@@ -22593,7 +22797,11 @@ impl YandexFast {
                 .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
                 .cursor_pointer()
                 .hover(|this| this.bg(color_fg().opacity(0.08)))
-                .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+                .focus_visible(|this| {
+                    this.bg(focus_surface())
+                        .border_1()
+                        .border_color(focus_ring_color())
+                })
                 .when(!cover_urls.is_empty(), |this| {
                     this.child(
                         div().h_flex().flex_shrink_0().children(
@@ -22724,7 +22932,11 @@ impl YandexFast {
                                         .rounded_xl()
                                         .bg(color_fg().opacity(0.07))
                                         .cursor_pointer()
-                                        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+                                        .focus_visible(|this| {
+                                            this.bg(focus_surface())
+                                                .border_1()
+                                                .border_color(focus_ring_color())
+                                        })
                                         .child(cover(entry.track.cover_url("120x120"), 54.0, false))
                                         .child(
                                             div()
@@ -22821,7 +23033,11 @@ impl YandexFast {
                                 .rounded_xl()
                                 .bg(color_fg().opacity(0.07))
                                 .cursor_pointer()
-                                .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+                                .focus_visible(|this| {
+                                    this.bg(focus_surface())
+                                        .border_1()
+                                        .border_color(focus_ring_color())
+                                })
                                 .child(cover(track.cover_url("160x160"), 54.0, false))
                                 .child(
                                     div()
@@ -23064,10 +23280,7 @@ impl YandexFast {
                     this.bg(outline_hover).border_color(outline_hover)
                 }
             })
-            .focus_visible(|this| {
-                this.bg(color_yellow().opacity(0.2))
-                    .border_color(color_yellow())
-            })
+            .focus_visible(|this| this.bg(focus_surface()).border_color(focus_ring_color()))
             .child(label)
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.search_filter = filter;
@@ -23248,7 +23461,7 @@ impl YandexFast {
                                 .bg(color_fg().opacity(0.07))
                                 .cursor_pointer()
                                 .text_color(color_fg())
-                                .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
+                                .focus_visible(|this| this.bg(focus_surface()).border_1().border_color(focus_ring_color()))
                                 .child(query.clone())
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.search_input.update(cx, |input, cx| input.set_value(query.clone(), window, cx));
@@ -23296,7 +23509,11 @@ impl YandexFast {
                                     .text_sm()
                                     .text_color(color_fg())
                                     .hover(|this| this.bg(color_fg().opacity(0.11)))
-                                    .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
+                                    .focus_visible(|this| {
+                                        this.bg(focus_surface())
+                                            .border_1()
+                                            .border_color(focus_ring_color())
+                                    })
                                     .child(suggestion.clone())
                                     .on_click(cx.listener(
                                         move |this, _, window, cx| {
@@ -23766,7 +23983,11 @@ impl YandexFast {
                     .bg(color_fg().opacity(if active { 0.08 } else { 0.0 }))
                     .cursor_pointer()
                     .hover(|this| this.bg(color_fg().opacity(0.12)))
-                    .focus_visible(|this| this.bg(color_yellow().opacity(0.2)))
+                    .focus_visible(|this| {
+                        this.bg(focus_surface())
+                            .border_1()
+                            .border_color(focus_ring_color())
+                    })
                     .child(
                         div()
                             .truncate()
@@ -24151,6 +24372,9 @@ impl YandexFast {
                 .rounded_full()
                 .ghost()
                 .xsmall()
+                .when(self.viewport_width < 1080.0, |this| {
+                    this.px(px(2.)).text_size(px(12.))
+                })
                 .selected(active)
                 .toggled(active)
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -24209,8 +24433,8 @@ impl YandexFast {
         let library_tabs = div()
             .h_flex()
             .flex_wrap()
-            .gap_1()
-            .p_1()
+            .when(compact_library_tabs, |this| this.gap(px(2.)).p(px(2.)))
+            .when(!compact_library_tabs, |this| this.gap_1().p_1())
             .when(compact_library_tabs, |this| this.rounded_2xl())
             .when(!compact_library_tabs, |this| this.rounded_full())
             .child(tab_button(
@@ -24385,7 +24609,11 @@ impl YandexFast {
                         .rounded_xl()
                         .cursor_pointer()
                         .hover(|this| this.bg(color_fg().opacity(0.06)))
-                        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+                        .focus_visible(|this| {
+                            this.bg(focus_surface())
+                                .border_1()
+                                .border_color(focus_ring_color())
+                        })
                         .child(cover(liked_hero_cover, 72.0, false))
                         .child(
                             div()
@@ -24609,7 +24837,11 @@ impl YandexFast {
                         .rounded_xl()
                         .cursor_pointer()
                         .hover(|this| this.bg(color_fg().opacity(0.06)))
-                        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+                        .focus_visible(|this| {
+                            this.bg(focus_surface())
+                                .border_1()
+                                .border_color(focus_ring_color())
+                        })
                         .child(cover(liked_hero_cover, 72.0, false))
                         .child(
                             div()
@@ -24915,6 +25147,7 @@ impl YandexFast {
                         .border_color(ON_VIVID.opacity(0.14))
                         .shadow_lg()
                         .hover(|this| this.border_color(ON_VIVID.opacity(0.34)))
+                        .child(div().absolute().inset_0().bg(SCRIM_BLACK.opacity(0.48)))
                         .child(
                             div()
                                 .absolute()
@@ -25541,11 +25774,11 @@ impl YandexFast {
             })
             .border_2()
             .border_color(if selected {
-                color_yellow()
+                wave_accent()
             } else {
                 color_fg().opacity(0.0)
             })
-            .focus_visible(|this| this.border_color(color_yellow()))
+            .focus_visible(|this| this.border_color(focus_ring_color()))
             .child(
                 div()
                     .text_size(px(14.))
@@ -25587,11 +25820,11 @@ impl YandexFast {
             })
             .border_2()
             .border_color(if selected {
-                color_yellow()
+                wave_accent()
             } else {
                 color_fg().opacity(0.0)
             })
-            .focus_visible(|this| this.border_color(color_yellow()))
+            .focus_visible(|this| this.border_color(focus_ring_color()))
             .child(if value.image_url.is_empty() {
                 div()
                     .size_10()
@@ -26146,7 +26379,7 @@ impl YandexFast {
                                 .border_color(accent.opacity(0.24))
                                 .cursor_pointer()
                                 .hover(|this| this.border_color(accent.opacity(0.58)))
-                                .focus_visible(|this| this.border_color(color_yellow()))
+                                .focus_visible(|this| this.border_color(focus_ring_color()))
                                 .when(!station.image_url.is_empty(), |this| {
                                     let image = if let Some(path) =
                                         cached_cover_variant(&station.image_url)
@@ -26310,23 +26543,23 @@ impl YandexFast {
             .py_2()
             .rounded_full()
             .cursor_pointer()
-            .bg(ON_VIVID.opacity(0.08))
+            .bg(wave_ink(0.08))
             .border_1()
-            .border_color(ON_VIVID.opacity(0.08))
+            .border_color(wave_ink(0.08))
             .child(
                 Icon::new(IconName::Settings)
                     .small()
-                    .text_color(ON_VIVID.opacity(0.72)),
+                    .text_color(wave_ink(0.72)),
             )
             .child(
                 div()
                     .text_sm()
                     .font_medium()
-                    .text_color(ON_VIVID.opacity(0.78))
+                    .text_color(wave_ink(0.78))
                     .child(self.tr("Настроить Мою волну", "Customize My Vibe")),
             )
-            .hover(|this| this.bg(ON_VIVID.opacity(0.12)))
-            .focus_visible(|this| this.border_color(color_yellow()))
+            .hover(|this| this.bg(wave_ink(0.12)))
+            .focus_visible(|this| this.border_color(wave_accent()))
             .on_click(cx.listener(|this, _, window, cx| {
                 this.overlay_return_focus = window.focused(cx);
                 this.wave_settings_open = true;
@@ -26419,10 +26652,14 @@ impl YandexFast {
                         IconName::Play
                     })
                     .with_size(px(if viewport_width >= 1920.0 { 40.0 } else { 24.0 }))
-                    .text_color(ON_VIVID.opacity(0.72)),
+                    .text_color(wave_ink(0.72)),
                 )
-                .focus_visible(|this| this.bg(ON_VIVID.opacity(0.1)))
-                .child(gradient_vibe_title(wave_heading, viewport_width, ON_VIVID))
+                .focus_visible(|this| this.bg(wave_ink(0.1)))
+                .child(gradient_vibe_title(
+                    wave_heading,
+                    viewport_width,
+                    wave_solid_ink(),
+                ))
                 .on_click(cx.listener(|this, _, _, cx| this.start_wave(cx)));
             let settings_control = div()
                 .id("wave-customize-control")
@@ -26444,18 +26681,22 @@ impl YandexFast {
                         .bg(color_fg().opacity(0.08))
                         .cursor_pointer()
                         .hover(|this| this.bg(color_fg().opacity(0.12)))
-                        .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+                        .focus_visible(|this| {
+                            this.bg(focus_surface())
+                                .border_1()
+                                .border_color(focus_ring_color())
+                        })
                         .child(
                             Icon::new(IconName::ListFilter)
                                 .size_4()
-                                .text_color(ON_VIVID.opacity(0.86)),
+                                .text_color(wave_ink(0.86)),
                         )
                         .child(
                             div()
                                 .text_size(px(14.))
                                 .line_height(px(20.))
                                 .font_medium()
-                                .text_color(ON_VIVID)
+                                .text_color(wave_solid_ink())
                                 .child(self.tr("Настроить", "Customize")),
                         )
                         .on_click(cx.listener(|this, _, window, cx| {
@@ -26569,7 +26810,7 @@ impl YandexFast {
                 div()
                     .text_size(px(10.5))
                     .font_semibold()
-                    .text_color(color_yellow().opacity(0.84))
+                    .text_color(wave_accent().opacity(0.9))
                     .child(wave_heading.to_uppercase()),
             )
             .child(
@@ -26581,7 +26822,7 @@ impl YandexFast {
                     .font_bold()
                     .text_size(px(title_size))
                     .line_height(px(title_size + 4.0))
-                    .text_color(ON_VIVID)
+                    .text_color(wave_solid_ink())
                     .child(track.title.clone()),
             )
             .child(
@@ -26599,7 +26840,7 @@ impl YandexFast {
                             .when(!split_layout, |this| this.text_center())
                             .truncate()
                             .text_size(px(if compact_width { 14.5 } else { 16.5 }))
-                            .text_color(ON_VIVID.opacity(0.62))
+                            .text_color(wave_ink(0.62))
                             .child(track.artist_line()),
                     )
                     .when_some(wave_quality_label, |this, (label, lossless)| {
@@ -26612,22 +26853,18 @@ impl YandexFast {
                                 .bg(if lossless {
                                     color_yellow()
                                 } else {
-                                    ON_VIVID.opacity(0.11)
+                                    wave_ink(0.11)
                                 })
                                 .border_1()
                                 .border_color(if lossless {
                                     color_yellow()
                                 } else {
-                                    ON_VIVID.opacity(0.16)
+                                    wave_ink(0.16)
                                 })
                                 .text_size(px(8.))
                                 .line_height(px(13.))
                                 .font_bold()
-                                .text_color(if lossless {
-                                    ON_YELLOW
-                                } else {
-                                    ON_VIVID.opacity(0.7)
-                                })
+                                .text_color(if lossless { ON_YELLOW } else { wave_ink(0.7) })
                                 .child(label),
                         )
                     }),
@@ -26687,7 +26924,7 @@ impl YandexFast {
                             .top(px(12.))
                             .h(px(4.))
                             .rounded_full()
-                            .bg(ON_VIVID.opacity(0.13)),
+                            .bg(wave_ink(0.13)),
                     )
                     .child(
                         div()
@@ -26697,7 +26934,7 @@ impl YandexFast {
                             .h(px(4.))
                             .w(relative(buffer_progress))
                             .rounded_full()
-                            .bg(ON_VIVID.opacity(0.08)),
+                            .bg(wave_ink(0.08)),
                     )
                     .child(
                         div()
@@ -26707,7 +26944,7 @@ impl YandexFast {
                             .h(px(4.))
                             .w(relative(track_progress as f32))
                             .rounded_full()
-                            .bg(color_yellow()),
+                            .bg(wave_accent()),
                     )
                     .child(
                         div()
@@ -26718,9 +26955,9 @@ impl YandexFast {
                             .w(px(11.))
                             .h(px(11.))
                             .rounded_full()
-                            .bg(ON_VIVID)
+                            .bg(wave_solid_ink())
                             .border_2()
-                            .border_color(color_yellow())
+                            .border_color(wave_accent())
                             .shadow_lg(),
                     )
                     .child(
@@ -26741,7 +26978,7 @@ impl YandexFast {
                     .w_full()
                     .justify_between()
                     .text_size(px(11.))
-                    .text_color(ON_VIVID.opacity(0.62))
+                    .text_color(wave_ink(0.62))
                     .child(fmt_secs(seek_display_position))
                     .child(fmt_secs(self.duration)),
             )
@@ -26789,7 +27026,7 @@ impl YandexFast {
                     .focus_visible(|this| {
                         this.bg(color_yellow_hover())
                             .border_1()
-                            .border_color(color_fg())
+                            .border_color(ON_YELLOW)
                     })
                     .child(
                         Icon::new(if self.paused || self.player_empty {
@@ -26840,18 +27077,18 @@ impl YandexFast {
                     .py_2()
                     .rounded_full()
                     .cursor_pointer()
-                    .bg(ON_VIVID.opacity(0.07))
+                    .bg(wave_ink(0.07))
                     .border_1()
-                    .border_color(ON_VIVID.opacity(0.07))
+                    .border_color(wave_ink(0.07))
                     .child(cover(next.cover_url("100x100"), 24.0, false))
                     .child(
                         div()
                             .truncate()
                             .text_xs()
-                            .text_color(ON_VIVID.opacity(0.68))
+                            .text_color(wave_ink(0.68))
                             .child(format!("{} — {}", next.artist_line(), next.title)),
                     )
-                    .hover(|this| this.bg(ON_VIVID.opacity(0.08)))
+                    .hover(|this| this.bg(wave_ink(0.08)))
                     .on_click(cx.listener(|this, _, _, cx| this.open_main_page(Page::Queue, cx)))
                     .into_any_element()
             });
@@ -27257,7 +27494,7 @@ impl YandexFast {
                             .text_size(px(12.))
                             .line_height(px(16.))
                             .font_bold()
-                            .text_color(color_black().opacity(0.5))
+                            .text_color(ON_YELLOW.opacity(0.72))
                             .child(month.to_uppercase()),
                     )
                     .child(
@@ -27265,7 +27502,7 @@ impl YandexFast {
                             .text_size(px(26.))
                             .line_height(px(28.))
                             .font_bold()
-                            .text_color(color_black().opacity(0.9))
+                            .text_color(ON_YELLOW)
                             .child(day),
                     )
                     .child(
@@ -27273,7 +27510,7 @@ impl YandexFast {
                             .text_size(px(12.))
                             .line_height(px(16.))
                             .font_bold()
-                            .text_color(color_black().opacity(0.5))
+                            .text_color(ON_YELLOW.opacity(0.72))
                             .child(weekday.to_uppercase()),
                     ),
             );
@@ -28713,7 +28950,7 @@ impl YandexFast {
                         .children(line.words.iter().map(|word| {
                             div()
                                 .text_color(if self.lyrics_position() + 0.06 >= word.time {
-                                    color_yellow()
+                                    wave_accent()
                                 } else {
                                     color_accent_text().opacity(0.42)
                                 })
@@ -28784,7 +29021,7 @@ impl YandexFast {
                                     .absolute()
                                     .inset_0()
                                     .rounded(px(8.))
-                                    .bg(color_black().opacity(0.42))
+                                    .bg(SCRIM_BLACK.opacity(0.48))
                                     .invisible()
                                     .group_hover("now-playing-poster", |style| style.visible())
                                     .child(
@@ -28803,6 +29040,7 @@ impl YandexFast {
                                                     .child(
                                                         Button::new("now-playing-shuffle")
                                                             .ghost()
+                                                            .text_color(ON_VIVID)
                                                             .icon(IconName::Shuffle)
                                                             .selected(self.shuffle)
                                                             .toggled(self.shuffle)
@@ -28818,6 +29056,7 @@ impl YandexFast {
                                                     .child(
                                                         Button::new("now-playing-prev")
                                                             .ghost()
+                                                            .text_color(ON_VIVID)
                                                             .icon(IconName::SkipBack)
                                                             .accessibility_label(self.tr(
                                                                 "Предыдущий трек",
@@ -28855,6 +29094,7 @@ impl YandexFast {
                                                     .child(
                                                         Button::new("now-playing-next")
                                                             .ghost()
+                                                            .text_color(ON_VIVID)
                                                             .icon(IconName::SkipForward)
                                                             .accessibility_label(
                                                                 self.tr(
@@ -28871,6 +29111,7 @@ impl YandexFast {
                                                     .child(
                                                         Button::new("now-playing-repeat")
                                                             .ghost()
+                                                            .text_color(ON_VIVID)
                                                             .icon(
                                                                 if self.repeat == RepeatMode::One {
                                                                     IconName::Repeat1
@@ -28897,6 +29138,7 @@ impl YandexFast {
                                         div().absolute().left(px(16.)).bottom(px(16.)).child(
                                             Button::new("now-playing-more")
                                                 .ghost()
+                                                .text_color(ON_VIVID)
                                                 .icon(IconName::Ellipsis)
                                                 .accessibility_label(
                                                     self.tr("Действия с треком", "Track actions"),
@@ -28918,6 +29160,7 @@ impl YandexFast {
                                         div().absolute().right(px(16.)).top(px(16.)).child(
                                             Button::new("now-playing-queue")
                                                 .ghost()
+                                                .text_color(ON_VIVID)
                                                 .icon(IconName::ListMusic)
                                                 .accessibility_label(self.tr("Очередь", "Queue"))
                                                 .selected(self.now_playing_play_queue)
@@ -28944,6 +29187,7 @@ impl YandexFast {
                                                 this.child(
                                                     Button::new("now-playing-sync-lyrics")
                                                         .ghost()
+                                                        .text_color(ON_VIVID)
                                                         .icon(IconName::MicVocal)
                                                         .selected(sync_lyrics_open)
                                                         .toggled(sync_lyrics_open)
@@ -28966,6 +29210,7 @@ impl YandexFast {
                                         div().absolute().right(px(16.)).bottom(px(16.)).child(
                                             Button::new("now-playing-like")
                                                 .ghost()
+                                                .text_color(ON_VIVID)
                                                 .icon(IconName::Heart)
                                                 .selected(self.liked_ids.contains(&track.id))
                                                 .toggled(self.liked_ids.contains(&track.id))
@@ -29364,11 +29609,13 @@ impl YandexFast {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .child(
-                                    Icon::new(IconName::AudioWaveform)
-                                        .small()
-                                        .text_color(color_yellow()),
-                                )
+                                .child(Icon::new(IconName::AudioWaveform).small().text_color(
+                                    if light_theme() {
+                                        color_accent_text()
+                                    } else {
+                                        color_yellow()
+                                    },
+                                ))
                                 .into_any_element()
                         } else {
                             cover(vibe_cover, 40.0, true).into_any_element()
@@ -29610,7 +29857,7 @@ impl YandexFast {
                                             div()
                                                 .text_color(
                                                     if self.lyrics_position() + 0.06 >= word.time {
-                                                        color_yellow()
+                                                        wave_accent()
                                                     } else {
                                                         color_accent_text().opacity(0.42)
                                                     },
@@ -29703,7 +29950,11 @@ impl YandexFast {
                     .py_1()
                     .cursor_pointer()
                     .hover(|this| this.bg(color_fg().opacity(0.045)))
-                    .focus_visible(|this| this.bg(color_yellow().opacity(0.18)))
+                    .focus_visible(|this| {
+                        this.bg(focus_surface())
+                            .border_1()
+                            .border_color(focus_ring_color())
+                    })
                     .child(
                         div()
                             .h_flex()
@@ -30463,7 +30714,11 @@ impl YandexFast {
             .rounded_full()
             .cursor_pointer()
             .hover(|this| this.bg(color_fg().opacity(0.08)))
-            .focus_visible(|this| this.bg(color_yellow().opacity(0.22)))
+            .focus_visible(|this| {
+                this.bg(focus_surface())
+                    .border_1()
+                    .border_color(focus_ring_color())
+            })
             .child(
                 Icon::new(IconName::Close)
                     .with_size(px(20.))
@@ -30615,10 +30870,12 @@ impl YandexFast {
                             .line_height(px(24.))
                             .font_medium()
                             .text_color(color_fg())
-                            .hover(|this| this.text_color(color_yellow()))
+                            .hover(|this| this.text_color(color_accent_text()))
                             .focus_visible(|this| {
-                                this.bg(color_yellow().opacity(0.16))
-                                    .text_color(color_yellow())
+                                this.bg(focus_surface())
+                                    .border_1()
+                                    .border_color(focus_ring_color())
+                                    .text_color(color_fg())
                             })
                             .child(label)
                             .on_click(cx.listener(move |_, _, _, _| {
@@ -30728,10 +30985,7 @@ impl YandexFast {
             if active {
                 button.primary()
             } else {
-                button
-                    .ghost()
-                    .text_color(ON_VIVID)
-                    .hover(|this| this.bg(ON_VIVID.opacity(0.12)).text_color(ON_VIVID))
+                button.ghost().text_color(ON_VIVID)
             }
         };
 
@@ -30876,7 +31130,9 @@ impl YandexFast {
                                                 .large()
                                                 .rounded_full()
                                                 .focus_visible(|this| {
-                                                    this.bg(color_yellow().opacity(0.22))
+                                                    this.bg(focus_surface())
+                                                        .border_1()
+                                                        .border_color(focus_ring_color())
                                                 })
                                                 .label(self.tr("Отмена", "Cancel"))
                                                 .on_click(cx.listener(|this, _, _, cx| {
@@ -31017,7 +31273,6 @@ impl YandexFast {
                             .xsmall()
                             .rounded_full()
                             .text_color(ON_VIVID)
-                            .hover(|this| this.bg(ON_VIVID.opacity(0.12)).text_color(ON_VIVID))
                             .label(self.tr("Подключить token", "Connect token"))
                             .loading(self.connecting)
                             .on_click(cx.listener(|this, _, _, cx| this.connect_input(cx))),
@@ -32018,8 +32273,21 @@ impl Render for YandexFast {
                 .into_any_element();
         }
 
-        let error_banner = self.error.clone();
-        let notice_banner = self.notice.clone();
+        let modal_overlay_open = self.track_modal.is_some()
+            || self.settings_dialog.is_some()
+            || self.onboarding_visible
+            || self.changelog_visible
+            || self.command_palette_visible;
+        let error_banner = if modal_overlay_open {
+            None
+        } else {
+            self.error.clone()
+        };
+        let notice_banner = if modal_overlay_open {
+            None
+        } else {
+            self.notice.clone()
+        };
         // Полноэкранный режим Волны включается только после запуска её очереди.
         // До этого обычный плеер остаётся видимым, чтобы фоновый трек не потерял
         // единственные кнопки управления.
@@ -32460,8 +32728,8 @@ impl Render for YandexFast {
                                                 .border_color(color_fg().opacity(0.0))
                                                 .hover(|this| this.bg(color_fg().opacity(0.08)))
                                                 .focus_visible(|this| {
-                                                    this.bg(color_yellow().opacity(0.28))
-                                                        .border_color(color_fg())
+                                                    this.bg(focus_surface())
+                                                        .border_color(focus_ring_color())
                                                 })
                                                 .child(
                                                     Icon::new(IconName::Close)
@@ -32528,8 +32796,8 @@ impl Render for YandexFast {
                                             .border_color(color_fg().opacity(0.0))
                                             .hover(|this| this.bg(color_fg().opacity(0.08)))
                                             .focus_visible(|this| {
-                                                this.bg(color_yellow().opacity(0.28))
-                                                    .border_color(color_fg())
+                                                this.bg(focus_surface())
+                                                    .border_color(focus_ring_color())
                                             })
                                             .child(
                                                 Icon::new(IconName::Close)
