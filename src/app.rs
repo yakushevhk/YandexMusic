@@ -30680,14 +30680,19 @@ impl YandexFast {
                         .max_w(px(430.))
                         .max_h(px(570.))
                         .rounded_2xl()
-                        .bg(gpui_kit::Hsla {
-                            h: 0.0,
-                            s: 0.0,
-                            l: 26.0 / 255.0,
-                            a: 1.0,
+                        .bg(if light_theme() {
+                            color_panel2()
+                        } else {
+                            gpui_kit::Hsla {
+                                h: 0.0,
+                                s: 0.0,
+                                l: 26.0 / 255.0,
+                                a: 1.0,
+                            }
                         })
+                        .text_color(color_fg())
                         .border_1()
-                        .border_color(color_fg().opacity(0.04))
+                        .border_color(color_border())
                         .shadow_lg()
                         .overflow_hidden()
                         .child(
@@ -30723,7 +30728,10 @@ impl YandexFast {
             if active {
                 button.primary()
             } else {
-                button.ghost()
+                button
+                    .ghost()
+                    .text_color(ON_VIVID)
+                    .hover(|this| this.bg(ON_VIVID.opacity(0.12)).text_color(ON_VIVID))
             }
         };
 
@@ -30807,7 +30815,7 @@ impl YandexFast {
                                     .text_size(px(48.))
                                     .line_height(px(48.))
                                     .font_bold()
-                                    .text_color(color_fg().opacity(0.96))
+                                    .text_color(ON_VIVID.opacity(0.96))
                                     .child(heading_first)
                                     .child(heading_second)
                             })
@@ -30914,7 +30922,7 @@ impl YandexFast {
                                         .child(
                                             div()
                                                 .text_xs()
-                                                .text_color(color_fg().opacity(0.58))
+                                                .text_color(ON_VIVID.opacity(0.58))
                                                 .child(self.tr(
                                                     "Код подтверждения",
                                                     "Confirmation code",
@@ -30930,13 +30938,13 @@ impl YandexFast {
                                         .child(
                                             div()
                                                 .text_sm()
-                                                .text_color(color_fg().opacity(0.62))
+                                                .text_color(ON_VIVID.opacity(0.62))
                                                 .child(code.verification_url),
                                         )
                                         .child(
                                             div()
                                                 .text_xs()
-                                                .text_color(color_fg().opacity(0.5))
+                                                .text_color(ON_VIVID.opacity(0.5))
                                                 .child(match self.interface_language {
                                                     InterfaceLanguage::Russian => format!(
                                                         "Код действует около {} мин.",
@@ -31008,6 +31016,8 @@ impl YandexFast {
                             .ghost()
                             .xsmall()
                             .rounded_full()
+                            .text_color(ON_VIVID)
+                            .hover(|this| this.bg(ON_VIVID.opacity(0.12)).text_color(ON_VIVID))
                             .label(self.tr("Подключить token", "Connect token"))
                             .loading(self.connecting)
                             .on_click(cx.listener(|this, _, _, cx| this.connect_input(cx))),
