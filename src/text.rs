@@ -47,8 +47,51 @@ pub fn parse_lrc(text: &str) -> Vec<LyricLine> {
     lines
 }
 
-pub fn plain_lyric_lines(text: &str) -> Vec<LyricLine> {
+/// Normalize a lyrics payload that may be plain text or an LRC document.
+///
+/// The upstream API normally honors `format=TEXT`, but some mirrors/downloads
+/// return LRC timestamps regardless. Rendering those raw `[mm:ss.xx]` tags in
+/// the track modal is a user-visible defect, so strip them conservatively.
+pub fn normalize_plain_lyrics(text: &str) -> String {
+    let looks_synced = text.lines().any(|line| {
+        let trimmed = line.trim_start();
+        trimmed.starts_with('[')
+            && trimmed.split_once(']').is_some_and(|(tag, _)| {
+                tag.contains(':') && tag[1..].chars().next().is_some_and(|c| c.is_ascii_digit())
+            })
+    });
+    if looks_synced {
+        let parsed: Vec<String> = parse_lrc(text)
+            .into_iter()
+            .map(|line| line.text)
+            .filter(|line| !line.trim().is_empty())
+            .collect();
+        if !parsed.is_empty() {
+            return parsed.join("\n");
+        }
+    }
     text.lines()
+        .map(|line| {
+            let trimmed = line.trim_start();
+            if trimmed.starts_with('[') {
+                if let Some((tag, rest)) = trimmed.split_once(']') {
+                    let is_time = tag[1..].split(':').next().is_some_and(|part| {
+                        part.chars().all(|c| c.is_ascii_digit()) && !part.is_empty()
+                    });
+                    if tag.contains(':') && is_time {
+                        return rest.trim_start().to_string();
+                    }
+                }
+            }
+            line.to_string()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+pub fn plain_lyric_lines(text: &str) -> Vec<LyricLine> {
+    normalize_plain_lyrics(text)
+        .lines()
         .enumerate()
         .map(|(index, line)| LyricLine {
             time: (index + 1) as f64 * 1_000_000.0,
@@ -257,6 +300,21 @@ two",
         );
         assert!(lines[0].time >= 999_999.0);
         assert_eq!(lines[1].text, "two");
+    }
+
+    #[test]
+    fn plain_lyrics_strips_lrc_timestamps_for_modal_and_unsynced_view() {
+        let raw = "[00:00.00]alpha\n[00:02.50]beta\n[00:04.00][00:05.00]gamma\n";
+        assert_eq!(normalize_plain_lyrics(raw), "alpha\nbeta\ngamma\ngamma");
+        let lines = plain_lyric_lines(raw);
+        assert_eq!(lines.len(), 4);
+        assert_eq!(lines[0].text, "alpha");
+        assert!(lines.iter().all(|line| !line.text.contains("[00:")));
+        assert!(lines.iter().all(|line| line.time >= 999_999.0));
+        assert_eq!(
+            normalize_plain_lyrics("plain one\nplain two"),
+            "plain one\nplain two"
+        );
     }
 
     #[test]

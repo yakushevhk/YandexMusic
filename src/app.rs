@@ -7,7 +7,8 @@ use crate::local::{self, HistoryEntry, ListeningStats};
 use crate::media::MediaIntegration;
 use crate::player::{AudioData, PlayerEvent, PlayerHandle};
 use crate::text::{
-    humanize_error, parse_lrc, parse_lrclib_lyricsfile, plain_lyric_lines, LyricLine,
+    humanize_error, normalize_plain_lyrics, parse_lrc, parse_lrclib_lyricsfile, plain_lyric_lines,
+    LyricLine,
 };
 use crate::tray::{TrayAction, TrayIntegration};
 use crate::updater::{spawn_update_check, UpdateEvent};
@@ -9174,9 +9175,23 @@ impl YandexFast {
             // но устройство реально переключается сразу, а не только со следующего трека.
             self.pending_resume_position = Some(self.position.max(0.0));
             self.play_current(cx);
-            self.show_notice("Устройство переключено, трек продолжен с текущей позиции".into());
+            self.show_notice(
+                localized_interface_text(
+                    self.interface_language,
+                    "Устройство переключено, трек продолжен с текущей позиции",
+                    "Output device changed; track continued from the current position",
+                )
+                .into(),
+            );
         } else {
-            self.show_notice("Устройство вывода выбрано".into());
+            self.show_notice(
+                localized_interface_text(
+                    self.interface_language,
+                    "Устройство вывода выбрано",
+                    "Output device selected",
+                )
+                .into(),
+            );
         }
         cx.notify();
     }
@@ -9278,10 +9293,24 @@ impl YandexFast {
     fn toggle_album_pin(&mut self, album_id: String, cx: &mut Context<Self>) {
         if let Some(index) = self.pinned_albums.iter().position(|item| item == &album_id) {
             self.pinned_albums.remove(index);
-            self.show_notice("Альбом откреплён".into());
+            self.show_notice(
+                localized_interface_text(
+                    self.interface_language,
+                    "Альбом откреплён",
+                    "Album unpinned",
+                )
+                .into(),
+            );
         } else {
             self.pinned_albums.push(album_id);
-            self.show_notice("Альбом закреплён в коллекции".into());
+            self.show_notice(
+                localized_interface_text(
+                    self.interface_language,
+                    "Альбом закреплён в коллекции",
+                    "Album pinned to collection",
+                )
+                .into(),
+            );
         }
         self.persist_settings();
         cx.notify();
@@ -9489,7 +9518,14 @@ impl YandexFast {
         self.cover_cache_mb = 0.0;
         self.wave_cache_mb = 0.0;
         self.prefetch_covers(urls, cx);
-        self.show_notice("Visual cache очищен; обложки загрузятся заново".into());
+        self.show_notice(
+            localized_interface_text(
+                self.interface_language,
+                "Visual cache очищен; обложки загрузятся заново",
+                "Visual cache cleared; covers will be reloaded",
+            )
+            .into(),
+        );
         cx.notify();
         cx.spawn(async move |this, cx| {
             for delay in [18_u64, 24_u64] {
@@ -9516,7 +9552,14 @@ impl YandexFast {
             self.recent_searches.clear();
         }
         if report.success() {
-            self.show_notice("Локальная история, статистика и поиски очищены".into());
+            self.show_notice(
+                localized_interface_text(
+                    self.interface_language,
+                    "Локальная история, статистика и поиски очищены",
+                    "Local history, statistics and searches cleared",
+                )
+                .into(),
+            );
         } else {
             let failed = report
                 .errors
@@ -9635,7 +9678,14 @@ impl YandexFast {
         let report = self.diagnostics_report();
         cx.write_to_clipboard(ClipboardItem::new_string(report.clone()));
         self.diagnostics_reviewed_report = Some(report);
-        self.show_notice("Диагностический отчёт скопирован в буфер обмена".into());
+        self.show_notice(
+            localized_interface_text(
+                self.interface_language,
+                "Диагностический отчёт скопирован в буфер обмена",
+                "Diagnostics report copied to clipboard",
+            )
+            .into(),
+        );
         cx.notify();
     }
 
@@ -9653,9 +9703,23 @@ impl YandexFast {
             IssueDraftDecision::Open(url) => {
                 let mut system_opener = |url: &str| open::that(url).is_ok();
                 if open_url_with(&url, &mut system_opener) {
-                    self.show_notice("Черновик GitHub Issue открыт в браузере".into());
+                    self.show_notice(
+                        localized_interface_text(
+                            self.interface_language,
+                            "Черновик GitHub Issue открыт в браузере",
+                            "GitHub Issue draft opened in browser",
+                        )
+                        .into(),
+                    );
                 } else {
-                    self.show_error("Не удалось открыть браузер с черновиком issue".into());
+                    self.show_error(
+                        localized_interface_text(
+                            self.interface_language,
+                            "Не удалось открыть браузер с черновиком issue",
+                            "Could not open the browser with the issue draft",
+                        )
+                        .into(),
+                    );
                 }
             }
         }
@@ -9749,7 +9813,14 @@ impl YandexFast {
                 self.window_activation_requested = true;
                 dirty = true;
             } else {
-                self.show_notice("Внешняя yandexfast:// ссылка не распознана".into());
+                self.show_notice(
+                    localized_interface_text(
+                        self.interface_language,
+                        "Внешняя yandexfast:// ссылка не распознана",
+                        "External yandexfast:// link was not recognized",
+                    )
+                    .into(),
+                );
                 dirty = true;
             }
         }
@@ -9930,7 +10001,14 @@ impl YandexFast {
             self.playback_intent_paused = true;
             self.player.pause();
             self.persist_playback_position(true);
-            self.show_notice("Таймер сна остановил воспроизведение".into());
+            self.show_notice(
+                localized_interface_text(
+                    self.interface_language,
+                    "Таймер сна остановил воспроизведение",
+                    "Sleep timer stopped playback",
+                )
+                .into(),
+            );
             dirty = true;
         }
         if self
@@ -10100,7 +10178,14 @@ impl YandexFast {
                             if self.sleep_timer == Some(SleepTimer::EndOfTrack) {
                                 self.sleep_timer = None;
                                 stop_after_track = true;
-                                self.show_notice("Остановлено после текущего трека/главы".into());
+                                self.show_notice(
+                                    localized_interface_text(
+                                        self.interface_language,
+                                        "Остановлено после текущего трека/главы",
+                                        "Stopped after the current track/chapter",
+                                    )
+                                    .into(),
+                                );
                             } else {
                                 advance = true;
                             }
@@ -11252,7 +11337,14 @@ impl YandexFast {
             .filter(|track| track.available && track.duration_ms > 0)
             .collect();
         if playable.is_empty() {
-            self.show_error("В коллекции нет доступных треков".into());
+            self.show_error(
+                localized_interface_text(
+                    self.interface_language,
+                    "В коллекции нет доступных треков",
+                    "No playable tracks in the collection",
+                )
+                .into(),
+            );
             cx.notify();
         } else {
             self.play_tracks(playable, 0, cx);
@@ -11397,7 +11489,14 @@ impl YandexFast {
             return;
         };
         if title.is_empty() {
-            self.show_error("Введите название плейлиста".into());
+            self.show_error(
+                localized_interface_text(
+                    self.interface_language,
+                    "Введите название плейлиста",
+                    "Enter a playlist title",
+                )
+                .into(),
+            );
             return;
         }
         self.error = None;
@@ -11428,7 +11527,14 @@ impl YandexFast {
                             let library = Arc::make_mut(library);
                             library.playlists.insert(0, playlist);
                         }
-                        this.show_notice("Плейлист создан".into());
+                        this.show_notice(
+                            localized_interface_text(
+                                this.interface_language,
+                                "Плейлист создан",
+                                "Playlist created",
+                            )
+                            .into(),
+                        );
                     }
                     Err(err) => this.show_error(format!("Плейлист: {err:#}")),
                 }
@@ -11557,7 +11663,14 @@ impl YandexFast {
             return;
         };
         let Some(track) = self.current_track.clone() else {
-            self.show_error("Сначала запустите трек".into());
+            self.show_error(
+                localized_interface_text(
+                    self.interface_language,
+                    "Сначала запустите трек",
+                    "Play a track first",
+                )
+                .into(),
+            );
             return;
         };
         self.error = None;
@@ -11730,7 +11843,14 @@ impl YandexFast {
     fn import_playlist(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let input = self.import_input.read(cx).value().trim().to_string();
         if input.is_empty() {
-            self.show_notice("Укажите путь к JSON, CSV или текстовому списку плейлиста".into());
+            self.show_notice(
+                localized_interface_text(
+                    self.interface_language,
+                    "Укажите путь к JSON, CSV или текстовому списку плейлиста",
+                    "Enter a path to a JSON, CSV or text playlist",
+                )
+                .into(),
+            );
             return;
         }
         let Some(account) = self.account.clone() else {
@@ -11949,7 +12069,14 @@ impl YandexFast {
                 match result {
                     Ok(updated) => {
                         this.sync_playlist_update(&updated);
-                        this.show_notice("Описание плейлиста обновлено".into());
+                        this.show_notice(
+                            localized_interface_text(
+                                this.interface_language,
+                                "Описание плейлиста обновлено",
+                                "Playlist description updated",
+                            )
+                            .into(),
+                        );
                     }
                     Err(err) => this.show_error(format!("Описание плейлиста: {err:#}")),
                 }
@@ -12025,7 +12152,14 @@ impl YandexFast {
             .trim()
             .to_string();
         if input.is_empty() {
-            self.show_error("Укажите путь к PNG/JPEG обложке".into());
+            self.show_error(
+                localized_interface_text(
+                    self.interface_language,
+                    "Укажите путь к PNG/JPEG обложке",
+                    "Enter a path to a PNG/JPEG cover",
+                )
+                .into(),
+            );
             cx.notify();
             return;
         }
@@ -12048,7 +12182,14 @@ impl YandexFast {
                 }
                 match result {
                     Ok(()) => {
-                        this.show_notice("Обложка плейлиста загружена".into());
+                        this.show_notice(
+                            localized_interface_text(
+                                this.interface_language,
+                                "Обложка плейлиста загружена",
+                                "Playlist cover uploaded",
+                            )
+                            .into(),
+                        );
                         this.open_playlist(playlist.clone(), None, false, cx);
                     }
                     Err(err) => this.show_error(format!("Обложка плейлиста: {err:#}")),
@@ -12142,7 +12283,14 @@ impl YandexFast {
             self.prefetch_upcoming_audio(cx);
             self.show_notice(format!("Убрано из очереди: {removed}"));
         } else {
-            self.show_notice("Текущий трек нельзя убрать из играющей очереди".into());
+            self.show_notice(
+                localized_interface_text(
+                    self.interface_language,
+                    "Текущий трек нельзя убрать из играющей очереди",
+                    "The currently playing track cannot be removed from the queue",
+                )
+                .into(),
+            );
         }
         cx.notify();
     }
@@ -12211,7 +12359,14 @@ impl YandexFast {
                             }
                         }
                         this.bump_library_playlist_revision(playlist_uid, playlist_kind);
-                        this.show_notice("Порядок треков обновлён".into());
+                        this.show_notice(
+                            localized_interface_text(
+                                this.interface_language,
+                                "Порядок треков обновлён",
+                                "Track order updated",
+                            )
+                            .into(),
+                        );
                     }
                     Err(err) => {
                         if let Some(DetailData::Playlist { playlist, tracks }) = &mut this.detail {
@@ -12261,7 +12416,14 @@ impl YandexFast {
                 }
             }
             self.bump_library_playlist_revision(playlist_uid, playlist_kind);
-            self.show_notice("Порядок треков обновлён".into());
+            self.show_notice(
+                localized_interface_text(
+                    self.interface_language,
+                    "Порядок треков обновлён",
+                    "Track order updated",
+                )
+                .into(),
+            );
             cx.notify();
             return;
         }
@@ -12296,7 +12458,14 @@ impl YandexFast {
                             }
                         }
                         this.bump_library_playlist_revision(playlist_uid, playlist_kind);
-                        this.show_notice("Порядок треков обновлён".into());
+                        this.show_notice(
+                            localized_interface_text(
+                                this.interface_language,
+                                "Порядок треков обновлён",
+                                "Track order updated",
+                            )
+                            .into(),
+                        );
                     }
                     Err(err) => this.show_error(format!("Изменение порядка: {err:#}")),
                 }
@@ -12482,7 +12651,14 @@ impl YandexFast {
                         }
                         this.detail = None;
                         this.open_main_page(Page::Library, cx);
-                        this.show_notice("Плейлист удалён".into());
+                        this.show_notice(
+                            localized_interface_text(
+                                this.interface_language,
+                                "Плейлист удалён",
+                                "Playlist deleted",
+                            )
+                            .into(),
+                        );
                     }
                     Err(err) => this.show_error(format!("Удаление плейлиста: {err:#}")),
                 }
@@ -13464,7 +13640,14 @@ impl YandexFast {
         seed_ids.dedup();
         seed_ids.truncate(4);
         if seed_ids.is_empty() {
-            self.show_error("Пока нет истории или лайков для discovery mix".into());
+            self.show_error(
+                localized_interface_text(
+                    self.interface_language,
+                    "Пока нет истории или лайков для discovery mix",
+                    "No history or likes yet for a discovery mix",
+                )
+                .into(),
+            );
             return;
         }
         self.status = self
@@ -13500,7 +13683,14 @@ impl YandexFast {
                     return;
                 }
                 if result.is_empty() {
-                    this.show_error("Яндекс не вернул похожие треки для discovery mix".into());
+                    this.show_error(
+                        localized_interface_text(
+                            this.interface_language,
+                            "Яндекс не вернул похожие треки для discovery mix",
+                            "Yandex returned no similar tracks for the discovery mix",
+                        )
+                        .into(),
+                    );
                 } else {
                     this.status = "Discovery mix собран из similar-tracks API".into();
                     this.play_tracks(result, 0, cx);
@@ -13928,7 +14118,14 @@ impl YandexFast {
             return;
         }
         if !track.available || track.duration_ms == 0 {
-            self.show_notice("Трек недоступен в Яндекс Музыке".into());
+            self.show_notice(
+                localized_interface_text(
+                    self.interface_language,
+                    "Трек недоступен в Яндекс Музыке",
+                    "Track is unavailable in Yandex Music",
+                )
+                .into(),
+            );
             cx.notify();
             return;
         }
@@ -15065,14 +15262,28 @@ impl YandexFast {
             return;
         };
         if !track.remember_position {
-            self.show_notice("Закладки доступны для книг и подкастов".into());
+            self.show_notice(
+                localized_interface_text(
+                    self.interface_language,
+                    "Закладки доступны для книг и подкастов",
+                    "Bookmarks are available for books and podcasts",
+                )
+                .into(),
+            );
             cx.notify();
             return;
         }
         let position = self.position.max(0.0);
         let entries = self.bookmarks.entry(local::media_key(&track)).or_default();
         if entries.iter().any(|old| (*old - position).abs() < 10.0) {
-            self.show_notice("Такая закладка уже есть".into());
+            self.show_notice(
+                localized_interface_text(
+                    self.interface_language,
+                    "Такая закладка уже есть",
+                    "This bookmark already exists",
+                )
+                .into(),
+            );
         } else {
             entries.push(position);
             entries.sort_by(|a, b| a.total_cmp(b));
@@ -15346,7 +15557,14 @@ impl YandexFast {
         if let Some(plan) = self.shuffle_plan.as_mut() {
             plan.insert_next(item);
         }
-        self.show_notice("Трек будет следующим".into());
+        self.show_notice(
+            localized_interface_text(
+                self.interface_language,
+                "Трек будет следующим",
+                "Track will play next",
+            )
+            .into(),
+        );
         self.prefetch_upcoming_audio(cx);
         cx.notify();
     }
@@ -15358,7 +15576,14 @@ impl YandexFast {
         if let Some(plan) = self.shuffle_plan.as_mut() {
             plan.append(item);
         }
-        self.show_notice("Трек добавлен в конец очереди".into());
+        self.show_notice(
+            localized_interface_text(
+                self.interface_language,
+                "Трек добавлен в конец очереди",
+                "Track added to the end of the queue",
+            )
+            .into(),
+        );
         self.prefetch_upcoming_audio(cx);
         cx.notify();
     }
@@ -15640,6 +15865,7 @@ impl YandexFast {
                         client
                             .lyrics(&track_id)
                             .ok()
+                            .map(|lyrics| normalize_plain_lyrics(&lyrics))
                             .filter(|lyrics| !lyrics.trim().is_empty())
                             .or_else(|| {
                                 client.synced_lyrics(&track_id).ok().and_then(|lrc| {
@@ -15724,7 +15950,10 @@ impl YandexFast {
 
     fn copy_share_link(&mut self, url: String, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(url));
-        self.show_notice("Ссылка скопирована".into());
+        self.show_notice(
+            localized_interface_text(self.interface_language, "Ссылка скопирована", "Link copied")
+                .into(),
+        );
         self.close_context_menu_deferred(cx);
     }
 
@@ -16711,7 +16940,14 @@ impl YandexFast {
                             copy_text_track.artist_line(),
                             copy_text_track.title
                         )));
-                        this.show_notice("Название трека скопировано".into());
+                        this.show_notice(
+                            localized_interface_text(
+                                this.interface_language,
+                                "Название трека скопировано",
+                                "Track title copied",
+                            )
+                            .into(),
+                        );
                         this.close_context_menu_deferred(cx);
                     })
                 );

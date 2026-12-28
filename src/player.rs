@@ -1556,6 +1556,7 @@ const PCM_PRODUCER_BATCH: usize = 512;
 
 struct PcmBufferState {
     samples: VecDeque<f32>,
+    capacity: usize,
     done: bool,
     stop: bool,
     seek_request: Option<Duration>,
@@ -1578,13 +1579,19 @@ impl<S> BufferedPcmSource<S>
 where
     S: rodio::Source<Item = rodio::Sample> + Send + 'static,
 {
-    fn new(mut source: S) -> Self {
+    fn new(source: S) -> Self {
+        Self::new_with_capacity(source, MAX_PCM_BUFFER_SAMPLES)
+    }
+
+    fn new_with_capacity(mut source: S, capacity: usize) -> Self {
+        let capacity = capacity.max(1);
         let channels = source.channels();
         let sample_rate = source.sample_rate();
         let total_duration = source.total_duration();
         let state = Arc::new((
             Mutex::new(PcmBufferState {
-                samples: VecDeque::with_capacity(MAX_PCM_BUFFER_SAMPLES.min(64 * 1024)),
+                samples: VecDeque::with_capacity(capacity.min(64 * 1024)),
+                capacity,
                 done: false,
                 stop: false,
                 seek_request: None,
@@ -1607,7 +1614,7 @@ where
                             guard.samples.clear();
                             Some(seek)
                         } else {
-                            while guard.samples.len() >= MAX_PCM_BUFFER_SAMPLES
+                            while guard.samples.len() >= guard.capacity
                                 && guard.seek_request.is_none()
                                 && !guard.stop
                             {
@@ -1646,9 +1653,17 @@ where
                         continue;
                     }
 
-                    let mut batch = Vec::with_capacity(PCM_PRODUCER_BATCH);
+                    let room = {
+                        let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+                        guard.capacity.saturating_sub(guard.samples.len())
+                    };
+                    if room == 0 {
+                        continue;
+                    }
+                    let batch_limit = room.min(PCM_PRODUCER_BATCH);
+                    let mut batch = Vec::with_capacity(batch_limit);
                     let mut reached_end = false;
-                    for _ in 0..PCM_PRODUCER_BATCH {
+                    for _ in 0..batch_limit {
                         match source.next() {
                             Some(sample) => batch.push(sample),
                             None => {
@@ -1758,8 +1773,8 @@ fn prepare_decoder_player(
     eq_shared: &Arc<EqShared>,
     analysis: &Arc<LiveAudioAnalysis>,
     config: DecoderPlaybackConfig,
-) -> Result<Player, String> {
-    let next_player = Player::connect_new(sink.mixer());
+) -> Result<Arc<Player>, String> {
+    let next_player = Arc::new(Player::connect_new(sink.mixer()));
     next_player.set_volume(config.volume * config.fade);
     next_player.set_speed(config.speed);
     let byte_len = data.byte_len();
@@ -1800,6 +1815,36 @@ fn sleep_fade_scale(state: Option<(Instant, Duration)>) -> f32 {
         .unwrap_or(1.0)
 }
 
+const SEEK_CONFIRM_TIMEOUT: Duration = Duration::from_millis(750);
+
+/// Run rodio's seek on a helper thread and wait only a bounded time.
+///
+/// `rodio::Player::try_seek` waits for its audio callback to acknowledge the
+/// seek. If the output callback stops without setting the stream error flag,
+/// that wait is unbounded. This wrapper keeps the player thread responsive,
+/// reports a timeout, and lets the stale seek finish or be dropped on its own.
+fn try_seek_with_timeout(
+    player: &Arc<Player>,
+    pos: Duration,
+    timeout: Duration,
+) -> Result<Result<(), SeekError>, ()> {
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    let player = Arc::clone(player);
+    let spawn = thread::Builder::new()
+        .name("yf-seek".into())
+        .spawn(move || {
+            let result = player.try_seek(pos);
+            let _ = tx.send(result);
+        });
+    if spawn.is_err() {
+        return Err(());
+    }
+    match rx.recv_timeout(timeout) {
+        Ok(result) => Ok(result),
+        Err(_) => Err(()),
+    }
+}
+
 fn player_thread(
     rx: Arc<PlayerCommandQueue>,
     events: Arc<PlayerEventQueue>,
@@ -1807,8 +1852,8 @@ fn player_thread(
     playback_state: Arc<SharedPlaybackState>,
 ) {
     let mut sink: Option<(MixerDeviceSink, Arc<AtomicBool>)> = None;
-    let mut player: Option<Player> = None;
-    let mut fading_out: Vec<(Player, f32)> = Vec::new();
+    let mut player: Option<Arc<Player>> = None;
+    let mut fading_out: Vec<(Arc<Player>, f32)> = Vec::new();
     let mut active_fade = 1.0_f32;
     let mut crossfade_enabled = true;
     let mut crossfade_seconds = 0.7_f32;
@@ -1883,9 +1928,14 @@ fn player_thread(
                             Ok(recovered_player) => {
                                 let mut recovery_seek_ok = true;
                                 if failed_position > 0.15 {
-                                    recovery_seek_ok = recovered_player
-                                        .try_seek(Duration::from_secs_f64(failed_position))
-                                        .is_ok();
+                                    recovery_seek_ok = matches!(
+                                        try_seek_with_timeout(
+                                            &recovered_player,
+                                            Duration::from_secs_f64(failed_position),
+                                            SEEK_CONFIRM_TIMEOUT,
+                                        ),
+                                        Ok(Ok(()))
+                                    );
                                     if !recovery_seek_ok {
                                         events.send(PlayerEvent::Error(
                                             "Не удалось восстановить позицию после смены аудиоустройства"
@@ -2061,8 +2111,12 @@ fn player_thread(
                                     seekable: true,
                                 },
                             ) {
-                                Ok(seek_player) => match seek_player.try_seek(seek_position) {
-                                    Ok(()) => {
+                                Ok(seek_player) => match try_seek_with_timeout(
+                                    &seek_player,
+                                    seek_position,
+                                    SEEK_CONFIRM_TIMEOUT,
+                                ) {
+                                    Ok(Ok(())) => {
                                         if was_paused {
                                             seek_player.pause();
                                         } else {
@@ -2076,10 +2130,18 @@ fn player_thread(
                                         player = Some(seek_player);
                                         rebuilt = true;
                                     }
-                                    Err(err) => {
+                                    Ok(Err(err)) => {
+                                        seek_player.stop();
                                         events.send(PlayerEvent::Error(format!(
                                             "Seek не поддержан потоком: {err}"
                                         )));
+                                    }
+                                    Err(()) => {
+                                        seek_player.stop();
+                                        events.send(PlayerEvent::Error(
+                                            "Перемотка не подтверждена аудиовыходом (таймаут)"
+                                                .into(),
+                                        ));
                                     }
                                 },
                                 Err(err) => {
@@ -2261,6 +2323,7 @@ impl Drop for PlayerHandle {
 mod tests {
     use super::*;
     use rodio::Source;
+    use std::num::{NonZeroU16, NonZeroU32};
     use std::sync::mpsc::{channel, Receiver};
 
     #[test]
@@ -2468,8 +2531,6 @@ mod tests {
 
     #[test]
     fn eq_flat_preset_is_bit_transparent_and_bass_preset_changes_signal() {
-        use std::num::{NonZeroU16, NonZeroU32};
-
         let pcm = vec![0.1_f32, -0.2, 0.3, -0.1, 0.05, -0.03];
         let make_source = || {
             rodio::buffer::SamplesBuffer::new(
@@ -2508,8 +2569,6 @@ mod tests {
 
     #[test]
     fn canonical_bass_boost_shapes_low_and_high_bands() {
-        use std::num::{NonZeroU16, NonZeroU32};
-
         let rate = 44_100_usize;
         let rms_at = |frequency: f32| {
             let samples = (0..rate / 2)
@@ -2542,7 +2601,6 @@ mod tests {
 
     #[test]
     fn peaking_band_applies_nominal_not_doubled_db_gain() {
-        use std::num::{NonZeroU16, NonZeroU32};
         let rate = 44_100_usize;
         let render = |db: f32| {
             let samples = (0..rate)
@@ -2572,8 +2630,6 @@ mod tests {
 
     #[test]
     fn live_analysis_separates_low_and_high_frequency_energy() {
-        use std::num::{NonZeroU16, NonZeroU32};
-
         let rate = 44_100_usize;
         let analyze = |frequency: f32| {
             let samples = (0..rate / 4)
@@ -2934,7 +2990,6 @@ mod tests {
 
     #[test]
     fn buffered_pcm_source_preserves_samples_and_never_blocks_on_empty_producer() {
-        use std::num::{NonZeroU16, NonZeroU32};
         let samples = vec![0.25_f32; 4096];
         let input = rodio::buffer::SamplesBuffer::new(
             NonZeroU16::new(1).unwrap(),
@@ -2962,5 +3017,260 @@ mod tests {
         let started = Instant::now();
         let _ = source.next();
         assert!(started.elapsed() < Duration::from_millis(50));
+    }
+
+    #[test]
+    fn buffered_pcm_source_bounds_capacity_and_applies_backpressure() {
+        struct CountingSource {
+            remaining: u64,
+            produced: Arc<AtomicU64>,
+        }
+        impl Iterator for CountingSource {
+            type Item = f32;
+            fn next(&mut self) -> Option<f32> {
+                if self.remaining == 0 {
+                    return None;
+                }
+                self.remaining -= 1;
+                self.produced.fetch_add(1, Ordering::SeqCst);
+                Some(0.125)
+            }
+        }
+        impl Source for CountingSource {
+            fn current_span_len(&self) -> Option<usize> {
+                None
+            }
+            fn channels(&self) -> ChannelCount {
+                NonZeroU16::new(1).unwrap()
+            }
+            fn sample_rate(&self) -> SampleRate {
+                NonZeroU32::new(44_100).unwrap()
+            }
+            fn total_duration(&self) -> Option<Duration> {
+                None
+            }
+        }
+        let produced = Arc::new(AtomicU64::new(0));
+        let source = CountingSource {
+            remaining: 10_000,
+            produced: Arc::clone(&produced),
+        };
+        let mut buffered = BufferedPcmSource::new_with_capacity(source, 64);
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while produced.load(Ordering::SeqCst) < 64 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(produced.load(Ordering::SeqCst), 64);
+        thread::sleep(Duration::from_millis(40));
+        assert_eq!(
+            produced.load(Ordering::SeqCst),
+            64,
+            "producer must block at the bounded capacity"
+        );
+        {
+            let (lock, _) = &*buffered.state;
+            let guard = lock.lock().unwrap();
+            assert!(guard.samples.len() <= 64);
+            assert_eq!(guard.samples.len(), 64);
+        }
+        for _ in 0..10 {
+            assert_eq!(buffered.next(), Some(0.125));
+        }
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while produced.load(Ordering::SeqCst) < 74 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(produced.load(Ordering::SeqCst), 74);
+        {
+            let (lock, _) = &*buffered.state;
+            let guard = lock.lock().unwrap();
+            assert!(guard.samples.len() <= 64);
+        }
+    }
+
+    #[test]
+    fn buffered_pcm_source_underruns_as_silence_and_recovers_when_producer_unstalls() {
+        struct StalledSource {
+            rx: Receiver<Option<f32>>,
+        }
+        impl Iterator for StalledSource {
+            type Item = f32;
+            fn next(&mut self) -> Option<f32> {
+                match self.rx.recv() {
+                    Ok(Some(sample)) => Some(sample),
+                    _ => None,
+                }
+            }
+        }
+        impl Source for StalledSource {
+            fn current_span_len(&self) -> Option<usize> {
+                None
+            }
+            fn channels(&self) -> ChannelCount {
+                NonZeroU16::new(1).unwrap()
+            }
+            fn sample_rate(&self) -> SampleRate {
+                NonZeroU32::new(44_100).unwrap()
+            }
+            fn total_duration(&self) -> Option<Duration> {
+                None
+            }
+        }
+        let (tx, rx) = std::sync::mpsc::sync_channel(8);
+        let mut buffered = BufferedPcmSource::new_with_capacity(StalledSource { rx }, 4);
+        let started = Instant::now();
+        assert_eq!(buffered.next(), Some(0.0));
+        assert!(
+            started.elapsed() < Duration::from_millis(50),
+            "underrun must return silence immediately"
+        );
+        for _ in 0..4 {
+            tx.send(Some(0.75)).unwrap();
+        }
+        drop(tx);
+        let mut recovered = Vec::new();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while recovered.len() < 4 && Instant::now() < deadline {
+            match buffered.next() {
+                Some(value) if value != 0.0 => recovered.push(value),
+                _ => thread::sleep(Duration::from_millis(2)),
+            }
+        }
+        assert_eq!(recovered, vec![0.75; 4]);
+    }
+
+    #[test]
+    fn buffered_pcm_source_drop_stops_producer_and_releases_source() {
+        struct DropFlagSource {
+            dropped: Arc<AtomicBool>,
+        }
+        impl Iterator for DropFlagSource {
+            type Item = f32;
+            fn next(&mut self) -> Option<f32> {
+                Some(0.5)
+            }
+        }
+        impl Source for DropFlagSource {
+            fn current_span_len(&self) -> Option<usize> {
+                None
+            }
+            fn channels(&self) -> ChannelCount {
+                NonZeroU16::new(1).unwrap()
+            }
+            fn sample_rate(&self) -> SampleRate {
+                NonZeroU32::new(44_100).unwrap()
+            }
+            fn total_duration(&self) -> Option<Duration> {
+                None
+            }
+        }
+        impl Drop for DropFlagSource {
+            fn drop(&mut self) {
+                self.dropped.store(true, Ordering::SeqCst);
+            }
+        }
+        let dropped = Arc::new(AtomicBool::new(false));
+        let mut buffered = BufferedPcmSource::new_with_capacity(
+            DropFlagSource {
+                dropped: Arc::clone(&dropped),
+            },
+            16,
+        );
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while buffered.next() != Some(0.5) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(2));
+        }
+        drop(buffered);
+        let deadline = Instant::now() + Duration::from_millis(800);
+        while !dropped.load(Ordering::SeqCst) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(
+            dropped.load(Ordering::SeqCst),
+            "dropping the buffered source must stop the producer and drop the decoder"
+        );
+    }
+
+    #[test]
+    fn buffered_pcm_source_seek_returns_without_waiting_for_slow_decoder() {
+        struct SlowSeekSource {
+            inner: rodio::buffer::SamplesBuffer,
+            seek_calls: Arc<AtomicU64>,
+        }
+        impl Iterator for SlowSeekSource {
+            type Item = f32;
+            fn next(&mut self) -> Option<f32> {
+                self.inner.next()
+            }
+        }
+        impl Source for SlowSeekSource {
+            fn current_span_len(&self) -> Option<usize> {
+                self.inner.current_span_len()
+            }
+            fn channels(&self) -> ChannelCount {
+                self.inner.channels()
+            }
+            fn sample_rate(&self) -> SampleRate {
+                self.inner.sample_rate()
+            }
+            fn total_duration(&self) -> Option<Duration> {
+                self.inner.total_duration()
+            }
+            fn try_seek(&mut self, pos: Duration) -> Result<(), SeekError> {
+                self.seek_calls.fetch_add(1, Ordering::SeqCst);
+                thread::sleep(Duration::from_millis(200));
+                self.inner.try_seek(pos)
+            }
+        }
+        let seek_calls = Arc::new(AtomicU64::new(0));
+        let inner = rodio::buffer::SamplesBuffer::new(
+            NonZeroU16::new(1).unwrap(),
+            NonZeroU32::new(44_100).unwrap(),
+            vec![0.4_f32; 4096],
+        );
+        let mut buffered = BufferedPcmSource::new_with_capacity(
+            SlowSeekSource {
+                inner,
+                seek_calls: Arc::clone(&seek_calls),
+            },
+            128,
+        );
+        let started = Instant::now();
+        buffered.try_seek(Duration::from_millis(500)).unwrap();
+        assert!(
+            started.elapsed() < Duration::from_millis(60),
+            "BufferedPcmSource::try_seek must only signal the producer"
+        );
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while seek_calls.load(Ordering::SeqCst) == 0 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(seek_calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn bounded_seek_times_out_when_audio_callback_never_acknowledges() {
+        let (player, mut queue_rx) = Player::new();
+        player.append(rodio::buffer::SamplesBuffer::new(
+            NonZeroU16::new(1).unwrap(),
+            NonZeroU32::new(44_100).unwrap(),
+            vec![0.25_f32; 2048],
+        ));
+        let player = Arc::new(player);
+        let started = Instant::now();
+        let result = try_seek_with_timeout(
+            &player,
+            Duration::from_millis(100),
+            Duration::from_millis(80),
+        );
+        assert!(result.is_err(), "seek without callback must time out");
+        assert!(started.elapsed() < Duration::from_millis(500));
+        // Drain the queue briefly so the detached seek worker can observe the
+        // acknowledgement and exit instead of lingering in the test process.
+        for _ in 0..4096 {
+            if queue_rx.next().is_none() {
+                break;
+            }
+        }
     }
 }
