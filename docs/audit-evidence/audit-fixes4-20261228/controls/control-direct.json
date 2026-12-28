@@ -1,0 +1,670 @@
+{
+  "binary": "/GitHub/YandexMusic/target/release/yandexfast",
+  "binary_sha256": "3b9a618d6167f7611610ef25ba5d8f226e49e3afdd490cba10cb9a0423e40f20",
+  "pass": 66,
+  "fail": 0,
+  "total": 66,
+  "rows": [
+    {
+      "index": 1,
+      "scenario": "nonmusic_browse",
+      "control": "non-music continue-listen card",
+      "action": "click bookshelf continue card",
+      "assertion": "navigates to Collection Podcasts tab with Podcasts and books content",
+      "status": "PASS",
+      "evidence": "scenarios/nonmusic_browse/ux/nonmusic_home.png; scenarios/nonmusic_browse/ux/after_bookshelf_card.png",
+      "detail": ""
+    },
+    {
+      "index": 2,
+      "scenario": "nonmusic_browse",
+      "control": "continue-listen play button",
+      "action": "click yellow play on last-played episode card",
+      "assertion": "PulseAudio sink-input exists and Episode Alpha becomes current",
+      "status": "PASS",
+      "evidence": "scenarios/nonmusic_browse/ux/before_episode_play.png; scenarios/nonmusic_browse/ux/episode_playing.png",
+      "detail": "pulse=True"
+    },
+    {
+      "index": 6,
+      "scenario": "nonmusic_browse",
+      "control": "non-music playback speed button",
+      "action": "click player-speed control during podcast playback",
+      "assertion": "settings playback_speed cycles 1.0x -> 1.25x",
+      "status": "PASS",
+      "evidence": "scenarios/nonmusic_browse/ux/after_speed.png",
+      "detail": "1.0->1.25 at=(782, 847)"
+    },
+    {
+      "index": 7,
+      "scenario": "home_landing",
+      "control": "horizontal card carousel arrow",
+      "action": "click right carousel arrow at Home",
+      "assertion": "shelf region pixels change proving horizontal scroll",
+      "status": "PASS",
+      "evidence": "scenarios/home_landing/ux/home_before_arrow.png; scenarios/home_landing/ux/home_after_arrow.png",
+      "detail": "diff=(675, 84, 711, 120)"
+    },
+    {
+      "index": 10,
+      "scenario": "nonmusic_browse",
+      "control": "non-music mix grid card",
+      "action": "click Synthetic Grid Mix card",
+      "assertion": "external helper receives https://example.invalid/grid-mix-target",
+      "status": "PASS",
+      "evidence": "scenarios/nonmusic_browse/ux/nm_again.png",
+      "detail": "opened=['https://example.invalid/grid-mix-target']"
+    },
+    {
+      "index": 11,
+      "scenario": "nonmusic_browse",
+      "control": "non-music mixes page card",
+      "action": "click block title link then Synthetic Activities card",
+      "assertion": "mixes page loads and page card opens https://example.invalid/mix-activity",
+      "status": "PASS",
+      "evidence": "scenarios/nonmusic_browse/ux/before_mixes_page.png; scenarios/nonmusic_browse/ux/mixes_page.png",
+      "detail": "opened=['https://example.invalid/grid-mix-target', 'https://example.invalid/mix-activity']"
+    },
+    {
+      "index": 27,
+      "scenario": "queue_mini",
+      "control": "mini player dislike button (expanded)",
+      "action": "click thumbs-down in expanded mini player",
+      "assertion": "disliked current track is skipped and mini title changes away from Tone Alpha",
+      "status": "PASS",
+      "evidence": "scenarios/queue_mini/ux/mini_before_dislike.png; scenarios/queue_mini/ux/mini_after_dislike.png",
+      "detail": "before=['‘Synthetic Tone Alpha'] after=['‘Synthetic Tone Gamma']"
+    },
+    {
+      "index": 33,
+      "scenario": "onboarding",
+      "control": "onboarding start button",
+      "action": "click yellow onboarding start button",
+      "assertion": "settings onboarding_seen flips false->true and overlay disappears",
+      "status": "PASS",
+      "evidence": "scenarios/onboarding/ux/onboarding.png; scenarios/onboarding/ux/after_start.png",
+      "detail": "opened=True clicked=True seen=True"
+    },
+    {
+      "index": 34,
+      "scenario": "changelog",
+      "control": "changelog close button",
+      "action": "click yellow changelog close button",
+      "assertion": "overlay disappears and last_changelog_version persists as 1.0.3",
+      "status": "PASS",
+      "evidence": "scenarios/changelog/ux/changelog.png; scenarios/changelog/ux/after_close.png",
+      "detail": "opened=True clicked=True version=1.0.3"
+    },
+    {
+      "index": 44,
+      "scenario": "queue_mini",
+      "control": "queue move-up button",
+      "action": "click up arrow on the moved queue row",
+      "assertion": "Synthetic Tone Beta returns above Synthetic Tone Gamma",
+      "status": "PASS",
+      "evidence": "scenarios/queue_mini/ux/queue_up.png",
+      "detail": "beta=(639, 433) gamma=(649, 489)"
+    },
+    {
+      "index": 45,
+      "scenario": "queue_mini",
+      "control": "queue move-down button",
+      "action": "click down arrow on second queue row",
+      "assertion": "Synthetic Tone Beta moves below Synthetic Tone Gamma",
+      "status": "PASS",
+      "evidence": "scenarios/queue_mini/ux/queue.png; scenarios/queue_mini/ux/queue_down.png",
+      "detail": "beta=(639, 489) gamma=(649, 433)"
+    },
+    {
+      "index": 46,
+      "scenario": "playlist_actions",
+      "control": "playlist move-up button",
+      "action": "click up arrow on the row moved to position 2",
+      "assertion": "Synthetic Tone Alpha returns above Synthetic Tone Beta",
+      "status": "PASS",
+      "evidence": "scenarios/playlist_actions/ux/order_restored.png",
+      "detail": "alpha_idx=0 beta_idx=51"
+    },
+    {
+      "index": 47,
+      "scenario": "playlist_actions",
+      "control": "playlist move-down button",
+      "action": "click down arrow on first playlist row",
+      "assertion": "Synthetic Tone Beta moves above Synthetic Tone Alpha",
+      "status": "PASS",
+      "evidence": "scenarios/playlist_actions/ux/order_before.png; scenarios/playlist_actions/ux/order_down.png",
+      "detail": "beta_idx=1 alpha_idx=43"
+    },
+    {
+      "index": 48,
+      "scenario": "playlist_actions",
+      "control": "playlist row remove button",
+      "action": "click X remove control on first playlist row",
+      "assertion": "local synthetic playlist drops 24->23 tracks and row-removal notice is shown",
+      "status": "PASS",
+      "evidence": "scenarios/playlist_actions/ux/after_row_remove.png",
+      "detail": "track_count=23"
+    },
+    {
+      "index": 50,
+      "scenario": "sidebar_actions",
+      "control": "sidebar pinned album row",
+      "action": "click Synthetic Fixture Album pinned sidebar row",
+      "assertion": "album detail opens with Synthetic Fixture Album",
+      "status": "PASS",
+      "evidence": "scenarios/sidebar_actions/ux/album_detail.png",
+      "detail": ""
+    },
+    {
+      "index": 51,
+      "scenario": "sidebar_actions",
+      "control": "sidebar pinned artist row",
+      "action": "click Synthetic Fixture pinned sidebar row",
+      "assertion": "artist detail opens with Synthetic Fixture",
+      "status": "PASS",
+      "evidence": "scenarios/sidebar_actions/ux/artist_detail.png",
+      "detail": ""
+    },
+    {
+      "index": 52,
+      "scenario": "sidebar_actions",
+      "control": "sidebar liked pinned row",
+      "action": "click Мне нравится sidebar row",
+      "assertion": "Collection Tracks view opens showing liked tracks",
+      "status": "PASS",
+      "evidence": "scenarios/sidebar_actions/ux/liked_row_click.png",
+      "detail": ""
+    },
+    {
+      "index": 53,
+      "scenario": "sidebar_actions",
+      "control": "sidebar collapse toggle",
+      "action": "hover sidebar header and click collapse toggle",
+      "assertion": "settings sidebar_collapsed becomes true and sidebar narrows",
+      "status": "PASS",
+      "evidence": "scenarios/sidebar_actions/ux/sidebar_collapsed.png",
+      "detail": ""
+    },
+    {
+      "index": 54,
+      "scenario": "sidebar_actions",
+      "control": "sidebar expand toggle",
+      "action": "hover collapsed sidebar and click expand toggle",
+      "assertion": "settings sidebar_collapsed becomes false",
+      "status": "PASS",
+      "evidence": "scenarios/sidebar_actions/ux/sidebar_expanded.png",
+      "detail": ""
+    },
+    {
+      "index": 58,
+      "scenario": "home_landing",
+      "control": "home concert card",
+      "action": "scroll Home and click synthetic concert card",
+      "assertion": "concert detail opens with loopback description, place and /concerts/{id}/info request",
+      "status": "PASS",
+      "evidence": "scenarios/home_landing/ux/home_scrolled_1.png; scenarios/home_landing/ux/concert_detail.png",
+      "detail": "clicked=True"
+    },
+    {
+      "index": 60,
+      "scenario": "wave_home_settings",
+      "control": "home wave hero play/pause toggle",
+      "action": "click center hero wave button on Home",
+      "assertion": "POST /rotor/session/new with seeds=[user:onyourwave], audio sink-input appears",
+      "status": "PASS",
+      "evidence": "scenarios/wave_home_settings/ux/home_wave_started.png",
+      "detail": "seeds=['user:onyourwave'] pulse=True"
+    },
+    {
+      "index": 63,
+      "scenario": "legacy_home",
+      "control": "home continue listening card",
+      "action": "click legacy Home continue-listening card",
+      "assertion": "playback resumes from saved position and PulseAudio sink-input exists",
+      "status": "PASS",
+      "evidence": "scenarios/legacy_home/ux/home_legacy.png",
+      "detail": ""
+    },
+    {
+      "index": 64,
+      "scenario": "legacy_home",
+      "control": "forgotten track card",
+      "action": "scroll legacy Home to Давно не слушали and click Tone Alpha",
+      "assertion": "forgotten track starts playback with PulseAudio sink-input",
+      "status": "PASS",
+      "evidence": "scenarios/legacy_home/ux/forgotten_scrolled.png",
+      "detail": ""
+    },
+    {
+      "index": 66,
+      "scenario": "legacy_home",
+      "control": "recent search chip",
+      "action": "open Search and click saved synthetic recent chip",
+      "assertion": "typed chip triggers /search request and results show",
+      "status": "PASS",
+      "evidence": "scenarios/legacy_home/ux/search_recent.png; scenarios/legacy_home/ux/search_result.png",
+      "detail": "reqs=['/search']"
+    },
+    {
+      "index": 69,
+      "scenario": "nonmusic_browse",
+      "control": "non-music tab button",
+      "action": "click Synthetic Podcasts tab",
+      "assertion": "tab switches and Dynamic Shelf block disappears",
+      "status": "PASS",
+      "evidence": "scenarios/nonmusic_browse/ux/back_nonmusic.png; scenarios/nonmusic_browse/ux/podcasts_tab.png",
+      "detail": ""
+    },
+    {
+      "index": 70,
+      "scenario": "library_retry",
+      "control": "library error Retry button",
+      "action": "click yellow Повторить on failed Collection state",
+      "assertion": "retry reloads synthetic fixture library and error disappears",
+      "status": "PASS",
+      "evidence": "scenarios/library_retry/ux/library_failed.png; scenarios/library_retry/ux/library_retried.png",
+      "detail": ""
+    },
+    {
+      "index": 82,
+      "scenario": "wave_home_settings",
+      "control": "wave settings activity pill",
+      "action": "open Customize panel and click Тренировка pill",
+      "assertion": "POST /rotor/session/new seeds=[activity:workout]",
+      "status": "PASS",
+      "evidence": "scenarios/wave_home_settings/ux/wave_panel_activity.png",
+      "detail": "seeds=['activity:workout']"
+    },
+    {
+      "index": 83,
+      "scenario": "wave_home_settings",
+      "control": "wave settings diversity card",
+      "action": "open Customize panel and click Любимое card",
+      "assertion": "POST /rotor/session/new seeds=[settingDiversity:favorite]",
+      "status": "PASS",
+      "evidence": "scenarios/wave_home_settings/ux/wave_panel_diversity.png",
+      "detail": "seeds=['settingDiversity:favorite']"
+    },
+    {
+      "index": 84,
+      "scenario": "wave_home_settings",
+      "control": "wave settings mood circle",
+      "action": "open Customize panel and click Бодрое circle",
+      "assertion": "POST /rotor/session/new seeds=[settingMoodEnergy:active]",
+      "status": "PASS",
+      "evidence": "scenarios/wave_home_settings/ux/wave_panel_mood.png",
+      "detail": "seeds=['settingMoodEnergy:active']"
+    },
+    {
+      "index": 87,
+      "scenario": "wave_page",
+      "control": "wave title control button",
+      "action": "click centered Моя волна title on empty Wave page",
+      "assertion": "wave starts loopback playback and shows Synthetic Wave Tone",
+      "status": "PASS",
+      "evidence": "scenarios/wave_page/ux/wave_idle.png; scenarios/wave_page/ux/wave_active.png",
+      "detail": "clicked=True seeds=['user:onyourwave'] pulse=True"
+    },
+    {
+      "index": 89,
+      "scenario": "wave_page",
+      "control": "wave main play button",
+      "action": "click large yellow wave-play-main control",
+      "assertion": "play/pause icon region changes after click",
+      "status": "PASS",
+      "evidence": "scenarios/wave_page/ux/wave_play_before.png; scenarios/wave_page/ux/wave_play_after.png",
+      "detail": "cands=[(11272, 613, 580, (582, 549, 645, 612))] diff=(0, 0, 90, 80)"
+    },
+    {
+      "index": 92,
+      "scenario": "continue_collection",
+      "control": "continue collection button",
+      "action": "open Podcasts collection -> Synthetic Podcast -> click Продолжить с 1",
+      "assertion": "podcast detail exposes continue button and click starts playback from saved progress",
+      "status": "PASS",
+      "evidence": "scenarios/continue_collection/ux/podcast_album.png; scenarios/continue_collection/ux/continue_playing.png",
+      "detail": "candidates=[(16816, 668, 310, (593, 295, 744, 326))]"
+    },
+    {
+      "index": 96,
+      "scenario": "sidebar_actions",
+      "control": "artist shuffle action",
+      "action": "click Перемешать on artist detail",
+      "assertion": "shuffle starts playback and creates a PulseAudio sink-input",
+      "status": "PASS",
+      "evidence": "scenarios/sidebar_actions/ux/artist_shuffle.png",
+      "detail": ""
+    },
+    {
+      "index": 97,
+      "scenario": "sidebar_actions",
+      "control": "artist like action",
+      "action": "click heart on artist detail",
+      "assertion": "loopback /likes/artists/fixture-artist/{add|remove} request is sent",
+      "status": "PASS",
+      "evidence": "scenarios/sidebar_actions/ux/artist_like.png",
+      "detail": "paths=['/users/0/likes/artists/fixture-artist/remove']"
+    },
+    {
+      "index": 98,
+      "scenario": "sidebar_actions",
+      "control": "artist pin action",
+      "action": "click pin icon twice on artist detail",
+      "assertion": "settings pinned_artists toggles ['fixture-artist'] -> [] -> ['fixture-artist']",
+      "status": "PASS",
+      "evidence": "scenarios/sidebar_actions/ux/artist_pin_off.png",
+      "detail": "['fixture-artist']->[]->['fixture-artist']"
+    },
+    {
+      "index": 102,
+      "scenario": "playlist_actions",
+      "control": "pin playlist button",
+      "action": "click bookmark pin in playlist header twice",
+      "assertion": "settings pinned_playlists toggles ['0:1'] -> [] -> ['0:1']",
+      "status": "PASS",
+      "evidence": "scenarios/playlist_actions/ux/pin_off.png; scenarios/playlist_actions/ux/pin_on.png",
+      "detail": "[]->['0:1']"
+    },
+    {
+      "index": 105,
+      "scenario": "playlist_actions",
+      "control": "add current track to playlist button",
+      "action": "play row then click Добавить играющий",
+      "assertion": "current track is added via loopback change-relative and notice shown",
+      "status": "PASS",
+      "evidence": "scenarios/playlist_actions/ux/after_add_current.png",
+      "detail": "pulse=True reqs=['/users/0/playlists/1/change-relative']"
+    },
+    {
+      "index": 106,
+      "scenario": "playlist_actions",
+      "control": "delete playlist button",
+      "action": "click Удалить in synthetic playlist header",
+      "assertion": "loopback POST /users/0/playlists/1/delete sent and playlist deleted notice shown",
+      "status": "PASS",
+      "evidence": "scenarios/playlist_actions/ux/after_delete_playlist.png",
+      "detail": "deleted=True reqs=['/users/0/playlists/1/delete']"
+    },
+    {
+      "index": 110,
+      "scenario": "playlist_actions",
+      "control": "playlist remove-selected button",
+      "action": "ctrl-click one lower row then click Убрать выбранные",
+      "assertion": "loopback change-relative request sent and removal notice shown",
+      "status": "PASS",
+      "evidence": "scenarios/playlist_actions/ux/selection_one.png; scenarios/playlist_actions/ux/after_bulk_remove.png",
+      "detail": "reqs=['/users/0/playlists/1/change-relative']"
+    },
+    {
+      "index": 111,
+      "scenario": "playlist_actions",
+      "control": "playlist clear selection button",
+      "action": "ctrl-click two rows then click Снять выбор",
+      "assertion": "bulk selection header appears then clears",
+      "status": "PASS",
+      "evidence": "scenarios/playlist_actions/ux/selection_two.png; scenarios/playlist_actions/ux/selection_cleared.png",
+      "detail": ""
+    },
+    {
+      "index": 119,
+      "scenario": "nowplaying_lyrics",
+      "control": "now playing synced-lyrics toggle",
+      "action": "hover poster and click mic sync-lyrics control",
+      "assertion": "lyrics panel opens and shows synthetic synced lines",
+      "status": "PASS",
+      "evidence": "scenarios/nowplaying_lyrics/ux/np_hover.png; scenarios/nowplaying_lyrics/ux/np_sync_lyrics.png",
+      "detail": ""
+    },
+    {
+      "index": 121,
+      "scenario": "podcast_nowplaying",
+      "control": "seek-back-15-book",
+      "action": "click −15 сек in podcast Now Playing",
+      "assertion": "persisted playback position moves back by >=10s with no seek-timeout error",
+      "status": "PASS",
+      "evidence": "scenarios/podcast_nowplaying/ux/np_minus15.png",
+      "detail": "saved_position 37.79->25.0"
+    },
+    {
+      "index": 122,
+      "scenario": "podcast_nowplaying",
+      "control": "bookmark-add",
+      "action": "click + закладка in podcast Now Playing",
+      "assertion": "bookmarks.json gets longform:episode-alpha mark and bookmark notice is shown",
+      "status": "PASS",
+      "evidence": "scenarios/podcast_nowplaying/ux/np_bookmark.png",
+      "detail": "marks=[21.2]"
+    },
+    {
+      "index": 123,
+      "scenario": "podcast_nowplaying",
+      "control": "seek-forward-15-book",
+      "action": "click +15 сек in podcast Now Playing",
+      "assertion": "persisted playback position advances by >=10s with no seek-timeout error",
+      "status": "PASS",
+      "evidence": "scenarios/podcast_nowplaying/ux/np_plus15.png",
+      "detail": "saved_position 20.0->37.79"
+    },
+    {
+      "index": 125,
+      "scenario": "queue_mini",
+      "control": "queue remove-selected button",
+      "action": "ctrl-click Synthetic Tone Beta then click Убрать выбранные",
+      "assertion": "selected non-current queue row is removed and notice shown",
+      "status": "PASS",
+      "evidence": "scenarios/queue_mini/ux/queue_one_selected.png; scenarios/queue_mini/ux/queue_removed_selected.png",
+      "detail": ""
+    },
+    {
+      "index": 126,
+      "scenario": "queue_mini",
+      "control": "queue clear selection button",
+      "action": "ctrl-click two queue rows then click Снять выбор",
+      "assertion": "queue selection header appears and clears",
+      "status": "PASS",
+      "evidence": "scenarios/queue_mini/ux/queue_selection.png; scenarios/queue_mini/ux/queue_selection_cleared.png",
+      "detail": ""
+    },
+    {
+      "index": 127,
+      "scenario": "nowplaying_lyrics",
+      "control": "lyrics offset −0.5 button",
+      "action": "click −0.5 с on Lyrics page",
+      "assertion": "settings lyrics_offsets stores -0.5s",
+      "status": "PASS",
+      "evidence": "scenarios/nowplaying_lyrics/ux/lyrics_offset_minus.png",
+      "detail": "offsets={'tone-alpha': -0.5}"
+    },
+    {
+      "index": 128,
+      "scenario": "nowplaying_lyrics",
+      "control": "lyrics offset +0.5 button",
+      "action": "click +0.5 с on Lyrics page",
+      "assertion": "settings lyrics_offsets returns to 0.0s",
+      "status": "PASS",
+      "evidence": "scenarios/nowplaying_lyrics/ux/lyrics_offset_plus.png",
+      "detail": "offsets={}"
+    },
+    {
+      "index": 129,
+      "scenario": "nowplaying_lyrics",
+      "control": "lyrics word-sync toggle",
+      "action": "click Точные слова on Lyrics page",
+      "assertion": "settings word_synced_lyrics becomes true and /lrclib/api/get loopback request fires",
+      "status": "PASS",
+      "evidence": "scenarios/nowplaying_lyrics/ux/lyrics_before_word.png; scenarios/nowplaying_lyrics/ux/lyrics_after_word.png",
+      "detail": "paths=['/lrclib/api/get']"
+    },
+    {
+      "index": 130,
+      "scenario": "nowplaying_lyrics",
+      "control": "lyrics large-mode toggle",
+      "action": "click Крупный текст on Lyrics page",
+      "assertion": "settings lyrics_large_mode becomes true",
+      "status": "PASS",
+      "evidence": "scenarios/nowplaying_lyrics/ux/lyrics_before_large.png; scenarios/nowplaying_lyrics/ux/lyrics_after_large.png",
+      "detail": ""
+    },
+    {
+      "index": 133,
+      "scenario": "advanced_settings",
+      "control": "sidebar order up button",
+      "action": "click up arrow beside repositioned Поиск row",
+      "assertion": "sidebar_order restores ['search','wave','home','nonmusic','library']",
+      "status": "PASS",
+      "evidence": "scenarios/advanced_settings/ux/order_up.png",
+      "detail": "['wave', 'search', 'home', 'nonmusic', 'library']->['search', 'wave', 'home', 'nonmusic', 'library']"
+    },
+    {
+      "index": 134,
+      "scenario": "advanced_settings",
+      "control": "sidebar order down button",
+      "action": "click down arrow beside Поиск in advanced settings",
+      "assertion": "sidebar_order becomes ['wave','search','home','nonmusic','library']",
+      "status": "PASS",
+      "evidence": "scenarios/advanced_settings/ux/order_down.png",
+      "detail": "['search', 'wave', 'home', 'nonmusic', 'library']->['wave', 'search', 'home', 'nonmusic', 'library']"
+    },
+    {
+      "index": 145,
+      "scenario": "advanced_settings",
+      "control": "audio output default button",
+      "action": "click Системное audio output option",
+      "assertion": "settings output_device returns to null/system default",
+      "status": "PASS",
+      "evidence": "scenarios/advanced_settings/ux/output_device_selected.png",
+      "detail": "output_device=None"
+    },
+    {
+      "index": 146,
+      "scenario": "advanced_settings",
+      "control": "audio output device button",
+      "action": "click Synthetic Output A in audio output fixture list",
+      "assertion": "settings output_device becomes Synthetic Output A (test-only env device list)",
+      "status": "PASS",
+      "evidence": "scenarios/advanced_settings/ux/find-11.png; scenarios/advanced_settings/ux/output_device_selected.png",
+      "detail": "output_device=Synthetic Output A"
+    },
+    {
+      "index": 147,
+      "scenario": "advanced_settings",
+      "control": "sleep timer off option",
+      "action": "click Без таймера sleep timer option",
+      "assertion": "description shows 'Таймер сна выключен'",
+      "status": "PASS",
+      "evidence": "scenarios/advanced_settings/ux/",
+      "detail": "results={'15 мин:148': True, '30 мин:148': True, '60 мин:148': True, 'После трека:149': True, 'Без таймера:147': True}"
+    },
+    {
+      "index": 148,
+      "scenario": "advanced_settings",
+      "control": "sleep timer minute buttons",
+      "action": "click 15 мин, 30 мин and 60 мин sleep timer options",
+      "assertion": "each selection updates speed/sleep description to 'Сон через …'",
+      "status": "PASS",
+      "evidence": "scenarios/advanced_settings/ux/",
+      "detail": "results={'15 мин:148': True, '30 мин:148': True, '60 мин:148': True, 'После трека:149': True, 'Без таймера:147': True}"
+    },
+    {
+      "index": 149,
+      "scenario": "advanced_settings",
+      "control": "sleep timer after-track option",
+      "action": "click После трека sleep timer option",
+      "assertion": "description shows 'Остановка после текущего трека/главы'",
+      "status": "PASS",
+      "evidence": "scenarios/advanced_settings/ux/",
+      "detail": "results={'15 мин:148': True, '30 мин:148': True, '60 мин:148': True, 'После трека:149': True, 'Без таймера:147': True}"
+    },
+    {
+      "index": 150,
+      "scenario": "advanced_settings",
+      "control": "open cache folder button",
+      "action": "click Открыть папку кеша storage option",
+      "assertion": "fake xdg-open log records delegated cache directory path",
+      "status": "PASS",
+      "evidence": "scenarios/advanced_settings/ux/storage_before_open.png",
+      "detail": "opened=['/tmp/yf-audit-fixes-ui-v96n9137/fixture/cache/yandexfast']"
+    },
+    {
+      "index": 151,
+      "scenario": "advanced_settings",
+      "control": "clear visual cache button",
+      "action": "click Очистить обложки storage option",
+      "assertion": "sentinel files in covers/ and wave/ caches are removed",
+      "status": "PASS",
+      "evidence": "scenarios/advanced_settings/ux/cache_cleared.png",
+      "detail": "before=(True, True) after=(False, False)"
+    },
+    {
+      "index": 152,
+      "scenario": "advanced_settings",
+      "control": "clear local activity button",
+      "action": "click Очистить историю storage option",
+      "assertion": "recent-searches.json is rewritten with empty data list",
+      "status": "PASS",
+      "evidence": "scenarios/advanced_settings/ux/activity_cleared.png",
+      "detail": "recent=[]"
+    },
+    {
+      "index": 156,
+      "scenario": "advanced_settings",
+      "control": "open changelog button",
+      "action": "click Что нового button in advanced diagnostics",
+      "assertion": "changelog overlay opens and closes via its yellow button",
+      "status": "PASS",
+      "evidence": "scenarios/advanced_settings/ux/settings_changelog.png",
+      "detail": ""
+    },
+    {
+      "index": 157,
+      "scenario": "advanced_settings",
+      "control": "copy diagnostics button",
+      "action": "click Скопировать диагностику then dismiss notice X",
+      "assertion": "clipboard call accepted, notice appears, then notice close button clears it",
+      "status": "PASS",
+      "evidence": "scenarios/advanced_settings/ux/copy_diagnostics.png; scenarios/advanced_settings/ux/copy_diagnostics_closed.png",
+      "detail": ""
+    },
+    {
+      "index": 158,
+      "scenario": "advanced_settings",
+      "control": "issue draft button",
+      "action": "click Сообщить о проблеме after diagnostics review",
+      "assertion": "fake xdg-open log records GitHub issue URL with redacted diagnostics body",
+      "status": "PASS",
+      "evidence": "scenarios/advanced_settings/ux/issue_opened.png",
+      "detail": "opened=['https://github.com/yakushevhk/YandexMusic/issues/new?title=YandexFast%20issue&body=%D0%9E%D0%BF%D0%B8%D1%88%D0%B8%D1%82%D0%B5+%D0%BF%D1%80%D0%BE%D0%B1%D0%BB%D0%B5%D0%BC%D1%83+%D0%B8+%D1%88%D0%B0%D0%B3%D0%B8+%D0%B2%D0%BE%D1%81%D0%BF%D1%80%D0%BE%D0%B8%D0%B7%D0%B2%D0%B5%D0%B4%D0%B5%D0%BD%D0%B8%D1%8F+%D0%B2%D1%8B%D1%88%D0%B5+%D1%8D%D1%82%D0%BE%D0%B3%D0%BE+%D0%B1%D0%BB%D0%BE%D0%BA%D0%B0.%0A%0A%60%60%60text%0AYandexFast+diagnostics%0Aversion%3A+1.0.3%0Apackage%3A+1.0.3%0Aos%3A+linux%0Aarch%3A+x86_64%0Asoftware+rendering%3A+false%0Aanimation%3A+Auto%2FNebula%0Afps%3A+0.8%0Acpu%3A+0.6%25%0Amemory%3A+263.7+MiB%0Aaudio+output%3A+system+default%0Astream%3A+n%2Fa%0Aplayback%3A+idle%0Aposition%3A+0.0%2F0.0s%0Abuffer%3A+100%25%0Aprefetch%3A+0+ready%2C+0+pending%0Anetwork%3A+3+requests%2C+0+errors%2C+0.0+MiB%0Acache%3A+0.1+MiB+%28path+redacted%29%0Aupdate+status%3A+%D0%90%D0%B2%D1%82%D0%BE%D0%BE%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5+%D0%BE%D1%82%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%BE+%D0%B2+dev-%D1%81%D0%B1%D0%BE%D1%80%D0%BA%D0%B5%0A%0A%60%60%60']"
+    },
+    {
+      "index": 159,
+      "scenario": "advanced_settings",
+      "control": "toggle debug overlay button",
+      "action": "click Отладочная панель diagnostics option",
+      "assertion": "settings debug_overlay becomes true and FPS/debug overlay is visible",
+      "status": "PASS",
+      "evidence": "scenarios/advanced_settings/ux/debug_overlay_on.png",
+      "detail": ""
+    },
+    {
+      "index": 169,
+      "scenario": "token_retry",
+      "control": "token delete retry button",
+      "action": "logout with token path replaced by directory; click Retry before/after removing obstruction",
+      "assertion": "warning persists while failure exists, then clears after local recovery",
+      "status": "PASS",
+      "evidence": "scenarios/token_retry/ux/token_removal_failure.png; scenarios/token_retry/ux/retry_still_blocked.png; scenarios/token_retry/ux/retry_cleared.png",
+      "detail": "token_dir_after=False"
+    },
+    {
+      "index": 171,
+      "scenario": "error_toast_close",
+      "control": "error/notice toast close button",
+      "action": "trigger corrupt-store error banner then click toast X",
+      "assertion": "error banner disappears while recovered application remains usable",
+      "status": "PASS",
+      "evidence": "scenarios/error_toast_close/ux/error_toast.png; scenarios/error_toast_close/ux/error_toast_closed.png",
+      "detail": "loc=(498, 583)"
+    }
+  ],
+  "note": "Real Xvfb/xdotool/OCR/Pulse/filesystem/request corroboration; no AT-SPI."
+}

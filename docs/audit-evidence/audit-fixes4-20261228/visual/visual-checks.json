@@ -1,0 +1,109 @@
+{
+  "binary": "/GitHub/YandexMusic/target/release/yandexfast",
+  "binary_sha256": "3b9a618d6167f7611610ef25ba5d8f226e49e3afdd490cba10cb9a0423e40f20",
+  "pass": 5,
+  "fail": 0,
+  "total": 5,
+  "checks": [
+    {
+      "id": "focus-ring-light",
+      "status": "PASS",
+      "assertion": "keyboard-focused sidebar Search shows visible focus ring with >=3:1 contrast",
+      "evidence": "focus-light.png",
+      "detail": {
+        "ring_pixels": 356,
+        "ring_rgb": [
+          112,
+          112,
+          0
+        ],
+        "highlight_rgb": [
+          224,
+          224,
+          206
+        ],
+        "contrast": 3.924,
+        "bbox": [
+          12,
+          14,
+          203,
+          63
+        ]
+      }
+    },
+    {
+      "id": "focus-ring-dark",
+      "status": "PASS",
+      "assertion": "keyboard-focused sidebar Search shows visible focus ring with >=3:1 contrast",
+      "evidence": "focus-dark.png",
+      "detail": {
+        "ring_pixels": 356,
+        "ring_rgb": [
+          255,
+          238,
+          0
+        ],
+        "highlight_rgb": [
+          46,
+          43,
+          0
+        ],
+        "contrast": 11.96,
+        "bbox": [
+          12,
+          14,
+          203,
+          63
+        ]
+      }
+    },
+    {
+      "id": "toast-hidden-under-modal-light",
+      "status": "PASS",
+      "assertion": "queue-end toast is hidden while track modal overlay is open",
+      "evidence": "toast-hidden-under-modal-light.png",
+      "detail": {
+        "notice_before": true,
+        "modal_open": true,
+        "notice_hidden": true
+      }
+    },
+    {
+      "id": "toast-hidden-under-modal-dark",
+      "status": "PASS",
+      "assertion": "queue-end toast is hidden while track modal overlay is open",
+      "evidence": "toast-hidden-under-modal-dark.png",
+      "detail": {
+        "notice_before": true,
+        "modal_open": true,
+        "notice_hidden": true
+      }
+    },
+    {
+      "id": "wave-active-light-contrast",
+      "status": "PASS",
+      "assertion": "active light Wave page renders Synthetic Wave Tone title/lyrics and title contrast >=3:1 (large text)",
+      "evidence": "wave-active-light.png",
+      "detail": {
+        "bbox": [
+          422,
+          310,
+          807,
+          341
+        ],
+        "bg": [
+          251,
+          199,
+          86
+        ],
+        "fg": [
+          26,
+          26,
+          26
+        ],
+        "contrast": 11.11,
+        "pixels": 3995
+      }
+    }
+  ]
+}

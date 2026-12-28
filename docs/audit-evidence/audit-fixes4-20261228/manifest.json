@@ -1,0 +1,163 @@
+{
+  "milestone": "OWNER-YANDEXMUSIC-FIX4-1228-1249",
+  "branch": "audit-fixes/go-20261228",
+  "source_commits": [
+    "74c6712e4e454355e8814a83ae61cd4150886fc9",
+    "1c55360e035a204dbce2f40cb814a9009fb3963f",
+    "130d98ec274280bb22012339c1db77f43d98250c",
+    "efe9b657828711301bc1b5e85f67f5feefce79bb",
+    "3808ccb352a8bf58be81f5530f508800f2467e5c",
+    "79caf7093c375cd71f28731053e889777d3a54d7",
+    "1fbcbca30ad662d0c547519692f8b4918cbac2af",
+    "dddea5f024beff87b2908109e74416ff27cc2e9a"
+  ],
+  "binary": "target/release/yandexfast",
+  "binary_sha256": "3b9a618d6167f7611610ef25ba5d8f226e49e3afdd490cba10cb9a0423e40f20",
+  "binary_bytes": 68560024,
+  "themes": {
+    "dark": {
+      "captures": 53,
+      "resize_persistence": {
+        "requested": [
+          800,
+          800
+        ],
+        "saved_width": 800.0,
+        "saved_height": 800.0,
+        "persisted": true
+      },
+      "resource_sample": {
+        "rss_mb": 279.7,
+        "utime": 9837,
+        "stime": 601
+      }
+    },
+    "light": {
+      "captures": 53,
+      "resize_persistence": {
+        "requested": [
+          800,
+          800
+        ],
+        "saved_width": 800.0,
+        "saved_height": 800.0,
+        "persisted": true
+      },
+      "resource_sample": {
+        "rss_mb": 290.6,
+        "utime": 3693,
+        "stime": 343
+      }
+    }
+  },
+  "ux_assertions": {
+    "dark": {
+      "pass": 73,
+      "fail": 0,
+      "total": 73,
+      "matrix": "ux-dark/ux-matrix.json"
+    },
+    "light": {
+      "pass": 73,
+      "fail": 0,
+      "total": 73,
+      "matrix": "ux-light/ux-matrix.json"
+    }
+  },
+  "direct_controls": {
+    "pass": 66,
+    "fail": 0,
+    "total": 66,
+    "rows_file": "controls/control-direct.json",
+    "markdown": "controls/control-direct.md"
+  },
+  "visual_checks": {
+    "pass": 5,
+    "fail": 0,
+    "total": 5,
+    "rows_file": "visual/visual-checks.json"
+  },
+  "contrast_audit": {
+    "summary": {
+      "static_pass": 15,
+      "static_total": 19,
+      "rendered_pass": 1,
+      "rendered_total": 2,
+      "layout_pass": 8,
+      "layout_total": 8,
+      "baseline_failures": 5,
+      "failures": 0
+    },
+    "file": "contrast-audit.json",
+    "markdown": "contrast-audit.md"
+  },
+  "control_inventory": {
+    "path": "control-inventory.json",
+    "total_button_like_sites": 171,
+    "status_counts": {
+      "BLOCKED_LIVE": 5,
+      "BLOCKED_OPERATOR": 3,
+      "NONINTERACTIVE": 5,
+      "TESTED_DIRECT": 99,
+      "TESTED_SHARED_COMPONENT": 59
+    },
+    "note": "FIX4 promotes only exact-index PASS rows from control-direct.json to TESTED_DIRECT. TESTED_SHARED_COMPONENT remains conservative: a shared primitive/family is exercised, not every instance individually clicked."
+  },
+  "rustsec_audit": {
+    "command": "cargo audit --db /tmp/opencode/advisory-db --no-fetch",
+    "exit_status": 1,
+    "advisory_db": "https://github.com/rustsec/advisory-db",
+    "advisory_db_commit": "a2b2d223778c83426a56eee2f20ae3eb3127c50e",
+    "advisory_db_date": "2026-12-27T00:01:30Z",
+    "vulnerability": "RUSTSEC-2026-0724 zbus 5.19.1 (patched >=6.9.0); not suppressed",
+    "zbus_probe": {
+      "isolated_project": "/tmp/opencode/zbus-probe",
+      "isolated_cargo_home": "/tmp/opencode/zbus-cargo-home",
+      "command": "CARGO_HOME=/tmp/opencode/zbus-cargo-home cargo update -p zbus@5.19.1 --precise 6.9.0 --offline",
+      "result": "failed: souvlaki ^5.15 cannot use zbus 6.9.0; all GPUI/accesskit/atspi/ashpd/ksni/souvlaki dependents pin zbus 5.x",
+      "log": "zbus-isolated-update-attempt.log"
+    },
+    "logs": [
+      "rustsec-audit.log",
+      "zbus-isolated-update-attempt.log",
+      "cargo-tree-zbus-5.log",
+      "cargo-tree-zbus-6.log"
+    ],
+    "status": "blocked/flagged, not green; no ignore or bypass"
+  },
+  "ci_pinning": {
+    "log": "ci-action-refs-ls-remote.log",
+    "pinned": {
+      "actions/checkout@v7": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "dtolnay/rust-toolchain@stable": "e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
+      "Swatinem/rust-cache@v2": "d1527c8f67ef9af357290475d4af4b0fab8f12e0",
+      "actions/upload-artifact@v7": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      "actions/download-artifact@v8": "9000827ccba6bdab643e8b6fd33ac0654aef8333",
+      "softprops/action-gh-release@v2": "3bb12739c298aeb8a4eeaf626c5b8d85266b0e65"
+    }
+  },
+  "before_after_dir": "before-after",
+  "contact_sheet": "selection-contact-sheet.png",
+  "note": "Synthetic original WAV tones/PNG covers + loopback http metadata only; no live account/protected media/network/credentials. AT-SPI unavailable and not claimed. Physical audio/macOS/Windows not tested.",
+  "checks": {
+    "cargo_fmt_check": [],
+    "cargo_test": [
+      "test player::tests::bounded_seek_times_out_when_audio_callback_never_acknowledges ... ok",
+      "",
+      "test result: ok. 165 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s"
+    ],
+    "cargo_clippy": [
+      "Checking yandexfast v1.0.3 (/GitHub/YandexMusic)",
+      "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.37s"
+    ],
+    "cargo_build_release": [
+      "Finished `release` profile [optimized] target(s) in 0.84s"
+    ],
+    "check_i18n": [
+      "i18n coverage ok: 412 translated UI strings, 504 Kazakh entries, 504 Uzbek entries"
+    ],
+    "bash_n": [],
+    "py_compile": [],
+    "git_diff_check": []
+  }
+}

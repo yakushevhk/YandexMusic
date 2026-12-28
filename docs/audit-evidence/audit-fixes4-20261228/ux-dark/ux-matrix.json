@@ -1,0 +1,668 @@
+{
+  "commit": "1c55360e035a204dbce2f40cb814a9009fb3963f",
+  "binary": "/GitHub/YandexMusic/target/release/yandexfast",
+  "binary_sha256": "3b9a618d6167f7611610ef25ba5d8f226e49e3afdd490cba10cb9a0423e40f20",
+  "rows": [
+    {
+      "id": "startup-ready",
+      "route": "Global",
+      "control": "authenticated startup",
+      "action": "wait for synthetic catalog load",
+      "assertion": "home/library content loaded before route checks",
+      "status": "PASS",
+      "evidence": "startup-probe-content.png"
+    },
+    {
+      "id": "nav-home",
+      "route": "Home",
+      "control": "sidebar/keyboard navigation",
+      "action": "xdotool key ctrl+1",
+      "assertion": "content OCR contains 'synthetic home', 'тренды'",
+      "status": "PASS",
+      "evidence": "nav-home.png"
+    },
+    {
+      "id": "nav-wave",
+      "route": "Wave",
+      "control": "sidebar/keyboard navigation",
+      "action": "xdotool key ctrl+2",
+      "assertion": "content OCR contains 'моя волна'",
+      "status": "PASS",
+      "evidence": "nav-wave.png"
+    },
+    {
+      "id": "nav-library",
+      "route": "Library",
+      "control": "sidebar/keyboard navigation",
+      "action": "xdotool key ctrl+3",
+      "assertion": "content OCR contains 'коллекция', 'мне нравится'",
+      "status": "PASS",
+      "evidence": "nav-library.png"
+    },
+    {
+      "id": "nav-chart",
+      "route": "Chart",
+      "control": "sidebar/keyboard navigation",
+      "action": "xdotool key ctrl+4",
+      "assertion": "content OCR contains 'чарт'",
+      "status": "PASS",
+      "evidence": "nav-chart.png"
+    },
+    {
+      "id": "nav-settings",
+      "route": "Settings",
+      "control": "sidebar/keyboard navigation",
+      "action": "xdotool key ctrl+5",
+      "assertion": "content OCR contains 'настройки'",
+      "status": "PASS",
+      "evidence": "nav-settings.png"
+    },
+    {
+      "id": "nav-stations",
+      "route": "Stations",
+      "control": "sidebar/keyboard navigation",
+      "action": "xdotool key ctrl+6",
+      "assertion": "content OCR contains 'станции'",
+      "status": "PASS",
+      "evidence": "nav-stations.png"
+    },
+    {
+      "id": "wave-settings-open",
+      "route": "Home",
+      "control": "Customize My Vibe",
+      "action": "click Customize button",
+      "assertion": "content OCR shows wave settings panel",
+      "status": "PASS",
+      "evidence": "wave-settings-open.png"
+    },
+    {
+      "id": "search-empty",
+      "route": "Search",
+      "control": "search input",
+      "action": "Ctrl+F",
+      "assertion": "content OCR shows search prompt/placeholder",
+      "status": "PASS",
+      "evidence": "search-empty.png"
+    },
+    {
+      "id": "search-results",
+      "route": "Search",
+      "control": "search input/results",
+      "action": "type synthetic",
+      "assertion": "server logged /search and OCR shows Synthetic",
+      "status": "PASS",
+      "evidence": "search-results.png"
+    },
+    {
+      "id": "search-error",
+      "route": "Search",
+      "control": "offline/error state",
+      "action": "type query with server offline",
+      "assertion": "OCR shows unstable/retry error",
+      "status": "PASS",
+      "evidence": "search-error.png"
+    },
+    {
+      "id": "search-retry",
+      "route": "Search",
+      "control": "Retry button",
+      "action": "click Retry after offline",
+      "assertion": "new /search request and populated results",
+      "status": "PASS",
+      "evidence": "search-retry-results.png"
+    },
+    {
+      "id": "command-palette",
+      "route": "Global",
+      "control": "Ctrl+K palette",
+      "action": "Ctrl+K",
+      "assertion": "OCR shows command palette content",
+      "status": "PASS",
+      "evidence": "command-palette.png"
+    },
+    {
+      "id": "playlist-open",
+      "route": "Library",
+      "control": "pinned playlist row",
+      "action": "OCR click",
+      "assertion": "detail shows Synthetic tracks",
+      "status": "PASS",
+      "evidence": "playlist-detail.png"
+    },
+    {
+      "id": "nav-back",
+      "route": "Navigation",
+      "control": "back arrow",
+      "action": "click back arrow in detail header",
+      "assertion": "returns to Collection overview",
+      "status": "PASS",
+      "evidence": "nav-back.png"
+    },
+    {
+      "id": "nav-forward",
+      "route": "Navigation",
+      "control": "forward arrow",
+      "action": "click forward arrow in detail header",
+      "assertion": "returns to playlist detail",
+      "status": "PASS",
+      "evidence": "nav-forward.png"
+    },
+    {
+      "id": "playlist-export",
+      "route": "Playlist detail",
+      "control": "Export JSON/CSV/TXT",
+      "action": "click Export",
+      "assertion": "local export files created",
+      "status": "PASS",
+      "evidence": "/tmp/yf-audit-fixes-ui-a4tz5_lb/fixture/config/yandexfast/exports"
+    },
+    {
+      "id": "playlist-cover-upload",
+      "route": "Playlist detail",
+      "control": "Cover path input + upload",
+      "action": "type synthetic PNG path and click Обложка",
+      "assertion": "loopback multipart POST /cover/upload sent",
+      "status": "PASS",
+      "evidence": "POST /cover/upload"
+    },
+    {
+      "id": "playlist-visibility",
+      "route": "Playlist detail",
+      "control": "Private/Public toggle",
+      "action": "click Приватный",
+      "assertion": "loopback POST /visibility switches to public",
+      "status": "PASS",
+      "evidence": "POST /visibility value=public"
+    },
+    {
+      "id": "playlist-description",
+      "route": "Playlist detail",
+      "control": "Description input + save",
+      "action": "type description and click Описание",
+      "assertion": "loopback POST /description contains the new value",
+      "status": "PASS",
+      "evidence": "POST /description"
+    },
+    {
+      "id": "playlist-rename",
+      "route": "Playlist detail",
+      "control": "Rename input + button",
+      "action": "type title and click Переименовать",
+      "assertion": "detail title shows Synthetic Renamed Audit",
+      "status": "PASS",
+      "evidence": "playlist-renamed.png"
+    },
+    {
+      "id": "track-modal",
+      "route": "Library",
+      "control": "track row",
+      "action": "single click OCR row",
+      "assertion": "modal shows track text and clean lyrics without raw LRC timestamps",
+      "status": "PASS",
+      "evidence": "track-modal-ocr.png"
+    },
+    {
+      "id": "lyrics-expand",
+      "route": "Track modal",
+      "control": "Read all lyrics",
+      "action": "click Читать полностью",
+      "assertion": "fifth lyric line epsilon visible after expansion",
+      "status": "PASS",
+      "evidence": "lyrics-expanded.png"
+    },
+    {
+      "id": "track-modal-listen",
+      "route": "Track modal",
+      "control": "Listen button",
+      "action": "click Слушать in modal",
+      "assertion": "PulseAudio sink input exists and player shows yellow pause",
+      "status": "PASS",
+      "evidence": "pixel=(255, 238, 0), pulse=True"
+    },
+    {
+      "id": "track-modal-overflow",
+      "route": "Track modal",
+      "control": "More overflow button",
+      "action": "click … in modal",
+      "assertion": "context menu opens over modal",
+      "status": "PASS",
+      "evidence": "modal-overflow.png"
+    },
+    {
+      "id": "track-modal-close",
+      "route": "Track modal",
+      "control": "X close button",
+      "action": "click X in modal header",
+      "assertion": "modal closes back to library and player remains paused",
+      "status": "PASS",
+      "evidence": "modal-closed.png"
+    },
+    {
+      "id": "context-menu",
+      "route": "Library",
+      "control": "track context menu",
+      "action": "right-click row",
+      "assertion": "OCR shows next/end queue actions",
+      "status": "PASS",
+      "evidence": "context-menu-open.png"
+    },
+    {
+      "id": "context-menu-queue-end",
+      "route": "Library",
+      "control": "context menu Add to end of queue",
+      "action": "click menu action",
+      "assertion": "menu closes and queue-end notice is shown",
+      "status": "PASS",
+      "evidence": "context-menu-queue-end.png"
+    },
+    {
+      "id": "library-tab-Треки",
+      "route": "Library",
+      "control": "tab Треки",
+      "action": "click library tab",
+      "assertion": "content OCR shows 'synthetic tone alpha', 'synthetic fixture'",
+      "status": "PASS",
+      "evidence": "library-tab-Треки.png"
+    },
+    {
+      "id": "library-tab-Плейлисты",
+      "route": "Library",
+      "control": "tab Плейлисты",
+      "action": "click library tab",
+      "assertion": "content OCR shows 'synthetic renamed audit', 'фильтр коллекции'",
+      "status": "PASS",
+      "evidence": "library-tab-Плейлисты.png"
+    },
+    {
+      "id": "library-tab-Альбомы",
+      "route": "Library",
+      "control": "tab Альбомы",
+      "action": "click library tab",
+      "assertion": "content OCR shows 'synthetic fixture album', 'synthetic fixture'",
+      "status": "PASS",
+      "evidence": "library-tab-Альбомы.png"
+    },
+    {
+      "id": "library-tab-Артисты",
+      "route": "Library",
+      "control": "tab Артисты",
+      "action": "click library tab",
+      "assertion": "content OCR shows 'synthetic fixture'",
+      "status": "PASS",
+      "evidence": "library-tab-Артисты.png"
+    },
+    {
+      "id": "library-tab-Подкасты",
+      "route": "Library",
+      "control": "tab Подкасты",
+      "action": "click library tab",
+      "assertion": "content OCR shows 'подкасты и книги'",
+      "status": "PASS",
+      "evidence": "library-tab-Подкасты.png"
+    },
+    {
+      "id": "library-tab-История",
+      "route": "Library",
+      "control": "tab История",
+      "action": "click library tab",
+      "assertion": "content OCR shows 'история прослушивания', 'история пока пуста'",
+      "status": "PASS",
+      "evidence": "library-tab-История.png"
+    },
+    {
+      "id": "library-tab-Статистика",
+      "route": "Library",
+      "control": "tab Статистика",
+      "action": "click library tab",
+      "assertion": "content OCR shows 'локальная статистика', 'динамика по дням'",
+      "status": "PASS",
+      "evidence": "library-tab-Статистика.png"
+    },
+    {
+      "id": "playlist-create-validation",
+      "route": "Library/Playlists",
+      "control": "Create playlist with empty title",
+      "action": "click Создать плейлист with empty input",
+      "assertion": "no POST issued and validation notice shown",
+      "status": "PASS",
+      "evidence": "playlist-create-empty.png"
+    },
+    {
+      "id": "playlist-create",
+      "route": "Library/Playlists",
+      "control": "Title input + visibility + Create",
+      "action": "type title, toggle Приватный->Публичный, click Создать плейлист",
+      "assertion": "POST /playlists/create has public title and new card appears",
+      "status": "PASS",
+      "evidence": "playlist-created.png"
+    },
+    {
+      "id": "playlist-card-open",
+      "route": "Library/Playlists",
+      "control": "playlist card body",
+      "action": "click created playlist card",
+      "assertion": "detail page opens for created playlist with rename/export controls",
+      "status": "PASS",
+      "evidence": "playlist-card-detail.png"
+    },
+    {
+      "id": "playlist-import",
+      "route": "Library/Playlists",
+      "control": "Import JSON/CSV/TXT input + button",
+      "action": "type exported synthetic JSON path and click Импортировать",
+      "assertion": "loopback POST /change-relative adds tracks from imported JSON",
+      "status": "PASS",
+      "evidence": "requests=25"
+    },
+    {
+      "id": "track-like",
+      "route": "Library",
+      "control": "track row heart",
+      "action": "click Beta row heart",
+      "assertion": "count 24->23 and Beta removed from liked list while Alpha remains",
+      "status": "PASS",
+      "evidence": "x=893"
+    },
+    {
+      "id": "playback-start",
+      "route": "Player",
+      "control": "track row double-click",
+      "action": "double-click synthetic row",
+      "assertion": "player shows yellow pause and PulseAudio sink-input exists",
+      "status": "PASS",
+      "evidence": "pixel=(255, 238, 0), pulse=True"
+    },
+    {
+      "id": "queue-1024",
+      "route": "Queue",
+      "control": "Ctrl+Q queue",
+      "action": "Ctrl+Q",
+      "assertion": "OCR shows Now playing + queue",
+      "status": "PASS",
+      "evidence": "queue-1024.png"
+    },
+    {
+      "id": "now-playing",
+      "route": "Now Playing",
+      "control": "player cover",
+      "action": "click cover",
+      "assertion": "OCR shows current synthetic track",
+      "status": "PASS",
+      "evidence": "now-playing.png"
+    },
+    {
+      "id": "nowplaying-hover",
+      "route": "Now Playing",
+      "control": "poster hover overlay",
+      "action": "mouse enter poster",
+      "assertion": "pixel diff proves hover controls",
+      "status": "PASS",
+      "evidence": "(320, 169, 704, 661)"
+    },
+    {
+      "id": "now-playing-close",
+      "route": "Now Playing",
+      "control": "close X button",
+      "action": "click X in Now Playing",
+      "assertion": "returns to Library content",
+      "status": "PASS",
+      "evidence": "now-playing-closed.png"
+    },
+    {
+      "id": "pause-key",
+      "route": "Player",
+      "control": "Ctrl+Space pause",
+      "action": "key Ctrl+Space",
+      "assertion": "central play button no longer yellow",
+      "status": "PASS",
+      "evidence": "(0, 0, 0)"
+    },
+    {
+      "id": "resume-key",
+      "route": "Player",
+      "control": "Ctrl+Space resume",
+      "action": "key Ctrl+Space",
+      "assertion": "central pause button yellow again",
+      "status": "PASS",
+      "evidence": "(255, 238, 0)"
+    },
+    {
+      "id": "seek-key",
+      "route": "Player",
+      "control": "Ctrl+Shift+Right seek",
+      "action": "key Ctrl+Shift+Right",
+      "assertion": "player timeline pixels change",
+      "status": "PASS",
+      "evidence": "(215, 9, 570, 87)"
+    },
+    {
+      "id": "mute-key",
+      "route": "Player",
+      "control": "M mute",
+      "action": "key M twice",
+      "assertion": "settings volume drops and restores",
+      "status": "PASS",
+      "evidence": "0.82->0.0->0.82"
+    },
+    {
+      "id": "volume-keys",
+      "route": "Player",
+      "control": "Ctrl+Up / Ctrl+Down",
+      "action": "key Ctrl+Up then Ctrl+Down",
+      "assertion": "settings volume increases then decreases",
+      "status": "PASS",
+      "evidence": "0.82->0.9->0.82"
+    },
+    {
+      "id": "shuffle-key",
+      "route": "Player",
+      "control": "S shuffle",
+      "action": "key S",
+      "assertion": "player control pixels change",
+      "status": "PASS",
+      "evidence": "(410, 709, 638, 787)"
+    },
+    {
+      "id": "repeat-key",
+      "route": "Player",
+      "control": "R repeat",
+      "action": "key R",
+      "assertion": "player control pixels change",
+      "status": "PASS",
+      "evidence": "(611, 709, 658, 787)"
+    },
+    {
+      "id": "mini-player",
+      "route": "Mini player",
+      "control": "Ctrl+Shift+M",
+      "action": "toggle mini player",
+      "assertion": "window width ~460 and OCR track name",
+      "status": "PASS",
+      "evidence": "width=460"
+    },
+    {
+      "id": "mini-play",
+      "route": "Mini player",
+      "control": "mini-play primary control",
+      "action": "click mini play twice",
+      "assertion": "pause icon and resume icon pixel states both change",
+      "status": "PASS",
+      "evidence": "pause_diff=(12, 12, 25, 26), resume_diff=(12, 12, 25, 26)"
+    },
+    {
+      "id": "mini-like",
+      "route": "Mini player",
+      "control": "mini-like heart button",
+      "action": "click like twice",
+      "assertion": "heart button pixels change on unlike and restore",
+      "status": "PASS",
+      "evidence": "diff1=(1, 0, 24, 23), diff2=(1, 0, 24, 23)"
+    },
+    {
+      "id": "mini-next-prev",
+      "route": "Mini player",
+      "control": "mini-next / mini-prev",
+      "action": "click next twice then previous",
+      "assertion": "title changes on each next and previous returns to the prior new track",
+      "status": "PASS",
+      "evidence": "next1=‘synthetic tone with an extre..., next2=synthetic row 0013, prev=‘synthetic tone with an ехие..."
+    },
+    {
+      "id": "mini-shuffle",
+      "route": "Mini player",
+      "control": "mini-shuffle button",
+      "action": "click shuffle twice in expanded mini",
+      "assertion": "shuffle icon pixels change and restore",
+      "status": "PASS",
+      "evidence": "diff=(2, 0, 26, 23)"
+    },
+    {
+      "id": "mini-repeat",
+      "route": "Mini player",
+      "control": "mini-repeat button",
+      "action": "click repeat in expanded mini",
+      "assertion": "repeat icon pixels change",
+      "status": "PASS",
+      "evidence": "diff=(11, 9, 14, 13)"
+    },
+    {
+      "id": "mini-expand",
+      "route": "Mini player",
+      "control": "mini-expand-mode chevron",
+      "action": "click expand then collapse",
+      "assertion": "real window height 168->306->168",
+      "status": "PASS",
+      "evidence": "expanded=306, collapsed=168"
+    },
+    {
+      "id": "mini-restore",
+      "route": "Mini player",
+      "control": "mini-restore maximize button",
+      "action": "click restore icon",
+      "assertion": "window returns to normal >=1024x800",
+      "status": "PASS",
+      "evidence": "1024x800"
+    },
+    {
+      "id": "settings-eq",
+      "route": "Settings",
+      "control": "Equalizer row",
+      "action": "click Equalizer arrow",
+      "assertion": "OCR shows equalizer controls",
+      "status": "PASS",
+      "evidence": "settings-eq-sheet.png"
+    },
+    {
+      "id": "settings-hotkeys",
+      "route": "Settings",
+      "control": "Hotkeys row",
+      "action": "click Hotkeys arrow",
+      "assertion": "OCR shows hotkey dialog rows",
+      "status": "PASS",
+      "evidence": "settings-hotkeys-dialog.png"
+    },
+    {
+      "id": "settings-crossfade",
+      "route": "Settings",
+      "control": "crossfade switch",
+      "action": "click switch at row",
+      "assertion": "settings.json crossfade_enabled flips",
+      "status": "PASS",
+      "evidence": "True->False"
+    },
+    {
+      "id": "settings-about",
+      "route": "Settings",
+      "control": "About row dialog",
+      "action": "click О приложении",
+      "assertion": "About dialog shows YandexFast 1.0.3 and GitHub Issues link",
+      "status": "PASS",
+      "evidence": "settings-about-dialog.png"
+    },
+    {
+      "id": "settings-about-github-link",
+      "route": "Settings/About",
+      "control": "GitHub Issues link",
+      "action": "click GitHub Issues",
+      "assertion": "fake xdg-open log records issues URL",
+      "status": "PASS",
+      "evidence": "opened.log"
+    },
+    {
+      "id": "settings-advanced",
+      "route": "Settings",
+      "control": "Advanced settings row",
+      "action": "click Дополнительные настройки",
+      "assertion": "expanded body shows Interface language section",
+      "status": "PASS",
+      "evidence": "settings-advanced-open.png"
+    },
+    {
+      "id": "compact-account-460",
+      "route": "Account",
+      "control": "compact account icon",
+      "action": "click account at 460x520",
+      "assertion": "account menu OCR contains logout",
+      "status": "PASS",
+      "evidence": "compact-account-menu.png"
+    },
+    {
+      "id": "compact-queue-460",
+      "route": "Queue",
+      "control": "compact Ctrl+Q route",
+      "action": "Ctrl+Q at 460x520",
+      "assertion": "standalone queue page renders multiple synthetic queue tracks",
+      "status": "PASS",
+      "evidence": "compact-queue-460.png"
+    },
+    {
+      "id": "account-menu",
+      "route": "Account",
+      "control": "sidebar account",
+      "action": "click Local Fixture",
+      "assertion": "account menu OCR shows actions",
+      "status": "PASS",
+      "evidence": "account-menu-open.png"
+    },
+    {
+      "id": "account-language-menu",
+      "route": "Account",
+      "control": "language submenu rows",
+      "action": "open language submenu, select English then restore Русский",
+      "assertion": "submenu shows English/Қазақша and settings interface_language switches en->ru",
+      "status": "PASS",
+      "evidence": "open=True, en=True, ru=True"
+    },
+    {
+      "id": "account-appearance-menu",
+      "route": "Account",
+      "control": "appearance submenu rows",
+      "action": "open appearance submenu, select opposite theme then restore initial",
+      "assertion": "settings light_theme toggles and restores",
+      "status": "PASS",
+      "evidence": "open=True, initial_light=False, toggled=True, restored=True"
+    },
+    {
+      "id": "account-support-link",
+      "route": "Account",
+      "control": "account menu Support chat",
+      "action": "click Чат с поддержкой",
+      "assertion": "fake xdg-open log records support URL and menu closes",
+      "status": "PASS",
+      "evidence": "opened.log"
+    },
+    {
+      "id": "logout-synthetic",
+      "route": "Account",
+      "control": "logout",
+      "action": "click logout row",
+      "assertion": "token file removed and login screen shown",
+      "status": "PASS",
+      "evidence": "login-after-logout.png"
+    }
+  ],
+  "pass": 73,
+  "fail": 0,
+  "total": 73,
+  "note": "X11/xdotool + tesseract OCR + filesystem/server/Pulse assertions; no AT-SPI claim"
+}

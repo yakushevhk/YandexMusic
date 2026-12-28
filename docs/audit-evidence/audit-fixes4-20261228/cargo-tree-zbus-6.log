@@ -1,0 +1,7 @@
+zbus v6.9.0
+└── notify-rust v4.19.0
+    ├── gpui-pre-linux v0.3.16
+    │   └── gpui-pre-platform v0.3.16
+    │       └── gpui-kit v0.13.0
+    │           └── yandexfast v1.0.3 (/GitHub/YandexMusic)
+    └── yandexfast v1.0.3 (/GitHub/YandexMusic)

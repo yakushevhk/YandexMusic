@@ -1,0 +1,3360 @@
+{
+  "summary": {
+    "source": "src/app.rs",
+    "extractor": "scripts/build_ui_inventory.py:extract_source",
+    "source_sha256": "9b6d59b0be604eabfd011eba659f7040169bbfaadb66ce4d4e6295f9cf4077ae",
+    "total_button_like_sites": 171,
+    "status_counts": {
+      "BLOCKED_LIVE": 5,
+      "BLOCKED_OPERATOR": 3,
+      "NONINTERACTIVE": 5,
+      "TESTED_DIRECT": 99,
+      "TESTED_SHARED_COMPONENT": 59
+    },
+    "direct_controls_report": "docs/audit-evidence/audit-fixes4-20261228/controls/control-direct.json",
+    "direct_checks": {
+      "total": 66,
+      "pass": 66,
+      "fail": 0
+    },
+    "note": "FIX4 promotes only exact-index PASS rows from control-direct.json to TESTED_DIRECT. TESTED_SHARED_COMPONENT remains conservative: a shared primitive/family is exercised, not every instance individually clicked."
+  },
+  "rows": [
+    {
+      "index": 1,
+      "source_line": 3772,
+      "function": "continue_base_card",
+      "expression": "ElementId::Name(id.into(",
+      "static_id": null,
+      "dynamic": true,
+      "role": "non-music continue-listen card",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-1"
+      ],
+      "rationale": "FIX4 direct X11 click in nonmusic_browse: click bookshelf continue card -> navigates to Collection Podcasts tab with Podcasts and books content",
+      "direct_evidence": [
+        {
+          "index": 1,
+          "scenario": "nonmusic_browse",
+          "control": "non-music continue-listen card",
+          "action": "click bookshelf continue card",
+          "assertion": "navigates to Collection Podcasts tab with Podcasts and books content",
+          "status": "PASS",
+          "evidence": "scenarios/nonmusic_browse/ux/nonmusic_home.png; scenarios/nonmusic_browse/ux/after_bookshelf_card.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "source_line": 3975,
+      "function": "continue_last_played_card",
+      "expression": "\"continue-listen-play\"",
+      "static_id": "continue-listen-play",
+      "dynamic": false,
+      "role": "continue-listen play button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-2"
+      ],
+      "rationale": "FIX4 direct X11 click in nonmusic_browse: click yellow play on last-played episode card -> PulseAudio sink-input exists and Episode Alpha becomes current",
+      "direct_evidence": [
+        {
+          "index": 2,
+          "scenario": "nonmusic_browse",
+          "control": "continue-listen play button",
+          "action": "click yellow play on last-played episode card",
+          "assertion": "PulseAudio sink-input exists and Episode Alpha becomes current",
+          "status": "PASS",
+          "evidence": "scenarios/nonmusic_browse/ux/before_episode_play.png; scenarios/nonmusic_browse/ux/episode_playing.png",
+          "detail": "pulse=True"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "source_line": 4527,
+      "function": "canonical_switch",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "settings toggle switch",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-crossfade"
+      ],
+      "rationale": "Reusable canonical_switch primitive; direct switch click and persisted settings.json flip were asserted via crossfade toggle; reused by other settings switches.",
+      "direct_evidence": []
+    },
+    {
+      "index": 4,
+      "source_line": 4785,
+      "function": "canonical_player_icon_button",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "generic icon button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "pause-key",
+        "resume-key",
+        "shuffle-key",
+        "repeat-key",
+        "mute-key",
+        "volume-keys",
+        "mini-play",
+        "mini-next-prev"
+      ],
+      "rationale": "Reusable player/bar icon-button primitive; representative icon buttons were clicked and asserted by pixel/settings/playback outcomes.",
+      "direct_evidence": []
+    },
+    {
+      "index": 5,
+      "source_line": 4848,
+      "function": "canonical_player_play_button",
+      "expression": "\"play\"",
+      "static_id": "play",
+      "dynamic": false,
+      "role": "primary player play/pause button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "playback-start",
+        "pause-key",
+        "resume-key",
+        "track-modal-listen"
+      ],
+      "rationale": "Central yellow play/pause control asserted by pixel color, PulseAudio sink-input and modal play.",
+      "direct_evidence": []
+    },
+    {
+      "index": 6,
+      "source_line": 4903,
+      "function": "canonical_player_speed_button",
+      "expression": "\"player-speed\"",
+      "static_id": "player-speed",
+      "dynamic": false,
+      "role": "non-music playback speed button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-6"
+      ],
+      "rationale": "FIX4 direct X11 click in nonmusic_browse: click player-speed control during podcast playback -> settings playback_speed cycles 1.0x -> 1.25x",
+      "direct_evidence": [
+        {
+          "index": 6,
+          "scenario": "nonmusic_browse",
+          "control": "non-music playback speed button",
+          "action": "click player-speed control during podcast playback",
+          "assertion": "settings playback_speed cycles 1.0x -> 1.25x",
+          "status": "PASS",
+          "evidence": "scenarios/nonmusic_browse/ux/after_speed.png",
+          "detail": "1.0->1.25 at=(782, 847)"
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "source_line": 4948,
+      "function": "carousel_arrow_button",
+      "expression": "ElementId::Name(button_key.clone(",
+      "static_id": null,
+      "dynamic": true,
+      "role": "horizontal card carousel arrow",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-7"
+      ],
+      "rationale": "FIX4 direct X11 click in home_landing: click right carousel arrow at Home -> shelf region pixels change proving horizontal scroll",
+      "direct_evidence": [
+        {
+          "index": 7,
+          "scenario": "home_landing",
+          "control": "horizontal card carousel arrow",
+          "action": "click right carousel arrow at Home",
+          "assertion": "shelf region pixels change proving horizontal scroll",
+          "status": "PASS",
+          "evidence": "scenarios/home_landing/ux/home_before_arrow.png; scenarios/home_landing/ux/home_after_arrow.png",
+          "detail": "diff=(675, 84, 711, 120)"
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "source_line": 5583,
+      "function": "wave_circle_control",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "wave overlay circular icon control",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "wave-settings-open"
+      ],
+      "rationale": "Shared circular icon-button primitive; wave settings overlay open and its content were asserted; individual overlay icon controls were not separately clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 9,
+      "source_line": 5655,
+      "function": "empty_state",
+      "expression": "format!(\"empty-state-{title}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "empty-state informational list item",
+      "status": "NONINTERACTIVE",
+      "assertions": [],
+      "rationale": "ListItem renders an informational empty state with Role::ListItem and no click handler.",
+      "direct_evidence": []
+    },
+    {
+      "index": 10,
+      "source_line": 6872,
+      "function": "canonical_mix_grid_card",
+      "expression": "element_id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "non-music mix card",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-10"
+      ],
+      "rationale": "FIX4 direct X11 click in nonmusic_browse: click Synthetic Grid Mix card -> external helper receives https://example.invalid/grid-mix-target",
+      "direct_evidence": [
+        {
+          "index": 10,
+          "scenario": "nonmusic_browse",
+          "control": "non-music mix grid card",
+          "action": "click Synthetic Grid Mix card",
+          "assertion": "external helper receives https://example.invalid/grid-mix-target",
+          "status": "PASS",
+          "evidence": "scenarios/nonmusic_browse/ux/nm_again.png",
+          "detail": "opened=['https://example.invalid/grid-mix-target']"
+        }
+      ]
+    },
+    {
+      "index": 11,
+      "source_line": 7008,
+      "function": "canonical_mixes_page_card",
+      "expression": "element_id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "non-music mix card",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-11"
+      ],
+      "rationale": "FIX4 direct X11 click in nonmusic_browse: click block title link then Synthetic Activities card -> mixes page loads and page card opens https://example.invalid/mix-activity",
+      "direct_evidence": [
+        {
+          "index": 11,
+          "scenario": "nonmusic_browse",
+          "control": "non-music mixes page card",
+          "action": "click block title link then Synthetic Activities card",
+          "assertion": "mixes page loads and page card opens https://example.invalid/mix-activity",
+          "status": "PASS",
+          "evidence": "scenarios/nonmusic_browse/ux/before_mixes_page.png; scenarios/nonmusic_browse/ux/mixes_page.png",
+          "detail": "opened=['https://example.invalid/grid-mix-target', 'https://example.invalid/mix-activity']"
+        }
+      ]
+    },
+    {
+      "index": 12,
+      "source_line": 16260,
+      "function": "render_account_context_menu",
+      "expression": "$id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "account menu row primitive",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "account-menu",
+        "compact-account-460",
+        "account-support-link",
+        "logout-synthetic"
+      ],
+      "rationale": "Account menu opened at 1024 and 460; support row, logout row and menu rendering asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 13,
+      "source_line": 16580,
+      "function": "render_account_context_menu",
+      "expression": "format!(\"account-language-{code}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "account language submenu row",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "account-language-menu"
+      ],
+      "rationale": "Language submenu opened; English row clicked and settings interface_language switched en->ru; i18n tables checked by scripts/check_i18n.py.",
+      "direct_evidence": []
+    },
+    {
+      "index": 14,
+      "source_line": 16663,
+      "function": "render_account_context_menu",
+      "expression": "format!(\"account-appearance-{index}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "account appearance submenu row",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "account-appearance-menu"
+      ],
+      "rationale": "Appearance submenu opened; theme rows clicked and settings light_theme toggled and restored; 106 dark/light release captures also cover both themes.",
+      "direct_evidence": []
+    },
+    {
+      "index": 15,
+      "source_line": 16874,
+      "function": "render_context_menu",
+      "expression": "row_id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "context menu row primitive",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "context-menu",
+        "context-menu-queue-end",
+        "track-modal-overflow"
+      ],
+      "rationale": "Track context menu opened by right click and overflow; queue-end row clicked and notice asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 16,
+      "source_line": 17303,
+      "function": "render_context_menu",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "sound settings quality row",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-eq"
+      ],
+      "rationale": "Shared context-menu row renderer; sound settings sheet opened and OCR asserted via settings-eq; individual quality rows not separately clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 17,
+      "source_line": 17625,
+      "function": "render_context_menu",
+      "expression": "format!(\"sound-eq-preset-option-{index}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "sound settings EQ preset option",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-eq"
+      ],
+      "rationale": "Shared menu row renderer inside opened sound/EQ sheet; individual preset row not separately clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 18,
+      "source_line": 17746,
+      "function": "render_track_modal",
+      "expression": "\"track-modal-close\"",
+      "static_id": "track-modal-close",
+      "dynamic": false,
+      "role": "track modal close button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "track-modal-close"
+      ],
+      "rationale": "Clicked X in modal header and asserted modal disappeared.",
+      "direct_evidence": []
+    },
+    {
+      "index": 19,
+      "source_line": 17775,
+      "function": "render_track_modal",
+      "expression": "\"track-modal-listen\"",
+      "static_id": "track-modal-listen",
+      "dynamic": false,
+      "role": "track modal Listen button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "track-modal-listen"
+      ],
+      "rationale": "Clicked yellow Listen button in modal; PulseAudio sink-input and yellow pause asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 20,
+      "source_line": 17816,
+      "function": "render_track_modal",
+      "expression": "\"track-modal-like\"",
+      "static_id": "track-modal-like",
+      "dynamic": false,
+      "role": "track modal Like button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "track-like"
+      ],
+      "rationale": "Uses the same liked-state toggle path as the tested track-row heart; modal like button itself not separately clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 21,
+      "source_line": 17846,
+      "function": "render_track_modal",
+      "expression": "\"track-modal-overflow\"",
+      "static_id": "track-modal-overflow",
+      "dynamic": false,
+      "role": "track modal overflow button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "track-modal-overflow"
+      ],
+      "rationale": "Clicked … button and asserted context menu opened over modal.",
+      "direct_evidence": []
+    },
+    {
+      "index": 22,
+      "source_line": 17901,
+      "function": "render_track_modal",
+      "expression": "\"track-modal-album\"",
+      "static_id": "track-modal-album",
+      "dynamic": false,
+      "role": "track modal album row",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "nav-back",
+        "nav-forward",
+        "playlist-card-open"
+      ],
+      "rationale": "Navigation to detail page uses the same navigation stack asserted by playlist card open/back/forward; album row was not separately clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 23,
+      "source_line": 18757,
+      "function": "render_mini_player",
+      "expression": "\"mini-prev\"",
+      "static_id": "mini-prev",
+      "dynamic": false,
+      "role": "mini player previous button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "mini-next-prev"
+      ],
+      "rationale": "Clicked previous icon at mini-player coordinates; OCR track title returned to Synthetic Tone Alpha.",
+      "direct_evidence": []
+    },
+    {
+      "index": 24,
+      "source_line": 18775,
+      "function": "render_mini_player",
+      "expression": "\"mini-play\"",
+      "static_id": "mini-play",
+      "dynamic": false,
+      "role": "mini player play/pause button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "mini-play"
+      ],
+      "rationale": "Clicked primary mini play twice; button crop pixel states changed for pause and resume.",
+      "direct_evidence": []
+    },
+    {
+      "index": 25,
+      "source_line": 18797,
+      "function": "render_mini_player",
+      "expression": "\"mini-next\"",
+      "static_id": "mini-next",
+      "dynamic": false,
+      "role": "mini player next button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "mini-next-prev"
+      ],
+      "rationale": "Clicked next icon in mini player; OCR track title changed.",
+      "direct_evidence": []
+    },
+    {
+      "index": 26,
+      "source_line": 18815,
+      "function": "render_mini_player",
+      "expression": "\"mini-like\"",
+      "static_id": "mini-like",
+      "dynamic": false,
+      "role": "mini player like button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "mini-like"
+      ],
+      "rationale": "Mini-like heart clicked twice; button crop pixel states changed on unlike and restore.",
+      "direct_evidence": []
+    },
+    {
+      "index": 27,
+      "source_line": 18833,
+      "function": "render_mini_player",
+      "expression": "\"mini-dislike\"",
+      "static_id": "mini-dislike",
+      "dynamic": false,
+      "role": "mini player dislike button (expanded)",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-27"
+      ],
+      "rationale": "FIX4 direct X11 click in queue_mini: click thumbs-down in expanded mini player -> disliked current track is skipped and mini title changes away from Tone Alpha",
+      "direct_evidence": [
+        {
+          "index": 27,
+          "scenario": "queue_mini",
+          "control": "mini player dislike button (expanded)",
+          "action": "click thumbs-down in expanded mini player",
+          "assertion": "disliked current track is skipped and mini title changes away from Tone Alpha",
+          "status": "PASS",
+          "evidence": "scenarios/queue_mini/ux/mini_before_dislike.png; scenarios/queue_mini/ux/mini_after_dislike.png",
+          "detail": "before=['‘Synthetic Tone Alpha'] after=['‘Synthetic Tone Gamma']"
+        }
+      ]
+    },
+    {
+      "index": 28,
+      "source_line": 18850,
+      "function": "render_mini_player",
+      "expression": "\"mini-shuffle\"",
+      "static_id": "mini-shuffle",
+      "dynamic": false,
+      "role": "mini player shuffle button (expanded)",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "mini-shuffle",
+        "shuffle-key"
+      ],
+      "rationale": "Expanded mini-player icon uses the same shuffle state toggle asserted via shuffle-key and mini-shuffle pixel assertion.",
+      "direct_evidence": []
+    },
+    {
+      "index": 29,
+      "source_line": 18867,
+      "function": "render_mini_player",
+      "expression": "\"mini-repeat\"",
+      "static_id": "mini-repeat",
+      "dynamic": false,
+      "role": "mini player repeat button (expanded)",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "mini-repeat",
+        "repeat-key"
+      ],
+      "rationale": "Expanded mini-player icon uses the same repeat cycle asserted via repeat-key and mini-repeat pixel assertion.",
+      "direct_evidence": []
+    },
+    {
+      "index": 30,
+      "source_line": 18888,
+      "function": "render_mini_player",
+      "expression": "\"mini-lyrics\"",
+      "static_id": "mini-lyrics",
+      "dynamic": false,
+      "role": "mini player lyrics button (expanded)",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "mini-expand",
+        "track-modal",
+        "lyrics-expand"
+      ],
+      "rationale": "Expanded mini-player itself is asserted; lyrics rendering/cleanup path is covered by track modal and lyrics-expand assertions; mini-lyrics click that exits mini mode was not separately asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 31,
+      "source_line": 18915,
+      "function": "render_mini_player",
+      "expression": "\"mini-expand-mode\"",
+      "static_id": "mini-expand-mode",
+      "dynamic": false,
+      "role": "mini player expand/collapse chevron",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "mini-expand"
+      ],
+      "rationale": "Clicked chevron; real window height asserted 168->306->168.",
+      "direct_evidence": []
+    },
+    {
+      "index": 32,
+      "source_line": 18932,
+      "function": "render_mini_player",
+      "expression": "\"mini-restore\"",
+      "static_id": "mini-restore",
+      "dynamic": false,
+      "role": "mini player restore/maximize button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "mini-restore"
+      ],
+      "rationale": "Clicked restore icon; real window geometry returned to 1024x800.",
+      "direct_evidence": []
+    },
+    {
+      "index": 33,
+      "source_line": 19103,
+      "function": "render_onboarding",
+      "expression": "\"onboarding-start\"",
+      "static_id": "onboarding-start",
+      "dynamic": false,
+      "role": "onboarding start button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-33"
+      ],
+      "rationale": "FIX4 direct X11 click in onboarding: click yellow onboarding start button -> settings onboarding_seen flips false->true and overlay disappears",
+      "direct_evidence": [
+        {
+          "index": 33,
+          "scenario": "onboarding",
+          "control": "onboarding start button",
+          "action": "click yellow onboarding start button",
+          "assertion": "settings onboarding_seen flips false->true and overlay disappears",
+          "status": "PASS",
+          "evidence": "scenarios/onboarding/ux/onboarding.png; scenarios/onboarding/ux/after_start.png",
+          "detail": "opened=True clicked=True seen=True"
+        }
+      ]
+    },
+    {
+      "index": 34,
+      "source_line": 19214,
+      "function": "render_changelog_overlay",
+      "expression": "\"changelog-close\"",
+      "static_id": "changelog-close",
+      "dynamic": false,
+      "role": "changelog close button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-34"
+      ],
+      "rationale": "FIX4 direct X11 click in changelog: click yellow changelog close button -> overlay disappears and last_changelog_version persists as 1.0.3",
+      "direct_evidence": [
+        {
+          "index": 34,
+          "scenario": "changelog",
+          "control": "changelog close button",
+          "action": "click yellow changelog close button",
+          "assertion": "overlay disappears and last_changelog_version persists as 1.0.3",
+          "status": "PASS",
+          "evidence": "scenarios/changelog/ux/changelog.png; scenarios/changelog/ux/after_close.png",
+          "detail": "opened=True clicked=True version=1.0.3"
+        }
+      ]
+    },
+    {
+      "index": 35,
+      "source_line": 19261,
+      "function": "render_command_palette",
+      "expression": "format!(\"command-{}-{index}\", item.command",
+      "static_id": null,
+      "dynamic": true,
+      "role": "command palette result row",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "command-palette"
+      ],
+      "rationale": "Command palette opened via Ctrl+K and OCR asserted; individual palette row action not selected in this matrix (route target actions are covered by nav assertions).",
+      "direct_evidence": []
+    },
+    {
+      "index": 36,
+      "source_line": 19372,
+      "function": "nav_item",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "sidebar navigation item",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "nav-home",
+        "nav-wave",
+        "nav-library",
+        "nav-chart",
+        "nav-settings",
+        "nav-stations"
+      ],
+      "rationale": "Sidebar route destinations are asserted via keyboard shortcuts; individual nav mouse rows not all clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 37,
+      "source_line": 19639,
+      "function": "smart_collection_card",
+      "expression": "key",
+      "static_id": null,
+      "dynamic": true,
+      "role": "smart collection card",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "playlist-card-open",
+        "playback-start"
+      ],
+      "rationale": "Card component family; library playlist card body was clicked/asserted; smart collection variant not separately clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 38,
+      "source_line": 19804,
+      "function": "card_with_chart_sized",
+      "expression": "format!(\"card-pin-{element_id}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "card overlay action (pin/play/menu/like)",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "playlist-card-open",
+        "context-menu",
+        "track-like"
+      ],
+      "rationale": "Card body and shared context-menu/like primitive were asserted; hover-only overlay action icons on synthetic cards not individually clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 39,
+      "source_line": 19842,
+      "function": "card_with_chart_sized",
+      "expression": "format!(\"card-play-{element_id}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "card overlay action (pin/play/menu/like)",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "playlist-card-open",
+        "context-menu",
+        "track-like"
+      ],
+      "rationale": "Card body and shared context-menu/like primitive were asserted; hover-only overlay action icons on synthetic cards not individually clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 40,
+      "source_line": 19859,
+      "function": "card_with_chart_sized",
+      "expression": "format!(\"card-menu-{element_id}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "card overlay action (pin/play/menu/like)",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "playlist-card-open",
+        "context-menu",
+        "track-like"
+      ],
+      "rationale": "Card body and shared context-menu/like primitive were asserted; hover-only overlay action icons on synthetic cards not individually clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 41,
+      "source_line": 19891,
+      "function": "card_with_chart_sized",
+      "expression": "format!(\"card-like-{element_id}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "card overlay action (pin/play/menu/like)",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "playlist-card-open",
+        "context-menu",
+        "track-like"
+      ],
+      "rationale": "Card body and shared context-menu/like primitive were asserted; hover-only overlay action icons on synthetic cards not individually clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 42,
+      "source_line": 20053,
+      "function": "card_with_chart_sized",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "card body button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "playlist-open",
+        "playlist-card-open"
+      ],
+      "rationale": "Playlist sidebar row opens detail; created playlist card clicked and detail asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 43,
+      "source_line": 20154,
+      "function": "track_row",
+      "expression": "format!(\"track-{row_salt}-{}-{}\", track.id, index",
+      "static_id": null,
+      "dynamic": true,
+      "role": "track row button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "track-modal",
+        "playback-start",
+        "track-like",
+        "context-menu",
+        "context-menu-queue-end"
+      ],
+      "rationale": "Track row single click modal, double click playback, row heart unlike and right-click context menu/action asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 44,
+      "source_line": 20560,
+      "function": "track_row",
+      "expression": "format!(\"queue-move-up-{}-{}\", track.id, index",
+      "static_id": null,
+      "dynamic": true,
+      "role": "queue reorder up/down button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-44"
+      ],
+      "rationale": "FIX4 direct X11 click in queue_mini: click up arrow on the moved queue row -> Synthetic Tone Beta returns above Synthetic Tone Gamma",
+      "direct_evidence": [
+        {
+          "index": 44,
+          "scenario": "queue_mini",
+          "control": "queue move-up button",
+          "action": "click up arrow on the moved queue row",
+          "assertion": "Synthetic Tone Beta returns above Synthetic Tone Gamma",
+          "status": "PASS",
+          "evidence": "scenarios/queue_mini/ux/queue_up.png",
+          "detail": "beta=(639, 433) gamma=(649, 489)"
+        }
+      ]
+    },
+    {
+      "index": 45,
+      "source_line": 20578,
+      "function": "track_row",
+      "expression": "format!(\"queue-move-down-{}-{}\", track.id, index",
+      "static_id": null,
+      "dynamic": true,
+      "role": "queue reorder up/down button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-45"
+      ],
+      "rationale": "FIX4 direct X11 click in queue_mini: click down arrow on second queue row -> Synthetic Tone Beta moves below Synthetic Tone Gamma",
+      "direct_evidence": [
+        {
+          "index": 45,
+          "scenario": "queue_mini",
+          "control": "queue move-down button",
+          "action": "click down arrow on second queue row",
+          "assertion": "Synthetic Tone Beta moves below Synthetic Tone Gamma",
+          "status": "PASS",
+          "evidence": "scenarios/queue_mini/ux/queue.png; scenarios/queue_mini/ux/queue_down.png",
+          "detail": "beta=(639, 489) gamma=(649, 433)"
+        }
+      ]
+    },
+    {
+      "index": 46,
+      "source_line": 20626,
+      "function": "track_row",
+      "expression": "format!(\"move-playlist-track-up-{}-{}\", track.id, index",
+      "static_id": null,
+      "dynamic": true,
+      "role": "playlist track move up/down button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-46"
+      ],
+      "rationale": "FIX4 direct X11 click in playlist_actions: click up arrow on the row moved to position 2 -> Synthetic Tone Alpha returns above Synthetic Tone Beta",
+      "direct_evidence": [
+        {
+          "index": 46,
+          "scenario": "playlist_actions",
+          "control": "playlist move-up button",
+          "action": "click up arrow on the row moved to position 2",
+          "assertion": "Synthetic Tone Alpha returns above Synthetic Tone Beta",
+          "status": "PASS",
+          "evidence": "scenarios/playlist_actions/ux/order_restored.png",
+          "detail": "alpha_idx=0 beta_idx=51"
+        }
+      ]
+    },
+    {
+      "index": 47,
+      "source_line": 20648,
+      "function": "track_row",
+      "expression": "format!(\"move-playlist-track-down-{}-{}\", track.id, index",
+      "static_id": null,
+      "dynamic": true,
+      "role": "playlist track move up/down button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-47"
+      ],
+      "rationale": "FIX4 direct X11 click in playlist_actions: click down arrow on first playlist row -> Synthetic Tone Beta moves above Synthetic Tone Alpha",
+      "direct_evidence": [
+        {
+          "index": 47,
+          "scenario": "playlist_actions",
+          "control": "playlist move-down button",
+          "action": "click down arrow on first playlist row",
+          "assertion": "Synthetic Tone Beta moves above Synthetic Tone Alpha",
+          "status": "PASS",
+          "evidence": "scenarios/playlist_actions/ux/order_before.png; scenarios/playlist_actions/ux/order_down.png",
+          "detail": "beta_idx=1 alpha_idx=43"
+        }
+      ]
+    },
+    {
+      "index": 48,
+      "source_line": 20668,
+      "function": "track_row",
+      "expression": "format!(\"remove-playlist-track-{}-{}\", track.id, index",
+      "static_id": null,
+      "dynamic": true,
+      "role": "playlist track remove button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-48"
+      ],
+      "rationale": "FIX4 direct X11 click in playlist_actions: click X remove control on first playlist row -> local synthetic playlist drops 24->23 tracks and row-removal notice is shown",
+      "direct_evidence": [
+        {
+          "index": 48,
+          "scenario": "playlist_actions",
+          "control": "playlist row remove button",
+          "action": "click X remove control on first playlist row",
+          "assertion": "local synthetic playlist drops 24->23 tracks and row-removal notice is shown",
+          "status": "PASS",
+          "evidence": "scenarios/playlist_actions/ux/after_row_remove.png",
+          "detail": "track_count=23"
+        }
+      ]
+    },
+    {
+      "index": 49,
+      "source_line": 21021,
+      "function": "play_all_button",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "playlist/queue play-all button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "playback-start",
+        "track-modal-listen"
+      ],
+      "rationale": "Shared play_tracks/playback start path asserted through modal Listen and row double-click.",
+      "direct_evidence": []
+    },
+    {
+      "index": 50,
+      "source_line": 21141,
+      "function": "sidebar_album_pin_item",
+      "expression": "format!(\"sidebar-album-pin-{}\", album.id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "sidebar pinned item pin/unpin action",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-50"
+      ],
+      "rationale": "FIX4 direct X11 click in sidebar_actions: click Synthetic Fixture Album pinned sidebar row -> album detail opens with Synthetic Fixture Album",
+      "direct_evidence": [
+        {
+          "index": 50,
+          "scenario": "sidebar_actions",
+          "control": "sidebar pinned album row",
+          "action": "click Synthetic Fixture Album pinned sidebar row",
+          "assertion": "album detail opens with Synthetic Fixture Album",
+          "status": "PASS",
+          "evidence": "scenarios/sidebar_actions/ux/album_detail.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 51,
+      "source_line": 21209,
+      "function": "sidebar_artist_pin_item",
+      "expression": "format!(\"sidebar-artist-pin-{}\", artist.id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "sidebar pinned item pin/unpin action",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-51"
+      ],
+      "rationale": "FIX4 direct X11 click in sidebar_actions: click Synthetic Fixture pinned sidebar row -> artist detail opens with Synthetic Fixture",
+      "direct_evidence": [
+        {
+          "index": 51,
+          "scenario": "sidebar_actions",
+          "control": "sidebar pinned artist row",
+          "action": "click Synthetic Fixture pinned sidebar row",
+          "assertion": "artist detail opens with Synthetic Fixture",
+          "status": "PASS",
+          "evidence": "scenarios/sidebar_actions/ux/artist_detail.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 52,
+      "source_line": 21346,
+      "function": "render_sidebar",
+      "expression": "\"sidebar-liked-pin\"",
+      "static_id": "sidebar-liked-pin",
+      "dynamic": false,
+      "role": "sidebar pinned item pin/unpin action",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-52"
+      ],
+      "rationale": "FIX4 direct X11 click in sidebar_actions: click Мне нравится sidebar row -> Collection Tracks view opens showing liked tracks",
+      "direct_evidence": [
+        {
+          "index": 52,
+          "scenario": "sidebar_actions",
+          "control": "sidebar liked pinned row",
+          "action": "click Мне нравится sidebar row",
+          "assertion": "Collection Tracks view opens showing liked tracks",
+          "status": "PASS",
+          "evidence": "scenarios/sidebar_actions/ux/liked_row_click.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 53,
+      "source_line": 21507,
+      "function": "render_sidebar",
+      "expression": "\"sidebar-collapse-toggle\"",
+      "static_id": "sidebar-collapse-toggle",
+      "dynamic": false,
+      "role": "sidebar collapse/expand toggle",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-53"
+      ],
+      "rationale": "FIX4 direct X11 click in sidebar_actions: hover sidebar header and click collapse toggle -> settings sidebar_collapsed becomes true and sidebar narrows",
+      "direct_evidence": [
+        {
+          "index": 53,
+          "scenario": "sidebar_actions",
+          "control": "sidebar collapse toggle",
+          "action": "hover sidebar header and click collapse toggle",
+          "assertion": "settings sidebar_collapsed becomes true and sidebar narrows",
+          "status": "PASS",
+          "evidence": "scenarios/sidebar_actions/ux/sidebar_collapsed.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 54,
+      "source_line": 21544,
+      "function": "render_sidebar",
+      "expression": "\"sidebar-expand-toggle\"",
+      "static_id": "sidebar-expand-toggle",
+      "dynamic": false,
+      "role": "sidebar collapse/expand toggle",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-54"
+      ],
+      "rationale": "FIX4 direct X11 click in sidebar_actions: hover collapsed sidebar and click expand toggle -> settings sidebar_collapsed becomes false",
+      "direct_evidence": [
+        {
+          "index": 54,
+          "scenario": "sidebar_actions",
+          "control": "sidebar expand toggle",
+          "action": "hover collapsed sidebar and click expand toggle",
+          "assertion": "settings sidebar_collapsed becomes false",
+          "status": "PASS",
+          "evidence": "scenarios/sidebar_actions/ux/sidebar_expanded.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 55,
+      "source_line": 21675,
+      "function": "render_sidebar",
+      "expression": "\"sidebar-account\"",
+      "static_id": "sidebar-account",
+      "dynamic": false,
+      "role": "sidebar account button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "account-menu",
+        "compact-account-460"
+      ],
+      "rationale": "Clicked account row at 1024 and compact account icon at 460; menus asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 56,
+      "source_line": 21773,
+      "function": "navigation_controls",
+      "expression": "\"navigation-back\"",
+      "static_id": "navigation-back",
+      "dynamic": false,
+      "role": "navigation back button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "nav-back",
+        "nav-forward"
+      ],
+      "rationale": "Clicked detail header back arrow; returned to Collection overview.",
+      "direct_evidence": []
+    },
+    {
+      "index": 57,
+      "source_line": 21784,
+      "function": "navigation_controls",
+      "expression": "\"navigation-forward\"",
+      "static_id": "navigation-forward",
+      "dynamic": false,
+      "role": "navigation forward button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "nav-back",
+        "nav-forward"
+      ],
+      "rationale": "Clicked detail header forward arrow; returned to playlist detail.",
+      "direct_evidence": []
+    },
+    {
+      "index": 58,
+      "source_line": 22185,
+      "function": "home_concert_card",
+      "expression": "format!(\"home-concert-{index}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "home concert card",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-58"
+      ],
+      "rationale": "FIX4 direct X11 click in home_landing: scroll Home and click synthetic concert card -> concert detail opens with loopback description, place and /concerts/{id}/info request",
+      "direct_evidence": [
+        {
+          "index": 58,
+          "scenario": "home_landing",
+          "control": "home concert card",
+          "action": "scroll Home and click synthetic concert card",
+          "assertion": "concert detail opens with loopback description, place and /concerts/{id}/info request",
+          "status": "PASS",
+          "evidence": "scenarios/home_landing/ux/home_scrolled_1.png; scenarios/home_landing/ux/concert_detail.png",
+          "detail": "clicked=True"
+        }
+      ]
+    },
+    {
+      "index": 59,
+      "source_line": 22488,
+      "function": "render_home_sticky_tabs_overlay",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "home sticky tab chip",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "nav-home"
+      ],
+      "rationale": "Home sticky tabs Synthetic Home/Trends are asserted visible by nav-home content OCR; tab switch not separately clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 60,
+      "source_line": 22692,
+      "function": "render_home",
+      "expression": "\"home-wave-toggle\"",
+      "static_id": "home-wave-toggle",
+      "dynamic": false,
+      "role": "home wave hero play/pause toggle",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-60"
+      ],
+      "rationale": "FIX4 direct X11 click in wave_home_settings: click center hero wave button on Home -> POST /rotor/session/new with seeds=[user:onyourwave], audio sink-input appears",
+      "direct_evidence": [
+        {
+          "index": 60,
+          "scenario": "wave_home_settings",
+          "control": "home wave hero play/pause toggle",
+          "action": "click center hero wave button on Home",
+          "assertion": "POST /rotor/session/new with seeds=[user:onyourwave], audio sink-input appears",
+          "status": "PASS",
+          "evidence": "scenarios/wave_home_settings/ux/home_wave_started.png",
+          "detail": "seeds=['user:onyourwave'] pulse=True"
+        }
+      ]
+    },
+    {
+      "index": 61,
+      "source_line": 22741,
+      "function": "render_home",
+      "expression": "\"home-wave-settings\"",
+      "static_id": "home-wave-settings",
+      "dynamic": false,
+      "role": "home wave customize button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "wave-settings-open"
+      ],
+      "rationale": "Clicked Home Customize button; wave settings panel OCR asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 62,
+      "source_line": 22785,
+      "function": "render_home",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "home tab button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "nav-home"
+      ],
+      "rationale": "Home tab buttons render Synthetic Home/Trends; nav-home capture asserts them; tab switch not clicked individually.",
+      "direct_evidence": []
+    },
+    {
+      "index": 63,
+      "source_line": 22921,
+      "function": "render_home",
+      "expression": "format!(\"home-continue-{index}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "home continue listening card",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-63"
+      ],
+      "rationale": "FIX4 direct X11 click in legacy_home: click legacy Home continue-listening card -> playback resumes from saved position and PulseAudio sink-input exists",
+      "direct_evidence": [
+        {
+          "index": 63,
+          "scenario": "legacy_home",
+          "control": "home continue listening card",
+          "action": "click legacy Home continue-listening card",
+          "assertion": "playback resumes from saved position and PulseAudio sink-input exists",
+          "status": "PASS",
+          "evidence": "scenarios/legacy_home/ux/home_legacy.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 64,
+      "source_line": 23026,
+      "function": "render_home",
+      "expression": "format!(\"forgotten-track-{index}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "forgotten track dismissal button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-64"
+      ],
+      "rationale": "FIX4 direct X11 click in legacy_home: scroll legacy Home to Давно не слушали and click Tone Alpha -> forgotten track starts playback with PulseAudio sink-input",
+      "direct_evidence": [
+        {
+          "index": 64,
+          "scenario": "legacy_home",
+          "control": "forgotten track card",
+          "action": "scroll legacy Home to Давно не слушали and click Tone Alpha",
+          "assertion": "forgotten track starts playback with PulseAudio sink-input",
+          "status": "PASS",
+          "evidence": "scenarios/legacy_home/ux/forgotten_scrolled.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 65,
+      "source_line": 23437,
+      "function": "render_search_body",
+      "expression": "\"search-empty-input-status\"",
+      "static_id": "search-empty-input-status",
+      "dynamic": false,
+      "role": "search empty input status list item",
+      "status": "NONINTERACTIVE",
+      "assertions": [
+        "search-empty"
+      ],
+      "rationale": "Informational ListItem status; search-empty OCR assertion covers its visible text.",
+      "direct_evidence": []
+    },
+    {
+      "index": 66,
+      "source_line": 23456,
+      "function": "render_search_body",
+      "expression": "format!(\"recent-search-{}\", query",
+      "static_id": null,
+      "dynamic": true,
+      "role": "recent search chip",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-66"
+      ],
+      "rationale": "FIX4 direct X11 click in legacy_home: open Search and click saved synthetic recent chip -> typed chip triggers /search request and results show",
+      "direct_evidence": [
+        {
+          "index": 66,
+          "scenario": "legacy_home",
+          "control": "recent search chip",
+          "action": "open Search and click saved synthetic recent chip",
+          "assertion": "typed chip triggers /search request and results show",
+          "status": "PASS",
+          "evidence": "scenarios/legacy_home/ux/search_recent.png; scenarios/legacy_home/ux/search_result.png",
+          "detail": "reqs=['/search']"
+        }
+      ]
+    },
+    {
+      "index": 67,
+      "source_line": 23558,
+      "function": "render_search_body",
+      "expression": "\"search-error-status\"",
+      "static_id": "search-error-status",
+      "dynamic": false,
+      "role": "search error status list item",
+      "status": "NONINTERACTIVE",
+      "assertions": [
+        "search-error"
+      ],
+      "rationale": "Informational ListItem error block; search-error OCR assertion covers rendering.",
+      "direct_evidence": []
+    },
+    {
+      "index": 68,
+      "source_line": 23593,
+      "function": "render_search_body",
+      "expression": "\"search-error-retry\"",
+      "static_id": "search-error-retry",
+      "dynamic": false,
+      "role": "search error Retry button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "search-retry"
+      ],
+      "rationale": "Clicked retry after offline error; loopback /search request and results asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 69,
+      "source_line": 23975,
+      "function": "render_nonmusic",
+      "expression": "format!(\"nonmusic-tab-{}\", tab.id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "non-music tab button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-69"
+      ],
+      "rationale": "FIX4 direct X11 click in nonmusic_browse: click Synthetic Podcasts tab -> tab switches and Dynamic Shelf block disappears",
+      "direct_evidence": [
+        {
+          "index": 69,
+          "scenario": "nonmusic_browse",
+          "control": "non-music tab button",
+          "action": "click Synthetic Podcasts tab",
+          "assertion": "tab switches and Dynamic Shelf block disappears",
+          "status": "PASS",
+          "evidence": "scenarios/nonmusic_browse/ux/back_nonmusic.png; scenarios/nonmusic_browse/ux/podcasts_tab.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 70,
+      "source_line": 24350,
+      "function": "render_library",
+      "expression": "\"library-error-retry\"",
+      "static_id": "library-error-retry",
+      "dynamic": false,
+      "role": "library error Retry button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-70"
+      ],
+      "rationale": "FIX4 direct X11 click in library_retry: click yellow Повторить on failed Collection state -> retry reloads synthetic fixture library and error disappears",
+      "direct_evidence": [
+        {
+          "index": 70,
+          "scenario": "library_retry",
+          "control": "library error Retry button",
+          "action": "click yellow Повторить on failed Collection state",
+          "assertion": "retry reloads synthetic fixture library and error disappears",
+          "status": "PASS",
+          "evidence": "scenarios/library_retry/ux/library_failed.png; scenarios/library_retry/ux/library_retried.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 71,
+      "source_line": 24370,
+      "function": "render_library",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "library tab button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "library-tab-Треки",
+        "library-tab-Плейлисты",
+        "library-tab-Альбомы",
+        "library-tab-Артисты",
+        "library-tab-Подкасты",
+        "library-tab-История",
+        "library-tab-Статистика"
+      ],
+      "rationale": "Each library tab clicked and content OCR asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 72,
+      "source_line": 24566,
+      "function": "render_library",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "library sort pill",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "library-tab-Плейлисты"
+      ],
+      "rationale": "Sort pills share the ghost xsmall toggle style with library-tab buttons; individual sort click not asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 73,
+      "source_line": 24602,
+      "function": "render_library",
+      "expression": "\"collection-overview-liked-hero\"",
+      "static_id": "collection-overview-liked-hero",
+      "dynamic": false,
+      "role": "liked collection hero card",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "playback-start"
+      ],
+      "rationale": "Hero card play behavior shares liked-library playback; assertion exercises track row/modal playback rather than hero click.",
+      "direct_evidence": []
+    },
+    {
+      "index": 74,
+      "source_line": 24688,
+      "function": "render_library",
+      "expression": "\"collection-show-all-tracks\"",
+      "static_id": "collection-show-all-tracks",
+      "dynamic": false,
+      "role": "collection show-all tracks button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "library-tab-Треки"
+      ],
+      "rationale": "Show-all switches to Library Tracks content, which is asserted by library-tab-Треки.",
+      "direct_evidence": []
+    },
+    {
+      "index": 75,
+      "source_line": 24830,
+      "function": "render_library",
+      "expression": "\"collection-liked-hero\"",
+      "static_id": "collection-liked-hero",
+      "dynamic": false,
+      "role": "liked collection hero card",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "playback-start"
+      ],
+      "rationale": "Hero card play behavior shares liked-library playback; assertion exercises track row/modal playback rather than hero click.",
+      "direct_evidence": []
+    },
+    {
+      "index": 76,
+      "source_line": 24889,
+      "function": "render_library",
+      "expression": "\"create-playlist-visibility\"",
+      "static_id": "create-playlist-visibility",
+      "dynamic": false,
+      "role": "create playlist visibility toggle",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "playlist-create"
+      ],
+      "rationale": "Toggled Private->Public before create; loopback POST query included visibility=public.",
+      "direct_evidence": []
+    },
+    {
+      "index": 77,
+      "source_line": 24905,
+      "function": "render_library",
+      "expression": "\"create-playlist\"",
+      "static_id": "create-playlist",
+      "dynamic": false,
+      "role": "create playlist button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "playlist-create-validation",
+        "playlist-create"
+      ],
+      "rationale": "Empty-title negative rejected without POST with validation notice; valid create posted and card asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 78,
+      "source_line": 24922,
+      "function": "render_library",
+      "expression": "\"import-playlist\"",
+      "static_id": "import-playlist",
+      "dynamic": false,
+      "role": "import playlist button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "playlist-import"
+      ],
+      "rationale": "Typed exported JSON path and clicked Import; loopback /change-relative requests asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 79,
+      "source_line": 25312,
+      "function": "render_library",
+      "expression": "\"podcast-filter-all\"",
+      "static_id": "podcast-filter-all",
+      "dynamic": false,
+      "role": "podcast/audiobook filter chip",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "library-tab-Подкасты"
+      ],
+      "rationale": "Filter chips share the library segmented chip style; tab content is asserted by library-tab-Подкасты, individual filter clicks not asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 80,
+      "source_line": 25326,
+      "function": "render_library",
+      "expression": "\"podcast-filter-podcasts\"",
+      "static_id": "podcast-filter-podcasts",
+      "dynamic": false,
+      "role": "podcast/audiobook filter chip",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "library-tab-Подкасты"
+      ],
+      "rationale": "Filter chips share the library segmented chip style; tab content is asserted by library-tab-Подкасты, individual filter clicks not asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 81,
+      "source_line": 25340,
+      "function": "render_library",
+      "expression": "\"podcast-filter-audiobooks\"",
+      "static_id": "podcast-filter-audiobooks",
+      "dynamic": false,
+      "role": "podcast/audiobook filter chip",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "library-tab-Подкасты"
+      ],
+      "rationale": "Filter chips share the library segmented chip style; tab content is asserted by library-tab-Подкасты, individual filter clicks not asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 82,
+      "source_line": 25761,
+      "function": "wave_setting_pill",
+      "expression": "format!(\"wave-setting-pill-{seed}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "wave settings pill/diversity/mood control",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-82"
+      ],
+      "rationale": "FIX4 direct X11 click in wave_home_settings: open Customize panel and click Тренировка pill -> POST /rotor/session/new seeds=[activity:workout]",
+      "direct_evidence": [
+        {
+          "index": 82,
+          "scenario": "wave_home_settings",
+          "control": "wave settings activity pill",
+          "action": "open Customize panel and click Тренировка pill",
+          "assertion": "POST /rotor/session/new seeds=[activity:workout]",
+          "status": "PASS",
+          "evidence": "scenarios/wave_home_settings/ux/wave_panel_activity.png",
+          "detail": "seeds=['activity:workout']"
+        }
+      ]
+    },
+    {
+      "index": 83,
+      "source_line": 25804,
+      "function": "wave_setting_diversity_card",
+      "expression": "format!(\"wave-diversity-{}\", value.value",
+      "static_id": null,
+      "dynamic": true,
+      "role": "wave settings pill/diversity/mood control",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-83"
+      ],
+      "rationale": "FIX4 direct X11 click in wave_home_settings: open Customize panel and click Любимое card -> POST /rotor/session/new seeds=[settingDiversity:favorite]",
+      "direct_evidence": [
+        {
+          "index": 83,
+          "scenario": "wave_home_settings",
+          "control": "wave settings diversity card",
+          "action": "open Customize panel and click Любимое card",
+          "assertion": "POST /rotor/session/new seeds=[settingDiversity:favorite]",
+          "status": "PASS",
+          "evidence": "scenarios/wave_home_settings/ux/wave_panel_diversity.png",
+          "detail": "seeds=['settingDiversity:favorite']"
+        }
+      ]
+    },
+    {
+      "index": 84,
+      "source_line": 25870,
+      "function": "wave_setting_mood_circle",
+      "expression": "format!(\"wave-mood-energy-{}\", value.value",
+      "static_id": null,
+      "dynamic": true,
+      "role": "wave settings pill/diversity/mood control",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-84"
+      ],
+      "rationale": "FIX4 direct X11 click in wave_home_settings: open Customize panel and click Бодрое circle -> POST /rotor/session/new seeds=[settingMoodEnergy:active]",
+      "direct_evidence": [
+        {
+          "index": 84,
+          "scenario": "wave_home_settings",
+          "control": "wave settings mood circle",
+          "action": "open Customize panel and click Бодрое circle",
+          "assertion": "POST /rotor/session/new seeds=[settingMoodEnergy:active]",
+          "status": "PASS",
+          "evidence": "scenarios/wave_home_settings/ux/wave_panel_mood.png",
+          "detail": "seeds=['settingMoodEnergy:active']"
+        }
+      ]
+    },
+    {
+      "index": 85,
+      "source_line": 26128,
+      "function": "render_wave_settings_panel",
+      "expression": "\"wave-settings-title\"",
+      "static_id": "wave-settings-title",
+      "dynamic": false,
+      "role": "wave settings title list item",
+      "status": "NONINTERACTIVE",
+      "assertions": [
+        "wave-settings-open"
+      ],
+      "rationale": "Heading ListItem inside wave settings panel; panel-open OCR covers it.",
+      "direct_evidence": []
+    },
+    {
+      "index": 86,
+      "source_line": 26537,
+      "function": "render_wave",
+      "expression": "\"wave-open-settings\"",
+      "static_id": "wave-open-settings",
+      "dynamic": false,
+      "role": "wave customize/open-settings button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "wave-settings-open"
+      ],
+      "rationale": "Same wave settings panel open handler as Home Customize button asserted via wave-settings-open.",
+      "direct_evidence": []
+    },
+    {
+      "index": 87,
+      "source_line": 26640,
+      "function": "render_wave",
+      "expression": "\"wave-title-control\"",
+      "static_id": "wave-title-control",
+      "dynamic": false,
+      "role": "wave title control button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-87"
+      ],
+      "rationale": "FIX4 direct X11 click in wave_page: click centered Моя волна title on empty Wave page -> wave starts loopback playback and shows Synthetic Wave Tone",
+      "direct_evidence": [
+        {
+          "index": 87,
+          "scenario": "wave_page",
+          "control": "wave title control button",
+          "action": "click centered Моя волна title on empty Wave page",
+          "assertion": "wave starts loopback playback and shows Synthetic Wave Tone",
+          "status": "PASS",
+          "evidence": "scenarios/wave_page/ux/wave_idle.png; scenarios/wave_page/ux/wave_active.png",
+          "detail": "clicked=True seeds=['user:onyourwave'] pulse=True"
+        }
+      ]
+    },
+    {
+      "index": 88,
+      "source_line": 26673,
+      "function": "render_wave",
+      "expression": "\"wave-customize-button\"",
+      "static_id": "wave-customize-button",
+      "dynamic": false,
+      "role": "wave customize/open-settings button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "wave-settings-open"
+      ],
+      "rationale": "Same wave settings panel open handler as Home Customize button asserted via wave-settings-open.",
+      "direct_evidence": []
+    },
+    {
+      "index": 89,
+      "source_line": 27018,
+      "function": "render_wave",
+      "expression": "\"wave-play-main\"",
+      "static_id": "wave-play-main",
+      "dynamic": false,
+      "role": "wave main play button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-89"
+      ],
+      "rationale": "FIX4 direct X11 click in wave_page: click large yellow wave-play-main control -> play/pause icon region changes after click",
+      "direct_evidence": [
+        {
+          "index": 89,
+          "scenario": "wave_page",
+          "control": "wave main play button",
+          "action": "click large yellow wave-play-main control",
+          "assertion": "play/pause icon region changes after click",
+          "status": "PASS",
+          "evidence": "scenarios/wave_page/ux/wave_play_before.png; scenarios/wave_page/ux/wave_play_after.png",
+          "detail": "cands=[(11272, 613, 580, (582, 549, 645, 612))] diff=(0, 0, 90, 80)"
+        }
+      ]
+    },
+    {
+      "index": 90,
+      "source_line": 27320,
+      "function": "render_detail",
+      "expression": "\"block-entities-static-back\"",
+      "static_id": "block-entities-static-back",
+      "dynamic": false,
+      "role": "block entities back button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "nav-back"
+      ],
+      "rationale": "Same go_back navigation handler asserted via nav-back; block-entities page itself not exposed by loopback fixture route.",
+      "direct_evidence": []
+    },
+    {
+      "index": 91,
+      "source_line": 27358,
+      "function": "render_detail",
+      "expression": "\"block-entities-sticky-back\"",
+      "static_id": "block-entities-sticky-back",
+      "dynamic": false,
+      "role": "block entities back button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "nav-back"
+      ],
+      "rationale": "Same go_back navigation handler asserted via nav-back; block-entities page itself not exposed by loopback fixture route.",
+      "direct_evidence": []
+    },
+    {
+      "index": 92,
+      "source_line": 27969,
+      "function": "render_detail_body",
+      "expression": "\"continue-collection\"",
+      "static_id": "continue-collection",
+      "dynamic": false,
+      "role": "continue collection button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-92"
+      ],
+      "rationale": "FIX4 direct X11 click in continue_collection: open Podcasts collection -> Synthetic Podcast -> click Продолжить с 1 -> podcast detail exposes continue button and click starts playback from saved progress",
+      "direct_evidence": [
+        {
+          "index": 92,
+          "scenario": "continue_collection",
+          "control": "continue collection button",
+          "action": "open Podcasts collection -> Synthetic Podcast -> click Продолжить с 1",
+          "assertion": "podcast detail exposes continue button and click starts playback from saved progress",
+          "status": "PASS",
+          "evidence": "scenarios/continue_collection/ux/podcast_album.png; scenarios/continue_collection/ux/continue_playing.png",
+          "detail": "candidates=[(16816, 668, 310, (593, 295, 744, 326))]"
+        }
+      ]
+    },
+    {
+      "index": 93,
+      "source_line": 27992,
+      "function": "render_detail_body",
+      "expression": "\"like-album\"",
+      "static_id": "like-album",
+      "dynamic": false,
+      "role": "album header like button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "track-like"
+      ],
+      "rationale": "Shared toggle/like pattern; album detail header not separately clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 94,
+      "source_line": 28023,
+      "function": "render_detail_body",
+      "expression": "\"pin-album-header\"",
+      "static_id": "pin-album-header",
+      "dynamic": false,
+      "role": "album header pin button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "playlist-card-open"
+      ],
+      "rationale": "Shared icon toggle pattern on detail header; not separately clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 95,
+      "source_line": 28048,
+      "function": "render_detail_body",
+      "expression": "\"album-header-menu\"",
+      "static_id": "album-header-menu",
+      "dynamic": false,
+      "role": "album header menu button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "context-menu"
+      ],
+      "rationale": "Opens the shared context menu renderer asserted by context-menu/track-modal-overflow.",
+      "direct_evidence": []
+    },
+    {
+      "index": 96,
+      "source_line": 28188,
+      "function": "render_detail_body",
+      "expression": "\"shuffle-artist\"",
+      "static_id": "shuffle-artist",
+      "dynamic": false,
+      "role": "artist detail header action",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-96"
+      ],
+      "rationale": "FIX4 direct X11 click in sidebar_actions: click Перемешать on artist detail -> shuffle starts playback and creates a PulseAudio sink-input",
+      "direct_evidence": [
+        {
+          "index": 96,
+          "scenario": "sidebar_actions",
+          "control": "artist shuffle action",
+          "action": "click Перемешать on artist detail",
+          "assertion": "shuffle starts playback and creates a PulseAudio sink-input",
+          "status": "PASS",
+          "evidence": "scenarios/sidebar_actions/ux/artist_shuffle.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 97,
+      "source_line": 28210,
+      "function": "render_detail_body",
+      "expression": "\"like-artist\"",
+      "static_id": "like-artist",
+      "dynamic": false,
+      "role": "artist detail header action",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-97"
+      ],
+      "rationale": "FIX4 direct X11 click in sidebar_actions: click heart on artist detail -> loopback /likes/artists/fixture-artist/{add|remove} request is sent",
+      "direct_evidence": [
+        {
+          "index": 97,
+          "scenario": "sidebar_actions",
+          "control": "artist like action",
+          "action": "click heart on artist detail",
+          "assertion": "loopback /likes/artists/fixture-artist/{add|remove} request is sent",
+          "status": "PASS",
+          "evidence": "scenarios/sidebar_actions/ux/artist_like.png",
+          "detail": "paths=['/users/0/likes/artists/fixture-artist/remove']"
+        }
+      ]
+    },
+    {
+      "index": 98,
+      "source_line": 28246,
+      "function": "render_detail_body",
+      "expression": "\"pin-artist-header\"",
+      "static_id": "pin-artist-header",
+      "dynamic": false,
+      "role": "artist detail header action",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-98"
+      ],
+      "rationale": "FIX4 direct X11 click in sidebar_actions: click pin icon twice on artist detail -> settings pinned_artists toggles ['fixture-artist'] -> [] -> ['fixture-artist']",
+      "direct_evidence": [
+        {
+          "index": 98,
+          "scenario": "sidebar_actions",
+          "control": "artist pin action",
+          "action": "click pin icon twice on artist detail",
+          "assertion": "settings pinned_artists toggles ['fixture-artist'] -> [] -> ['fixture-artist']",
+          "status": "PASS",
+          "evidence": "scenarios/sidebar_actions/ux/artist_pin_off.png",
+          "detail": "['fixture-artist']->[]->['fixture-artist']"
+        }
+      ]
+    },
+    {
+      "index": 99,
+      "source_line": 28275,
+      "function": "render_detail_body",
+      "expression": "\"artist-header-menu\"",
+      "static_id": "artist-header-menu",
+      "dynamic": false,
+      "role": "artist header menu button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "context-menu"
+      ],
+      "rationale": "Shared context menu renderer; artist detail route not separately opened.",
+      "direct_evidence": []
+    },
+    {
+      "index": 100,
+      "source_line": 28432,
+      "function": "render_detail_body",
+      "expression": "\"rename-playlist\"",
+      "static_id": "rename-playlist",
+      "dynamic": false,
+      "role": "rename playlist button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "playlist-rename"
+      ],
+      "rationale": "Typed new title and clicked Rename; detail title asserted Synthetic Renamed Audit.",
+      "direct_evidence": []
+    },
+    {
+      "index": 101,
+      "source_line": 28449,
+      "function": "render_detail_body",
+      "expression": "\"export-playlist\"",
+      "static_id": "export-playlist",
+      "dynamic": false,
+      "role": "export playlist button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "playlist-export"
+      ],
+      "rationale": "Clicked Export; JSON/CSV/TXT files asserted in config/exports.",
+      "direct_evidence": []
+    },
+    {
+      "index": 102,
+      "source_line": 28472,
+      "function": "render_detail_body",
+      "expression": "\"pin-playlist\"",
+      "static_id": "pin-playlist",
+      "dynamic": false,
+      "role": "pin playlist button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-102"
+      ],
+      "rationale": "FIX4 direct X11 click in playlist_actions: click bookmark pin in playlist header twice -> settings pinned_playlists toggles ['0:1'] -> [] -> ['0:1']",
+      "direct_evidence": [
+        {
+          "index": 102,
+          "scenario": "playlist_actions",
+          "control": "pin playlist button",
+          "action": "click bookmark pin in playlist header twice",
+          "assertion": "settings pinned_playlists toggles ['0:1'] -> [] -> ['0:1']",
+          "status": "PASS",
+          "evidence": "scenarios/playlist_actions/ux/pin_off.png; scenarios/playlist_actions/ux/pin_on.png",
+          "detail": "[]->['0:1']"
+        }
+      ]
+    },
+    {
+      "index": 103,
+      "source_line": 28514,
+      "function": "render_detail_body",
+      "expression": "\"like-playlist\"",
+      "static_id": "like-playlist",
+      "dynamic": false,
+      "role": "like playlist button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "track-like"
+      ],
+      "rationale": "Shared ghost toggle/like primitive; playlist header like not separately clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 104,
+      "source_line": 28549,
+      "function": "render_detail_body",
+      "expression": "\"playlist-header-menu\"",
+      "static_id": "playlist-header-menu",
+      "dynamic": false,
+      "role": "playlist header menu button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "context-menu"
+      ],
+      "rationale": "Opens shared context menu renderer asserted by context-menu.",
+      "direct_evidence": []
+    },
+    {
+      "index": 105,
+      "source_line": 28577,
+      "function": "render_detail_body",
+      "expression": "\"add-current-playlist\"",
+      "static_id": "add-current-playlist",
+      "dynamic": false,
+      "role": "add current track to playlist button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-105"
+      ],
+      "rationale": "FIX4 direct X11 click in playlist_actions: play row then click Добавить играющий -> current track is added via loopback change-relative and notice shown",
+      "direct_evidence": [
+        {
+          "index": 105,
+          "scenario": "playlist_actions",
+          "control": "add current track to playlist button",
+          "action": "play row then click Добавить играющий",
+          "assertion": "current track is added via loopback change-relative and notice shown",
+          "status": "PASS",
+          "evidence": "scenarios/playlist_actions/ux/after_add_current.png",
+          "detail": "pulse=True reqs=['/users/0/playlists/1/change-relative']"
+        }
+      ]
+    },
+    {
+      "index": 106,
+      "source_line": 28602,
+      "function": "render_detail_body",
+      "expression": "\"delete-playlist\"",
+      "static_id": "delete-playlist",
+      "dynamic": false,
+      "role": "delete playlist button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-106"
+      ],
+      "rationale": "FIX4 direct X11 click in playlist_actions: click Удалить in synthetic playlist header -> loopback POST /users/0/playlists/1/delete sent and playlist deleted notice shown",
+      "direct_evidence": [
+        {
+          "index": 106,
+          "scenario": "playlist_actions",
+          "control": "delete playlist button",
+          "action": "click Удалить in synthetic playlist header",
+          "assertion": "loopback POST /users/0/playlists/1/delete sent and playlist deleted notice shown",
+          "status": "PASS",
+          "evidence": "scenarios/playlist_actions/ux/after_delete_playlist.png",
+          "detail": "deleted=True reqs=['/users/0/playlists/1/delete']"
+        }
+      ]
+    },
+    {
+      "index": 107,
+      "source_line": 28634,
+      "function": "render_detail_body",
+      "expression": "\"save-playlist-description\"",
+      "static_id": "save-playlist-description",
+      "dynamic": false,
+      "role": "save playlist description button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "playlist-description"
+      ],
+      "rationale": "Typed description and clicked save; loopback POST /description asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 108,
+      "source_line": 28654,
+      "function": "render_detail_body",
+      "expression": "\"toggle-playlist-visibility\"",
+      "static_id": "toggle-playlist-visibility",
+      "dynamic": false,
+      "role": "toggle playlist visibility button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "playlist-visibility"
+      ],
+      "rationale": "Clicked private/public; loopback POST /visibility value=public asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 109,
+      "source_line": 28684,
+      "function": "render_detail_body",
+      "expression": "\"upload-playlist-cover\"",
+      "static_id": "upload-playlist-cover",
+      "dynamic": false,
+      "role": "upload playlist cover button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "playlist-cover-upload"
+      ],
+      "rationale": "Typed synthetic 400x400 PNG path and clicked Cover; loopback POST /cover/upload asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 110,
+      "source_line": 28719,
+      "function": "render_detail_body",
+      "expression": "\"playlist-remove-selected\"",
+      "static_id": "playlist-remove-selected",
+      "dynamic": false,
+      "role": "playlist selection bulk action",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-110"
+      ],
+      "rationale": "FIX4 direct X11 click in playlist_actions: ctrl-click one lower row then click Убрать выбранные -> loopback change-relative request sent and removal notice shown",
+      "direct_evidence": [
+        {
+          "index": 110,
+          "scenario": "playlist_actions",
+          "control": "playlist remove-selected button",
+          "action": "ctrl-click one lower row then click Убрать выбранные",
+          "assertion": "loopback change-relative request sent and removal notice shown",
+          "status": "PASS",
+          "evidence": "scenarios/playlist_actions/ux/selection_one.png; scenarios/playlist_actions/ux/after_bulk_remove.png",
+          "detail": "reqs=['/users/0/playlists/1/change-relative']"
+        }
+      ]
+    },
+    {
+      "index": 111,
+      "source_line": 28737,
+      "function": "render_detail_body",
+      "expression": "\"playlist-clear-selected\"",
+      "static_id": "playlist-clear-selected",
+      "dynamic": false,
+      "role": "playlist selection bulk action",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-111"
+      ],
+      "rationale": "FIX4 direct X11 click in playlist_actions: ctrl-click two rows then click Снять выбор -> bulk selection header appears then clears",
+      "direct_evidence": [
+        {
+          "index": 111,
+          "scenario": "playlist_actions",
+          "control": "playlist clear selection button",
+          "action": "ctrl-click two rows then click Снять выбор",
+          "assertion": "bulk selection header appears then clears",
+          "status": "PASS",
+          "evidence": "scenarios/playlist_actions/ux/selection_two.png; scenarios/playlist_actions/ux/selection_cleared.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 112,
+      "source_line": 29041,
+      "function": "render_now_playing",
+      "expression": "\"now-playing-shuffle\"",
+      "static_id": "now-playing-shuffle",
+      "dynamic": false,
+      "role": "now playing shuffle button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "shuffle-key"
+      ],
+      "rationale": "Uses same toggle_shuffle handler asserted by shuffle-key.",
+      "direct_evidence": []
+    },
+    {
+      "index": 113,
+      "source_line": 29057,
+      "function": "render_now_playing",
+      "expression": "\"now-playing-prev\"",
+      "static_id": "now-playing-prev",
+      "dynamic": false,
+      "role": "now playing previous button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "mini-next-prev"
+      ],
+      "rationale": "Uses same previous_track handler asserted by mini-prev click.",
+      "direct_evidence": []
+    },
+    {
+      "index": 114,
+      "source_line": 29072,
+      "function": "render_now_playing",
+      "expression": "\"now-playing-play\"",
+      "static_id": "now-playing-play",
+      "dynamic": false,
+      "role": "now playing play/pause button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "pause-key",
+        "resume-key"
+      ],
+      "rationale": "Uses same toggle_play handler asserted by pause-key/resume-key.",
+      "direct_evidence": []
+    },
+    {
+      "index": 115,
+      "source_line": 29095,
+      "function": "render_now_playing",
+      "expression": "\"now-playing-next\"",
+      "static_id": "now-playing-next",
+      "dynamic": false,
+      "role": "now playing next button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "mini-next-prev"
+      ],
+      "rationale": "Uses same next_track handler asserted by mini-next click.",
+      "direct_evidence": []
+    },
+    {
+      "index": 116,
+      "source_line": 29112,
+      "function": "render_now_playing",
+      "expression": "\"now-playing-repeat\"",
+      "static_id": "now-playing-repeat",
+      "dynamic": false,
+      "role": "now playing repeat button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "repeat-key"
+      ],
+      "rationale": "Uses same cycle_repeat handler asserted by repeat-key.",
+      "direct_evidence": []
+    },
+    {
+      "index": 117,
+      "source_line": 29139,
+      "function": "render_now_playing",
+      "expression": "\"now-playing-more\"",
+      "static_id": "now-playing-more",
+      "dynamic": false,
+      "role": "now playing more button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "context-menu"
+      ],
+      "rationale": "Opens shared context menu renderer asserted by context-menu.",
+      "direct_evidence": []
+    },
+    {
+      "index": 118,
+      "source_line": 29161,
+      "function": "render_now_playing",
+      "expression": "\"now-playing-queue\"",
+      "static_id": "now-playing-queue",
+      "dynamic": false,
+      "role": "now playing queue button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "queue-1024"
+      ],
+      "rationale": "Opens queue page asserted by Ctrl+Q queue-1024 and compact-queue-460.",
+      "direct_evidence": []
+    },
+    {
+      "index": 119,
+      "source_line": 29188,
+      "function": "render_now_playing",
+      "expression": "\"now-playing-sync-lyrics\"",
+      "static_id": "now-playing-sync-lyrics",
+      "dynamic": false,
+      "role": "now playing synced-lyrics toggle",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-119"
+      ],
+      "rationale": "FIX4 direct X11 click in nowplaying_lyrics: hover poster and click mic sync-lyrics control -> lyrics panel opens and shows synthetic synced lines",
+      "direct_evidence": [
+        {
+          "index": 119,
+          "scenario": "nowplaying_lyrics",
+          "control": "now playing synced-lyrics toggle",
+          "action": "hover poster and click mic sync-lyrics control",
+          "assertion": "lyrics panel opens and shows synthetic synced lines",
+          "status": "PASS",
+          "evidence": "scenarios/nowplaying_lyrics/ux/np_hover.png; scenarios/nowplaying_lyrics/ux/np_sync_lyrics.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 120,
+      "source_line": 29211,
+      "function": "render_now_playing",
+      "expression": "\"now-playing-like\"",
+      "static_id": "now-playing-like",
+      "dynamic": false,
+      "role": "now playing like button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "track-like"
+      ],
+      "rationale": "Uses shared current-track like toggle path asserted by track-like/mini-like.",
+      "direct_evidence": []
+    },
+    {
+      "index": 121,
+      "source_line": 29297,
+      "function": "render_now_playing",
+      "expression": "\"seek-back-15-book\"",
+      "static_id": "seek-back-15-book",
+      "dynamic": false,
+      "role": "non-music bookmark/seek-15 button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-121"
+      ],
+      "rationale": "FIX4 direct X11 click in podcast_nowplaying: click −15 сек in podcast Now Playing -> persisted playback position moves back by >=10s with no seek-timeout error",
+      "direct_evidence": [
+        {
+          "index": 121,
+          "scenario": "podcast_nowplaying",
+          "control": "seek-back-15-book",
+          "action": "click −15 сек in podcast Now Playing",
+          "assertion": "persisted playback position moves back by >=10s with no seek-timeout error",
+          "status": "PASS",
+          "evidence": "scenarios/podcast_nowplaying/ux/np_minus15.png",
+          "detail": "saved_position 37.79->25.0"
+        }
+      ]
+    },
+    {
+      "index": 122,
+      "source_line": 29307,
+      "function": "render_now_playing",
+      "expression": "\"bookmark-add\"",
+      "static_id": "bookmark-add",
+      "dynamic": false,
+      "role": "non-music bookmark/seek-15 button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-122"
+      ],
+      "rationale": "FIX4 direct X11 click in podcast_nowplaying: click + закладка in podcast Now Playing -> bookmarks.json gets longform:episode-alpha mark and bookmark notice is shown",
+      "direct_evidence": [
+        {
+          "index": 122,
+          "scenario": "podcast_nowplaying",
+          "control": "bookmark-add",
+          "action": "click + закладка in podcast Now Playing",
+          "assertion": "bookmarks.json gets longform:episode-alpha mark and bookmark notice is shown",
+          "status": "PASS",
+          "evidence": "scenarios/podcast_nowplaying/ux/np_bookmark.png",
+          "detail": "marks=[21.2]"
+        }
+      ]
+    },
+    {
+      "index": 123,
+      "source_line": 29315,
+      "function": "render_now_playing",
+      "expression": "\"seek-forward-15-book\"",
+      "static_id": "seek-forward-15-book",
+      "dynamic": false,
+      "role": "non-music bookmark/seek-15 button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-123"
+      ],
+      "rationale": "FIX4 direct X11 click in podcast_nowplaying: click +15 сек in podcast Now Playing -> persisted playback position advances by >=10s with no seek-timeout error",
+      "direct_evidence": [
+        {
+          "index": 123,
+          "scenario": "podcast_nowplaying",
+          "control": "seek-forward-15-book",
+          "action": "click +15 сек in podcast Now Playing",
+          "assertion": "persisted playback position advances by >=10s with no seek-timeout error",
+          "status": "PASS",
+          "evidence": "scenarios/podcast_nowplaying/ux/np_plus15.png",
+          "detail": "saved_position 20.0->37.79"
+        }
+      ]
+    },
+    {
+      "index": 124,
+      "source_line": 29352,
+      "function": "render_now_playing",
+      "expression": "\"now-playing-close\"",
+      "static_id": "now-playing-close",
+      "dynamic": false,
+      "role": "now playing close button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "now-playing",
+        "now-playing-close"
+      ],
+      "rationale": "Clicked X in Now Playing; content returned to Library/player controls for subsequent assertions.",
+      "direct_evidence": []
+    },
+    {
+      "index": 125,
+      "source_line": 29491,
+      "function": "render_queue_impl",
+      "expression": "\"queue-remove-selected\"",
+      "static_id": "queue-remove-selected",
+      "dynamic": false,
+      "role": "queue selection bulk action",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-125"
+      ],
+      "rationale": "FIX4 direct X11 click in queue_mini: ctrl-click Synthetic Tone Beta then click Убрать выбранные -> selected non-current queue row is removed and notice shown",
+      "direct_evidence": [
+        {
+          "index": 125,
+          "scenario": "queue_mini",
+          "control": "queue remove-selected button",
+          "action": "ctrl-click Synthetic Tone Beta then click Убрать выбранные",
+          "assertion": "selected non-current queue row is removed and notice shown",
+          "status": "PASS",
+          "evidence": "scenarios/queue_mini/ux/queue_one_selected.png; scenarios/queue_mini/ux/queue_removed_selected.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 126,
+      "source_line": 29501,
+      "function": "render_queue_impl",
+      "expression": "\"queue-clear-selected\"",
+      "static_id": "queue-clear-selected",
+      "dynamic": false,
+      "role": "queue selection bulk action",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-126"
+      ],
+      "rationale": "FIX4 direct X11 click in queue_mini: ctrl-click two queue rows then click Снять выбор -> queue selection header appears and clears",
+      "direct_evidence": [
+        {
+          "index": 126,
+          "scenario": "queue_mini",
+          "control": "queue clear selection button",
+          "action": "ctrl-click two queue rows then click Снять выбор",
+          "assertion": "queue selection header appears and clears",
+          "status": "PASS",
+          "evidence": "scenarios/queue_mini/ux/queue_selection.png; scenarios/queue_mini/ux/queue_selection_cleared.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 127,
+      "source_line": 29676,
+      "function": "render_lyrics",
+      "expression": "\"lyrics-offset-minus\"",
+      "static_id": "lyrics-offset-minus",
+      "dynamic": false,
+      "role": "lyrics offset -/+ button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-127"
+      ],
+      "rationale": "FIX4 direct X11 click in nowplaying_lyrics: click −0.5 с on Lyrics page -> settings lyrics_offsets stores -0.5s",
+      "direct_evidence": [
+        {
+          "index": 127,
+          "scenario": "nowplaying_lyrics",
+          "control": "lyrics offset −0.5 button",
+          "action": "click −0.5 с on Lyrics page",
+          "assertion": "settings lyrics_offsets stores -0.5s",
+          "status": "PASS",
+          "evidence": "scenarios/nowplaying_lyrics/ux/lyrics_offset_minus.png",
+          "detail": "offsets={'tone-alpha': -0.5}"
+        }
+      ]
+    },
+    {
+      "index": 128,
+      "source_line": 29685,
+      "function": "render_lyrics",
+      "expression": "\"lyrics-offset-plus\"",
+      "static_id": "lyrics-offset-plus",
+      "dynamic": false,
+      "role": "lyrics offset -/+ button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-128"
+      ],
+      "rationale": "FIX4 direct X11 click in nowplaying_lyrics: click +0.5 с on Lyrics page -> settings lyrics_offsets returns to 0.0s",
+      "direct_evidence": [
+        {
+          "index": 128,
+          "scenario": "nowplaying_lyrics",
+          "control": "lyrics offset +0.5 button",
+          "action": "click +0.5 с on Lyrics page",
+          "assertion": "settings lyrics_offsets returns to 0.0s",
+          "status": "PASS",
+          "evidence": "scenarios/nowplaying_lyrics/ux/lyrics_offset_plus.png",
+          "detail": "offsets={}"
+        }
+      ]
+    },
+    {
+      "index": 129,
+      "source_line": 29707,
+      "function": "render_lyrics",
+      "expression": "\"lyrics-word-sync-toggle\"",
+      "static_id": "lyrics-word-sync-toggle",
+      "dynamic": false,
+      "role": "lyrics word-sync toggle",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-129"
+      ],
+      "rationale": "FIX4 direct X11 click in nowplaying_lyrics: click Точные слова on Lyrics page -> settings word_synced_lyrics becomes true and /lrclib/api/get loopback request fires",
+      "direct_evidence": [
+        {
+          "index": 129,
+          "scenario": "nowplaying_lyrics",
+          "control": "lyrics word-sync toggle",
+          "action": "click Точные слова on Lyrics page",
+          "assertion": "settings word_synced_lyrics becomes true and /lrclib/api/get loopback request fires",
+          "status": "PASS",
+          "evidence": "scenarios/nowplaying_lyrics/ux/lyrics_before_word.png; scenarios/nowplaying_lyrics/ux/lyrics_after_word.png",
+          "detail": "paths=['/lrclib/api/get']"
+        }
+      ]
+    },
+    {
+      "index": 130,
+      "source_line": 29736,
+      "function": "render_lyrics",
+      "expression": "\"lyrics-large-toggle\"",
+      "static_id": "lyrics-large-toggle",
+      "dynamic": false,
+      "role": "lyrics large-mode toggle",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-130"
+      ],
+      "rationale": "FIX4 direct X11 click in nowplaying_lyrics: click Крупный текст on Lyrics page -> settings lyrics_large_mode becomes true",
+      "direct_evidence": [
+        {
+          "index": 130,
+          "scenario": "nowplaying_lyrics",
+          "control": "lyrics large-mode toggle",
+          "action": "click Крупный текст on Lyrics page",
+          "assertion": "settings lyrics_large_mode becomes true",
+          "status": "PASS",
+          "evidence": "scenarios/nowplaying_lyrics/ux/lyrics_before_large.png; scenarios/nowplaying_lyrics/ux/lyrics_after_large.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 131,
+      "source_line": 29946,
+      "function": "render_settings_body",
+      "expression": "$id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "settings row button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "settings-eq",
+        "settings-hotkeys",
+        "settings-crossfade",
+        "settings-about",
+        "settings-advanced"
+      ],
+      "rationale": "Settings rows opened Equalizer, Hotkeys, About and Advanced; crossfade toggle also clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 132,
+      "source_line": 30122,
+      "function": "render_settings_advanced_body",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "settings advanced language option",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "account-language-menu"
+      ],
+      "rationale": "Language option buttons in advanced settings share the same interface-language setter as account language submenu assertion; individual advanced chips not clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 133,
+      "source_line": 30170,
+      "function": "render_settings_advanced_body",
+      "expression": "format!(\"sidebar-up-{key}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "sidebar order up/down button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-133"
+      ],
+      "rationale": "FIX4 direct X11 click in advanced_settings: click up arrow beside repositioned Поиск row -> sidebar_order restores ['search','wave','home','nonmusic','library']",
+      "direct_evidence": [
+        {
+          "index": 133,
+          "scenario": "advanced_settings",
+          "control": "sidebar order up button",
+          "action": "click up arrow beside repositioned Поиск row",
+          "assertion": "sidebar_order restores ['search','wave','home','nonmusic','library']",
+          "status": "PASS",
+          "evidence": "scenarios/advanced_settings/ux/order_up.png",
+          "detail": "['wave', 'search', 'home', 'nonmusic', 'library']->['search', 'wave', 'home', 'nonmusic', 'library']"
+        }
+      ]
+    },
+    {
+      "index": 134,
+      "source_line": 30181,
+      "function": "render_settings_advanced_body",
+      "expression": "format!(\"sidebar-down-{key}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "sidebar order up/down button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-134"
+      ],
+      "rationale": "FIX4 direct X11 click in advanced_settings: click down arrow beside Поиск in advanced settings -> sidebar_order becomes ['wave','search','home','nonmusic','library']",
+      "direct_evidence": [
+        {
+          "index": 134,
+          "scenario": "advanced_settings",
+          "control": "sidebar order down button",
+          "action": "click down arrow beside Поиск in advanced settings",
+          "assertion": "sidebar_order becomes ['wave','search','home','nonmusic','library']",
+          "status": "PASS",
+          "evidence": "scenarios/advanced_settings/ux/order_down.png",
+          "detail": "['search', 'wave', 'home', 'nonmusic', 'library']->['wave', 'search', 'home', 'nonmusic', 'library']"
+        }
+      ]
+    },
+    {
+      "index": 135,
+      "source_line": 30260,
+      "function": "render_settings_advanced_body",
+      "expression": "\"quality-lossless\"",
+      "static_id": "quality-lossless",
+      "dynamic": false,
+      "role": "stream quality option button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-eq",
+        "settings-advanced"
+      ],
+      "rationale": "Selection chips inside opened/settings UI share ghost-selected button primitive; individual quality option clicks not asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 136,
+      "source_line": 30264,
+      "function": "render_settings_advanced_body",
+      "expression": "\"quality-hq\"",
+      "static_id": "quality-hq",
+      "dynamic": false,
+      "role": "stream quality option button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-eq",
+        "settings-advanced"
+      ],
+      "rationale": "Selection chips inside opened/settings UI share ghost-selected button primitive; individual quality option clicks not asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 137,
+      "source_line": 30268,
+      "function": "render_settings_advanced_body",
+      "expression": "\"quality-efficient\"",
+      "static_id": "quality-efficient",
+      "dynamic": false,
+      "role": "stream quality option button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-eq",
+        "settings-advanced"
+      ],
+      "rationale": "Selection chips inside opened/settings UI share ghost-selected button primitive; individual quality option clicks not asserted.",
+      "direct_evidence": []
+    },
+    {
+      "index": 138,
+      "source_line": 30288,
+      "function": "render_settings_advanced_body",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "animation quality option",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-advanced"
+      ],
+      "rationale": "Selection chip in advanced settings; shared ghost-selected primitive asserted via settings rows/options.",
+      "direct_evidence": []
+    },
+    {
+      "index": 139,
+      "source_line": 30307,
+      "function": "render_settings_advanced_body",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "animation style option",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-advanced"
+      ],
+      "rationale": "Selection chip in advanced settings; shared ghost-selected primitive.",
+      "direct_evidence": []
+    },
+    {
+      "index": 140,
+      "source_line": 30326,
+      "function": "render_settings_advanced_body",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "playback speed option",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-advanced"
+      ],
+      "rationale": "Selection chip in advanced settings; shared ghost-selected primitive.",
+      "direct_evidence": []
+    },
+    {
+      "index": 141,
+      "source_line": 30342,
+      "function": "render_settings_advanced_body",
+      "expression": "format!(\"eq-preset-{index}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "equalizer preset option",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-eq",
+        "settings-advanced"
+      ],
+      "rationale": "EQ preset chip in advanced settings; sound/EQ overlay opening asserted via settings-eq.",
+      "direct_evidence": []
+    },
+    {
+      "index": 142,
+      "source_line": 30374,
+      "function": "render_settings_advanced_body",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "advanced playback/visual option chip",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-advanced"
+      ],
+      "rationale": "Selection chip in advanced settings; shared ghost-selected primitive.",
+      "direct_evidence": []
+    },
+    {
+      "index": 143,
+      "source_line": 30395,
+      "function": "render_settings_advanced_body",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "advanced playback/visual option chip",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-advanced"
+      ],
+      "rationale": "Selection chip in advanced settings; shared ghost-selected primitive.",
+      "direct_evidence": []
+    },
+    {
+      "index": 144,
+      "source_line": 30412,
+      "function": "render_settings_advanced_body",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "advanced playback/visual option chip",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-advanced"
+      ],
+      "rationale": "Selection chip in advanced settings; shared ghost-selected primitive.",
+      "direct_evidence": []
+    },
+    {
+      "index": 145,
+      "source_line": 30455,
+      "function": "render_settings_advanced_body",
+      "expression": "\"output-default\"",
+      "static_id": "output-default",
+      "dynamic": false,
+      "role": "audio output device button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-145"
+      ],
+      "rationale": "FIX4 direct X11 click in advanced_settings: click Системное audio output option -> settings output_device returns to null/system default",
+      "direct_evidence": [
+        {
+          "index": 145,
+          "scenario": "advanced_settings",
+          "control": "audio output default button",
+          "action": "click Системное audio output option",
+          "assertion": "settings output_device returns to null/system default",
+          "status": "PASS",
+          "evidence": "scenarios/advanced_settings/ux/output_device_selected.png",
+          "detail": "output_device=None"
+        }
+      ]
+    },
+    {
+      "index": 146,
+      "source_line": 30464,
+      "function": "render_settings_advanced_body",
+      "expression": "format!(\"output-{}\", name.replace(' ', \"-\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "audio output device button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-146"
+      ],
+      "rationale": "FIX4 direct X11 click in advanced_settings: click Synthetic Output A in audio output fixture list -> settings output_device becomes Synthetic Output A (test-only env device list)",
+      "direct_evidence": [
+        {
+          "index": 146,
+          "scenario": "advanced_settings",
+          "control": "audio output device button",
+          "action": "click Synthetic Output A in audio output fixture list",
+          "assertion": "settings output_device becomes Synthetic Output A (test-only env device list)",
+          "status": "PASS",
+          "evidence": "scenarios/advanced_settings/ux/find-11.png; scenarios/advanced_settings/ux/output_device_selected.png",
+          "detail": "output_device=Synthetic Output A"
+        }
+      ]
+    },
+    {
+      "index": 147,
+      "source_line": 30481,
+      "function": "render_settings_advanced_body",
+      "expression": "\"sleep-off\"",
+      "static_id": "sleep-off",
+      "dynamic": false,
+      "role": "sleep timer option",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-147"
+      ],
+      "rationale": "FIX4 direct X11 click in advanced_settings: click Без таймера sleep timer option -> description shows 'Таймер сна выключен'",
+      "direct_evidence": [
+        {
+          "index": 147,
+          "scenario": "advanced_settings",
+          "control": "sleep timer off option",
+          "action": "click Без таймера sleep timer option",
+          "assertion": "description shows 'Таймер сна выключен'",
+          "status": "PASS",
+          "evidence": "scenarios/advanced_settings/ux/",
+          "detail": "results={'15 мин:148': True, '30 мин:148': True, '60 мин:148': True, 'После трека:149': True, 'Без таймера:147': True}"
+        }
+      ]
+    },
+    {
+      "index": 148,
+      "source_line": 30486,
+      "function": "render_settings_advanced_body",
+      "expression": "format!(\"sleep-{minutes}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "sleep timer option",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-148"
+      ],
+      "rationale": "FIX4 direct X11 click in advanced_settings: click 15 мин, 30 мин and 60 мин sleep timer options -> each selection updates speed/sleep description to 'Сон через …'",
+      "direct_evidence": [
+        {
+          "index": 148,
+          "scenario": "advanced_settings",
+          "control": "sleep timer minute buttons",
+          "action": "click 15 мин, 30 мин and 60 мин sleep timer options",
+          "assertion": "each selection updates speed/sleep description to 'Сон через …'",
+          "status": "PASS",
+          "evidence": "scenarios/advanced_settings/ux/",
+          "detail": "results={'15 мин:148': True, '30 мин:148': True, '60 мин:148': True, 'После трека:149': True, 'Без таймера:147': True}"
+        }
+      ]
+    },
+    {
+      "index": 149,
+      "source_line": 30505,
+      "function": "render_settings_advanced_body",
+      "expression": "\"sleep-track\"",
+      "static_id": "sleep-track",
+      "dynamic": false,
+      "role": "sleep timer option",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-149"
+      ],
+      "rationale": "FIX4 direct X11 click in advanced_settings: click После трека sleep timer option -> description shows 'Остановка после текущего трека/главы'",
+      "direct_evidence": [
+        {
+          "index": 149,
+          "scenario": "advanced_settings",
+          "control": "sleep timer after-track option",
+          "action": "click После трека sleep timer option",
+          "assertion": "description shows 'Остановка после текущего трека/главы'",
+          "status": "PASS",
+          "evidence": "scenarios/advanced_settings/ux/",
+          "detail": "results={'15 мин:148': True, '30 мин:148': True, '60 мин:148': True, 'После трека:149': True, 'Без таймера:147': True}"
+        }
+      ]
+    },
+    {
+      "index": 150,
+      "source_line": 30523,
+      "function": "render_settings_advanced_body",
+      "expression": "\"open-cache-folder\"",
+      "static_id": "open-cache-folder",
+      "dynamic": false,
+      "role": "open cache folder button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-150"
+      ],
+      "rationale": "FIX4 direct X11 click in advanced_settings: click Открыть папку кеша storage option -> fake xdg-open log records delegated cache directory path",
+      "direct_evidence": [
+        {
+          "index": 150,
+          "scenario": "advanced_settings",
+          "control": "open cache folder button",
+          "action": "click Открыть папку кеша storage option",
+          "assertion": "fake xdg-open log records delegated cache directory path",
+          "status": "PASS",
+          "evidence": "scenarios/advanced_settings/ux/storage_before_open.png",
+          "detail": "opened=['/tmp/yf-audit-fixes-ui-v96n9137/fixture/cache/yandexfast']"
+        }
+      ]
+    },
+    {
+      "index": 151,
+      "source_line": 30526,
+      "function": "render_settings_advanced_body",
+      "expression": "\"clear-visual-cache\"",
+      "static_id": "clear-visual-cache",
+      "dynamic": false,
+      "role": "clear visual cache button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-151"
+      ],
+      "rationale": "FIX4 direct X11 click in advanced_settings: click Очистить обложки storage option -> sentinel files in covers/ and wave/ caches are removed",
+      "direct_evidence": [
+        {
+          "index": 151,
+          "scenario": "advanced_settings",
+          "control": "clear visual cache button",
+          "action": "click Очистить обложки storage option",
+          "assertion": "sentinel files in covers/ and wave/ caches are removed",
+          "status": "PASS",
+          "evidence": "scenarios/advanced_settings/ux/cache_cleared.png",
+          "detail": "before=(True, True) after=(False, False)"
+        }
+      ]
+    },
+    {
+      "index": 152,
+      "source_line": 30527,
+      "function": "render_settings_advanced_body",
+      "expression": "\"clear-local-activity\"",
+      "static_id": "clear-local-activity",
+      "dynamic": false,
+      "role": "clear local activity button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-152"
+      ],
+      "rationale": "FIX4 direct X11 click in advanced_settings: click Очистить историю storage option -> recent-searches.json is rewritten with empty data list",
+      "direct_evidence": [
+        {
+          "index": 152,
+          "scenario": "advanced_settings",
+          "control": "clear local activity button",
+          "action": "click Очистить историю storage option",
+          "assertion": "recent-searches.json is rewritten with empty data list",
+          "status": "PASS",
+          "evidence": "scenarios/advanced_settings/ux/activity_cleared.png",
+          "detail": "recent=[]"
+        }
+      ]
+    },
+    {
+      "index": 153,
+      "source_line": 30559,
+      "function": "render_settings_advanced_body",
+      "expression": "\"check-updates\"",
+      "static_id": "check-updates",
+      "dynamic": false,
+      "role": "check updates button",
+      "status": "BLOCKED_OPERATOR",
+      "assertions": [],
+      "rationale": "Updater disabled (YANDEXFAST_ENABLE_UPDATER=0) and requires signed release feed/network; no private key/release allowed.",
+      "direct_evidence": []
+    },
+    {
+      "index": 154,
+      "source_line": 30561,
+      "function": "render_settings_advanced_body",
+      "expression": "\"install-update\"",
+      "static_id": "install-update",
+      "dynamic": false,
+      "role": "install update button",
+      "status": "BLOCKED_OPERATOR",
+      "assertions": [],
+      "rationale": "Requires signed update artifact/release key; not available without operator signing.",
+      "direct_evidence": []
+    },
+    {
+      "index": 155,
+      "source_line": 30564,
+      "function": "render_settings_advanced_body",
+      "expression": "\"restart-after-update\"",
+      "static_id": "restart-after-update",
+      "dynamic": false,
+      "role": "restart after update button",
+      "status": "BLOCKED_OPERATOR",
+      "assertions": [],
+      "rationale": "Only meaningful after signed update installation; blocked with operator release path.",
+      "direct_evidence": []
+    },
+    {
+      "index": 156,
+      "source_line": 30616,
+      "function": "render_settings_advanced_body",
+      "expression": "\"open-changelog\"",
+      "static_id": "open-changelog",
+      "dynamic": false,
+      "role": "open changelog button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-156"
+      ],
+      "rationale": "FIX4 direct X11 click in advanced_settings: click Что нового button in advanced diagnostics -> changelog overlay opens and closes via its yellow button",
+      "direct_evidence": [
+        {
+          "index": 156,
+          "scenario": "advanced_settings",
+          "control": "open changelog button",
+          "action": "click Что нового button in advanced diagnostics",
+          "assertion": "changelog overlay opens and closes via its yellow button",
+          "status": "PASS",
+          "evidence": "scenarios/advanced_settings/ux/settings_changelog.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 157,
+      "source_line": 30620,
+      "function": "render_settings_advanced_body",
+      "expression": "\"copy-diagnostics\"",
+      "static_id": "copy-diagnostics",
+      "dynamic": false,
+      "role": "copy diagnostics button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-157"
+      ],
+      "rationale": "FIX4 direct X11 click in advanced_settings: click Скопировать диагностику then dismiss notice X -> clipboard call accepted, notice appears, then notice close button clears it",
+      "direct_evidence": [
+        {
+          "index": 157,
+          "scenario": "advanced_settings",
+          "control": "copy diagnostics button",
+          "action": "click Скопировать диагностику then dismiss notice X",
+          "assertion": "clipboard call accepted, notice appears, then notice close button clears it",
+          "status": "PASS",
+          "evidence": "scenarios/advanced_settings/ux/copy_diagnostics.png; scenarios/advanced_settings/ux/copy_diagnostics_closed.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 158,
+      "source_line": 30621,
+      "function": "render_settings_advanced_body",
+      "expression": "\"issue-draft\"",
+      "static_id": "issue-draft",
+      "dynamic": false,
+      "role": "open issue draft button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-158"
+      ],
+      "rationale": "FIX4 direct X11 click in advanced_settings: click Сообщить о проблеме after diagnostics review -> fake xdg-open log records GitHub issue URL with redacted diagnostics body",
+      "direct_evidence": [
+        {
+          "index": 158,
+          "scenario": "advanced_settings",
+          "control": "issue draft button",
+          "action": "click Сообщить о проблеме after diagnostics review",
+          "assertion": "fake xdg-open log records GitHub issue URL with redacted diagnostics body",
+          "status": "PASS",
+          "evidence": "scenarios/advanced_settings/ux/issue_opened.png",
+          "detail": "opened=['https://github.com/yakushevhk/YandexMusic/issues/new?title=YandexFast%20issue&body=%D0%9E%D0%BF%D0%B8%D1%88%D0%B8%D1%82%D0%B5+%D0%BF%D1%80%D0%BE%D0%B1%D0%BB%D0%B5%D0%BC%D1%83+%D0%B8+%D1%88%D0%B0%D0%B3%D0%B8+%D0%B2%D0%BE%D1%81%D0%BF%D1%80%D0%BE%D0%B8%D0%B7%D0%B2%D0%B5%D0%B4%D0%B5%D0%BD%D0%B8%D1%8F+%D0%B2%D1%8B%D1%88%D0%B5+%D1%8D%D1%82%D0%BE%D0%B3%D0%BE+%D0%B1%D0%BB%D0%BE%D0%BA%D0%B0.%0A%0A%60%60%60text%0AYandexFast+diagnostics%0Aversion%3A+1.0.3%0Apackage%3A+1.0.3%0Aos%3A+linux%0Aarch%3A+x86_64%0Asoftware+rendering%3A+false%0Aanimation%3A+Auto%2FNebula%0Afps%3A+0.8%0Acpu%3A+0.6%25%0Amemory%3A+263.7+MiB%0Aaudio+output%3A+system+default%0Astream%3A+n%2Fa%0Aplayback%3A+idle%0Aposition%3A+0.0%2F0.0s%0Abuffer%3A+100%25%0Aprefetch%3A+0+ready%2C+0+pending%0Anetwork%3A+3+requests%2C+0+errors%2C+0.0+MiB%0Acache%3A+0.1+MiB+%28path+redacted%29%0Aupdate+status%3A+%D0%90%D0%B2%D1%82%D0%BE%D0%BE%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5+%D0%BE%D1%82%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%BE+%D0%B2+dev-%D1%81%D0%B1%D0%BE%D1%80%D0%BA%D0%B5%0A%0A%60%60%60']"
+        }
+      ]
+    },
+    {
+      "index": 159,
+      "source_line": 30623,
+      "function": "render_settings_advanced_body",
+      "expression": "\"toggle-debug-overlay\"",
+      "static_id": "toggle-debug-overlay",
+      "dynamic": false,
+      "role": "toggle debug overlay button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-159"
+      ],
+      "rationale": "FIX4 direct X11 click in advanced_settings: click Отладочная панель diagnostics option -> settings debug_overlay becomes true and FPS/debug overlay is visible",
+      "direct_evidence": [
+        {
+          "index": 159,
+          "scenario": "advanced_settings",
+          "control": "toggle debug overlay button",
+          "action": "click Отладочная панель diagnostics option",
+          "assertion": "settings debug_overlay becomes true and FPS/debug overlay is visible",
+          "status": "PASS",
+          "evidence": "scenarios/advanced_settings/ux/debug_overlay_on.png",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "index": 160,
+      "source_line": 30670,
+      "function": "render_settings_advanced_body",
+      "expression": "\"logout\"",
+      "static_id": "logout",
+      "dynamic": false,
+      "role": "settings logout button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "logout-synthetic"
+      ],
+      "rationale": "Uses the same logout handler as asserted account-menu logout; settings advanced button itself not separately clicked.",
+      "direct_evidence": []
+    },
+    {
+      "index": 161,
+      "source_line": 30671,
+      "function": "render_settings_advanced_body",
+      "expression": "\"device-login-settings\"",
+      "static_id": "device-login-settings",
+      "dynamic": false,
+      "role": "device login from settings button",
+      "status": "BLOCKED_LIVE",
+      "assertions": [],
+      "rationale": "Requires Yandex device authorization network flow and live account; forbidden by audit constraints.",
+      "direct_evidence": []
+    },
+    {
+      "index": 162,
+      "source_line": 30691,
+      "function": "render_settings_advanced_body",
+      "expression": "\"open-github-issues\"",
+      "static_id": "open-github-issues",
+      "dynamic": false,
+      "role": "open GitHub Issues in settings button",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-about-github-link"
+      ],
+      "rationale": "Same external GitHub Issues URL/handler as About dialog link asserted via fake xdg-open log.",
+      "direct_evidence": []
+    },
+    {
+      "index": 163,
+      "source_line": 30708,
+      "function": "render_settings_dialog",
+      "expression": "\"settings-dialog-close\"",
+      "static_id": "settings-dialog-close",
+      "dynamic": false,
+      "role": "settings dialog close X",
+      "status": "TESTED_SHARED_COMPONENT",
+      "assertions": [
+        "settings-eq",
+        "settings-hotkeys",
+        "settings-about"
+      ],
+      "rationale": "Dialog dismissal asserted via Escape in settings EQ/Hotkeys/About; X close button shares close handler.",
+      "direct_evidence": []
+    },
+    {
+      "index": 164,
+      "source_line": 30788,
+      "function": "render_settings_dialog",
+      "expression": "format!(\"hotkey-row-{index}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "hotkey shortcut row list item",
+      "status": "NONINTERACTIVE",
+      "assertions": [
+        "settings-hotkeys"
+      ],
+      "rationale": "Informational ListItem row of shortcut keys; settings-hotkeys OCR assertion covers rows.",
+      "direct_evidence": []
+    },
+    {
+      "index": 165,
+      "source_line": 30864,
+      "function": "render_settings_dialog",
+      "expression": "format!(\"settings-about-link-{url}\"",
+      "static_id": null,
+      "dynamic": true,
+      "role": "About dialog external link",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "settings-about-github-link"
+      ],
+      "rationale": "Clicked GitHub Issues link in About dialog; fake xdg-open log asserted exact URL.",
+      "direct_evidence": []
+    },
+    {
+      "index": 166,
+      "source_line": 30978,
+      "function": "render_auth",
+      "expression": "id",
+      "static_id": null,
+      "dynamic": true,
+      "role": "auth screen language choice",
+      "status": "BLOCKED_LIVE",
+      "assertions": [],
+      "rationale": "Auth/login language chooser only appears on logged-out login screen; logout assertion stops at login screen without language mutation.",
+      "direct_evidence": []
+    },
+    {
+      "index": 167,
+      "source_line": 31101,
+      "function": "render_auth",
+      "expression": "\"device-login\"",
+      "static_id": "device-login",
+      "dynamic": false,
+      "role": "device login button",
+      "status": "BLOCKED_LIVE",
+      "assertions": [],
+      "rationale": "Requires live Yandex OAuth/device flow; no live accounts/network allowed.",
+      "direct_evidence": []
+    },
+    {
+      "index": 168,
+      "source_line": 31127,
+      "function": "render_auth",
+      "expression": "\"device-login-cancel\"",
+      "static_id": "device-login-cancel",
+      "dynamic": false,
+      "role": "device login cancel button",
+      "status": "BLOCKED_LIVE",
+      "assertions": [],
+      "rationale": "Only visible during an active live device login flow, which is blocked by audit constraints.",
+      "direct_evidence": []
+    },
+    {
+      "index": 169,
+      "source_line": 31161,
+      "function": "render_auth",
+      "expression": "\"token-delete-retry\"",
+      "static_id": "token-delete-retry",
+      "dynamic": false,
+      "role": "token delete retry button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-169"
+      ],
+      "rationale": "FIX4 direct X11 click in token_retry: logout with token path replaced by directory; click Retry before/after removing obstruction -> warning persists while failure exists, then clears after local recovery",
+      "direct_evidence": [
+        {
+          "index": 169,
+          "scenario": "token_retry",
+          "control": "token delete retry button",
+          "action": "logout with token path replaced by directory; click Retry before/after removing obstruction",
+          "assertion": "warning persists while failure exists, then clears after local recovery",
+          "status": "PASS",
+          "evidence": "scenarios/token_retry/ux/token_removal_failure.png; scenarios/token_retry/ux/retry_still_blocked.png; scenarios/token_retry/ux/retry_cleared.png",
+          "detail": "token_dir_after=False"
+        }
+      ]
+    },
+    {
+      "index": 170,
+      "source_line": 31271,
+      "function": "render_auth",
+      "expression": "\"connect\"",
+      "static_id": "connect",
+      "dynamic": false,
+      "role": "connect manual token button",
+      "status": "BLOCKED_LIVE",
+      "assertions": [],
+      "rationale": "Manual account token connection requires live account credentials; not exercised.",
+      "direct_evidence": []
+    },
+    {
+      "index": 171,
+      "source_line": 32718,
+      "function": "render",
+      "expression": "\"error-notification-close\"",
+      "static_id": "error-notification-close",
+      "dynamic": false,
+      "role": "error/notice toast close button",
+      "status": "TESTED_DIRECT",
+      "assertions": [
+        "fix4-direct-171"
+      ],
+      "rationale": "FIX4 direct X11 click in error_toast_close: trigger corrupt-store error banner then click toast X -> error banner disappears while recovered application remains usable",
+      "direct_evidence": [
+        {
+          "index": 171,
+          "scenario": "error_toast_close",
+          "control": "error/notice toast close button",
+          "action": "trigger corrupt-store error banner then click toast X",
+          "assertion": "error banner disappears while recovered application remains usable",
+          "status": "PASS",
+          "evidence": "scenarios/error_toast_close/ux/error_toast.png; scenarios/error_toast_close/ux/error_toast_closed.png",
+          "detail": "loc=(498, 583)"
+        }
+      ]
+    }
+  ]
+}

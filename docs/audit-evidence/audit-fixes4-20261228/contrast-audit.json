@@ -1,0 +1,268 @@
+{
+  "static_palette": [
+    {
+      "name": "light modal Listen (FIX3 before)",
+      "ratio": 1.102,
+      "threshold": 4.5,
+      "status": "BASELINE_FAIL",
+      "note": "old color_black() = #f5f5f5 text on #ffee00",
+      "source": "source palette"
+    },
+    {
+      "name": "light modal Listen (FIX4 after)",
+      "ratio": 17.483,
+      "threshold": 4.5,
+      "status": "PASS",
+      "note": "ON_YELLOW = #000000 text on #ffee00",
+      "source": "source palette"
+    },
+    {
+      "name": "dark modal Listen (unchanged)",
+      "ratio": 17.483,
+      "threshold": 4.5,
+      "status": "PASS",
+      "note": "dark color_black() = #000000 on #ffee00",
+      "source": "source palette"
+    },
+    {
+      "name": "light accent text on panel (FIX3 before)",
+      "ratio": 3.169,
+      "threshold": 4.5,
+      "status": "BASELINE_FAIL",
+      "note": "l=0.28 olive on #f5f5f5",
+      "source": "source palette"
+    },
+    {
+      "name": "light accent text on panel (FIX4 after)",
+      "ratio": 4.796,
+      "threshold": 4.5,
+      "status": "PASS",
+      "note": "l=0.22 olive on #f5f5f5",
+      "source": "source palette"
+    },
+    {
+      "name": "light accent text on white panel2 (FIX3 before)",
+      "ratio": 3.453,
+      "threshold": 4.5,
+      "status": "BASELINE_FAIL",
+      "note": "l=0.28 olive on #ffffff",
+      "source": "source palette"
+    },
+    {
+      "name": "light accent text on white panel2 (FIX4 after)",
+      "ratio": 5.226,
+      "threshold": 4.5,
+      "status": "PASS",
+      "note": "l=0.22 olive on #ffffff",
+      "source": "source palette"
+    },
+    {
+      "name": "dark accent text on panel (unchanged)",
+      "ratio": 16.206,
+      "threshold": 4.5,
+      "status": "PASS",
+      "note": "#ffee00 on #1a1a1a",
+      "source": "source palette"
+    },
+    {
+      "name": "light focus ring on panel (FIX3 before)",
+      "ratio": 1.102,
+      "threshold": 3.0,
+      "status": "BASELINE_FAIL",
+      "note": "yellow focus ring on #f5f5f5",
+      "source": "source palette"
+    },
+    {
+      "name": "light focus ring on panel (FIX4 after)",
+      "ratio": 4.796,
+      "threshold": 3.0,
+      "status": "PASS",
+      "note": "focus_ring_color() dark olive on #f5f5f5",
+      "source": "source palette"
+    },
+    {
+      "name": "light focus ring on white panel2 (FIX4 after)",
+      "ratio": 5.226,
+      "threshold": 3.0,
+      "status": "PASS",
+      "note": "focus_ring_color() dark olive on #ffffff",
+      "source": "source palette"
+    },
+    {
+      "name": "dark focus ring on panel2 (unchanged)",
+      "ratio": 15.595,
+      "threshold": 3.0,
+      "status": "PASS",
+      "note": "dark yellow ring on #121212",
+      "source": "source palette"
+    },
+    {
+      "name": "light wave inline dark ink on panel (FIX4)",
+      "ratio": 15.97,
+      "threshold": 4.5,
+      "status": "PASS",
+      "note": "wave_ink()/wave_solid_ink() uses color_fg() in light theme",
+      "source": "source palette"
+    },
+    {
+      "name": "light muted body text on panel",
+      "ratio": 5.269,
+      "threshold": 4.5,
+      "status": "PASS",
+      "note": "color_muted() light l=0.4",
+      "source": "source palette"
+    },
+    {
+      "name": "light dim secondary text on panel",
+      "ratio": 5.269,
+      "threshold": 4.5,
+      "status": "PASS",
+      "note": "color_dim() light l=0.4",
+      "source": "source palette"
+    },
+    {
+      "name": "dark muted body text on panel",
+      "ratio": 5.209,
+      "threshold": 4.5,
+      "status": "PASS",
+      "note": "dark muted alpha 0.5 blended over panel",
+      "source": "source palette"
+    },
+    {
+      "name": "dark dim secondary text on panel",
+      "ratio": 4.691,
+      "threshold": 4.5,
+      "status": "PASS",
+      "note": "dark color_dim() l=0.52",
+      "source": "source palette"
+    },
+    {
+      "name": "light feature card white text after 0.48 scrim (worst bright)",
+      "ratio": 5.167,
+      "threshold": 4.5,
+      "status": "PASS",
+      "note": "white ON_VIVID text over SCRIM_BLACK 0.48 atop l=0.52 gradient",
+      "source": "source palette"
+    },
+    {
+      "name": "poster hover white icon on 0.48 scrim (worst white cover)",
+      "ratio": 3.474,
+      "threshold": 3.0,
+      "status": "PASS",
+      "note": "non-text icon threshold 3:1",
+      "source": "source palette"
+    }
+  ],
+  "rendered": [
+    {
+      "name": "rendered light modal Listen button (FIX3 before)",
+      "status": "BASELINE_FAIL",
+      "threshold": 4.5,
+      "measured": {
+        "bbox": [
+          672,
+          251,
+          800,
+          290
+        ],
+        "background_rgb": [
+          255,
+          238,
+          0
+        ],
+        "text_rgb": [
+          247,
+          244,
+          201
+        ],
+        "contrast": 1.07,
+        "pixels_sampled": 464
+      }
+    },
+    {
+      "name": "rendered light modal Listen button (FIX4 after)",
+      "status": "PASS",
+      "threshold": 4.5,
+      "measured": {
+        "bbox": [
+          672,
+          251,
+          800,
+          290
+        ],
+        "background_rgb": [
+          255,
+          238,
+          0
+        ],
+        "text_rgb": [
+          106,
+          102,
+          38
+        ],
+        "contrast": 4.909,
+        "pixels_sampled": 437
+      }
+    }
+  ],
+  "layout": [
+    {
+      "name": "light 1024 sidebar labels full (no truncation)",
+      "status": "PASS",
+      "note": "OCR crop x0..230 y0..480: checks full 'Для вас и Тренды' and 'Книги и подкасты'",
+      "evidence": "docs/audit-evidence/audit-fixes4-20261228/light/light-1024-home.png"
+    },
+    {
+      "name": "light 800 library tabs single row",
+      "status": "PASS",
+      "note": "found=['Альбомы', 'Артисты', 'История', 'Обзор', 'Плейлисты', 'Подкасты', 'Статистика', 'Треки'] row_ys=[156, 157]",
+      "evidence": "docs/audit-evidence/audit-fixes4-20261228/light/light-800-library.png"
+    },
+    {
+      "name": "light 600 library tabs single row",
+      "status": "PASS",
+      "note": "found=['Альбомы', 'Артисты', 'История', 'Обзор', 'Плейлисты', 'Подкасты', 'Статистика', 'Треки'] row_ys=[140, 141]",
+      "evidence": "docs/audit-evidence/audit-fixes4-20261228/light/light-600-library.png"
+    },
+    {
+      "name": "light 460 library tabs wrap without lone Статистика",
+      "status": "PASS",
+      "note": "same_row_with_statistika=['Подкасты', 'История'] found=['Альбомы', 'Артисты', 'История', 'Плейлисты', 'Подкасты', 'Статистика', 'Треки']",
+      "evidence": "docs/audit-evidence/audit-fixes4-20261228/light/light-460-library.png"
+    },
+    {
+      "name": "dark 1024 sidebar labels full (no truncation)",
+      "status": "PASS",
+      "note": "OCR crop x0..230 y0..480: checks full 'Для вас и Тренды' and 'Книги и подкасты'",
+      "evidence": "docs/audit-evidence/audit-fixes4-20261228/dark/dark-1024-home.png"
+    },
+    {
+      "name": "dark 800 library tabs single row",
+      "status": "PASS",
+      "note": "found=['Альбомы', 'Артисты', 'История', 'Обзор', 'Плейлисты', 'Подкасты', 'Статистика', 'Треки'] row_ys=[156, 157]",
+      "evidence": "docs/audit-evidence/audit-fixes4-20261228/dark/dark-800-library.png"
+    },
+    {
+      "name": "dark 600 library tabs single row",
+      "status": "PASS",
+      "note": "found=['Альбомы', 'Артисты', 'История', 'Плейлисты', 'Подкасты', 'Статистика', 'Треки'] row_ys=[140, 141]",
+      "evidence": "docs/audit-evidence/audit-fixes4-20261228/dark/dark-600-library.png"
+    },
+    {
+      "name": "dark 460 library tabs wrap without lone Статистика",
+      "status": "PASS",
+      "note": "same_row_with_statistika=['Подкасты', 'История'] found=['Альбомы', 'Артисты', 'История', 'Плейлисты', 'Подкасты', 'Статистика', 'Треки']",
+      "evidence": "docs/audit-evidence/audit-fixes4-20261228/dark/dark-460-library.png"
+    }
+  ],
+  "summary": {
+    "static_pass": 15,
+    "static_total": 19,
+    "rendered_pass": 1,
+    "rendered_total": 2,
+    "layout_pass": 8,
+    "layout_total": 8,
+    "baseline_failures": 5,
+    "failures": 0
+  }
+}
