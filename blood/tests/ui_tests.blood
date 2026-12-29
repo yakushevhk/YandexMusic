@@ -1,0 +1,205 @@
+/// Headless UI interaction tests: real `draw` + pure `on` through `ui.Scene` + `FakeShell`.
+namespace bloodmusic
+
+priv struct Rig {
+    w: ui.Scene<Msg>
+    s: State
+}
+
+priv fn scene_on(mut s: State, move m: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    let c = cmds
+    on(mut s, move m, mut c)
+    c
+}
+
+priv fn rig() -> Rig {
+    let w = ui.Scene.open<Msg>(256u64, 1280.0, 820.0)
+    w.prefer(.Instant)
+    let s = state_with_fixture(sample_fixture(), "fixtures")
+    let r = Rig { w: w, s: s }
+    r.pump()
+    r
+}
+
+priv fn draw_scene(s: State, mut v: ui.View<Msg>) {
+    draw(mut v, s)
+}
+
+priv fn Rig.pump(mut r: Rig) {
+    r.w.invalidate()
+    let _ = r.w.step_with(r.s, mut ui.FakeShell {}, ui.OutlineText { advance: 7.0 }, draw_scene)
+}
+
+priv fn Rig.input(mut r: Rig, ev: ui.Input) {
+    r.w.input_with(mut r.s, ev, draw_scene, scene_on)
+    r.pump()
+}
+
+priv fn Rig.click(mut r: Rig, id: ui.Id) {
+    r.input(.Activate(id))
+}
+
+priv fn id(parts: [str]) -> ui.Id {
+    let cur = ui.key(parts[0])
+    for i in 1..parts.len() { cur = cur.child(parts[i]) }
+    cur
+}
+
+test "sidebar navigation and playlist controls drive state and orders" {
+    let r = rig()
+    r.click(id(["app", "window", "body", "sidebar", "nav", "nav_playlist"]))
+    assert r.s.page is .Playlist
+    r.click(id(["app", "window", "body", "sidebar", "playlists", "pl_pl-quiet-signals"]))
+    assert r.s.page is .Playlist && r.s.playlist_idx == 1u64
+    r.click(id(["app", "window", "body", "main", "page", "playlist", "pl_head", "pl_actions", "play_all"]))
+    assert r.s.queue == [3u64, 4u64]
+    assert r.s.current is .Some(3u64)
+    assert r.s.audio_phase is .Playing
+    assert r.s.orders.len() > 0u64
+    assert r.s.orders[r.s.orders.len() - 1u64].kind is .Play
+    assert r.s.orders[r.s.orders.len() - 1u64].track_index == 3u64
+    r.click(id(["app", "window", "player", "transport", "transport_buttons", "play_toggle"]))
+    assert r.s.audio_phase is .Paused
+    r.click(id(["app", "window", "player", "transport", "transport_buttons", "play_toggle"]))
+    assert r.s.audio_phase is .Playing
+    r.click(id(["app", "window", "player", "transport", "transport_buttons", "next_track"]))
+    assert r.s.queue_pos == 1u64 && r.s.current is .Some(4u64)
+    r.click(id(["app", "window", "player", "transport", "transport_buttons", "prev_track"]))
+    assert r.s.queue_pos == 0u64 && r.s.current is .Some(3u64)
+}
+
+test "theme toggle changes palette mode and header button is interactive" {
+    let r = rig()
+    assert r.s.theme is .Dark
+    r.click(id(["app", "window", "body", "main", "header", "theme_toggle"]))
+    assert r.s.theme is .Light
+    r.pump()
+    assert palette(r.s.theme) == palette(.Light)
+    r.click(id(["app", "window", "body", "main", "header", "theme_toggle"]))
+    assert r.s.theme is .Dark
+}
+
+test "search page renders loading, results, empty and error states" {
+    let r = rig()
+    r.click(id(["app", "window", "body", "sidebar", "nav", "nav_search"]))
+    assert r.s.page is .Search
+    r.click(id(["app", "window", "body", "main", "page", "search", "search_bar", "search_submit"]))
+    assert r.s.search_phase is .Idle
+    // Drive the same messages the field and timer emit.
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut r.s, .QueryChanged("tone"), mut cmds)
+    assert r.s.search_phase is .Loading
+    r.pump()
+    let gen = r.s.search_gen
+    on(mut r.s, .SearchFinish(gen), mut cmds)
+    assert r.s.search_phase is .Results && r.s.search_results.len() == 4u64
+    r.pump()
+    let cmds2 = ui.Cmds.new<Msg>()
+    on(mut r.s, .QueryChanged("no-match"), mut cmds2)
+    let gen2 = r.s.search_gen
+    on(mut r.s, .SearchFinish(gen2), mut cmds2)
+    assert r.s.search_phase is .Empty
+    r.pump()
+    let cmds3 = ui.Cmds.new<Msg>()
+    on(mut r.s, .QueryChanged("error"), mut cmds3)
+    let gen3 = r.s.search_gen
+    on(mut r.s, .SearchFinish(gen3), mut cmds3)
+    assert r.s.search_phase is .Error
+    r.pump()
+    r.click(id(["app", "window", "body", "main", "page", "search", "search_error", "actions", "search_retry"]))
+    assert r.s.search_phase is .Loading
+}
+
+test "keyboard shortcuts respect modal help overlay and typing guard surface" {
+    let r = rig()
+    r.input(.Key { key: .Space, mods: ui.Mods {} })
+    assert r.s.audio_phase is .Playing
+    r.input(.Key { key: .Right, mods: ui.Mods {} })
+    assert r.s.position_ms >= 4000u64 || r.s.position_ms == 0u64
+    r.input(.Key { key: .Char { ch: 'n' }, mods: ui.Mods {} })
+    assert r.s.queue_pos == 1u64
+    r.input(.Key { key: .Char { ch: 't' }, mods: ui.Mods {} })
+    assert r.s.theme is .Light
+    r.input(.Key { key: .Char { ch: '?' }, mods: ui.Mods {} })
+    assert r.s.help_open
+    r.input(.Key { key: .Char { ch: 'n' }, mods: ui.Mods {} })
+    assert r.s.queue_pos == 1u64
+    r.input(.Key { key: .Escape, mods: ui.Mods {} })
+    assert !r.s.help_open
+    r.input(.Key { key: .Char { ch: '2' }, mods: ui.Mods {} })
+    assert r.s.page is .Search
+    r.input(.Key { key: .Char { ch: '4' }, mods: ui.Mods {} })
+    assert r.s.page is .Queue
+    r.input(.Key { key: .Char { ch: '/' }, mods: ui.Mods {} })
+    assert r.s.page is .Search
+    // Once the search field has focus, a digit is typed instead of switching pages.
+    r.input(.Key { key: .Char { ch: '4' }, mods: ui.Mods {} })
+    assert r.s.page is .Search
+}
+
+test "queue page controls jump, remove and clear to empty state" {
+    let r = rig()
+    r.click(id(["app", "window", "body", "sidebar", "nav", "nav_queue"]))
+    assert r.s.page is .Queue
+    r.click(id(["app", "window", "body", "main", "page", "queue", "queue_scroll", "queue_rows", "queue_row_2", "jump"]))
+    assert r.s.queue_pos == 2u64 && r.s.current is .Some(2u64)
+    r.click(id(["app", "window", "body", "main", "page", "queue", "queue_scroll", "queue_rows", "queue_row_0", "remove"]))
+    assert r.s.queue.len() == 4u64 && r.s.queue_pos == 1u64 && r.s.current is .Some(2u64)
+    r.click(id(["app", "window", "body", "main", "page", "queue", "queue_head", "queue_clear"]))
+    assert r.s.queue.is_empty() && r.s.current is .None
+    r.pump()
+    // Empty-state page is rendered and still clickable after clear.
+    assert r.s.page is .Queue
+}
+
+test "empty playlist shows empty state and play all leaves queue empty" {
+    let r = rig()
+    r.click(id(["app", "window", "body", "sidebar", "nav", "nav_playlist"]))
+    r.click(id(["app", "window", "body", "sidebar", "playlists", "pl_pl-empty"]))
+    assert r.s.playlist_idx == 2u64
+    r.click(id(["app", "window", "body", "main", "page", "playlist", "pl_head", "pl_actions", "play_all"]))
+    assert r.s.queue.is_empty() && r.s.current is .None && r.s.audio_phase is .Stopped
+    r.pump()
+}
+
+test "library row add-to-queue click is wired" {
+    let r = rig()
+    r.click(id(["app", "window", "body", "main", "page", "library", "lib_scroll", "tracks", "lib_row_4", "add_queue"]))
+    assert r.s.queue.len() == 6u64
+    assert r.s.queue[5] == 4u64
+}
+
+test "output failure message is represented as error phase and shown in state" {
+    let r = rig()
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut r.s, .AudioFailed("synthetic local sink failure"), mut cmds)
+    assert r.s.audio_phase is .Error
+    assert r.s.audio_error == "synthetic local sink failure"
+    r.pump()
+    on(mut r.s, .TogglePlay, mut cmds)
+    assert r.s.audio_phase is .Playing
+    assert r.s.audio_error.is_empty()
+}
+
+
+test "slash focuses the real search field and typed text reaches state" {
+    let r = rig()
+    r.input(.Key { key: .Char { ch: '/' }, mods: ui.Mods {} })
+    assert r.s.page is .Search
+    r.input(.Key { key: .Char { ch: 't' }, mods: ui.Mods {} })
+    r.input(.Key { key: .Char { ch: 'o' }, mods: ui.Mods {} })
+    r.input(.Key { key: .Char { ch: 'n' }, mods: ui.Mods {} })
+    r.input(.Key { key: .Char { ch: 'e' }, mods: ui.Mods {} })
+    assert r.s.query == "tone"
+    assert r.s.search_phase is .Loading
+    // Plain letters used while typing must not trigger shortcuts (e.g. t/theme or n/next).
+    assert r.s.theme is .Dark
+    assert r.s.queue_pos == 0u64
+    let gen = r.s.search_gen
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut r.s, .SearchFinish(gen), mut cmds)
+    assert r.s.search_phase is .Results && r.s.search_results.len() == 4u64
+    r.pump()
+    r.click(id(["app", "window", "body", "main", "page", "search", "search_bar", "clear_search"]))
+    assert r.s.query.is_empty() && r.s.search_phase is .Idle
+}

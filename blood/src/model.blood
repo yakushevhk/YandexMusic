@@ -1,0 +1,567 @@
+/// Pure state, fixture metadata, search/queue/transport model and update function.
+/// No network, account, cookie, streaming, download or DRM code exists in this namespace.
+namespace bloodmusic
+
+@derive(std.Json, Eq)
+pub struct Track {
+    pub id: str
+    pub title: str
+    pub artist: str
+    pub album: str
+    pub path: str
+    pub duration_ms: u64
+    pub tone_hz: u32
+    pub kind: str
+}
+
+@derive(std.Json, Eq)
+pub struct Playlist {
+    pub id: str
+    pub name: str
+    pub description: str
+    pub track_ids: Vec<str>
+}
+
+@derive(std.Json, Eq)
+pub struct Fixture {
+    pub schema: u64
+    pub provenance: str
+    pub tracks: Vec<Track>
+    pub playlists: Vec<Playlist>
+}
+
+pub fn empty_fixture() -> Fixture {
+    Fixture { schema: 0, provenance: "", tracks: [], playlists: [] }
+}
+
+pub fn parse_fixture(text: str) -> Option<Fixture> {
+    try { .Some(std.json.decode<Fixture>(text)?) } catch { std.json.Bad { .. } => .None }
+}
+
+/// In-memory copy of the synthetic fixture used by model and UI interaction tests.
+priv fn sample_fixture() -> Fixture {
+    Fixture {
+        schema: 1u64
+        provenance: "Synthetic non-musical test tones and silence; test fixture."
+        tracks: [
+            Track { id: "tone-alpha", title: "Synthetic Tone Alpha", artist: "Fixture Generator", album: "Test Signals Vol. 1", path: "tone-alpha.wav", duration_ms: 4000u64, tone_hz: 440u32, kind: "tone" }
+            Track { id: "tone-beta", title: "Synthetic Tone Beta", artist: "Fixture Generator", album: "Test Signals Vol. 1", path: "tone-beta.wav", duration_ms: 5000u64, tone_hz: 660u32, kind: "tone" }
+            Track { id: "tone-gamma", title: "Synthetic Tone Gamma", artist: "Fixture Generator", album: "Test Signals Vol. 1", path: "tone-gamma.wav", duration_ms: 6000u64, tone_hz: 220u32, kind: "tone" }
+            Track { id: "silence-check", title: "Silence Check", artist: "Fixture Generator", album: "Test Signals Vol. 1", path: "silence-check.wav", duration_ms: 3000u64, tone_hz: 0u32, kind: "silence" }
+            Track { id: "tone-delta", title: "Synthetic Tone Delta", artist: "Fixture Generator", album: "Test Signals Vol. 1", path: "tone-delta.wav", duration_ms: 2500u64, tone_hz: 330u32, kind: "tone" }
+        ]
+        playlists: [
+            Playlist { id: "pl-test-signals", name: "Test Signals", description: "Synthetic steady tones and silence for local playback tests only.", track_ids: ["tone-alpha", "tone-beta", "tone-gamma", "silence-check", "tone-delta"] }
+            Playlist { id: "pl-quiet-signals", name: "Quiet Signals", description: "Silence and a short low test tone.", track_ids: ["silence-check", "tone-delta"] }
+            Playlist { id: "pl-empty", name: "Empty Playlist", description: "Synthetic empty-state fixture.", track_ids: [] }
+        ]
+    }
+}
+
+@derive(Copy, Eq)
+pub enum Page { Library, Search, Playlist, Queue }
+
+@derive(Copy, Eq)
+pub enum SearchPhase { Idle, Loading, Empty, Error, Results }
+
+@derive(Copy, Eq)
+pub enum AudioPhase { Stopped, Playing, Paused, Error }
+
+@derive(Copy, Eq)
+pub enum OrderKind { Play, Pause, Resume, Stop, Seek, Volume }
+
+@derive(Copy, Eq)
+pub struct Order {
+    pub kind: OrderKind
+    pub track_index: u64 = 0
+    pub start_ms: u64 = 0
+    pub volume: f32 = 0.0
+}
+
+pub enum Msg {
+    Noop
+    Tick
+    QuitApp
+    Go(Page)
+    FocusSearch
+    SelectPlaylist(u64)
+    QueryChanged(str)
+    SearchSubmit
+    SearchRetry
+    ClearSearch
+    SearchFinish(u64)
+    PlayAll(u64)
+    PlayFromPlaylist { playlist: u64, track: u64 }
+    PlayTrack(u64)
+    AddToQueue(u64)
+    QueueJump(u64)
+    QueueRemove(u64)
+    QueueClear
+    TogglePlay
+    NextTrack
+    PrevTrack
+    SeekFraction(f32)
+    SeekBy(i64)
+    VolumeChanged(f32)
+    VolumeBy(f32)
+    ToggleMute
+    ToggleTheme
+    ToggleHelp
+    CloseOverlay
+    AudioEnded
+    AudioFailed(str)
+    Resized { w: f32, h: f32, focused: bool, scale: f32 }
+}
+
+pub struct State {
+    pub fixture: Fixture
+    pub fixture_dir: str = "fixtures"
+    pub fixture_error: str = ""
+    pub page: Page = .Library
+    pub theme: ThemeMode = .Dark
+    pub playlist_idx: u64 = 0
+    pub query: str = ""
+    pub search_phase: SearchPhase = .Idle
+    pub search_error: str = ""
+    pub search_results: Vec<u64> = []
+    pub search_gen: u64 = 0
+    pub queue: Vec<u64> = []
+    pub queue_pos: u64 = 0
+    pub current: Option<u64> = .None
+    pub audio_phase: AudioPhase = .Stopped
+    pub position_ms: u64 = 0
+    pub duration_ms: u64 = 0
+    pub volume: f32 = 0.75
+    pub muted: bool = false
+    pub audio_error: str = ""
+    pub help_open: bool = false
+    pub orders: Vec<Order> = []
+    pub w: f32 = 1280.0
+    pub h: f32 = 820.0
+    pub focused: bool = true
+    pub scale: f32 = 1.0
+}
+
+pub fn state_with_fixture(move fixture: Fixture, fixture_dir: str) -> State {
+    let s = State { fixture: fixture, fixture_dir: fixture_dir.clone() }
+    s.seed_queue()
+    s
+}
+
+pub fn State.effective_volume(s: State) -> f32 {
+    if s.muted { 0.0 } else { s.volume }
+}
+
+pub fn State.track_count(s: State) -> u64 { s.fixture.tracks.len() }
+
+pub fn State.playlist(s: State, idx: u64) -> Option<Playlist> {
+    if idx < s.fixture.playlists.len() { .Some(s.fixture.playlists[idx].clone()) } else { .None }
+}
+
+pub fn State.track(s: State, idx: u64) -> Option<Track> {
+    if idx < s.fixture.tracks.len() { .Some(s.fixture.tracks[idx].clone()) } else { .None }
+}
+
+pub fn State.current_track(s: State) -> Option<Track> {
+    if s.current is .Some(idx) { s.track(idx) } else { .None }
+}
+
+pub fn State.playlist_track_indices(s: State, playlist_idx: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if playlist_idx >= s.fixture.playlists.len() { return out }
+    let pl = s.fixture.playlists[playlist_idx]
+    for id in pl.track_ids {
+        for i in 0..s.fixture.tracks.len() {
+            if s.fixture.tracks[i].id == id { out.push(i); break }
+        }
+    }
+    out
+}
+
+pub fn State.seed_queue(mut s: State) {
+    if s.fixture.playlists.is_empty() {
+        s.playlist_idx = 0
+        s.queue = []
+        s.queue_pos = 0
+        s.current = .None
+        s.position_ms = 0
+        s.duration_ms = 0
+        s.audio_phase = .Stopped
+        return
+    }
+    let pl = s.playlist_idx
+    if pl >= s.fixture.playlists.len() { s.playlist_idx = 0 }
+    let q = s.playlist_track_indices(s.playlist_idx)
+    s.queue = move q
+    s.queue_pos = 0
+    if s.queue.is_empty() {
+        s.current = .None
+        s.position_ms = 0
+        s.duration_ms = 0
+        s.audio_phase = .Stopped
+    } else {
+        let idx = s.queue[0]
+        s.current = .Some(idx)
+        s.position_ms = 0
+        s.duration_ms = s.fixture.tracks[idx].duration_ms
+        s.audio_phase = .Stopped
+    }
+}
+
+pub fn filter_tracks(fixture: Fixture, query: str) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let needle = query.trim().ascii_lower_str()
+    if needle.is_empty() { return out }
+    for i in 0..fixture.tracks.len() {
+        let t = fixture.tracks[i]
+        let hay = "${t.title} ${t.artist} ${t.album}".ascii_lower_str()
+        if hay.contains(needle) { out.push(i) }
+    }
+    out
+}
+
+pub fn query_is_error_hook(query: str) -> bool {
+    let q = query.trim().ascii_lower_str()
+    q == "error" || q == "fail" || q.starts_with("error:")
+}
+
+priv fn State.play_track_now(mut s: State, idx: u64, start_ms: u64) {
+    if idx >= s.fixture.tracks.len() { return }
+    let t = s.fixture.tracks[idx]
+    let start = if start_ms > t.duration_ms { t.duration_ms } else { start_ms }
+    s.current = .Some(idx)
+    s.position_ms = start
+    s.duration_ms = t.duration_ms
+    s.audio_phase = .Playing
+    s.audio_error = ""
+    s.orders.push(Order { kind: .Play, track_index: idx, start_ms: start, volume: s.effective_volume() })
+}
+
+pub fn State.play_queue_pos(mut s: State, pos: u64, start_ms: u64) {
+    if s.queue.is_empty() || pos >= s.queue.len() { return }
+    s.queue_pos = pos
+    let idx = s.queue[pos]
+    s.play_track_now(idx, start_ms)
+}
+
+pub fn State.start_playlist(mut s: State, playlist_idx: u64) {
+    if playlist_idx >= s.fixture.playlists.len() { return }
+    s.playlist_idx = playlist_idx
+    let q = s.playlist_track_indices(playlist_idx)
+    s.queue = move q
+    s.queue_pos = 0
+    if s.queue.is_empty() {
+        s.current = .None
+        s.position_ms = 0
+        s.duration_ms = 0
+        s.audio_phase = .Stopped
+        s.orders.push(Order { kind: .Stop })
+    } else {
+        let idx = s.queue[0]
+        s.play_track_now(idx, 0)
+    }
+}
+
+pub fn State.play_playlist_track(mut s: State, playlist_idx: u64, track_idx: u64) {
+    if playlist_idx >= s.fixture.playlists.len() || track_idx >= s.fixture.tracks.len() { return }
+    s.playlist_idx = playlist_idx
+    let q = s.playlist_track_indices(playlist_idx)
+    let found: i64 = -1i64
+    for i in 0..q.len() {
+        if q[i] == track_idx { found = i.to_i64() }
+    }
+    s.queue = move q
+    if s.queue.is_empty() {
+        s.queue_pos = 0
+        s.current = .None
+        s.position_ms = 0
+        s.duration_ms = 0
+        s.audio_phase = .Stopped
+        s.orders.push(Order { kind: .Stop })
+        return
+    }
+    if found >= 0 && found.to_u64() < s.queue.len() {
+        s.queue_pos = found.to_u64()
+    } else {
+        s.queue.push(track_idx)
+        s.queue_pos = s.queue.len() - 1u64
+    }
+    s.play_track_now(track_idx, 0)
+}
+
+pub fn State.play_single(mut s: State, idx: u64) {
+    if idx >= s.fixture.tracks.len() { return }
+    s.queue = [idx]
+    s.queue_pos = 0
+    s.play_track_now(idx, 0)
+}
+
+priv fn State.apply_seek(mut s: State, target_ms: u64) {
+    let clamped = if target_ms > s.duration_ms { s.duration_ms } else { target_ms }
+    s.position_ms = clamped
+    if s.audio_phase is .Playing || s.audio_phase is .Paused {
+        s.orders.push(Order { kind: .Seek, start_ms: clamped })
+    }
+}
+
+pub fn State.tick(s: State) -> () {}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    if s.help_open {
+        match move msg {
+            .CloseOverlay => s.help_open = false
+            .ToggleHelp => s.help_open = false
+            .QuitApp => cmds.quit()
+            .Resized { w, h, focused, scale } => {
+                s.w = w
+                s.h = h
+                s.focused = focused
+                s.scale = scale
+            }
+            _ => {}
+        }
+        return
+    }
+    match move msg {
+        .Noop | .Tick => {}
+        .QuitApp => cmds.quit()
+        .Resized { w, h, focused, scale } => {
+            s.w = w
+            s.h = h
+            s.focused = focused
+            s.scale = scale
+        }
+        .Go(page) => {
+            s.page = page
+            if page is .Search && s.search_phase is .Idle && !s.query.trim().is_empty() {
+                s.start_search(mut cmds)
+            }
+        }
+        .FocusSearch => {
+            s.page = .Search
+            cmds.focus(search_field_id())
+            if !s.query.trim().is_empty() && s.search_phase is .Idle {
+                s.start_search(mut cmds)
+            }
+        }
+        .SelectPlaylist(idx) => {
+            if idx < s.fixture.playlists.len() {
+                s.playlist_idx = idx
+                s.page = .Playlist
+            }
+        }
+        .QueryChanged(next) => {
+            s.query = next
+            s.search_gen += 1u64
+            s.search_results = []
+            s.search_error = ""
+            if s.query.trim().is_empty() {
+                s.search_phase = .Idle
+            } else {
+                s.search_phase = .Loading
+                cmds.after(std.time.millis(600), .SearchFinish(s.search_gen))
+            }
+        }
+        .SearchSubmit => {
+            if s.page != .Search { s.page = .Search }
+            if s.query.trim().is_empty() {
+                s.search_gen += 1u64
+                s.search_phase = .Idle
+                s.search_results = []
+                s.search_error = ""
+            } else {
+                s.start_search(mut cmds)
+            }
+        }
+        .SearchRetry => {
+            if !s.query.trim().is_empty() { s.start_search(mut cmds) }
+        }
+        .ClearSearch => {
+            s.query = ""
+            s.search_gen += 1u64
+            s.search_phase = .Idle
+            s.search_results = []
+            s.search_error = ""
+            cmds.focus(search_field_id())
+        }
+        .SearchFinish(gen) => {
+            if gen != s.search_gen || !(s.search_phase is .Loading) { return }
+            if query_is_error_hook(s.query) {
+                s.search_phase = .Error
+                s.search_results = []
+                s.search_error = "Synthetic search fixture failed (local error-state hook)."
+            } else {
+                let found = filter_tracks(s.fixture, s.query)
+                if found.is_empty() {
+                    s.search_phase = .Empty
+                    s.search_results = []
+                    s.search_error = ""
+                } else {
+                    s.search_phase = .Results
+                    s.search_results = move found
+                    s.search_error = ""
+                }
+            }
+        }
+        .PlayAll(idx) => s.start_playlist(idx)
+        .PlayFromPlaylist { playlist, track } => s.play_playlist_track(playlist, track)
+        .PlayTrack(idx) => s.play_single(idx)
+        .AddToQueue(idx) => {
+            if idx >= s.fixture.tracks.len() { return }
+            s.queue.push(idx)
+            if s.current is .None {
+                s.queue_pos = s.queue.len() - 1u64
+                s.current = .Some(idx)
+                s.position_ms = 0
+                s.duration_ms = s.fixture.tracks[idx].duration_ms
+                s.audio_phase = .Stopped
+            }
+        }
+        .QueueJump(pos) => s.play_queue_pos(pos, 0)
+        .QueueRemove(pos) => {
+            if pos >= s.queue.len() { return }
+            let was_current = s.current is .Some(idx) && s.queue_pos == pos && s.queue[pos] == idx
+            let _ = s.queue.remove(pos) ?? 0u64
+            if s.queue.is_empty() {
+                s.queue_pos = 0
+                s.current = .None
+                s.position_ms = 0
+                s.duration_ms = 0
+                s.audio_phase = .Stopped
+                s.orders.push(Order { kind: .Stop })
+            } else if was_current {
+                let next_pos = if pos >= s.queue.len() { s.queue.len() - 1u64 } else { pos }
+                s.queue_pos = next_pos
+                let next_idx = s.queue[next_pos]
+                s.current = .Some(next_idx)
+                s.position_ms = 0
+                s.duration_ms = s.fixture.tracks[next_idx].duration_ms
+                s.audio_phase = .Stopped
+                s.orders.push(Order { kind: .Stop })
+            } else {
+                if pos < s.queue_pos { s.queue_pos -= 1u64 }
+                if s.queue_pos >= s.queue.len() { s.queue_pos = s.queue.len() - 1u64 }
+            }
+        }
+        .QueueClear => {
+            s.queue = []
+            s.queue_pos = 0
+            s.current = .None
+            s.position_ms = 0
+            s.duration_ms = 0
+            s.audio_phase = .Stopped
+            s.audio_error = ""
+            s.orders.push(Order { kind: .Stop })
+        }
+        .TogglePlay => {
+            if s.current is .None {
+                if !s.queue.is_empty() { s.play_queue_pos(0, 0) }
+                return
+            }
+            match s.audio_phase {
+                .Playing => {
+                    s.audio_phase = .Paused
+                    s.orders.push(Order { kind: .Pause })
+                }
+                .Paused => {
+                    s.audio_phase = .Playing
+                    s.orders.push(Order { kind: .Resume })
+                }
+                .Stopped | .Error => {
+                    let idx = s.current ?? 0u64
+                    let start = if s.position_ms < s.duration_ms { s.position_ms } else { 0u64 }
+                    s.play_track_now(idx, start)
+                }
+            }
+        }
+        .NextTrack => {
+            if s.queue.is_empty() { return }
+            let pos = if s.queue_pos + 1u64 < s.queue.len() { s.queue_pos + 1u64 } else { 0u64 }
+            s.play_queue_pos(pos, 0)
+        }
+        .PrevTrack => {
+            if s.current is .None || s.queue.is_empty() { return }
+            if s.position_ms > 3000u64 {
+                s.apply_seek(0u64)
+                if s.audio_phase is .Stopped || s.audio_phase is .Error {
+                    let idx = s.current ?? 0u64
+                    s.play_track_now(idx, 0u64)
+                }
+            } else {
+                let pos = if s.queue_pos > 0u64 { s.queue_pos - 1u64 } else { 0u64 }
+                s.play_queue_pos(pos, 0)
+            }
+        }
+        .SeekFraction(frac) => {
+            let f = if !(frac >= 0.0) { 0.0 } else if frac > 1.0 { 1.0 } else { frac }
+            let target = (f.to_f64() * s.duration_ms.to_f64()).to_u64()
+            s.apply_seek(target)
+        }
+        .SeekBy(seconds) => {
+            let delta = seconds * 1000i64
+            let cur = s.position_ms.to_i64()
+            let next = cur + delta
+            let target = if next < 0i64 { 0u64 } else { next.to_u64() }
+            s.apply_seek(target)
+        }
+        .VolumeChanged(v) => {
+            s.volume = clamp_f32(v, 0.0, 1.0)
+            s.muted = false
+            s.orders.push(Order { kind: .Volume, volume: s.effective_volume() })
+        }
+        .VolumeBy(d) => {
+            s.volume = clamp_f32(s.volume + d, 0.0, 1.0)
+            s.muted = false
+            s.orders.push(Order { kind: .Volume, volume: s.effective_volume() })
+        }
+        .ToggleMute => {
+            s.muted = !s.muted
+            s.orders.push(Order { kind: .Volume, volume: s.effective_volume() })
+        }
+        .ToggleTheme => {
+            s.theme = match s.theme { .Dark => .Light, .Light => .Dark }
+        }
+        .ToggleHelp => s.help_open = !s.help_open
+        .CloseOverlay => s.help_open = false
+        .AudioEnded => {
+            if s.audio_phase is .Stopped || s.audio_phase is .Error { return }
+            if s.current is .None { return }
+            if s.queue_pos + 1u64 < s.queue.len() {
+                s.play_queue_pos(s.queue_pos + 1u64, 0)
+            } else {
+                s.audio_phase = .Stopped
+                s.position_ms = s.duration_ms
+                s.orders.push(Order { kind: .Stop })
+            }
+        }
+        .AudioFailed(why) => {
+            s.audio_phase = .Error
+            s.audio_error = why
+            s.orders.push(Order { kind: .Stop })
+        }
+    }
+}
+
+pub fn search_field_id() -> ui.Id {
+    ui.key("app").child("window").child("body").child("main").child("page").child("search").child("search_bar").child("q")
+}
+
+pub fn State.start_search(mut s: State, mut cmds: ui.Cmds<Msg>) {
+    s.search_gen += 1u64
+    s.search_results = []
+    s.search_error = ""
+    s.search_phase = .Loading
+    cmds.after(std.time.millis(600), .SearchFinish(s.search_gen))
+}
+
+pub fn clamp01(x: f32) -> f32 { if !(x >= 0.0) { 0.0 } else if x > 1.0 { 1.0 } else { x } }
+
+pub fn clamp_f32(x: f32, lo: f32, hi: f32) -> f32 { if !(x >= lo) { lo } else if x > hi { hi } else { x } }
+
+pub fn format_time(ms: u64) -> str {
+    let total = ms / 1000u64
+    let mins = total / 60u64
+    let secs = total % 60u64
+    let pad = if secs < 10u64 { "0" } else { "" }
+    "$mins:$pad$secs"
+}

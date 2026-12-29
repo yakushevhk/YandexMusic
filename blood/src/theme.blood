@@ -1,0 +1,130 @@
+/// Semantic dark/light palette for the local prototype.
+/// Values are plain accessibility-checked tokens, not copied branding artwork.
+namespace bloodmusic
+
+@derive(Copy, Eq)
+pub enum ThemeMode { Dark, Light }
+
+pub const DARK_BG: u32 = 0x0e1014
+pub const DARK_PANEL: u32 = 0x15181e
+pub const DARK_PANEL2: u32 = 0x1b1f27
+pub const DARK_SIDEBAR: u32 = 0x111419
+pub const DARK_BORDER: u32 = 0x2c323d
+pub const DARK_TEXT: u32 = 0xf3f5f8
+pub const DARK_MUTED: u32 = 0xaab2bf
+pub const DARK_DIM: u32 = 0x8a93a2
+pub const DARK_ACCENT: u32 = 0xffcc00
+pub const DARK_ACCENT_TEXT: u32 = 0xffd43b
+pub const DARK_ON_ACCENT: u32 = 0x17130a
+pub const DARK_HOVER: u32 = 0x202630
+pub const DARK_SELECTED: u32 = 0x2b323d
+pub const DARK_ERROR_BG: u32 = 0x3a1a1a
+pub const DARK_ERROR_TEXT: u32 = 0xffb4b4
+pub const DARK_SUCCESS: u32 = 0x85e0a3
+
+pub const LIGHT_BG: u32 = 0xf5f6f8
+pub const LIGHT_PANEL: u32 = 0xffffff
+pub const LIGHT_PANEL2: u32 = 0xedf0f4
+pub const LIGHT_SIDEBAR: u32 = 0xebeef3
+pub const LIGHT_BORDER: u32 = 0xd3d9e2
+pub const LIGHT_TEXT: u32 = 0x15181d
+pub const LIGHT_MUTED: u32 = 0x4c5563
+pub const LIGHT_DIM: u32 = 0x646e7d
+pub const LIGHT_ACCENT: u32 = 0xffcc00
+pub const LIGHT_ACCENT_TEXT: u32 = 0x7a5600
+pub const LIGHT_ON_ACCENT: u32 = 0x17130a
+pub const LIGHT_HOVER: u32 = 0xe2e7ef
+pub const LIGHT_SELECTED: u32 = 0xdce2ec
+pub const LIGHT_ERROR_BG: u32 = 0xfbe7e7
+pub const LIGHT_ERROR_TEXT: u32 = 0x8a1c1c
+pub const LIGHT_SUCCESS: u32 = 0x1f6b3a
+
+@derive(Eq)
+pub struct Palette {
+    pub bg: ui.Color
+    pub panel: ui.Color
+    pub panel2: ui.Color
+    pub sidebar: ui.Color
+    pub border: ui.Color
+    pub text: ui.Color
+    pub muted: ui.Color
+    pub dim: ui.Color
+    pub accent: ui.Color
+    pub accent_text: ui.Color
+    pub on_accent: ui.Color
+    pub hover: ui.Color
+    pub selected: ui.Color
+    pub error_bg: ui.Color
+    pub error_text: ui.Color
+    pub success: ui.Color
+}
+
+priv fn c(hex: u32) -> ui.Color { ui.Color.from_rgb(hex, 1.0) }
+
+pub fn palette(theme: ThemeMode) -> Palette {
+    match theme {
+        .Dark => Palette {
+            bg: c(DARK_BG)
+            panel: c(DARK_PANEL)
+            panel2: c(DARK_PANEL2)
+            sidebar: c(DARK_SIDEBAR)
+            border: c(DARK_BORDER)
+            text: c(DARK_TEXT)
+            muted: c(DARK_MUTED)
+            dim: c(DARK_DIM)
+            accent: c(DARK_ACCENT)
+            accent_text: c(DARK_ACCENT_TEXT)
+            on_accent: c(DARK_ON_ACCENT)
+            hover: c(DARK_HOVER)
+            selected: c(DARK_SELECTED)
+            error_bg: c(DARK_ERROR_BG)
+            error_text: c(DARK_ERROR_TEXT)
+            success: c(DARK_SUCCESS)
+        }
+        .Light => Palette {
+            bg: c(LIGHT_BG)
+            panel: c(LIGHT_PANEL)
+            panel2: c(LIGHT_PANEL2)
+            sidebar: c(LIGHT_SIDEBAR)
+            border: c(LIGHT_BORDER)
+            text: c(LIGHT_TEXT)
+            muted: c(LIGHT_MUTED)
+            dim: c(LIGHT_DIM)
+            accent: c(LIGHT_ACCENT)
+            accent_text: c(LIGHT_ACCENT_TEXT)
+            on_accent: c(LIGHT_ON_ACCENT)
+            hover: c(LIGHT_HOVER)
+            selected: c(LIGHT_SELECTED)
+            error_bg: c(LIGHT_ERROR_BG)
+            error_text: c(LIGHT_ERROR_TEXT)
+            success: c(LIGHT_SUCCESS)
+        }
+    }
+}
+
+pub fn token_theme(theme: ThemeMode) -> ui.tokens.Theme {
+    match theme {
+        .Dark => ui.tokens.Theme.Dark
+        .Light => ui.tokens.Theme.Light
+    }
+}
+
+/// WCAG relative luminance of an sRGB 0xRRGGBB colour, for palette regression tests.
+priv fn srgb_luminance(hex: u32) -> f64 {
+    let r = ((hex >> 16u32) & 255u32).to_f64() / 255.0
+    let g = ((hex >> 8u32) & 255u32).to_f64() / 255.0
+    let b = (hex & 255u32).to_f64() / 255.0
+    let lr = if r <= 0.04045 { r / 12.92 } else { std.f64.pow((r + 0.055) / 1.055, 2.4) }
+    let lg = if g <= 0.04045 { g / 12.92 } else { std.f64.pow((g + 0.055) / 1.055, 2.4) }
+    let lb = if b <= 0.04045 { b / 12.92 } else { std.f64.pow((b + 0.055) / 1.055, 2.4) }
+    0.2126 * lr + 0.7152 * lg + 0.0722 * lb
+}
+
+/// WCAG contrast ratio between two sRGB 0xRRGGBB colours.
+priv fn contrast_ratio(a: u32, b: u32) -> f64 {
+    let la = srgb_luminance(a)
+    let lb = srgb_luminance(b)
+    let hi = if la >= lb { la } else { lb }
+    let lo = if la >= lb { lb } else { la }
+    (hi + 0.05) / (lo + 0.05)
+}

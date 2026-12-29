@@ -1,0 +1,310 @@
+/// Unit and seeded property tests for pure model/search/queue/WAV/palette logic.
+namespace bloodmusic
+
+priv fn test_state() -> State {
+    state_with_fixture(sample_fixture(), "fixtures")
+}
+
+priv fn send_once(mut s: State, move m: Msg) {
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut s, move m, mut cmds)
+}
+
+test "fixture JSON parses and rejects malformed input" {
+    let f = sample_fixture()
+    let encoded = std.json.encode<Fixture>(f)
+    let back = parse_fixture(encoded)
+    if back is .Some(parsed) {
+        assert parsed.tracks.len() == 5u64
+        assert parsed.playlists.len() == 3u64
+        assert parsed.tracks[0].title == "Synthetic Tone Alpha"
+    } else {
+        assert false
+    }
+    assert parse_fixture("{not json") is .None
+    assert parse_fixture("").is_none()
+}
+
+test "local search filters synthetic metadata and keeps deterministic order" {
+    let f = sample_fixture()
+    let tones = filter_tracks(f, "tone")
+    assert tones == [0u64, 1u64, 2u64, 4u64]
+    assert filter_tracks(f, "ALPHA") == [0u64]
+    assert filter_tracks(f, "silence") == [3u64]
+    assert filter_tracks(f, "   ").is_empty()
+    assert filter_tracks(f, "not-a-track").is_empty()
+    assert query_is_error_hook("error")
+    assert query_is_error_hook("fail")
+    assert !query_is_error_hook("tone")
+}
+
+test "search phase machine handles loading, stale generation, empty, results and error" {
+    let s = test_state()
+    send_once(mut s, .Go(.Search))
+    send_once(mut s, .QueryChanged("tone"))
+    assert s.search_phase is .Loading
+    let gen1 = s.search_gen
+    send_once(mut s, .QueryChanged("alpha"))
+    assert s.search_phase is .Loading
+    let gen2 = s.search_gen
+    assert gen2 == gen1 + 1u64
+    // Very late result from the previous query must be ignored.
+    send_once(mut s, .SearchFinish(gen1))
+    assert s.search_phase is .Loading
+    send_once(mut s, .SearchFinish(gen2))
+    assert s.search_phase is .Results
+    assert s.search_results == [0u64]
+    send_once(mut s, .QueryChanged("no-such-synthetic-track"))
+    let gen3 = s.search_gen
+    send_once(mut s, .SearchFinish(gen3))
+    assert s.search_phase is .Empty
+    assert s.search_results.is_empty()
+    send_once(mut s, .QueryChanged("error"))
+    let gen4 = s.search_gen
+    send_once(mut s, .SearchFinish(gen4))
+    assert s.search_phase is .Error
+    assert !s.search_error.is_empty()
+    send_once(mut s, .SearchRetry)
+    assert s.search_phase is .Loading
+    let gen5 = s.search_gen
+    send_once(mut s, .SearchFinish(gen5))
+    assert s.search_phase is .Error
+    send_once(mut s, .ClearSearch)
+    assert s.search_phase is .Idle && s.query.is_empty() && s.search_error.is_empty()
+}
+
+test "queue seeding, play, next/previous, auto-advance, remove and clear" {
+    let s = test_state()
+    assert s.queue == [0u64, 1u64, 2u64, 3u64, 4u64]
+    assert s.current is .Some(0u64)
+    assert s.audio_phase is .Stopped
+    send_once(mut s, .TogglePlay)
+    assert s.audio_phase is .Playing
+    assert s.orders[s.orders.len() - 1u64].kind is .Play
+    send_once(mut s, .NextTrack)
+    assert s.queue_pos == 1u64 && s.current is .Some(1u64)
+    send_once(mut s, .AudioEnded)
+    assert s.queue_pos == 2u64 && s.current is .Some(2u64)
+    send_once(mut s, .QueueJump(4u64))
+    assert s.queue_pos == 4u64 && s.current is .Some(4u64)
+    send_once(mut s, .AudioEnded)
+    assert s.audio_phase is .Stopped && s.position_ms == 2500u64
+    // Remove an item before the current position, then remove the current item.
+    send_once(mut s, .QueueJump(2u64))
+    send_once(mut s, .QueueRemove(0u64))
+    assert s.queue_pos == 1u64 && s.current is .Some(2u64)
+    send_once(mut s, .QueueRemove(1u64))
+    assert s.current is .Some(3u64) && s.audio_phase is .Stopped
+    send_once(mut s, .QueueRemove(1u64))
+    assert s.current is .Some(4u64)
+    send_once(mut s, .QueueClear)
+    assert s.queue.is_empty() && s.current is .None && s.audio_phase is .Stopped
+    send_once(mut s, .TogglePlay)
+    assert s.current is .None && s.orders[s.orders.len() - 1u64].kind is .Stop
+}
+
+test "prev restarts after 3s, seek and volume clamp, mute restores" {
+    let s = test_state()
+    send_once(mut s, .TogglePlay)
+    send_once(mut s, .SeekFraction(0.5))
+    assert s.position_ms == 2000u64
+    send_once(mut s, .SeekFraction(1.5))
+    assert s.position_ms == 4000u64
+    send_once(mut s, .SeekBy(-3))
+    assert s.position_ms == 1000u64
+    send_once(mut s, .SeekBy(-100))
+    assert s.position_ms == 0u64
+    send_once(mut s, .SeekFraction(0.5))
+    let before = s.queue_pos
+    send_once(mut s, .PrevTrack)
+    assert s.queue_pos == before && s.position_ms == 0u64
+    send_once(mut s, .VolumeChanged(1.5))
+    assert s.volume == 1.0 && !s.muted
+    send_once(mut s, .VolumeChanged(-1.0))
+    assert s.volume == 0.0
+    send_once(mut s, .VolumeBy(0.25))
+    assert s.volume == 0.25
+    send_once(mut s, .ToggleMute)
+    assert s.muted && s.effective_volume() == 0.0
+    send_once(mut s, .ToggleMute)
+    assert !s.muted && s.effective_volume() == 0.25
+    send_once(mut s, .ToggleTheme)
+    assert s.theme is .Light
+    send_once(mut s, .ToggleTheme)
+    assert s.theme is .Dark
+}
+
+test "playlist play all, single track, empty playlist and add to queue" {
+    let s = test_state()
+    send_once(mut s, .SelectPlaylist(1u64))
+    assert s.page is .Playlist && s.playlist_idx == 1u64
+    send_once(mut s, .PlayAll(1u64))
+    assert s.queue == [3u64, 4u64] && s.current is .Some(3u64) && s.audio_phase is .Playing
+    send_once(mut s, .PlayFromPlaylist { playlist: 0u64, track: 2u64 })
+    assert s.playlist_idx == 0u64 && s.queue_pos == 2u64 && s.current is .Some(2u64)
+    send_once(mut s, .PlayTrack(4u64))
+    assert s.queue == [4u64] && s.current is .Some(4u64)
+    send_once(mut s, .AddToQueue(1u64))
+    assert s.queue == [4u64, 1u64]
+    send_once(mut s, .PlayAll(2u64))
+    assert s.queue.is_empty() && s.current is .None && s.audio_phase is .Stopped
+    assert s.orders[s.orders.len() - 1u64].kind is .Stop
+}
+
+test "help overlay guards global shortcuts" {
+    let s = test_state()
+    send_once(mut s, .TogglePlay)
+    assert s.audio_phase is .Playing
+    send_once(mut s, .ToggleHelp)
+    assert s.help_open
+    send_once(mut s, .NextTrack)
+    assert s.queue_pos == 0u64
+    send_once(mut s, .ToggleTheme)
+    assert s.theme is .Dark
+    send_once(mut s, .AudioFailed("simulated local output failure"))
+    assert s.audio_phase is .Playing
+    send_once(mut s, .CloseOverlay)
+    assert !s.help_open
+    send_once(mut s, .AudioFailed("simulated local output failure"))
+    assert s.audio_phase is .Error && s.audio_error == "simulated local output failure"
+}
+
+test "seeded queue/model operations preserve structural invariants" (seed: u64) {
+    let s = test_state()
+    let steps = 12u64 + seed % 17u64
+    assert steps >= 12u64
+    assert s.fixture.tracks.len() == 5u64
+    let i: u64 = 0u64
+    while i < steps {
+        let pick = (seed.wrapping_mul(6364136223846793005u64).wrapping_add(i.wrapping_mul(1442695040888963407u64))) % 16u64
+        match pick {
+            0u64 => send_once(mut s, .NextTrack)
+            1u64 => send_once(mut s, .PrevTrack)
+            2u64 => send_once(mut s, .AudioEnded)
+            3u64 => send_once(mut s, .QueueJump(seed % 7u64))
+            4u64 => send_once(mut s, .QueueRemove(seed % 7u64))
+            5u64 => send_once(mut s, .AddToQueue(seed % 5u64))
+            6u64 => send_once(mut s, .PlayTrack(seed % 5u64))
+            7u64 => send_once(mut s, .PlayAll(seed % 3u64))
+            8u64 => send_once(mut s, .TogglePlay)
+            9u64 => send_once(mut s, .SeekFraction((seed % 11u64).to_f32() / 10.0))
+            10u64 => send_once(mut s, .SeekBy(((seed % 21u64).to_i64()) - 10i64))
+            11u64 => send_once(mut s, .VolumeBy(((seed % 21u64).to_f32() - 10.0) / 20.0))
+            12u64 => send_once(mut s, .QueueClear)
+            13u64 => send_once(mut s, .PlayFromPlaylist { playlist: seed % 3u64, track: seed % 5u64 })
+            14u64 => send_once(mut s, .ToggleMute)
+            _ => send_once(mut s, .Noop)
+        }
+        if !s.queue.is_empty() {
+            assert s.queue_pos < s.queue.len()
+            assert s.current is .Some(_)
+        } else {
+            assert s.current is .None
+            assert s.queue_pos == 0u64
+        }
+        assert s.fixture.tracks.len() == 5u64
+        assert s.volume >= 0.0 && s.volume <= 1.0
+        assert s.position_ms <= s.duration_ms
+        if s.current is .Some(idx) {
+            assert idx < 5u64
+        }
+        i += 1u64
+    }
+}
+
+test "dark and light palette tokens meet WCAG contrast thresholds" {
+    let pairs_dark: [(u32, u32, f64); 6] = [
+        (DARK_TEXT, DARK_BG, 7.0),
+        (DARK_MUTED, DARK_BG, 4.5),
+        (DARK_ACCENT_TEXT, DARK_BG, 4.5),
+        (DARK_ON_ACCENT, DARK_ACCENT, 4.5),
+        (DARK_ERROR_TEXT, DARK_ERROR_BG, 4.5),
+        (DARK_TEXT, DARK_SELECTED, 4.5),
+    ]
+    for (a, b, min) in pairs_dark { assert contrast_ratio(a, b) >= min }
+    let pairs_light: [(u32, u32, f64); 6] = [
+        (LIGHT_TEXT, LIGHT_BG, 7.0),
+        (LIGHT_MUTED, LIGHT_BG, 4.5),
+        (LIGHT_ACCENT_TEXT, LIGHT_BG, 4.5),
+        (LIGHT_ON_ACCENT, LIGHT_ACCENT, 4.5),
+        (LIGHT_ERROR_TEXT, LIGHT_ERROR_BG, 4.5),
+        (LIGHT_TEXT, LIGHT_SELECTED, 4.5),
+    ]
+    for (a, b, min) in pairs_light { assert contrast_ratio(a, b) >= min }
+    assert palette(.Dark) != palette(.Light)
+}
+
+priv fn tiny_wav(frames: [i16], rate: u32) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    b.push_str("RIFF")
+    b.push_u32_le(36u32 + frames.len().to_u32() * 2u32)
+    b.push_str("WAVE")
+    b.push_str("fmt ")
+    b.push_u32_le(16u32)
+    b.push_u16_le(1u16)
+    b.push_u16_le(1u16)
+    b.push_u32_le(rate)
+    b.push_u32_le(rate * 2u32)
+    b.push_u16_le(2u16)
+    b.push_u16_le(16u16)
+    b.push_str("data")
+    b.push_u32_le(frames.len().to_u32() * 2u32)
+    for s in frames { b.push_u16_le((s.to_i32() & 65535i32).to_u16()) }
+    std.bytes.Bytes.into_vec(move b)
+}
+
+test "Blood WAV decoder reads synthetic PCM and rejects invalid headers" {
+    let bytes = tiny_wav([0i16, 16384i16, -16384i16, 32767i16], 48000u32)
+    let wav = decode_wav_fixture(bytes.view_of())?
+    assert wav.rate == 48000u32 && wav.channels == 1u32 && wav.frames == 4u64
+    assert wav.samples.len() == 4u64
+    assert std.f32.abs(wav.samples[0]) < 0.0001
+    assert std.f32.abs(wav.samples[1] - 0.5) < 0.01
+    assert std.f32.abs(wav.samples[2] + 0.5) < 0.01
+    let bad: Vec<u8> = [1u8, 2u8, 3u8]
+    let ok = try { let _ = decode_wav_fixture(bad.view_of())?; true } catch { WavError { .. } => false }
+    assert !ok
+}
+
+test "fixture timing and format helpers are deterministic" {
+    assert format_time(0u64) == "0:00"
+    assert format_time(59_999u64) == "0:59"
+    assert format_time(60_000u64) == "1:00"
+    assert format_time(125_400u64) == "2:05"
+    let s = test_state()
+    assert s.effective_volume() == 0.75
+}
+
+test "shipped synthetic fixtures decode and match declared metadata" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("fixtures/library.json")?
+        let f = parse_fixture(text)
+        assert f is .Some(_)
+        if f is .Some(fx) {
+            assert fx.schema == 1u64 && fx.tracks.len() == 5u64
+            for i in 0..fx.tracks.len() {
+                let t = fx.tracks[i]
+                let bytes = std.sys.Fs.read("fixtures/${t.path}")?
+                let wav = decode_wav_fixture(bytes.view_of())?
+                assert wav.rate == 48000u32 && wav.channels == 2u32
+                let ms = (wav.frames.to_f64() * 1000.0 / wav.rate.to_f64()).to_u64()
+                assert ms == t.duration_ms
+                let peak: f32 = 0.0
+                let sum: f64 = 0.0
+                let j: u64 = 0u64
+                while j < wav.samples.len() {
+                    let v = wav.samples[j]
+                    if v.abs() > peak { peak = v.abs() }
+                    sum = sum + v.to_f64() * v.to_f64()
+                    j += 1u64
+                }
+                let rms = (sum / wav.samples.len().to_f64()).sqrt()
+                if t.kind == "silence" {
+                    assert peak == 0.0 && rms == 0.0
+                } else {
+                    assert peak > 0.05 && rms > 0.02
+                }
+            }
+        }
+    }
+}

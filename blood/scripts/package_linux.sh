@@ -1,0 +1,47 @@
+#!/bin/sh
+# Stage and archive the built Linux prototype separately from the bare ELF binary.
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+WORK=${BLOOD_WORK:-/var/tmp/opencode-blood-work}
+TOOLS=${BLOOD_TOOLCHAIN_DIR:-/var/tmp/opencode-blood-toolchain}
+BIN=${BLOOD_BIN:-$WORK/out/yandexmusic-blood}
+WGPU_LIB=${BLOOD_WGPU_LIB:-$TOOLS/wgpu-v29.0.1.1/lib/libwgpu_native.so}
+STAGE=${BLOOD_STAGE:-$WORK/package/yandexmusic-blood}
+ARCHIVE=${1:-$WORK/out/yandexmusic-blood-0.1.0-linux-x86_64.tar.gz}
+VER=0.1.0
+
+[ -x "$BIN" ] || { echo "missing built binary: $BIN" >&2; exit 1; }
+[ -f "$WGPU_LIB" ] || { echo "missing wgpu library: $WGPU_LIB" >&2; exit 1; }
+rm -rf "$STAGE"
+mkdir -p "$STAGE/bin" "$STAGE/lib" "$STAGE/fixtures" "$STAGE/LICENSES" "$STAGE/docs"
+cp "$BIN" "$STAGE/bin/yandexmusic-blood"
+cp "$WGPU_LIB" "$STAGE/lib/libwgpu_native.so"
+cp "$ROOT"/fixtures/library.json "$ROOT"/fixtures/*.wav "$STAGE/fixtures/"
+cp "$ROOT/README.md" "$STAGE/README.md"
+if [ -d "$ROOT/docs" ]; then cp -R "$ROOT/docs/." "$STAGE/docs/"; fi
+if [ -d "$ROOT/LICENSES" ]; then cp -R "$ROOT/LICENSES/." "$STAGE/LICENSES/"; fi
+[ -f "$ROOT/THIRD_PARTY_NOTICES.md" ] && cp "$ROOT/THIRD_PARTY_NOTICES.md" "$STAGE/THIRD_PARTY_NOTICES.md"
+[ -f "$ROOT/LICENSE" ] && cp "$ROOT/LICENSE" "$STAGE/LICENSE"
+cat > "$STAGE/run.sh" <<'EOF'
+#!/bin/sh
+set -eu
+HERE=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+export LD_LIBRARY_PATH="$HERE/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export BLOOD_MUSIC_FIXTURE_DIR="$HERE/fixtures"
+exec "$HERE/bin/yandexmusic-blood" "$@"
+EOF
+chmod 0755 "$STAGE/run.sh" "$STAGE/bin/yandexmusic-blood"
+cat > "$STAGE/VERSION.txt" <<EOF
+yandexmusic_blood $VER
+toolchain: Blood 0.0.26 (upstream tag v0.0.26, commit 5e39bf1df33b6f948a10ad29dc8060682bf0233d)
+wgpu-native: v29.0.1.1 (linux-x86_64 release)
+scope: local synthetic fixture prototype only; no Yandex service integration
+EOF
+( cd "$STAGE" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS )
+mkdir -p "$(dirname "$ARCHIVE")"
+tar -C "$(dirname "$STAGE")" -czf "$ARCHIVE" yandexmusic-blood
+BIN_BYTES=$(wc -c < "$BIN" | tr -d ' ')
+STAGE_BYTES=$(du -sb "$STAGE" | awk '{print $1}')
+ARCHIVE_BYTES=$(wc -c < "$ARCHIVE" | tr -d ' ')
+printf 'binary_bytes=%s\nstage_extracted_bytes=%s\narchive_bytes=%s\nstage=%s\narchive=%s\n' \
+    "$BIN_BYTES" "$STAGE_BYTES" "$ARCHIVE_BYTES" "$STAGE" "$ARCHIVE"

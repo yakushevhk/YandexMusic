@@ -1,0 +1,21 @@
+/// Experimental, local-only YandexMusic player prototype written in original Blood.
+/// No Yandex API, account, cookies, streaming, downloads, or protected assets are used.
+Package {
+    name: "yandexmusic_blood"
+    version: "0.1.0"
+    entry: "bloodmusic.main"
+    toolchain: "0.0.26"
+    deps: [
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+        Dep { name: "ui.tokens", source: .Blood }
+    ]
+    ffi: Ffi {
+        symbols: ["ym_audio_*"]
+        linux: Link {
+            c_sources: ["src/audio_linux.c"]
+            c_flags: ["-std=c11", "-O2", "-Wall", "-Wextra"]
+            libs: ["asound", "pthread", "m"]
+        }
+    }
+}
