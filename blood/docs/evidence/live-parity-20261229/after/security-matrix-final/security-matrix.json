@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "boundary": "isolated local fixture/state only; fixed leaf names; no secrets/network/protected content",
+  "rows": [
+    {
+      "case": "wav-invalid-bytes",
+      "status": "PASS",
+      "detail": "no imported WAV persisted/copied; copied=0",
+      "visual_mae": 5.0633,
+      "before": {
+        "file": "wav-invalid-bytes-before.png",
+        "sha256": "9b4f2d37c50bfd47d98b0a8834ccf1b622947eb6984f59c02b728f381e79e711",
+        "size": [
+          1024,
+          950
+        ]
+      },
+      "after": {
+        "file": "wav-invalid-bytes-after.png",
+        "sha256": "9efa834d76313ece7a08d2d175a408d4a55abdfe0f8714fbe56bc9f32bd170a0",
+        "size": [
+          1024,
+          950
+        ]
+      },
+      "copied_local_imports": []
+    },
+    {
+      "case": "wav-symlink-rejected",
+      "status": "PASS",
+      "detail": "no imported WAV persisted/copied; copied=0",
+      "visual_mae": 0.1963,
+      "before": {
+        "file": "wav-symlink-rejected-before.png",
+        "sha256": "9efa834d76313ece7a08d2d175a408d4a55abdfe0f8714fbe56bc9f32bd170a0",
+        "size": [
+          1024,
+          950
+        ]
+      },
+      "after": {
+        "file": "wav-symlink-rejected-after.png",
+        "sha256": "98c24d7d906bbfd971413413e40a74bc0d4f38101f6eb8a2dda67bc284ebc788",
+        "size": [
+          1024,
+          950
+        ]
+      },
+      "copied_local_imports": []
+    },
+    {
+      "case": "wav-oversize-rejected",
+      "status": "PASS",
+      "detail": "no imported WAV persisted/copied; copied=0",
+      "visual_mae": 0.1963,
+      "before": {
+        "file": "wav-oversize-rejected-before.png",
+        "sha256": "98c24d7d906bbfd971413413e40a74bc0d4f38101f6eb8a2dda67bc284ebc788",
+        "size": [
+          1024,
+          950
+        ]
+      },
+      "after": {
+        "file": "wav-oversize-rejected-after.png",
+        "sha256": "9efa834d76313ece7a08d2d175a408d4a55abdfe0f8714fbe56bc9f32bd170a0",
+        "size": [
+          1024,
+          950
+        ]
+      },
+      "copied_local_imports": []
+    },
+    {
+      "case": "wav-directory-rejected",
+      "status": "PASS",
+      "detail": "no imported WAV persisted/copied; copied=0",
+      "visual_mae": 0.1963,
+      "before": {
+        "file": "wav-directory-rejected-before.png",
+        "sha256": "9efa834d76313ece7a08d2d175a408d4a55abdfe0f8714fbe56bc9f32bd170a0",
+        "size": [
+          1024,
+          950
+        ]
+      },
+      "after": {
+        "file": "wav-directory-rejected-after.png",
+        "sha256": "98c24d7d906bbfd971413413e40a74bc0d4f38101f6eb8a2dda67bc284ebc788",
+        "size": [
+          1024,
+          950
+        ]
+      },
+      "copied_local_imports": []
+    },
+    {
+      "case": "playlist-invalid-json",
+      "status": "PASS",
+      "detail": "no imported playlist persisted",
+      "visual_mae": 0.1709,
+      "before": {
+        "file": "playlist-invalid-json-before.png",
+        "sha256": "98c24d7d906bbfd971413413e40a74bc0d4f38101f6eb8a2dda67bc284ebc788",
+        "size": [
+          1024,
+          950
+        ]
+      },
+      "after": {
+        "file": "playlist-invalid-json-after.png",
+        "sha256": "f2f661689483c66e41e7a846976f81c226be34426cd48d2b371c69080dd49336",
+        "size": [
+          1024,
+          950
+        ]
+      },
+      "copied_local_imports": []
+    },
+    {
+      "case": "playlist-symlink-rejected",
+      "status": "PASS",
+      "detail": "no imported playlist persisted",
+      "visual_mae": 0.1764,
+      "before": {
+        "file": "playlist-symlink-rejected-before.png",
+        "sha256": "f2f661689483c66e41e7a846976f81c226be34426cd48d2b371c69080dd49336",
+        "size": [
+          1024,
+          950
+        ]
+      },
+      "after": {
+        "file": "playlist-symlink-rejected-after.png",
+        "sha256": "e1247bbb89205a975b55e8e7c979f9f7ce5b7d1ccda97c535da35b8f976901a0",
+        "size": [
+          1024,
+          950
+        ]
+      },
+      "copied_local_imports": []
+    }
+  ],
+  "source_invariants": [
+    "import handoff leaf is exactly state_dir/import.wav",
+    "playlist import handoff leaf is exactly state_dir/playlist-export.json",
+    "state: resolution rejects nested separators and dot-dot leaves",
+    " WAV cap is 32 MiB; playlist/state JSON cap is 4 MiB"
+  ]
+}

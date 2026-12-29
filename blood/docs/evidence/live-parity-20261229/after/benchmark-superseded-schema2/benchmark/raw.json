@@ -1,0 +1,2645 @@
+{
+  "generated_at": "2026-12-29T18:10:54Z",
+  "platform": {
+    "host": "Linux devin-box 6.8.0-1060-aws #63~22.04.1-Ubuntu SMP Tue Jun 30 02:32:53 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux",
+    "display": ":130",
+    "resolution": "1600x1000 Xvfb X11 (app window 1280x800)",
+    "backend": "Mesa lavapipe software Vulkan (VK_ICD_FILENAMES=lvp_icd.json)",
+    "audio": "PulseAudio 17.0 private null sink blood_test with monitor reader",
+    "baseline_binary": "/home/ubuntu/.cache/yandexfast-blood/work/out-baseline/yandexmusic-blood",
+    "opt_binary": "/home/ubuntu/.cache/yandexfast-blood/work/out-after/yandexmusic-blood",
+    "rust_binary": "/home/ubuntu/repos/yandexfast-release-v1.0.3/yandexfast",
+    "baseline_wgpu_lib": "/home/ubuntu/.cache/yandexfast-blood/toolchains/wgpu-v29.0.1.1/lib",
+    "opt_wgpu_lib": "/home/ubuntu/.cache/yandexfast-blood/work/wgpu-native-hint/lib",
+    "interleave": "rotating app order per trial: baseline -> opt -> rust"
+  },
+  "samples": [
+    {
+      "metric": "startup_to_mapped_window_s",
+      "app": "baseline",
+      "trial": 1,
+      "value": 0.1568
+    },
+    {
+      "metric": "time_to_visible_first_frame_s",
+      "app": "baseline",
+      "trial": 1,
+      "value": 0.849
+    },
+    {
+      "metric": "startup_to_mapped_window_s",
+      "app": "opt",
+      "trial": 1,
+      "value": 0.1456
+    },
+    {
+      "metric": "time_to_visible_first_frame_s",
+      "app": "opt",
+      "trial": 1,
+      "value": 0.575
+    },
+    {
+      "metric": "startup_to_mapped_window_s",
+      "app": "opt",
+      "trial": 2,
+      "value": 0.1521
+    },
+    {
+      "metric": "time_to_visible_first_frame_s",
+      "app": "opt",
+      "trial": 2,
+      "value": 0.5857
+    },
+    {
+      "metric": "startup_to_mapped_window_s",
+      "app": "baseline",
+      "trial": 2,
+      "value": 0.1621
+    },
+    {
+      "metric": "time_to_visible_first_frame_s",
+      "app": "baseline",
+      "trial": 2,
+      "value": 0.5599
+    },
+    {
+      "metric": "startup_to_mapped_window_s",
+      "app": "baseline",
+      "trial": 3,
+      "value": 0.1333
+    },
+    {
+      "metric": "time_to_visible_first_frame_s",
+      "app": "baseline",
+      "trial": 3,
+      "value": 0.5493
+    },
+    {
+      "metric": "startup_to_mapped_window_s",
+      "app": "opt",
+      "trial": 3,
+      "value": 0.1418
+    },
+    {
+      "metric": "time_to_visible_first_frame_s",
+      "app": "opt",
+      "trial": 3,
+      "value": 0.6125
+    },
+    {
+      "metric": "startup_to_mapped_window_s",
+      "app": "baseline",
+      "trial": 4,
+      "value": 0.2678
+    },
+    {
+      "metric": "time_to_visible_first_frame_s",
+      "app": "baseline",
+      "trial": 4,
+      "value": 0.8493
+    },
+    {
+      "metric": "startup_to_mapped_window_s",
+      "app": "opt",
+      "trial": 4,
+      "value": 0.1372
+    },
+    {
+      "metric": "time_to_visible_first_frame_s",
+      "app": "opt",
+      "trial": 4,
+      "value": 0.5549
+    },
+    {
+      "metric": "startup_to_mapped_window_s",
+      "app": "opt",
+      "trial": 5,
+      "value": 0.1344
+    },
+    {
+      "metric": "time_to_visible_first_frame_s",
+      "app": "opt",
+      "trial": 5,
+      "value": 0.5557
+    },
+    {
+      "metric": "startup_to_mapped_window_s",
+      "app": "baseline",
+      "trial": 5,
+      "value": 0.1819
+    },
+    {
+      "metric": "time_to_visible_first_frame_s",
+      "app": "baseline",
+      "trial": 5,
+      "value": 0.6403
+    },
+    {
+      "metric": "home_idle_rss_mib",
+      "app": "baseline",
+      "trial": 1,
+      "value": 139.832
+    },
+    {
+      "metric": "home_idle_pss_mib",
+      "app": "baseline",
+      "trial": 1,
+      "value": 89.035
+    },
+    {
+      "metric": "home_idle_cpu_percent_one_core",
+      "app": "baseline",
+      "trial": 1,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_threads_end",
+      "app": "baseline",
+      "trial": 1,
+      "value": 36.0
+    },
+    {
+      "metric": "home_idle_voluntary_ctxt_per_s",
+      "app": "baseline",
+      "trial": 1,
+      "value": 5.002
+    },
+    {
+      "metric": "home_idle_involuntary_ctxt_per_s",
+      "app": "baseline",
+      "trial": 1,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_rss_mib",
+      "app": "opt",
+      "trial": 1,
+      "value": 136.484
+    },
+    {
+      "metric": "home_idle_pss_mib",
+      "app": "opt",
+      "trial": 1,
+      "value": 85.544
+    },
+    {
+      "metric": "home_idle_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 1,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_threads_end",
+      "app": "opt",
+      "trial": 1,
+      "value": 36.0
+    },
+    {
+      "metric": "home_idle_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 1,
+      "value": 4.959
+    },
+    {
+      "metric": "home_idle_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 1,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_rss_mib",
+      "app": "opt",
+      "trial": 2,
+      "value": 136.449
+    },
+    {
+      "metric": "home_idle_pss_mib",
+      "app": "opt",
+      "trial": 2,
+      "value": 85.427
+    },
+    {
+      "metric": "home_idle_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 2,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_threads_end",
+      "app": "opt",
+      "trial": 2,
+      "value": 36.0
+    },
+    {
+      "metric": "home_idle_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 2,
+      "value": 4.989
+    },
+    {
+      "metric": "home_idle_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 2,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_rss_mib",
+      "app": "baseline",
+      "trial": 2,
+      "value": 139.695
+    },
+    {
+      "metric": "home_idle_pss_mib",
+      "app": "baseline",
+      "trial": 2,
+      "value": 88.921
+    },
+    {
+      "metric": "home_idle_cpu_percent_one_core",
+      "app": "baseline",
+      "trial": 2,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_threads_end",
+      "app": "baseline",
+      "trial": 2,
+      "value": 36.0
+    },
+    {
+      "metric": "home_idle_voluntary_ctxt_per_s",
+      "app": "baseline",
+      "trial": 2,
+      "value": 4.986
+    },
+    {
+      "metric": "home_idle_involuntary_ctxt_per_s",
+      "app": "baseline",
+      "trial": 2,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_rss_mib",
+      "app": "baseline",
+      "trial": 3,
+      "value": 140.168
+    },
+    {
+      "metric": "home_idle_pss_mib",
+      "app": "baseline",
+      "trial": 3,
+      "value": 89.218
+    },
+    {
+      "metric": "home_idle_cpu_percent_one_core",
+      "app": "baseline",
+      "trial": 3,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_threads_end",
+      "app": "baseline",
+      "trial": 3,
+      "value": 36.0
+    },
+    {
+      "metric": "home_idle_voluntary_ctxt_per_s",
+      "app": "baseline",
+      "trial": 3,
+      "value": 5.083
+    },
+    {
+      "metric": "home_idle_involuntary_ctxt_per_s",
+      "app": "baseline",
+      "trial": 3,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_rss_mib",
+      "app": "opt",
+      "trial": 3,
+      "value": 136.418
+    },
+    {
+      "metric": "home_idle_pss_mib",
+      "app": "opt",
+      "trial": 3,
+      "value": 85.523
+    },
+    {
+      "metric": "home_idle_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 3,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_threads_end",
+      "app": "opt",
+      "trial": 3,
+      "value": 36.0
+    },
+    {
+      "metric": "home_idle_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 3,
+      "value": 4.907
+    },
+    {
+      "metric": "home_idle_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 3,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_rss_mib",
+      "app": "baseline",
+      "trial": 4,
+      "value": 139.555
+    },
+    {
+      "metric": "home_idle_pss_mib",
+      "app": "baseline",
+      "trial": 4,
+      "value": 88.748
+    },
+    {
+      "metric": "home_idle_cpu_percent_one_core",
+      "app": "baseline",
+      "trial": 4,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_threads_end",
+      "app": "baseline",
+      "trial": 4,
+      "value": 36.0
+    },
+    {
+      "metric": "home_idle_voluntary_ctxt_per_s",
+      "app": "baseline",
+      "trial": 4,
+      "value": 4.932
+    },
+    {
+      "metric": "home_idle_involuntary_ctxt_per_s",
+      "app": "baseline",
+      "trial": 4,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_rss_mib",
+      "app": "opt",
+      "trial": 4,
+      "value": 136.422
+    },
+    {
+      "metric": "home_idle_pss_mib",
+      "app": "opt",
+      "trial": 4,
+      "value": 85.525
+    },
+    {
+      "metric": "home_idle_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 4,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_threads_end",
+      "app": "opt",
+      "trial": 4,
+      "value": 36.0
+    },
+    {
+      "metric": "home_idle_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 4,
+      "value": 4.986
+    },
+    {
+      "metric": "home_idle_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 4,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_rss_mib",
+      "app": "opt",
+      "trial": 5,
+      "value": 136.207
+    },
+    {
+      "metric": "home_idle_pss_mib",
+      "app": "opt",
+      "trial": 5,
+      "value": 85.365
+    },
+    {
+      "metric": "home_idle_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 5,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_threads_end",
+      "app": "opt",
+      "trial": 5,
+      "value": 36.0
+    },
+    {
+      "metric": "home_idle_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 5,
+      "value": 4.983
+    },
+    {
+      "metric": "home_idle_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 5,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_rss_mib",
+      "app": "baseline",
+      "trial": 5,
+      "value": 139.848
+    },
+    {
+      "metric": "home_idle_pss_mib",
+      "app": "baseline",
+      "trial": 5,
+      "value": 89.022
+    },
+    {
+      "metric": "home_idle_cpu_percent_one_core",
+      "app": "baseline",
+      "trial": 5,
+      "value": 0.0
+    },
+    {
+      "metric": "home_idle_threads_end",
+      "app": "baseline",
+      "trial": 5,
+      "value": 36.0
+    },
+    {
+      "metric": "home_idle_voluntary_ctxt_per_s",
+      "app": "baseline",
+      "trial": 5,
+      "value": 4.997
+    },
+    {
+      "metric": "home_idle_involuntary_ctxt_per_s",
+      "app": "baseline",
+      "trial": 5,
+      "value": 0.0
+    },
+    {
+      "metric": "tracks_playing_rss_mib",
+      "app": "opt",
+      "trial": 1,
+      "value": 147.684
+    },
+    {
+      "metric": "tracks_playing_pss_mib",
+      "app": "opt",
+      "trial": 1,
+      "value": 92.942
+    },
+    {
+      "metric": "tracks_playing_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 1,
+      "value": 24.688
+    },
+    {
+      "metric": "tracks_playing_threads_end",
+      "app": "opt",
+      "trial": 1,
+      "value": 38.0
+    },
+    {
+      "metric": "tracks_playing_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 1,
+      "value": 16.65
+    },
+    {
+      "metric": "tracks_playing_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 1,
+      "value": 0.0
+    },
+    {
+      "metric": "tracks_playing_rss_mib",
+      "app": "opt",
+      "trial": 2,
+      "value": 147.816
+    },
+    {
+      "metric": "tracks_playing_pss_mib",
+      "app": "opt",
+      "trial": 2,
+      "value": 93.033
+    },
+    {
+      "metric": "tracks_playing_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 2,
+      "value": 23.55
+    },
+    {
+      "metric": "tracks_playing_threads_end",
+      "app": "opt",
+      "trial": 2,
+      "value": 38.0
+    },
+    {
+      "metric": "tracks_playing_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 2,
+      "value": 17.041
+    },
+    {
+      "metric": "tracks_playing_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 2,
+      "value": 0.0
+    },
+    {
+      "metric": "tracks_playing_rss_mib",
+      "app": "opt",
+      "trial": 3,
+      "value": 147.984
+    },
+    {
+      "metric": "tracks_playing_pss_mib",
+      "app": "opt",
+      "trial": 3,
+      "value": 93.162
+    },
+    {
+      "metric": "tracks_playing_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 3,
+      "value": 26.701
+    },
+    {
+      "metric": "tracks_playing_threads_end",
+      "app": "opt",
+      "trial": 3,
+      "value": 38.0
+    },
+    {
+      "metric": "tracks_playing_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 3,
+      "value": 16.212
+    },
+    {
+      "metric": "tracks_playing_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 3,
+      "value": 0.0
+    },
+    {
+      "metric": "tracks_playing_rss_mib",
+      "app": "opt",
+      "trial": 4,
+      "value": 147.977
+    },
+    {
+      "metric": "tracks_playing_pss_mib",
+      "app": "opt",
+      "trial": 4,
+      "value": 93.183
+    },
+    {
+      "metric": "tracks_playing_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 4,
+      "value": 25.283
+    },
+    {
+      "metric": "tracks_playing_threads_end",
+      "app": "opt",
+      "trial": 4,
+      "value": 38.0
+    },
+    {
+      "metric": "tracks_playing_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 4,
+      "value": 16.089
+    },
+    {
+      "metric": "tracks_playing_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 4,
+      "value": 0.383
+    },
+    {
+      "metric": "tracks_playing_rss_mib",
+      "app": "opt",
+      "trial": 5,
+      "value": 147.852
+    },
+    {
+      "metric": "tracks_playing_pss_mib",
+      "app": "opt",
+      "trial": 5,
+      "value": 93.133
+    },
+    {
+      "metric": "tracks_playing_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 5,
+      "value": 26.947
+    },
+    {
+      "metric": "tracks_playing_threads_end",
+      "app": "opt",
+      "trial": 5,
+      "value": 38.0
+    },
+    {
+      "metric": "tracks_playing_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 5,
+      "value": 17.009
+    },
+    {
+      "metric": "tracks_playing_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 5,
+      "value": 0.0
+    },
+    {
+      "metric": "tracks_paused_rss_mib",
+      "app": "opt",
+      "trial": 1,
+      "value": 147.863
+    },
+    {
+      "metric": "tracks_paused_pss_mib",
+      "app": "opt",
+      "trial": 1,
+      "value": 93.09
+    },
+    {
+      "metric": "tracks_paused_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 1,
+      "value": 0.0
+    },
+    {
+      "metric": "tracks_paused_threads_end",
+      "app": "opt",
+      "trial": 1,
+      "value": 38.0
+    },
+    {
+      "metric": "tracks_paused_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 1,
+      "value": 7.468
+    },
+    {
+      "metric": "tracks_paused_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 1,
+      "value": 0.0
+    },
+    {
+      "metric": "tracks_paused_rss_mib",
+      "app": "opt",
+      "trial": 2,
+      "value": 147.801
+    },
+    {
+      "metric": "tracks_paused_pss_mib",
+      "app": "opt",
+      "trial": 2,
+      "value": 93.156
+    },
+    {
+      "metric": "tracks_paused_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 2,
+      "value": 0.0
+    },
+    {
+      "metric": "tracks_paused_threads_end",
+      "app": "opt",
+      "trial": 2,
+      "value": 38.0
+    },
+    {
+      "metric": "tracks_paused_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 2,
+      "value": 7.493
+    },
+    {
+      "metric": "tracks_paused_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 2,
+      "value": 0.0
+    },
+    {
+      "metric": "tracks_paused_rss_mib",
+      "app": "opt",
+      "trial": 3,
+      "value": 148.062
+    },
+    {
+      "metric": "tracks_paused_pss_mib",
+      "app": "opt",
+      "trial": 3,
+      "value": 93.268
+    },
+    {
+      "metric": "tracks_paused_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 3,
+      "value": 0.0
+    },
+    {
+      "metric": "tracks_paused_threads_end",
+      "app": "opt",
+      "trial": 3,
+      "value": 38.0
+    },
+    {
+      "metric": "tracks_paused_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 3,
+      "value": 7.48
+    },
+    {
+      "metric": "tracks_paused_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 3,
+      "value": 0.0
+    },
+    {
+      "metric": "tracks_paused_rss_mib",
+      "app": "opt",
+      "trial": 4,
+      "value": 147.828
+    },
+    {
+      "metric": "tracks_paused_pss_mib",
+      "app": "opt",
+      "trial": 4,
+      "value": 93.09
+    },
+    {
+      "metric": "tracks_paused_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 4,
+      "value": 0.0
+    },
+    {
+      "metric": "tracks_paused_threads_end",
+      "app": "opt",
+      "trial": 4,
+      "value": 38.0
+    },
+    {
+      "metric": "tracks_paused_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 4,
+      "value": 7.468
+    },
+    {
+      "metric": "tracks_paused_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 4,
+      "value": 0.0
+    },
+    {
+      "metric": "tracks_paused_rss_mib",
+      "app": "opt",
+      "trial": 5,
+      "value": 147.973
+    },
+    {
+      "metric": "tracks_paused_pss_mib",
+      "app": "opt",
+      "trial": 5,
+      "value": 93.187
+    },
+    {
+      "metric": "tracks_paused_cpu_percent_one_core",
+      "app": "opt",
+      "trial": 5,
+      "value": 0.0
+    },
+    {
+      "metric": "tracks_paused_threads_end",
+      "app": "opt",
+      "trial": 5,
+      "value": 38.0
+    },
+    {
+      "metric": "tracks_paused_voluntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 5,
+      "value": 7.307
+    },
+    {
+      "metric": "tracks_paused_involuntary_ctxt_per_s",
+      "app": "opt",
+      "trial": 5,
+      "value": 0.0
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 1,
+      "value": 549.5857
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 1,
+      "value": 139.5866
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 1,
+      "value": 141.5662
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 1,
+      "value": 136.8808
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 1,
+      "value": 151.2592
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 1,
+      "value": 361.2014
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 1,
+      "value": 553.97
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 1,
+      "value": 146.169
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 1,
+      "value": 155.3656
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 1,
+      "value": 155.4053
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 1,
+      "value": 172.0872
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 1,
+      "value": 430.9544
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 2,
+      "value": 571.822
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 2,
+      "value": 200.7559
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 2,
+      "value": 167.6968
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 2,
+      "value": 150.6731
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 2,
+      "value": 292.4397
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 2,
+      "value": 391.3329
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 2,
+      "value": 662.3202
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 2,
+      "value": 142.3679
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 2,
+      "value": 147.6855
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 2,
+      "value": 140.7502
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 2,
+      "value": 154.7935
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 2,
+      "value": 379.8628
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 3,
+      "value": 630.7951
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 3,
+      "value": 140.8485
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 3,
+      "value": 135.1435
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 3,
+      "value": 157.0448
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 3,
+      "value": 162.9624
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 3,
+      "value": 358.0274
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 3,
+      "value": 550.7466
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 3,
+      "value": 161.4041
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 3,
+      "value": 159.0133
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 3,
+      "value": 149.9382
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 3,
+      "value": 162.3141
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 3,
+      "value": 348.7338
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 4,
+      "value": 607.3068
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 4,
+      "value": 142.8204
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 4,
+      "value": 242.9668
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 4,
+      "value": 146.864
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 4,
+      "value": 197.3962
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 4,
+      "value": 423.9302
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 4,
+      "value": 628.8198
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 4,
+      "value": 153.0427
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 4,
+      "value": 139.8958
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 4,
+      "value": 150.9072
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 4,
+      "value": 164.4799
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 4,
+      "value": 357.883
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 5,
+      "value": 511.9262
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 5,
+      "value": 141.5463
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 5,
+      "value": 136.6217
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 5,
+      "value": 141.9634
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 5,
+      "value": 147.8558
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "opt",
+      "trial": 5,
+      "value": 335.9543
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 5,
+      "value": 539.1512
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 5,
+      "value": 152.7662
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 5,
+      "value": 137.5777
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 5,
+      "value": 151.2707
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 5,
+      "value": 157.4818
+    },
+    {
+      "metric": "navigation_page_switch_input_to_visible_ms",
+      "app": "baseline",
+      "trial": 5,
+      "value": 366.2793
+    },
+    {
+      "metric": "search_100_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 1,
+      "value": 133.5961
+    },
+    {
+      "metric": "search_100_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 1,
+      "value": 117.9699
+    },
+    {
+      "metric": "search_100_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 2,
+      "value": 156.3627
+    },
+    {
+      "metric": "search_100_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 2,
+      "value": 127.6796
+    },
+    {
+      "metric": "search_100_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 3,
+      "value": 109.2861
+    },
+    {
+      "metric": "search_100_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 3,
+      "value": 147.522
+    },
+    {
+      "metric": "search_100_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 4,
+      "value": 115.2816
+    },
+    {
+      "metric": "search_100_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 4,
+      "value": 155.8071
+    },
+    {
+      "metric": "search_100_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 5,
+      "value": 152.5075
+    },
+    {
+      "metric": "search_100_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 5,
+      "value": 121.631
+    },
+    {
+      "metric": "search_1000_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 1,
+      "value": 124.0448
+    },
+    {
+      "metric": "search_1000_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 1,
+      "value": 140.1494
+    },
+    {
+      "metric": "search_1000_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 2,
+      "value": 141.3043
+    },
+    {
+      "metric": "search_1000_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 2,
+      "value": 144.175
+    },
+    {
+      "metric": "search_1000_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 3,
+      "value": 113.3467
+    },
+    {
+      "metric": "search_1000_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 3,
+      "value": 148.2412
+    },
+    {
+      "metric": "search_1000_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 4,
+      "value": 132.0776
+    },
+    {
+      "metric": "search_1000_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 4,
+      "value": 147.5572
+    },
+    {
+      "metric": "search_1000_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 5,
+      "value": 129.9989
+    },
+    {
+      "metric": "search_1000_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 5,
+      "value": 103.9281
+    },
+    {
+      "metric": "search_10000_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 1,
+      "value": 153.7551
+    },
+    {
+      "metric": "search_10000_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 1,
+      "value": 123.6349
+    },
+    {
+      "metric": "search_10000_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 2,
+      "value": 98.0746
+    },
+    {
+      "metric": "search_10000_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 2,
+      "value": 117.973
+    },
+    {
+      "metric": "search_10000_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 3,
+      "value": 193.8563
+    },
+    {
+      "metric": "search_10000_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 3,
+      "value": 148.681
+    },
+    {
+      "metric": "search_10000_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 4,
+      "value": 151.3242
+    },
+    {
+      "metric": "search_10000_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 4,
+      "value": 157.5649
+    },
+    {
+      "metric": "search_10000_result_visible_ms_after_typing",
+      "app": "opt",
+      "trial": 5,
+      "value": 180.305
+    },
+    {
+      "metric": "search_10000_result_visible_ms_after_typing",
+      "app": "baseline",
+      "trial": 5,
+      "value": 115.7771
+    },
+    {
+      "metric": "scroll_100_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 1,
+      "value": 2500.0
+    },
+    {
+      "metric": "scroll_100_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 1,
+      "value": 304.9073
+    },
+    {
+      "metric": "scroll_100_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 2,
+      "value": 284.4332
+    },
+    {
+      "metric": "scroll_100_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 2,
+      "value": 2500.0
+    },
+    {
+      "metric": "scroll_100_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 3,
+      "value": 2500.0
+    },
+    {
+      "metric": "scroll_100_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 3,
+      "value": 230.2664
+    },
+    {
+      "metric": "scroll_100_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 4,
+      "value": 2500.0
+    },
+    {
+      "metric": "scroll_100_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 4,
+      "value": 199.0322
+    },
+    {
+      "metric": "scroll_100_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 5,
+      "value": 203.5138
+    },
+    {
+      "metric": "scroll_100_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 5,
+      "value": 2500.0
+    },
+    {
+      "metric": "scroll_1000_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 1,
+      "value": 2500.0
+    },
+    {
+      "metric": "scroll_1000_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 1,
+      "value": 223.9009
+    },
+    {
+      "metric": "scroll_1000_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 2,
+      "value": 197.7261
+    },
+    {
+      "metric": "scroll_1000_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 2,
+      "value": 2500.0
+    },
+    {
+      "metric": "scroll_1000_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 3,
+      "value": 2500.0
+    },
+    {
+      "metric": "scroll_1000_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 3,
+      "value": 242.0321
+    },
+    {
+      "metric": "scroll_1000_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 4,
+      "value": 2500.0
+    },
+    {
+      "metric": "scroll_1000_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 4,
+      "value": 201.2231
+    },
+    {
+      "metric": "scroll_1000_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 5,
+      "value": 194.5005
+    },
+    {
+      "metric": "scroll_1000_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 5,
+      "value": 2500.0
+    },
+    {
+      "metric": "scroll_10000_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 1,
+      "value": 2500.0
+    },
+    {
+      "metric": "scroll_10000_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 1,
+      "value": 199.5592
+    },
+    {
+      "metric": "scroll_10000_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 2,
+      "value": 200.885
+    },
+    {
+      "metric": "scroll_10000_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 2,
+      "value": 2500.0
+    },
+    {
+      "metric": "scroll_10000_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 3,
+      "value": 2500.0
+    },
+    {
+      "metric": "scroll_10000_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 3,
+      "value": 204.5317
+    },
+    {
+      "metric": "scroll_10000_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 4,
+      "value": 2500.0
+    },
+    {
+      "metric": "scroll_10000_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 4,
+      "value": 198.483
+    },
+    {
+      "metric": "scroll_10000_first_pixel_change_ms",
+      "app": "opt",
+      "trial": 5,
+      "value": 196.928
+    },
+    {
+      "metric": "scroll_10000_first_pixel_change_ms",
+      "app": "baseline",
+      "trial": 5,
+      "value": 2500.0
+    }
+  ],
+  "summaries": {
+    "rust_runtime_comparison": {
+      "blocked": true,
+      "reason": "release v1.0.3 mapped an X11 window but rendered a uniform blank frame in the same Xvfb/lavapipe harness; runtime comparison BLOCKED",
+      "effect": "startup/input-to-visible/interactive CPU comparisons are skipped rather than reported as fake parity; static binary/package sizes are still reported"
+    },
+    "baseline_startup_to_mapped_window_s": {
+      "samples": [
+        0.1568,
+        0.1621,
+        0.1333,
+        0.2678,
+        0.1819
+      ],
+      "n": 5,
+      "min": 0.1333,
+      "median": 0.1621,
+      "p95": 0.2678,
+      "max": 0.2678
+    },
+    "baseline_time_to_visible_first_frame_s": {
+      "samples": [
+        0.849,
+        0.5599,
+        0.5493,
+        0.8493,
+        0.6403
+      ],
+      "n": 5,
+      "min": 0.5493,
+      "median": 0.6403,
+      "p95": 0.8493,
+      "max": 0.8493
+    },
+    "opt_startup_to_mapped_window_s": {
+      "samples": [
+        0.1456,
+        0.1521,
+        0.1418,
+        0.1372,
+        0.1344
+      ],
+      "n": 5,
+      "min": 0.1344,
+      "median": 0.1418,
+      "p95": 0.1521,
+      "max": 0.1521
+    },
+    "opt_time_to_visible_first_frame_s": {
+      "samples": [
+        0.575,
+        0.5857,
+        0.6125,
+        0.5549,
+        0.5557
+      ],
+      "n": 5,
+      "min": 0.5549,
+      "median": 0.575,
+      "p95": 0.6125,
+      "max": 0.6125
+    },
+    "rust_startup_to_mapped_window_s": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "rust_time_to_visible_first_frame_s": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "baseline_home_idle": {
+      "rss_mib": {
+        "samples": [
+          139.832,
+          139.695,
+          140.168,
+          139.555,
+          139.848
+        ],
+        "n": 5,
+        "min": 139.555,
+        "median": 139.832,
+        "p95": 140.168,
+        "max": 140.168
+      },
+      "pss_mib": {
+        "samples": [
+          89.035,
+          88.921,
+          89.218,
+          88.748,
+          89.022
+        ],
+        "n": 5,
+        "min": 88.748,
+        "median": 89.022,
+        "p95": 89.218,
+        "max": 89.218
+      },
+      "cpu_percent_one_core": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "threads_end": {
+        "samples": [
+          36.0,
+          36.0,
+          36.0,
+          36.0,
+          36.0
+        ],
+        "n": 5,
+        "min": 36.0,
+        "median": 36.0,
+        "p95": 36.0,
+        "max": 36.0
+      },
+      "voluntary_ctxt_per_s": {
+        "samples": [
+          5.002,
+          4.986,
+          5.083,
+          4.932,
+          4.997
+        ],
+        "n": 5,
+        "min": 4.932,
+        "median": 4.997,
+        "p95": 5.083,
+        "max": 5.083
+      },
+      "involuntary_ctxt_per_s": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "peak_rss_mib": 140.168,
+      "peak_pss_mib": 89.218,
+      "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core"
+    },
+    "opt_home_idle": {
+      "rss_mib": {
+        "samples": [
+          136.484,
+          136.449,
+          136.418,
+          136.422,
+          136.207
+        ],
+        "n": 5,
+        "min": 136.207,
+        "median": 136.422,
+        "p95": 136.484,
+        "max": 136.484
+      },
+      "pss_mib": {
+        "samples": [
+          85.544,
+          85.427,
+          85.523,
+          85.525,
+          85.365
+        ],
+        "n": 5,
+        "min": 85.365,
+        "median": 85.523,
+        "p95": 85.544,
+        "max": 85.544
+      },
+      "cpu_percent_one_core": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "threads_end": {
+        "samples": [
+          36.0,
+          36.0,
+          36.0,
+          36.0,
+          36.0
+        ],
+        "n": 5,
+        "min": 36.0,
+        "median": 36.0,
+        "p95": 36.0,
+        "max": 36.0
+      },
+      "voluntary_ctxt_per_s": {
+        "samples": [
+          4.959,
+          4.989,
+          4.907,
+          4.986,
+          4.983
+        ],
+        "n": 5,
+        "min": 4.907,
+        "median": 4.983,
+        "p95": 4.989,
+        "max": 4.989
+      },
+      "involuntary_ctxt_per_s": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "peak_rss_mib": 136.484,
+      "peak_pss_mib": 85.544,
+      "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core"
+    },
+    "rust_home_idle": {
+      "rss_mib": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "pss_mib": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "cpu_percent_one_core": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "threads_end": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "voluntary_ctxt_per_s": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "involuntary_ctxt_per_s": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "peak_rss_mib": 0.0,
+      "peak_pss_mib": 0.0,
+      "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core"
+    },
+    "baseline_tracks_playing": {
+      "rss_mib": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "pss_mib": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "cpu_percent_one_core": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "threads_end": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "voluntary_ctxt_per_s": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "involuntary_ctxt_per_s": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "peak_rss_mib": 0.0,
+      "peak_pss_mib": 0.0,
+      "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core",
+      "blocked": true,
+      "reason": "no reachable playback control produced a PulseAudio sink input in this build; not measured rather than fabricating a comparison"
+    },
+    "opt_tracks_playing": {
+      "rss_mib": {
+        "samples": [
+          147.684,
+          147.816,
+          147.984,
+          147.977,
+          147.852
+        ],
+        "n": 5,
+        "min": 147.684,
+        "median": 147.852,
+        "p95": 147.984,
+        "max": 147.984
+      },
+      "pss_mib": {
+        "samples": [
+          92.942,
+          93.033,
+          93.162,
+          93.183,
+          93.133
+        ],
+        "n": 5,
+        "min": 92.942,
+        "median": 93.133,
+        "p95": 93.183,
+        "max": 93.183
+      },
+      "cpu_percent_one_core": {
+        "samples": [
+          24.688,
+          23.55,
+          26.701,
+          25.283,
+          26.947
+        ],
+        "n": 5,
+        "min": 23.55,
+        "median": 25.283,
+        "p95": 26.947,
+        "max": 26.947
+      },
+      "threads_end": {
+        "samples": [
+          38.0,
+          38.0,
+          38.0,
+          38.0,
+          38.0
+        ],
+        "n": 5,
+        "min": 38.0,
+        "median": 38.0,
+        "p95": 38.0,
+        "max": 38.0
+      },
+      "voluntary_ctxt_per_s": {
+        "samples": [
+          16.65,
+          17.041,
+          16.212,
+          16.089,
+          17.009
+        ],
+        "n": 5,
+        "min": 16.089,
+        "median": 16.65,
+        "p95": 17.041,
+        "max": 17.041
+      },
+      "involuntary_ctxt_per_s": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0,
+          0.383,
+          0.0
+        ],
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.383,
+        "max": 0.383
+      },
+      "peak_rss_mib": 147.984,
+      "peak_pss_mib": 93.183,
+      "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core"
+    },
+    "rust_tracks_playing": {
+      "rss_mib": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "pss_mib": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "cpu_percent_one_core": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "threads_end": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "voluntary_ctxt_per_s": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "involuntary_ctxt_per_s": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "peak_rss_mib": 0.0,
+      "peak_pss_mib": 0.0,
+      "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core",
+      "blocked": true,
+      "reason": "no reachable playback control produced a PulseAudio sink input in this build; not measured rather than fabricating a comparison"
+    },
+    "baseline_tracks_paused": {
+      "rss_mib": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "pss_mib": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "cpu_percent_one_core": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "threads_end": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "voluntary_ctxt_per_s": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "involuntary_ctxt_per_s": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "peak_rss_mib": 0.0,
+      "peak_pss_mib": 0.0,
+      "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core",
+      "blocked": true,
+      "reason": "no reachable playback control produced a PulseAudio sink input in this build; not measured rather than fabricating a comparison"
+    },
+    "opt_tracks_paused": {
+      "rss_mib": {
+        "samples": [
+          147.863,
+          147.801,
+          148.062,
+          147.828,
+          147.973
+        ],
+        "n": 5,
+        "min": 147.801,
+        "median": 147.863,
+        "p95": 148.062,
+        "max": 148.062
+      },
+      "pss_mib": {
+        "samples": [
+          93.09,
+          93.156,
+          93.268,
+          93.09,
+          93.187
+        ],
+        "n": 5,
+        "min": 93.09,
+        "median": 93.156,
+        "p95": 93.268,
+        "max": 93.268
+      },
+      "cpu_percent_one_core": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "threads_end": {
+        "samples": [
+          38.0,
+          38.0,
+          38.0,
+          38.0,
+          38.0
+        ],
+        "n": 5,
+        "min": 38.0,
+        "median": 38.0,
+        "p95": 38.0,
+        "max": 38.0
+      },
+      "voluntary_ctxt_per_s": {
+        "samples": [
+          7.468,
+          7.493,
+          7.48,
+          7.468,
+          7.307
+        ],
+        "n": 5,
+        "min": 7.307,
+        "median": 7.468,
+        "p95": 7.493,
+        "max": 7.493
+      },
+      "involuntary_ctxt_per_s": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "peak_rss_mib": 148.062,
+      "peak_pss_mib": 93.268,
+      "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core"
+    },
+    "rust_tracks_paused": {
+      "rss_mib": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "pss_mib": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "cpu_percent_one_core": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "threads_end": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "voluntary_ctxt_per_s": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "involuntary_ctxt_per_s": {
+        "samples": [],
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "peak_rss_mib": 0.0,
+      "peak_pss_mib": 0.0,
+      "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core",
+      "blocked": true,
+      "reason": "no reachable playback control produced a PulseAudio sink input in this build; not measured rather than fabricating a comparison"
+    },
+    "baseline_navigation_page_cycle": {
+      "samples": [
+        549.5857,
+        139.5866,
+        141.5662,
+        136.8808,
+        151.2592,
+        361.2014,
+        662.3202,
+        142.3679,
+        147.6855,
+        140.7502,
+        154.7935,
+        379.8628,
+        630.7951,
+        140.8485,
+        135.1435,
+        157.0448,
+        162.9624,
+        358.0274,
+        607.3068,
+        142.8204,
+        242.9668,
+        146.864,
+        197.3962,
+        423.9302,
+        539.1512,
+        152.7662,
+        137.5777,
+        151.2707,
+        157.4818,
+        366.2793
+      ],
+      "n": 30,
+      "min": 135.1435,
+      "median": 155.9192,
+      "p95": 630.7951,
+      "max": 662.3202,
+      "note": "30 repeated ctrl+2..6,ctrl+1 page switches per app; input-to-first-visible-pixel upper bound including X11 import capture overhead"
+    },
+    "opt_navigation_page_cycle": {
+      "samples": [
+        553.97,
+        146.169,
+        155.3656,
+        155.4053,
+        172.0872,
+        430.9544,
+        571.822,
+        200.7559,
+        167.6968,
+        150.6731,
+        292.4397,
+        391.3329,
+        550.7466,
+        161.4041,
+        159.0133,
+        149.9382,
+        162.3141,
+        348.7338,
+        628.8198,
+        153.0427,
+        139.8958,
+        150.9072,
+        164.4799,
+        357.883,
+        511.9262,
+        141.5463,
+        136.6217,
+        141.9634,
+        147.8558,
+        335.9543
+      ],
+      "n": 30,
+      "min": 136.6217,
+      "median": 163.397,
+      "p95": 571.822,
+      "max": 628.8198,
+      "note": "30 repeated ctrl+2..6,ctrl+1 page switches per app; input-to-first-visible-pixel upper bound including X11 import capture overhead"
+    },
+    "rust_navigation_page_cycle": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null,
+      "note": "30 repeated ctrl+2..6,ctrl+1 page switches per app; input-to-first-visible-pixel upper bound including X11 import capture overhead"
+    },
+    "baseline_search_100": {
+      "samples": [
+        133.5961,
+        127.6796,
+        109.2861,
+        115.2816,
+        121.631
+      ],
+      "n": 5,
+      "min": 109.2861,
+      "median": 121.631,
+      "p95": 133.5961,
+      "max": 133.5961,
+      "query": "tone",
+      "debounce_ms": 550,
+      "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+    },
+    "opt_search_100": {
+      "samples": [
+        117.9699,
+        156.3627,
+        147.522,
+        155.8071,
+        152.5075
+      ],
+      "n": 5,
+      "min": 117.9699,
+      "median": 152.5075,
+      "p95": 156.3627,
+      "max": 156.3627,
+      "query": "tone",
+      "debounce_ms": 550,
+      "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+    },
+    "rust_search_100": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null,
+      "query": "tone",
+      "debounce_ms": 550,
+      "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+    },
+    "baseline_search_1000": {
+      "samples": [
+        124.0448,
+        144.175,
+        113.3467,
+        132.0776,
+        103.9281
+      ],
+      "n": 5,
+      "min": 103.9281,
+      "median": 124.0448,
+      "p95": 144.175,
+      "max": 144.175,
+      "query": "tone",
+      "debounce_ms": 550,
+      "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+    },
+    "opt_search_1000": {
+      "samples": [
+        140.1494,
+        141.3043,
+        148.2412,
+        147.5572,
+        129.9989
+      ],
+      "n": 5,
+      "min": 129.9989,
+      "median": 141.3043,
+      "p95": 148.2412,
+      "max": 148.2412,
+      "query": "tone",
+      "debounce_ms": 550,
+      "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+    },
+    "rust_search_1000": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null,
+      "query": "tone",
+      "debounce_ms": 550,
+      "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+    },
+    "baseline_search_10000": {
+      "samples": [
+        153.7551,
+        117.973,
+        193.8563,
+        151.3242,
+        115.7771
+      ],
+      "n": 5,
+      "min": 115.7771,
+      "median": 151.3242,
+      "p95": 193.8563,
+      "max": 193.8563,
+      "query": "tone",
+      "debounce_ms": 550,
+      "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+    },
+    "opt_search_10000": {
+      "samples": [
+        123.6349,
+        98.0746,
+        148.681,
+        157.5649,
+        180.305
+      ],
+      "n": 5,
+      "min": 98.0746,
+      "median": 148.681,
+      "p95": 180.305,
+      "max": 180.305,
+      "query": "tone",
+      "debounce_ms": 550,
+      "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+    },
+    "rust_search_10000": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null,
+      "query": "tone",
+      "debounce_ms": 550,
+      "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+    },
+    "baseline_scroll_100": {
+      "samples": [
+        2500.0,
+        2500.0,
+        2500.0,
+        2500.0,
+        2500.0
+      ],
+      "n": 5,
+      "min": 2500.0,
+      "median": 2500.0,
+      "p95": 2500.0,
+      "max": 2500.0,
+      "note": "input-to-first-changed-pixel upper bound via X11 import capture; includes capture overhead; Blood bulk lists paginate 60 rows/page; Rust virtualizes with fixture cap 1000"
+    },
+    "opt_scroll_100": {
+      "samples": [
+        304.9073,
+        284.4332,
+        230.2664,
+        199.0322,
+        203.5138
+      ],
+      "n": 5,
+      "min": 199.0322,
+      "median": 230.2664,
+      "p95": 304.9073,
+      "max": 304.9073,
+      "note": "input-to-first-changed-pixel upper bound via X11 import capture; includes capture overhead; Blood bulk lists paginate 60 rows/page; Rust virtualizes with fixture cap 1000"
+    },
+    "rust_scroll_100": {
+      "blocked": true,
+      "reason": "release v1.0.3 mapped an X11 window but rendered a uniform blank frame in the same Xvfb/lavapipe harness; runtime comparison BLOCKED"
+    },
+    "baseline_scroll_1000": {
+      "samples": [
+        2500.0,
+        2500.0,
+        2500.0,
+        2500.0,
+        2500.0
+      ],
+      "n": 5,
+      "min": 2500.0,
+      "median": 2500.0,
+      "p95": 2500.0,
+      "max": 2500.0,
+      "note": "input-to-first-changed-pixel upper bound via X11 import capture; includes capture overhead; Blood bulk lists paginate 60 rows/page; Rust virtualizes with fixture cap 1000"
+    },
+    "opt_scroll_1000": {
+      "samples": [
+        223.9009,
+        197.7261,
+        242.0321,
+        201.2231,
+        194.5005
+      ],
+      "n": 5,
+      "min": 194.5005,
+      "median": 201.2231,
+      "p95": 242.0321,
+      "max": 242.0321,
+      "note": "input-to-first-changed-pixel upper bound via X11 import capture; includes capture overhead; Blood bulk lists paginate 60 rows/page; Rust virtualizes with fixture cap 1000"
+    },
+    "rust_scroll_1000": {
+      "blocked": true,
+      "reason": "release v1.0.3 mapped an X11 window but rendered a uniform blank frame in the same Xvfb/lavapipe harness; runtime comparison BLOCKED"
+    },
+    "baseline_scroll_10000": {
+      "samples": [
+        2500.0,
+        2500.0,
+        2500.0,
+        2500.0,
+        2500.0
+      ],
+      "n": 5,
+      "min": 2500.0,
+      "median": 2500.0,
+      "p95": 2500.0,
+      "max": 2500.0,
+      "note": "input-to-first-changed-pixel upper bound via X11 import capture; includes capture overhead; Blood bulk lists paginate 60 rows/page; Rust virtualizes with fixture cap 1000"
+    },
+    "opt_scroll_10000": {
+      "samples": [
+        199.5592,
+        200.885,
+        204.5317,
+        198.483,
+        196.928
+      ],
+      "n": 5,
+      "min": 196.928,
+      "median": 199.5592,
+      "p95": 204.5317,
+      "max": 204.5317,
+      "note": "input-to-first-changed-pixel upper bound via X11 import capture; includes capture overhead; Blood bulk lists paginate 60 rows/page; Rust virtualizes with fixture cap 1000"
+    },
+    "rust_scroll_10000": {
+      "blocked": true,
+      "reason": "release v1.0.3 mapped an X11 window but rendered a uniform blank frame in the same Xvfb/lavapipe harness; runtime comparison BLOCKED"
+    },
+    "sizes": {
+      "baseline_binary": {
+        "bytes": 1467848,
+        "sha256": "dc05028ee0fc53d2e8842c5a48f3bfb08e1aea1c5d99d777ebef269f6aaa4f02"
+      },
+      "opt_binary": {
+        "bytes": 1651928,
+        "sha256": "edb00bec3882427c63e901657430d4d8b8b6581bfe1590141c7959667998e5c7"
+      },
+      "rust_binary": {
+        "bytes": 68985456,
+        "sha256": "3fc66d92452528e7acc6c2934e078e0b61c6be1cbcfdbcf64bb386f0f2bb0cda"
+      },
+      "baseline_wgpu_lib": {
+        "bytes": 9330952,
+        "sha256": "be0d8270dd9d78e1039eeb413ee21be8a89776a752e56d6b0f57eefbbc2d749c"
+      },
+      "opt_wgpu_lib": {
+        "bytes": 7675712,
+        "sha256": "547f4f8b7b050f53b01519688992a8ab32bedcc69cee86990b196e3fabb6419b"
+      },
+      "opt_package_tar_gz": {
+        "bytes": 4203906,
+        "sha256": "a0942f9df1c467003e1df140677d8330c28b6e04ebad99a78dcc630e8731b32d"
+      },
+      "baseline_package_tar_gz": {
+        "missing": "/var/tmp/opencode-blood-work/package-followup/yandexmusic-blood-0.2.0-linux-x86_64.tar.gz"
+      },
+      "rust_package_tar_gz": {
+        "bytes": 26384654,
+        "sha256": "231455f9523af9a7b2111b7c075d9d23ea4efc60c36993f1d439e9ee9758d56f"
+      }
+    }
+  }
+}

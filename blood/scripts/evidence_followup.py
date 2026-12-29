@@ -39,7 +39,7 @@ except Exception as exc:  # pragma: no cover
 
 HERE = Path(__file__).resolve().parent
 BLOOD_ROOT = HERE.parent
-APP_SCREENSHOT_SIZES = [(1280, 800), (1024, 800), (600, 520), (1440, 900)]
+APP_SCREENSHOT_SIZES = [(1280, 800), (1024, 800), (1024, 640), (600, 520), (1440, 900)]
 SCREENS = ["home", "wave", "library", "search", "settings", "chart", "stations"]
 RUST_APP_NAME = "YandexFast"
 BLOOD_APP_NAME = "YandexMusic"
@@ -339,6 +339,15 @@ def write_rust_settings(fixture: dict[str, Path], theme: str, width: int = 1280,
 # ---------------------------------------------------------------------------
 # Isolated X11 + PulseAudio sandbox
 
+def lavapipe_icd() -> str:
+    """Return the installed Mesa lavapipe Vulkan ICD, across distro filename variants."""
+    for name in ("lvp_icd.json", "lvp_icd.x86_64.json", "lvp_icd.i686.json", "lvp_icd.aarch64.json"):
+        path = Path("/usr/share/vulkan/icd.d") / name
+        if path.exists():
+            return str(path)
+    return "/usr/share/vulkan/icd.d/lvp_icd.json"
+
+
 class Sandbox:
     def __init__(self, args: argparse.Namespace) -> None:
         self.args = args
@@ -367,7 +376,7 @@ class Sandbox:
             "XDG_CACHE_HOME": str(self.home / ".cache"),
             "XDG_CONFIG_HOME": str(self.home / ".config"),
             "PULSE_SERVER": f"unix:{self.runtime / 'pulse-sock'}",
-            "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/lvp_icd.json",
+            "VK_ICD_FILENAMES": lavapipe_icd(),
             "BLOOD_SEARCH_DEBOUNCE_MS": "550",
             "YANDEXFAST_TEST_SEARCH_DEBOUNCE_MS": "550",
         })
@@ -539,10 +548,16 @@ class Sandbox:
         env = self.env.copy()
         env.update({
             "BLOOD_MUSIC_FIXTURE_DIR": str(fixture_dir),
-            "BLOOD_MUSIC_THEME": theme,
-            "BLOOD_MUSIC_LANG": "ru",
             "BLOOD_SEARCH_DEBOUNCE_MS": "550",
         })
+        # First launch seeds explicit harness preferences. Once the app has
+        # written user state, do not override that state on restart; this lets
+        # the physical persistence audit test the real restore path.
+        state_file = self.home / ".config" / "yandexmusic-blood" / "state.json"
+        if not state_file.exists():
+            env["BLOOD_MUSIC_THEME"] = theme
+            env["BLOOD_MUSIC_LANG"] = "ru"
+
         log = (self.out / "logs" / "blood-runtime.log").open("ab")
         t0 = time.monotonic()
         proc = subprocess.Popen([str(Path(self.args.blood_binary).resolve())], cwd=str(BLOOD_ROOT), env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
@@ -623,6 +638,27 @@ class Sandbox:
 
     def shot(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
+        # GPUI/Rust places Vulkan content in a child window on X11; ImageMagick's
+        # `-window <client>` reads only the parent and can therefore capture a uniform
+        # blank rectangle. Crop the root window at the client geometry instead so
+        # descendant GPU windows are included for both applications.
+        try:
+            txt = self.check(["xwininfo", "-id", self.window], timeout=4.0, env=self.env)
+            ox = oy = width = height = None
+            for line in txt.splitlines():
+                if "Absolute upper-left X:" in line:
+                    ox = int(line.split(":", 1)[1].strip())
+                elif "Absolute upper-left Y:" in line:
+                    oy = int(line.split(":", 1)[1].strip())
+                elif "Width:" in line:
+                    width = int(line.split(":", 1)[1].strip())
+                elif "Height:" in line:
+                    height = int(line.split(":", 1)[1].strip())
+            if ox is not None and oy is not None and width and height:
+                self.check(["import", "-window", "root", "-crop", f"{width}x{height}+{ox}+{oy}", str(path)], timeout=10.0, env=self.env)
+                return
+        except Exception:
+            pass
         self.check(["import", "-window", self.window, str(path)], timeout=10.0, env=self.env)
 
 
@@ -666,10 +702,23 @@ def capture_app_states(sb: Sandbox, app: str, theme: str, shared: dict[str, Path
     records: list[dict] = []
     fixture_dir = shared["dir"]
     w, h = 1280, 800
+    # Blood draws the reference-style 20 px shadow/frame inside its own window.
+    # For visual parity captures, size the window 40 px larger and crop that frame so
+    # filenames/manifests represent the logical application surface, matching the cropped
+    # authorized Rust reference screenshots.
+    frame_inset = 20 if app == "blood" else 0
     if app == "blood":
         sb.blood_fixture = fixture_dir
         sb.theme = theme
-        sb.launch_blood(theme, w, h, fixture_dir)
+        # Screenshot passes are canonical fresh states per theme. Without this,
+        # the dark pass persists its theme into the light pass and falsely labels
+        # a restored dark window as light-theme evidence.
+        state_file = sb.home / ".config" / "yandexmusic-blood" / "state.json"
+        try:
+            state_file.unlink()
+        except FileNotFoundError:
+            pass
+        sb.launch_blood(theme, w + frame_inset * 2, h + frame_inset * 2, fixture_dir)
     else:
         sb.rust_fixture = prepare_rust_fixture(sb.work, shared, sb.cover_server.port)
         sb.theme = theme
@@ -678,11 +727,16 @@ def capture_app_states(sb: Sandbox, app: str, theme: str, shared: dict[str, Path
     def capture(name: str, action: str):
         p = out_root / app / theme / f"{name}.png"
         sb.shot(p)
+        if frame_inset:
+            im = Image.open(p).convert("RGB")
+            logical_w = max(1, im.width - frame_inset * 2)
+            logical_h = max(1, im.height - frame_inset * 2)
+            im.crop((frame_inset, frame_inset, frame_inset + logical_w, frame_inset + logical_h)).save(p)
         size = png_size(p)
         records.append({"app": app, "theme": theme, "name": name, "action": action, "file": str(p.relative_to(out_root)), "width": size[0], "height": size[1], "bytes": p.stat().st_size, "sha256": sha256_file(p)})
 
     for (width, height) in APP_SCREENSHOT_SIZES:
-        sb.x("windowsize", sb.window, str(width), str(height), env=sb.app_env(app))
+        sb.x("windowsize", sb.window, str(width + frame_inset * 2), str(height + frame_inset * 2), env=sb.app_env(app))
         time.sleep(0.3)
         sb.update_origin()
         for screen in SCREENS:
@@ -691,7 +745,7 @@ def capture_app_states(sb: Sandbox, app: str, theme: str, shared: dict[str, Path
         if screen != "stations":
             pass
     # Extra common screen at canonical 1024x800.
-    sb.x("windowsize", sb.window, "1024", "800", env=sb.app_env(app))
+    sb.x("windowsize", sb.window, str(1024 + frame_inset * 2), str(800 + frame_inset * 2), env=sb.app_env(app))
     time.sleep(0.35)
     sb.update_origin()
     drive_screen(sb, app, "home")
@@ -741,6 +795,7 @@ def cmd_screenshots(args: argparse.Namespace) -> int:
             "generated_at": now_iso(),
             "platform": "Linux x86_64 X11 Xvfb 1600x1000x24 (openbox + minimal _GTK_FRAME_EXTENTS compositor selector), Mesa lavapipe software Vulkan, private PulseAudio null sink with monitor reader",
             "fixture": "same 7-track synthetic fixture (library.json/queue.json + generated 8kHz tones) for both apps; covers generated deterministically",
+            "logical_capture_note": "Blood windows are captured 40 px larger and the app-drawn 20 px frame is cropped, so screenshot dimensions are logical application-surface sizes comparable to cropped Rust reference captures",
             "apps": {
                 "blood": str(Path(args.blood_binary).resolve()),
                 "rust": str(Path(args.rust_binary).resolve()),
@@ -992,7 +1047,8 @@ def cmd_audio(args: argparse.Namespace) -> int:
     try:
         sb.start()
         sb.metadata.start()
-        for app in ("blood", "rust"):
+        apps = ("blood", "rust") if args.app == "both" else (args.app,)
+        for app in apps:
             if app == "blood":
                 sb.blood_fixture = shared["dir"]
                 sb.theme = "dark"
@@ -1066,23 +1122,38 @@ def tree_pids(root: int) -> list[int]:
 
 
 def proc_usage(pid: int) -> dict:
-    rss_kib = pss_kib = ticks = 0
+    rss_kib = pss_kib = ticks = threads = voluntary = involuntary = 0
     for p in tree_pids(pid):
         try:
             for line in Path(f"/proc/{p}/status").read_text().splitlines():
                 if line.startswith("VmRSS:"):
                     rss_kib += int(line.split()[1])
+                elif line.startswith("voluntary_ctxt_switches:"):
+                    voluntary += int(line.split()[1])
+                elif line.startswith("nonvoluntary_ctxt_switches:"):
+                    involuntary += int(line.split()[1])
             try:
                 for line in Path(f"/proc/{p}/smaps_rollup").read_text().splitlines():
                     if line.startswith("Pss:"):
                         pss_kib += int(line.split()[1])
             except OSError:
                 pass
+            try:
+                threads += len(list(Path(f"/proc/{p}/task").iterdir()))
+            except OSError:
+                pass
             parts = Path(f"/proc/{p}/stat").read_text().split()
             ticks += int(parts[13]) + int(parts[14])
         except OSError:
             pass
-    return {"rss_mib": round(rss_kib / 1024.0, 3), "pss_mib": round(pss_kib / 1024.0, 3), "cpu_ticks": ticks}
+    return {
+        "rss_mib": round(rss_kib / 1024.0, 3),
+        "pss_mib": round(pss_kib / 1024.0, 3),
+        "cpu_ticks": ticks,
+        "threads": threads,
+        "voluntary_ctxt": voluntary,
+        "involuntary_ctxt": involuntary,
+    }
 
 
 def measure_usage(pid: int, seconds: float) -> dict:
@@ -1105,6 +1176,9 @@ def measure_usage(pid: int, seconds: float) -> dict:
         "rss_mib_peak": round(max(rss), 3),
         "pss_mib_peak": round(max(pss), 3),
         "cpu_percent_one_core": round(cpu, 3),
+        "threads_end": after["threads"],
+        "voluntary_ctxt_per_s": round((after["voluntary_ctxt"] - before["voluntary_ctxt"]) / elapsed, 3),
+        "involuntary_ctxt_per_s": round((after["involuntary_ctxt"] - before["involuntary_ctxt"]) / elapsed, 3),
     }
 
 
@@ -1177,7 +1251,7 @@ def tracks_tab_xy(sb: Sandbox) -> tuple[int, int]:
     return (345, 187)
 
 
-def start_playing(sb: Sandbox, app: str) -> None:
+def start_playing(sb: Sandbox, app: str, required: bool = True) -> bool:
     sb.key("ctrl+3", 0.45, app)
     tx, ty = tracks_tab_xy(sb)
     sb.click(tx, ty, 0.45, app)
@@ -1195,7 +1269,10 @@ def start_playing(sb: Sandbox, app: str) -> None:
             break
         time.sleep(0.15)
     if not started:
-        raise RuntimeError(f"{app}: playback did not create a PulseAudio sink input")
+        if required:
+            raise RuntimeError(f"{app}: playback did not create a PulseAudio sink input")
+        return False
+    return True
 
 
 def scroll_sample(sb: Sandbox, app: str, x: int, y: int) -> float:
@@ -1279,7 +1356,7 @@ def cmd_bench(args: argparse.Namespace) -> int:
         tracks = []
         for i in range(n):
             tracks.append({"id": f"bulk-{i:05d}", "title": f"Synthetic Tone {i:05d}", "artist": "Synthetic Fixture", "album": "Synthetic Fixture Album", "path": "tone-alpha.wav", "duration_ms": 45000, "tone_hz": 440, "kind": "tone"})
-        (d / "library.json").write_text(json.dumps({"schema": 1, "provenance": "Synthetic bulk benchmark fixture; generated non-musical tones only.", "tracks": tracks, "playlists": []}, ensure_ascii=False))
+        (d / "library.json").write_text(json.dumps({"schema": 2, "provenance": "Synthetic bulk benchmark fixture; generated non-musical tones only.", "tracks": tracks, "playlists": []}, ensure_ascii=False))
         bulk_dirs[n] = d
     sb = Sandbox(args)
     sb.cover_server = CoverServer(shared["covers"])

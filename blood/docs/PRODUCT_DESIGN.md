@@ -36,14 +36,17 @@
   like/remove/clear, transport controls/sliders, search debounce/error retry, theme/language
   toggles, provider mode display, honest Equalizer unsupported-DSP overlay and About info
   overlay, mock auth account overlay (start/approve/deny/expire/invalid scope/refresh/fail/
-  logout/live-blocked/close). Pointer drag gestures are not implemented; reorder uses
-  explicit clickable ↑/↓ controls.
+  logout/live-blocked/close), miniplayer, command palette (including Ctrl+K while a field is
+  focused and Unicode-insensitive filtering), track/queue/playlist context menus, pointer
+  drag reorder plus clickable ↑/↓ controls, playlist JSON/CSV/TXT export/import roundtrip,
+  validated local WAV import, playback-rate resampling and restart persistence in the local
+  non-secret state directory. Foreign/read-only playlists can be browsed/played/exported but
+  reject mutation.
 - **Performance choices**: fixed-size 16×16 flame mesh via `View.tris` (512 tris, no heap alloc
   per frame) instead of exceeding the 128-tri canvas cap; static canvas icons/covers memoized;
   playing UI progress invalidation only at 1 Hz while the 1 s timer still handles end/error/input
   promptly; no timer when idle/paused; search debounce 550ms; minimal deps; exact background
-  strips replace full-window/transparent-ring under-layers (a transparent 1px-bordered frame
-  quad still shades every frame pixel under the software renderer); bundled wgpu-native built
+  strips plus four tiny rounded-corner backing marks replace full-window/transparent-ring under-layers; bundled wgpu-native built
   from pinned source with the upstream `MemoryHints::MemoryUsage` hint and stripped; hinted
   Inter subset; `--opt=z` ELF; documented perf wins, negative experiments and residual
   software-rasterizer floor in `docs/BENCHMARKS.md`.
@@ -56,12 +59,13 @@
 ## Known debt / accepted gaps (audited honestly)
 
 - Procedural gradient flame differs from Rust's animated aura (accepted visual residual).
-- Pointer drag-reorder gestures are not implemented (clickable ↑/↓ buttons reorder instead);
-  playlist import/export-to-file, lyrics fetch and search suggestions/import link remain
-  blocked by the synthetic/local boundary and are recorded as BLOCKED in the real-click
-  interaction inventory rather than hidden. Equalizer is an honest unsupported-DSP panel,
-  not a fake DSP implementation. State is in-memory only (persists across navigation/resize,
-  not across process restart; no disk settings writes in the synthetic scope).
-- Complete full keyboard focus traversal/context menus and a fuller accessibility tree audit.
+- Lyrics/protected streams, live provider import and true DSP/time-stretch/crossfade remain
+  blocked by the service/platform boundary. Equalizer is an honest unsupported-DSP panel,
+  not a fake DSP implementation. KK/UZ localization covers core chrome with English fallback
+  rather than every string. Large lists use bounded pagination/result caps rather than a
+  fully viewport-recycling virtual list.
+- Local non-secret state now persists across restart (theme/language/sidebar/volume/queue/
+  playlists/imported synthetic WAV metadata/playback rate); it intentionally contains no
+  credential fields. Physical evidence covers restart restore and fixed-path import security.
 - Verify macOS ARM64 build/audio on real Apple hardware; validate live auth/music provider only
   if/when official authorized contracts and owner credentials exist.

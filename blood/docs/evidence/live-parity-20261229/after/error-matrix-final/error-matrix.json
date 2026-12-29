@@ -1,0 +1,223 @@
+{
+  "schema": 1,
+  "boundary": "deterministic local fixture hooks only; no network, no real provider statuses",
+  "queries": [
+    {
+      "query": "401",
+      "expected": "401",
+      "loading": {
+        "file": "401-loading.png",
+        "sha256": "14ce48065fb1e0be5e0088b42a0f27226a2fe40ccb6a6b05444dac327f17fe02",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "terminal": {
+        "file": "401-terminal.png",
+        "sha256": "2eb8ff12bec7bdaa7515192b200b1aeb907e81adfcc1283cd1ce69d803d1c2ba",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "status": "PASS",
+      "recovery_tone": {
+        "file": "401-recovery-tone.png",
+        "sha256": "0424857f810a523a499ba3bc5f761b11c815e898a9a565b3872bade349aa26cf",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "loading_terminal_mae": 2.5686,
+      "terminal_recovery_mae": 4.2251
+    },
+    {
+      "query": "403",
+      "expected": "403",
+      "loading": {
+        "file": "403-loading.png",
+        "sha256": "43c6fe63b1a2ebafe0b137ce6e567d7234562015f9e27252653d7b29b81262bd",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "terminal": {
+        "file": "403-terminal.png",
+        "sha256": "3cc42706ff589c83fa4e35a8eb327a817b9b19b812850cb8c8e06ae27b9f13e9",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "status": "PASS",
+      "recovery_tone": {
+        "file": "403-recovery-tone.png",
+        "sha256": "0424857f810a523a499ba3bc5f761b11c815e898a9a565b3872bade349aa26cf",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "loading_terminal_mae": 2.566,
+      "terminal_recovery_mae": 4.2205
+    },
+    {
+      "query": "429",
+      "expected": "429",
+      "loading": {
+        "file": "429-loading.png",
+        "sha256": "b550b5dbdbb25e54fa6074d9c9db470d794b2541083e74fb3ed5b4b6bfc9d9a2",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "terminal": {
+        "file": "429-terminal.png",
+        "sha256": "10511c450fbb5cd2160ad163891a9b47ea540b14feddcc0c4a4e5ceeb1597667",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "status": "PASS",
+      "recovery_tone": {
+        "file": "429-recovery-tone.png",
+        "sha256": "0424857f810a523a499ba3bc5f761b11c815e898a9a565b3872bade349aa26cf",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "loading_terminal_mae": 2.5615,
+      "terminal_recovery_mae": 4.2184
+    },
+    {
+      "query": "451",
+      "expected": "451",
+      "loading": {
+        "file": "451-loading.png",
+        "sha256": "9eac35a962f4d5503abc25c2fdeccbfda25e110bd1461622fe090ef2a9f8dcce",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "terminal": {
+        "file": "451-terminal.png",
+        "sha256": "076fc0861d9878002e2c07391906383a0d76068bd2579c2d0fe23fbd8dda4647",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "status": "PASS",
+      "recovery_tone": {
+        "file": "451-recovery-tone.png",
+        "sha256": "0424857f810a523a499ba3bc5f761b11c815e898a9a565b3872bade349aa26cf",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "loading_terminal_mae": 2.6118,
+      "terminal_recovery_mae": 4.2749
+    },
+    {
+      "query": "timeout",
+      "expected": "timeout",
+      "loading": {
+        "file": "timeout-loading.png",
+        "sha256": "4d8ca7c335a817d88d7f177eb2478e04293ab530750bae4c1e0f47ccd93dfeda",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "terminal": {
+        "file": "timeout-terminal.png",
+        "sha256": "8aa0acb04a1f65b982a14b40336a08055eb9850e8787b57ad25b4fceb3a76e22",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "status": "PASS",
+      "recovery_tone": {
+        "file": "timeout-recovery-tone.png",
+        "sha256": "0424857f810a523a499ba3bc5f761b11c815e898a9a565b3872bade349aa26cf",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "loading_terminal_mae": 2.5731,
+      "terminal_recovery_mae": 4.2314
+    },
+    {
+      "query": "offline",
+      "expected": "offline",
+      "loading": {
+        "file": "offline-loading.png",
+        "sha256": "c89d3ff9417489acd1235f110db867e446dcdb501e589613da83c60a569afa80",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "terminal": {
+        "file": "offline-terminal.png",
+        "sha256": "c1959426c8191bdf6cb21ea7a8b3931e02b07c9cb2c6d509719f9dc50016382d",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "status": "PASS",
+      "recovery_tone": {
+        "file": "offline-recovery-tone.png",
+        "sha256": "0424857f810a523a499ba3bc5f761b11c815e898a9a565b3872bade349aa26cf",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "loading_terminal_mae": 2.555,
+      "terminal_recovery_mae": 4.2161
+    },
+    {
+      "query": "error",
+      "expected": "error",
+      "loading": {
+        "file": "error-loading.png",
+        "sha256": "772d88a7252747f6ecedea5d7ada6822d60a1108421dc32bf91ae5e71048e312",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "terminal": {
+        "file": "error-terminal.png",
+        "sha256": "0c06bd92ec321355fa49a01ee9937027c6be307a3bf84faad98e789507a47c15",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "status": "PASS",
+      "recovery_tone": {
+        "file": "error-recovery-tone.png",
+        "sha256": "0424857f810a523a499ba3bc5f761b11c815e898a9a565b3872bade349aa26cf",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "loading_terminal_mae": 2.4937,
+      "terminal_recovery_mae": 4.1417
+    }
+  ]
+}

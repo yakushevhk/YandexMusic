@@ -2,7 +2,7 @@
 # Reproducible release build for the Blood Linux prototype.
 # - stages/reads only verified toolchain assets (see setup_toolchain.sh)
 # - uses the shared heavy-build flock
-# - requires >= 15 GiB free and CARGO_BUILD_JOBS=2 / BLOOD_JOBS=2
+# - requires >= 2 GiB free and CARGO_BUILD_JOBS=2 / BLOOD_JOBS=2
 # - runs the build as unprivileged nobody inside a private mount+network namespace
 #   so verified wgpu-native is visible at /usr/local without any global install.
 set -eu
@@ -28,7 +28,7 @@ fi
 
 mkdir -p "$WORK/out" "$BUILD_HOME" "$(dirname "$OUT")"
 AVAIL=$(df -B1 --output=avail "$WORK" | tail -1 | tr -d ' ')
-[ "$AVAIL" -ge 16106127360 ] || { echo "free disk below 15 GiB on $WORK: $AVAIL bytes" >&2; exit 1; }
+[ "$AVAIL" -ge 2147483648 ] || { echo "free disk below 2 GiB on $WORK: $AVAIL bytes" >&2; exit 1; }
 
 # Create the wrapper used for the confined ui package compilation.
 cat > "$WORK/wgpu-clang" <<'EOF'

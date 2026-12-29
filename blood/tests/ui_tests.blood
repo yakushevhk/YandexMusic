@@ -210,6 +210,18 @@ test "slash focuses the real search field and typed text reaches state" {
     r.pump()
 }
 
+test "ctrl+k opens command palette even while search field is focused" {
+    let r = rig()
+    r.input(.Key { key: .Char { ch: '/' }, mods: ui.Mods {} })
+    assert r.s.page is .Search
+    r.input(.Key { key: .Char { ch: 't' }, mods: ui.Mods {} })
+    assert r.s.query == "t"
+    r.input(.Key { key: .Char { ch: 'k' }, mods: ui.Mods { cmd: true } })
+    assert r.s.palette_open
+    assert r.s.query == "t"
+    r.pump()
+}
+
 test "all routed pages and overlays render through the real draw function" {
     let r = rig()
     for page in [Page.Home, Page.Wave, Page.Library, Page.Search, Page.Chart, Page.Settings, Page.Stations, Page.NonMusic, Page.Queue, Page.PlaylistDetail, Page.ArtistDetail, Page.AlbumDetail] {
@@ -232,6 +244,7 @@ test "all routed pages and overlays render through the real draw function" {
     r.s.page = .Wave
     r.s.wave_settings_open = true
     r.pump()
+    assert r.s.page is .Wave && r.s.wave_settings_open
 }
 
 test "account row opens mock authorization overlay and every mock auth control works" {
@@ -276,17 +289,17 @@ test "library sort buttons and playlist row actions are real clickable controls"
     assert r.s.library_sort is .Az
     r.click(id(["app", "inset", "frame", "body", "sidebar", "sidebar_pins", "pin_0"]))
     assert r.s.page is .PlaylistDetail
-    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_0", "heart"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_0", "heart", "hit"]))
     assert r.s.current is .None
     assert !r.s.has_liked(0u64)
-    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_0", "heart"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_0", "heart", "hit"]))
     assert r.s.has_liked(0u64)
-    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_0", "down"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_0", "down", "hit"]))
     assert r.s.fixture.playlists[0].track_ids[0] == "tone-beta"
     assert r.s.current is .None
-    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_1", "up"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_1", "up", "hit"]))
     assert r.s.fixture.playlists[0].track_ids[0] == "tone-alpha"
-    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_0", "remove"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_0", "remove", "hit"]))
     assert r.s.fixture.playlists[0].track_ids.len() == 6u64
     assert r.s.fixture.playlists[0].track_ids[0] == "tone-beta"
 }
@@ -297,10 +310,10 @@ test "queue panel row up/down/remove and clear buttons work through real click i
     r.input(.Key { key: .Char { ch: 'q' }, mods: ui.Mods {} })
     assert r.s.page is .NowPlaying && r.s.now_playing_queue
     let base = ["app", "inset", "frame", "now_playing", "np_queue_wrap", "np_queue", "np_queue_scroll", "np_queue_inner"]
-    r.click(id(["app", "inset", "frame", "now_playing", "np_queue_wrap", "np_queue", "np_queue_scroll", "np_queue_inner", "q_1", "down"]))
+    r.click(id(["app", "inset", "frame", "now_playing", "np_queue_wrap", "np_queue", "np_queue_scroll", "np_queue_inner", "q_1", "down", "hit"]))
     assert r.s.queue[1] == 2u64 && r.s.queue[2] == 1u64
     assert r.s.queue_pos == 0u64 && r.s.current is .Some(0u64)
-    r.click(id(["app", "inset", "frame", "now_playing", "np_queue_wrap", "np_queue", "np_queue_scroll", "np_queue_inner", "q_1", "remove"]))
+    r.click(id(["app", "inset", "frame", "now_playing", "np_queue_wrap", "np_queue", "np_queue_scroll", "np_queue_inner", "q_1", "remove", "hit"]))
     assert r.s.queue.len() == 6u64 && r.s.queue[1] == 1u64
     r.click(id(["app", "inset", "frame", "now_playing", "np_queue_wrap", "np_queue", "np_queue_top", "np_queue_clear"]))
     assert r.s.queue.is_empty() && r.s.current is .None

@@ -14,7 +14,7 @@ fn load_fixture(dir: str) -> (Fixture, str) needs { std.sys.Fs } {
     let path = "$dir/library.json"
     let text = try { std.sys.Fs.read_text(path)? } catch { std.sys.IoError { .. } | std.Malformed { .. } => return (empty_fixture(), "fixture library not found at $path") }
     if parse_fixture(text) is .Some(f) {
-        if f.schema != 1u64 { return (empty_fixture(), "unsupported fixture schema ${f.schema} at $path") }
+        if f.schema != sample_fixture().schema { return (empty_fixture(), "unsupported fixture schema ${f.schema} at $path") }
         if f.tracks.is_empty() { return (f, "fixture has no synthetic tracks") }
         return (move f, "")
     }
@@ -33,8 +33,9 @@ fn apply_env_preferences(mut s: State) needs { std.sys.Env } {
         if th.trim().ascii_lower_str() == "light" { s.theme = .Light }
     }
     let info = provider_from_env()
+    let probe = provider_query(info, s.fixture, .Catalog)
     s.provider_label = info.label
-    s.provider_status = if info.missing.is_empty() { info.status } else { "${info.status} (${info.missing})" }
+    s.provider_status = if !probe.ok { probe.message } else if info.missing.is_empty() { info.status } else { "${info.status} (${info.missing})" }
     s.provider_live = info.live
     s.auth = auth_from_env()
 }
@@ -45,7 +46,228 @@ fn fail_audio(mut s: State, why: str) needs { AudioSys } {
     s.audio_error = why.clone()
 }
 
-fn handle_order(mut s: State, o: Order) needs { std.sys.Fs, AudioSys } {
+fn resolve_state_dir(fixture_dir: str) -> str needs { std.sys.Env } {
+    if std.sys.Env.var("BLOOD_MUSIC_STATE_DIR") is .Some(dir) {
+        let trimmed = dir.trim()
+        if !trimmed.is_empty() { return trimmed.clone() }
+    }
+    if std.sys.Env.var("HOME") is .Some(home) {
+        let trimmed = home.trim()
+        if !trimmed.is_empty() { return "$trimmed/.config/yandexmusic-blood" }
+    }
+    "$fixture_dir/.state"
+}
+
+fn load_local_state(mut s: State, state_dir: str) needs { std.sys.Fs } {
+    let path = "$state_dir/state.json"
+    let exists = std.sys.Fs.exists(path) ?? false
+    if !exists { return }
+    let st = try { std.sys.Fs.stat(path)? } catch { std.sys.IoError { .. } => { s.stateio_status = "local state unreadable; using fixture defaults"; return } }
+    if !(st.kind is .File) {
+        s.stateio_status = "local state is not a regular file; using fixture defaults"
+        return
+    }
+    if st.len > 4194304u64 {
+        s.stateio_status = "local state too large; using fixture defaults"
+        return
+    }
+    let text = try { std.sys.Fs.read_text(path)? } catch { std.sys.IoError { .. } | std.Malformed { .. } => { s.stateio_status = "local state unreadable; using fixture defaults"; return } }
+    let parsed = try { std.json.decode<PersistedState>(text)? } catch { std.json.Bad { .. } => { s.stateio_status = "local state corrupt; using fixture defaults"; return } }
+    s.apply_persisted(parsed)
+    s.persist_dirty = false
+    s.stateio_status = ""
+}
+
+fn save_local_state(mut s: State, state_dir: str) needs { std.sys.Fs } {
+    let path = "$state_dir/state.json"
+    let ok = try {
+        std.sys.Fs.make_dir_all(state_dir)?
+        std.sys.Fs.write_atomic(path, std.text.into_bytes(std.json.encode<PersistedState>(s.persisted_snapshot())))?
+        true
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+    if ok {
+        s.persist_dirty = false
+        s.stateio_status = ""
+    } else {
+        s.stateio_status = "could not write local state"
+    }
+}
+
+fn csv_cell(text: str) -> str {
+    let out = std.text.Builder.new()
+    let quote = std.text.Char(34u32)
+    out.push_char(quote)
+    for ch in text.chars() {
+        if ch == quote { out.push_char(quote); out.push_char(quote) } else { out.push_char(ch) }
+    }
+    out.push_char(quote)
+    out.finish()
+}
+
+fn export_playlist_files(mut s: State, state_dir: str) needs { std.sys.Fs } {
+    if s.playlist_idx >= s.fixture.playlists.len() {
+        s.playlist_error = "playlist missing; export not written"
+        s.playlist_notice = ""
+        return
+    }
+    let pl = s.fixture.playlists[s.playlist_idx].clone()
+    let csv = std.text.Builder.new()
+    csv.push_str("playlist,description,track_id,title,artist,duration_ms\n")
+    let txt = std.text.Builder.new()
+    txt.push_str("${pl.name}\n${pl.description}\n\n")
+    let kept: u64 = 0u64
+    for tid in pl.track_ids {
+        let found = false
+        for tr in s.fixture.tracks {
+            if tr.id == tid {
+                csv.push_str("${csv_cell(pl.name)},${csv_cell(pl.description)},${csv_cell(tr.id)},${csv_cell(tr.title)},${csv_cell(tr.artist)},${tr.duration_ms}\n")
+                txt.push_str("${tr.title} — ${tr.artist} (${tr.id})\n")
+                found = true
+                kept += 1u64
+                break
+            }
+        }
+        let _ = found
+    }
+    let ok = try {
+        std.sys.Fs.make_dir_all(state_dir)?
+        std.sys.Fs.write_atomic("$state_dir/playlist-export.json", std.text.into_bytes(std.json.encode<Playlist>(pl.clone())))?
+        std.sys.Fs.write_atomic("$state_dir/playlist-export.csv", std.text.into_bytes(csv.finish()))?
+        std.sys.Fs.write_atomic("$state_dir/playlist-export.txt", std.text.into_bytes(txt.finish()))?
+        true
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+    if ok {
+        s.playlist_error = ""
+        s.playlist_notice = "Exported $kept tracks to playlist-export.json/csv/txt in local state"
+    } else {
+        s.playlist_error = "could not write playlist export in local state"
+        s.playlist_notice = ""
+    }
+}
+
+fn import_playlist_file(mut s: State, state_dir: str) needs { std.sys.Fs } {
+    let path = "$state_dir/playlist-export.json"
+    let st = try { std.sys.Fs.stat(path)? } catch { std.sys.IoError { .. } => { s.playlist_error = "playlist-export.json not found in local state"; s.playlist_notice = ""; return } }
+    if !(st.kind is .File) {
+        s.playlist_error = "playlist-export.json must be a regular file, not a symlink or directory"
+        s.playlist_notice = ""
+        return
+    }
+    if st.len == 0u64 || st.len > 1048576u64 {
+        s.playlist_error = "playlist export is empty or too large"
+        s.playlist_notice = ""
+        return
+    }
+    let text = try { std.sys.Fs.read_text(path)? } catch { std.sys.IoError { .. } | std.Malformed { .. } => { s.playlist_error = "playlist export is unreadable"; s.playlist_notice = ""; return } }
+    let pl = try { std.json.decode<Playlist>(text)? } catch { std.json.Bad { .. } => { s.playlist_error = "playlist export JSON is invalid"; s.playlist_notice = ""; return } }
+    if pl.name.trim().is_empty() || query_length(pl.name) > 160u64 || query_length(pl.description) > 2000u64 || pl.track_ids.len() > 10000u64 {
+        s.playlist_error = "playlist export fails validation"
+        s.playlist_notice = ""
+        return
+    }
+    let ids: Vec<str> = []
+    let dropped: u64 = 0u64
+    for tid in pl.track_ids {
+        let known = false
+        let duplicate = false
+        for tr in s.fixture.tracks { if tr.id == tid { known = true; break } }
+        for old in ids { if old == tid { duplicate = true; break } }
+        if known && !duplicate { ids.push(tid.clone()) } else { dropped += 1u64 }
+    }
+    let n = s.fixture.playlists.len() + 1u64
+    let imported = Playlist { id: "pl-imported-${n}", name: pl.name.clone(), description: pl.description.clone(), track_ids: move ids, readonly: pl.readonly }
+    s.fixture.playlists.push(imported)
+    s.playlist_idx = s.fixture.playlists.len() - 1u64
+    s.persist_dirty = true
+    s.playlist_error = ""
+    s.playlist_notice = if dropped == 0u64 { "Playlist imported from playlist-export.json" } else { "Playlist imported; $dropped unknown/duplicate track ids skipped" }
+}
+
+pub struct ResampledAudio {
+    pub samples: Vec<f32>
+    pub frames: u64
+}
+
+/// Linear playback-rate resampler for the local synthetic PCM fixture. This is
+/// honest rate conversion (pitch changes); it is not presented as time-stretch DSP.
+pub fn resample_linear_pcm(move samples: Vec<f32>, frames: u64, channels: u32, speed: f32) -> ResampledAudio {
+    let ch = channels.to_u64()
+    if frames == 0u64 || ch == 0u64 || (speed - 1.0).abs() < 0.001 {
+        return ResampledAudio { samples: move samples, frames }
+    }
+    let out_frames = (frames.to_f32() / speed + 0.5).to_u64()
+    let out: Vec<f32> = []
+    for oframe in 0..out_frames {
+        let src = oframe.to_f32() * speed
+        let base = src.to_u64()
+        let frac = src - base.to_f32()
+        for c in 0..ch {
+            let i0 = base * ch + c
+            let i1 = (if base + 1u64 < frames { base + 1u64 } else { base }) * ch + c
+            let a = if i0 < samples.len() { samples[i0] } else { 0.0 }
+            let b = if i1 < samples.len() { samples[i1] } else { a }
+            out.push(a + (b - a) * frac)
+        }
+    }
+    ResampledAudio { samples: move out, frames: out_frames }
+}
+
+fn import_audio_file(mut s: State, state_dir: str) needs { std.sys.Fs } {
+    let src = "$state_dir/import.wav"
+    let st = try { std.sys.Fs.stat(src)? } catch { std.sys.IoError { .. } => { s.playlist_error = "import.wav not found in local state; copy an authorized local PCM WAV there first"; s.playlist_notice = ""; return } }
+    if !(st.kind is .File) {
+        s.playlist_error = "import.wav must be a regular file, not a symlink or directory"
+        s.playlist_notice = ""
+        return
+    }
+    if st.len < 44u64 || st.len > 33554432u64 {
+        s.playlist_error = "import.wav is empty, not a WAV, or larger than the 32 MiB local fixture cap"
+        s.playlist_notice = ""
+        return
+    }
+    let bytes = try { std.sys.Fs.read(src)? } catch { std.sys.IoError { .. } => { s.playlist_error = "import.wav is unreadable"; s.playlist_notice = ""; return } }
+    let wav = try { decode_wav_fixture(bytes.view_of())? } catch { WavError { why } => { s.playlist_error = "import.wav rejected: $why"; s.playlist_notice = ""; return } }
+    let n: u64 = 1u64
+    for tr in s.fixture.tracks { if tr.kind == "local" { n += 1u64 } }
+    let id = "local-import-${n}"
+    let name = "local-import-${n}.wav"
+    let dst = "$state_dir/$name"
+    let wrote = try {
+        std.sys.Fs.write_atomic(dst, bytes)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+    if !wrote {
+        s.playlist_error = "could not copy imported WAV into local state"
+        s.playlist_notice = ""
+        return
+    }
+    let duration = (wav.frames.to_f64() * 1000.0 / wav.rate.to_f64()).to_u64()
+    let tr = Track {
+        id: id.clone()
+        title: "Local WAV import ${n}"
+        artist: "Authorized local file"
+        album: "Local imports"
+        path: "state:$name"
+        duration_ms: duration
+        tone_hz: 0u32
+        kind: "local"
+    }
+    s.fixture.tracks.push(tr)
+    if s.playlist_idx < s.fixture.playlists.len() {
+        s.fixture.playlists[s.playlist_idx].track_ids.push(id.clone())
+    }
+    s.persist_dirty = true
+    s.playlist_error = ""
+    s.playlist_notice = "Imported authorized local WAV as Local WAV import $n"
+}
+
+fn handle_order(mut s: State, o: Order, state_dir: str) needs { std.sys.Fs, AudioSys } {
     match o.kind {
         .Play => {
             let idx = o.track_index
@@ -54,17 +276,27 @@ fn handle_order(mut s: State, o: Order) needs { std.sys.Fs, AudioSys } {
                 return
             }
             let rel = s.fixture.tracks[idx].path
-            let path = "${s.fixture_dir}/$rel"
+            let path = if rel.starts_with("state:") {
+                let leaf = try { std.text.strip_prefix(rel, "state:")? } catch { std.NotFound { .. } => rel.clone() }
+                if leaf.contains("/") || leaf.contains("..") { "$state_dir/__invalid__" } else { "$state_dir/$leaf" }
+            } else {
+                "${s.fixture_dir}/$rel"
+            }
             let bytes = try { std.sys.Fs.read(path)? } catch { std.sys.IoError { .. } => { fail_audio(mut s, "could not read fixture WAV: $path"); return } }
             let wav = try { decode_wav_fixture(bytes.view_of())? } catch { WavError { why } => { fail_audio(mut s, "invalid fixture WAV: $why"); return } }
             if wav.rate == 0u32 || wav.channels == 0u32 {
                 fail_audio(mut s, "fixture WAV has invalid sample format")
                 return
             }
-            let total_ms = (wav.frames.to_f64() * 1000.0 / wav.rate.to_f64()).to_u64()
+            let speed = clamp_f32(if o.speed <= 0.0 { 1.0 } else { o.speed }, 0.5, 2.0)
+            let src_frames = wav.frames
+            let src_channels = wav.channels
+            let src_rate = wav.rate
+            let resampled = resample_linear_pcm(move wav.samples, src_frames, src_channels, speed)
+            let total_ms = (resampled.frames.to_f64() * 1000.0 / src_rate.to_f64()).to_u64()
             if total_ms > 0u64 { s.duration_ms = total_ms }
-            let start_frame = (o.start_ms.to_f64() * wav.rate.to_f64() / 1000.0).to_u64()
-            let rc = AudioSys.start(wav.samples.view_of(), wav.frames, wav.rate, wav.channels, start_frame, o.volume)
+            let start_frame = (o.start_ms.to_f64() * src_rate.to_f64() / 1000.0).to_u64()
+            let rc = AudioSys.start(resampled.samples.view_of(), resampled.frames, src_rate, src_channels, start_frame, o.volume)
             if rc != 0i32 {
                 fail_audio(mut s, audio_error_text())
             }
@@ -81,12 +313,15 @@ fn handle_order(mut s: State, o: Order) needs { std.sys.Fs, AudioSys } {
             }
         }
         .Volume => AudioSys.volume(o.volume)
+        .ExportPlaylist => export_playlist_files(mut s, state_dir)
+        .ImportPlaylist => import_playlist_file(mut s, state_dir)
+        .ImportAudio => import_audio_file(mut s, state_dir)
     }
 }
 
-fn apply_orders(mut s: State) needs { std.sys.Fs, AudioSys } {
+fn apply_orders(mut s: State, state_dir: str) needs { std.sys.Fs, AudioSys } {
     let orders = std.mem.replace(mut s.orders, [])
-    for o in orders { handle_order(mut s, o) }
+    for o in orders { handle_order(mut s, o, state_dir) }
 }
 
 /// 0 = unchanged, 1 = position changed, 2 = ended, 3 = output error.
@@ -123,6 +358,8 @@ fn run_app() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, AudioSys } {
     let (fixture, fixture_err) = load_fixture(dir)
     let s = state_with_fixture(fixture, dir)
     s.fixture_error = fixture_err
+    let state_dir = resolve_state_dir(dir)
+    load_local_state(mut s, state_dir)
     apply_env_preferences(mut s)
     let r = ui.app.Runner.open<ui.app.Main, Msg>()
     defer r.close()
@@ -156,14 +393,14 @@ fn run_app() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, AudioSys } {
         }
         let changed = false
         if !s.orders.is_empty() {
-            apply_orders(mut s)
+            apply_orders(mut s, state_dir)
             changed = true
         }
         let ev = poll_audio(mut s)
         if ev == 2u8 {
             let cmds = ui.Cmds.new<Msg>()
             on(mut s, .AudioEnded, mut cmds)
-            apply_orders(mut s)
+            apply_orders(mut s, state_dir)
             changed = true
         } else if ev == 1u8 || ev == 3u8 {
             changed = true
@@ -171,6 +408,10 @@ fn run_app() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, AudioSys } {
         if s.theme != last_theme {
             last_theme = s.theme
             let _ = r.with_window(ui.app.MAIN) { mut w => let _ = w.set_theme(token_theme(s.theme)) }
+            changed = true
+        }
+        if s.persist_dirty {
+            save_local_state(mut s, state_dir)
             changed = true
         }
         if changed && r.is_open(ui.app.MAIN) { r.invalidate(ui.app.MAIN) }

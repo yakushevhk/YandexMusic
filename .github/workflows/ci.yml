@@ -46,6 +46,32 @@ jobs:
       - name: Build release binary
         run: cargo build --release --locked --bin yandexfast
 
+
+  blood-linux:
+    name: Blood Linux checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install Blood native toolchain dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang curl unzip pkg-config libwayland-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev libxkbcommon-dev libxcb1-dev libxcb-randr0-dev
+      - name: Fetch pinned Blood and wgpu-native toolchain
+        run: |
+          mkdir -p /var/tmp/opencode-blood-toolchain /var/tmp/opencode-blood-work
+          (cd blood && sh scripts/setup_toolchain.sh /var/tmp/opencode-blood-toolchain)
+      - name: Compile Blood evidence scripts
+        working-directory: blood
+        run: python3 -m py_compile scripts/*.py
+      - name: Run isolated Blood check, lint and tests
+        working-directory: blood
+        run: |
+          sudo env BLOOD_TOOLCHAIN_DIR=/var/tmp/opencode-blood-toolchain BLOOD_WORK=/var/tmp/opencode-blood-work sh scripts/test_linux.sh
+      - name: Build isolated Blood release binary
+        working-directory: blood
+        run: |
+          sudo env BLOOD_TOOLCHAIN_DIR=/var/tmp/opencode-blood-toolchain BLOOD_WORK=/var/tmp/opencode-blood-work sh scripts/build_linux.sh /var/tmp/opencode-blood-work/out-ci/yandexmusic-blood
+
   dependency-audit:
     name: Dependency advisory audit
     runs-on: ubuntu-latest

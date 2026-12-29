@@ -170,10 +170,10 @@ test "playlist play all, single track, empty playlist, add to queue and detail n
     assert s.queue == [4u64, 1u64]
     // Empty playlist fixture.
     let empty = Fixture {
-        schema: 1u64
+        schema: 2u64
         provenance: "synthetic"
         tracks: sample_fixture().tracks
-        playlists: [Playlist { id: "empty", name: "Empty", description: "", track_ids: [] }]
+        playlists: [Playlist { id: "empty", name: "Empty", description: "", track_ids: [], readonly: false }]
     }
     let s2 = state_with_fixture(move empty, "fixtures")
     send_once(mut s2, .PlayAll(0u64))
@@ -378,7 +378,7 @@ test "shipped synthetic fixtures decode and match declared metadata" {
         let f = parse_fixture(text)
         assert f is .Some(_)
         if f is .Some(fx) {
-            assert fx.schema == 1u64 && fx.tracks.len() == 7u64
+            assert fx.schema == 2u64 && fx.tracks.len() == 7u64
             for i in 0..fx.tracks.len() {
                 let t = fx.tracks[i]
                 let bytes = std.sys.Fs.read("fixtures/${t.path}")?
@@ -497,9 +497,12 @@ test "playlist mutation controls update synthetic state and report errors" {
     send_once(mut st, .PlaylistCoverChanged("cover.png"))
     send_once(mut st, .ApplyPlaylistCover)
     assert st.playlist_notice.ascii_lower_str().contains("cover")
-    // export is blocked with visible error; delete single playlist blocked
+    // export is asynchronous through the native order layer; no immediate error
     send_once(mut st, .ExportPlaylist)
-    assert st.playlist_error.contains("заблокирован")
+    assert st.playlist_error.is_empty()
+    assert st.orders[st.orders.len() - 1u64].kind is .ExportPlaylist
+    send_once(mut st, .ImportPlaylist)
+    assert st.orders[st.orders.len() - 1u64].kind is .ImportPlaylist
     send_once(mut st, .DeletePlaylist)
     assert st.playlist_error.ascii_lower_str().contains("единственный")
     send_once(mut st, .PlaylistMore)
@@ -626,4 +629,217 @@ test "state persists across navigation and resize events" {
     assert st.eq_open && st.w == 600.0
     send_once(mut st, .CloseOverlay)
     assert !st.eq_open
+}
+
+test "localization cycles through four declared interface locales" {
+    let st = test_state()
+    assert st.lang is .Ru
+    send_once(mut st, .ToggleLang)
+    assert st.lang is .En
+    send_once(mut st, .ToggleLang)
+    assert st.lang is .Kk
+    send_once(mut st, .ToggleLang)
+    assert st.lang is .Uz
+    send_once(mut st, .ToggleLang)
+    assert st.lang is .Ru
+}
+
+test "deterministic provider error hooks expose distinct statuses without network" {
+    assert query_error_text("401").contains("401")
+    assert query_error_text("403").contains("403")
+    assert query_error_text("429").contains("429")
+    assert query_error_text("451").contains("451")
+    assert query_error_text("timeout").contains("timeout")
+    assert query_error_text("offline").contains("offline")
+    assert query_error_text("unknown").contains("synthetic")
+}
+
+test "context menu actions play queue like remove and reorder deterministically" {
+    let st = test_state()
+    send_once(mut st, .PlayTrack(0u64))
+    assert st.queue.len() == 1u64
+    send_once(mut st, .OpenTrackMenu(4u64))
+    assert st.context_menu_open && st.context_menu_kind is .Track && st.context_track == 4u64
+    send_once(mut st, .ContextPlayNext)
+    assert !st.context_menu_open
+    assert st.queue[st.queue_pos + 1u64] == 4u64
+    send_once(mut st, .OpenTrackMenu(4u64))
+    send_once(mut st, .ContextToggleLike)
+    assert !st.has_liked(4u64)
+    send_once(mut st, .OpenTrackMenu(1u64))
+    send_once(mut st, .ContextAddQueue)
+    assert st.queue.len() == 3u64
+    send_once(mut st, .OpenQueueMenu(st.queue_pos + 1u64))
+    assert st.context_menu_kind is .QueueRow
+    send_once(mut st, .ContextMoveDown)
+    assert st.queue[st.queue_pos + 2u64] == 4u64
+    send_once(mut st, .OpenQueueMenu(st.queue_pos + 2u64))
+    send_once(mut st, .ContextRemove)
+    assert st.queue.len() == 2u64
+}
+
+test "playlist and queue pointer drag reorder uses vertical row deltas" {
+    let st = test_state()
+    let first = st.playlist_track_indices(0u64)[0]
+    send_once(mut st, .PlaylistDrag { row: 0u64, kind: .Start, y: 100.0 })
+    send_once(mut st, .PlaylistDrag { row: 0u64, kind: .Move, y: 151.0 })
+    send_once(mut st, .PlaylistDrag { row: 0u64, kind: .End, y: 151.0 })
+    assert st.playlist_track_indices(0u64)[1] == first
+    send_once(mut st, .TogglePlay)
+    let qfirst = st.queue[0]
+    send_once(mut st, .QueueDrag { row: 0u64, kind: .Start, y: 100.0 })
+    send_once(mut st, .QueueDrag { row: 0u64, kind: .Move, y: 151.0 })
+    send_once(mut st, .QueueDrag { row: 0u64, kind: .End, y: 151.0 })
+    assert st.queue[1] == qfirst
+}
+
+test "search suggestion message applies fixture title and starts search" {
+    let st = test_state()
+    send_once(mut st, .Go(.Search))
+    send_once(mut st, .ApplySearchSuggestion(0u64))
+    assert st.query == "Synthetic Tone Alpha"
+    assert st.search_phase is .Loading
+    let gen = st.search_gen
+    send_once(mut st, .SearchFinish(gen))
+    assert st.search_results.contains(0u64)
+}
+
+test "persisted snapshot roundtrip restores supported settings queue and library state" {
+    let st = test_state()
+    send_once(mut st, .ToggleTheme)
+    send_once(mut st, .ToggleLang)
+    send_once(mut st, .TogglePlay)
+    send_once(mut st, .NextTrack)
+    send_once(mut st, .VolumeChanged(0.37))
+    send_once(mut st, .TogglePlaylistPin)
+    let snap = st.persisted_snapshot()
+    let encoded = std.json.encode<PersistedState>(snap)
+    let decoded = std.json.decode<PersistedState>(encoded) ?? st.persisted_snapshot()
+    let restored = test_state()
+    restored.apply_persisted(decoded)
+    assert restored.theme is .Light
+    assert restored.lang is .En
+    assert restored.queue == st.queue
+    assert restored.queue_pos == st.queue_pos
+    assert restored.current == st.current
+    assert (restored.volume - 0.37).abs() < 0.011
+    assert restored.playlist_pinned == st.playlist_pinned
+}
+
+test "persisted snapshot validation drops out-of-range queue and indices" {
+    let st = test_state()
+    let snap = st.persisted_snapshot()
+    snap.queue = [9999u64, 0u64]
+    snap.queue_pos = 9u64
+    snap.liked = [9999u64, 1u64]
+    snap.playlist_idx = 99u64
+    st.apply_persisted(snap)
+    assert st.queue == [0u64]
+    assert st.queue_pos == 0u64
+    assert st.liked.contains(1u64) && !st.liked.contains(9999u64)
+    assert st.playlist_idx == 0u64
+}
+
+test "playlist delete requires confirmation and undo restores playlist at original index" {
+    let st = test_state()
+    send_once(mut st, .CreatePlaylist)
+    assert st.fixture.playlists.len() == 2u64
+    send_once(mut st, .OpenPlaylist(1u64))
+    send_once(mut st, .DeletePlaylist)
+    assert st.playlist_delete_confirm
+    assert st.fixture.playlists.len() == 2u64
+    send_once(mut st, .DeletePlaylist)
+    assert !st.playlist_delete_confirm
+    assert st.fixture.playlists.len() == 1u64
+    assert st.deleted_playlist is .Some(_)
+    assert st.page is .Library
+    send_once(mut st, .UndoDeletePlaylist)
+    assert st.fixture.playlists.len() == 2u64
+    assert st.playlist_idx == 1u64
+    assert st.page is .PlaylistDetail
+    assert st.deleted_playlist is .None
+}
+
+test "playback speed cycles bounded rates and reloads current local audio order" {
+    let st = test_state()
+    assert st.playback_speed == 1.0
+    send_once(mut st, .PlayTrack(0u64))
+    send_once(mut st, .CyclePlaybackSpeed)
+    assert st.playback_speed == 1.25
+    assert st.orders[st.orders.len() - 1u64].kind is .Play
+    assert st.orders[st.orders.len() - 1u64].speed == 1.25
+    send_once(mut st, .CyclePlaybackSpeed)
+    assert st.playback_speed == 1.5
+    send_once(mut st, .CyclePlaybackSpeed)
+    assert st.playback_speed == 0.75
+    send_once(mut st, .CyclePlaybackSpeed)
+    assert st.playback_speed == 1.0
+}
+
+test "linear PCM playback-rate resampler changes frame count and preserves channel count" {
+    let input: Vec<f32> = []
+    for i in 0..1000u64 { input.push(i.to_f32() / 1000.0); input.push(-0.5) }
+    let fast = resample_linear_pcm(input.clone(), 1000u64, 2u32, 2.0)
+    assert fast.frames == 500u64
+    assert fast.samples.len() == 1000u64
+    let slow = resample_linear_pcm(move input, 1000u64, 2u32, 0.5)
+    assert slow.frames == 2000u64
+    assert slow.samples.len() == 4000u64
+}
+
+test "command palette opens filters and dispatches mapped command" {
+    let st = test_state()
+    send_once(mut st, .TogglePalette)
+    assert st.palette_open
+    send_once(mut st, .PaletteQueryChanged("chart"))
+    assert st.palette_query == "chart"
+    send_once(mut st, .PaletteCommand(4u64))
+    assert !st.palette_open
+    assert st.page is .Chart
+}
+
+test "command palette unicode filtering is case-insensitive" {
+    let st = test_state()
+    st.palette_query = "чар"
+    assert palette_matches(st, "Чарт")
+    st.palette_query = "chart"
+    assert palette_matches(st, "Chart")
+    st.palette_query = "xyz"
+    assert !palette_matches(st, "Чарт")
+}
+
+test "miniplayer toggles and Escape restores full interface" {
+    let st = test_state()
+    send_once(mut st, .ToggleMiniplayer)
+    assert st.miniplayer_open
+    send_once(mut st, .CloseOverlay)
+    assert !st.miniplayer_open
+}
+
+test "local audio import is a validated asynchronous order, not a fake instant success" {
+    let st = test_state()
+    send_once(mut st, .ImportAudio)
+    assert st.orders[st.orders.len() - 1u64].kind is .ImportAudio
+    assert st.playlist_error.is_empty()
+}
+
+test "foreign playlist mutations are rejected as read-only" {
+    let st = test_state()
+    st.fixture.playlists[0].readonly = true
+    st.playlist_name_input = "Foreign write attempt"
+    let before_name = st.fixture.playlists[0].name.clone()
+    let before_desc = st.fixture.playlists[0].description.clone()
+    let before_len = st.fixture.playlists[0].track_ids.len()
+    send_once(mut st, .RenamePlaylist)
+    assert st.fixture.playlists[0].name == before_name
+    assert st.playlist_error.contains("read-only") || st.playlist_error.contains("только для чтения")
+    send_once(mut st, .ApplyPlaylistDesc)
+    assert st.fixture.playlists[0].description == before_desc
+    send_once(mut st, .PlaylistMoveDown(0u64))
+    assert st.fixture.playlists[0].track_ids.len() == before_len
+    assert st.fixture.playlists[0].track_ids[0] == "tone-alpha"
+    send_once(mut st, .PlaylistRemove(0u64))
+    assert st.fixture.playlists[0].track_ids.len() == before_len
+    send_once(mut st, .DeletePlaylist)
+    assert st.fixture.playlists.len() == 1u64
 }

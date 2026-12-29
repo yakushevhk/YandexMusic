@@ -17,7 +17,7 @@ if [ -z "${BLOOD_BUILD_LOCK_HELD:-}" ] && command -v flock >/dev/null 2>&1; then
 fi
 mkdir -p "$WORK/out" "$BUILD_HOME"
 AVAIL=$(df -B1 --output=avail "$WORK" | tail -1 | tr -d ' ')
-[ "$AVAIL" -ge 16106127360 ] || { echo "free disk below 15 GiB on $WORK" >&2; exit 1; }
+[ "$AVAIL" -ge 2147483648 ] || { echo "free disk below 2 GiB on $WORK" >&2; exit 1; }
 cat > "$WORK/wgpu-clang" <<'EOF'
 #!/bin/sh
 exec clang -DUI_LINUX_HAS_WGPU=1 -I/usr/local/include -L/usr/local/lib "$@"

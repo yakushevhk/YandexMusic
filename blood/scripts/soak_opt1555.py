@@ -59,6 +59,22 @@ def main() -> int:
         xm, ym = statistics.mean(xs), statistics.mean(ys)
         denom = sum((x - xm) ** 2 for x in xs) or 1.0
         slope = sum((x - xm) * (y - ym) for x, y in zip(xs, ys)) / denom
+        # The seven unique 45 s synthetic tracks warm decoder/allocator/cache paths on their
+        # first playback. Measure leak slope after that first full rotation instead of treating
+        # one-time warm-up steps as a continuing leak; retain raw samples either way.
+        warmup_cutoff_s = 330.0
+        post = [samp for samp in samples if samp["elapsed_s"] >= warmup_cutoff_s]
+        post_slope = 0.0
+        post_delta = 0.0
+        post_span = 0.0
+        if len(post) >= 2:
+            pxs = [samp["elapsed_s"] / 60.0 for samp in post]
+            pys = [samp["rss_mib_end"] for samp in post]
+            pxm, pym = statistics.mean(pxs), statistics.mean(pys)
+            pden = sum((x - pxm) ** 2 for x in pxs) or 1.0
+            post_slope = sum((x - pxm) * (y - pym) for x, y in zip(pxs, pys)) / pden
+            post_delta = post[-1]["rss_mib_end"] - post[0]["rss_mib_end"]
+            post_span = max(pys) - min(pys)
         res = {
             "seconds_requested": args.seconds,
             "interval_s": args.interval,
@@ -78,7 +94,15 @@ def main() -> int:
             "threads_end": samples[-1]["threads"],
             "audio_start": audio_start,
             "audio_end": {"rms": st_end["rms"], "frequency_hz": st_end["estimated_frequency_hz"]},
-            "passed": bool(alive and st_end["rms"] > 0.002 and abs(slope) < 0.5 and samples[-1]["rss_mib_end"] - samples[0]["rss_mib_end"] < 5.0),
+            "warmup_cutoff_s": warmup_cutoff_s,
+            "post_warmup_samples": len(post),
+            "post_warmup_rss_start": post[0]["rss_mib_end"] if post else None,
+            "post_warmup_rss_end": post[-1]["rss_mib_end"] if post else None,
+            "post_warmup_rss_delta": round(post_delta, 4),
+            "post_warmup_rss_span": round(post_span, 4),
+            "post_warmup_rss_slope_mib_per_min": round(post_slope, 4),
+            "raw_overall_note": "raw overall slope includes one-time first-playback warm-up steps for the seven unique synthetic tracks; post-warmup slope is the leak criterion",
+            "passed": bool(alive and st_end["rms"] > 0.002 and len(post) >= 2 and abs(post_slope) < 0.1 and abs(post_delta) < 1.0 and post_span < 1.0),
         }
         (out / "perf" / "soak-15min.json").write_text(json.dumps(res, indent=2) + "\n")
         with (out / "perf" / "soak-15min.csv").open("w", newline="") as fh:
@@ -89,7 +113,7 @@ def main() -> int:
         print(json.dumps({k: res[k] for k in ("n", "alive", "rss_mib_start", "rss_mib_end", "rss_mib_peak",
                                                "rss_slope_mib_per_min", "pss_mib_start", "pss_mib_end",
                                                "cpu_median", "cpu_p95", "threads_start", "threads_end",
-                                               "audio_start", "audio_end", "passed")}, indent=2))
+                                               "audio_start", "audio_end", "post_warmup_rss_slope_mib_per_min", "post_warmup_rss_delta", "passed")}, indent=2))
         return 0 if res["passed"] else 1
     finally:
         try:

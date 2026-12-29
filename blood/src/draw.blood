@@ -15,8 +15,123 @@ priv enum IconName {
 @derive(Copy, Eq)
 priv enum BtnKind { Primary, Secondary, Ghost, Danger, Outline }
 
+priv fn kk_en(en: str) -> str {
+    match en {
+        "Search" => "Іздеу"
+        "My Vibe" => "Менің толқыным"
+        "For you and Trends" => "Сізге арналған және Трендтер"
+        "Books and Podcasts" => "Кітаптар мен подкасттар"
+        "My Collection" => "Менің жинағым"
+        "Play" => "Ойнау"
+        "Pause or play" => "Кідірту немесе ойнау"
+        "Next track" => "Келесі трек"
+        "Previous track" => "Алдыңғы трек"
+        "Queue" => "Кезек"
+        "Now playing" => "Қазір ойнатылуда"
+        "Settings" => "Параметрлер"
+        "Chart" => "Чарт"
+        "Stations" => "Станциялар"
+        "Create playlist" => "Плейлист жасау"
+        "Playlist" => "Плейлист"
+        "Tracks" => "Тректер"
+        "Albums" => "Альбомдар"
+        "Artists" => "Орындаушылар"
+        "Playlists" => "Плейлистер"
+        "All" => "Барлығы"
+        "Close" => "Жабу"
+        "Cancel" => "Болдырмау"
+        "Undo" => "Болдырмау"
+        "Delete" => "Жою"
+        "Confirm delete" => "Жоюды растау"
+        "Rename" => "Атын өзгерту"
+        "Description" => "Сипаттама"
+        "Cover" => "Мұқаба"
+        "Private" => "Жеке"
+        "Pin" => "Бекіту"
+        "Add to favorites" => "Таңдаулыларға қосу"
+        "Remove from favorites" => "Таңдаулылардан алу"
+        "Add to queue" => "Кезекке қосу"
+        "Play next" => "Келесі болып ойнау"
+        "Move up" => "Жоғары жылжыту"
+        "Move down" => "Төмен жылжыту"
+        "Remove from list" => "Тізімнен жою"
+        "Export JSON/CSV/TXT" => "JSON/CSV/TXT экспорттау"
+        "Import JSON" => "JSON импорттау"
+        "Import WAV" => "WAV импорттау"
+        "Miniplayer" => "Шағын плеер"
+        "Dark theme" => "Қараңғы тема"
+        "Interface language" => "Интерфейс тілі"
+        "Nothing is playing" => "Ештеңе ойнатылмайды"
+        "Queue is empty" => "Кезек бос"
+        "No tracks match" => "Тректер табылмады"
+        "Track, album, artist" => "Трек, альбом, орындаушы"
+        _ => en.clone()
+    }
+}
+
+priv fn uz_en(en: str) -> str {
+    match en {
+        "Search" => "Qidiruv"
+        "My Vibe" => "Mening to‘lqinim"
+        "For you and Trends" => "Siz uchun va Trendlar"
+        "Books and Podcasts" => "Kitoblar va podkastlar"
+        "My Collection" => "Mening kolleksiyam"
+        "Play" => "Ijro etish"
+        "Pause or play" => "Pauza yoki ijro"
+        "Next track" => "Keyingi trek"
+        "Previous track" => "Oldingi trek"
+        "Queue" => "Navbat"
+        "Now playing" => "Hozir ijro etilmoqda"
+        "Settings" => "Sozlamalar"
+        "Chart" => "Chart"
+        "Stations" => "Stansiyalar"
+        "Create playlist" => "Pleylist yaratish"
+        "Playlist" => "Pleylist"
+        "Tracks" => "Treklar"
+        "Albums" => "Albomlar"
+        "Artists" => "Ijrochilar"
+        "Playlists" => "Pleylistlar"
+        "All" => "Barchasi"
+        "Close" => "Yopish"
+        "Cancel" => "Bekor qilish"
+        "Undo" => "Bekor qilish"
+        "Delete" => "O‘chirish"
+        "Confirm delete" => "O‘chirishni tasdiqlash"
+        "Rename" => "Nomini o‘zgartirish"
+        "Description" => "Tavsif"
+        "Cover" => "Muqova"
+        "Private" => "Shaxsiy"
+        "Pin" => "Mahkamlash"
+        "Add to favorites" => "Sevimlilarga qo‘shish"
+        "Remove from favorites" => "Sevimlilardan olish"
+        "Add to queue" => "Navbatga qo‘shish"
+        "Play next" => "Keyingi navbatda ijro"
+        "Move up" => "Yuqoriga ko‘chirish"
+        "Move down" => "Pastga ko‘chirish"
+        "Remove from list" => "Ro‘yxatdan o‘chirish"
+        "Export JSON/CSV/TXT" => "JSON/CSV/TXT eksport"
+        "Import JSON" => "JSON import"
+        "Import WAV" => "WAV import"
+        "Miniplayer" => "Mini-pleer"
+        "Dark theme" => "Qorong‘u tema"
+        "Interface language" => "Interfeys tili"
+        "Nothing is playing" => "Hech narsa ijro etilmayapti"
+        "Queue is empty" => "Navbat bo‘sh"
+        "No tracks match" => "Mos treklar topilmadi"
+        "Track, album, artist" => "Trek, albom, ijrochi"
+        _ => en.clone()
+    }
+}
+
 priv fn t(s: State, ru: str, en: str) -> str {
-    if s.lang is .Ru { ru.clone() } else { en.clone() }
+    match s.lang {
+        .Ru => ru.clone()
+        .En => en.clone()
+        // KK/UZ cover the core shell/player vocabulary; untranslated long-form
+        // strings deliberately fall back to English and the matrix marks them PARTIAL.
+        .Kk => kk_en(en)
+        .Uz => uz_en(en)
+    }
 }
 
 priv fn ts(mut v: ui.View<Msg>, color: ui.Color, size: f32, face: u8) -> ui.StyleId {
@@ -101,14 +216,14 @@ priv fn cover_box(mut v: ui.View<Msg>, key: str, size: f32, index: u64, radius: 
     })
 }
 
-priv fn flame_canvas(mut v: ui.View<Msg>, p: Palette, key: str, fw: f32, fh: f32, light: bool, wave: bool) {
+priv fn flame_canvas(mut v: ui.View<Msg>, p: Palette, key: str, fw: f32, fh: f32, light: bool, wave: bool, lite: bool) {
     // View.tris mesh (16x16) avoids the 128-triangle per-canvas cap while keeping
     // smooth Gouraud shading; fixed-size arrays only (no per-frame heap allocations).
     let _ = key
     let _ = p
-    let cols: u64 = 16u64
-    let rows: u64 = 16u64
-    let n: u64 = 17u64
+    let cols: u64 = if lite { 2u64 } else { 16u64 }
+    let rows: u64 = if lite { 2u64 } else { 16u64 }
+    let n: u64 = cols + 1u64
     let base = if wave {
         if light { ui.Color.from_rgb(0xc9c3c9u32, 1.0) } else { ui.Color.from_rgb(0x1a0f1au32, 1.0) }
     } else if light { ui.Color.from_rgb(0xf7f7f7u32, 1.0) } else { ui.Color.from_rgb(0x121212u32, 1.0) }
@@ -299,6 +414,109 @@ priv fn frame_base_color(s: State, p: Palette) -> ui.Color {
     if s.theme is .Dark { ui.Color.from_rgb(0x000000u32, 1.0) } else { p.black }
 }
 
+pub fn palette_matches(s: State, label: str) -> bool {
+    let q = s.palette_query.trim()
+    if q.is_empty() { return true }
+    let ql = q.lower()
+    label.lower().contains(ql) || label.contains(q)
+}
+
+priv fn palette_command_row(mut v: ui.View<Msg>, s: State, p: Palette, key: str, id: u64, label: str, detail: str) {
+    if !palette_matches(s, label) && !palette_matches(s, detail) { return }
+    let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(p.hover), pressed_bg: .Some(p.selected), radius: 9.0, pad: ui.Insets.xy(10.0, 6.0) })
+    v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 42.0 }, align: .Center, gap: 10.0, style: st }, |mut v| {
+        v.on_click(.PaletteCommand(id))
+        v.col("texts", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }, |mut v| {
+            let tst = ts(mut v, p.text, 13.0, ui.FACE_MEDIUM)
+            v.text("label", label, tst)
+            let dst = ts(mut v, p.muted, 11.0, ui.FACE_REGULAR)
+            v.text("detail", detail, dst)
+        })
+        draw_icon(mut v, "go", .ChevronR, 14.0, p.muted)
+    })
+}
+
+priv fn draw_command_palette(mut v: ui.View<Msg>, s: State, p: Palette) {
+    let back_st = v.style(ui.Style { overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.28)) })
+    v.stack("command_palette_overlay", ui.Box { w: .Fill, h: .Fill, style: back_st }, |mut v| {
+        v.key(.Escape, ui.Mods {}, .CloseOverlay)
+        let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+        v.button_box("palette_backdrop", "", .Fill, .Fill, clear, .CloseOverlay)
+        v.col("palette_place", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Start, pad: ui.Insets { left: 0.0, top: 74.0, right: 0.0, bottom: 0.0 } }, |mut v| {
+            let width = clamp_f32(s.w - 120.0, 320.0, 620.0)
+            let panel_st = v.style(ui.Style { bg: .Some(p.panel), border_w: 1.0, border: .Some(p.border), radius: 16.0, pad: ui.Insets.all(10.0) })
+            v.col("command_palette", ui.Box { w: .Fixed { pt: width }, h: .Hug, gap: 4.0, style: panel_st }, |mut v| {
+                let fst = v.style(ui.Style { bg: .Some(ui.Color.with_alpha(p.text, 0.06)), color: .Some(p.text), font: ui.Font.sized(14.0, ui.FACE_REGULAR), radius: 10.0, pad: ui.Insets.xy(10.0, 8.0) })
+                v.field("palette_query", t(s, "Команда или страница", "Command or page"), s.palette_query, ui.FieldSpec { w: .Fill, h: .Fixed { pt: 34.0 }, style: fst }, |move next| .PaletteQueryChanged(move next))
+                let list_h = clamp_f32(s.h - 220.0, 220.0, 500.0)
+                v.scroll("palette_results", ui.Box { w: .Fill, h: .Fixed { pt: list_h }, gap: 4.0 }, |mut v| {
+                    palette_command_row(mut v, s, p, "cmd_home", 0u64, t(s, "Для вас и Тренды", "For you and Trends"), "Ctrl+1")
+                    palette_command_row(mut v, s, p, "cmd_wave", 1u64, t(s, "Моя волна", "My Vibe"), "Ctrl+2")
+                    palette_command_row(mut v, s, p, "cmd_library", 2u64, t(s, "Коллекция", "My Collection"), "Ctrl+3")
+                    palette_command_row(mut v, s, p, "cmd_search", 3u64, t(s, "Поиск", "Search"), "Ctrl+F")
+                    palette_command_row(mut v, s, p, "cmd_chart", 4u64, t(s, "Чарт", "Chart"), "Ctrl+4")
+                    palette_command_row(mut v, s, p, "cmd_settings", 5u64, t(s, "Настройки", "Settings"), "Ctrl+5")
+                    palette_command_row(mut v, s, p, "cmd_stations", 6u64, t(s, "Станции", "Stations"), "Ctrl+6")
+                    palette_command_row(mut v, s, p, "cmd_nonmusic", 7u64, t(s, "Книги и подкасты", "Books and Podcasts"), "sidebar")
+                    palette_command_row(mut v, s, p, "cmd_play", 8u64, t(s, "Пауза или воспроизведение", "Pause or play"), "Space/K")
+                    palette_command_row(mut v, s, p, "cmd_next", 9u64, t(s, "Следующий трек", "Next track"), "N")
+                    palette_command_row(mut v, s, p, "cmd_prev", 10u64, t(s, "Предыдущий трек", "Previous track"), "P")
+                    palette_command_row(mut v, s, p, "cmd_queue", 11u64, t(s, "Очередь", "Queue"), "Q")
+                    palette_command_row(mut v, s, p, "cmd_np", 12u64, t(s, "Сейчас играет", "Now playing"), "W")
+                    palette_command_row(mut v, s, p, "cmd_mini", 13u64, t(s, "Мини-плеер", "Miniplayer"), "Ctrl+M")
+                    palette_command_row(mut v, s, p, "cmd_theme", 14u64, t(s, "Переключить тему", "Toggle theme"), "T")
+                    palette_command_row(mut v, s, p, "cmd_lang", 15u64, t(s, "Переключить язык", "Cycle language"), "RU/EN/KK/UZ")
+                    palette_command_row(mut v, s, p, "cmd_create", 16u64, t(s, "Создать плейлист", "Create playlist"), "local fixture")
+                    palette_command_row(mut v, s, p, "cmd_help", 99u64, t(s, "Справка по клавишам", "Keyboard help"), "?")
+                })
+            })
+        })
+    })
+}
+
+priv fn context_menu_button(mut v: ui.View<Msg>, p: Palette, key: str, label: str, move msg: Msg) {
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(p.hover)
+        pressed_bg: .Some(p.selected)
+        color: .Some(p.text)
+        font: ui.Font.sized(13.0, ui.FACE_MEDIUM)
+        radius: 8.0
+        pad: ui.Insets.xy(10.0, 0.0)
+    })
+    v.button_box(key, label, .Fill, .Fixed { pt: 34.0 }, st, move msg)
+}
+
+priv fn draw_context_menu(mut v: ui.View<Msg>, s: State, p: Palette) {
+    let back_st = v.style(ui.Style { overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.20)) })
+    v.stack("context_menu_overlay", ui.Box { h: .Fill, w: .Fill, style: back_st }, |mut v| {
+        v.key(.Escape, ui.Mods {}, .CloseContextMenu)
+        let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+        v.button_box("backdrop", "", .Fill, .Fill, clear, .CloseContextMenu)
+        v.row("menu_place", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 54.0, bottom: 0.0 } }, |mut v| {
+            let panel_st = v.style(ui.Style { bg: .Some(p.panel), border_w: 1.0, border: .Some(p.border), radius: 14.0, pad: ui.Insets.all(10.0) })
+            v.col("context_menu", ui.Box { w: .Fixed { pt: 280.0 }, h: .Hug, gap: 3.0, style: panel_st }, |mut v| {
+                let title = if s.context_track < s.fixture.tracks.len() { s.fixture.tracks[s.context_track].title } else { t(s, "Действия", "Actions") }
+                let tst = ts(mut v, p.muted, 12.0, ui.FACE_SEMIBOLD)
+                v.col("menu_title_wrap", ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, pad: ui.Insets.xy(10.0, 0.0) }, |mut v| {
+                    v.text("menu_title", ellipsize(title, 34u64), tst)
+                })
+                context_menu_button(mut v, p, "ctx_play", t(s, "Слушать", "Play"), .ContextPlay)
+                context_menu_button(mut v, p, "ctx_play_next", t(s, "Играть следующим", "Play next"), .ContextPlayNext)
+                context_menu_button(mut v, p, "ctx_add_queue", t(s, "Добавить в очередь", "Add to queue"), .ContextAddQueue)
+                let liked = s.context_track < s.fixture.tracks.len() && s.has_liked(s.context_track)
+                context_menu_button(mut v, p, "ctx_like", if liked { t(s, "Убрать из избранного", "Remove from favorites") } else { t(s, "В избранное", "Add to favorites") }, .ContextToggleLike)
+                if s.context_menu_kind is .QueueRow || s.context_menu_kind is .PlaylistRow {
+                    context_menu_button(mut v, p, "ctx_up", t(s, "Переместить выше", "Move up"), .ContextMoveUp)
+                    context_menu_button(mut v, p, "ctx_down", t(s, "Переместить ниже", "Move down"), .ContextMoveDown)
+                    context_menu_button(mut v, p, "ctx_remove", t(s, "Удалить из списка", "Remove from list"), .ContextRemove)
+                }
+                context_menu_button(mut v, p, "ctx_close", t(s, "Закрыть", "Close"), .CloseContextMenu)
+            })
+        })
+    })
+}
+
 pub fn draw(mut v: ui.View<Msg>, s: State) {
     let p = palette(s.theme)
     let tt = token_theme(s.theme)
@@ -319,7 +537,9 @@ pub fn draw(mut v: ui.View<Msg>, s: State) {
             let frame = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
             v.col("frame", ui.Box { w: .Fill, h: .Fill, style: frame }, |mut v| {
                 draw_titlebar(mut v, s, p)
-                if s.page is .NowPlaying && s.current is .Some(_) {
+                if s.miniplayer_open {
+                    draw_miniplayer(mut v, s, p)
+                } else if s.page is .NowPlaying && s.current is .Some(_) {
                     draw_now_playing_page(mut v, s, p, tt)
                 } else {
                     v.row("body", ui.Box { w: .Fill, h: .Fill, gap: 0.0, align: .Start }, |mut v| {
@@ -344,12 +564,26 @@ pub fn draw(mut v: ui.View<Msg>, s: State) {
                 v.col("fb_right", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: border_st }, |mut _v| {})
             })
         }
+        if s.context_menu_open { draw_context_menu(mut v, s, p) }
+        if s.palette_open { draw_command_palette(mut v, s, p) }
         if s.help_open { draw_help(mut v, s, p) }
         if s.wave_settings_open { draw_wave_settings(mut v, s, p) }
         if s.eq_open { draw_equalizer_overlay(mut v, s, p) }
         if s.about_open { draw_about_overlay(mut v, s, p) }
         if s.auth_open { draw_auth(mut v, s, p) }
     }
+    // Attach after the root stack closes: View.on_input_masked registers on the
+    // just-closed node. This keeps Ctrl+K global even while an editable field has focus.
+    v.on_input_masked(ui.InputMask.keys(), |move e: ui.InputEvent| -> ui.Reply<Msg> {
+        match e.kind {
+            .Key { key, repeat } => {
+                if !repeat && key is .Char { ch } && ch == 107u32 && e.mods.cmd && !e.mods.shift && !e.mods.opt && !e.mods.ctrl {
+                    .Send(.TogglePalette)
+                } else { .Pass }
+            }
+            _ => .Pass
+        }
+    })
     draw_keys(mut v, s)
 }
 
@@ -635,6 +869,11 @@ priv fn draw_main(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.Theme
     v.col("main", ui.Box { w: .Fill, h: .Fill }, |mut v| {
         v.col("main_top_bg", ui.Box { w: .Fill, h: .Fixed { pt: 12.0 }, style: base_st }, |mut _v| {})
         v.row("main_mid", ui.Box { w: .Fill, h: .Fill }, |mut v| {
+            let corner_fill = frame_base_color(s, p)
+            let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(13.0, 0.0, 17.0, 17.0), fill: corner_fill })
+            let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(-13.0, 0.0, 17.0, 17.0), fill: corner_fill, pin_x: .End })
+            let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(13.0, 0.0, 17.0, 17.0), fill: corner_fill, pin_y: .End })
+            let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(-13.0, 0.0, 17.0, 17.0), fill: corner_fill, pin_x: .End, pin_y: .End })
             v.col("main_left_bg", ui.Box { w: .Fixed { pt: 13.0 }, h: .Fill, style: base_st }, |mut _v| {})
             v.col("panel", ui.Box { w: .Fill, h: .Fill, style: panel_st }, |mut v| {
                 match s.page {
@@ -690,7 +929,7 @@ priv fn draw_home(mut v: ui.View<Msg>, s: State, p: Palette) {
     v.scroll("home_scroll", ui.Box { w: .Fill, h: .Fill, gap: 0.0 }, |mut v| {
         // Hero scene: procedural clean-room flame gradient + centered title + customize.
         v.stack("home_hero", ui.Box { w: .Fill, h: .Fixed { pt: hero_h } }, |mut v| {
-            flame_canvas(mut v, p, "hero_flame", hero_w, hero_h, light, false)
+            flame_canvas(mut v, p, "hero_flame", hero_w, hero_h, light, false, s.lite_mode)
             let spacer_top = if hero_h * 0.5 - 24.0 > 0.0 { hero_h * 0.5 - 24.0 } else { 0.0 }
             v.col("hero_content", ui.Box { w: .Fixed { pt: hero_w }, h: .Fixed { pt: hero_h }, align: .Center, gap: 0.0 }, |mut v| {
                 v.spacer("sp_top", .Fill, .Fixed { pt: spacer_top })
@@ -763,7 +1002,7 @@ priv fn draw_wave(mut v: ui.View<Msg>, s: State, p: Palette) {
     let light = s.theme is .Light
     let vivid = if light { ui.Color.from_rgb(0x1a1a1au32, 1.0) } else { ui.Color.from_rgb(0xf7f7f7u32, 1.0) }
     v.stack("wave_page", ui.Box { w: .Fill, h: .Fill }, |mut v| {
-        flame_canvas(mut v, p, "wave_flame", pw, ph, light, true)
+        flame_canvas(mut v, p, "wave_flame", pw, ph, light, true, s.lite_mode)
         let title_top = if ph * 0.5 - 24.0 > 0.0 { ph * 0.5 - 24.0 } else { 0.0 }
         v.col("wave_content", ui.Box { w: .Fill, h: .Fill, align: .Center, gap: 0.0 }, |mut v| {
             v.spacer("sp_top", .Fill, .Fixed { pt: title_top })
@@ -1174,6 +1413,16 @@ priv fn draw_library(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.Th
                     library_search_box(mut v, s, p, "pl_filter", t(s, "Поиск плейлистов", "Search playlists"))
                     pill_text_btn(mut v, p, "create_playlist", t(s, "Создать плейлист", "Create playlist"), .Primary, .CreatePlaylist)
                 })
+                if !s.playlist_notice.is_empty() {
+                    let nst = ts(mut v, p.muted, 12.0, ui.FACE_MEDIUM)
+                    v.row("library_pl_notice", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+                        v.text("msg", ellipsize(s.playlist_notice, 96u64), nst)
+                        if s.deleted_playlist is .Some(_) {
+                            let ust = v.style(ui.Style { bg: .Some(ui.Color.with_alpha(p.text, 0.08)), radius: 8.0, pad: ui.Insets.xy(9.0, 4.0), color: .Some(p.text), font: ui.Font.sized(12.0, ui.FACE_MEDIUM) })
+                            v.button_box("undo_delete", t(s, "Отменить", "Undo"), .Hug, .Fixed { pt: 24.0 }, ust, .UndoDeletePlaylist)
+                        }
+                    })
+                }
                 if pl_ids.is_empty() {
                     empty_state(mut v, s, p, "pl_filter_empty", t(s, "Плейлисты не найдены", "No playlists match"), t(s, "Измените фильтр коллекции или очистите его.", "Change or clear the collection filter."))
                 } else {
@@ -1355,6 +1604,7 @@ priv fn track_row(mut v: ui.View<Msg>, s: State, p: Palette, key: str, idx: u64,
     let row_h: f32 = 64.0
     v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: row_h }, align: .Center, gap: 12.0, style: st }, |mut v| {
         v.on_click(.PlayTrack(idx))
+        v.on_right_click(.OpenTrackMenu(idx))
         if show_cover {
             cover_box(mut v, "cover", 40.0, idx, 6.0)
         } else {
@@ -1424,6 +1674,26 @@ priv fn draw_search(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.The
                 })
                 v.field("q", t(s, "Трек, альбом, исполнитель", "Track, album, artist"), s.query, ui.FieldSpec { w: .Fill, h: .Fixed { pt: 24.0 }, style: fst }, |move next| .QueryChanged(move next))
             })
+            if query_length(s.query.trim()) >= 2u64 && (s.search_phase is .Loading || s.search_phase is .Idle) {
+                let suggestions = filter_tracks(s.fixture, s.query)
+                if !suggestions.is_empty() {
+                    let sug_st = v.style(ui.Style { bg: .Some(p.panel2), border_w: 1.0, border: .Some(p.border), radius: 12.0, pad: ui.Insets.all(6.0) })
+                    v.col("search_suggestions", ui.Box { w: .Fill, h: .Hug, gap: 2.0, style: sug_st }, |mut v| {
+                        let cap = if suggestions.len() > 5u64 { 5u64 } else { suggestions.len() }
+                        for si in 0..cap {
+                            let tidx = suggestions[si]
+                            let tr = s.fixture.tracks[tidx]
+                            let row_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(p.hover), pressed_bg: .Some(p.selected), radius: 8.0, pad: ui.Insets.xy(8.0, 5.0) })
+                            v.row("suggestion_${si}", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center, gap: 8.0, style: row_st }, |mut v| {
+                                v.on_click(.ApplySearchSuggestion(tidx))
+                                draw_icon(mut v, "ic", .Search, 14.0, p.muted)
+                                let st = ts(mut v, p.text, 13.0, ui.FACE_MEDIUM)
+                                v.text("title", ellipsize("${tr.title} — ${tr.artist}", 68u64), st)
+                            })
+                        }
+                    })
+                }
+            }
             if !s.query.trim().is_empty() && s.search_phase is .Results {
                 v.row("search_filters", ui.Box { w: .Fill, h: .Hug, gap: 6.0, align: .Center }, |mut v| {
                     search_filter_button(mut v, s, p, "sf_all", .All, t(s, "Все", "All"))
@@ -1555,18 +1825,26 @@ priv fn draw_settings(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.T
                 v.col("settings_body", ui.Box { w: .Fixed { pt: content_w }, h: .Hug, gap: 40.0 }, |mut v| {
                     settings_toggle_row(mut v, s, p, "row_lite", t(s, "Включить lite-версию", "Turn on the lite version"), .Some(t(s, "Визуальные эффекты и анимации будут загружаться в облегчённом формате", "Visual effects and animations will load in a lighter format")), s.lite_mode, .ToggleLite)
                     settings_row(mut v, s, p, "row_eq", t(s, "Эквалайзер", "Equalizer"), .Some(t(s, "По умолчанию (DSP не реализован)", "Default (DSP not implemented)")), true, .ToggleEqualizer)
-                    settings_toggle_row(mut v, s, p, "row_crossfade", t(s, "Плавные переходы между треками", "Crossfade between tracks"), .None, s.crossfade, .ToggleCrossfade)
+                    settings_row(mut v, s, p, "row_crossfade", t(s, "Плавные переходы между треками", "Crossfade between tracks"), .Some(t(s, "Не реализовано в однопоточном аудиомосту", "Not implemented in the single-stream audio bridge")), true, .ToggleEqualizer)
+                    settings_row(mut v, s, p, "row_speed", "${t(s, "Скорость воспроизведения", "Playback speed")}: ${s.playback_speed}×", .Some(t(s, "0.75/1.0/1.25/1.5; честный ресемплинг, pitch меняется", "0.75/1.0/1.25/1.5; honest resampling, pitch changes")), true, .CyclePlaybackSpeed)
                     settings_row(mut v, s, p, "row_hotkeys", t(s, "Горячие клавиши", "Hot keys"), .None, true, .ToggleHelp)
                     settings_row(mut v, s, p, "row_about", t(s, "О приложении", "About the app"), .Some(t(s, "Версия 0.3.0", "Version 0.3.0")), true, .ToggleAbout)
+                    settings_row(mut v, s, p, "row_miniplayer", t(s, "Мини-плеер", "Miniplayer"), .Some(t(s, "Компактный режим плеера; Ctrl+M или Escape", "Compact player mode; Ctrl+M or Escape")), true, .ToggleMiniplayer)
                     settings_row(mut v, s, p, "row_advanced", t(s, "Дополнительные настройки", "Advanced settings"), .Some(t(s, "Язык, интерфейс, воспроизведение, хранение и диагностика", "Language, interface, playback, storage and diagnostics")), true, .ToggleAdvanced)
                     if s.settings_advanced_open {
                         let st = v.style(ui.Style { bg: .Some(p.panel), radius: 12.0, pad: ui.Insets.all(16.0) })
                         v.col("advanced_panel", ui.Box { w: .Fill, h: .Hug, gap: 12.0, style: st }, |mut v| {
                             settings_toggle_row(mut v, s, p, "row_theme", t(s, "Тёмная тема", "Dark theme"), .Some(t(s, "Переключить светлую/тёмную тему", "Toggle light/dark theme")), s.theme is .Dark, .ToggleTheme)
-                            settings_toggle_row(mut v, s, p, "row_lang", t(s, "Русский интерфейс", "Russian interface"), .Some(t(s, "Переключить RU/EN", "Toggle RU/EN")), s.lang is .Ru, .ToggleLang)
+                            let lang_name = match s.lang { .Ru => "Русский", .En => "English", .Kk => "Қазақша", .Uz => "Oʻzbekcha" }
+                            settings_row(mut v, s, p, "row_lang", "${t(s, "Язык интерфейса", "Interface language")}: $lang_name", .Some(t(s, "Переключить RU/EN/KK/UZ", "Cycle RU/EN/KK/UZ")), true, .ToggleLang)
                             settings_row(mut v, s, p, "row_sidebar", t(s, "Свернуть боковую панель", "Collapse sidebar"), .Some(t(s, "Режим 72 px", "72 px rail")), false, .ToggleSidebar)
                             let nst = ts(mut v, p.muted, 12.0, ui.FACE_MEDIUM)
                             v.text("provider", "${t(s, "Провайдер", "Provider")}: ${s.provider_label} (${s.provider_status})", nst)
+                            if !s.stateio_status.is_empty() {
+                                v.text("stateio", "${t(s, "Локальное состояние", "Local state")}: ${s.stateio_status}", nst)
+                            } else {
+                                v.text("stateio", t(s, "Локальное состояние: сохраняется без секретов", "Local state: persisted without secrets"), nst)
+                            }
                         })
                     }
                 })
@@ -1820,7 +2098,7 @@ priv fn draw_playlist_detail(mut v: ui.View<Msg>, s: State, p: Palette) {
             v.col("pl_meta", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }, |mut v| {
                 let kind = ts(mut v, p.text, 12.0, ui.FACE_MEDIUM)
                 v.text("kind", t(s, "ПЛЕЙЛИСТ", "PLAYLIST"), kind)
-                let title_st = ts(mut v, p.text, 36.0, ui.FACE_BOLD)
+                let title_st = ts(mut v, p.text, 30.0, ui.FACE_BOLD)
                 v.text("name", name, title_st)
                 let sub = ts(mut v, p.text, 14.0, ui.FACE_REGULAR)
                 v.text("sub", "local-fixture · ${tracks.len()} треков", sub)
@@ -1844,6 +2122,11 @@ priv fn draw_playlist_detail(mut v: ui.View<Msg>, s: State, p: Palette) {
                         draw_icon(mut v, "ic", .Upload, 16.0, p.text)
                         v.text("export", t(s, "Экспорт JSON/CSV/TXT", "Export JSON/CSV/TXT"), a)
                     })
+                    v.row("import_btn", ui.Box { w: .Hug, h: .Fixed { pt: 36.0 }, align: .Center, gap: 6.0 }, |mut v| {
+                        v.on_click(.ImportPlaylist)
+                        draw_icon(mut v, "ic", .Upload, 16.0, p.text)
+                        v.text("import", t(s, "Импорт JSON", "Import JSON"), a)
+                    })
                     v.spacer("sp", .Fill, .Hug)
                     circle_icon_btn(mut v, p, "pl_pin", t(s, "Закрепить", "Pin"), .Bookmark, if s.playlist_pinned { p.yellow } else { p.text }, true, .TogglePlaylistPin)
                     circle_icon_btn(mut v, p, "pl_like", t(s, "В избранное", "Add to favorites"), .Heart, if s.playlist_liked { p.yellow } else { p.text }, true, .TogglePlaylistLike)
@@ -1856,10 +2139,15 @@ priv fn draw_playlist_detail(mut v: ui.View<Msg>, s: State, p: Palette) {
                         draw_icon(mut v, "ic", .Plus, 14.0, p.text)
                         v.text("add", t(s, "Добавить играющий", "Add current"), a)
                     })
+                    v.row("import_audio", ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, align: .Center, gap: 6.0 }, |mut v| {
+                        v.on_click(.ImportAudio)
+                        draw_icon(mut v, "ic", .Upload, 14.0, p.text)
+                        v.text("import_audio", t(s, "Импорт WAV", "Import WAV"), a)
+                    })
                     v.row("delete_btn", ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, align: .Center, gap: 6.0 }, |mut v| {
                         v.on_click(.DeletePlaylist)
                         draw_icon(mut v, "ic", .Trash, 16.0, p.text)
-                        v.text("delete", t(s, "Удалить", "Delete"), a)
+                        v.text("delete", if s.playlist_delete_confirm { t(s, "Подтвердить удаление", "Confirm delete") } else { t(s, "Удалить", "Delete") }, a)
                     })
                 })
                 let input_st = v.style(ui.Style { bg: .Some(ui.Color.with_alpha(p.text, 0.05)), radius: 10.0, border_w: 1.0, border: .Some(ui.Color.with_alpha(p.text, 0.08)) })
@@ -1895,8 +2183,14 @@ priv fn draw_playlist_detail(mut v: ui.View<Msg>, s: State, p: Palette) {
                     let msg = if !s.playlist_error.is_empty() { s.playlist_error } else { s.playlist_notice }
                     let ink = if !s.playlist_error.is_empty() { p.error_text } else { p.muted }
                     let mst = ts(mut v, ink, 12.0, ui.FACE_MEDIUM)
-                    v.col("pl_notice", ui.Box { w: .Fill, h: .Hug }, |mut v| {
-                        v.text("msg", ellipsize(msg, 110u64), mst)
+                    v.row("pl_notice", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+                        v.col("msg_wrap", ui.Box { w: .Hug, h: .Hug }, |mut v| {
+                            v.text("msg", ellipsize(msg, 96u64), mst)
+                        })
+                        if s.deleted_playlist is .Some(_) {
+                            let ust = v.style(ui.Style { bg: .Some(ui.Color.with_alpha(p.text, 0.08)), radius: 8.0, pad: ui.Insets.xy(9.0, 4.0), color: .Some(p.text), font: ui.Font.sized(12.0, ui.FACE_MEDIUM) })
+                            v.button_box("undo_delete", t(s, "Отменить", "Undo"), .Hug, .Fixed { pt: 24.0 }, ust, .UndoDeletePlaylist)
+                        }
                     })
                 }
             })
@@ -1926,6 +2220,7 @@ priv fn draw_playlist_detail(mut v: ui.View<Msg>, s: State, p: Palette) {
                     let liked = s.has_liked(tidx)
                     v.row("pl_row_${i}", ui.Box { w: .Fill, h: .Fixed { pt: 56.0 }, align: .Center, gap: 12.0, style: row_st }, |mut v| {
                         v.on_click(.PlayFromPlaylist { playlist: idx, track: tidx })
+                        v.on_right_click(.OpenPlaylistTrackMenu(i))
                         cover_box(mut v, "cover", 40.0, tidx, 6.0)
                         v.col("meta", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }, |mut v| {
                             let tr = s.fixture.tracks[tidx]
@@ -1935,11 +2230,19 @@ priv fn draw_playlist_detail(mut v: ui.View<Msg>, s: State, p: Palette) {
                             v.text("artist", tr.artist, sst)
                         })
                         let dim = ui.Color.with_alpha(p.muted, 0.75)
-                        draw_icon(mut v, "drag", .Drag, 16.0, dim)
-                        click_icon(mut v, "up", .ChevronU, 14.0, p.muted, .PlaylistMoveUp(i))
-                        click_icon(mut v, "down", .ChevronD, 14.0, p.muted, .PlaylistMoveDown(i))
-                        click_icon(mut v, "remove", .Close, 14.0, p.text, .PlaylistRemove(i))
-                        click_icon(mut v, "heart", if liked { .HeartFilled } else { .Heart }, 18.0, if liked { p.yellow } else { p.muted }, .ToggleLike(tidx))
+                        v.stack("draghit", ui.Box { w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 24.0 }, align: .Center, justify: .Center }, |mut v| {
+                            v.on_drag(|ev: ui.DragEvent| -> Option<Msg> {
+                                .Some(.PlaylistDrag { row: i, kind: ev.kind, y: ev.y })
+                            })
+                            v.canvas_static("drag", ui.Size { w: 16.0, h: 16.0 }, |mut c| {
+                                paint_icon(mut c, .Drag, 16.0, dim)
+                            })
+                            v.describe_label(t(s, "Перетащить трек", "Drag track"))
+                        })
+                        icon_button(mut v, p, "up", t(s, "Переместить выше", "Move up"), .ChevronU, 14.0, 24.0, 24.0, p.muted, true, .PlaylistMoveUp(i))
+                        icon_button(mut v, p, "down", t(s, "Переместить ниже", "Move down"), .ChevronD, 14.0, 24.0, 24.0, p.muted, true, .PlaylistMoveDown(i))
+                        icon_button(mut v, p, "remove", t(s, "Удалить из плейлиста", "Remove from playlist"), .Close, 14.0, 24.0, 24.0, p.text, true, .PlaylistRemove(i))
+                        icon_button(mut v, p, "heart", t(s, "Лайк", "Like"), if liked { .HeartFilled } else { .Heart }, 18.0, 26.0, 24.0, if liked { p.yellow } else { p.muted }, true, .ToggleLike(tidx))
                         let dst = ts_align(mut v, p.muted, 14.0, ui.FACE_MEDIUM, .Right)
                         v.col("dur", ui.Box { w: .Fixed { pt: 44.0 }, h: .Hug, align: .End }, |mut v| {
                             v.text("d", format_time(s.fixture.tracks[tidx].duration_ms), dst)
@@ -2145,6 +2448,7 @@ priv fn queue_row(mut v: ui.View<Msg>, s: State, p: Palette, key: str, idx: u64,
     })
     v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 56.0 }, align: .Center, gap: 10.0, style: st }, |mut v| {
         v.on_click(.QueueJump(pos))
+        v.on_right_click(.OpenQueueMenu(pos))
         cover_box(mut v, "cover", 40.0, idx, 6.0)
         v.col("meta", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }, |mut v| {
             let maxc: u64 = if s.w < 1100.0 { 24u64 } else { 34u64 }
@@ -2155,12 +2459,21 @@ priv fn queue_row(mut v: ui.View<Msg>, s: State, p: Palette, key: str, idx: u64,
             v.text("artist", sub, sst)
         })
         // drag grip, reorder chevrons, heart, remove + duration
-        draw_icon(mut v, "drag", .Drag, 16.0, ui.Color.with_alpha(p.muted, 0.75))
-        click_icon(mut v, "up", .ChevronU, 14.0, p.muted, .QueueMoveUp(pos))
-        click_icon(mut v, "down", .ChevronD, 14.0, p.muted, .QueueMoveDown(pos))
+        let dim = ui.Color.with_alpha(p.muted, 0.75)
+        v.stack("draghit", ui.Box { w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 24.0 }, align: .Center, justify: .Center }, |mut v| {
+            v.on_drag(|ev: ui.DragEvent| -> Option<Msg> {
+                .Some(.QueueDrag { row: pos, kind: ev.kind, y: ev.y })
+            })
+            v.canvas_static("drag", ui.Size { w: 16.0, h: 16.0 }, |mut c| {
+                paint_icon(mut c, .Drag, 16.0, dim)
+            })
+            v.describe_label(t(s, "Перетащить трек очереди", "Drag queue track"))
+        })
+        icon_button(mut v, p, "up", t(s, "Переместить выше", "Move up"), .ChevronU, 14.0, 24.0, 24.0, p.muted, true, .QueueMoveUp(pos))
+        icon_button(mut v, p, "down", t(s, "Переместить ниже", "Move down"), .ChevronD, 14.0, 24.0, 24.0, p.muted, true, .QueueMoveDown(pos))
         let liked = s.has_liked(idx)
-        click_icon(mut v, "heart", if liked { .HeartFilled } else { .Heart }, 18.0, if liked { p.yellow } else { p.muted }, .ToggleLike(idx))
-        click_icon(mut v, "remove", .Close, 14.0, p.muted, .QueueRemove(pos))
+        icon_button(mut v, p, "heart", t(s, "Лайк", "Like"), if liked { .HeartFilled } else { .Heart }, 18.0, 26.0, 24.0, if liked { p.yellow } else { p.muted }, true, .ToggleLike(idx))
+        icon_button(mut v, p, "remove", t(s, "Удалить из очереди", "Remove from queue"), .Close, 14.0, 24.0, 24.0, p.muted, true, .QueueRemove(pos))
         let dst = ts_align(mut v, p.muted, 14.0, ui.FACE_MEDIUM, .Right)
         v.col("dur", ui.Box { w: .Fixed { pt: 42.0 }, h: .Hug, align: .End }, |mut v| {
             v.text("d", format_time(tr.duration_ms), dst)
@@ -2207,6 +2520,57 @@ priv fn draw_embedded_queue(mut v: ui.View<Msg>, s: State, p: Palette) {
 }
 
 // ---------------------------------------------------------------------------
+// Miniplayer mode: compact in-window transport for the same local playback state.
+
+priv fn draw_miniplayer(mut v: ui.View<Msg>, s: State, p: Palette) {
+    v.col("mini_root", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }, |mut v| {
+        let width = clamp_f32(s.w - 96.0, 280.0, 430.0)
+        let st = v.style(ui.Style { bg: .Some(p.player), border_w: 1.0, border: .Some(p.border), radius: 18.0, pad: ui.Insets.all(16.0) })
+        v.col("mini_card", ui.Box { w: .Fixed { pt: width }, h: .Hug, gap: 12.0, style: st }, |mut v| {
+            if s.current_track() is .Some(tr) {
+                let idx = s.current ?? 0u64
+                v.row("mini_main", ui.Box { w: .Fill, h: .Hug, gap: 12.0, align: .Center }, |mut v| {
+                    cover_box(mut v, "cover", 64.0, idx, 8.0)
+                    v.col("meta", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }, |mut v| {
+                        let tst = ts(mut v, p.text, 16.0, ui.FACE_SEMIBOLD)
+                        v.text("title", ellipsize(tr.title, 28u64), tst)
+                        let ast = ts(mut v, p.muted, 13.0, ui.FACE_MEDIUM)
+                        v.text("artist", ellipsize(tr.artist, 34u64), ast)
+                        let time_st = ts(mut v, p.muted, 12.0, ui.FACE_TABULAR_MONO)
+                        v.text("time", "${format_time(s.position_ms)} / ${format_time(s.duration_ms)}", time_st)
+                    })
+                    icon_button(mut v, p, "mini_expand", t(s, "Вернуть полный интерфейс", "Restore full interface"), .Close, 16.0, 30.0, 30.0, p.muted, true, .ToggleMiniplayer)
+                })
+                let ratio = if s.duration_ms > 0u64 { clamp_f32(s.position_ms.to_f32() / s.duration_ms.to_f32(), 0.0, 1.0) } else { 0.0 }
+                let bgst = v.style(ui.Style { bg: .Some(ui.Color.with_alpha(p.text, 0.10)), corners: .Capsule })
+                v.row("mini_progress", ui.Box { w: .Fill, h: .Fixed { pt: 4.0 }, style: bgst }, |mut v| {
+                    let fgst = v.style(ui.Style { bg: .Some(p.yellow), corners: .Capsule })
+                    v.col("fill", ui.Box { w: .Fixed { pt: (width - 32.0) * ratio }, h: .Fill, style: fgst }, |mut _v| {})
+                })
+                v.row("mini_controls", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, justify: .Center }, |mut v| {
+                    icon_button(mut v, p, "mini_prev", t(s, "Предыдущий трек", "Previous track"), .Prev, 20.0, 38.0, 38.0, p.text, true, .PrevTrack)
+                    let playing = s.audio_phase is .Playing
+                    let cst = v.style(ui.Style { bg: .Some(p.yellow), hover_bg: .Some(p.yellow_hover), corners: .Circle, pad: ui.Insets.zero() })
+                    v.stack("mini_play_wrap", ui.Box { w: .Fixed { pt: 42.0 }, h: .Fixed { pt: 42.0 }, align: .Center, justify: .Center }, |mut v| {
+                        v.button_box("mini_play", "", .Fill, .Fill, cst, .TogglePlay)
+                        v.describe_label(t(s, "Пауза или воспроизведение", "Pause or play"))
+                        v.col("over", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }, |mut v| {
+                            v.decorative()
+                            draw_icon(mut v, "ic", if playing { .Pause } else { .Play }, 23.0, p.on_yellow)
+                        })
+                    })
+                    icon_button(mut v, p, "mini_next", t(s, "Следующий трек", "Next track"), .Next, 20.0, 38.0, 38.0, p.text, true, .NextTrack)
+                    icon_button(mut v, p, "mini_queue", t(s, "Очередь", "Queue"), .Queue, 20.0, 38.0, 38.0, p.text, true, .OpenQueue)
+                })
+            } else {
+                empty_state(mut v, s, p, "mini_empty", t(s, "Ничего не играет", "Nothing is playing"), t(s, "Выберите синтетический трек в полной версии интерфейса.", "Choose a synthetic track in the full interface."))
+                pill_text_btn(mut v, p, "mini_restore", t(s, "Полный интерфейс", "Full interface"), .Secondary, .ToggleMiniplayer)
+            }
+        })
+    })
+}
+
+// ---------------------------------------------------------------------------
 // Player strip
 
 priv fn draw_player(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.Theme) {
@@ -2215,6 +2579,11 @@ priv fn draw_player(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.The
     v.col("player_wrap", ui.Box { w: .Fill, h: .Fixed { pt: 93.0 }, style: wrap_st }, |mut v| {
         // side strips 13px + bar 80px + bottom strip 13px = 93px; exact padding pixels.
         v.row("player_row", ui.Box { w: .Fill, h: .Fixed { pt: 80.0 } }, |mut v| {
+            let corner_fill = frame_base_color(s, p)
+            let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(13.0, 0.0, 13.0, 13.0), fill: corner_fill })
+            let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(-13.0, 0.0, 13.0, 13.0), fill: corner_fill, pin_x: .End })
+            let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(13.0, 0.0, 13.0, 13.0), fill: corner_fill, pin_y: .End })
+            let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(-13.0, 0.0, 13.0, 13.0), fill: corner_fill, pin_x: .End, pin_y: .End })
             v.col("player_left_bg", ui.Box { w: .Fixed { pt: 13.0 }, h: .Fill, style: base_st }, |mut _v| {})
             let player_w = s.w - 66.0
             let bar_st = v.style(ui.Style {
@@ -2304,7 +2673,7 @@ priv fn player_track_info(mut v: ui.View<Msg>, s: State, p: Palette, cover_size:
                 let ast = ts(mut v, p.muted, 14.0, ui.FACE_MEDIUM)
                 v.text("artist", ellipsize(tr.artist, if s.w < 900.0 { 13u64 } else { 18u64 }), ast)
             })
-            icon_button(mut v, p, "current_more", t(s, "Действия с треком", "Track actions"), .More, 18.0, 24.0, 28.0, p.muted, true, .Noop)
+            icon_button(mut v, p, "current_more", t(s, "Действия с треком", "Track actions"), .More, 18.0, 24.0, 28.0, p.muted, true, .OpenTrackMenu(idx))
             v.describe_label("${tr.title} — ${tr.artist}")
         })
     }
@@ -2527,7 +2896,8 @@ priv fn draw_help(mut v: ui.View<Msg>, s: State, p: Palette) {
                 v.text("k6", t(s, "Ctrl+1…6 — Главная / Волна / Коллекция / Чарт / Настройки / Станции", "Ctrl+1…6 — Home / Wave / Collection / Chart / Settings / Stations"), line_st)
                 v.text("k7", t(s, "Q — очередь, W — полноэкранный плеер", "Q — queue, W — fullscreen player"), line_st)
                 v.text("k8", t(s, "M — звук, S — случайно, R — повтор, T — тема, ? — справка", "M — mute, S — shuffle, R — repeat, T — theme, ? — help"), line_st)
-                v.text("k9", t(s, "Ctrl+B — свернуть панель, Esc — закрыть; Ctrl+Q — выход (системное)", "Ctrl+B — collapse sidebar, Esc — close; Ctrl+Q — quit (shell-reserved)"), line_st)
+                v.text("k9", t(s, "Ctrl+M — мини-плеер, Ctrl+K — палитра команд", "Ctrl+M — miniplayer, Ctrl+K — command palette"), line_st)
+                v.text("k10", t(s, "Ctrl+B — свернуть панель, Esc — закрыть; Ctrl+Q — выход (системное)", "Ctrl+B — collapse sidebar, Esc — close; Ctrl+Q — quit (shell-reserved)"), line_st)
                 let note_st = ts(mut v, p.dim, 11.0, ui.FACE_REGULAR)
                 v.text("note", t(s, "Всё воспроизведение — локальные сгенерированные WAV-тона; сервис и защищённые медиа не используются.", "All playback uses local generated WAV tones; no service or protected media is used."), note_st)
                 v.row("help_actions", ui.Box { w: .Hug, h: .Hug, gap: 8.0 }, |mut v| {
@@ -2567,6 +2937,8 @@ priv fn draw_keys(mut v: ui.View<Msg>, s: State) {
     v.key(ch('/'), shift, .ToggleHelp)
     v.key(ch('f'), cmd, .FocusSearch)
     v.key(ch('b'), cmd, .ToggleSidebar)
+    v.key(ch('m'), cmd, .ToggleMiniplayer)
+    v.key(ch('k'), cmd, .TogglePalette)
     v.key(ch('q'), none, .OpenQueue)
     v.key(ch('1'), cmd, .Go(.Home))
     v.key(ch('2'), cmd, .Go(.Wave))

@@ -1,0 +1,32 @@
+{
+  "generated_at": "2026-12-29T18:42:03Z",
+  "apps": {
+    "blood": {
+      "sink_inputs_playing": [
+        "0\t0\t3\tprotocol-native.c\ts16le 1ch 8000Hz"
+      ],
+      "playing_capture": {
+        "bytes": 236264,
+        "frames": 59066,
+        "seconds": 1.253,
+        "rms": 0.066199,
+        "peak": 0.123596,
+        "rms_dbfs": -23.58,
+        "estimated_frequency_hz": 440.64
+      },
+      "paused_capture": {
+        "bytes": 195840,
+        "frames": 48960,
+        "seconds": 1.033,
+        "rms": 0.0,
+        "peak": 0.0,
+        "rms_dbfs": -120.0,
+        "estimated_frequency_hz": 0.0
+      },
+      "capture_wav": "audio/blood-playing-synthetic-tone-alpha.wav",
+      "capture_paused_raw": "audio/blood-paused.raw",
+      "passed": true
+    }
+  },
+  "passed": true
+}

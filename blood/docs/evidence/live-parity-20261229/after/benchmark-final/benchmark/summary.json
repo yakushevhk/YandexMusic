@@ -1,0 +1,1135 @@
+{
+  "rust_runtime_comparison": {
+    "blocked": true,
+    "reason": "release v1.0.3 mapped an X11 window but rendered a uniform blank frame in the same Xvfb/lavapipe harness; runtime comparison BLOCKED",
+    "effect": "startup/input-to-visible/interactive CPU comparisons are skipped rather than reported as fake parity; static binary/package sizes are still reported"
+  },
+  "baseline_startup_to_mapped_window_s": {
+    "samples": [
+      0.1423,
+      0.1925,
+      0.1604,
+      0.1546,
+      0.2031
+    ],
+    "n": 5,
+    "min": 0.1423,
+    "median": 0.1604,
+    "p95": 0.2031,
+    "max": 0.2031
+  },
+  "baseline_time_to_visible_first_frame_s": {
+    "samples": [
+      0.9474,
+      0.6758,
+      0.6278,
+      0.5983,
+      0.6706
+    ],
+    "n": 5,
+    "min": 0.5983,
+    "median": 0.6706,
+    "p95": 0.9474,
+    "max": 0.9474
+  },
+  "opt_startup_to_mapped_window_s": {
+    "samples": [
+      0.1478,
+      0.1429,
+      0.1621,
+      0.1411,
+      0.1608
+    ],
+    "n": 5,
+    "min": 0.1411,
+    "median": 0.1478,
+    "p95": 0.1621,
+    "max": 0.1621
+  },
+  "opt_time_to_visible_first_frame_s": {
+    "samples": [
+      0.5803,
+      0.6197,
+      0.68,
+      0.6419,
+      0.6827
+    ],
+    "n": 5,
+    "min": 0.5803,
+    "median": 0.6419,
+    "p95": 0.6827,
+    "max": 0.6827
+  },
+  "rust_startup_to_mapped_window_s": {
+    "samples": [],
+    "n": 0,
+    "min": null,
+    "median": null,
+    "p95": null,
+    "max": null
+  },
+  "rust_time_to_visible_first_frame_s": {
+    "samples": [],
+    "n": 0,
+    "min": null,
+    "median": null,
+    "p95": null,
+    "max": null
+  },
+  "baseline_home_idle": {
+    "rss_mib": {
+      "samples": [
+        140.215,
+        140.242,
+        140.098,
+        139.938,
+        140.25
+      ],
+      "n": 5,
+      "min": 139.938,
+      "median": 140.215,
+      "p95": 140.25,
+      "max": 140.25
+    },
+    "pss_mib": {
+      "samples": [
+        89.271,
+        89.216,
+        89.182,
+        89.087,
+        89.274
+      ],
+      "n": 5,
+      "min": 89.087,
+      "median": 89.216,
+      "p95": 89.274,
+      "max": 89.274
+    },
+    "cpu_percent_one_core": {
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n": 5,
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "threads_end": {
+      "samples": [
+        36.0,
+        36.0,
+        36.0,
+        36.0,
+        36.0
+      ],
+      "n": 5,
+      "min": 36.0,
+      "median": 36.0,
+      "p95": 36.0,
+      "max": 36.0
+    },
+    "voluntary_ctxt_per_s": {
+      "samples": [
+        4.942,
+        4.975,
+        4.942,
+        4.959,
+        4.99
+      ],
+      "n": 5,
+      "min": 4.942,
+      "median": 4.959,
+      "p95": 4.99,
+      "max": 4.99
+    },
+    "involuntary_ctxt_per_s": {
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n": 5,
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "peak_rss_mib": 140.25,
+    "peak_pss_mib": 89.274,
+    "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core"
+  },
+  "opt_home_idle": {
+    "rss_mib": {
+      "samples": [
+        136.473,
+        136.559,
+        136.312,
+        136.172,
+        136.34
+      ],
+      "n": 5,
+      "min": 136.172,
+      "median": 136.34,
+      "p95": 136.559,
+      "max": 136.559
+    },
+    "pss_mib": {
+      "samples": [
+        85.532,
+        85.562,
+        85.38,
+        85.352,
+        85.457
+      ],
+      "n": 5,
+      "min": 85.352,
+      "median": 85.457,
+      "p95": 85.562,
+      "max": 85.562
+    },
+    "cpu_percent_one_core": {
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n": 5,
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "threads_end": {
+      "samples": [
+        36.0,
+        36.0,
+        36.0,
+        36.0,
+        36.0
+      ],
+      "n": 5,
+      "min": 36.0,
+      "median": 36.0,
+      "p95": 36.0,
+      "max": 36.0
+    },
+    "voluntary_ctxt_per_s": {
+      "samples": [
+        4.985,
+        4.974,
+        4.964,
+        4.985,
+        4.99
+      ],
+      "n": 5,
+      "min": 4.964,
+      "median": 4.985,
+      "p95": 4.99,
+      "max": 4.99
+    },
+    "involuntary_ctxt_per_s": {
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n": 5,
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "peak_rss_mib": 136.559,
+    "peak_pss_mib": 85.562,
+    "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core"
+  },
+  "rust_home_idle": {
+    "rss_mib": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "pss_mib": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "cpu_percent_one_core": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "threads_end": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "voluntary_ctxt_per_s": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "involuntary_ctxt_per_s": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "peak_rss_mib": 0.0,
+    "peak_pss_mib": 0.0,
+    "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core"
+  },
+  "baseline_tracks_playing": {
+    "rss_mib": {
+      "samples": [
+        149.352,
+        149.441,
+        149.477,
+        149.516,
+        149.465
+      ],
+      "n": 5,
+      "min": 149.352,
+      "median": 149.465,
+      "p95": 149.516,
+      "max": 149.516
+    },
+    "pss_mib": {
+      "samples": [
+        94.536,
+        94.642,
+        94.7,
+        94.703,
+        94.676
+      ],
+      "n": 5,
+      "min": 94.536,
+      "median": 94.676,
+      "p95": 94.703,
+      "max": 94.703
+    },
+    "cpu_percent_one_core": {
+      "samples": [
+        25.749,
+        23.589,
+        24.646,
+        27.565,
+        23.047
+      ],
+      "n": 5,
+      "min": 23.047,
+      "median": 24.646,
+      "p95": 27.565,
+      "max": 27.565
+    },
+    "threads_end": {
+      "samples": [
+        38.0,
+        38.0,
+        38.0,
+        38.0,
+        38.0
+      ],
+      "n": 5,
+      "min": 38.0,
+      "median": 38.0,
+      "p95": 38.0,
+      "max": 38.0
+    },
+    "voluntary_ctxt_per_s": {
+      "samples": [
+        15.714,
+        16.11,
+        16.049,
+        16.463,
+        17.477
+      ],
+      "n": 5,
+      "min": 15.714,
+      "median": 16.11,
+      "p95": 17.477,
+      "max": 17.477
+    },
+    "involuntary_ctxt_per_s": {
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n": 5,
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "peak_rss_mib": 149.516,
+    "peak_pss_mib": 94.703,
+    "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core"
+  },
+  "opt_tracks_playing": {
+    "rss_mib": {
+      "samples": [
+        148.047,
+        148.02,
+        148.023,
+        148.164,
+        147.609
+      ],
+      "n": 5,
+      "min": 147.609,
+      "median": 148.023,
+      "p95": 148.164,
+      "max": 148.164
+    },
+    "pss_mib": {
+      "samples": [
+        93.156,
+        93.204,
+        93.179,
+        93.285,
+        92.946
+      ],
+      "n": 5,
+      "min": 92.946,
+      "median": 93.179,
+      "p95": 93.285,
+      "max": 93.285
+    },
+    "cpu_percent_one_core": {
+      "samples": [
+        30.272,
+        26.813,
+        24.84,
+        26.018,
+        24.871
+      ],
+      "n": 5,
+      "min": 24.84,
+      "median": 26.018,
+      "p95": 30.272,
+      "max": 30.272
+    },
+    "threads_end": {
+      "samples": [
+        38.0,
+        38.0,
+        38.0,
+        38.0,
+        38.0
+      ],
+      "n": 5,
+      "min": 38.0,
+      "median": 38.0,
+      "p95": 38.0,
+      "max": 38.0
+    },
+    "voluntary_ctxt_per_s": {
+      "samples": [
+        16.373,
+        16.471,
+        15.668,
+        16.835,
+        15.879
+      ],
+      "n": 5,
+      "min": 15.668,
+      "median": 16.373,
+      "p95": 16.835,
+      "max": 16.835
+    },
+    "involuntary_ctxt_per_s": {
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n": 5,
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "peak_rss_mib": 148.164,
+    "peak_pss_mib": 93.285,
+    "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core"
+  },
+  "rust_tracks_playing": {
+    "rss_mib": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "pss_mib": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "cpu_percent_one_core": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "threads_end": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "voluntary_ctxt_per_s": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "involuntary_ctxt_per_s": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "peak_rss_mib": 0.0,
+    "peak_pss_mib": 0.0,
+    "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core",
+    "blocked": true,
+    "reason": "no reachable playback control produced a PulseAudio sink input in this build; not measured rather than fabricating a comparison"
+  },
+  "baseline_tracks_paused": {
+    "rss_mib": {
+      "samples": [
+        149.387,
+        149.309,
+        149.5,
+        149.477,
+        149.434
+      ],
+      "n": 5,
+      "min": 149.309,
+      "median": 149.434,
+      "p95": 149.5,
+      "max": 149.5
+    },
+    "pss_mib": {
+      "samples": [
+        94.709,
+        94.554,
+        94.644,
+        94.61,
+        94.522
+      ],
+      "n": 5,
+      "min": 94.522,
+      "median": 94.61,
+      "p95": 94.709,
+      "max": 94.709
+    },
+    "cpu_percent_one_core": {
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n": 5,
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "threads_end": {
+      "samples": [
+        38.0,
+        38.0,
+        38.0,
+        38.0,
+        38.0
+      ],
+      "n": 5,
+      "min": 38.0,
+      "median": 38.0,
+      "p95": 38.0,
+      "max": 38.0
+    },
+    "voluntary_ctxt_per_s": {
+      "samples": [
+        7.495,
+        7.48,
+        7.453,
+        7.495,
+        7.498
+      ],
+      "n": 5,
+      "min": 7.453,
+      "median": 7.495,
+      "p95": 7.498,
+      "max": 7.498
+    },
+    "involuntary_ctxt_per_s": {
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n": 5,
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "peak_rss_mib": 149.5,
+    "peak_pss_mib": 94.709,
+    "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core"
+  },
+  "opt_tracks_paused": {
+    "rss_mib": {
+      "samples": [
+        147.82,
+        147.957,
+        148.043,
+        147.91,
+        148.191
+      ],
+      "n": 5,
+      "min": 147.82,
+      "median": 147.957,
+      "p95": 148.191,
+      "max": 148.191
+    },
+    "pss_mib": {
+      "samples": [
+        93.189,
+        93.149,
+        93.242,
+        93.221,
+        93.31
+      ],
+      "n": 5,
+      "min": 93.149,
+      "median": 93.221,
+      "p95": 93.31,
+      "max": 93.31
+    },
+    "cpu_percent_one_core": {
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n": 5,
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "threads_end": {
+      "samples": [
+        38.0,
+        38.0,
+        38.0,
+        38.0,
+        38.0
+      ],
+      "n": 5,
+      "min": 38.0,
+      "median": 38.0,
+      "p95": 38.0,
+      "max": 38.0
+    },
+    "voluntary_ctxt_per_s": {
+      "samples": [
+        7.474,
+        7.485,
+        7.175,
+        7.494,
+        7.491
+      ],
+      "n": 5,
+      "min": 7.175,
+      "median": 7.485,
+      "p95": 7.494,
+      "max": 7.494
+    },
+    "involuntary_ctxt_per_s": {
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n": 5,
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "peak_rss_mib": 148.191,
+    "peak_pss_mib": 93.31,
+    "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core"
+  },
+  "rust_tracks_paused": {
+    "rss_mib": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "pss_mib": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "cpu_percent_one_core": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "threads_end": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "voluntary_ctxt_per_s": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "involuntary_ctxt_per_s": {
+      "samples": [],
+      "n": 0,
+      "min": null,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "peak_rss_mib": 0.0,
+    "peak_pss_mib": 0.0,
+    "note": "5 s window per trial, /proc RSS/PSS and CPU ticks; CPU percent of one logical core",
+    "blocked": true,
+    "reason": "no reachable playback control produced a PulseAudio sink input in this build; not measured rather than fabricating a comparison"
+  },
+  "baseline_navigation_page_cycle": {
+    "samples": [
+      533.6632,
+      148.7066,
+      147.3328,
+      168.7932,
+      149.8439,
+      346.7682,
+      510.422,
+      184.3483,
+      137.6475,
+      135.7976,
+      182.9134,
+      433.8334,
+      571.8521,
+      142.7958,
+      182.7059,
+      150.2987,
+      163.4994,
+      343.9734,
+      620.7216,
+      176.1382,
+      175.8443,
+      195.2133,
+      188.2461,
+      432.0367,
+      582.9312,
+      150.7464,
+      142.683,
+      134.9579,
+      144.5733,
+      335.8113
+    ],
+    "n": 30,
+    "min": 134.9579,
+    "median": 179.4221,
+    "p95": 582.9312,
+    "max": 620.7216,
+    "note": "30 repeated ctrl+2..6,ctrl+1 page switches per app; input-to-first-visible-pixel upper bound including X11 import capture overhead"
+  },
+  "opt_navigation_page_cycle": {
+    "samples": [
+      754.254,
+      159.925,
+      148.288,
+      138.7138,
+      152.273,
+      357.1745,
+      558.5831,
+      143.0563,
+      157.2665,
+      149.2261,
+      159.6385,
+      352.5818,
+      552.8478,
+      149.4919,
+      146.3624,
+      141.7469,
+      150.6265,
+      381.3889,
+      548.0628,
+      185.4011,
+      150.0513,
+      141.5279,
+      167.8349,
+      538.1362,
+      533.8928,
+      140.2908,
+      149.5085,
+      146.3248,
+      145.5397,
+      337.0807
+    ],
+    "n": 30,
+    "min": 138.7138,
+    "median": 154.7697,
+    "p95": 558.5831,
+    "max": 754.254,
+    "note": "30 repeated ctrl+2..6,ctrl+1 page switches per app; input-to-first-visible-pixel upper bound including X11 import capture overhead"
+  },
+  "rust_navigation_page_cycle": {
+    "samples": [],
+    "n": 0,
+    "min": null,
+    "median": null,
+    "p95": null,
+    "max": null,
+    "note": "30 repeated ctrl+2..6,ctrl+1 page switches per app; input-to-first-visible-pixel upper bound including X11 import capture overhead"
+  },
+  "baseline_search_100": {
+    "samples": [
+      815.4653,
+      766.8408,
+      656.1107,
+      669.3059,
+      736.8025
+    ],
+    "n": 5,
+    "min": 656.1107,
+    "median": 736.8025,
+    "p95": 815.4653,
+    "max": 815.4653,
+    "query": "tone",
+    "debounce_ms": 550,
+    "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+  },
+  "opt_search_100": {
+    "samples": [
+      905.6962,
+      691.6943,
+      715.5821,
+      759.703,
+      674.2476
+    ],
+    "n": 5,
+    "min": 674.2476,
+    "median": 715.5821,
+    "p95": 905.6962,
+    "max": 905.6962,
+    "query": "tone",
+    "debounce_ms": 550,
+    "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+  },
+  "rust_search_100": {
+    "samples": [],
+    "n": 0,
+    "min": null,
+    "median": null,
+    "p95": null,
+    "max": null,
+    "query": "tone",
+    "debounce_ms": 550,
+    "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+  },
+  "baseline_search_1000": {
+    "samples": [
+      759.8207,
+      647.2635,
+      742.4312,
+      759.7706,
+      701.1684
+    ],
+    "n": 5,
+    "min": 647.2635,
+    "median": 742.4312,
+    "p95": 759.8207,
+    "max": 759.8207,
+    "query": "tone",
+    "debounce_ms": 550,
+    "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+  },
+  "opt_search_1000": {
+    "samples": [
+      709.7298,
+      664.318,
+      703.8367,
+      672.0595,
+      689.8584
+    ],
+    "n": 5,
+    "min": 664.318,
+    "median": 689.8584,
+    "p95": 709.7298,
+    "max": 709.7298,
+    "query": "tone",
+    "debounce_ms": 550,
+    "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+  },
+  "rust_search_1000": {
+    "samples": [],
+    "n": 0,
+    "min": null,
+    "median": null,
+    "p95": null,
+    "max": null,
+    "query": "tone",
+    "debounce_ms": 550,
+    "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+  },
+  "baseline_search_10000": {
+    "samples": [
+      668.3359,
+      718.0691,
+      669.3786,
+      686.2139,
+      720.0937
+    ],
+    "n": 5,
+    "min": 668.3359,
+    "median": 686.2139,
+    "p95": 720.0937,
+    "max": 720.0937,
+    "query": "tone",
+    "debounce_ms": 550,
+    "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+  },
+  "opt_search_10000": {
+    "samples": [
+      655.3225,
+      678.3307,
+      755.0031,
+      704.4673,
+      788.3749
+    ],
+    "n": 5,
+    "min": 655.3225,
+    "median": 704.4673,
+    "p95": 788.3749,
+    "max": 788.3749,
+    "query": "tone",
+    "debounce_ms": 550,
+    "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+  },
+  "rust_search_10000": {
+    "samples": [],
+    "n": 0,
+    "min": null,
+    "median": null,
+    "p95": null,
+    "max": null,
+    "query": "tone",
+    "debounce_ms": 550,
+    "note": "fresh launch per trial, clear field then type tone; timer starts after typing dispatch; includes 550ms debounce + X11 import capture overhead; 15000ms cap flagged"
+  },
+  "baseline_scroll_100": {
+    "samples": [
+      212.7479,
+      224.4636,
+      210.8186,
+      199.5062,
+      198.4224
+    ],
+    "n": 5,
+    "min": 198.4224,
+    "median": 210.8186,
+    "p95": 224.4636,
+    "max": 224.4636,
+    "note": "input-to-first-changed-pixel upper bound via X11 import capture; includes capture overhead; Blood bulk lists paginate 60 rows/page; Rust virtualizes with fixture cap 1000"
+  },
+  "opt_scroll_100": {
+    "samples": [
+      199.7838,
+      201.7594,
+      203.2732,
+      221.1502,
+      199.0869
+    ],
+    "n": 5,
+    "min": 199.0869,
+    "median": 201.7594,
+    "p95": 221.1502,
+    "max": 221.1502,
+    "note": "input-to-first-changed-pixel upper bound via X11 import capture; includes capture overhead; Blood bulk lists paginate 60 rows/page; Rust virtualizes with fixture cap 1000"
+  },
+  "rust_scroll_100": {
+    "blocked": true,
+    "reason": "release v1.0.3 mapped an X11 window but rendered a uniform blank frame in the same Xvfb/lavapipe harness; runtime comparison BLOCKED"
+  },
+  "baseline_scroll_1000": {
+    "samples": [
+      198.4335,
+      216.716,
+      348.0733,
+      197.7462,
+      262.2887
+    ],
+    "n": 5,
+    "min": 197.7462,
+    "median": 216.716,
+    "p95": 348.0733,
+    "max": 348.0733,
+    "note": "input-to-first-changed-pixel upper bound via X11 import capture; includes capture overhead; Blood bulk lists paginate 60 rows/page; Rust virtualizes with fixture cap 1000"
+  },
+  "opt_scroll_1000": {
+    "samples": [
+      218.5248,
+      235.4717,
+      243.0364,
+      196.7266,
+      219.7706
+    ],
+    "n": 5,
+    "min": 196.7266,
+    "median": 219.7706,
+    "p95": 243.0364,
+    "max": 243.0364,
+    "note": "input-to-first-changed-pixel upper bound via X11 import capture; includes capture overhead; Blood bulk lists paginate 60 rows/page; Rust virtualizes with fixture cap 1000"
+  },
+  "rust_scroll_1000": {
+    "blocked": true,
+    "reason": "release v1.0.3 mapped an X11 window but rendered a uniform blank frame in the same Xvfb/lavapipe harness; runtime comparison BLOCKED"
+  },
+  "baseline_scroll_10000": {
+    "samples": [
+      231.452,
+      219.4486,
+      197.0167,
+      219.0222,
+      194.0017
+    ],
+    "n": 5,
+    "min": 194.0017,
+    "median": 219.0222,
+    "p95": 231.452,
+    "max": 231.452,
+    "note": "input-to-first-changed-pixel upper bound via X11 import capture; includes capture overhead; Blood bulk lists paginate 60 rows/page; Rust virtualizes with fixture cap 1000"
+  },
+  "opt_scroll_10000": {
+    "samples": [
+      205.8151,
+      335.3902,
+      199.4522,
+      210.5927,
+      204.6427
+    ],
+    "n": 5,
+    "min": 199.4522,
+    "median": 205.8151,
+    "p95": 335.3902,
+    "max": 335.3902,
+    "note": "input-to-first-changed-pixel upper bound via X11 import capture; includes capture overhead; Blood bulk lists paginate 60 rows/page; Rust virtualizes with fixture cap 1000"
+  },
+  "rust_scroll_10000": {
+    "blocked": true,
+    "reason": "release v1.0.3 mapped an X11 window but rendered a uniform blank frame in the same Xvfb/lavapipe harness; runtime comparison BLOCKED"
+  },
+  "sizes": {
+    "baseline_binary": {
+      "bytes": 1467848,
+      "sha256": "dc05028ee0fc53d2e8842c5a48f3bfb08e1aea1c5d99d777ebef269f6aaa4f02"
+    },
+    "opt_binary": {
+      "bytes": 1653496,
+      "sha256": "f0d600b2f7145a1666a9fe33930050ded66b63e6c15fa7b45d4396223e7ea0d6"
+    },
+    "rust_binary": {
+      "bytes": 68985456,
+      "sha256": "3fc66d92452528e7acc6c2934e078e0b61c6be1cbcfdbcf64bb386f0f2bb0cda"
+    },
+    "baseline_wgpu_lib": {
+      "bytes": 9330952,
+      "sha256": "be0d8270dd9d78e1039eeb413ee21be8a89776a752e56d6b0f57eefbbc2d749c"
+    },
+    "opt_wgpu_lib": {
+      "bytes": 7675712,
+      "sha256": "547f4f8b7b050f53b01519688992a8ab32bedcc69cee86990b196e3fabb6419b"
+    },
+    "opt_package_tar_gz": {
+      "bytes": 4203906,
+      "sha256": "a0942f9df1c467003e1df140677d8330c28b6e04ebad99a78dcc630e8731b32d"
+    },
+    "baseline_package_tar_gz": {
+      "missing": "/var/tmp/opencode-blood-work/package-followup/yandexmusic-blood-0.2.0-linux-x86_64.tar.gz"
+    },
+    "rust_package_tar_gz": {
+      "bytes": 26384654,
+      "sha256": "231455f9523af9a7b2111b7c075d9d23ea4efc60c36993f1d439e9ee9758d56f"
+    }
+  }
+}

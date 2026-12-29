@@ -1,184 +1,117 @@
-# Benchmarks — 0.2.0 baseline same-run vs Rust, plus 0.3.0 spot measurements
+# Benchmarks — corrected final pass
 
-> **0.3.0 completion status (owner-directed stop):** the full three-way interleaved
-> baseline-0.2.0 vs optimized-0.3.0 vs Rust benchmark and the 15-minute soak were **not
-> completed**. Same-sandbox spot profiles (15–25 s, final optimized code + rebuilt stripped
-> wgpu lib) measured playback CPU **7.06–7.56%** of one core vs baseline 0.2.0 **12.86–13.35%**
-> (per-thread/perf files in `/var/tmp/opencode-owner-parity-20261229-0512/Blood-opt-1555-evidence/perf/`),
-> idle/paused 0%, and VmRSS **181.4–182.6 MB** vs **186.4 MB** with the old wgpu lib (same
-> binary; baseline 0.2.0 spot profile in a separate run measured ~210.8 MB, so exact RSS
-> reduction is not claimed beyond the same-binary lib comparison). These are raw spot
-> observations, not medians/p95 of the 5-trial interleaved harness. The section below is the
-> **last complete 0.2.0 baseline same-run benchmark** and is preserved for reference; it is
-> not a 0.3.0 measurement.
+Measured on 2026-12-29 in this repository. Raw machine-readable data:
 
-All numbers below are from the **0.2.0 baseline** 2026-12-29 follow-up run of
-`scripts/evidence_followup.py bench` on the same host/environment using the final Blood binary
-(SHA-256 `f95ac890…eb32`) and the clean Rust reference binary (SHA-256 `736901ea…4297`). Raw
-samples are in
-`/var/tmp/opencode-owner-parity-20261229-0512/Blood-followup-1100-evidence/benchmark/`:
-`raw.json`, `raw.csv`, `summary.json`. No speedup multipliers or cross-environment comparisons
-are claimed beyond these raw same-run measurements.
+- `docs/evidence/live-parity-20261229/after/benchmark-final/benchmark/summary.json`
+- `docs/evidence/live-parity-20261229/after/benchmark-final/benchmark/raw.csv`
+- `docs/evidence/live-parity-20261229/after/benchmark-final/benchmark/raw.json`
+- `docs/evidence/live-parity-20261229/after/benchmark-final/benchmark/environment.json`
+- `docs/evidence/live-parity-20261229/after/benchmark-final/benchmark/playback-thread-profile.json`
 
-## Environment (identical for both apps)
+Do not use the older subset numbers as final results. `after/benchmark-superseded-schema2/` is preserved only as harness-debugging evidence: it accidentally fed schema-2 fixtures to the exact schema-1 baseline, so the baseline rendered its empty-fixture fallback. It also matched suggestions rather than debounced result content. Both defects were corrected before the final pass above.
 
-- Host: `Sweden`, Ubuntu 26.04 x86_64, Linux `7.0.0-56-generic`, 8 logical CPUs, 31 GiB RAM.
-- Display: private Xvfb `1600x1000x24`, X11 + openbox + minimal `dummy_compositor.c` advertising
-  `_NET_WM_CM_S0`/`_GTK_FRAME_EXTENTS`; app window `1280x800` for all measurements.
-- Renderer: Mesa **lavapipe software Vulkan** (`VK_ICD_FILENAMES=lvp_icd.json`) for both apps.
-- Audio: private PulseAudio 17.0 null sink `blood_test` with active `parec` monitor reader.
-- Fonts: same fontconfig Inter config for both apps.
-- Binaries:
-  - Blood ELF `1,966,888` bytes, SHA-256
-    `f95ac890c14369c529e4ac3b175ee09b4e7be6fa412f29ea5ceea197d5eeeb32`
-    (+ bundled `libwgpu_native.so` `9,330,952` bytes).
-  - Rust reference ELF `68,425,752` bytes, SHA-256
-    `736901ea5b87dbe4dcd2a547cc1ab131b9224f4a578dc447032eb4eb8dca4297`
-    (clean commit `3d1bf99a0bf937ef8fe3f4c7909e4a5da4a53c25`).
-- Packages:
-  - Blood self-contained release tar.gz (binary + wgpu lib + fixtures + Inter fonts + docs +
-    licenses) — final archive size/hash after docs freeze is recorded in
-    `benchmark/summary.json` and the evidence `REPORT.md` (archive bytes depend on bundled docs).
-  - Rust like-for-like release tar.gz (binary + README + LICENSE + third-party notices), same
-    caveat; bare ELF sizes/hashes are stable and listed above. The two archives are not
-    identical contents (Blood includes runtime lib/fixtures/fonts/docs); bare ELF sizes are also
-    reported for a cleaner binary comparison.
+## Harness
 
-## Startup / time-to-visible (5 fresh launches each, seconds)
+- Same Xvfb display, openbox, Mesa lavapipe software Vulkan, PulseAudio null sink, and synthetic non-musical fixture.
+- 5 interleaved trials for startup/usage/search/scroll; 30 samples total for repeated page navigation.
+- Input-to-visible latencies are conservative upper bounds: xdotool typing/key delivery and ImageMagick capture time are included.
+- Exact baseline binary: 1,467,848 bytes, sha256 `dc05028ee0fc53d2e8842c5a48f3bfb08e1aea1c5d99d777ebef269f6aaa4f02`; it correctly requires fixture schema 1.
+- Final binary: 1,653,496 bytes, sha256 `f0d600b2f7145a1666a9fe33930050ded66b63e6c15fa7b45d4396223e7ea0d6`; it accepts schema 2 and includes the added interaction/persistence/security features plus the paint-only rounded-corner repair.
+- Final wgpu-native library: 7,675,712 bytes, sha256 `547f4f8b7b050f53b01519688992a8ab32bedcc69cee86990b196e3fabb6419b`; original unmodified release library: 9,330,952 bytes.
+- Rust release v1.0.3 binary: 68,985,456 bytes, sha256 `3fc66d92452528e7acc6c2934e078e0b61c6be1cbcfdbcf64bb386f0f2bb0cda`; release-like tar.gz: 26,384,654 bytes.
 
-Method: spawn → first mapped X11 window (`xdotool`) = `startup_to_mapped_window_s`; then
-capture-based first non-uniform frame = `time_to_visible_first_frame_s` (includes `import`
-capture polling overhead, upper-bound style).
+## Binary/package size
 
-| Metric | App | Median | p95 | Samples |
-|---|---|---:|---:|---|
-| mapped window | Blood | **0.1975 s** | 0.2238 | 0.2000, 0.1950, 0.1974, 0.1975, 0.2238 |
-| mapped window | Rust | 0.3203 s | 0.3496 | 0.3203, 0.3194, 0.3496, 0.3236, 0.3084 |
-| first visible frame | Blood | **0.7105 s** | 0.7695 | 0.7002, 0.7105, 0.7058, 0.7470, 0.7695 |
-| first visible frame | Rust | 0.7276 s | 0.8024 | 0.7276, 0.7208, 0.7403, 0.7046, 0.8024 |
+Note: the `opt_package_tar_gz` value embedded inside `benchmark-final/benchmark/summary.json` was the pre-docs-freeze archive available when the runtime benchmark started. It is superseded for packaging by the final archive below; runtime measurements do not depend on the archive bytes.
 
-## Idle / playing / paused (5 trials × 5 s each; `/proc` RSS/PSS, CPU % of one logical core)
+| Artifact | Bytes | Note |
+|---|---:|---|
+| exact Blood baseline ELF | 1,467,848 | schema-1 exact 0.3.0 baseline |
+| final Blood ELF | 1,653,496 | +185,648 bytes for added features/tests-facing behavior |
+| original wgpu-native release `.so` | 9,330,952 | unmodified v29.0.1.1 |
+| rebuilt/stripped MemoryUsage-hint `.so` | 7,675,712 | −1,655,240 bytes vs original release artifact |
+| Rust release v1.0.3 ELF | 68,985,456 | reference only; not built or modified in this task |
+| final tar.gz | recorded externally | exact bytes/sha256 in `after/package-final/SIZES.txt`; extracted-stage size also external; clean-extract launch PASS |
 
-Scenario definitions: `home_idle` = fresh launch on Home with no input; `tracks_playing` =
-Collection → Tracks → liked hero playback; `tracks_paused` = same then Space pause. CPU is sum
-of process-tree utime+stime delta / wall time (can exceed 100% with multiple threads/llvmpipe
-workers).
+## Startup and repeated navigation
 
-| Scenario | App | RSS median (MiB) | RSS p95 | PSS median (MiB) | PSS p95 | CPU% median | CPU% p95 | Peak RSS / PSS (MiB) |
-|---|---|---:|---:|---:|---:|---:|---:|---|
-| home_idle | Blood | 176.457 | 176.617 | 138.263 | 138.418 | **0.000** | 0.000 | 176.617 / 138.418 |
-| home_idle | Rust | 254.695 | 255.355 | 226.154 | 226.663 | 172.488 | 186.768 | 255.355 / 226.679 |
-| tracks_playing | Blood | 186.789 | 187.070 | 143.856 | 144.051 | 14.629 | 15.713 | 187.070 / 144.051 |
-| tracks_playing | Rust | 275.195 | 276.324 | 244.989 | 246.148 | 6.688 | 8.252 | 276.324 / 246.148 |
-| tracks_paused | Blood | 186.766 | 186.891 | 143.786 | 143.945 | **0.000** | 0.000 | 186.891 / 143.945 |
-| tracks_paused | Rust | 274.879 | 275.559 | 244.682 | 245.270 | 1.939 | 2.285 | 275.559 / 245.270 |
-
-CPU sample lists: Blood playing `[14.484, 15.593, 14.182, 15.713, 14.629]`, Rust playing
-`[6.683, 6.688, 6.365, 7.191, 8.252]`; Blood paused all 0.0; Rust paused
-`[2.108, 1.939, 1.939, 1.767, 2.285]`; Blood idle all 0.0; Rust idle
-`[171.519, 183.009, 186.768, 172.488, 171.774]`.
-
-Notes:
-- Blood's `home_idle` is static (no animation timer) so CPU is 0; Rust's Home contains a
-  continuously animating SVG aura, which under software llvmpipe costs ~1.72 cores continually
-  — a real observed state difference, not a fair "static idle" parity comparison.
-- Blood playing CPU dropped from the pre-optimization baseline (~28% total core) to **14.629%**
-  median (p95 15.713) by invalidating progress UI at 1 Hz instead of 2 Hz and removing redundant
-  full-frame clears/fills. It is still **higher than Rust's 6.688%** (p95 8.252): under lavapipe
-  each full-window software-Vulkan rasterization still costs ~12% of one core; this residual
-  regression is documented honestly and was not hidden by lowering resolution/quality or
-  disabling features. Idle/paused stay ~0%, RSS/PSS is consistently lower than Rust.
-
-## Profile-driven playback optimization (before / after, wins and regressions)
-
-Per-thread `/proc` profiles + voluntary context switches + strace aggregates are saved in
-evidence `perf/profile-baseline-55cb.json`, `profile-opt1.json`, `profile-opt2.json` (baseline
-28% figures are from the pre-optimization 500ms-tick/55cb binary copied to
-`/var/tmp/opencode-blood-work/baseline-followup/`).
-
-| Measurement (1280×800 playback on lavapipe) | Baseline 55cb | Opt1 (progress 1 Hz) | Final opt2 (+ removed redundant clears) |
+| Metric | Baseline median | Final median | Delta |
 |---|---:|---:|---:|
-| Playing CPU %, 4 s profile window (total core) | 28.25 | 25.50 | **14.75** (final bench median 14.63) |
-| Playing CPU %, 15 s profile window (total core) | — | 27.05 | **13.33** |
-| Voluntary context switches / s | ~20.3 (81/4 s) | ~20.1 (302/15 s) | **10.0** (150/15 s) |
-| Playing RSS (kB) | 190,820 | 191,324 | **191,108** (191,072 → 191,108 over 15 s, +36 kB) |
-| Home idle / paused CPU % | 0 / 0 | 0 / 0 | **0 / 0** |
-| Idle voluntary ctx delta (3 s) | 7 | — | 7 |
+| startup to mapped window | 0.1604 s | 0.1478 s | −7.9% |
+| startup to visible first frame | 0.6706 s | 0.6419 s | −4.3% |
+| repeated page navigation input-to-visible | 179.4 ms | 154.8 ms | −13.7% |
+| repeated page navigation p95 | 582.9 ms | 558.6 ms | −4.2% |
 
-Wins:
-- **Playback CPU roughly halved** (4 s 28.25% → 14.75% profile / 14.63% final median; 15 s
-  13.33%) on the same software renderer, by reducing actual invalidation/redraw frequency and
-  removing redundant clears/background quads instead of lowering resolution or disabling UI
-  features.
-- Per-thread profile showed 8 `llvmpipe-*` threads dominating (≈26–28% total core, ~3.25% each
-  at 2 Hz; ~1.5% each at 1 Hz); main/audio/UI threads stayed under ~1.5% and no crypto/network
-  threads existed. Voluntary context switches halved and RSS stayed flat over the 15 s run
-  (no leak observed). Paused/idle remain 0% with no periodic timer.
-- Profile/repro artifacts: `perf/profile-*.json`, final `benchmark/raw.json`, `raw.csv`.
+Input-to-visible values include input delivery and screenshot capture, so they are conservative upper bounds rather than pure frame times.
 
-Regressions / tradeoffs (explicit):
-- Displayed playback progress redraws at **1 Hz instead of 2 Hz** (500ms→1000ms tick) and
-  end/error poll granularity is 1 s instead of 500ms; all button/keyboard input still redraws
-  immediately, and same-run screenshot parity metrics were re-captured with the final binary.
-- **Visual regression caught and fixed**: an intermediate style change stripped explicit
-  `bg: clear()` from `ui.Style` definitions; because Blood defaults interactive/field styles to
-  a theme fill, light-theme fields/icon buttons rendered dark (MAE jumped to ~8.99). Restoring
-  explicit transparent backgrounds fixed the visuals (final mean MAE 8.402) while retaining the
-  1 Hz invalidation optimization; final evidence was recaptured with that fixed binary.
-- Blood playing CPU remains above Rust on lavapipe (~14.6% vs ~6.7% median) because a 1 Hz full
-  window frame is still expensive in software Vulkan; a further reduction would require partial
-  damage-region redraw or GPU hardware, neither of which is claimed here.
+## Memory, CPU, threads and wakeups
 
-## Search responsiveness (5 warm trials per app, ms after typing dispatch)
+Median end-of-window values over 5 s per trial:
 
-Method: 1280×800 Search page; harness clears query, waits until previous settled result crop is
-gone, re-types `tone` (550ms debounce active for both; Rust results supplied by loopback synthetic
-metadata server with N results; Blood uses local N-track JSON fixture with paginated rendering),
-and stops at first capture matching the settled result crop. Includes 550ms debounce + X11
-`import` capture overhead; excludes typing duration; capture cap 12000ms (no trial hit the cap
-in this run). Raw sample lists are in `benchmark/raw.json`.
+| State | Metric | Baseline | Final | Delta |
+|---|---|---:|---:|---:|
+| home idle | RSS | 140.215 MiB | 136.340 MiB | −3.875 MiB |
+| home idle | PSS | 89.216 MiB | 85.457 MiB | −3.759 MiB |
+| home idle | CPU | 0.0% | 0.0% | 0 |
+| home idle | threads | 36 | 36 | 0 |
+| home idle | voluntary context switches/s | 4.959 | 4.985 | noise |
+| tracks playing | RSS | 149.465 MiB | 148.023 MiB | −1.442 MiB |
+| tracks playing | PSS | 94.676 MiB | 93.179 MiB | −1.497 MiB |
+| tracks playing | CPU | 24.646% | 26.018% | +1.372 points |
+| tracks playing | threads | 38 | 38 | 0 |
+| tracks playing | voluntary context switches/s | 16.110 | 16.373 | noise |
+| tracks paused | RSS | 149.434 MiB | 147.957 MiB | −1.477 MiB |
+| tracks paused | PSS | 94.610 MiB | 93.221 MiB | −1.389 MiB |
+| tracks paused | CPU | 0.0% | 0.0% | 0 |
+| tracks paused | threads | 38 | 38 | 0 |
+| tracks paused | voluntary context switches/s | 7.495 | 7.485 | noise |
 
-| Dataset | App | Median (ms) | p95 (ms) | Samples (ms) |
-|---|---|---:|---:|---|
-| 100 | Blood | 787.90 | 863.02 | 863.02, 787.90, 771.13, 739.56, 828.86 |
-| 100 | Rust | 905.36 | 926.92 | 905.36, 759.60, 802.23, 919.48, 926.92 |
-| 1,000 | Blood | 782.17 | 813.01 | 760.27, 769.92, 782.17, 813.01, 791.94 |
-| 1,000 | Rust | 1078.35 | 1097.13 | 1078.35, 1097.13, 1090.81, 1009.78, 1071.19 |
-| 10,000 | Blood | 739.79 | 782.88 | 782.88, 732.39, 778.26, 739.79, 735.12 |
-| 10,000 | Rust | 7472.61 | 7919.94 | 170.05, 7919.94, 7519.18, 7132.12, 7472.61 |
+CPU is percent of one logical core summed across threads. RSS/PSS are dominated by lavapipe/wgpu/font/render infrastructure in this software-only environment; binary size is far smaller than resident memory.
 
-Notes: Run-to-run variance exists for Rust: at 10k four samples took 7.1–7.9 s and one sample
-170ms (likely a fast/cached frame match); Blood stays ~740–788ms across 100/1k/10k because
-lists paginate 60 rows; these are raw observations on software rendering, no universal speedup
-ratio claimed.
+### Playing-CPU investigation
 
-## Scroll responsiveness (5 wheel-down samples on Library Tracks, ms to first changed pixel)
+A manual thread profile (`playback-thread-profile.json`) shows almost all playing CPU in eight `llvmpipe-*` rasterizer threads. Pulse/audio threads are near zero, and paused CPU is zero. The once-per-second visible elapsed-time frame causes a full software Vulkan frame; there is no partial-frame/swapchain-damage path exposed by the current Linux ui/wgpu host. Therefore ~24–26% playing CPU is a software-rasterizer floor in this harness, not an audio decode/write spin. The final build's small median increase is reported honestly; tiny paint-only corner backing cannot explain it architecturally, and five samples are not enough to isolate it from scheduler/rasterizer noise.
 
-Method: 1280×800 Library Tracks; wheel-down at content area; timer from input to first captured
-window pixel change; includes X11 import capture overhead (~240ms baseline across both apps), so
-absolute numbers are capture-bound upper bounds rather than pure frame latency.
+## 15-minute playback soak
 
-| Dataset | App | Median (ms) | p95 (ms) | Samples (ms) |
-|---|---|---:|---:|---|
-| 100 | Blood | 246.19 | 264.94 | 240.24, 246.19, 245.04, 255.43, 264.94 |
-| 100 | Rust | 251.52 | 263.10 | 251.52, 263.10, 248.06, 262.56, 244.09 |
-| 1,000 | Blood | 263.88 | 284.36 | 239.83, 245.39, 263.88, 284.36, 275.17 |
-| 1,000 | Rust | 255.49 | 275.53 | 255.49, 248.45, 254.70, 267.70, 275.53 |
-| 10,000 | Blood | 242.76 | 267.08 | 237.76, 267.08, 260.31, 242.75, 242.76 |
-| 10,000 | Rust | **BLOCKED** | — | Rust `fixture_track_limit` is clamped to 1000 in `src/app.rs`; 10k local library cannot be configured |
+Raw samples: `docs/evidence/live-parity-20261229/after/soak-final/perf/soak-15min.csv`; corrected summary: `soak-15min-corrected.json`.
 
-## Binary / package size
+The process stayed alive for all 60 samples (about 15.8 minutes), threads stayed 38 → 38, end audio remained audible at 523.21 Hz RMS 0.062912, median CPU was 29.512% of one core and p95 was 37.134%. Raw RSS stepped from 153.406 to 162.383 MiB during the first playback of the seven unique 45 s synthetic tracks, then plateaued. The corrected leak criterion therefore starts after the first full rotation: post-warmup RSS slope −0.0007 MiB/min, delta −0.008 MiB and span 0.063 MiB over 40 samples. This is evidence of first-use allocator/decoder warm-up, not a continuing leak; raw samples are preserved unchanged.
 
-| Artifact | Bytes | MiB | SHA-256 |
-|---|---:|---:|---|
-| Blood release ELF | 1,966,888 | 1.88 | `f95ac890c14369c529e4ac3b175ee09b4e7be6fa412f29ea5ceea197d5eeeb32` |
-| Blood bundled `libwgpu_native.so` | 9,330,952 | 8.90 | (toolchain wgpu v29.0.1.1) |
-| Blood ELF + bundled wgpu lib | 11,297,840 | 10.77 | — |
-| Blood self-contained release tar.gz | recorded in `benchmark/summary.json` / evidence `REPORT.md` | | final archive hash in summary/REPORT |
-| Rust reference ELF | 68,425,752 | 65.26 | `736901ea5b87dbe4dcd2a547cc1ab131b9224f4a578dc447032eb4eb8dca4297` |
-| Rust like-for-like release tar.gz | 26,202,912 | 24.99 | `98ddc3b49fbe3802cd02facb40f8f846c0bc42e7a7af11945b0b1159e0000d5d` |
+## Search input-to-visible latency (ms)
 
-Caveats: gzip/tar amounts differ in contents (see above); both binaries link different UI stacks
-(Blood statically links Blood runtime/decoder, Rust statically links GPUI/app crate). No ratio is
-claimed as universal; report raw bytes/hashes. Physical hardware audio/GPU/macOS are not part of
-these measurements.
+The corrected harness waits through the real 550 ms debounce and requires actual result content, not the instant suggestion popup.
+
+| Tracks | Baseline median | Baseline p95 | Final median | Final p95 | Median delta |
+|---:|---:|---:|---:|---:|---:|
+| 100 | 736.8 | 815.5 | 715.6 | 905.7 | −21.2 ms |
+| 1,000 | 742.4 | 759.8 | 689.9 | 709.7 | −52.6 ms |
+| 10,000 | 686.2 | 720.1 | 704.5 | 788.4 | +18.3 ms |
+
+Results are mixed at 10k and should be read as measured run results, not universal hardware-independent constants. The final build renders richer rows/suggestions and more persisted state than the exact baseline.
+
+## Scroll input-to-visible latency (ms)
+
+| Tracks | Baseline median | Baseline p95 | Final median | Final p95 | Median delta |
+|---:|---:|---:|---:|---:|---:|
+| 100 | 210.8 | 224.5 | 201.8 | 221.2 | −9.1 ms |
+| 1,000 | 216.7 | 348.1 | 219.8 | 243.0 | +3.1 ms |
+| 10,000 | 219.0 | 231.5 | 205.8 | 335.4 | −13.2 ms |
+
+Scroll uses bounded pagination/result caps rather than viewport-recycling virtualization, so these numbers do not prove asymptotic unlimited-list behavior. They are the measured behavior of the shipped interaction model.
+
+## Rust comparison status
+
+Fresh Rust runtime comparison is **BLOCKED**, not zero and not a pass. The release v1.0.3 process maps an X11 window in the same harness but renders a uniform blank/transparent frame. Exact unmodified Rust main also does not compile with the free toolchains tested (evidence under `docs/evidence/live-parity-20261229/reference/`). The benchmark therefore reports Rust static artifact sizes only and never converts the blank window into CPU/startup/visual parity numbers.
+
+## Optimization verdict
+
+Measured final-vs-exact-baseline improvements without deleting features:
+
+- idle RSS −3.875 MiB and idle PSS −3.759 MiB;
+- startup-to-mapped median −12.6 ms and startup-to-visible median −28.7 ms;
+- navigation median −24.7 ms and p95 −24.3 ms;
+- search median improved at 100/1k and regressed at 10k; scroll median improved at 100/10k and was essentially flat at 1k;
+- final binary grew by 185.6 KiB because substantial features were added; stripped wgpu-native is still 1.66 MiB smaller than the original release runtime.
+
+No claim is made that the playing software-rendering CPU is near Rust in this harness: Rust runtime measurement is blocked, and Blood’s measured playing CPU is dominated by lavapipe full-frame rasterization.

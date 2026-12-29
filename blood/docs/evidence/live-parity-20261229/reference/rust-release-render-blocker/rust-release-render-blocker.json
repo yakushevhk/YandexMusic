@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "generated_at": "2026-12-29T17:45:00Z",
+  "binary": {
+    "path": "/home/ubuntu/repos/yandexfast-release-v1.0.3/yandexfast",
+    "bytes": 68985456,
+    "sha256": "3fc66d92452528e7acc6c2934e078e0b61c6be1cbcfdbcf64bb386f0f2bb0cda"
+  },
+  "observation": [
+    "process stays alive and maps a 1280x800 depth-32 X11 window titled YandexFast",
+    "window content remains uniformly blank/transparent in isolated Xvfb+openbox with Mesa lavapipe Vulkan, both with the minimal compositor selector and with real xcompmgr/picom probes",
+    "the same blank/transparent content is visible on the host KDE/X11 display: the window region shows through to windows/desktop behind it instead of rendered UI",
+    "no Rust runtime error is printed; keyboard/window process presence alone is therefore not evidence of interactive rendering"
+  ],
+  "consequence": "Fresh release-v1.0.3 visual capture and input-to-visible-pixel benchmark values cannot be treated as valid UI/performance parity measurements on this machine. Existing repository reference screenshots captured in the prior authorized synthetic environment are used as visual reference #2 fallback; fresh runtime comparisons involving Rust rendering are marked BLOCKED, not PASS/FAIL against Blood.",
+  "evidence_files": {
+    "xvfb_root_capture": {
+      "path": "xvfb-root-capture.png",
+      "sha256": "2906439e4df838a39418a523138981c45e5d17b7c8d8d8482cd4c54cc2687f7a"
+    },
+    "host_capture_note": "not committed because the transparent window revealed unrelated browser/login pages; textual observation only"
+  }
+}
