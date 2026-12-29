@@ -1,0 +1,13 @@
+diff --git a/src/conv.rs b/src/conv.rs
+index f7e51f9..5a79674 100644
+--- a/src/conv.rs
++++ b/src/conv.rs
+@@ -492,7 +492,7 @@ pub(crate) unsafe fn map_device_descriptor<'a>(
+                 None => base_limits,
+             },
+             // TODO(wgpu.h)
+-            memory_hints: Default::default(),
++            memory_hints: wgt::MemoryHints::MemoryUsage,
+             trace: Default::default(),
+             experimental_features: wgt::ExperimentalFeatures::disabled(),
+         },

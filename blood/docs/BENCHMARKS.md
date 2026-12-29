@@ -1,6 +1,18 @@
-# Benchmarks — same-run Blood vs Rust reference (raw medians/p95)
+# Benchmarks — 0.2.0 baseline same-run vs Rust, plus 0.3.0 spot measurements
 
-All numbers below are from the **final** 2026-12-29 follow-up run of
+> **0.3.0 completion status (owner-directed stop):** the full three-way interleaved
+> baseline-0.2.0 vs optimized-0.3.0 vs Rust benchmark and the 15-minute soak were **not
+> completed**. Same-sandbox spot profiles (15–25 s, final optimized code + rebuilt stripped
+> wgpu lib) measured playback CPU **7.06–7.56%** of one core vs baseline 0.2.0 **12.86–13.35%**
+> (per-thread/perf files in `/var/tmp/opencode-owner-parity-20261229-0512/Blood-opt-1555-evidence/perf/`),
+> idle/paused 0%, and VmRSS **181.4–182.6 MB** vs **186.4 MB** with the old wgpu lib (same
+> binary; baseline 0.2.0 spot profile in a separate run measured ~210.8 MB, so exact RSS
+> reduction is not claimed beyond the same-binary lib comparison). These are raw spot
+> observations, not medians/p95 of the 5-trial interleaved harness. The section below is the
+> **last complete 0.2.0 baseline same-run benchmark** and is preserved for reference; it is
+> not a 0.3.0 measurement.
+
+All numbers below are from the **0.2.0 baseline** 2026-12-29 follow-up run of
 `scripts/evidence_followup.py bench` on the same host/environment using the final Blood binary
 (SHA-256 `f95ac890…eb32`) and the clean Rust reference binary (SHA-256 `736901ea…4297`). Raw
 samples are in

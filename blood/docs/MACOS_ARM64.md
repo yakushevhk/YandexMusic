@@ -19,7 +19,7 @@
 
   UI/state/decoder remain the same Blood source; only the native PCM sink is separated.
 - `fonts/`, `fixtures/`, docs and packaging scripts are platform-neutral (fixtures are WAV/PCM
-  decoded by Blood). The package script builds Linux archives; a macOS package uses the same
+  decoded by Blood). The package script builds Linux archives; a macOS package (0.3.0) uses the same
   file layout with an ARM64 Blood toolchain/macOS SDK.
 - Reproducible platform scripts are provided as **unexecuted/blocked** entrypoints:
   `scripts/build_macos_arm64.sh` (refuses non-Darwin/arm64 hosts, runs frozen check/test/build

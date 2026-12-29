@@ -521,3 +521,109 @@ test "artist social actions, create playlist and filter reset mutate synthetic s
     send_once(mut st, .FilterAll)
     assert st.query.is_empty()
 }
+
+test "library filter/sort and playlist row reorder/remove/like controls mutate state" {
+    let st = test_state()
+    send_once(mut st, .CreatePlaylist)
+    assert st.fixture.playlists.len() == 2u64
+    send_once(mut st, .LibraryFilterChanged("fixture"))
+    assert st.library_playlists() == [0u64]
+    send_once(mut st, .LibraryFilterChanged(""))
+    send_once(mut st, .SetLibrarySort(.Oldest))
+    let oldest = st.library_playlists()
+    assert oldest.len() == 2u64 && oldest[0] == 1u64
+    send_once(mut st, .SetLibrarySort(.Az))
+    let az = st.library_playlists()
+    assert az.len() == 2u64 && az[0] == 0u64
+    send_once(mut st, .LibraryFilterChanged("no-such-synthetic-item"))
+    assert st.library_playlists().is_empty()
+    assert st.library_albums().is_empty()
+    assert st.library_artists().is_empty()
+    assert st.library_podcasts().is_empty()
+    send_once(mut st, .FilterAll)
+    assert st.library_filter.is_empty() && st.library_sort is .Az
+    send_once(mut st, .OpenPlaylist(0u64))
+    assert st.fixture.playlists[0].track_ids[0] == "tone-alpha"
+    send_once(mut st, .PlaylistMoveDown(0u64))
+    assert st.fixture.playlists[0].track_ids[0] == "tone-beta"
+    assert st.fixture.playlists[0].track_ids[1] == "tone-alpha"
+    send_once(mut st, .PlaylistMoveUp(1u64))
+    assert st.fixture.playlists[0].track_ids[0] == "tone-alpha"
+    // boundary moves are no-ops
+    send_once(mut st, .PlaylistMoveUp(0u64))
+    send_once(mut st, .PlaylistMoveDown(6u64))
+    assert st.fixture.playlists[0].track_ids[0] == "tone-alpha"
+    assert st.has_liked(0u64)
+    send_once(mut st, .ToggleLike(0u64))
+    assert !st.has_liked(0u64)
+    send_once(mut st, .ToggleLike(0u64))
+    assert st.has_liked(0u64)
+    send_once(mut st, .PlaylistFilterChanged("beta"))
+    assert st.playlist_rows(0u64) == [1u64]
+    send_once(mut st, .PlaylistRemove(0u64))
+    assert st.fixture.playlists[0].track_ids.len() == 6u64
+    assert st.fixture.playlists[0].track_ids[0] == "tone-beta"
+    send_once(mut st, .FilterAll)
+    assert st.playlist_filter.is_empty()
+}
+
+test "queue reorder controls keep current position and swap/remove/clear" {
+    let st = test_state()
+    send_once(mut st, .TogglePlay)
+    assert st.queue == [0u64, 1u64, 2u64, 3u64, 4u64, 5u64, 6u64]
+    send_once(mut st, .QueueMoveDown(0u64))
+    assert st.queue[0] == 1u64 && st.queue[1] == 0u64
+    assert st.queue_pos == 1u64 && st.current is .Some(0u64)
+    send_once(mut st, .QueueMoveUp(1u64))
+    assert st.queue[0] == 0u64 && st.queue[1] == 1u64 && st.queue_pos == 0u64
+    send_once(mut st, .QueueMoveDown(3u64))
+    assert st.queue[3] == 4u64 && st.queue[4] == 3u64 && st.queue_pos == 0u64
+    send_once(mut st, .QueueMoveUp(0u64))
+    assert st.queue[0] == 0u64
+    send_once(mut st, .QueueMoveDown(6u64))
+    assert st.queue[6] == 6u64
+    send_once(mut st, .QueueRemove(1u64))
+    assert st.queue.len() == 6u64 && st.current is .Some(0u64)
+    send_once(mut st, .QueueClear)
+    assert st.queue.is_empty() && st.current is .None
+}
+
+test "equalizer and about overlays toggle, guard shortcuts and close" {
+    let st = test_state()
+    send_once(mut st, .ToggleEqualizer)
+    assert st.eq_open && !st.about_open
+    let before = st.queue_pos
+    send_once(mut st, .NextTrack)
+    assert st.queue_pos == before
+    send_once(mut st, .CloseOverlay)
+    assert !st.eq_open
+    send_once(mut st, .ToggleAbout)
+    assert st.about_open && !st.eq_open
+    send_once(mut st, .NextTrack)
+    assert st.queue_pos == before
+    send_once(mut st, .CloseOverlay)
+    assert !st.about_open && !st.eq_open
+    send_once(mut st, .ToggleEqualizer)
+    assert st.eq_open
+    send_once(mut st, .ToggleEqualizer)
+    assert !st.eq_open
+}
+
+test "state persists across navigation and resize events" {
+    let st = test_state()
+    send_once(mut st, .ToggleTheme)
+    send_once(mut st, .Resized { w: 600.0, h: 520.0, focused: true, scale: 1.0 })
+    assert st.theme is .Light && st.w == 600.0 && st.h == 520.0
+    send_once(mut st, .SetLibrarySort(.Az))
+    send_once(mut st, .LibraryFilterChanged("synthetic"))
+    send_once(mut st, .Go(.Settings))
+    send_once(mut st, .Go(.Library))
+    assert st.library_sort is .Az && st.library_filter == "synthetic"
+    send_once(mut st, .Resized { w: 1280.0, h: 800.0, focused: true, scale: 1.0 })
+    assert st.library_sort is .Az && st.theme is .Light
+    send_once(mut st, .ToggleEqualizer)
+    send_once(mut st, .Resized { w: 600.0, h: 520.0, focused: true, scale: 1.0 })
+    assert st.eq_open && st.w == 600.0
+    send_once(mut st, .CloseOverlay)
+    assert !st.eq_open
+}

@@ -56,7 +56,7 @@ test "sidebar navigation reaches home/wave/library/search/chart/settings and pin
     assert r.s.page is .Search
     r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_home"]))
     assert r.s.page is .Home
-    r.click(id(["app", "inset", "frame", "body", "main", "panel", "home_scroll", "home_hero", "hero_content", "home_wave_settings"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "home_scroll", "home_hero", "hero_content", "home_wave_settings"]))
     assert r.s.wave_settings_open
     r.input(.Key { key: .Escape, mods: ui.Mods {} })
     assert !r.s.wave_settings_open
@@ -66,12 +66,12 @@ test "sidebar navigation reaches home/wave/library/search/chart/settings and pin
 
 test "home tabs, wave customize, library tabs and search filter buttons render and interact" {
     let r = rig()
-    r.click(id(["app", "inset", "frame", "body", "main", "panel", "home_scroll", "home_body", "home_tabs", "tab_1"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "home_scroll", "home_body", "home_tabs", "tab_1"]))
     assert r.s.home_trends_tab
     r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_library"]))
-    r.click(id(["app", "inset", "frame", "body", "main", "panel", "library_scroll", "lib_header", "lib_tabs", "t2"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "library_scroll", "lib_header", "lib_tabs", "t2"]))
     assert r.s.library_tab is .Playlists
-    r.click(id(["app", "inset", "frame", "body", "main", "panel", "library_scroll", "lib_header", "lib_tabs", "t1"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "library_scroll", "lib_header", "lib_tabs", "t1"]))
     assert r.s.library_tab is .Tracks
     r.pump()
 }
@@ -80,27 +80,27 @@ test "playlist detail play all and player transport drive state and orders" {
     let r = rig()
     r.click(id(["app", "inset", "frame", "body", "sidebar", "sidebar_pins", "pin_0"]))
     assert r.s.page is .PlaylistDetail
-    r.click(id(["app", "inset", "frame", "body", "main", "panel", "playlist_scroll", "pl_head", "pl_meta", "pl_actions", "play_all"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_head", "pl_meta", "pl_actions", "play_all"]))
     assert r.s.queue.len() == 7u64 && r.s.current is .Some(0u64)
     assert r.s.audio_phase is .Playing
     assert r.s.orders.len() > 0u64
     assert r.s.orders[r.s.orders.len() - 1u64].kind is .Play
-    r.click(id(["app", "inset", "frame", "player_wrap", "player_pad", "player", "player_content", "transport", "inner_controls", "main_controls", "play_wrap", "play_toggle"]))
+    r.click(id(["app", "inset", "frame", "player_wrap", "player_row", "player", "player_content", "transport", "inner_controls", "main_controls", "play_wrap", "play_toggle"]))
     assert r.s.audio_phase is .Paused
-    r.click(id(["app", "inset", "frame", "player_wrap", "player_pad", "player", "player_content", "transport", "inner_controls", "main_controls", "play_wrap", "play_toggle"]))
+    r.click(id(["app", "inset", "frame", "player_wrap", "player_row", "player", "player_content", "transport", "inner_controls", "main_controls", "play_wrap", "play_toggle"]))
     assert r.s.audio_phase is .Playing
-    r.click(id(["app", "inset", "frame", "player_wrap", "player_pad", "player", "player_content", "transport", "inner_controls", "main_controls", "next", "hit"]))
+    r.click(id(["app", "inset", "frame", "player_wrap", "player_row", "player", "player_content", "transport", "inner_controls", "main_controls", "next", "hit"]))
     assert r.s.queue_pos == 1u64 && r.s.current is .Some(1u64)
-    r.click(id(["app", "inset", "frame", "player_wrap", "player_pad", "player", "player_content", "transport", "inner_controls", "main_controls", "prev", "hit"]))
+    r.click(id(["app", "inset", "frame", "player_wrap", "player_row", "player", "player_content", "transport", "inner_controls", "main_controls", "prev", "hit"]))
     assert r.s.queue_pos == 0u64 && r.s.current is .Some(0u64)
 }
 
 test "liked hero plays the liked collection and opens the tracks tab" {
     let r = rig()
     r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_library"]))
-    r.click(id(["app", "inset", "frame", "body", "main", "panel", "library_scroll", "liked_hero"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "library_scroll", "liked_hero"]))
     assert r.s.library_tab is .Tracks
-    r.click(id(["app", "inset", "frame", "body", "main", "panel", "library_scroll", "liked_hero"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "library_scroll", "liked_hero"]))
     assert r.s.queue == [0u64, 1u64, 2u64, 3u64, 4u64, 5u64, 6u64]
     assert r.s.audio_phase is .Playing
 }
@@ -129,7 +129,7 @@ test "search page renders loading, results, empty and error states" {
     on(mut r.s, .SearchFinish(gen3), mut cmds3)
     assert r.s.search_phase is .Error
     r.pump()
-    r.click(id(["app", "inset", "frame", "body", "main", "panel", "search", "search_body_scroll", "search_error", "actions", "search_retry"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "search", "search_body_scroll", "search_error", "actions", "search_retry"]))
     assert r.s.search_phase is .Loading
 }
 
@@ -265,4 +265,60 @@ test "account row opens mock authorization overlay and every mock auth control w
     assert r.s.auth.phase is .LiveBlocked
     r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row3", "auth_close"]))
     assert !r.s.auth_open
+}
+
+test "library sort buttons and playlist row actions are real clickable controls" {
+    let r = rig()
+    r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_library"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "library_scroll", "lib_header", "lib_tabs", "t2"]))
+    assert r.s.library_tab is .Playlists
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "library_scroll", "lib_filter_row", "sort_az"]))
+    assert r.s.library_sort is .Az
+    r.click(id(["app", "inset", "frame", "body", "sidebar", "sidebar_pins", "pin_0"]))
+    assert r.s.page is .PlaylistDetail
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_0", "heart"]))
+    assert r.s.current is .None
+    assert !r.s.has_liked(0u64)
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_0", "heart"]))
+    assert r.s.has_liked(0u64)
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_0", "down"]))
+    assert r.s.fixture.playlists[0].track_ids[0] == "tone-beta"
+    assert r.s.current is .None
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_1", "up"]))
+    assert r.s.fixture.playlists[0].track_ids[0] == "tone-alpha"
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "playlist_scroll", "pl_track_rows", "pl_row_0", "remove"]))
+    assert r.s.fixture.playlists[0].track_ids.len() == 6u64
+    assert r.s.fixture.playlists[0].track_ids[0] == "tone-beta"
+}
+
+test "queue panel row up/down/remove and clear buttons work through real click ids" {
+    let r = rig()
+    r.input(.Key { key: .Space, mods: ui.Mods {} })
+    r.input(.Key { key: .Char { ch: 'q' }, mods: ui.Mods {} })
+    assert r.s.page is .NowPlaying && r.s.now_playing_queue
+    let base = ["app", "inset", "frame", "now_playing", "np_queue_wrap", "np_queue", "np_queue_scroll", "np_queue_inner"]
+    r.click(id(["app", "inset", "frame", "now_playing", "np_queue_wrap", "np_queue", "np_queue_scroll", "np_queue_inner", "q_1", "down"]))
+    assert r.s.queue[1] == 2u64 && r.s.queue[2] == 1u64
+    assert r.s.queue_pos == 0u64 && r.s.current is .Some(0u64)
+    r.click(id(["app", "inset", "frame", "now_playing", "np_queue_wrap", "np_queue", "np_queue_scroll", "np_queue_inner", "q_1", "remove"]))
+    assert r.s.queue.len() == 6u64 && r.s.queue[1] == 1u64
+    r.click(id(["app", "inset", "frame", "now_playing", "np_queue_wrap", "np_queue", "np_queue_top", "np_queue_clear"]))
+    assert r.s.queue.is_empty() && r.s.current is .None
+    let _ = base
+}
+
+test "settings equalizer and about rows open honest overlays and close" {
+    let r = rig()
+    r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_library"]))
+    r.s.page = .Settings
+    r.pump()
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "settings", "settings_scroll", "settings_body_wrap", "settings_body", "row_eq"]))
+    assert r.s.eq_open
+    assert r.w.rect_of(id(["app", "eq_overlay", "eq_center", "eq_panel", "eq_actions", "eq_close"])).is_some()
+    r.click(id(["app", "eq_overlay", "eq_center", "eq_panel", "eq_actions", "eq_close"]))
+    assert !r.s.eq_open
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "settings", "settings_scroll", "settings_body_wrap", "settings_body", "row_about"]))
+    assert r.s.about_open
+    r.input(.Key { key: .Escape, mods: ui.Mods {} })
+    assert !r.s.about_open
 }

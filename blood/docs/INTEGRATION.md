@@ -2,7 +2,7 @@
 
 ## Current state: local synthetic only
 
-Blood 0.2.0 implements two enabled provider adapters in `src/provider.blood`:
+Blood 0.3.0 implements two enabled provider adapters in `src/provider.blood`:
 
 - `LocalFixture` (default): reads `fixtures/library.json` + generated 8 kHz mono WAV tones.
 - `Mock` (`BLOOD_MUSIC_PROVIDER=mock`): deterministic in-process adapter over the same fixture

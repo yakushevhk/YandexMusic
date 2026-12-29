@@ -27,18 +27,26 @@
   station card width formula with 302px column heuristic; station heading inline ≥1100px.
 - **Screens**: Home, Wave, Library 8 tabs, Search, Settings, Chart, Stations, Books & Podcasts,
   Playlist/Artist/Album detail, Now Playing/Queue, Paused + auth/help/wave overlays.
-- **Interaction**: liked hero switch/play, playlist play-all/rows, playlist local mock
-  mutations (rename/empty-error, description, cover path validation, private/pin/like toggles,
-  add-current with duplicate error, delete blocked on single playlist, export visible blocked
-  error), create empty synthetic playlist, artist like/pin/more mock toggles/notices, nonmusic
-  cards start synthetic playback, queue row jump, transport controls/sliders, search
-  debounce/error retry, theme/language toggles, provider mode display, mock auth account
-  overlay (start/approve/deny/expire/invalid scope/refresh/fail/logout/live-blocked/close).
+- **Interaction**: liked hero switch/play, library collection filter + sort controls,
+  playlist play-all/rows, playlist local mock mutations (rename/empty-error, description,
+  cover path validation, private/pin/like toggles, add-current with duplicate error, delete
+  blocked on single playlist, export visible blocked error, per-row like/unlike, up/down
+  reorder, remove, playlist filter), create empty synthetic playlist, artist like/pin/more
+  mock toggles/notices, nonmusic cards start synthetic playback, queue row jump/reorder/
+  like/remove/clear, transport controls/sliders, search debounce/error retry, theme/language
+  toggles, provider mode display, honest Equalizer unsupported-DSP overlay and About info
+  overlay, mock auth account overlay (start/approve/deny/expire/invalid scope/refresh/fail/
+  logout/live-blocked/close). Pointer drag gestures are not implemented; reorder uses
+  explicit clickable ↑/↓ controls.
 - **Performance choices**: fixed-size 16×16 flame mesh via `View.tris` (512 tris, no heap alloc
   per frame) instead of exceeding the 128-tri canvas cap; static canvas icons/covers memoized;
   playing UI progress invalidation only at 1 Hz while the 1 s timer still handles end/error/input
-  promptly; no timer when idle/paused; search debounce 550ms; minimal deps; removed redundant
-  full-frame clear/style quads (documented perf wins and residual software-rasterizer cost).
+  promptly; no timer when idle/paused; search debounce 550ms; minimal deps; exact background
+  strips replace full-window/transparent-ring under-layers (a transparent 1px-bordered frame
+  quad still shades every frame pixel under the software renderer); bundled wgpu-native built
+  from pinned source with the upstream `MemoryHints::MemoryUsage` hint and stripped; hinted
+  Inter subset; `--opt=z` ELF; documented perf wins, negative experiments and residual
+  software-rasterizer floor in `docs/BENCHMARKS.md`.
 - **Platform separation**: only `ym_audio_*` C bridge differs by OS; Linux ALSA verified,
   macOS AudioQueue source present and blocked here.
 - **Provider/auth boundary**: local fixture + mock; gateway auth/config validation only; no
@@ -48,11 +56,12 @@
 ## Known debt / accepted gaps (audited honestly)
 
 - Procedural gradient flame differs from Rust's animated aura (accepted visual residual).
-- Playlist row sub-icons (drag/reorder/remove/heart) and queue remove/clear/reorder remain
-  visual/jump-only; library filter/sort row and settings equalizer/about rows are still static
-  Noops; playlist import/export-to-file, lyrics fetch and search suggestions/import link are
-  blocked by the synthetic/local boundary. These are recorded as FAIL/BLOCKED in the real-click
-  interaction inventory rather than hidden.
+- Pointer drag-reorder gestures are not implemented (clickable ↑/↓ buttons reorder instead);
+  playlist import/export-to-file, lyrics fetch and search suggestions/import link remain
+  blocked by the synthetic/local boundary and are recorded as BLOCKED in the real-click
+  interaction inventory rather than hidden. Equalizer is an honest unsupported-DSP panel,
+  not a fake DSP implementation. State is in-memory only (persists across navigation/resize,
+  not across process restart; no disk settings writes in the synthetic scope).
 - Complete full keyboard focus traversal/context menus and a fuller accessibility tree audit.
 - Verify macOS ARM64 build/audio on real Apple hardware; validate live auth/music provider only
   if/when official authorized contracts and owner credentials exist.

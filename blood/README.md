@@ -1,4 +1,4 @@
-# YandexMusic — Blood local synthetic player (follow-up 0.2.0)
+# YandexMusic — Blood local synthetic player (0.3.0 optimization pass)
 
 Experimental **local-only** native desktop player written in original **Blood 0.0.26**
 (`ui` toolkit) under `blood/` only. It is a clean-room visual/functional parity prototype
@@ -23,8 +23,9 @@ keeping a deliberately lean Blood architecture.
 - Screens: **Home** (procedural 16×16 smooth flame mesh, Synthetic Home/Тренды tabs, legal
   footer), **Wave** (full-panel flame scene + customize overlay), **Collection/Library**
   (Overview/Tracks/Playlists/Albums/Artists/Podcasts/History/Statistics tabs, compact/wide
-  responsive header, filter/sort row, cards sized like Rust, liked hero, two-column preview at
-  ≥1120px, paginated list for large fixtures), **Search** (idle/loading/results/empty/error +
+  responsive header, functional collection filter + Added/A–Z/Oldest sort controls, cards
+  sized like Rust, liked hero, two-column preview at ≥1120px, paginated list for large
+  fixtures), **Search** (idle/loading/results/empty/error +
   retry, 550ms debounce, filters, stale-generation guard), **Settings**, **Chart**,
   **Stations** (Moods & genres cards), **Books & Podcasts** (`Synthetic Books`
   continue-listening + collection cards + footer), **Playlist / Artist / Album detail**,
@@ -37,15 +38,28 @@ keeping a deliberately lean Blood architecture.
 - Local playlist/artist controls (in-memory synthetic state, no backend): rename with empty-name
   error, description apply, cover path validation, private/pin/like toggles, add-current with
   duplicate error, delete protected for single playlist, export shows visible BLOCKED error,
-  Create playlist creates an empty synthetic playlist, artist Like/Pin/More mock toggles/notices,
-  Books & Podcasts cards start synthetic playback. Visual-only/Noop or blocked controls are not
-  hidden: see the real-click interaction audit inventory below.
+  Create playlist creates an empty synthetic playlist, per-row like/unlike, ↑/↓ reorder and
+  remove (the grip is a decorative drag handle; pointer-drag is explicitly not implemented),
+  playlist text filter, artist Like/Pin/More mock toggles/notices, Books & Podcasts cards start
+  synthetic playback. Queue rows expose working up/down reorder, remove, heart like and a
+  Clear queue button. Settings Equalizer opens an explicit honest unsupported-DSP panel (no
+  fake sliders) and About shows real app/provider/license info; both close via button/Esc.
+  Playlist import/export-to-file, lyrics fetch and search suggestions/import link remain
+  honestly BLOCKED in the local-only boundary; see the real-click interaction audit below.
 - Real local playback: pure-Blood WAV decoder writes decoded synthetic tones to ALSA/PulseAudio
   through `src/audio_linux.c`; verified through a PulseAudio null-sink monitor capture (440 Hz
   tone playing, silence paused). The playback loop polls end/error at 1 s while progress UI is
   invalidated only when the displayed second advances (1 Hz) to keep redraw/CPU lean; input
-  still redraws immediately. See `docs/BENCHMARKS.md` for profile-driven before/after results,
-  wins and remaining software-renderer cost.
+  still redraws immediately. 0.3.0 removes full-window under-layers (root/frame border rings)
+  by painting only the exact uncovered background strips around the opaque panel/player, uses
+  a from-source wgpu-native v29.0.1.1 library with the upstream-documented
+  `MemoryHints::MemoryUsage` change and stripped symbols, and ships hinted Latin/Cyrillic/
+  symbol subset Inter faces. Spot profiles on the same sandbox show playback CPU dropping from
+  ~12.9–13.4% (0.2.0) to ~7.1–7.6% (0.3.0) and VmRSS from ~186 MB to ~182 MB with the rebuilt
+  stripped library (same binary old vs new lib); the full three-way interleaved benchmark,
+  0.3.0 real-click audit and 15-minute soak were not completed before the owner-directed stop
+  and are not claimed. The last complete 0.2.0 baseline same-run benchmark remains in
+  `docs/BENCHMARKS.md` and the preserved baseline evidence directory.
 - Authorization boundary: `src/auth.blood` implements the local mock Yandex ID device-flow
   states (SignedOut/LoggedOut/DevicePending/Authorized/Refreshing/RefreshFailed/Expired/Denied/
   InvalidScope/LiveBlocked) in an account modal, plus a minimal-identity-scope prerequisite
@@ -62,8 +76,8 @@ keeping a deliberately lean Blood architecture.
   AudioQueue, `package.blood` has a target-specific `macos: Link` entry, and
   `scripts/build_macos_arm64.sh` / `scripts/package_macos_arm64.sh` are unexecuted/blocked
   Darwin entrypoints. Not compiled/tested on Linux; see `docs/MACOS_ARM64.md`.
-- Tests: **29 passed, 0 failed** (`blood test --frozen`), `blood check --frozen --all-errors`
-  passes; lint findings are recorded in evidence logs.
+- Tests: **36 passed, 0 failed** (`blood test --frozen`), `blood check --frozen --all-errors`
+  passes; lint advice/warnings are recorded in evidence logs.
 
 ## Quick commands (Linux x86_64)
 
@@ -80,16 +94,24 @@ scripts/setup_toolchain.sh /tmp/opencode/toolchains
 # 2) Check + lint + tests as unprivileged nobody in a private offline namespace.
 BLOOD_TOOLCHAIN_DIR=/tmp/opencode/toolchains scripts/test_linux.sh
 
-# 3) Release ELF build (flock, disk/memory guard, unprivileged private namespace).
-BLOOD_TOOLCHAIN_DIR=/tmp/opencode/toolchains scripts/build_linux.sh \
-  /var/tmp/opencode-blood-work/out-followup/yandexmusic-blood
+# 3) Build pinned wgpu-native v29.0.1.1 with MemoryHints::MemoryUsage + strip (shared flock/jobs=2).
+BLOOD_WORK=/var/tmp/opencode-blood-work/opt1555 scripts/build_wgpu_native_linux.sh
 
-# 4) Run (needs X11/Wayland + Vulkan; set VK_ICD_FILENAMES=lvp_icd.json on software-only hosts).
-BLOOD_TOOLCHAIN_DIR=/tmp/opencode/toolchains scripts/run_linux.sh
+# 4) Release ELF build (flock, disk/memory guard, unprivileged private namespace, --opt=z).
+BLOOD_WORK=/var/tmp/opencode-blood-work/opt1555 BLOOD_TOOLCHAIN_DIR=/tmp/opencode/toolchains \
+  scripts/build_linux.sh /var/tmp/opencode-blood-work/out-opt/yandexmusic-blood
 
-# 5) Build the self-contained release archive (after docs freeze; hash recorded in evidence).
-BLOOD_TOOLCHAIN_DIR=/tmp/opencode/toolchains scripts/package_linux.sh \
-  /var/tmp/opencode-blood-work/package-followup/yandexmusic-blood-0.2.0-linux-x86_64.tar.gz
+# 5) Run (needs X11/Wayland + Vulkan; set VK_ICD_FILENAMES=lvp_icd.json on software-only hosts).
+BLOOD_WORK=/var/tmp/opencode-blood-work/opt1555 BLOOD_TOOLCHAIN_DIR=/tmp/opencode/toolchains \
+  scripts/run_linux.sh
+
+# 6) Build the self-contained release archive (after docs freeze; hash recorded in evidence).
+BLOOD_WORK=/var/tmp/opencode-blood-work/opt1555 BLOOD_TOOLCHAIN_DIR=/tmp/opencode/toolchains \
+  BLOOD_BIN=/var/tmp/opencode-blood-work/out-opt/yandexmusic-blood \
+  scripts/package_linux.sh /var/tmp/opencode-blood-work/opt1555/package-opt/yandexmusic-blood-0.3.0-linux-x86_64.tar.gz
+
+# Optional: regenerate the font subset from full Inter faces (keeps hinting/layout features).
+python3 scripts/subset_fonts.py <full-inter-dir> blood/fonts
 ```
 
 Synthetic fixtures are regenerated deterministically with:
@@ -106,15 +128,27 @@ lavapipe software Vulkan, private PulseAudio null sink with active monitor reade
 synthetic fixture/covers and same interaction coordinates:
 
 ```sh
-OUT=/var/tmp/opencode-owner-parity-20261229-0512/Blood-followup-1100-evidence
+OUT=/var/tmp/opencode-owner-parity-20261229-0512/Blood-opt-1555-evidence
 
-python3 scripts/evidence_followup.py screenshots --out "$OUT" --display :93
-python3 scripts/evidence_followup.py compare     --out "$OUT" --display :93
-python3 scripts/evidence_followup.py audio       --out "$OUT" --display :93
-python3 scripts/evidence_followup.py bench       --out "$OUT" --display :93
+python3 scripts/evidence_followup.py screenshots --out "$OUT" --display :96 \
+  --wgpu-lib /var/tmp/opencode-blood-work/opt1555/wgpu-native-hint/lib \
+  --blood-binary /var/tmp/opencode-blood-work/out-opt/yandexmusic-blood
+python3 scripts/evidence_followup.py compare     --out "$OUT" --display :96
+python3 scripts/evidence_followup.py audio       --out "$OUT" --display :96 \
+  --wgpu-lib /var/tmp/opencode-blood-work/opt1555/wgpu-native-hint/lib \
+  --blood-binary /var/tmp/opencode-blood-work/out-opt/yandexmusic-blood
+
+# Three-way interleaved benchmark (baseline 0.2.0, optimised 0.3.0, Rust reference):
+python3 scripts/bench_opt1555.py --out "$OUT" --display :95 \
+  --work /var/tmp/opencode-blood-work/opt1555
 
 # Real pointer/keyboard/menu/shortcut/theme/responsive/auth audit with screenshots:
-python3 scripts/interaction_audit.py --out "$OUT" --display :93
+python3 scripts/interaction_audit.py --out "$OUT" --display :93 \
+  --wgpu-lib /var/tmp/opencode-blood-work/opt1555/wgpu-native-hint/lib \
+  --blood-binary /var/tmp/opencode-blood-work/out-opt/yandexmusic-blood
+
+# 15-minute playback soak (RSS/PSS/CPU/thread/audio integrity, leak slope):
+python3 scripts/soak_opt1555.py --out "$OUT" --display :94 --seconds 900
 ```
 
 `scripts/interaction_audit.py` drives the real native window via `xdotool` (actual clicks,
@@ -124,18 +158,22 @@ baseline for fixed shell controls; content-area coordinates were calibrated from
 screenshots because headless OutlineText metrics differ from rendered Inter. Genuine gaps are
 reported as FAIL/BLOCKED rather than filtered out.
 
-Final follow-up evidence (all raw JSON/CSV, 136 PNGs, 68 side-by-side/diff pairs, audio WAV/raw,
-benchmark, profiling before/after, interaction inventory + screenshots, logs, report) is in
-`/var/tmp/opencode-owner-parity-20261229-0512/Blood-followup-1100-evidence/`. Key result:
-68 same-run screenshot pairs, mean RGB MAE **8.402/255**, median near-match
-**92.49%** at per-channel tolerance 24 (dark mean 8.461, light mean 8.343), from the final
-built binary. Real PulseAudio monitor audio passes for both apps (`audio-manifest.json`);
-raw benchmark medians/p95 and perf before/after wins/regressions are in `docs/BENCHMARKS.md`
-and `benchmark/raw.json`/`raw.csv`/`summary.json`. Real-click audit: **181 checks — 168 PASS,
-8 FAIL, 5 BLOCKED** (genuine FAIL gaps: library filter/sort, playlist row drag/reorder/remove/
-heart sub-icons, settings equalizer/about rows, queue remove/clear/reorder; BLOCKED: playlist
-import/export-to-file, lyrics, search suggestions/import link; see evidence `REPORT.md` for the
-full list and reasons).
+0.3.0 evidence (all raw JSON/CSV, screenshots/comparisons, audio, three-way benchmark,
+profiling/soak, interaction inventory + screenshots, logs, report) is in
+`/var/tmp/opencode-owner-parity-20261229-0512/Blood-opt-1555-evidence/`; the preserved 0.2.0
+baseline evidence remains under `/var/tmp/opencode-owner-parity-20261229-0512/Blood-followup-1100-evidence/`.
+0.3.0 completed before the owner-directed stop: `blood check --frozen --all-errors` ok,
+`blood test --frozen` **36 passed, 0 failed**, release ELF build (`--opt=z`) 1,449,032 bytes
+SHA-256 `f09fd44a8fe3d39a70d53af50e161d9d163ec3f3e7b34c899267392bcb7b013d`, rebuilt stripped
+wgpu-native lib 7,674,432 bytes SHA-256
+`8ece884417918518741e80e8427d22eaffa74679a8478b208d88d968ad85aaa5`, and a self-contained
+0.3.0 package (final hash/size recorded in the evidence `REPORT.md` and below). Sampled
+visual sanity vs 0.2.0 dark pages: MAE 0.038 (settings 0.117 from honest text changes); light
+0.107; hinted subset fonts pixel-identical to full fonts on all sampled dark pages (diff 0).
+Full 68-pair visual capture, the updated real-click audit run, the three-way interleaved
+benchmark and the 15-minute soak were not completed after the stop; no results are claimed
+for them. The preserved 0.2.0 baseline real-click audit was 181 checks — 168 PASS, 8 FAIL,
+5 BLOCKED — and remains in the prior evidence directory.
 
 ## Keyboard (Blood app)
 

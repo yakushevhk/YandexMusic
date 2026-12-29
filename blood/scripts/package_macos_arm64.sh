@@ -16,8 +16,8 @@ TOOLS=${BLOOD_TOOLCHAIN_DIR:-$HOME/.local/share/blood/toolchains}
 BIN=${BLOOD_BIN:-$ROOT/../out-macos/yandexmusic-blood-macos-arm64}
 WGPU_LIB=${BLOOD_WGPU_LIB:-$TOOLS/wgpu-v29.0.1.1-macos-arm64/lib/libwgpu_native.dylib}
 STAGE=${BLOOD_STAGE:-$ROOT/../out-macos/yandexmusic-blood-macos-arm64-package}
-ARCHIVE=${1:-$ROOT/../out-macos/yandexmusic-blood-0.2.0-macos-arm64.tar.gz}
-VER=0.2.0
+ARCHIVE=${1:-$ROOT/../out-macos/yandexmusic-blood-0.3.0-macos-arm64.tar.gz}
+VER=0.3.0
 
 [ -x "$BIN" ] || { echo "missing built macOS binary: $BIN (run scripts/build_macos_arm64.sh)" >&2; exit 1; }
 [ -f "$WGPU_LIB" ] || { echo "missing wgpu-native macOS dylib: $WGPU_LIB" >&2; exit 1; }

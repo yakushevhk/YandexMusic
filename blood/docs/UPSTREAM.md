@@ -45,7 +45,17 @@ Verified on 2026-12-29 on the Linux host `Sweden` (Ubuntu 26.04.1 LTS x86_64, ke
 | Asset | `wgpu-linux-x86_64-release.zip` (15,962,605 bytes) |
 | Asset SHA-256 (GitHub release digest and local check) | `95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a` |
 | License | dual MIT / Apache-2.0 (`LICENSES/wgpu-native-LICENSE.*`) |
-| Local path used in evidence | `/tmp/opencode/toolchains/wgpu-v29.0.1.1/` |
+| Official local prefix used for compilation | `/tmp/opencode/toolchains/wgpu-v29.0.1.1/` |
+| Rebuilt runtime lib (0.3.0) | `/var/tmp/opencode-blood-work/opt1555/wgpu-native-hint/lib/libwgpu_native.so`, **7,674,432 bytes**, SHA-256 `8ece884417918518741e80e8427d22eaffa74679a8478b208d88d968ad85aaa5` |
+
+The 0.3.0 package uses a from-source build of the same pinned tag `v29.0.1.1` with the
+upstream README's documented single-line change `memory_hints: wgt::MemoryHints::MemoryUsage`
+in `src/conv.rs` (patch: `scripts/wgpu-native-memory-usage.patch`, script:
+`scripts/build_wgpu_native_linux.sh`, `CARGO_BUILD_JOBS=2`, shared build flock, source/headers
+from the verified prefix, Cargo.lock --locked, then `strip --strip-unneeded`). Official asset
+lib is 9,330,952 bytes unstripped; rebuilt+stripped lib is 7,674,432 bytes (-17.8%) and reduces
+measured playback RSS (~4 MiB same-run) while matching ABI/headers. Same MIT/Apache-2.0
+licenses are preserved in `LICENSES/`.
 
 Blood's fetched `ui` package is confined to its package root or system include roots. Because
 global installation is disallowed, `scripts/build_linux.sh` and `scripts/test_linux.sh` create
@@ -81,31 +91,41 @@ assets.
 | Source size | 45,862 lines across `src/*.rs` (mostly `src/app.rs`) |
 | Follow-up reference build | Exact clean export of `3d1bf99a0bf937ef8fe3f4c7909e4a5da4a53c25` at `/var/tmp/opencode/rust-ref-3d1bf99-src`; built with isolated target `/var/tmp/opencode/rust-ref-3d1bf99-target`, shared flock, CARGO_BUILD_JOBS=2, jobs=2, 15m31s, exit 0 |
 | Follow-up reference binary | `/var/tmp/opencode/rust-ref-3d1bf99-target/release/yandexfast`, **68,425,752 bytes**, SHA-256 `736901ea5b87dbe4dcd2a547cc1ab131b9224f4a578dc447032eb4eb8dca4297` |
-| Follow-up Blood final binary | `/var/tmp/opencode-blood-work/out-followup/yandexmusic-blood`, **1,966,888 bytes**, SHA-256 `f95ac890c14369c529e4ac3b175ee09b4e7be6fa412f29ea5ceea197d5eeeb32` (29/29 tests, check ok) |
+| Baseline 0.2.0 Blood binary (preserved) | `/var/tmp/opencode-blood-work/out-followup/yandexmusic-blood`, **1,966,888 bytes**, SHA-256 `f95ac890c14369c529e4ac3b175ee09b4e7be6fa412f29ea5ceea197d5eeeb32` (29/29 tests, check ok) |
+| 0.3.0 optimized Blood binary | `/var/tmp/opencode-blood-work/out-opt/yandexmusic-blood`, **1,449,032 bytes**, SHA-256 `f09fd44a8fe3d39a70d53af50e161d9d163ec3f3e7b34c899267392bcb7b013d` (`--opt=z`, 36/36 tests, check ok) |
 | Earlier parity note | Previous prototype had no comparable Rust binary; the follow-up above supersedes it and is used for all 2026-12-29 follow-up side-by-side/audio/benchmark evidence |
 
 ## 5. Follow-up fonts, harness and evidence environment
 
-- **Inter fonts**: `assets/fonts/Inter-{Regular,Medium,SemiBold,Bold}.ttf` copied unmodified
-  from the reference repository into `blood/fonts/` with `Inter-LICENSE.txt` (SIL Open Font
-  License 1.1). `blood/fonts/fonts.conf` includes `/etc/fonts/conf.d` and prefers bundled Inter
-  for generic sans-serif; it is also set for the packaged `run.sh`.
+- **Inter fonts**: 0.3.0 ships hinted subsets of the same four Inter faces (ranges Latin
+  U+0020-00FF, Cyrillic U+0400-04FF, punctuation/currency/letterlike/arrows/math/geometric/
+  symbols U+2000-27BF; all layout features and hinting preserved, missing-character check
+  against all repo source strings = 0) produced with `scripts/subset_fonts.py`; 168,152 /
+  166,884 / 164,236 / 168,252 bytes vs 278,164 / 275,800 / 272,204 / 277,508 original.
+  `Inter-LICENSE.txt` (SIL OFL 1.1) is preserved in `fonts/` and `LICENSES/`. Identical dark
+  screenshots vs full fonts (pixel diff 0). `blood/fonts/fonts.conf` includes
+  `/etc/fonts/conf.d` and prefers bundled Inter for generic sans-serif; packaged `run.sh` uses
+  it too. Full originals remain in git history (commit `19cb273`).
 - **Evidence sandbox**: private Xvfb `1600x1000x24`, openbox, minimal
   `scripts/dummy_compositor.c` advertising `_NET_WM_CM_S0` + `_GTK_FRAME_EXTENTS`, same
   fontconfig for both apps, Mesa lavapipe Vulkan (`VK_ICD_FILENAMES=lvp_icd.json`), private
   PulseAudio 17.0 null sink `blood_test` with active monitor reader. No host service changes.
 - **Remote reference limitations**: Rust was only built/run for parity evidence; its Rust branch
-  was not modified. No main push/merge/deploy. Evidence directory:
-  `/var/tmp/opencode-owner-parity-20261229-0512/Blood-followup-1100-evidence`.
+  was not modified. No main push/merge/deploy. Baseline 0.2.0 evidence is preserved at
+  `/var/tmp/opencode-owner-parity-20261229-0512/Blood-followup-1100-evidence`; 0.3.0 evidence is
+  at `/var/tmp/opencode-owner-parity-20261229-0512/Blood-opt-1555-evidence`.
 - **Follow-up additions**:
   - `scripts/interaction_audit.py` + static `scripts/audit_layout_rects.txt`: real X11 pointer/
     keyboard interaction inventory with per-step screenshots and PASS/FAIL/BLOCKED records
     (`interaction-audit/inventory.json` + `.csv` + `screenshots/`); real content coordinates
     were calibrated from X11 screenshots because headless OutlineText metrics differ from
     rendered Inter.
-  - Performance profiling artifacts in evidence `perf/profile-baseline-55cb.json`,
-    `profile-opt1.json`, `profile-opt2.json`; before/after wins, regressions and final same-run
-    benchmark samples are documented in `docs/BENCHMARKS.md`.
+  - Performance profiling artifacts in baseline evidence `perf/profile-baseline-55cb.json`,
+    `profile-opt1.json`, `profile-opt2.json`; 0.3.0 per-thread/strace/perf spot profiles are
+    in `Blood-opt-1555-evidence/perf/`. The 15-minute soak script and three-way interleaved
+    benchmark script exist (`soak_opt1555.py`, `bench_opt1555.py`) but were not completed
+    before the owner-directed stop; no soak/three-way numbers are claimed. Spot-profile
+    before/after observations and limitations are documented in `docs/BENCHMARKS.md`.
   - Auth boundary documented in `docs/INTEGRATION.md` from the official Yandex ID device-flow
     page <https://www.yandex.ru/dev/id/doc/ru/codes/screen-code-oauth>; only the local mock
     state machine/config-shape validator is enabled (no network, no real activation code, no

@@ -6,9 +6,9 @@ WORK=${BLOOD_WORK:-/var/tmp/opencode-blood-work}
 TOOLS=${BLOOD_TOOLCHAIN_DIR:-/tmp/opencode/toolchains}
 BIN=${BLOOD_BIN:-$WORK/out-followup/yandexmusic-blood}
 WGPU_LIB=${BLOOD_WGPU_LIB:-$TOOLS/wgpu-v29.0.1.1/lib/libwgpu_native.so}
-STAGE=${BLOOD_STAGE:-$WORK/package-followup/yandexmusic-blood}
-ARCHIVE=${1:-$WORK/package-followup/yandexmusic-blood-0.2.0-linux-x86_64.tar.gz}
-VER=0.2.0
+STAGE=${BLOOD_STAGE:-$WORK/package-opt/yandexmusic-blood}
+ARCHIVE=${1:-$WORK/package-opt/yandexmusic-blood-0.3.0-linux-x86_64.tar.gz}
+VER=0.3.0
 
 [ -x "$BIN" ] || { echo "missing built binary: $BIN" >&2; exit 1; }
 [ -f "$WGPU_LIB" ] || { echo "missing wgpu library: $WGPU_LIB" >&2; exit 1; }
@@ -16,10 +16,15 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE/bin" "$STAGE/lib" "$STAGE/fixtures" "$STAGE/fonts" "$STAGE/LICENSES" "$STAGE/docs"
 cp "$BIN" "$STAGE/bin/yandexmusic-blood"
 cp "$WGPU_LIB" "$STAGE/lib/libwgpu_native.so"
-cp "$ROOT"/fixtures/library.json "$ROOT"/fixtures/*.wav "$STAGE/fixtures/"
+# Only runtime fixtures referenced by library.json (silence-check.wav is a test-only fixture).
+cp "$ROOT"/fixtures/library.json "$STAGE/fixtures/"
+for wav in "$ROOT"/fixtures/*.wav; do
+    [ "$(basename "$wav")" = "silence-check.wav" ] && continue
+    cp "$wav" "$STAGE/fixtures/"
+done
 [ -f "$ROOT/fixtures/queue.json" ] && cp "$ROOT/fixtures/queue.json" "$STAGE/fixtures/"
-if [ -f "$ROOT/fixtures/silence-check.wav" ]; then cp "$ROOT/fixtures/silence-check.wav" "$STAGE/fixtures/"; fi
-cp "$ROOT"/fonts/*.ttf "$ROOT/fonts/fonts.conf" "$ROOT/fonts/Inter-LICENSE.txt" "$STAGE/fonts/"
+# Subset Inter faces (hinted; Latin/Cyrillic/punctuation/symbols) + config; license lives in LICENSES/.
+cp "$ROOT"/fonts/*.ttf "$ROOT/fonts/fonts.conf" "$STAGE/fonts/"
 cp "$ROOT/README.md" "$STAGE/README.md"
 if [ -d "$ROOT/docs" ]; then cp -R "$ROOT/docs/." "$STAGE/docs/"; fi
 if [ -d "$ROOT/LICENSES" ]; then cp -R "$ROOT/LICENSES/." "$STAGE/LICENSES/"; fi

@@ -1,4 +1,11 @@
-# Screen-by-screen visual parity (same-run Blood vs Rust)
+# Screen-by-screen visual parity (0.2.0 baseline same-run Blood vs Rust)
+
+> **0.3.0 note:** the full 68-pair same-run capture was not rerun before the owner-directed
+> stop; metrics below are the preserved 0.2.0 baseline. Sampled 0.3.0 visual sanity checks vs
+> that baseline showed dark-page MAE 0.038 (settings 0.117 from honest EQ/About text changes),
+> light 0.107, and pixel-identical dark pages after hinted Inter subsetting (pixel diff 0).
+> Playlist/queue/collection controls gained real handlers and exact-strip backgrounds keep the
+> same geometry/palette; no full 0.3.0 parity score is claimed.
 
 ## Method and environment
 
@@ -18,8 +25,8 @@ themes, and the same interaction flow/coordinates (tracked from `xwininfo` absol
 - Metrics: RGB mean absolute error (MAE, 0–255) and fraction of sampled pixels within max
   per-channel delta ≤24/≤8 (`comparison-metrics.json` / `.csv`).
 - Rust reference: freshly built clean commit `3d1bf99a0bf937ef8fe3f4c7909e4a5da4a53c25`
-  binary 68,425,752 B (`736901ea…4297`). Blood final follow-up binary: 1,966,888 B
-  (`f95ac890…eb32`).
+  binary 68,425,752 B (`736901ea…4297`). Blood 0.2.0 baseline binary: 1,966,888 B
+  (`f95ac890…eb32`); 0.3.0 optimized binary is 1,449,032 B (`f09fd44a…013d`).
 
 ## Aggregate result (same-run, 68 pairs)
 
@@ -73,11 +80,12 @@ Exact per-file metrics and side-by-sides: evidence `comparison-metrics.csv`,
    play, rename incl. empty error, description apply, cover path validation, private/pin/like
    toggles, add-current with duplicate error, delete protected single playlist, export visible
    blocked notice, Create playlist, artist Like/Pin/More mock notices, nonmusic cards play).
-   Remaining gaps recorded honestly in the interaction audit: playlist row sub-icons
-   (drag/reorder/remove/heart) are visual/row-click only, library filter/sort row and settings
-   equalizer/about rows are static Noops, queue remove/clear/reorder and drag are not exposed,
-   and import/export-to-file are blocked. Carousel arrows at section headers and some
-   hover-revealed sidebar toggles are omitted or simplified.
+   In 0.3.0 these controls are wired (library filter/sort, playlist row like/reorder/remove +
+   filter, queue reorder/like/remove/clear, honest Equalizer/About overlays) and covered by
+   model/UI tests; pointer-drag reordering remains **UNSUPPORTED** (explicit ↑/↓ buttons
+   reorder), and import/export-to-file, lyrics and search suggestions remain **BLOCKED**.
+   Carousel arrows at section headers and some hover-revealed sidebar toggles are omitted or
+   simplified.
 6. **Rust-only/unsupported**: real Yandex data, live OAuth/login, streaming, lyrics, full settings
    persistence, playlist import/export/edit backend, context menus, full keyboard traversal.
    The account overlay provides only the documented local mock auth boundary (no network, no

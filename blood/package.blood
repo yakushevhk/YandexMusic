@@ -4,7 +4,7 @@
 /// adapters are local synthetic fixture and deterministic mock only.
 Package {
     name: "yandexmusic_blood"
-    version: "0.2.0"
+    version: "0.3.0"
     entry: "bloodmusic.main"
     toolchain: "0.0.26"
     deps: [

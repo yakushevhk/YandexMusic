@@ -68,6 +68,9 @@ pub enum Page { Home, Wave, Library, Search, Chart, Settings, Stations, NonMusic
 pub enum LibraryTab { Overview, Tracks, Playlists, Albums, Artists, Podcasts, History, Stats }
 
 @derive(Copy, Eq)
+pub enum LibrarySort { Added, Az, Oldest }
+
+@derive(Copy, Eq)
 pub enum SearchFilter { All, Tracks, Albums, Artists, Playlists, Books }
 
 @derive(Copy, Eq)
@@ -123,6 +126,8 @@ pub enum Msg {
     QueueJump(u64)
     QueueRemove(u64)
     QueueClear
+    QueueMoveUp(u64)
+    QueueMoveDown(u64)
     TogglePlay
     NextTrack
     PrevTrack
@@ -183,6 +188,14 @@ pub enum Msg {
     ArtistMore
     CreatePlaylist
     FilterAll
+    SetLibrarySort(LibrarySort)
+    LibraryFilterChanged(str)
+    PlaylistFilterChanged(str)
+    PlaylistMoveUp(u64)
+    PlaylistMoveDown(u64)
+    PlaylistRemove(u64)
+    ToggleEqualizer
+    ToggleAbout
     Resized { w: f32, h: f32, focused: bool, scale: f32 }
 }
 
@@ -229,6 +242,11 @@ pub struct State {
     pub wave_mood: u64 = 1u64
     pub wave_activity: u64 = 0u64
     pub list_start: u64 = 0u64
+    pub library_sort: LibrarySort = .Added
+    pub library_filter: str = ""
+    pub playlist_filter: str = ""
+    pub eq_open: bool = false
+    pub about_open: bool = false
     pub nav_history: Vec<Page> = []
     pub provider_label: str = "Local synthetic fixture"
     pub provider_status: str = "mock/local fixture"
@@ -357,6 +375,134 @@ pub fn State.album_tracks(s: State, name: str) -> Vec<u64> {
     for i in 0..s.fixture.tracks.len() {
         let t = s.fixture.tracks[i]
         if t.album == name && !(t.kind == "podcast" || t.kind == "audiobook") { out.push(i) }
+    }
+    out
+}
+
+priv fn reverse_ids(ids: Vec<u64>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let i = ids.len()
+    while i > 0u64 {
+        let j = i - 1u64
+        out.push(ids[j])
+        i = j
+    }
+    out
+}
+
+priv fn sort_ids_az(ids: Vec<u64>, labels: Vec<str>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let n = ids.len()
+    let taken: Vec<bool> = []
+    for i in 0..n { taken.push(false) }
+    while out.len() < n {
+        let best: u64 = 0u64
+        let have = false
+        for i in 0..n {
+            if !taken[i] {
+                if !have || labels[ids[i]] < labels[ids[best]] {
+                    best = i
+                    have = true
+                }
+            }
+        }
+        if have {
+            taken[best] = true
+            out.push(ids[best])
+        } else { break }
+    }
+    out
+}
+
+fn match_filter(q: str, hay: str) -> bool {
+    q.is_empty() || hay.ascii_lower_str().contains(q)
+}
+
+pub fn State.library_playlists(s: State) -> Vec<u64> {
+    let q = s.library_filter.trim().ascii_lower_str()
+    let out: Vec<u64> = []
+    let labels: Vec<str> = []
+    for i in 0..s.fixture.playlists.len() {
+        let pl = s.fixture.playlists[i]
+        labels.push(pl.name.ascii_lower_str())
+        if match_filter(q, "${pl.name} ${pl.description}") { out.push(i) }
+    }
+    match s.library_sort {
+        .Added => out
+        .Oldest => reverse_ids(out)
+        .Az => sort_ids_az(out, labels)
+    }
+}
+
+pub fn State.library_albums(s: State) -> Vec<u64> {
+    let q = s.library_filter.trim().ascii_lower_str()
+    let base = s.album_indices()
+    let out: Vec<u64> = []
+    let labels: Vec<str> = []
+    for i in 0..s.fixture.tracks.len() { labels.push(s.fixture.tracks[i].album.ascii_lower_str()) }
+    for i in 0..base.len() {
+        let idx = base[i]
+        let tr = s.fixture.tracks[idx]
+        if match_filter(q, "${tr.album} ${tr.artist}") { out.push(idx) }
+    }
+    match s.library_sort {
+        .Added => out
+        .Oldest => reverse_ids(out)
+        .Az => sort_ids_az(out, labels)
+    }
+}
+
+pub fn State.library_artists(s: State) -> Vec<u64> {
+    let q = s.library_filter.trim().ascii_lower_str()
+    let base = s.artist_indices()
+    let out: Vec<u64> = []
+    let labels: Vec<str> = []
+    for i in 0..s.fixture.tracks.len() { labels.push(s.fixture.tracks[i].artist.ascii_lower_str()) }
+    for i in 0..base.len() {
+        let idx = base[i]
+        let tr = s.fixture.tracks[idx]
+        if match_filter(q, "${tr.artist} ${tr.album}") { out.push(idx) }
+    }
+    match s.library_sort {
+        .Added => out
+        .Oldest => reverse_ids(out)
+        .Az => sort_ids_az(out, labels)
+    }
+}
+
+pub fn State.library_podcasts(s: State) -> Vec<u64> {
+    let q = s.library_filter.trim().ascii_lower_str()
+    let base = s.podcast_indices()
+    let out: Vec<u64> = []
+    let labels: Vec<str> = []
+    for i in 0..s.fixture.tracks.len() { labels.push(s.fixture.tracks[i].title.ascii_lower_str()) }
+    for i in 0..base.len() {
+        let idx = base[i]
+        let tr = s.fixture.tracks[idx]
+        if match_filter(q, "${tr.title} ${tr.artist}") { out.push(idx) }
+    }
+    match s.library_sort {
+        .Added => out
+        .Oldest => reverse_ids(out)
+        .Az => sort_ids_az(out, labels)
+    }
+}
+
+pub fn State.playlist_rows(s: State, playlist_idx: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if playlist_idx >= s.fixture.playlists.len() { return out }
+    let ids = s.fixture.playlists[playlist_idx].track_ids
+    let q = s.playlist_filter.trim().ascii_lower_str()
+    for i in 0..ids.len() {
+        if q.is_empty() { out.push(i); continue }
+        let tid = ids[i]
+        for j in 0..s.fixture.tracks.len() {
+            let tr = s.fixture.tracks[j]
+            if tr.id == tid {
+                if "${tr.title} ${tr.artist}".ascii_lower_str().contains(q) { out.push(i) }
+                break
+            }
+        }
     }
     out
 }
@@ -548,6 +694,26 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             _ => return
         }
     }
+    if s.eq_open {
+        match move msg {
+            .CloseOverlay | .ToggleEqualizer => { s.eq_open = false; return }
+            .QuitApp => { cmds.quit(); return }
+            .Resized { w, h, focused, scale } => {
+                s.w = w; s.h = h; s.focused = focused; s.scale = scale; return
+            }
+            _ => return
+        }
+    }
+    if s.about_open {
+        match move msg {
+            .CloseOverlay | .ToggleAbout => { s.about_open = false; return }
+            .QuitApp => { cmds.quit(); return }
+            .Resized { w, h, focused, scale } => {
+                s.w = w; s.h = h; s.focused = focused; s.scale = scale; return
+            }
+            _ => return
+        }
+    }
     match move msg {
         .Noop | .Tick => {}
         .QuitApp => cmds.quit()
@@ -657,7 +823,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         }
         .PlaylistMore => {
             s.playlist_error = ""
-            s.playlist_notice = t(s, "Действия: переименовать, описание, обложка, закрепить, избранное, приватность, удалить; экспорт/импорт и drag-reorder не входят в прототип", "Actions: rename, description, cover, pin, like, privacy, delete; export/import and drag-reorder are outside the prototype")
+            s.playlist_notice = t(s, "Действия: переименовать, описание, обложка, закрепить, избранное, приватность, удалить; треки можно перемещать кнопками ↑/↓, удалять и лайкать; экспорт/импорт и drag-жест не входят в прототип", "Actions: rename, description, cover, pin, like, privacy, delete; tracks support up/down reorder, remove and like; export/import and pointer drag are outside the prototype")
         }
         .ExportPlaylist => {
             s.playlist_error = t(s, "Экспорт JSON/CSV/TXT заблокирован: файловый диалог/запись не входят в синтетический Blood-прототип", "JSON/CSV/TXT export blocked: file dialog/write is outside the synthetic Blood prototype")
@@ -681,7 +847,45 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             s.playlist_error = ""
             s.playlist_notice = t(s, "Создан пустой синтетический плейлист", "Empty synthetic playlist created")
         }
-        .FilterAll => { s.query = "" }
+        .FilterAll => { s.query = ""; s.library_filter = ""; s.playlist_filter = "" }
+        .SetLibrarySort(sort) => { s.library_sort = sort }
+        .LibraryFilterChanged(v) => { s.library_filter = v }
+        .PlaylistFilterChanged(v) => { s.playlist_filter = v }
+        .PlaylistMoveUp(row) => {
+            let idx = s.playlist_idx
+            if idx < s.fixture.playlists.len() && row > 0u64 && row < s.fixture.playlists[idx].track_ids.len() {
+                let a = s.fixture.playlists[idx].track_ids[row - 1u64].clone()
+                let b = s.fixture.playlists[idx].track_ids[row].clone()
+                s.fixture.playlists[idx].track_ids[row - 1u64] = b
+                s.fixture.playlists[idx].track_ids[row] = a
+                s.playlist_error = ""
+                s.playlist_notice = t(s, "Трек перемещён выше", "Track moved up")
+            }
+        }
+        .PlaylistMoveDown(row) => {
+            let idx = s.playlist_idx
+            if idx < s.fixture.playlists.len() {
+                let len = s.fixture.playlists[idx].track_ids.len()
+                if row + 1u64 < len {
+                    let a = s.fixture.playlists[idx].track_ids[row].clone()
+                    let b = s.fixture.playlists[idx].track_ids[row + 1u64].clone()
+                    s.fixture.playlists[idx].track_ids[row] = b
+                    s.fixture.playlists[idx].track_ids[row + 1u64] = a
+                    s.playlist_error = ""
+                    s.playlist_notice = t(s, "Трек перемещён ниже", "Track moved down")
+                }
+            }
+        }
+        .PlaylistRemove(row) => {
+            let idx = s.playlist_idx
+            if idx < s.fixture.playlists.len() && row < s.fixture.playlists[idx].track_ids.len() {
+                let removed = s.fixture.playlists[idx].track_ids.remove(row) ?? return
+                s.playlist_error = ""
+                s.playlist_notice = t(s, "Трек удалён из плейлиста: ${removed}", "Track removed from playlist: ${removed}")
+            }
+        }
+        .ToggleEqualizer => { s.eq_open = !s.eq_open; s.about_open = false }
+        .ToggleAbout => { s.about_open = !s.about_open; s.eq_open = false }
         .Resized { w, h, focused, scale } => {
             s.w = w
             s.h = h
@@ -710,12 +914,14 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .SelectPlaylist(idx) => {
             if idx < s.fixture.playlists.len() {
                 s.playlist_idx = idx
+                s.playlist_filter = ""
                 s.push_page(.PlaylistDetail)
             }
         }
         .OpenPlaylist(idx) => {
             if idx < s.fixture.playlists.len() {
                 s.playlist_idx = idx
+                s.playlist_filter = ""
                 s.push_page(.PlaylistDetail)
             }
         }
@@ -831,6 +1037,24 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             s.audio_error = ""
             s.orders.push(Order { kind: .Stop })
         }
+        .QueueMoveUp(pos) => {
+            if pos == 0u64 || pos >= s.queue.len() { return }
+            let a = s.queue[pos - 1u64]
+            let b = s.queue[pos]
+            s.queue[pos - 1u64] = b
+            s.queue[pos] = a
+            if s.queue_pos == pos { s.queue_pos = pos - 1u64 }
+            else if s.queue_pos == pos - 1u64 { s.queue_pos = pos }
+        }
+        .QueueMoveDown(pos) => {
+            if pos + 1u64 >= s.queue.len() { return }
+            let a = s.queue[pos]
+            let b = s.queue[pos + 1u64]
+            s.queue[pos] = b
+            s.queue[pos + 1u64] = a
+            if s.queue_pos == pos { s.queue_pos = pos + 1u64 }
+            else if s.queue_pos == pos + 1u64 { s.queue_pos = pos }
+        }
         .TogglePlay => {
             if s.current is .None {
                 if !s.queue.is_empty() { s.play_queue_pos(0u64, 0u64) }
@@ -934,6 +1158,8 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .CloseOverlay => {
             s.help_open = false
             s.wave_settings_open = false
+            s.eq_open = false
+            s.about_open = false
             if s.page is .NowPlaying {
                 s.now_playing_queue = false
                 if !s.nav_history.is_empty() {
@@ -1010,7 +1236,7 @@ priv fn remove_from_list(mut list: Vec<u64>, value: u64) {
 }
 
 pub fn search_field_id() -> ui.Id {
-    ui.key("app").child("inset").child("frame").child("body").child("main").child("panel").child("search").child("search_top").child("search_bar").child("q")
+    ui.key("app").child("inset").child("frame").child("body").child("main").child("main_mid").child("panel").child("search").child("search_top").child("search_bar").child("q")
 }
 
 pub fn State.start_search(mut s: State, mut cmds: ui.Cmds<Msg>) {

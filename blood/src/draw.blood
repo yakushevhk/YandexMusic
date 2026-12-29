@@ -31,8 +31,7 @@ priv fn ch(c: u8) -> ui.KeyIn { .Char { ch: c.to_u32() } }
 
 priv fn with_alpha_safe(c: ui.Color, a: f32) -> ui.Color { ui.Color.with_alpha(c, a) }
 
-priv fn draw_icon(mut v: ui.View<Msg>, key: str, icon: IconName, size: f32, ink: ui.Color) {
-    v.canvas_static(key, ui.Size { w: size, h: size }, |mut c| {
+priv fn paint_icon(mut c: ui.canvas.Ctx, icon: IconName, size: f32, ink: ui.Color) {
         match icon {
             .Search => paint_search(mut c, size, ink)
             .Wave => paint_wave_icon(mut c, size, ink)
@@ -75,8 +74,21 @@ priv fn draw_icon(mut v: ui.View<Msg>, key: str, icon: IconName, size: f32, ink:
             .Drag => paint_drag(mut c, size, ink)
             .Nope => {}
         }
+}
+
+priv fn draw_icon(mut v: ui.View<Msg>, key: str, icon: IconName, size: f32, ink: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }, |mut c| {
+        paint_icon(mut c, icon, size, ink)
     })
     v.decorative()
+}
+
+/// Small clickable vector icon (no decorative suppression) for row/queue controls.
+priv fn click_icon(mut v: ui.View<Msg>, key: str, icon: IconName, size: f32, ink: ui.Color, move msg: Msg) {
+    v.canvas_static(key, ui.Size { w: size, h: size }, |mut c| {
+        paint_icon(mut c, icon, size, ink)
+    })
+    v.on_click(move msg)
 }
 
 priv fn cover_box(mut v: ui.View<Msg>, key: str, size: f32, index: u64, radius: f32) {
@@ -279,29 +291,32 @@ priv fn page_title(mut v: ui.View<Msg>, p: Palette, key: str, label: str) {
 // ---------------------------------------------------------------------------
 // Root shell
 
+/// Opaque interior backdrop colour behind frame content (black in dark theme, light frame
+/// tint in light theme). Painted only on the uncovered strips around the opaque panel and
+/// player bar instead of a full-window quad: the software renderer shades every covered pixel,
+/// so full-screen under-layers cost measurable CPU each 1 Hz progress tick.
+priv fn frame_base_color(s: State, p: Palette) -> ui.Color {
+    if s.theme is .Dark { ui.Color.from_rgb(0x000000u32, 1.0) } else { p.black }
+}
+
 pub fn draw(mut v: ui.View<Msg>, s: State) {
     let p = palette(s.theme)
     let tt = token_theme(s.theme)
-    let root = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x000000u32, 1.0)) })
+    let root = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
     v.stack("app", ui.Box { w: .Fill, h: .Fill, style: root }) { mut v =>
-        v.col("inset", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(20.0) }) { mut v =>
-            let frame = if s.theme is .Dark {
-                v.style(ui.Style {
-                    bg: .Some(ui.Color.clear())
-                    radius: 12.0
-                    border_w: 1.0
-                    border: .Some(p.frame_border)
-                    clip_children: true
-                })
-            } else {
-                v.style(ui.Style {
-                    bg: .Some(p.black)
-                    radius: 12.0
-                    border_w: 1.0
-                    border: .Some(p.frame_border)
-                    clip_children: true
-                })
-            }
+        // Outer 20px window margin (exact strips, no full-window fill).
+        let margin = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x000000u32, 1.0)) })
+        v.col("window_margin_bg", ui.Box { w: .Fill, h: .Fill }, |mut v| {
+            v.col("wm_top", ui.Box { w: .Fill, h: .Fixed { pt: 20.0 }, style: margin }, |mut _v| {})
+            v.row("wm_mid", ui.Box { w: .Fill, h: .Fill }, |mut v| {
+                v.col("wm_left", ui.Box { w: .Fixed { pt: 20.0 }, h: .Fill, style: margin }, |mut _v| {})
+                v.spacer("wm_center", .Fill, .Fill)
+                v.col("wm_right", ui.Box { w: .Fixed { pt: 20.0 }, h: .Fill, style: margin }, |mut _v| {})
+            })
+            v.col("wm_bottom", ui.Box { w: .Fill, h: .Fixed { pt: 20.0 }, style: margin }, |mut _v| {})
+        })
+        v.stack("inset", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(20.0) }) { mut v =>
+            let frame = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
             v.col("frame", ui.Box { w: .Fill, h: .Fill, style: frame }, |mut v| {
                 draw_titlebar(mut v, s, p)
                 if s.page is .NowPlaying && s.current is .Some(_) {
@@ -314,9 +329,25 @@ pub fn draw(mut v: ui.View<Msg>, s: State) {
                     draw_player(mut v, s, p, tt)
                 }
             })
+            // 1px frame border on top of content edges (four thin strips, ~4k px total).
+            let border_st = v.style(ui.Style { bg: .Some(p.frame_border) })
+            v.col("fb_top_wrap", ui.Box { w: .Fill, h: .Fill, justify: .Start }, |mut v| {
+                v.col("fb_top", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: border_st }, |mut _v| {})
+            })
+            v.col("fb_bottom_wrap", ui.Box { w: .Fill, h: .Fill, justify: .End }, |mut v| {
+                v.col("fb_bottom", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: border_st }, |mut _v| {})
+            })
+            v.row("fb_left_wrap", ui.Box { w: .Fill, h: .Fill, align: .Start }, |mut v| {
+                v.col("fb_left", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: border_st }, |mut _v| {})
+            })
+            v.row("fb_right_wrap", ui.Box { w: .Fill, h: .Fill, align: .End }, |mut v| {
+                v.col("fb_right", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: border_st }, |mut _v| {})
+            })
         }
         if s.help_open { draw_help(mut v, s, p) }
         if s.wave_settings_open { draw_wave_settings(mut v, s, p) }
+        if s.eq_open { draw_equalizer_overlay(mut v, s, p) }
+        if s.about_open { draw_about_overlay(mut v, s, p) }
         if s.auth_open { draw_auth(mut v, s, p) }
     }
     draw_keys(mut v, s)
@@ -328,7 +359,7 @@ priv fn draw_titlebar(mut v: ui.View<Msg>, s: State, p: Palette) {
     let st = if dark_scene && s.theme is .Light {
         v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x000000u32, 1.0)) })
     } else {
-        v.style(ui.Style { bg: .Some(ui.Color.clear()) })
+        v.style(ui.Style { bg: .Some(frame_base_color(s, p)) })
     }
     v.row("titlebar", ui.Box { w: .Fill, h: .Fixed { pt: 36.0 }, align: .Center, justify: .End, style: st }, |mut v| {
         let close_st = v.style(ui.Style {
@@ -404,7 +435,7 @@ priv fn draw_sidebar(mut v: ui.View<Msg>, s: State, p: Palette) {
     let collapsed = s.sidebar_collapsed || s.w < 768.0
     let dense_h = s.h < 620.0
     let sw: f32 = if collapsed { 72.0 } else { 204.0 }
-    let side_st = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
+    let side_st = v.style(ui.Style { bg: .Some(p.sidebar) })
     let pad = if collapsed {
         ui.Insets { left: 8.0, top: if dense_h { 8.0 } else { 12.0 }, right: 8.0, bottom: if dense_h { 8.0 } else { 12.0 } }
     } else {
@@ -590,33 +621,41 @@ priv fn draw_sidebar(mut v: ui.View<Msg>, s: State, p: Palette) {
 // Main panel
 
 priv fn draw_main(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.Theme) {
-    let dense_h = s.h < 620.0
-    let wrap_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), pad: ui.Insets { left: 13.0, top: 12.0, right: 13.0, bottom: 13.0 } })
-    v.col("main", ui.Box { w: .Fill, h: .Fill, style: wrap_st }, |mut v| {
-        let panel_st = v.style(ui.Style {
-            bg: .Some(p.panel2)
-            radius: 16.0
-            border_w: 1.0
-            border: .Some(p.border)
-            clip_children: true
+    let _dense_h = s.h < 620.0
+    let base_st = v.style(ui.Style { bg: .Some(frame_base_color(s, p)) })
+    let panel_st = v.style(ui.Style {
+        bg: .Some(p.panel2)
+        radius: 16.0
+        border_w: 1.0
+        border: .Some(p.border)
+        clip_children: true
+    })
+    // 13/12/13/13 padding around the panel painted as exact strips instead of a full
+    // main-area under-layer (the opaque panel covers the centre).
+    v.col("main", ui.Box { w: .Fill, h: .Fill }, |mut v| {
+        v.col("main_top_bg", ui.Box { w: .Fill, h: .Fixed { pt: 12.0 }, style: base_st }, |mut _v| {})
+        v.row("main_mid", ui.Box { w: .Fill, h: .Fill }, |mut v| {
+            v.col("main_left_bg", ui.Box { w: .Fixed { pt: 13.0 }, h: .Fill, style: base_st }, |mut _v| {})
+            v.col("panel", ui.Box { w: .Fill, h: .Fill, style: panel_st }, |mut v| {
+                match s.page {
+                    .Home => draw_home(mut v, s, p)
+                    .Wave => draw_wave(mut v, s, p)
+                    .Library => draw_library(mut v, s, p, tt)
+                    .Search => draw_search(mut v, s, p, tt)
+                    .Settings => draw_settings(mut v, s, p, tt)
+                    .Chart => draw_chart(mut v, s, p)
+                    .Stations => draw_stations(mut v, s, p)
+                    .NonMusic => draw_nonmusic(mut v, s, p)
+                    .PlaylistDetail => draw_playlist_detail(mut v, s, p)
+                    .ArtistDetail => draw_artist_detail(mut v, s, p)
+                    .AlbumDetail => draw_album_detail(mut v, s, p)
+                    .Queue => draw_queue_page(mut v, s, p)
+                    .NowPlaying => draw_now_playing_page(mut v, s, p, tt)
+                }
+            })
+            v.col("main_right_bg", ui.Box { w: .Fixed { pt: 13.0 }, h: .Fill, style: base_st }, |mut _v| {})
         })
-        v.col("panel", ui.Box { w: .Fill, h: .Fill, style: panel_st }, |mut v| {
-            match s.page {
-                .Home => draw_home(mut v, s, p)
-                .Wave => draw_wave(mut v, s, p)
-                .Library => draw_library(mut v, s, p, tt)
-                .Search => draw_search(mut v, s, p, tt)
-                .Settings => draw_settings(mut v, s, p, tt)
-                .Chart => draw_chart(mut v, s, p)
-                .Stations => draw_stations(mut v, s, p)
-                .NonMusic => draw_nonmusic(mut v, s, p)
-                .PlaylistDetail => draw_playlist_detail(mut v, s, p)
-                .ArtistDetail => draw_artist_detail(mut v, s, p)
-                .AlbumDetail => draw_album_detail(mut v, s, p)
-                .Queue => draw_queue_page(mut v, s, p)
-                .NowPlaying => draw_now_playing_page(mut v, s, p, tt)
-            }
-        })
+        v.col("main_bottom_bg", ui.Box { w: .Fill, h: .Fixed { pt: 13.0 }, style: base_st }, |mut _v| {})
     })
 }
 
@@ -851,19 +890,42 @@ priv fn library_card_width(s: State) -> f32 {
     if raw < 170.0 { 170.0 } else if raw > 210.0 { 210.0 } else { raw }
 }
 
+priv fn library_sort_btn(mut v: ui.View<Msg>, p: Palette, key: str, label: str, mode: LibrarySort, current: LibrarySort) {
+    let st = if current == mode {
+        v.style(ui.Style {
+            bg: .Some(p.yellow)
+            hover_bg: .Some(p.yellow_hover)
+            pressed_bg: .Some(ui.Color.from_rgb(0xfff780u32, 1.0))
+            color: .Some(p.on_yellow)
+            font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD)
+            corners: .Capsule
+            pad: ui.Insets.xy(10.0, 5.0)
+        })
+    } else {
+        v.style(ui.Style {
+            bg: .Some(ui.Color.clear())
+            hover_bg: .Some(p.hover)
+            pressed_bg: .Some(p.selected)
+            color: .Some(p.text)
+            font: ui.Font.sized(13.0, ui.FACE_MEDIUM)
+            corners: .Capsule
+            pad: ui.Insets.xy(6.0, 5.0)
+        })
+    }
+    v.button_box(key, label, .Hug, .Hug, st, .SetLibrarySort(mode))
+}
+
 priv fn library_filter_row(mut v: ui.View<Msg>, s: State, p: Palette) {
     let st = v.style(ui.Style { bg: .Some(ui.Color.with_alpha(p.text, 0.07)), radius: 12.0, pad: ui.Insets.xy(12.0, 8.0) })
     v.row("lib_filter_row", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
         v.row("lib_filter_box", ui.Box { w: .Fixed { pt: 230.0 }, h: .Fixed { pt: 36.0 }, align: .Center, gap: 8.0, style: st }, |mut v| {
             draw_icon(mut v, "ic", .Search, 16.0, p.muted)
-            let ft = ts(mut v, p.muted, 13.0, ui.FACE_REGULAR)
-            v.text("ph", t(s, "Фильтр коллекции", "Filter collection"), ft)
+            let fst = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(p.text), font: ui.Font.sized(13.0, ui.FACE_REGULAR), pad: ui.Insets.zero() })
+            v.field("q", t(s, "Фильтр коллекции", "Filter collection"), s.library_filter, ui.FieldSpec { w: .Fill, h: .Fixed { pt: 22.0 }, style: fst }, |move next| .LibraryFilterChanged(move next))
         })
-        let add_st = v.style(ui.Style { bg: .Some(p.yellow), color: .Some(p.on_yellow), font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD), corners: .Capsule, pad: ui.Insets.xy(10.0, 5.0) })
-        v.row("sort_added", ui.Box { w: .Hug, h: .Hug, style: add_st }, |mut v| { v.text("t", t(s, "по добавлению", "by added"), ts(mut v, p.on_yellow, 12.0, ui.FACE_SEMIBOLD)) })
-        let sort_st = ts(mut v, p.text, 13.0, ui.FACE_MEDIUM)
-        v.text("sort_az", t(s, "А–Я", "A–Z"), sort_st)
-        v.text("sort_rev", t(s, "сначала старые", "oldest first"), sort_st)
+        library_sort_btn(mut v, p, "sort_added", t(s, "по добавлению", "by added"), .Added, s.library_sort)
+        library_sort_btn(mut v, p, "sort_az", t(s, "А–Я", "A–Z"), .Az, s.library_sort)
+        library_sort_btn(mut v, p, "sort_rev", t(s, "сначала старые", "oldest first"), .Oldest, s.library_sort)
     })
 }
 
@@ -1107,36 +1169,54 @@ priv fn draw_library(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.Th
                 }
             }
             .Playlists => {
+                let pl_ids = s.library_playlists()
                 v.row("pl_tools", ui.Box { w: .Fill, h: .Hug, gap: 12.0, align: .Center }, |mut v| {
-                    search_like_box(mut v, s, p, "pl_filter", t(s, "Поиск плейлистов", "Search playlists"))
+                    library_search_box(mut v, s, p, "pl_filter", t(s, "Поиск плейлистов", "Search playlists"))
                     pill_text_btn(mut v, p, "create_playlist", t(s, "Создать плейлист", "Create playlist"), .Primary, .CreatePlaylist)
                 })
-                v.row("pl_cards", ui.Box { w: .Fill, h: .Hug, gap: 16.0, align: .Start }, |mut v| {
-                    for i in 0..s.fixture.playlists.len() {
-                        playlist_card(mut v, s, p, "pl_card_${i}", i, card_w, true)
-                    }
-                })
+                if pl_ids.is_empty() {
+                    empty_state(mut v, s, p, "pl_filter_empty", t(s, "Плейлисты не найдены", "No playlists match"), t(s, "Измените фильтр коллекции или очистите его.", "Change or clear the collection filter."))
+                } else {
+                    v.row("pl_cards", ui.Box { w: .Fill, h: .Hug, gap: 16.0, align: .Start }, |mut v| {
+                        for k in 0..pl_ids.len() {
+                            let i = pl_ids[k]
+                            playlist_card(mut v, s, p, "pl_card_${i}", i, card_w, true)
+                        }
+                    })
+                }
             }
             .Albums => {
-                v.row("album_cards", ui.Box { w: .Fill, h: .Hug, gap: 16.0, align: .Start }, |mut v| {
-                    for i in s.album_indices() {
-                        let tr = s.fixture.tracks[i]
-                        album_card(mut v, s, p, "album_${i}", tr.album, tr.artist, i, card_w, true)
-                    }
-                })
+                let album_ids = s.library_albums()
+                if album_ids.is_empty() {
+                    empty_state(mut v, s, p, "album_filter_empty", t(s, "Альбомы не найдены", "No albums match"), t(s, "Измените фильтр коллекции или очистите его.", "Change or clear the collection filter."))
+                } else {
+                    v.row("album_cards", ui.Box { w: .Fill, h: .Hug, gap: 16.0, align: .Start }, |mut v| {
+                        for k in 0..album_ids.len() {
+                            let i = album_ids[k]
+                            let tr = s.fixture.tracks[i]
+                            album_card(mut v, s, p, "album_${i}", tr.album, tr.artist, i, card_w, true)
+                        }
+                    })
+                }
             }
             .Artists => {
-                v.row("artist_cards", ui.Box { w: .Fill, h: .Hug, gap: 16.0, align: .Start }, |mut v| {
-                    for i in s.artist_indices() {
-                        let tr = s.fixture.tracks[i]
-                        artist_card(mut v, s, p, "artist_${i}", tr.artist, "", i, card_w)
-                    }
-                })
+                let artist_ids = s.library_artists()
+                if artist_ids.is_empty() {
+                    empty_state(mut v, s, p, "artist_filter_empty", t(s, "Артисты не найдены", "No artists match"), t(s, "Измените фильтр коллекции или очистите его.", "Change or clear the collection filter."))
+                } else {
+                    v.row("artist_cards", ui.Box { w: .Fill, h: .Hug, gap: 16.0, align: .Start }, |mut v| {
+                        for k in 0..artist_ids.len() {
+                            let i = artist_ids[k]
+                            let tr = s.fixture.tracks[i]
+                            artist_card(mut v, s, p, "artist_${i}", tr.artist, "", i, card_w)
+                        }
+                    })
+                }
             }
             .Podcasts => {
-                let pods = s.podcast_indices()
+                let pods = s.library_podcasts()
                 if pods.is_empty() {
-                    empty_state(mut v, s, p, "pods_empty", t(s, "Подкастов пока нет", "No podcasts yet"), t(s, "В синтетическом фикстуре нет подкастов.", "The synthetic fixture has no podcasts."))
+                    empty_state(mut v, s, p, "pods_empty", t(s, "Подкастов пока нет", "No podcasts match"), t(s, "В синтетическом фикстуре нет подходящих подкастов.", "No podcasts match the synthetic fixture filter."))
                 } else {
                     v.col("pod_rows", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }, |mut v| {
                         for i in 0..pods.len() {
@@ -1204,6 +1284,19 @@ priv fn search_like_box(mut v: ui.View<Msg>, s: State, p: Palette, key: str, pla
         draw_icon(mut v, "ic", .Search, 16.0, p.muted)
         let fst = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(p.text), font: ui.Font.sized(13.0, ui.FACE_REGULAR), pad: ui.Insets.zero() })
         v.field("q", placeholder, s.query, ui.FieldSpec { w: .Fill, h: .Fixed { pt: 22.0 }, style: fst }, |move next| .QueryChanged(move next))
+    })
+}
+
+priv fn library_search_box(mut v: ui.View<Msg>, s: State, p: Palette, key: str, placeholder: str) {
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.with_alpha(p.text, 0.07))
+        radius: 12.0
+        pad: ui.Insets.xy(12.0, 8.0)
+    })
+    v.row(key, ui.Box { w: .Fixed { pt: 230.0 }, h: .Fixed { pt: 36.0 }, align: .Center, gap: 8.0, style: st }, |mut v| {
+        draw_icon(mut v, "ic", .Search, 16.0, p.muted)
+        let fst = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(p.text), font: ui.Font.sized(13.0, ui.FACE_REGULAR), pad: ui.Insets.zero() })
+        v.field("q", placeholder, s.library_filter, ui.FieldSpec { w: .Fill, h: .Fixed { pt: 22.0 }, style: fst }, |move next| .LibraryFilterChanged(move next))
     })
 }
 
@@ -1449,7 +1542,6 @@ priv fn settings_toggle_row(mut v: ui.View<Msg>, s: State, p: Palette, key: str,
 }
 
 priv fn draw_settings(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.Theme) {
-    let dense_h = s.h < 620.0
     let px = if s.w < 768.0 { 16.0 } else { 24.0 }
     v.col("settings", ui.Box { w: .Fill, h: .Fill, gap: 0.0 }, |mut v| {
         v.row("settings_header", ui.Box { w: .Fill, h: .Fixed { pt: 80.0 }, align: .Center, pad: ui.Insets { left: px, top: 0.0, right: px, bottom: 0.0 } }, |mut v| {
@@ -1462,10 +1554,10 @@ priv fn draw_settings(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.T
             v.col("settings_body_wrap", ui.Box { w: .Fill, h: .Hug, pad: ui.Insets { left: wrap_pad, top: 16.0, right: wrap_pad, bottom: 32.0 } }, |mut v| {
                 v.col("settings_body", ui.Box { w: .Fixed { pt: content_w }, h: .Hug, gap: 40.0 }, |mut v| {
                     settings_toggle_row(mut v, s, p, "row_lite", t(s, "Включить lite-версию", "Turn on the lite version"), .Some(t(s, "Визуальные эффекты и анимации будут загружаться в облегчённом формате", "Visual effects and animations will load in a lighter format")), s.lite_mode, .ToggleLite)
-                    settings_row(mut v, s, p, "row_eq", t(s, "Эквалайзер", "Equalizer"), .Some(t(s, "По умолчанию", "Default")), true, .Noop)
+                    settings_row(mut v, s, p, "row_eq", t(s, "Эквалайзер", "Equalizer"), .Some(t(s, "По умолчанию (DSP не реализован)", "Default (DSP not implemented)")), true, .ToggleEqualizer)
                     settings_toggle_row(mut v, s, p, "row_crossfade", t(s, "Плавные переходы между треками", "Crossfade between tracks"), .None, s.crossfade, .ToggleCrossfade)
                     settings_row(mut v, s, p, "row_hotkeys", t(s, "Горячие клавиши", "Hot keys"), .None, true, .ToggleHelp)
-                    settings_row(mut v, s, p, "row_about", t(s, "О приложении", "About the app"), .Some(t(s, "Версия 1.0.3", "Version 1.0.3")), true, .Noop)
+                    settings_row(mut v, s, p, "row_about", t(s, "О приложении", "About the app"), .Some(t(s, "Версия 0.3.0", "Version 0.3.0")), true, .ToggleAbout)
                     settings_row(mut v, s, p, "row_advanced", t(s, "Дополнительные настройки", "Advanced settings"), .Some(t(s, "Язык, интерфейс, воспроизведение, хранение и диагностика", "Language, interface, playback, storage and diagnostics")), true, .ToggleAdvanced)
                     if s.settings_advanced_open {
                         let st = v.style(ui.Style { bg: .Some(p.panel), radius: 12.0, pad: ui.Insets.all(16.0) })
@@ -1719,6 +1811,7 @@ priv fn draw_playlist_detail(mut v: ui.View<Msg>, s: State, p: Palette) {
     let pl = s.playlist(idx)
     let name = if pl is .Some(x) { x.name } else { "Synthetic Fixture Playlist" }
     let tracks = s.playlist_track_indices(idx)
+    let rows = s.playlist_rows(idx)
     v.scroll("playlist_scroll", ui.Box { w: .Fill, h: .Fill, gap: 20.0, pad: ui.Insets.all(pad) }, |mut v| {
         detail_nav_row(mut v, s, p)
         let header_st = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
@@ -1815,18 +1908,22 @@ priv fn draw_playlist_detail(mut v: ui.View<Msg>, s: State, p: Palette) {
             v.row("pl_filter_box", ui.Box { w: .Fill, h: .Fixed { pt: 36.0 }, align: .Center, gap: 8.0, style: fst }, |mut v| {
                 draw_icon(mut v, "ic", .Search, 16.0, p.muted)
                 let fstx = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(p.text), font: ui.Font.sized(13.0, ui.FACE_REGULAR), pad: ui.Insets.zero() })
-                v.field("q", t(s, "Поиск в списке треков", "Search in track list"), s.query, ui.FieldSpec { w: .Fill, h: .Fixed { pt: 22.0 }, style: fstx }, |move next| .QueryChanged(move next))
+                v.field("q", t(s, "Поиск в списке треков", "Search in track list"), s.playlist_filter, ui.FieldSpec { w: .Fill, h: .Fixed { pt: 22.0 }, style: fstx }, |move next| .PlaylistFilterChanged(move next))
             })
             let chip = v.style(ui.Style { bg: .Some(ui.Color.with_alpha(p.text, 0.08)), corners: .Capsule, pad: ui.Insets.xy(14.0, 8.0), color: .Some(p.text), font: ui.Font.sized(13.0, ui.FACE_MEDIUM) })
             v.button_box("pl_filter_all", t(s, "Все", "All"), .Hug, .Fixed { pt: 36.0 }, chip, .FilterAll)
         })
         if tracks.is_empty() {
             empty_state(mut v, s, p, "pl_empty", t(s, "В этом плейлисте пока нет треков", "This playlist has no tracks yet"), t(s, "Добавьте синтетический трек из Коллекции.", "Add a synthetic track from Collection."))
+        } else if rows.is_empty() {
+            empty_state(mut v, s, p, "pl_filter_empty", t(s, "Треки не найдены", "No tracks match"), t(s, "Измените фильтр или очистите его кнопкой «Все».", "Change the filter or clear it with All."))
         } else {
             v.col("pl_track_rows", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }, |mut v| {
-                for i in 0..tracks.len() {
+                for k in 0..rows.len() {
+                    let i = rows[k]
                     let tidx = tracks[i]
                     let row_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.with_alpha(p.text, 0.055)), radius: 8.0, pad: ui.Insets.xy(4.0, 4.0) })
+                    let liked = s.has_liked(tidx)
                     v.row("pl_row_${i}", ui.Box { w: .Fill, h: .Fixed { pt: 56.0 }, align: .Center, gap: 12.0, style: row_st }, |mut v| {
                         v.on_click(.PlayFromPlaylist { playlist: idx, track: tidx })
                         cover_box(mut v, "cover", 40.0, tidx, 6.0)
@@ -1839,10 +1936,10 @@ priv fn draw_playlist_detail(mut v: ui.View<Msg>, s: State, p: Palette) {
                         })
                         let dim = ui.Color.with_alpha(p.muted, 0.75)
                         draw_icon(mut v, "drag", .Drag, 16.0, dim)
-                        draw_icon(mut v, "up", .ChevronU, 14.0, p.muted)
-                        draw_icon(mut v, "down", .ChevronD, 14.0, p.muted)
-                        draw_icon(mut v, "remove", .Close, 14.0, p.text)
-                        draw_icon(mut v, "heart", .Heart, 18.0, p.muted)
+                        click_icon(mut v, "up", .ChevronU, 14.0, p.muted, .PlaylistMoveUp(i))
+                        click_icon(mut v, "down", .ChevronD, 14.0, p.muted, .PlaylistMoveDown(i))
+                        click_icon(mut v, "remove", .Close, 14.0, p.text, .PlaylistRemove(i))
+                        click_icon(mut v, "heart", if liked { .HeartFilled } else { .Heart }, 18.0, if liked { p.yellow } else { p.muted }, .ToggleLike(tidx))
                         let dst = ts_align(mut v, p.muted, 14.0, ui.FACE_MEDIUM, .Right)
                         v.col("dur", ui.Box { w: .Fixed { pt: 44.0 }, h: .Hug, align: .End }, |mut v| {
                             v.text("d", format_time(s.fixture.tracks[tidx].duration_ms), dst)
@@ -1942,13 +2039,18 @@ priv fn empty_state(mut v: ui.View<Msg>, s: State, p: Palette, key: str, title: 
 priv fn draw_queue_page(mut v: ui.View<Msg>, s: State, p: Palette) {
     let pad = if s.h < 620.0 { 16.0 } else { 32.0 }
     v.col("queue_page", ui.Box { w: .Fill, h: .Fill, gap: 12.0, pad: ui.Insets.all(pad) }, |mut v| {
-        page_title(mut v, p, "pt", t(s, "Очередь", "Queue"))
+        v.row("queue_head", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }, |mut v| {
+            page_title(mut v, p, "pt", t(s, "Очередь", "Queue"))
+            if !s.queue.is_empty() {
+                pill_text_btn(mut v, p, "queue_clear", t(s, "Очистить очередь", "Clear queue"), .Secondary, .QueueClear)
+            }
+        })
         if s.queue.is_empty() {
             empty_state(mut v, s, p, "queue_empty", t(s, "Очередь пуста", "Queue is empty"), t(s, "Запустите трек — следующие композиции появятся здесь.", "Start a track — upcoming songs will appear here."))
         } else {
             v.col("queue_rows", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }, |mut v| {
                 for i in 0..s.queue.len() {
-                    track_row(mut v, s, p, "qrow_${i}", s.queue[i], i, true)
+                    queue_row(mut v, s, p, "qrow_${i}", s.queue[i], i, s.current is .Some(cur) && cur == s.queue[i] && s.queue_pos == i)
                 }
             })
         }
@@ -2052,11 +2154,13 @@ priv fn queue_row(mut v: ui.View<Msg>, s: State, p: Palette, key: str, idx: u64,
             let sub = if tr.kind == "podcast" || tr.kind == "audiobook" { "${tr.artist} · 1 января" } else { tr.artist }
             v.text("artist", sub, sst)
         })
-        // drag handle, reorder chevrons + heart + duration
+        // drag grip, reorder chevrons, heart, remove + duration
         draw_icon(mut v, "drag", .Drag, 16.0, ui.Color.with_alpha(p.muted, 0.75))
-        draw_icon(mut v, "up", .ChevronU, 14.0, p.muted)
-        draw_icon(mut v, "down", .ChevronD, 14.0, p.muted)
-        draw_icon(mut v, "heart", .Heart, 18.0, p.muted)
+        click_icon(mut v, "up", .ChevronU, 14.0, p.muted, .QueueMoveUp(pos))
+        click_icon(mut v, "down", .ChevronD, 14.0, p.muted, .QueueMoveDown(pos))
+        let liked = s.has_liked(idx)
+        click_icon(mut v, "heart", if liked { .HeartFilled } else { .Heart }, 18.0, if liked { p.yellow } else { p.muted }, .ToggleLike(idx))
+        click_icon(mut v, "remove", .Close, 14.0, p.muted, .QueueRemove(pos))
         let dst = ts_align(mut v, p.muted, 14.0, ui.FACE_MEDIUM, .Right)
         v.col("dur", ui.Box { w: .Fixed { pt: 42.0 }, h: .Hug, align: .End }, |mut v| {
             v.text("d", format_time(tr.duration_ms), dst)
@@ -2068,8 +2172,11 @@ priv fn queue_row(mut v: ui.View<Msg>, s: State, p: Palette, key: str, idx: u64,
 priv fn draw_embedded_queue(mut v: ui.View<Msg>, s: State, p: Palette) {
     let cur_pos = s.queue_pos
     v.col("np_queue", ui.Box { w: .Fill, h: .Fill, gap: 0.0 }, |mut v| {
-        // top utility row with close chevron
-        v.row("np_queue_top", ui.Box { w: .Fill, h: .Fixed { pt: 56.0 }, align: .Center, justify: .End, pad: ui.Insets { left: 0.0, top: 8.0, right: 24.0, bottom: 0.0 } }, |mut v| {
+        // top utility row: clear queue + close chevron
+        v.row("np_queue_top", ui.Box { w: .Fill, h: .Fixed { pt: 56.0 }, align: .Center, justify: .End, gap: 10.0, pad: ui.Insets { left: 0.0, top: 8.0, right: 24.0, bottom: 0.0 } }, |mut v| {
+            if !s.queue.is_empty() {
+                pill_text_btn(mut v, p, "np_queue_clear", t(s, "Очистить очередь", "Clear queue"), .Secondary, .QueueClear)
+            }
             icon_button(mut v, p, "np_close", t(s, "Закрыть", "Close"), .ChevronD, 20.0, 32.0, 32.0, p.muted, true, .CloseNowPlaying)
         })
         v.scroll("np_queue_scroll", ui.Box { w: .Fill, h: .Fill, gap: 0.0 }, |mut v| {
@@ -2104,10 +2211,11 @@ priv fn draw_embedded_queue(mut v: ui.View<Msg>, s: State, p: Palette) {
 
 priv fn draw_player(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.Theme) {
     let wrap_st = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
+    let base_st = v.style(ui.Style { bg: .Some(frame_base_color(s, p)) })
     v.col("player_wrap", ui.Box { w: .Fill, h: .Fixed { pt: 93.0 }, style: wrap_st }, |mut v| {
-        // padding: left/right/bottom 12, top 0 -> inner height 80
-        let pad_st = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
-        v.col("player_pad", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 13.0, top: 0.0, right: 13.0, bottom: 12.0 }, style: pad_st }, |mut v| {
+        // side strips 13px + bar 80px + bottom strip 13px = 93px; exact padding pixels.
+        v.row("player_row", ui.Box { w: .Fill, h: .Fixed { pt: 80.0 } }, |mut v| {
+            v.col("player_left_bg", ui.Box { w: .Fixed { pt: 13.0 }, h: .Fill, style: base_st }, |mut _v| {})
             let player_w = s.w - 66.0
             let bar_st = v.style(ui.Style {
                 bg: .Some(p.player)
@@ -2116,7 +2224,7 @@ priv fn draw_player(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.The
                 border: .Some(p.border)
                 clip_children: true
             })
-            v.stack("player", ui.Box { w: .Fill, h: .Fixed { pt: 80.0 }, style: bar_st }, |mut v| {
+            v.stack("player", ui.Box { w: .Fill, h: .Fill, style: bar_st }, |mut v| {
                 // background progress wash
                 let ratio = if s.duration_ms > 0u64 { clamp_f32(s.position_ms.to_f32() / s.duration_ms.to_f32(), 0.0, 1.0) } else { 0.0 }
                 let wash_w = if s.current is .Some(_) { (player_w - 2.0) * ratio } else { 0.0 }
@@ -2176,7 +2284,9 @@ priv fn draw_player(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.The
                     })
                 })
             })
+            v.col("player_right_bg", ui.Box { w: .Fixed { pt: 13.0 }, h: .Fill, style: base_st }, |mut _v| {})
         })
+        v.col("player_bottom_bg", ui.Box { w: .Fill, h: .Fixed { pt: 13.0 }, style: base_st }, |mut _v| {})
     })
 }
 
@@ -2332,6 +2442,58 @@ priv fn draw_auth(mut v: ui.View<Msg>, s: State, p: Palette) {
             })
         })
     })
+}
+
+// ---------------------------------------------------------------------------
+// Honest Equalizer / About overlays (explicit unsupported DSP state, real app info)
+
+priv fn draw_info_overlay(mut v: ui.View<Msg>, s: State, p: Palette, key: str, title: str, lines: [str; 5], line_count: u64) {
+    let back_st = v.style(ui.Style { overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.58)) })
+    v.stack("${key}_overlay", ui.Box { h: .Fill, w: .Fill, style: back_st }, |mut v| {
+        v.key(.Escape, ui.Mods {}, .CloseOverlay)
+        v.col("${key}_center", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }, |mut v| {
+            let panel_st = v.style(ui.Style {
+                bg: .Some(p.panel)
+                border_w: 1.0
+                border: .Some(p.border)
+                radius: 16.0
+                pad: ui.Insets.all(24.0)
+            })
+            v.col("${key}_panel", ui.Box { w: .Fixed { pt: 560.0 }, h: .Hug, gap: 10.0, style: panel_st }, |mut v| {
+                let title_st = ts(mut v, p.text, 22.0, ui.FACE_BOLD)
+                v.text("${key}_title", title, title_st)
+                let line_st = ts(mut v, p.muted, 13.0, ui.FACE_REGULAR)
+                for i in 0..line_count {
+                    v.text("${key}_line_${i}", lines[i], line_st)
+                }
+                v.row("${key}_actions", ui.Box { w: .Hug, h: .Hug, gap: 8.0 }, |mut v| {
+                    pill_text_btn(mut v, p, "${key}_close", t(s, "Закрыть", "Close"), .Primary, .CloseOverlay)
+                })
+            })
+        })
+    })
+}
+
+priv fn draw_equalizer_overlay(mut v: ui.View<Msg>, s: State, p: Palette) {
+    let lines: [str; 5] = [
+        t(s, "DSP-эквалайзер не реализован в локальном синтетическом прототипе.", "DSP equalizer is not implemented in this local synthetic prototype."),
+        t(s, "Воспроизведение WAV-тонов идёт без фильтров и усиления — тракт остаётся flat.", "Synthetic WAV tone playback stays flat/bit-exact — no filters or gain DSP are applied."),
+        t(s, "Ползунки и пресеты не имитируются: это честное состояние «не поддерживается».", "No fake sliders or presets are shown: this is an explicit unsupported state."),
+        t(s, "Формат вывода: 16-bit PCM через системный мост ALSA/PulseAudio.", "Output path: 16-bit PCM through the system ALSA/PulseAudio bridge."),
+        t(s, "Будущий DSP возможен только как отдельный проверяемый аудиомодуль.", "Any future DSP would be a separate, verified audio module.")
+    ]
+    draw_info_overlay(mut v, s, p, "eq", t(s, "Эквалайзер", "Equalizer"), lines, 5u64)
+}
+
+priv fn draw_about_overlay(mut v: ui.View<Msg>, s: State, p: Palette) {
+    let lines: [str; 5] = [
+        "YandexMusic Blood native prototype 0.3.0 (Blood 0.0.26, local synthetic fixture only).",
+        t(s, "Нет Yandex Music API, аккаунтов, сети, DRM или защищённых медиа.", "No Yandex Music API, accounts, network, DRM, or protected media."),
+        "${t(s, "Провайдер", "Provider")}: ${s.provider_label} — ${s.provider_status}",
+        "Inter font (OFL 1.1); wgpu-native (MIT/Apache-2.0); original Blood code.",
+        t(s, "Лицензии и ограничения: THIRD_PARTY_NOTICES.md и docs/INTEGRATION.md.", "Licenses and boundaries: THIRD_PARTY_NOTICES.md and docs/INTEGRATION.md.")
+    ]
+    draw_info_overlay(mut v, s, p, "about", t(s, "О приложении", "About the app"), lines, 5u64)
 }
 
 // ---------------------------------------------------------------------------

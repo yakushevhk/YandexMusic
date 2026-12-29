@@ -65,7 +65,7 @@ if [ "$(id -u)" = "0" ]; then
             CARGO_BUILD_JOBS=2 \
             BLOOD_JOBS=2 \
             PATH="$(dirname "$BLOOD"):/usr/bin:/bin" \
-            "$BLOOD" build --frozen --release bloodmusic.main -o "$OUT"
+            "$BLOOD" build --frozen --release --opt=z bloodmusic.main -o "$OUT"
     '
 else
     # Non-root: requires wgpu-native already visible under /usr/local.
@@ -74,6 +74,6 @@ else
     }
     cd "$ROOT"
     BLOOD_CC="$WORK/wgpu-clang" "$BLOOD" pkg fetch
-    BLOOD_CC="$WORK/wgpu-clang" "$BLOOD" build --frozen --release bloodmusic.main -o "$OUT"
+    BLOOD_CC="$WORK/wgpu-clang" "$BLOOD" build --frozen --release --opt=z bloodmusic.main -o "$OUT"
 fi
 ls -l "$OUT"
