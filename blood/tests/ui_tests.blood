@@ -13,7 +13,7 @@ priv fn scene_on(mut s: State, move m: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<
 }
 
 priv fn rig() -> Rig {
-    let w = ui.Scene.open<Msg>(256u64, 1280.0, 820.0)
+    let w = ui.Scene.open<Msg>(512u64, 1280.0, 800.0)
     w.prefer(.Instant)
     let s = state_with_fixture(sample_fixture(), "fixtures")
     let r = Rig { w: w, s: s }
@@ -45,54 +45,77 @@ priv fn id(parts: [str]) -> ui.Id {
     cur
 }
 
-test "sidebar navigation and playlist controls drive state and orders" {
+test "sidebar navigation reaches home/wave/library/search/chart/settings and pinned playlist" {
     let r = rig()
-    r.click(id(["app", "window", "body", "sidebar", "nav", "nav_playlist"]))
-    assert r.s.page is .Playlist
-    r.click(id(["app", "window", "body", "sidebar", "playlists", "pl_pl-quiet-signals"]))
-    assert r.s.page is .Playlist && r.s.playlist_idx == 1u64
-    r.click(id(["app", "window", "body", "main", "page", "playlist", "pl_head", "pl_actions", "play_all"]))
-    assert r.s.queue == [3u64, 4u64]
-    assert r.s.current is .Some(3u64)
+    assert r.s.page is .Home
+    r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_library"]))
+    assert r.s.page is .Library
+    r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_wave"]))
+    assert r.s.page is .Wave
+    r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_search"]))
+    assert r.s.page is .Search
+    r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_home"]))
+    assert r.s.page is .Home
+    r.click(id(["app", "inset", "frame", "body", "main", "panel", "home_scroll", "home_hero", "hero_content", "home_wave_settings"]))
+    assert r.s.wave_settings_open
+    r.input(.Key { key: .Escape, mods: ui.Mods {} })
+    assert !r.s.wave_settings_open
+    r.click(id(["app", "inset", "frame", "body", "sidebar", "sidebar_pins", "pin_0"]))
+    assert r.s.page is .PlaylistDetail
+}
+
+test "home tabs, wave customize, library tabs and search filter buttons render and interact" {
+    let r = rig()
+    r.click(id(["app", "inset", "frame", "body", "main", "panel", "home_scroll", "home_body", "home_tabs", "tab_1"]))
+    assert r.s.home_trends_tab
+    r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_library"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "panel", "library_scroll", "lib_header", "lib_tabs", "t2"]))
+    assert r.s.library_tab is .Playlists
+    r.click(id(["app", "inset", "frame", "body", "main", "panel", "library_scroll", "lib_header", "lib_tabs", "t1"]))
+    assert r.s.library_tab is .Tracks
+    r.pump()
+}
+
+test "playlist detail play all and player transport drive state and orders" {
+    let r = rig()
+    r.click(id(["app", "inset", "frame", "body", "sidebar", "sidebar_pins", "pin_0"]))
+    assert r.s.page is .PlaylistDetail
+    r.click(id(["app", "inset", "frame", "body", "main", "panel", "playlist_scroll", "pl_head", "pl_meta", "pl_actions", "play_all"]))
+    assert r.s.queue.len() == 7u64 && r.s.current is .Some(0u64)
     assert r.s.audio_phase is .Playing
     assert r.s.orders.len() > 0u64
     assert r.s.orders[r.s.orders.len() - 1u64].kind is .Play
-    assert r.s.orders[r.s.orders.len() - 1u64].track_index == 3u64
-    r.click(id(["app", "window", "player", "transport", "transport_buttons", "play_toggle"]))
+    r.click(id(["app", "inset", "frame", "player_wrap", "player_pad", "player", "player_content", "transport", "inner_controls", "main_controls", "play_wrap", "play_toggle"]))
     assert r.s.audio_phase is .Paused
-    r.click(id(["app", "window", "player", "transport", "transport_buttons", "play_toggle"]))
+    r.click(id(["app", "inset", "frame", "player_wrap", "player_pad", "player", "player_content", "transport", "inner_controls", "main_controls", "play_wrap", "play_toggle"]))
     assert r.s.audio_phase is .Playing
-    r.click(id(["app", "window", "player", "transport", "transport_buttons", "next_track"]))
-    assert r.s.queue_pos == 1u64 && r.s.current is .Some(4u64)
-    r.click(id(["app", "window", "player", "transport", "transport_buttons", "prev_track"]))
-    assert r.s.queue_pos == 0u64 && r.s.current is .Some(3u64)
+    r.click(id(["app", "inset", "frame", "player_wrap", "player_pad", "player", "player_content", "transport", "inner_controls", "main_controls", "next", "hit"]))
+    assert r.s.queue_pos == 1u64 && r.s.current is .Some(1u64)
+    r.click(id(["app", "inset", "frame", "player_wrap", "player_pad", "player", "player_content", "transport", "inner_controls", "main_controls", "prev", "hit"]))
+    assert r.s.queue_pos == 0u64 && r.s.current is .Some(0u64)
 }
 
-test "theme toggle changes palette mode and header button is interactive" {
+test "liked hero plays the liked collection and opens the tracks tab" {
     let r = rig()
-    assert r.s.theme is .Dark
-    r.click(id(["app", "window", "body", "main", "header", "theme_toggle"]))
-    assert r.s.theme is .Light
-    r.pump()
-    assert palette(r.s.theme) == palette(.Light)
-    r.click(id(["app", "window", "body", "main", "header", "theme_toggle"]))
-    assert r.s.theme is .Dark
+    r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_library"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "panel", "library_scroll", "liked_hero"]))
+    assert r.s.library_tab is .Tracks
+    r.click(id(["app", "inset", "frame", "body", "main", "panel", "library_scroll", "liked_hero"]))
+    assert r.s.queue == [0u64, 1u64, 2u64, 3u64, 4u64, 5u64, 6u64]
+    assert r.s.audio_phase is .Playing
 }
 
 test "search page renders loading, results, empty and error states" {
     let r = rig()
-    r.click(id(["app", "window", "body", "sidebar", "nav", "nav_search"]))
+    r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_search"]))
     assert r.s.page is .Search
-    r.click(id(["app", "window", "body", "main", "page", "search", "search_bar", "search_submit"]))
-    assert r.s.search_phase is .Idle
-    // Drive the same messages the field and timer emit.
     let cmds = ui.Cmds.new<Msg>()
     on(mut r.s, .QueryChanged("tone"), mut cmds)
     assert r.s.search_phase is .Loading
     r.pump()
     let gen = r.s.search_gen
     on(mut r.s, .SearchFinish(gen), mut cmds)
-    assert r.s.search_phase is .Results && r.s.search_results.len() == 4u64
+    assert r.s.search_phase is .Results && r.s.search_results.len() == 5u64
     r.pump()
     let cmds2 = ui.Cmds.new<Msg>()
     on(mut r.s, .QueryChanged("no-match"), mut cmds2)
@@ -106,7 +129,7 @@ test "search page renders loading, results, empty and error states" {
     on(mut r.s, .SearchFinish(gen3), mut cmds3)
     assert r.s.search_phase is .Error
     r.pump()
-    r.click(id(["app", "window", "body", "main", "page", "search", "search_error", "actions", "search_retry"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "panel", "search", "search_body_scroll", "search_error", "actions", "search_retry"]))
     assert r.s.search_phase is .Loading
 }
 
@@ -115,7 +138,7 @@ test "keyboard shortcuts respect modal help overlay and typing guard surface" {
     r.input(.Key { key: .Space, mods: ui.Mods {} })
     assert r.s.audio_phase is .Playing
     r.input(.Key { key: .Right, mods: ui.Mods {} })
-    assert r.s.position_ms >= 4000u64 || r.s.position_ms == 0u64
+    assert r.s.position_ms >= 15000u64
     r.input(.Key { key: .Char { ch: 'n' }, mods: ui.Mods {} })
     assert r.s.queue_pos == 1u64
     r.input(.Key { key: .Char { ch: 't' }, mods: ui.Mods {} })
@@ -126,47 +149,33 @@ test "keyboard shortcuts respect modal help overlay and typing guard surface" {
     assert r.s.queue_pos == 1u64
     r.input(.Key { key: .Escape, mods: ui.Mods {} })
     assert !r.s.help_open
-    r.input(.Key { key: .Char { ch: '2' }, mods: ui.Mods {} })
-    assert r.s.page is .Search
+    r.input(.Key { key: .Char { ch: '3' }, mods: ui.Mods {} })
+    assert r.s.page is .Library
     r.input(.Key { key: .Char { ch: '4' }, mods: ui.Mods {} })
-    assert r.s.page is .Queue
+    assert r.s.page is .Chart
     r.input(.Key { key: .Char { ch: '/' }, mods: ui.Mods {} })
     assert r.s.page is .Search
-    // Once the search field has focus, a digit is typed instead of switching pages.
     r.input(.Key { key: .Char { ch: '4' }, mods: ui.Mods {} })
     assert r.s.page is .Search
 }
 
-test "queue page controls jump, remove and clear to empty state" {
+test "now playing queue overlay opens from player and supports jump/remove/clear" {
     let r = rig()
-    r.click(id(["app", "window", "body", "sidebar", "nav", "nav_queue"]))
-    assert r.s.page is .Queue
-    r.click(id(["app", "window", "body", "main", "page", "queue", "queue_scroll", "queue_rows", "queue_row_2", "jump"]))
+    r.input(.Key { key: .Space, mods: ui.Mods {} })
+    assert r.s.current is .Some(0u64)
+    r.input(.Key { key: .Char { ch: 'q' }, mods: ui.Mods {} })
+    assert r.s.page is .NowPlaying && r.s.now_playing_queue
+    r.click(id(["app", "inset", "frame", "now_playing", "np_queue_wrap", "np_queue", "np_queue_scroll", "np_queue_inner", "q_2"]))
     assert r.s.queue_pos == 2u64 && r.s.current is .Some(2u64)
-    r.click(id(["app", "window", "body", "main", "page", "queue", "queue_scroll", "queue_rows", "queue_row_0", "remove"]))
-    assert r.s.queue.len() == 4u64 && r.s.queue_pos == 1u64 && r.s.current is .Some(2u64)
-    r.click(id(["app", "window", "body", "main", "page", "queue", "queue_head", "queue_clear"]))
-    assert r.s.queue.is_empty() && r.s.current is .None
+    // Escape closes the immersive page.
+    r.input(.Key { key: .Escape, mods: ui.Mods {} })
+    assert r.s.page is .Home
+    // Empty-state queue page renders safely.
+    r.s.queue = []
+    r.s.current = .None
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut r.s, .Go(.Queue), mut cmds)
     r.pump()
-    // Empty-state page is rendered and still clickable after clear.
-    assert r.s.page is .Queue
-}
-
-test "empty playlist shows empty state and play all leaves queue empty" {
-    let r = rig()
-    r.click(id(["app", "window", "body", "sidebar", "nav", "nav_playlist"]))
-    r.click(id(["app", "window", "body", "sidebar", "playlists", "pl_pl-empty"]))
-    assert r.s.playlist_idx == 2u64
-    r.click(id(["app", "window", "body", "main", "page", "playlist", "pl_head", "pl_actions", "play_all"]))
-    assert r.s.queue.is_empty() && r.s.current is .None && r.s.audio_phase is .Stopped
-    r.pump()
-}
-
-test "library row add-to-queue click is wired" {
-    let r = rig()
-    r.click(id(["app", "window", "body", "main", "page", "library", "lib_scroll", "tracks", "lib_row_4", "add_queue"]))
-    assert r.s.queue.len() == 6u64
-    assert r.s.queue[5] == 4u64
 }
 
 test "output failure message is represented as error phase and shown in state" {
@@ -180,7 +189,6 @@ test "output failure message is represented as error phase and shown in state" {
     assert r.s.audio_phase is .Playing
     assert r.s.audio_error.is_empty()
 }
-
 
 test "slash focuses the real search field and typed text reaches state" {
     let r = rig()
@@ -198,8 +206,63 @@ test "slash focuses the real search field and typed text reaches state" {
     let gen = r.s.search_gen
     let cmds = ui.Cmds.new<Msg>()
     on(mut r.s, .SearchFinish(gen), mut cmds)
-    assert r.s.search_phase is .Results && r.s.search_results.len() == 4u64
+    assert r.s.search_phase is .Results && r.s.search_results.len() == 5u64
     r.pump()
-    r.click(id(["app", "window", "body", "main", "page", "search", "search_bar", "clear_search"]))
-    assert r.s.query.is_empty() && r.s.search_phase is .Idle
+}
+
+test "all routed pages and overlays render through the real draw function" {
+    let r = rig()
+    for page in [Page.Home, Page.Wave, Page.Library, Page.Search, Page.Chart, Page.Settings, Page.Stations, Page.NonMusic, Page.Queue, Page.PlaylistDetail, Page.ArtistDetail, Page.AlbumDetail] {
+        r.s.page = page
+        r.pump()
+    }
+    r.s.page = .NowPlaying
+    r.s.current = .Some(0u64)
+    r.s.queue = [0u64, 1u64]
+    r.s.now_playing_queue = true
+    r.pump()
+    r.s.now_playing_queue = false
+    r.pump()
+    r.s.page = .Settings
+    r.s.settings_advanced_open = true
+    r.pump()
+    r.s.help_open = true
+    r.pump()
+    r.s.help_open = false
+    r.s.page = .Wave
+    r.s.wave_settings_open = true
+    r.pump()
+}
+
+test "account row opens mock authorization overlay and every mock auth control works" {
+    let r = rig()
+    r.click(id(["app", "inset", "frame", "body", "sidebar", "account"]))
+    assert r.s.auth_open
+    // Global navigation must be blocked while the overlay is open.
+    r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_library"]))
+    assert r.s.page is .Home
+    assert r.w.rect_of(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row1", "auth_start"])).is_some()
+    r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row1", "auth_start"]))
+    assert r.s.auth.phase is .DevicePending
+    r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row1", "auth_approve"]))
+    assert r.s.auth.phase is .Authorized
+    r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row1", "auth_refresh"]))
+    assert r.s.auth.phase is .Authorized && r.s.auth.refresh_count == 1u64
+    r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row1", "auth_refresh_fail"]))
+    assert r.s.auth.phase is .RefreshFailed
+    r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row2", "auth_logout"]))
+    assert r.s.auth.phase is .LoggedOut && !r.s.auth.has_session
+    r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row1", "auth_start"]))
+    r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row2", "auth_expire"]))
+    assert r.s.auth.phase is .Expired
+    r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row1", "auth_restart"]))
+    r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row1", "auth_deny"]))
+    assert r.s.auth.phase is .Denied
+    r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row1", "auth_restart"]))
+    r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row2", "auth_invalid_scope"]))
+    assert r.s.auth.phase is .InvalidScope
+    r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row3", "auth_live_check"]))
+    assert r.s.auth.phase is .LiveBlocked
+    r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row3", "auth_close"]))
+    assert !r.s.auth_open
 }

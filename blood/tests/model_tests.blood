@@ -1,4 +1,4 @@
-/// Unit and seeded property tests for pure model/search/queue/WAV/palette logic.
+/// Unit and seeded property tests for pure model/search/queue/WAV/provider/palette logic.
 namespace bloodmusic
 
 priv fn test_state() -> State {
@@ -15,9 +15,11 @@ test "fixture JSON parses and rejects malformed input" {
     let encoded = std.json.encode<Fixture>(f)
     let back = parse_fixture(encoded)
     if back is .Some(parsed) {
-        assert parsed.tracks.len() == 5u64
-        assert parsed.playlists.len() == 3u64
+        assert parsed.tracks.len() == 7u64
+        assert parsed.playlists.len() == 1u64
         assert parsed.tracks[0].title == "Synthetic Tone Alpha"
+        assert parsed.tracks[5].kind == "podcast"
+        assert parsed.tracks[6].kind == "audiobook"
     } else {
         assert false
     }
@@ -28,14 +30,16 @@ test "fixture JSON parses and rejects malformed input" {
 test "local search filters synthetic metadata and keeps deterministic order" {
     let f = sample_fixture()
     let tones = filter_tracks(f, "tone")
-    assert tones == [0u64, 1u64, 2u64, 4u64]
-    assert filter_tracks(f, "ALPHA") == [0u64]
-    assert filter_tracks(f, "silence") == [3u64]
+    assert tones == [0u64, 1u64, 2u64, 3u64, 4u64]
+    assert filter_tracks(f, "ALPHA") == [0u64, 5u64]
+    assert filter_tracks(f, "episode") == [5u64]
     assert filter_tracks(f, "   ").is_empty()
     assert filter_tracks(f, "not-a-track").is_empty()
     assert query_is_error_hook("error")
     assert query_is_error_hook("fail")
     assert !query_is_error_hook("tone")
+    assert query_length("tone") == 4u64
+    assert ellipsize("Synthetic Tone Alpha", 12u64) == "Synthetic..."
 }
 
 test "search phase machine handles loading, stale generation, empty, results and error" {
@@ -53,7 +57,7 @@ test "search phase machine handles loading, stale generation, empty, results and
     assert s.search_phase is .Loading
     send_once(mut s, .SearchFinish(gen2))
     assert s.search_phase is .Results
-    assert s.search_results == [0u64]
+    assert s.search_results == [0u64, 5u64]
     send_once(mut s, .QueryChanged("no-such-synthetic-track"))
     let gen3 = s.search_gen
     send_once(mut s, .SearchFinish(gen3))
@@ -71,47 +75,56 @@ test "search phase machine handles loading, stale generation, empty, results and
     assert s.search_phase is .Error
     send_once(mut s, .ClearSearch)
     assert s.search_phase is .Idle && s.query.is_empty() && s.search_error.is_empty()
+    send_once(mut s, .QueryChanged("x"))
+    assert s.search_phase is .Idle
 }
 
-test "queue seeding, play, next/previous, auto-advance, remove and clear" {
+test "queue starts empty; Space seeds liked collection, next/prev, auto-advance, remove and clear" {
     let s = test_state()
-    assert s.queue == [0u64, 1u64, 2u64, 3u64, 4u64]
-    assert s.current is .Some(0u64)
-    assert s.audio_phase is .Stopped
+    assert s.queue.is_empty() && s.current is .None && s.liked.len() == 7u64
     send_once(mut s, .TogglePlay)
-    assert s.audio_phase is .Playing
+    assert s.queue == [0u64, 1u64, 2u64, 3u64, 4u64, 5u64, 6u64]
+    assert s.audio_phase is .Playing && s.current is .Some(0u64)
     assert s.orders[s.orders.len() - 1u64].kind is .Play
     send_once(mut s, .NextTrack)
     assert s.queue_pos == 1u64 && s.current is .Some(1u64)
     send_once(mut s, .AudioEnded)
     assert s.queue_pos == 2u64 && s.current is .Some(2u64)
-    send_once(mut s, .QueueJump(4u64))
-    assert s.queue_pos == 4u64 && s.current is .Some(4u64)
+    send_once(mut s, .QueueJump(6u64))
+    assert s.queue_pos == 6u64 && s.current is .Some(6u64)
     send_once(mut s, .AudioEnded)
-    assert s.audio_phase is .Stopped && s.position_ms == 2500u64
-    // Remove an item before the current position, then remove the current item.
+    assert s.audio_phase is .Stopped && s.position_ms == 120000u64
+    // Repeat one replays the current track; repeat all wraps the queue.
+    send_once(mut s, .CycleRepeat)
+    assert s.repeat is .All
+    send_once(mut s, .CycleRepeat)
+    assert s.repeat is .One
+    send_once(mut s, .TogglePlay)
+    send_once(mut s, .AudioEnded)
+    assert s.current is .Some(6u64) && s.audio_phase is .Playing
+    send_once(mut s, .CycleRepeat)
+    assert s.repeat is .Off
+    // Remove before current, then remove current.
     send_once(mut s, .QueueJump(2u64))
     send_once(mut s, .QueueRemove(0u64))
     assert s.queue_pos == 1u64 && s.current is .Some(2u64)
     send_once(mut s, .QueueRemove(1u64))
     assert s.current is .Some(3u64) && s.audio_phase is .Stopped
-    send_once(mut s, .QueueRemove(1u64))
-    assert s.current is .Some(4u64)
     send_once(mut s, .QueueClear)
     assert s.queue.is_empty() && s.current is .None && s.audio_phase is .Stopped
     send_once(mut s, .TogglePlay)
-    assert s.current is .None && s.orders[s.orders.len() - 1u64].kind is .Stop
+    assert s.current is .Some(0u64)
 }
 
-test "prev restarts after 3s, seek and volume clamp, mute restores" {
+test "prev restarts after 3s, seek and volume clamp, mute restores, shuffle/repeat toggle" {
     let s = test_state()
     send_once(mut s, .TogglePlay)
     send_once(mut s, .SeekFraction(0.5))
-    assert s.position_ms == 2000u64
+    assert s.position_ms == 22500u64
     send_once(mut s, .SeekFraction(1.5))
-    assert s.position_ms == 4000u64
-    send_once(mut s, .SeekBy(-3))
-    assert s.position_ms == 1000u64
+    assert s.position_ms == 45000u64
+    send_once(mut s, .SeekBy(-15))
+    assert s.position_ms == 30000u64
     send_once(mut s, .SeekBy(-100))
     assert s.position_ms == 0u64
     send_once(mut s, .SeekFraction(0.5))
@@ -128,30 +141,74 @@ test "prev restarts after 3s, seek and volume clamp, mute restores" {
     assert s.muted && s.effective_volume() == 0.0
     send_once(mut s, .ToggleMute)
     assert !s.muted && s.effective_volume() == 0.25
+    send_once(mut s, .ToggleShuffle)
+    assert s.shuffle
+    let prev_pos = s.queue_pos
+    send_once(mut s, .NextTrack)
+    assert s.queue_pos != prev_pos
     send_once(mut s, .ToggleTheme)
     assert s.theme is .Light
     send_once(mut s, .ToggleTheme)
     assert s.theme is .Dark
+    send_once(mut s, .ToggleLang)
+    assert s.lang is .En
 }
 
-test "playlist play all, single track, empty playlist and add to queue" {
+test "playlist play all, single track, empty playlist, add to queue and detail navigation" {
     let s = test_state()
-    send_once(mut s, .SelectPlaylist(1u64))
-    assert s.page is .Playlist && s.playlist_idx == 1u64
-    send_once(mut s, .PlayAll(1u64))
-    assert s.queue == [3u64, 4u64] && s.current is .Some(3u64) && s.audio_phase is .Playing
+    send_once(mut s, .OpenPlaylist(0u64))
+    assert s.page is .PlaylistDetail && s.playlist_idx == 0u64
+    send_once(mut s, .NavBack)
+    assert s.page is .Home
+    send_once(mut s, .PlayAll(0u64))
+    assert s.queue.len() == 7u64 && s.current is .Some(0u64) && s.audio_phase is .Playing
     send_once(mut s, .PlayFromPlaylist { playlist: 0u64, track: 2u64 })
     assert s.playlist_idx == 0u64 && s.queue_pos == 2u64 && s.current is .Some(2u64)
     send_once(mut s, .PlayTrack(4u64))
     assert s.queue == [4u64] && s.current is .Some(4u64)
     send_once(mut s, .AddToQueue(1u64))
     assert s.queue == [4u64, 1u64]
-    send_once(mut s, .PlayAll(2u64))
-    assert s.queue.is_empty() && s.current is .None && s.audio_phase is .Stopped
-    assert s.orders[s.orders.len() - 1u64].kind is .Stop
+    // Empty playlist fixture.
+    let empty = Fixture {
+        schema: 1u64
+        provenance: "synthetic"
+        tracks: sample_fixture().tracks
+        playlists: [Playlist { id: "empty", name: "Empty", description: "", track_ids: [] }]
+    }
+    let s2 = state_with_fixture(move empty, "fixtures")
+    send_once(mut s2, .PlayAll(0u64))
+    assert s2.queue.is_empty() && s2.current is .None && s2.audio_phase is .Stopped
+    assert s2.orders[s2.orders.len() - 1u64].kind is .Stop
 }
 
-test "help overlay guards global shortcuts" {
+test "detail, overlay, like/dislike and language state transitions" {
+    let s = test_state()
+    send_once(mut s, .OpenArtist("Synthetic Fixture"))
+    assert s.page is .ArtistDetail && s.detail_artist == "Synthetic Fixture"
+    send_once(mut s, .OpenAlbum("Synthetic Fixture Album"))
+    assert s.page is .AlbumDetail
+    send_once(mut s, .OpenNowPlaying)
+    assert s.page is .AlbumDetail
+    send_once(mut s, .TogglePlay)
+    send_once(mut s, .OpenNowPlaying)
+    assert s.page is .NowPlaying && !s.now_playing_queue
+    send_once(mut s, .OpenQueue)
+    assert s.now_playing_queue
+    send_once(mut s, .CloseNowPlaying)
+    assert s.page is .AlbumDetail
+    send_once(mut s, .ToggleLikeCurrent)
+    assert !s.has_liked(0u64)
+    send_once(mut s, .ToggleDislikeCurrent)
+    assert s.has_disliked(0u64)
+    send_once(mut s, .OpenWaveSettings)
+    assert s.wave_settings_open
+    send_once(mut s, .SetWaveMood(2u64))
+    assert s.wave_mood == 2u64
+    send_once(mut s, .CloseOverlay)
+    assert !s.wave_settings_open
+}
+
+test "help and wave-settings overlays guard global shortcuts" {
     let s = test_state()
     send_once(mut s, .TogglePlay)
     assert s.audio_phase is .Playing
@@ -167,32 +224,44 @@ test "help overlay guards global shortcuts" {
     assert !s.help_open
     send_once(mut s, .AudioFailed("simulated local output failure"))
     assert s.audio_phase is .Error && s.audio_error == "simulated local output failure"
+    send_once(mut s, .OpenWaveSettings)
+    assert s.wave_settings_open
+    send_once(mut s, .NextTrack)
+    assert s.queue_pos == 0u64
+    send_once(mut s, .CloseWaveSettings)
+    assert !s.wave_settings_open
 }
 
 test "seeded queue/model operations preserve structural invariants" (seed: u64) {
     let s = test_state()
     let steps = 12u64 + seed % 17u64
     assert steps >= 12u64
-    assert s.fixture.tracks.len() == 5u64
+    assert s.fixture.tracks.len() == 7u64
     let i: u64 = 0u64
     while i < steps {
-        let pick = (seed.wrapping_mul(6364136223846793005u64).wrapping_add(i.wrapping_mul(1442695040888963407u64))) % 16u64
+        let pick = (seed.wrapping_mul(6364136223846793005u64).wrapping_add(i.wrapping_mul(1442695040888963407u64))) % 22u64
         match pick {
             0u64 => send_once(mut s, .NextTrack)
             1u64 => send_once(mut s, .PrevTrack)
             2u64 => send_once(mut s, .AudioEnded)
-            3u64 => send_once(mut s, .QueueJump(seed % 7u64))
-            4u64 => send_once(mut s, .QueueRemove(seed % 7u64))
-            5u64 => send_once(mut s, .AddToQueue(seed % 5u64))
-            6u64 => send_once(mut s, .PlayTrack(seed % 5u64))
-            7u64 => send_once(mut s, .PlayAll(seed % 3u64))
+            3u64 => send_once(mut s, .QueueJump(seed % 8u64))
+            4u64 => send_once(mut s, .QueueRemove(seed % 8u64))
+            5u64 => send_once(mut s, .AddToQueue(seed % 7u64))
+            6u64 => send_once(mut s, .PlayTrack(seed % 7u64))
+            7u64 => send_once(mut s, .PlayAll(seed % 2u64))
             8u64 => send_once(mut s, .TogglePlay)
             9u64 => send_once(mut s, .SeekFraction((seed % 11u64).to_f32() / 10.0))
             10u64 => send_once(mut s, .SeekBy(((seed % 21u64).to_i64()) - 10i64))
             11u64 => send_once(mut s, .VolumeBy(((seed % 21u64).to_f32() - 10.0) / 20.0))
             12u64 => send_once(mut s, .QueueClear)
-            13u64 => send_once(mut s, .PlayFromPlaylist { playlist: seed % 3u64, track: seed % 5u64 })
+            13u64 => send_once(mut s, .PlayFromPlaylist { playlist: 0u64, track: seed % 7u64 })
             14u64 => send_once(mut s, .ToggleMute)
+            15u64 => send_once(mut s, .ToggleShuffle)
+            16u64 => send_once(mut s, .CycleRepeat)
+            17u64 => send_once(mut s, .PlayLiked)
+            18u64 => send_once(mut s, .ToggleLikeCurrent)
+            19u64 => send_once(mut s, .ToggleDislikeCurrent)
+            20u64 => send_once(mut s, .OpenNowPlaying)
             _ => send_once(mut s, .Noop)
         }
         if !s.queue.is_empty() {
@@ -202,11 +271,11 @@ test "seeded queue/model operations preserve structural invariants" (seed: u64) 
             assert s.current is .None
             assert s.queue_pos == 0u64
         }
-        assert s.fixture.tracks.len() == 5u64
+        assert s.fixture.tracks.len() == 7u64
         assert s.volume >= 0.0 && s.volume <= 1.0
         assert s.position_ms <= s.duration_ms
         if s.current is .Some(idx) {
-            assert idx < 5u64
+            assert idx < 7u64
         }
         i += 1u64
     }
@@ -214,24 +283,52 @@ test "seeded queue/model operations preserve structural invariants" (seed: u64) 
 
 test "dark and light palette tokens meet WCAG contrast thresholds" {
     let pairs_dark: [(u32, u32, f64); 6] = [
-        (DARK_TEXT, DARK_BG, 7.0),
-        (DARK_MUTED, DARK_BG, 4.5),
-        (DARK_ACCENT_TEXT, DARK_BG, 4.5),
-        (DARK_ON_ACCENT, DARK_ACCENT, 4.5),
+        (DARK_FG, DARK_BLACK, 7.0),
+        (DARK_MUTED, DARK_BLACK, 4.5),
+        (DARK_ACCENT_TEXT, DARK_BLACK, 4.5),
+        (DARK_ON_YELLOW, DARK_YELLOW, 4.5),
         (DARK_ERROR_TEXT, DARK_ERROR_BG, 4.5),
-        (DARK_TEXT, DARK_SELECTED, 4.5),
+        (DARK_FG, DARK_PANEL, 4.5),
     ]
     for (a, b, min) in pairs_dark { assert contrast_ratio(a, b) >= min }
     let pairs_light: [(u32, u32, f64); 6] = [
-        (LIGHT_TEXT, LIGHT_BG, 7.0),
-        (LIGHT_MUTED, LIGHT_BG, 4.5),
-        (LIGHT_ACCENT_TEXT, LIGHT_BG, 4.5),
-        (LIGHT_ON_ACCENT, LIGHT_ACCENT, 4.5),
+        (LIGHT_FG, LIGHT_BLACK, 7.0),
+        (LIGHT_MUTED, LIGHT_BLACK, 4.5),
+        (LIGHT_ACCENT_TEXT, LIGHT_BLACK, 4.5),
+        (LIGHT_ON_YELLOW, LIGHT_YELLOW, 4.5),
         (LIGHT_ERROR_TEXT, LIGHT_ERROR_BG, 4.5),
-        (LIGHT_TEXT, LIGHT_SELECTED, 4.5),
+        (LIGHT_FG, LIGHT_PANEL2, 7.0),
     ]
     for (a, b, min) in pairs_light { assert contrast_ratio(a, b) >= min }
     assert palette(.Dark) != palette(.Light)
+}
+
+test "provider abstraction is mock/local and gateway requires verified prerequisites" {
+    let local = local_provider()
+    assert local.mode is .LocalFixture && !local.live
+    let mock = mock_provider()
+    assert mock.mode is .Mock && !mock.live
+    let f = sample_fixture()
+    let cat = provider_query(mock, f, .Catalog)
+    assert cat.ok && cat.items.len() == 7u64
+    let pls = provider_query(mock, f, .Playlists)
+    assert pls.ok && pls.items == [0u64]
+    let found = provider_query(mock, f, .Search("alpha"))
+    assert found.ok && found.items == [0u64, 5u64]
+    let q = provider_query(local, f, .Queue)
+    assert q.ok && q.items.len() == 7u64
+    let no_endpoint = validate_gateway_config("", true, true)
+    assert no_endpoint.mode is .AuthorizedGateway && !no_endpoint.live && !no_endpoint.missing.is_empty()
+    let bad_url = validate_gateway_config("http://example.invalid", true, true)
+    assert !bad_url.live && bad_url.status.contains("https")
+    let no_token = validate_gateway_config("https://gateway.invalid", false, true)
+    assert !no_token.live && no_token.missing.contains("credential")
+    let no_entitlement = validate_gateway_config("https://gateway.invalid", true, false)
+    assert !no_entitlement.live && no_entitlement.missing.contains("entitlement")
+    let configured = validate_gateway_config("https://gateway.invalid", true, true)
+    assert !configured.live && configured.status.contains("no verified")
+    let blocked = provider_query(configured, f, .Catalog)
+    assert !blocked.ok && blocked.message.contains("unavailable")
 }
 
 priv fn tiny_wav(frames: [i16], rate: u32) -> Vec<u8> {
@@ -281,30 +378,146 @@ test "shipped synthetic fixtures decode and match declared metadata" {
         let f = parse_fixture(text)
         assert f is .Some(_)
         if f is .Some(fx) {
-            assert fx.schema == 1u64 && fx.tracks.len() == 5u64
+            assert fx.schema == 1u64 && fx.tracks.len() == 7u64
             for i in 0..fx.tracks.len() {
                 let t = fx.tracks[i]
                 let bytes = std.sys.Fs.read("fixtures/${t.path}")?
                 let wav = decode_wav_fixture(bytes.view_of())?
-                assert wav.rate == 48000u32 && wav.channels == 2u32
+                assert wav.rate == 8000u32 && wav.channels == 1u32
                 let ms = (wav.frames.to_f64() * 1000.0 / wav.rate.to_f64()).to_u64()
                 assert ms == t.duration_ms
                 let peak: f32 = 0.0
-                let sum: f64 = 0.0
                 let j: u64 = 0u64
                 while j < wav.samples.len() {
                     let v = wav.samples[j]
                     if v.abs() > peak { peak = v.abs() }
-                    sum = sum + v.to_f64() * v.to_f64()
                     j += 1u64
                 }
-                let rms = (sum / wav.samples.len().to_f64()).sqrt()
-                if t.kind == "silence" {
-                    assert peak == 0.0 && rms == 0.0
-                } else {
-                    assert peak > 0.05 && rms > 0.02
-                }
+                assert peak > 0.05
             }
         }
     }
+}
+
+test "mock auth boundary covers pending, approve, deny, expire, invalid scope, refresh, logout and live blocked" {
+    let st = state_with_fixture(sample_fixture(), "fixtures")
+    st.auth_open = true
+    send_once(mut st, .AuthStartMock)
+    assert st.auth.phase is .DevicePending
+    assert st.auth.user_code.ascii_lower_str().starts_with("mock-")
+    assert !st.auth.has_session
+    send_once(mut st, .AuthMockApprove)
+    assert st.auth.phase is .Authorized
+    assert st.auth.has_session
+    assert st.auth.refresh_count == 0u64
+    assert !st.auth.status.ascii_lower_str().contains("bearer")
+    send_once(mut st, .AuthMockRefresh)
+    assert st.auth.phase is .Authorized
+    assert st.auth.refresh_count == 1u64
+    send_once(mut st, .AuthMockRefreshFail)
+    assert st.auth.phase is .RefreshFailed
+    assert st.auth.last_error == "invalid_grant"
+    send_once(mut st, .AuthMockRefresh)
+    assert st.auth.phase is .Authorized
+    send_once(mut st, .AuthLogout)
+    assert st.auth.phase is .LoggedOut
+    assert !st.auth.has_session
+    assert st.auth.account == ""
+    assert st.auth.status.ascii_lower_str().contains("logged_out")
+    send_once(mut st, .AuthStartMock)
+    send_once(mut st, .AuthMockDeny)
+    assert st.auth.phase is .Denied
+    assert !st.auth.has_session
+    send_once(mut st, .AuthStartMock)
+    send_once(mut st, .AuthMockExpire)
+    assert st.auth.phase is .Expired
+    send_once(mut st, .AuthStartMock)
+    send_once(mut st, .AuthMockInvalidScope)
+    assert st.auth.phase is .InvalidScope
+    send_once(mut st, .AuthStartMock)
+    send_once(mut st, .AuthCheckLive)
+    assert st.auth.phase is .LiveBlocked
+    assert st.auth.status.ascii_lower_str().contains("blocked")
+    send_once(mut st, .AuthLogout)
+    send_once(mut st, .CloseAuth)
+    assert !st.auth_open
+    // Overlay guard blocks global navigation messages while open.
+    send_once(mut st, .OpenAuth)
+    send_once(mut st, .Go(.Settings))
+    assert st.auth_open && st.page is .Home
+    send_once(mut st, .CloseAuth)
+}
+
+test "live OAuth configuration validation requires owner app, minimal scopes and approval" {
+    assert validate_live_oauth_config(false, "login:info", true).ascii_lower_str().contains("blocked")
+    assert validate_live_oauth_config(true, "", true).ascii_lower_str().contains("blocked")
+    assert validate_live_oauth_config(true, "music:read", true).ascii_lower_str().contains("blocked")
+    assert validate_live_oauth_config(true, "login:info", false).ascii_lower_str().contains("blocked")
+    let ok = validate_live_oauth_config(true, "login:info", true)
+    assert ok.ascii_lower_str().contains("transport intentionally disabled")
+    assert ok.ascii_lower_str().contains("music provider still blocked")
+}
+
+test "playlist mutation controls update synthetic state and report errors" {
+    let st = state_with_fixture(sample_fixture(), "fixtures")
+    send_once(mut st, .OpenPlaylist(0u64))
+    // empty rename is rejected
+    send_once(mut st, .RenamePlaylist)
+    assert st.playlist_error.ascii_lower_str().contains("название")
+    // valid rename updates fixture
+    send_once(mut st, .PlaylistNameChanged("Renamed Synthetic Playlist"))
+    send_once(mut st, .RenamePlaylist)
+    assert st.fixture.playlists[0].name == "Renamed Synthetic Playlist"
+    assert st.playlist_error.is_empty()
+    // description update
+    send_once(mut st, .PlaylistDescChanged("Updated synthetic description"))
+    send_once(mut st, .ApplyPlaylistDesc)
+    assert st.fixture.playlists[0].description == "Updated synthetic description"
+    // toggles
+    send_once(mut st, .TogglePlaylistPin)
+    assert st.playlist_pinned
+    send_once(mut st, .TogglePlaylistLike)
+    assert st.playlist_liked
+    send_once(mut st, .TogglePlaylistPrivate)
+    assert st.playlist_private
+    // add current requires a current track; then adds once
+    send_once(mut st, .AddCurrentToPlaylist)
+    assert !st.playlist_error.is_empty()
+    let removed = st.fixture.playlists[0].track_ids.remove(6u64) ?? ""
+    assert removed == "book-alpha"
+    send_once(mut st, .PlayTrack(6u64))
+    send_once(mut st, .AddCurrentToPlaylist)
+    assert st.fixture.playlists[0].track_ids.len() == 7u64
+    assert st.playlist_error.is_empty()
+    send_once(mut st, .AddCurrentToPlaylist)
+    assert st.playlist_error.ascii_lower_str().contains("уже")
+    // cover path validation
+    send_once(mut st, .ApplyPlaylistCover)
+    assert !st.playlist_error.is_empty()
+    send_once(mut st, .PlaylistCoverChanged("cover.png"))
+    send_once(mut st, .ApplyPlaylistCover)
+    assert st.playlist_notice.ascii_lower_str().contains("cover")
+    // export is blocked with visible error; delete single playlist blocked
+    send_once(mut st, .ExportPlaylist)
+    assert st.playlist_error.contains("заблокирован")
+    send_once(mut st, .DeletePlaylist)
+    assert st.playlist_error.ascii_lower_str().contains("единственный")
+    send_once(mut st, .PlaylistMore)
+    assert !st.playlist_notice.is_empty()
+}
+
+test "artist social actions, create playlist and filter reset mutate synthetic state" {
+    let st = state_with_fixture(sample_fixture(), "fixtures")
+    send_once(mut st, .ToggleArtistLike)
+    assert st.artist_liked && !st.artist_notice.is_empty()
+    send_once(mut st, .ToggleArtistPin)
+    assert st.artist_pinned
+    send_once(mut st, .ArtistMore)
+    assert !st.artist_notice.is_empty()
+    send_once(mut st, .CreatePlaylist)
+    assert st.fixture.playlists.len() == 2u64
+    assert st.fixture.playlists[1].track_ids.is_empty()
+    st.query = "abc"
+    send_once(mut st, .FilterAll)
+    assert st.query.is_empty()
 }

@@ -1,5 +1,6 @@
 /// Entry point: load the synthetic fixture, run the native Blood UI, and bridge decoded
-/// fixture PCM to the Linux ALSA sink (AudioSys). No network or account services are provided.
+/// fixture PCM to the platform audio sink (Linux ALSA now, macOS AudioQueue bridge behind
+/// the same ym_audio_* contract). No network or account services are provided.
 namespace bloodmusic
 
 fn resolve_fixture_dir() -> str needs { std.sys.Env, std.sys.Fs } {
@@ -18,6 +19,24 @@ fn load_fixture(dir: str) -> (Fixture, str) needs { std.sys.Fs } {
         return (move f, "")
     }
     (empty_fixture(), "invalid synthetic fixture JSON at $path")
+}
+
+fn apply_env_preferences(mut s: State) needs { std.sys.Env } {
+    if std.sys.Env.var("BLOOD_SEARCH_DEBOUNCE_MS") is .Some(v) {
+        let parsed = try { std.text.parse_u64(v.trim())? } catch { std.Malformed { .. } | std.Overflow { .. } => 550u64 }
+        if parsed <= 5000u64 { s.search_debounce_ms = parsed }
+    }
+    if std.sys.Env.var("BLOOD_MUSIC_LANG") is .Some(l) {
+        if l.trim().ascii_lower_str() == "en" { s.lang = .En }
+    }
+    if std.sys.Env.var("BLOOD_MUSIC_THEME") is .Some(th) {
+        if th.trim().ascii_lower_str() == "light" { s.theme = .Light }
+    }
+    let info = provider_from_env()
+    s.provider_label = info.label
+    s.provider_status = if info.missing.is_empty() { info.status } else { "${info.status} (${info.missing})" }
+    s.provider_live = info.live
+    s.auth = auth_from_env()
 }
 
 fn fail_audio(mut s: State, why: str) needs { AudioSys } {
@@ -85,8 +104,14 @@ fn poll_audio(mut s: State) -> u8 needs { AudioSys } {
         let pos_ms = (st.position_frames.to_f64() * 1000.0 / st.rate.to_f64()).to_u64()
         let clamped = if pos_ms > s.duration_ms { s.duration_ms } else { pos_ms }
         if clamped != s.position_ms {
+            // Keep exact playback position for seek/status, but only invalidate the
+            // full-window RGBA scene when the displayed second advances. Under a
+            // software Vulkan rasterizer each full redraw costs ~12% of one core;
+            // 1 Hz progress invalidation halves playback CPU while the 1s timer still
+            // detects end-of-track/errors promptly and input events redraw instantly.
+            let second_changed = (clamped / 1000u64) != (s.position_ms / 1000u64)
             s.position_ms = clamped
-            changed = true
+            if second_changed { changed = true }
         }
     }
     if st.ended != 0u8 && s.audio_phase is .Playing { return 2u8 }
@@ -98,6 +123,7 @@ fn run_app() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, AudioSys } {
     let (fixture, fixture_err) = load_fixture(dir)
     let s = state_with_fixture(fixture, dir)
     s.fixture_error = fixture_err
+    apply_env_preferences(mut s)
     let r = ui.app.Runner.open<ui.app.Main, Msg>()
     defer r.close()
     let opened = false
@@ -107,16 +133,16 @@ fn run_app() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, AudioSys } {
         let keep = r.next(
             mut s,
             { s, mut sh =>
-                sh.window_with(ui.app.MAIN, "YandexMusic — Blood local prototype", ui.app.WindowSpec {
+                sh.window_with(ui.app.MAIN, "YandexMusic — Blood native", ui.app.WindowSpec {
                     kind: .Standard {
-                        initial_size: ui.Size.new(1280.0, 820.0)
-                        min: .Some(ui.Size.new(980.0, 640.0))
+                        initial_size: ui.Size.new(1280.0, 800.0)
+                        min: .Some(ui.Size.new(460.0, 420.0))
                         visible: true
                     }
-                    capacity: 2048
+                    capacity: 4096
                 })
                 sh.on_change { i => .Resized { w: i.w, h: i.h, focused: i.focused, scale: i.scale } }
-                if s.audio_phase is .Playing { sh.every("tick", std.time.millis(500), .Tick) }
+                if s.audio_phase is .Playing { sh.every("tick", std.time.millis(1000), .Tick) }
             },
             { _id, s, mut v => draw(mut v, s) },
             { mut s, move m, mut c => on(mut s, move m, mut c) },

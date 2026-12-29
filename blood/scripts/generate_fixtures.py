@@ -1,109 +1,104 @@
 #!/usr/bin/env python3
-"""Generate deterministic synthetic non-musical WAV fixtures and library metadata.
+"""Generate deterministic synthetic non-musical fixtures (tones/silence + metadata).
 
-Only pure steady test tones and silence are generated here. No downloaded or
-third-party music, lyrics, artwork, or metadata is used.
+Matches the Rust YandexFast synthetic fixture spec so Blood and Rust can be compared on
+the exact same library/queue: 7 tracks, 8 kHz mono 16-bit PCM tones, 45/45/45/45/45/90/120 s.
+No third-party audio, lyrics, artwork or metadata are downloaded or embedded.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import math
-import struct
 import wave
 from pathlib import Path
 
-RATE = 48000
-CHANNELS = 2
-SAMPLE_WIDTH = 2
-FADE_SECONDS = 0.025
-
-TRACKS = [
-    # id, title, album, duration seconds, frequency Hz, kind, amplitude
-    ("tone-alpha", "Synthetic Tone Alpha", "Test Signals Vol. 1", 4.0, 440.0, "tone", 0.12),
-    ("tone-beta", "Synthetic Tone Beta", "Test Signals Vol. 1", 5.0, 660.0, "tone", 0.10),
-    ("tone-gamma", "Synthetic Tone Gamma", "Test Signals Vol. 1", 6.0, 220.0, "tone", 0.12),
-    ("silence-check", "Silence Check", "Test Signals Vol. 1", 3.0, 0.0, "silence", 0.0),
-    ("tone-delta", "Synthetic Tone Delta", "Test Signals Vol. 1", 2.5, 330.0, "tone", 0.10),
+SPECS = [
+    ("tone-alpha", "Synthetic Tone Alpha", 440, 45, "tone"),
+    ("tone-beta", "Synthetic Tone Beta", 523, 45, "tone"),
+    ("tone-gamma", "Synthetic Tone Gamma", 659, 45, "tone"),
+    ("tone-delta", "Synthetic Tone Delta", 880, 45, "tone"),
+    ("tone-long", "Synthetic Tone With An Extremely Long Regression Title That Must Ellipsize Cleanly In Narrow Player And List Layouts", 740, 45, "tone"),
+    ("episode-alpha", "Synthetic Episode Alpha", 220, 90, "podcast"),
+    ("book-alpha", "Synthetic Book Chapter", 330, 120, "audiobook"),
 ]
 
 
-def render(seconds: float, freq: float, kind: str, amplitude: float) -> bytes:
-    frames = int(round(seconds * RATE))
-    fade_frames = max(1, int(round(FADE_SECONDS * RATE)))
-    out = bytearray()
-    for i in range(frames):
-        if kind == "silence" or freq <= 0.0:
-            sample = 0.0
-        else:
-            env = 1.0
-            if i < fade_frames:
-                env = i / fade_frames
-            elif i >= frames - fade_frames:
-                env = (frames - 1 - i) / fade_frames
-            sample = amplitude * env * math.sin(2.0 * math.pi * freq * i / RATE)
-        value = max(-32768, min(32767, int(round(sample * 32767.0))))
-        out += struct.pack("<hh", value, value)
-    return bytes(out)
+def make_tone(path: Path, frequency: float, seconds: int) -> None:
+    sample_rate = 8000
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "w") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(sample_rate)
+        frames = bytearray()
+        for n in range(sample_rate * seconds):
+            gate = 0.45 if (n // (sample_rate // 4)) % 2 == 0 else 0.2
+            value = int(12000 * gate * math.sin(2 * math.pi * frequency * n / sample_rate))
+            frames.extend(value.to_bytes(2, "little", signed=True))
+        wav.writeframes(bytes(frames))
 
 
-def write_wav(path: Path, pcm: bytes) -> None:
-    with wave.open(str(path), "wb") as wav:
-        wav.setnchannels(CHANNELS)
-        wav.setsampwidth(SAMPLE_WIDTH)
-        wav.setframerate(RATE)
-        wav.writeframes(pcm)
-
-
-def main() -> None:
-    root = Path(__file__).resolve().parent.parent
-    fixtures = root / "fixtures"
-    fixtures.mkdir(parents=True, exist_ok=True)
-
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "fixtures"))
+    ap.add_argument("--rust-queue", default="", help="optional path for equivalent Rust queue.json (synthetic metadata)")
+    args = ap.parse_args()
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
     tracks = []
-    for track_id, title, album, seconds, freq, kind, amplitude in TRACKS:
-        filename = f"{track_id}.wav"
-        write_wav(fixtures / filename, render(seconds, freq, kind, amplitude))
-        tracks.append(
-            {
-                "id": track_id,
-                "title": title,
-                "artist": "Fixture Generator",
-                "album": album,
-                "path": filename,
-                "duration_ms": int(round(seconds * 1000)),
-                "tone_hz": int(freq),
-                "kind": kind,
-            }
-        )
-
-    fixture = {
+    rust_tracks = []
+    for index, (track_id, title, frequency, seconds, kind) in enumerate(SPECS):
+        make_tone(out / f"{track_id}.wav", frequency, seconds)
+        tracks.append({
+            "id": track_id,
+            "title": title,
+            "artist": "Synthetic Fixture",
+            "album": "Synthetic Fixture Album",
+            "path": f"{track_id}.wav",
+            "duration_ms": seconds * 1000,
+            "tone_hz": frequency,
+            "kind": kind,
+        })
+        rust_tracks.append({
+            "id": track_id,
+            "title": title,
+            "artists": ["Synthetic Fixture"],
+            "artist_ids": ["fixture-artist"],
+            "album_id": "fixture-album",
+            "album_title": "Synthetic Fixture Album",
+            "duration_ms": seconds * 1000,
+            "cover_uri": "",
+            "available": True,
+            "lyrics_available": False,
+            "explicit": False,
+            "content_type": "" if kind == "tone" else kind,
+            "remember_position": kind in ("podcast", "audiobook"),
+            "stream_position_sec": None,
+            "stream_finished": False,
+            "pub_date": "2026-01-01",
+        })
+    library = {
         "schema": 1,
-        "provenance": "Synthetic non-musical test tones and silence generated by blood/scripts/generate_fixtures.py; no third-party audio, lyrics, artwork, or metadata.",
+        "provenance": "Synthetic non-musical test tones generated by blood/scripts/generate_fixtures.py; no third-party audio, lyrics, artwork, or metadata.",
         "tracks": tracks,
         "playlists": [
             {
-                "id": "pl-test-signals",
-                "name": "Test Signals",
-                "description": "Synthetic steady tones and silence for local playback tests only.",
-                "track_ids": [t[0] for t in TRACKS],
-            },
-            {
-                "id": "pl-quiet-signals",
-                "name": "Quiet Signals",
-                "description": "Silence and a short low test tone.",
-                "track_ids": ["silence-check", "tone-delta"],
-            },
-            {
-                "id": "pl-empty",
-                "name": "Empty Playlist",
-                "description": "Synthetic empty-state fixture.",
-                "track_ids": [],
-            },
+                "id": "pl-synthetic-fixture",
+                "name": "Synthetic Fixture Playlist",
+                "description": "Synthetic non-musical loopback fixture playlist.",
+                "track_ids": [row[0] for row in SPECS],
+            }
         ],
     }
-    (fixtures / "library.json").write_text(json.dumps(fixture, indent=2) + "\n", encoding="utf-8")
-    print(f"wrote {len(tracks)} synthetic WAV files and library.json to {fixtures}")
+    (out / "library.json").write_text(json.dumps(library, ensure_ascii=False, indent=2) + "\n")
+    if args.rust_queue:
+        q = Path(args.rust_queue)
+        q.parent.mkdir(parents=True, exist_ok=True)
+        q.write_text(json.dumps(rust_tracks, ensure_ascii=False, indent=2) + "\n")
+    print(f"generated {len(tracks)} synthetic tracks in {out}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

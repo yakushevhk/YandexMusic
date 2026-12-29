@@ -1,8 +1,10 @@
 /// Experimental, local-only YandexMusic player prototype written in original Blood.
-/// No Yandex API, account, cookies, streaming, downloads, or protected assets are used.
+/// No unauthorized Yandex API, account, cookies, streaming, downloads, or DRM are used.
+/// Authorized provider prerequisites are documented in docs/INTEGRATION.md; the enabled
+/// adapters are local synthetic fixture and deterministic mock only.
 Package {
     name: "yandexmusic_blood"
-    version: "0.1.0"
+    version: "0.2.0"
     entry: "bloodmusic.main"
     toolchain: "0.0.26"
     deps: [
@@ -16,6 +18,11 @@ Package {
             c_sources: ["src/audio_linux.c"]
             c_flags: ["-std=c11", "-O2", "-Wall", "-Wextra"]
             libs: ["asound", "pthread", "m"]
+        }
+        macos: Link {
+            c_sources: ["src/audio_macos.c"]
+            c_flags: ["-std=c11", "-O2", "-Wall", "-Wextra"]
+            frameworks: ["AudioToolbox", "CoreFoundation"]
         }
     }
 }

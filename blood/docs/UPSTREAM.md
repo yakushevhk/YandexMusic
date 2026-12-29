@@ -79,4 +79,38 @@ assets.
 | Repository/worktree used read-only as reference | `/GitHub/YandexMusic-blood-lab` (current worktree), branch `experiment/blood-20261229` |
 | Exact commit | `3d1bf99a0bf937ef8fe3f4c7909e4a5da4a53c25` |
 | Source size | 45,862 lines across `src/*.rs` (mostly `src/app.rs`) |
-| Comparable built binary | **none found** in `/GitHub/YandexMusic` or the parity work directory on this host; no same-run Rust benchmark was fabricated |
+| Follow-up reference build | Exact clean export of `3d1bf99a0bf937ef8fe3f4c7909e4a5da4a53c25` at `/var/tmp/opencode/rust-ref-3d1bf99-src`; built with isolated target `/var/tmp/opencode/rust-ref-3d1bf99-target`, shared flock, CARGO_BUILD_JOBS=2, jobs=2, 15m31s, exit 0 |
+| Follow-up reference binary | `/var/tmp/opencode/rust-ref-3d1bf99-target/release/yandexfast`, **68,425,752 bytes**, SHA-256 `736901ea5b87dbe4dcd2a547cc1ab131b9224f4a578dc447032eb4eb8dca4297` |
+| Follow-up Blood final binary | `/var/tmp/opencode-blood-work/out-followup/yandexmusic-blood`, **1,966,888 bytes**, SHA-256 `f95ac890c14369c529e4ac3b175ee09b4e7be6fa412f29ea5ceea197d5eeeb32` (29/29 tests, check ok) |
+| Earlier parity note | Previous prototype had no comparable Rust binary; the follow-up above supersedes it and is used for all 2026-12-29 follow-up side-by-side/audio/benchmark evidence |
+
+## 5. Follow-up fonts, harness and evidence environment
+
+- **Inter fonts**: `assets/fonts/Inter-{Regular,Medium,SemiBold,Bold}.ttf` copied unmodified
+  from the reference repository into `blood/fonts/` with `Inter-LICENSE.txt` (SIL Open Font
+  License 1.1). `blood/fonts/fonts.conf` includes `/etc/fonts/conf.d` and prefers bundled Inter
+  for generic sans-serif; it is also set for the packaged `run.sh`.
+- **Evidence sandbox**: private Xvfb `1600x1000x24`, openbox, minimal
+  `scripts/dummy_compositor.c` advertising `_NET_WM_CM_S0` + `_GTK_FRAME_EXTENTS`, same
+  fontconfig for both apps, Mesa lavapipe Vulkan (`VK_ICD_FILENAMES=lvp_icd.json`), private
+  PulseAudio 17.0 null sink `blood_test` with active monitor reader. No host service changes.
+- **Remote reference limitations**: Rust was only built/run for parity evidence; its Rust branch
+  was not modified. No main push/merge/deploy. Evidence directory:
+  `/var/tmp/opencode-owner-parity-20261229-0512/Blood-followup-1100-evidence`.
+- **Follow-up additions**:
+  - `scripts/interaction_audit.py` + static `scripts/audit_layout_rects.txt`: real X11 pointer/
+    keyboard interaction inventory with per-step screenshots and PASS/FAIL/BLOCKED records
+    (`interaction-audit/inventory.json` + `.csv` + `screenshots/`); real content coordinates
+    were calibrated from X11 screenshots because headless OutlineText metrics differ from
+    rendered Inter.
+  - Performance profiling artifacts in evidence `perf/profile-baseline-55cb.json`,
+    `profile-opt1.json`, `profile-opt2.json`; before/after wins, regressions and final same-run
+    benchmark samples are documented in `docs/BENCHMARKS.md`.
+  - Auth boundary documented in `docs/INTEGRATION.md` from the official Yandex ID device-flow
+    page <https://www.yandex.ru/dev/id/doc/ru/codes/screen-code-oauth>; only the local mock
+    state machine/config-shape validator is enabled (no network, no real activation code, no
+    secrets/tokens), and live music provider remains blocked without a verified partner API
+    contract/entitlement.
+  - macOS ARM64 source/platform separation plus unexecuted/blocked reproducible entrypoints
+    `scripts/build_macos_arm64.sh` and `scripts/package_macos_arm64.sh` (see
+    `docs/MACOS_ARM64.md`).

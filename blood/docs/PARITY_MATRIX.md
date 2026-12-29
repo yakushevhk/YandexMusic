@@ -1,45 +1,52 @@
-# Compatibility and feature-parity matrix
+# Feature and control parity matrix
 
-Reference Rust client: `/GitHub/YandexMusic-blood-lab` @
-`3d1bf99a0bf937ef8fe3f4c7909e4a5da4a53c25` (`src/app.rs` 35,491 lines; all `src/*.rs` 45,862
-lines). Blood target: this minimal local synthetic prototype only. This is **not** service
-parity with Yandex Music or with the full Rust client.
+Reference Rust client: `/GitHub/YandexMusic-blood-lab` @ clean commit
+`3d1bf99a0bf937ef8fe3f4c7909e4a5da4a53c25` (release binary from exact temp export,
+68,425,752 bytes, SHA-256 `736901ea5b87dbe4dcd2a547cc1ab131b9224f4a578dc447032eb4eb8dca4297`).
+Blood: this original Blood 0.0.26 prototype (`blood/` only), final follow-up binary
+`1,966,888` bytes, SHA-256 `f95ac890c14369c529e4ac3b175ee09b4e7be6fa412f29ea5ceea197d5eeeb32`.
 
-Status legend: **PASS** = implemented and proven for target scope by test/evidence; **PARTIAL**
-= subset or platform limitation; **BLOCKED** = not testable on this host; **UNSUPPORTED** =
-intentionally out of scope; **N/A** = comparison unavailable.
+Status: **PASS** = implemented and verified for the local synthetic scope; **PARTIAL** = real
+subset / smaller behavior or small visual divergence; **BLOCKED** = cannot be validated on this
+host or by missing authorized contract; **UNSUPPORTED** = intentionally out of scope; **N/A** =
+not applicable.
 
-| # | Feature | Rust reference (`3d1bf99`) | Blood target scope | Status / evidence |
+| # | Feature / flow | Rust reference | Blood 0.2.0 follow-up | Status / evidence |
 |---|---|---|---|---|
-| 1 | Native UI shell / sidebar navigation | PASS: GPUI sidebar, 5 nav keys, expanded 204px/rail 72px, back/forward, pins (`src/app.rs:21877+`, `2483-2513`) | Blood `ui` native window, sidebar with Search/Library/Playlist/Queue + 3 synthetic playlists; no collapse rail/back-forward | **PASS** for minimal nav; **PARTIAL** vs full sidebar (no rail/pins/account). Interaction tests + screenshots 01/03/05/12 |
-| 2 | Library view | PASS: media library tabs/details, virtualization, covers (`src/app.rs:28000+`) | Synthetic playlist cards + 5-track list from local JSON | **PASS** minimal; **PARTIAL** vs full library tabs/detail |
-| 3 | Search states: loading / empty / error / results / idle | PASS: 550ms debounce, generation guard, suggestions/filters, explicit empty phase, error retry (`src/app.rs:8279-8296,8588-8665,13285-13378,24108-24360`) | Local substring search over synthetic catalog; 600ms loading timer; stale generation guard; idle/loading/results/empty/error + retry/clear; deterministic `error` query hook; no suggestions/filters/network | **PASS** for target states (model + UI tests, screenshots 05-10) |
-| 4 | Queue | PASS: ordered queue, current/upcoming, reorder/selection/shuffle/repeat, page/panel (`src/app.rs:2757-2775,15530-15630,30114-30290`) | Queue model (seed from playlist, play/jump/add/remove/clear, previous/next, auto-advance stop at end), queue page with current card, empty state; no drag reorder/shuffle/repeat | **PASS** minimal queue; **PARTIAL** vs full queue. Seeded property tests + UI tests + screenshots 12/13 |
-| 5 | Transport controls (play/pause/prev/next/seek/volume/mute) | PASS: 80px player bar, seek/volume sliders, mute, loading, keyboard (`src/app.rs:15793-15947,31987-32900,33435-33463`) | Transport bar with Play/Pause, Prev, Next, seek slider (ratio), volume slider, Mute, track title/state/duration; no speed/EQ/crossfade/lyrics | **PASS** minimal controls; **PARTIAL** vs full transport. Interaction tests; real playback manifest `audio-manifest.json` |
-| 6 | Playlist / track rows | PASS: detail header, Play All, filter, editable rows, covers (`src/app.rs:20700-21540,27901-29590`) | 3 synthetic playlists (5 tracks, 2 tracks, empty); header, Play All, track rows with synthetic tone metadata/duration/placeholder; empty playlist state; play row/Play All/Add to Queue | **PASS** minimal playlist; **PARTIAL** vs editable/full detail. UI tests + screenshots 03/04/14/15 |
-| 7 | Dark / light theme | PASS: semantic token functions + persisted/system toggle, light/dark screenshots (`src/app.rs:315-500,8359-8421`) | 16 semantic palette tokens, checked WCAG contrast in tests, toggle button + keyboard `T`, live window theme update; in-memory only (no persistence) | **PASS** toggle/contrast/screenshots; **PARTIAL** (no settings persistence). Tests + screenshots 01/02/03/04/10/13/14 |
-| 8 | Keyboard shortcuts | PASS: broad Cmd/Ctrl + plain shortcut set, typing/focus/overlay guards (`src/app.rs:33740-33805,15649-15797`) | Space, ←/→ seek 5s, ↑/↓ volume, N/P next/prev, `/` or Ctrl+F search, 1-4 pages, T theme, M mute, Q queue, ?/Esc help, Ctrl+Q quit; typing guard verified; help overlay | **PASS** minimal set. UI interaction tests + screenshot 11 |
-| 9 | Real local synthetic WAV playback | PASS in Rust on Linux via rodio/CPAL and synthetic WAV fixtures (`src/app.rs:7799-7848`, `src/player.rs:978-1019`) | Pure-Blood WAV decode + ALSA/Pulse C bridge; real playback of generated 48kHz stereo 440Hz tone; pause silence; position advances/freezes; auto-advance; error phase on output failure | **PASS** on Linux test platform via PulseAudio null sink + monitor reader; **BLOCKED** on macOS/untested physical hardware. `audio-manifest.json`, `audio/capture-playing-synthetic-tone-alpha.wav` |
-| 10 | Error / empty / loading states | PASS: global error, skeleton rows, empty states, retry (`src/app.rs:5200-5307,5719-5750,24223-24279`) | Search loading skeleton/spinner, search empty, search error+retry, empty queue, empty playlist, playback error banner/status, fixture error banner | **PASS** target states. Tests + screenshots 06/08/09/10/13/14; `AudioFailed` test |
-| 11 | Real Yandex catalog/search/metadata | PASS in Rust via OAuth/API (`src/api.rs`, docs) | None | **UNSUPPORTED** intentionally; no network code, no tokens/cookies |
-| 12 | Yandex auth/OAuth/customer cookies | PASS in Rust device flow/local token store | None | **UNSUPPORTED** intentionally |
-| 13 | Protected streaming / downloads / DRM / reverse engineering | Intentionally unsupported in Rust for downloads; service streaming read-only | None | **UNSUPPORTED**; synthetic local WAV only |
-| 14 | Protected artwork/lyrics/brand assets | Rust has its own brand assets; lyrics service path | Plain text + generated `SYN` placeholder; no art/lyrics/logos | **PASS** clean-room synthetic evidence |
-| 15 | macOS ARM64 native build/run | Rust macOS features exist but not verified here | Blood `ui` supports `macos-arm64` upstream; audio bridge is Linux-only; no macOS link/test on this host | **BLOCKED** on Sweden Linux (no SDK/Mach-O linker/arm64 runtime); future bridge plan documented, not claimed |
-| 16 | Bloodify architecture reuse | N/A | State/on/draw separation and native audio bridge pattern adopted; no Bloodify source/assets copied | **PASS** architectural study; license/revision pinned in `docs/UPSTREAM.md` |
+| 1 | Native shell geometry | 20px frame/shadow band, rounded panels, 204px/72px sidebar, 80px player, 36px titlebar, Inter typography | Same geometry/palette/Inter bundled; single close X drawn reference-style | **PASS (visual close)**; `SCREEN_PARITY_MATRIX.md` (mean RGB MAE 8.402/255, median near-match 92.49% at tol24) |
+| 2 | Sidebar navigation & pins | Search/Wave/For you/Books/Collection, liked pin + pinned playlists/albums/artists + account row, collapse at <768px | All 5 nav rows with icons/selection, full labels, liked/pinned playlists+albums+artists, compact 72px rail at <768px, Ctrl+B and settings row toggle | **PASS** layout/clicked pins; screenshots 600/1024/1280/1440 + interaction audit nav/pins PASS |
+| 3 | Home & Wave scenes | Animated SVG aura flame, title/play, Customize pill; Wave full panel; tabs Synthetic Home/Тренды; legal footer | Procedural 16×16 Gouraud flame mesh (Home & Wave), title/play, Customize/Wave settings overlay, tabs, footer | **PASS functional** / **PARTIAL visual**: static smooth procedural mesh vs Rust animated corner-flame aura (largest residual) |
+| 4 | Collection / Library | 8 tabs, responsive compact/wide header, filter/sort row, hero, 2-col preview at ≥1120px, cards 170–210px responsive, paginated/virtual lists, footer | All 8 tabs, responsive header/tabs, filter/sort visual row, liked hero, 2-col preview ≥1120px, Rust card-width formula, pagination (60 rows), footer, Create playlist functional, card/tab/hero clicks | **PASS** synthetic data/navigation/create / **PARTIAL-FAIL**: library filter/sort row is static Noop (audit FAIL); MAE 6.99 |
+| 5 | Playlist / Artist / Album detail | Header, cover, actions (play/shuffle/like/pin/more), rename/description/cover rows, filter row, track rows with drag/reorder/remove/like/duration | Playlist: Play all/row play, rename (+ empty-name error), description apply, cover path validation, private/pin/like, add-current duplicate error, delete protected single playlist, export visible BLOCKED notice, filter row, row icons; Artist: Play/Shuffle, Like/Pin/More mock notices, rows; Album: Play/Shuffle/rows | **PASS** local mock mutations/visual structure / **PARTIAL-FAIL**: row drag/reorder/remove/heart sub-icons are visual/row-click only (audit FAIL); import/export-to-file blocked |
+| 6 | Search | Debounced query, suggestions, filters, idle/loading/results/empty/error/retry | 550ms debounce, generation guard, query/filters, idle/loading/results/empty/error/retry, clear/focus, synthetic error hook | **PASS** synthetic states/filters; MAE 4.16; **BLOCKED** suggestions/import link in local-only scope |
+| 7 | Queue & playback flows | Queue page/panel, current/upcoming rows, reorder/like/remove/clear, shuffle/repeat, liked collection, playlist/radio flows | Queue empty state, liked collection seeding, play/pause/next/prev/seek±15s/volume/mute, shuffle/repeat, history, like/dislike, playlist/album/artist play, Now Playing + embedded queue with jump/close | **PASS core** / **PARTIAL-FAIL**: queue remove/clear/reorder & drag not exposed (audit FAIL); context menus out of scope |
+| 8 | Now Playing / Queue / Paused | Full poster, seek, queue column with rows/actions, close chevron | Same structure/colors/rows; close chevron, poster/procedural cover, seek, queue jump; paused state | **PASS core**; `queue` MAE 12.30, `paused` MAE 10.24; cover placeholder lacks embedded cover text |
+| 9 | Books & Podcasts (`NonMusic`) | Loopback landing title, continue-listening card, stacked chunky collection cards, tab pill, footer | Same layout/spacing for synthetic fixture; continue-listening play + Synthetic Shelf/New Episodes cards start synthetic playback | **PASS fixture layout/play**; `nonmusic` MAE 8.93 |
+| 10 | Stations | Moods & genres header, genre heading, responsive 154px gradient station cards (286–430px), play circle | Same header/spacing, card-width formula, purple→black gradient + accent bar, pill/note/title/description/play circle; card click plays synthetic audio | **PASS visual/play**; `stations` MAE 9.63 |
+| 11 | Settings / Chart | Settings sections/toggles/selects/sliders/theme/language; chart rows/cards | Settings theme/language/lite/crossfade/hotkeys/advanced/sidebar toggles, provider line; Chart synthetic rows/cards | **PASS visual/state toggles** / **PARTIAL-FAIL**: equalizer/about rows static Noop (audit FAIL); many Rust settings not live/persistent; chart static synthetic |
+| 12 | Themes | Semantic dark/light tokens + screenshots | Matched palettes (incl. black outer shadow band in light and dark Wave titlebar, theme-aware footer/cards/flames) | **PASS**; metrics dark 8.461 / light 8.343 mean MAE; theme toggles PASS real clicks |
+| 13 | Keyboard & mouse | Cmd/Ctrl + plain shortcuts, typing guard, focus traversal, context menu | Space/K, ←→, ↑↓, N/P, Ctrl+F, /, Ctrl+1…6, Q queue, W now-playing, M/S/R/T/F/D, Ctrl+B, ?/Esc; real clicks/keys; typing guard; modal overlay blocking | **PASS subset** / **PARTIAL**: no full tab traversal/context menus; **platform deviation**: Blood Linux shell reserves Ctrl+Q quit, queue is plain Q (Rust binds ctrl-q) |
+| 14 | Accessibility | AccessKit tree/roles/labels/toggled | Labels/roles on buttons/rows/cover/track rows, modal overlay input blocking, keyboard activation, contrast tests | **PARTIAL** (labels/roles subset; no full AccessKit parity audit) |
+| 15 | Local synthetic audio | Rust rodio/CPAL fixture WAV playback | Pure-Blood WAV decode + ALSA/Pulse bridge; real PulseAudio monitor capture for both apps | **PASS** Linux sandbox (`audio-manifest.json`: Blood RMS 0.068912 / 440.16 Hz, Rust RMS 0.077709 / 439.56 Hz; paused RMS 0.0 both); physical hardware/macOS not tested |
+| 16 | Performance / responsiveness | Same-run Rust reference on same Xvfb/lavapipe/Pulse | Final measured startup/idle/playing/paused/search/scroll RSS/PSS/CPU + profile-driven optimization (1 Hz progress invalidation, 1 s timer, removed redundant fills) | **PASS** lean footprint/startup/RSS after optimization playing CPU median 14.629% (p95 15.713) vs Rust 6.688%; RSS 186.8 vs 275.2 MiB; startup mapped 0.1975 s vs 0.3203 s; **PARTIAL** playing CPU remains above Rust on software rasterizer; wins AND regressions documented in `BENCHMARKS.md` |
+| 17 | Authorized Yandex ID auth & gateway | Rust OAuth/API client (not used here) | Local mock device-flow overlay with explicit `MOCK-482913`/`mock://device` states + minimal identity scope validator; official device-flow endpoints documented only; gateway shape validation only | **PASS** mock/config boundary tested / **BLOCKED** real device flow (no owner-registered app/scopes/explicit approval; network transport intentionally disabled; identity-only, not Music API) and live music provider (no partner-approved contract/entitlement). No secrets/tokens stored/displayed |
+| 18 | macOS ARM64 | Rust macOS code exists (not validated on this Linux host) | `audio_macos.c` AudioQueue bridge same ABI + `package.blood` macos Link target + unexecuted `scripts/build_macos_arm64.sh`/`package_macos_arm64.sh` + docs/checklist | **BLOCKED** on Linux host (script refuses non-Darwin/arm64; no macOS SDK/Mach-O linker/arm64 runtime); no macOS claim |
+| 19 | Shipped size | 68,425,752 B ELF; like-for-like Rust release tar.gz 26,202,912 B (binary+README/LICENSE/notices) | Final Blood ELF `1,966,888` B (`f95ac890…eb32`) + bundled wgpu lib 9,330,952 B; final self-contained tar.gz (binary+runtime lib+fixtures+Inter fonts+docs+licenses) size/hash depend on frozen docs and are recorded in evidence `REPORT.md` / `benchmark/summary.json` | **PASS measured**; exact final hashes in evidence `REPORT.md` / `benchmark/summary.json` |
+| 20 | Tests / checks | Rust cargo test suite (not rerun here) | `blood test --frozen`: 29 passed, 0 failed; `blood check --frozen --all-errors` ok; lint advice/warnings logged | **PASS** final log in evidence `logs/` |
+| 21 | Real-click interaction audit | Manual/automated checks in Rust baseline study | `scripts/interaction_audit.py`: 181 real X11 click/key checks across pages/buttons/menus/shortcuts/themes/responsive sizes/queue/search/settings/import/errors/empty/auth/logout + screenshots, PASS/FAIL/BLOCKED | **PASS audit executed** (`inventory.json`/`.csv`): **168 PASS / 8 FAIL / 5 BLOCKED**; all genuine failures/blockers listed in evidence `REPORT.md` |
+| 22 | Playback optimization evidence | Rust baseline ~7–8% core playing under lavapipe | Per-thread profile baseline 55cb vs opt1/opt2; final same-run raw samples + medians/p95 | **PASS profile-driven**: playback CPU 28.25% → 14.75% (4 s profile 13.33% 15 s), voluntary ctx 20→10/s, idle/paused 0%, stable RSS; **regression/tradeoff**: progress UI 2 Hz→1 Hz and end/error poll granularity 1 s; residual software-Vulkan cost documented |
 
-## Size / dependency / platform snapshot
+## Intentionally unsupported / external prerequisites
 
-- Blood application source: 1,665 lines across `src/*.blood` + 292 lines C bridge = 1,957 lines;
-  tests 515 lines; scripts 983 lines; total source/test/scripts ~3,455
-  lines (see `wc -l`; exact counts in evidence report).
-- Locked Blood dependencies: 11 first-party packages from upstream Blood v0.0.26 (`package.lock`);
-  no third-party Blood packages and no Rust crates are fetched by this subproject.
-- Release ELF binary: 1,653,416 bytes, SHA-256
-  `59f245289b5d818b59fc0985f2571ed5f532a7de92b032bc7f7d6185d5c1c23a` (measured after final
-  build; package size includes separate `libwgpu_native.so`, fixtures, docs, licenses).
-- Runtime platform limit: Linux x86_64 only for the audio bridge; requires `wgpu-native` v29
-  shared library and ALSA/PulseAudio default output. macOS ARM64 is unbuilt/unverified here.
-- Benchmark Rust comparison: **N/A** — no existing comparable `yandexfast` binary was present on
-  the host; only Blood raw samples are reported. No speedup multiplier is claimed. Reference
-  Rust docs numbers are from different dates/environments and are not mixed into this run.
+- Live Yandex catalog/search/auth/streaming/download/DRM, protected artwork/lyrics, scraping,
+  reverse-engineered or unauthorized endpoints, real credentials/cookies/tokens: **not
+  implemented**. Official Yandex ID device-flow endpoints are documented only; identity sign-in
+  does not grant Music API access; live music provider remains BLOCKED without a published
+  partner-approved contract/entitlement.
+- macOS/Windows execution, physical audio hardware, real GPU/compositor matrix: **not validated**
+  here; macOS scripts are source-only/unexecuted on this Linux host.
+- Remaining Rust features: full playlist row drag/reorder/remove sub-icons, playlist import/
+  export-to-file, queue remove/clear/reorder, library filter/sort wiring, settings equalizer/
+  about actions, lyrics fetch, search suggestions/import link, command palette, context menus,
+  updater, localized Kazakh/Uzbek: **partial, FAIL or BLOCKED** as recorded honestly in the
+  interaction audit; Blood stays deliberately lean.
