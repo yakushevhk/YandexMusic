@@ -172,15 +172,16 @@ pub fn run_window(config: WindowConfig, limit: Option<u64>, mut gpu: Gpu,
             let seen = Mac.occlusion(window) & ON_SCREEN != 0
             let view_size = Mac.frame(view).size
             let events: Vec<UiEvent> = Vec.with_capacity(8)
-            open = pump(app, mode, if seen { 0.0 } else { 0.25 }, view_size.height, mut events)
+            let testing = limit is .Some(_)
+            open = pump(app, mode, if seen || testing { 0.0 } else { 0.25 }, view_size.height, mut events)
             let away = Mac.miniaturized(window) || Mac.hidden(app)
             if !Mac.visible(window) && !away { open = false }
             if limit is .Some(n) && seconds_since(start) >= n.to_f64() { open = false }
-            if !seen {
+            if !seen && !testing {
                 before = std.perf.now_ns()
                 stats.rest(before)
             }
-            if open && seen {
+            if open && (seen || testing) {
                 let size = Mac.frame(view).size
                 let scale = Mac.scale(window)
                 gpu.resize((size.width * scale).to_u64(), (size.height * scale).to_u64(), scale)?

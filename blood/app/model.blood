@@ -110,6 +110,13 @@ pub fn empty_home() -> HomeData { HomeData { personal: [], albums: [], playlists
 
 pub fn empty_library() -> LibraryData { LibraryData { tracks: [], playlists: [], albums: [], artists: [] } }
 
+/// Official macOS client responses may be unwrapped (no top-level `result`).
+/// Accept both envelopes so old and new API shapes parse identically.
+priv fn payload(root: std.json.Value) -> std.json.Value {
+    if obj(root, "result") is .Some(inner) { return inner }
+    root.clone()
+}
+
 // ---- Value helpers --------------------------------------------------------
 
 priv fn obj(v: std.json.Value, key: str) -> Option<std.json.Value> {
@@ -255,7 +262,7 @@ pub fn parse_album(c: std.json.Value) -> Album {
 
 pub fn parse_artist_info(json: str) -> Artist {
     let root = std.json.Value.parse(json) catch { _ => return empty_artist() }
-    let .Some(result) = obj(root, "result") else { return empty_artist() }
+    let result = payload(root)
     if obj(result, "artist") is .Some(inner) { return parse_artist(inner) }
     parse_artist(result)
 }
@@ -298,7 +305,7 @@ priv fn parse_playlist_core(c: std.json.Value) -> Playlist {
 
 pub fn parse_account(json: str) -> Account {
     let root = std.json.Value.parse(json) catch { _ => return empty_account() }
-    let .Some(result) = obj(root, "result") else { return empty_account() }
+    let result = payload(root)
     let .Some(account) = obj(result, "account") else { return empty_account() }
     let uid = j_u64(account, "uid")
     let login = j_str(account, "login")
@@ -329,7 +336,7 @@ priv fn list_values(v: std.json.Value) -> Vec<std.json.Value> {
 
 pub fn parse_search(json: str) -> SearchResults {
     let root = std.json.Value.parse(json) catch { _ => return SearchResults { tracks: [], albums: [], artists: [], playlists: [] } }
-    let .Some(result) = obj(root, "result") else { return SearchResults { tracks: [], albums: [], artists: [], playlists: [] } }
+    let result = payload(root)
     let tracks: Vec<Track> = []
     if obj(result, "tracks") is .Some(sec) {
         for item in j_list(sec, "results") {
@@ -364,7 +371,7 @@ pub fn parse_search(json: str) -> SearchResults {
 pub fn parse_tracks(json: str) -> Vec<Track> {
     let out: Vec<Track> = []
     let root = std.json.Value.parse(json) catch { _ => return out }
-    let .Some(result) = obj(root, "result") else { return out }
+    let result = payload(root)
     for item in list_values(result) {
         let tr = obj(item, "track") ?? item
         let t = parse_track(tr)
@@ -376,7 +383,7 @@ pub fn parse_tracks(json: str) -> Vec<Track> {
 pub fn parse_home(json: str) -> HomeData {
     let out = empty_home()
     let root = std.json.Value.parse(json) catch { _ => return out }
-    let .Some(result) = obj(root, "result") else { return out }
+    let result = payload(root)
     for block in j_list(result, "blocks") {
         let typ = j_str(block, "type")
         for entity in j_list(block, "entities") {
@@ -415,7 +422,7 @@ pub fn parse_home(json: str) -> HomeData {
 pub fn parse_chart(json: str) -> Vec<Track> {
     let out: Vec<Track> = []
     let root = std.json.Value.parse(json) catch { _ => return out }
-    let .Some(result) = obj(root, "result") else { return out }
+    let result = payload(root)
     let .Some(chart) = obj(result, "chart") else { return out }
     for item in j_list(chart, "tracks") {
         let tr = obj(item, "track") ?? item
@@ -428,7 +435,7 @@ pub fn parse_chart(json: str) -> Vec<Track> {
 pub fn parse_playlists(json: str) -> Vec<Playlist> {
     let out: Vec<Playlist> = []
     let root = std.json.Value.parse(json) catch { _ => return out }
-    let .Some(result) = obj(root, "result") else { return out }
+    let result = payload(root)
     for item in list_values(result) {
         let core = obj(item, "playlist") ?? item
         let p = parse_playlist_core(core)
@@ -440,7 +447,7 @@ pub fn parse_playlists(json: str) -> Vec<Playlist> {
 pub fn parse_albums(json: str) -> Vec<Album> {
     let out: Vec<Album> = []
     let root = std.json.Value.parse(json) catch { _ => return out }
-    let .Some(result) = obj(root, "result") else { return out }
+    let result = payload(root)
     for item in list_values(result) {
         let alb = obj(item, "album") ?? item
         let a = parse_album(alb)
@@ -452,7 +459,7 @@ pub fn parse_albums(json: str) -> Vec<Album> {
 pub fn parse_artists(json: str) -> Vec<Artist> {
     let out: Vec<Artist> = []
     let root = std.json.Value.parse(json) catch { _ => return out }
-    let .Some(result) = obj(root, "result") else { return out }
+    let result = payload(root)
     for item in list_values(result) {
         let ar = obj(item, "artist") ?? item
         let a = parse_artist(ar)
@@ -464,7 +471,7 @@ pub fn parse_artists(json: str) -> Vec<Artist> {
 pub fn parse_liked_ids(json: str) -> Vec<str> {
     let out: Vec<str> = []
     let root = std.json.Value.parse(json) catch { _ => return out }
-    let .Some(result) = obj(root, "result") else { return out }
+    let result = payload(root)
     let .Some(lib) = obj(result, "library") else { return out }
     for item in j_list(lib, "tracks") {
         let id = j_id(item, "id")
@@ -549,7 +556,7 @@ pub fn merge_result_arrays(chunks: Vec<str>) -> str {
 
 pub fn parse_playlist_data(json: str) -> PlaylistData {
     let root = std.json.Value.parse(json) catch { _ => return PlaylistData { playlist: empty_playlist(), tracks: [] } }
-    let .Some(result) = obj(root, "result") else { return PlaylistData { playlist: empty_playlist(), tracks: [] } }
+    let result = payload(root)
     let playlist = parse_playlist_core(result)
     let tracks: Vec<Track> = []
     for item in j_list(result, "tracks") {
@@ -563,7 +570,7 @@ pub fn parse_playlist_data(json: str) -> PlaylistData {
 pub fn parse_rotor_tracks(json: str) -> Vec<Track> {
     let out: Vec<Track> = []
     let root = std.json.Value.parse(json) catch { _ => return out }
-    let .Some(result) = obj(root, "result") else { return out }
+    let result = payload(root)
     for item in j_list(result, "sequence") {
         let tr = obj(item, "track") ?? item
         let t = parse_track(tr)
@@ -572,16 +579,130 @@ pub fn parse_rotor_tracks(json: str) -> Vec<Track> {
     out
 }
 
+pub fn parse_rotor_batch(json: str) -> str {
+    let root = std.json.Value.parse(json) catch { _ => return "" }
+    let result = payload(root)
+    j_str(result, "batchId")
+}
+
 pub fn parse_rotor_session(json: str) -> str {
     let root = std.json.Value.parse(json) catch { _ => return "" }
-    let .Some(result) = obj(root, "result") else { return "" }
+    let result = payload(root)
     j_str(result, "radioSessionId")
+}
+
+pub struct LyricLine {
+    pub from_s: f64
+    pub to_s: f64
+    pub text: str
+}
+
+pub fn parse_lyrics_url(json: str) -> str {
+    let root = std.json.Value.parse(json) catch { _ => return "" }
+    let result = payload(root)
+    let url = j_str(result, "downloadUrl")
+    if url.starts_with("https://") { return url }
+    ""
+}
+
+fn parse_lrc_time(s: str) -> f64 {
+    // Supports mm:ss.xx / mm:ss.xxx / mm:ss:xx
+    let colon = try { s.find(":")? } catch { std.NotFound { .. } => return -1.0 }
+    let mins = std.num.parse_u64(s[0..colon].trim()) catch { _ => return -1.0 }
+    let rest = s[colon + 1u64..].clone()
+    let dot = -1i64
+    let i: u64 = 0u64
+    while i < rest.len {
+        let ch = rest.byte(i)
+        if ch == 46u8 || ch == 44u8 { dot = i.to_i64(); break }
+        i += 1u64
+    }
+    let sec_part = if dot >= 0i64 { rest[0..dot.to_u64()].trim() } else { rest.trim() }
+    let frac_part = if dot >= 0i64 { rest[dot.to_u64() + 1u64..].trim() } else { "" }
+    let secs = std.num.parse_u64(sec_part) catch { _ => return -1.0 }
+    let frac: f64 = if frac_part.is_empty() { 0.0 } else {
+        let digits = std.num.parse_u64(frac_part) catch { _ => 0u64 }
+        let div: f64 = if frac_part.len >= 3u64 { 1000.0 } else if frac_part.len == 2u64 { 100.0 } else { 10.0 }
+        digits.to_f64() / div
+    }
+    mins.to_f64() * 60.0 + secs.to_f64() + frac
+}
+
+/// Parses an LRC file into time-sorted synced lines.
+pub fn parse_lrc(text: str) -> Vec<LyricLine> {
+    let out: Vec<LyricLine> = []
+    for raw in std.text.lines(text) {
+        let line = raw.trim()
+        if line.is_empty() { continue }
+        if line.byte(0u64) != 91u8 { continue }
+        // Collect one or more [time] tags at the start of the line.
+        let times: Vec<f64> = []
+        let at: u64 = 0u64
+        let text_at = 0u64
+        while at < line.len && line.byte(at) == 91u8 {
+            let close = try { line.find_from("]", at + 1u64)? } catch { std.NotFound { .. } => break }
+            let inside = line[at + 1u64..close].trim()
+            // Ignore metadata tags like [ar:...], [ti:...].
+            if inside.len > 0u64 && (inside.byte(0u64) >= 48u8 && inside.byte(0u64) <= 57u8) {
+                let t = parse_lrc_time(inside)
+                if t >= 0.0 { times.push(t) }
+            }
+            at = close + 1u64
+            text_at = at
+        }
+        if times.is_empty() { continue }
+        let lyric_text = if text_at <= line.len { line[text_at..].trim().clone() } else { "" }
+        for t in times {
+            let idx = out.len()
+            // Insert sorted by time (most LRC is sorted, but multi-tag lines may not be).
+            let j: u64 = 0u64
+            while j < out.len() {
+                if out[j].from_s > t { idx = j; break }
+                j += 1u64
+            }
+            let _ = try { out.insert(idx, LyricLine { from_s: t, to_s: t, text: lyric_text.clone() })? } catch { std.NotFound { .. } => () }
+        }
+    }
+    // Fill end times from the next line; last line ends 4s later or at track end.
+    let n = out.len()
+    for i in 0..n {
+        let next = if i + 1u64 < n { out[i + 1u64].from_s } else { out[i].from_s + 4.0 }
+        out[i].to_s = next
+    }
+    out
+}
+
+pub fn parse_plain_lyrics(text: str) -> Vec<LyricLine> {
+    let out: Vec<LyricLine> = []
+    for raw in std.text.lines(text) {
+        let t = raw.trim()
+        if t.is_empty() {
+            if !out.is_empty() { out.push(LyricLine { from_s: 0.0, to_s: 0.0, text: "".clone() }) }
+        } else {
+            out.push(LyricLine { from_s: 0.0, to_s: 0.0, text: t.clone() })
+        }
+    }
+    out
+}
+
+pub fn lyric_line_index(lines: Vec<LyricLine>, pos_s: f64) -> u64 {
+    let n = lines.len()
+    if n == 0u64 { return 999999u64 }
+    if lines[0].to_s <= 0.0 && lines[0].from_s <= 0.0 { return 999999u64 }
+    if pos_s < lines[0].from_s { return 999999u64 }
+    let active: u64 = 0u64
+    let i: u64 = 0u64
+    while i < n {
+        if lines[i].from_s <= pos_s + 0.05 { active = i } else { break }
+        i += 1u64
+    }
+    active
 }
 
 pub fn parse_artist_tracks(json: str) -> Vec<Track> {
     let out: Vec<Track> = []
     let root = std.json.Value.parse(json) catch { _ => return out }
-    let .Some(result) = obj(root, "result") else { return out }
+    let result = payload(root)
     for item in j_list(result, "tracks") {
         let t = parse_track(item)
         if !t.id.is_empty() { out.push(t) }
@@ -591,7 +712,7 @@ pub fn parse_artist_tracks(json: str) -> Vec<Track> {
 
 pub fn parse_album_data(json: str) -> AlbumData {
     let root = std.json.Value.parse(json) catch { _ => return AlbumData { album: empty_album(), tracks: [] } }
-    let .Some(result) = obj(root, "result") else { return AlbumData { album: empty_album(), tracks: [] } }
+    let result = payload(root)
     let album = parse_album(result)
     let tracks: Vec<Track> = []
     for vol in j_list(result, "volumes") {
@@ -616,7 +737,7 @@ pub fn empty_stream_info() -> StreamInfo {
 
 pub fn parse_stream_info(json: str) -> StreamInfo {
     let root = std.json.Value.parse(json) catch { _ => return empty_stream_info() }
-    let .Some(result) = obj(root, "result") else { return empty_stream_info() }
+    let result = payload(root)
     let .Some(info) = obj(result, "downloadInfo") else { return empty_stream_info() }
     let direct = j_str(info, "url")
     let chosen = if direct.starts_with("https://") { direct } else {

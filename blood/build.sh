@@ -16,8 +16,9 @@ case "${1:-}" in
     *) echo "usage: build.sh [clean]" >&2; exit 2 ;;
 esac
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Fonts"
 cp Info.plist "$app/Contents/"
+cp fonts/*.ttf "$app/Contents/Resources/Fonts/"
 # shellcheck disable=SC2086
 blood $args build bloodmusic.main --opt 1 --lto thin -o "$app/Contents/MacOS/yandexmusic-blood"
 codesign --force --sign - "$app"

@@ -73,6 +73,16 @@ pub struct App {
     pub stream_pending_id: str
     pub stream_quality_label: str
     pub quality: u64
+    pub lyrics_open: bool
+    pub lyrics_loading: bool
+    pub lyrics_error: str
+    pub lyrics_lines: Vec<LyricLine>
+    pub lyrics_job_id: u64
+    pub lyrics_scroll: f32
+    pub lyrics_scroll_target: f32
+    pub lyrics_max: f32
+    pub muted: bool
+    pub prev_volume: f32
     pub resume_stream_s: f64
     pub resume_stream_play: bool
     pub shuffle: bool
@@ -113,6 +123,7 @@ pub struct App {
     pub wave_more_pending: bool
     pub wave_pending_next: bool
     pub wave_session_id: str
+    pub wave_batch_id: str
     pub wave_seed: str
     pub detail_query: str
     pub detail_focused: bool
@@ -207,6 +218,16 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move cover_jobs: std.sync.Sink<
         stream_pending_id: "",
         stream_quality_label: "",
         quality: saved.quality,
+        lyrics_open: false,
+        lyrics_loading: false,
+        lyrics_error: "",
+        lyrics_lines: [],
+        lyrics_job_id: 0u64,
+        lyrics_scroll: 0.0,
+        lyrics_scroll_target: 0.0,
+        lyrics_max: 0.0,
+        muted: false,
+        prev_volume: saved.volume,
         resume_stream_s: 0.0,
         resume_stream_play: true,
         shuffle: false,
@@ -253,6 +274,7 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move cover_jobs: std.sync.Sink<
         wave_more_pending: false,
         wave_pending_next: false,
         wave_session_id: "",
+        wave_batch_id: "",
         wave_seed: "user:onyourwave",
         detail_query: "",
         detail_focused: false,
@@ -546,6 +568,7 @@ fn App.sync_shuffle_pos(mut a: App) {
 
 pub fn App.play_list(mut a: App, tracks: Vec<Track>, start: u64) needs { bloodkit.Mac, Av } {
     if tracks.is_empty() { return }
+    a.lyrics_open = false
     a.wave_active = false
     a.wave_loading = false
     a.wave_pending_next = false
@@ -563,6 +586,7 @@ pub fn App.play_list(mut a: App, tracks: Vec<Track>, start: u64) needs { bloodki
 
 pub fn App.play_index(mut a: App, idx: u64) needs { bloodkit.Mac, Av } {
     if idx >= a.queue.len() { return }
+    a.lyrics_open = false
     a.resume_stream_s = 0.0
     a.resume_stream_play = true
     a.queue_index = idx
@@ -633,6 +657,41 @@ fn App.request_wave_more(mut a: App) {
     a.wave_more_pending = true
     let id = a.request(JOB_WAVE_MORE, "${a.wave_session_id}|${ids}", 0u64)
     if id == 0u64 { a.wave_more_pending = false }
+}
+
+pub fn App.open_lyrics(mut a: App) {
+    if a.lyrics_open { a.lyrics_open = false; return }
+    let .Some(t) = a.current else { a.show_toast("Нет активного трека"); return }
+    if t.id.is_empty() { a.show_toast("Нет активного трека"); return }
+    a.lyrics_open = true
+    a.lyrics_loading = true
+    a.lyrics_error = ""
+    a.lyrics_lines = []
+    a.lyrics_scroll = 0.0
+    a.lyrics_scroll_target = 0.0
+    a.lyrics_max = 0.0
+    let id = a.request(JOB_LYRICS, "${t.id}|LRC", 0u64)
+    a.lyrics_job_id = id
+    if id == 0u64 {
+        a.lyrics_loading = false
+        a.lyrics_error = "Не удалось отправить запрос"
+    }
+}
+
+fn App.wave_feedback(mut a: App, event_type: str, track_id: str, total_s: f64, length_s: f64) needs { std.sys.Clock } {
+    if !a.wave_active || a.wave_session_id.is_empty() { return }
+    let iso = std.time.format_rfc3339(std.sys.Clock.wall())
+    let event_body = ""
+    if event_type == "trackStarted" || event_type == "like" || event_type == "unlike" || event_type == "undislike" {
+        event_body = "{\"batchId\":\"${a.wave_batch_id}\",\"event\":{\"type\":\"${event_type}\",\"timestamp\":\"${iso}\",\"trackId\":\"${track_id}\"}}"
+    } else if event_type == "trackFinished" {
+        event_body = "{\"batchId\":\"${a.wave_batch_id}\",\"event\":{\"type\":\"trackFinished\",\"timestamp\":\"${iso}\",\"trackId\":\"${track_id}\",\"totalPlayedSeconds\":${total_s},\"trackLengthSeconds\":${length_s}}}"
+    } else if event_type == "skip" || event_type == "dislike" {
+        event_body = "{\"batchId\":\"${a.wave_batch_id}\",\"event\":{\"type\":\"${event_type}\",\"timestamp\":\"${iso}\",\"trackId\":\"${track_id}\",\"totalPlayedSeconds\":${total_s}}}"
+    } else {
+        event_body = "{\"event\":{\"type\":\"${event_type}\",\"timestamp\":\"${iso}\"}}"
+    }
+    let _ = a.request(JOB_WAVE_FEEDBACK, "${a.wave_session_id}|${event_body}", 0u64)
 }
 
 fn App.persist_settings(a: App) needs { std.sys.Env, std.sys.Fs } {
@@ -980,6 +1039,10 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             a.wave_session_id = ""
             a.wave_seed = "user:onyourwave".clone()
             a.stream_quality_label = ""
+            a.lyrics_open = false
+            a.lyrics_loading = false
+            a.lyrics_lines = []
+            a.lyrics_error = ""
             a.resume_stream_s = 0.0
             a.resume_stream_play = true
             a.detail_query = ""
@@ -1058,7 +1121,14 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             if a.vol_open { a.vol_open = false } else { a.vol_open = true; a.queue_open = false }
         }
         ACT_VOL_CLOSE => { a.vol_open = false },
-        ACT_LYRICS => a.show_toast("Тексты песен пока недоступны"),
+        ACT_LYRICS => a.open_lyrics(),
+        ACT_LYRICS_CLOSE => { a.lyrics_open = false },
+        ACT_LYRICS_SEEK => {
+            if va < a.lyrics_lines.len() {
+                let line = a.lyrics_lines.get_cloned(va) ?? LyricLine { from_s: 0.0, to_s: 0.0, text: "" }
+                if line.to_s > 0.0 { a.player.seek(line.from_s + 0.01) }
+            }
+        },
         ACT_DETAIL_FOCUS => { a.detail_focused = true },
         ACT_DETAIL_CLEAR => {
             a.detail_query = ""
@@ -1119,7 +1189,7 @@ fn a_open_device_url(url: str) needs { std.sys.Process } {
 }
 
 pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
-    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs, std.sys.Process } {
+    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
     if reply.epoch != a.session { return }
     match reply.kind {
         JOB_ACCOUNT => {
@@ -1276,12 +1346,31 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
                 a.show_toast(if reply.error.is_empty() { "Не удалось обновить дизлайки".clone() } else { reply.error.clone() })
             }
         }
+        JOB_LYRICS => {
+            if reply.id != a.lyrics_job_id { return }
+            a.lyrics_loading = false
+            if reply.ok {
+                if reply.aux == "LRC" {
+                    a.lyrics_lines = parse_lrc(reply.body.clone())
+                } else {
+                    a.lyrics_lines = parse_plain_lyrics(reply.body.clone())
+                }
+                if a.lyrics_lines.is_empty() {
+                    a.lyrics_error = "Текст песни недоступен"
+                } else {
+                    a.lyrics_error = ""
+                }
+            } else {
+                a.lyrics_error = if reply.error.is_empty() { "Текст песни недоступен".clone() } else { reply.error.clone() }
+            }
+        }
         JOB_WAVE_START => {
             a.wave_loading = false
             if reply.ok {
                 let tracks = parse_rotor_tracks(reply.body.clone())
                 if !tracks.is_empty() {
                     a.wave_session_id = parse_rotor_session(reply.body.clone())
+                    a.wave_batch_id = parse_rotor_batch(reply.body.clone())
                     a.queue = tracks.clone()
                     a.queue_index = 0u64
                     if a.shuffle { a.build_shuffle_order(0u64) }
@@ -1293,6 +1382,7 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
                     a.resume_stream_s = 0.0
                     a.resume_stream_play = true
                     a.start_stream()
+                    a.wave_feedback("radioStarted", "", 0.0, 0.0)
                 } else {
                     a.wave_active = false
                     a.show_toast("Не удалось получить треки Моей волны")
@@ -1306,6 +1396,8 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
         JOB_WAVE_MORE => {
             a.wave_more_pending = false
             if reply.ok {
+                let nb = parse_rotor_batch(reply.body.clone())
+                if !nb.is_empty() { a.wave_batch_id = nb }
                 let tracks = parse_rotor_tracks(reply.body.clone())
                 let added: u64 = 0u64
                 for t in tracks {
@@ -1337,6 +1429,11 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
                         a.show_toast(err)
                     } else {
                         a.stream_quality_label = reply.aux.clone()
+                        if a.wave_active {
+                            let tid = if a.current is .Some(t) { t.id.clone() } else { "" }
+                            let dur = if a.current is .Some(t) { t.duration_ms.to_f64() / 1000.0 } else { 0.0 }
+                            a.wave_feedback("trackStarted", tid, 0.0, dur)
+                        }
                     }
                 }
                 a.resume_stream_s = 0.0
@@ -1483,6 +1580,10 @@ pub fn App.handle_events(mut a: App, events: [bloodkit.UiEvent], width: f32, hei
             bloodkit.UiEvent.Scroll { x, y, dx, dy } => {
                 let _ = dx
                 if a.login_open || a.vol_open { }
+                else if a.lyrics_open {
+                    let next = a.lyrics_scroll_target - dy * 0.85
+                    a.lyrics_scroll_target = std.f32.clamp(next, 0.0, a.lyrics_max)
+                }
                 else if a.queue_open {
                     let inside = x >= a.queue_rect_x && x <= a.queue_rect_x + a.queue_rect_w &&
                                  y >= a.queue_rect_y && y <= a.queue_rect_y + a.queue_rect_h
@@ -1505,9 +1606,13 @@ pub fn App.handle_events(mut a: App, events: [bloodkit.UiEvent], width: f32, hei
     let _ = height
 }
 
-pub fn App.handle_key(mut a: App, code: u16, text: str, mods: u64) needs { bloodkit.Mac, Av, std.sys.Env, std.sys.Fs } {
+pub fn App.handle_key(mut a: App, code: u16, text: str, mods: u64) needs { bloodkit.Mac, Av, std.sys.Env, std.sys.Fs, std.sys.Process } {
     let cmd = (mods & 1048576u64) != 0u64 || (mods & 262144u64) != 0u64
     if code == 53u16 {
+        if a.lyrics_open {
+            a.lyrics_open = false
+            return
+        }
         if a.login_open {
             a.login_open = false
             a.login_phase = 0u32
@@ -1530,7 +1635,7 @@ pub fn App.handle_key(mut a: App, code: u16, text: str, mods: u64) needs { blood
         }
         return
     }
-    if a.login_open || a.queue_open || a.vol_open {
+    if a.login_open || a.queue_open || a.vol_open || a.lyrics_open {
         return
     }
     if cmd {
@@ -1593,9 +1698,22 @@ pub fn App.handle_key(mut a: App, code: u16, text: str, mods: u64) needs { blood
         }
         return
     }
-    if code == 49u16 { a.toggle_play() }
-    else if code == 45u16 { a.next_track() }
+    if code == 49u16 || code == 40u16 { a.toggle_play() }
+    else if code == 45u16 || code == 45u16 { a.next_track() }
     else if code == 35u16 { a.prev_track() }
+    else if code == 46u16 {
+        if a.muted { a.player.set_volume(a.prev_volume); a.muted = false }
+        else { a.prev_volume = if a.player.volume > 0.0 { a.player.volume } else { 0.8 }; a.player.set_volume(0.0); a.muted = true }
+        a.persist_settings()
+    }
+    else if code == 3u16 { if a.current is .Some(t) { a.toggle_heart(t.id.clone()) } }
+    else if code == 2u16 {
+        if a.current is .Some(t) && !t.id.is_empty() { a.perform_action(ACT_PLAYER_DISLIKE, 0u64, 0u64, "".clone(), 0.0) }
+    }
+    else if code == 15u16 { a.perform_action(ACT_TOGGLE_REPEAT, 0u64, 0u64, "".clone(), 0.0) }
+    else if code == 1u16 { a.perform_action(ACT_TOGGLE_SHUFFLE, 0u64, 0u64, "".clone(), 0.0) }
+    else if code == 37u16 { if a.current is .Some(_) { a.player.seek(a.player.current_s + 2.0) } }
+    else if code == 38u16 { if a.current is .Some(_) { a.player.seek(a.player.current_s - 2.0) } }
     else if code == 123u16 { if a.current is .Some(_) { a.player.seek(a.player.current_s - 5.0) } }
     else if code == 124u16 { if a.current is .Some(_) { a.player.seek(a.player.current_s + 5.0) } }
     else if code == 125u16 { a.player.set_volume(a.player.volume - 0.05); a.persist_settings() }
@@ -1682,7 +1800,7 @@ fn App.apply_volume(mut a: App, x: f32, rect_x: f32, rect_w: f32) needs { bloodk
 }
 
 pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
-    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs, std.sys.Process } {
+    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
     a.frames += 1u64
     a.now_ms = std.perf.now_ns() / 1_000_000u64
     // Smooth scroll.
@@ -1707,6 +1825,22 @@ pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
             .Err(.Empty) => break,
             .Err(.Closed) => break,
         }
+    }
+
+    if a.lyrics_open {
+        if !a.lyrics_loading && !a.lyrics_lines.is_empty() {
+            let active = lyric_line_index(a.lyrics_lines.clone(), a.player.current_s)
+            if active < a.lyrics_lines.len() {
+                let want = std.f32.max(0.0, active.to_f32() * 44.0 - 200.0)
+                a.lyrics_scroll_target = std.f32.clamp(want, 0.0, a.lyrics_max)
+            }
+        }
+        let ldiff = a.lyrics_scroll_target - a.lyrics_scroll
+        let lfactor = std.f32.min(1.0, dt * 12.0)
+        a.lyrics_scroll += ldiff * lfactor
+        if std.f32.abs(ldiff) < 0.3 { a.lyrics_scroll = a.lyrics_scroll_target }
+        a.lyrics_scroll_target = std.f32.clamp(a.lyrics_scroll_target, 0.0, a.lyrics_max)
+        a.lyrics_scroll = std.f32.clamp(a.lyrics_scroll, 0.0, a.lyrics_max)
     }
 
     // Deep-link (--screen detail): open the first playlist once the library arrives.

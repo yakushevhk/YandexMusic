@@ -6,8 +6,8 @@ pub const OAUTH_DEVICE_URL: str = "https://oauth.yandex.ru/device/code"
 pub const OAUTH_TOKEN_URL: str = "https://oauth.yandex.ru/token"
 pub const OAUTH_CLIENT_ID: str = "23cabbbdc6cd418abb4b39c32c41195d"
 pub const OAUTH_CLIENT_SECRET: str = "53bc75238f0c4d08a118e51fe9203300"
-pub const DESKTOP_CLIENT: str = "YandexMusicDesktopAppWindows/5.95.0"
-pub const DESKTOP_SIGN_KEY: str = "kzqU4XhfCaY6B6JTHODeq5"
+pub const DESKTOP_CLIENT: str = "YandexMusicDesktopAppMacOS/5.133.2"
+pub const DESKTOP_SIGN_KEY: str = "uz0zSpaYCLmgk6C7YLdo5F"
 
 pub const JOB_ACCOUNT: u64 = 1u64
 pub const JOB_HOME: u64 = 2u64
@@ -29,6 +29,8 @@ pub const JOB_DISLIKE_TRACK: u64 = 17u64
 pub const JOB_ARTIST: u64 = 18u64
 pub const JOB_WAVE_START: u64 = 19u64
 pub const JOB_WAVE_MORE: u64 = 20u64
+pub const JOB_LYRICS: u64 = 21u64
+pub const JOB_WAVE_FEEDBACK: u64 = 22u64
 
 pub struct NetJob {
     pub id: u64
@@ -125,10 +127,10 @@ fn curl_run(method: str, url: str, auth_conf: str, form: str, use_auth: bool) ->
     cmd.args.push("--max-filesize".clone())
     cmd.args.push("67108864".clone())
     cmd.args.push("--compressed".clone())
-    cmd.args.push("-A".clone())
-    cmd.args.push(DESKTOP_CLIENT.clone())
     cmd.args.push("-H".clone())
-    cmd.args.push("Yandex-Music-Client: ${DESKTOP_CLIENT}")
+    cmd.args.push("x-yandex-music-client: ${DESKTOP_CLIENT}")
+    cmd.args.push("-H".clone())
+    cmd.args.push("x-yandex-music-without-invocation-info: 1")
     cmd.args.push("-H".clone())
     cmd.args.push("Accept-Language: ru".clone())
     if use_auth && !auth_conf.is_empty() {
@@ -201,10 +203,10 @@ fn curl_json(url: str, auth_conf: str, body: str) -> HttpResult needs { std.sys.
     cmd.args.push("--max-filesize".clone())
     cmd.args.push("67108864".clone())
     cmd.args.push("--compressed".clone())
-    cmd.args.push("-A".clone())
-    cmd.args.push(DESKTOP_CLIENT.clone())
     cmd.args.push("-H".clone())
-    cmd.args.push("Yandex-Music-Client: ${DESKTOP_CLIENT}")
+    cmd.args.push("x-yandex-music-client: ${DESKTOP_CLIENT}")
+    cmd.args.push("-H".clone())
+    cmd.args.push("x-yandex-music-without-invocation-info: 1")
     cmd.args.push("-H".clone())
     cmd.args.push("Accept-Language: ru".clone())
     if !auth_conf.is_empty() {
@@ -394,6 +396,51 @@ fn handle_job(job: NetJob, auth_conf: str, cover_dir: str) -> NetReply
             let queue_json = if ids.is_empty() { "[]".clone() } else { "[${ids}]".clone() }
             let body = "{\"queue\":${queue_json}}"
             let r = curl_json("${API_BASE}/rotor/session/${url_encode(session)}/tracks", auth_conf.clone(), body)
+            let ok = r.ran && r.status >= 200u64 && r.status < 300u64
+            if ok { replied(job, move r, true, "") } else { failed(job, move r) }
+        }
+        JOB_LYRICS => {
+            let (track_id, fmt) = split_once(job.arg.clone(), 124u8)
+            let ts = std.sys.Clock.wall().ns.to_u64() / 1_000_000_000u64
+            let msg = "${track_id}${ts}"
+            let mac = std.crypto.hmac_sha256(std.bytes.of_str(DESKTOP_SIGN_KEY), std.bytes.of_str(msg))
+            let sign = std.enc.base64_str(mac, .Standard)
+            let request = "${API_BASE}/tracks/${url_encode(track_id)}/lyrics?sign=${url_encode(sign)}&timeStamp=${ts}&format=${url_encode(fmt)}"
+            let r = curl_run("GET", request, auth_conf.clone(), "", true)
+            if !r.ran || r.status < 200u64 || r.status >= 300u64 { return failed(job, move r) }
+            let url = parse_lyrics_url(r.body)
+            let format = fmt.clone()
+            if url.is_empty() && fmt == "LRC" {
+                let ts2 = std.sys.Clock.wall().ns.to_u64() / 1_000_000_000u64
+                let msg2 = "${track_id}${ts2}"
+                let mac2 = std.crypto.hmac_sha256(std.bytes.of_str(DESKTOP_SIGN_KEY), std.bytes.of_str(msg2))
+                let sign2 = std.enc.base64_str(mac2, .Standard)
+                let req2 = "${API_BASE}/tracks/${url_encode(track_id)}/lyrics?sign=${url_encode(sign2)}&timeStamp=${ts2}&format=TEXT"
+                let r2 = curl_run("GET", req2, auth_conf.clone(), "", true)
+                if r2.ran && r2.status >= 200u64 && r2.status < 300u64 {
+                    let url2 = parse_lyrics_url(r2.body)
+                    if !url2.is_empty() {
+                        let text = curl_run("GET", url2, "", "", false)
+                        if text.ran && text.status >= 200u64 && text.status < 300u64 {
+                            return NetReply { id: job.id, kind: job.kind, ok: true, status: text.status, body: text.body, aux: "TEXT".clone(), error: "", epoch: job.epoch }
+                        }
+                    }
+                }
+                return NetReply { id: job.id, kind: job.kind, ok: false, status: 404u64, body: "", aux: "", error: "Текст песни недоступен".clone(), epoch: job.epoch }
+            }
+            if url.is_empty() {
+                return NetReply { id: job.id, kind: job.kind, ok: false, status: 404u64, body: "", aux: "", error: "Текст песни недоступен".clone(), epoch: job.epoch }
+            }
+            let text = curl_run("GET", url, "", "", false)
+            if !text.ran || text.status < 200u64 || text.status >= 300u64 { return failed(job, move text) }
+            NetReply { id: job.id, kind: job.kind, ok: true, status: text.status, body: text.body, aux: format, error: "", epoch: job.epoch }
+        }
+        JOB_WAVE_FEEDBACK => {
+            // arg = "sessionId|JSON body"
+            let pair = split_once(job.arg.clone(), 124u8)
+            let session = pair.0
+            let body = pair.1
+            let r = curl_json("${API_BASE}/rotor/session/${url_encode(session)}/feedback/", auth_conf.clone(), body)
             let ok = r.ran && r.status >= 200u64 && r.status < 300u64
             if ok { replied(job, move r, true, "") } else { failed(job, move r) }
         }

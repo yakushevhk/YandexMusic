@@ -186,7 +186,7 @@ pub fn buffer(device: Obj, bytes: u64) -> SharedBuffer needs { Metal } fails { B
 }
 
 /// Cuts the letters for a display with `scale` pixels to the point and puts them on the GPU.
-fn upload_atlas(letters: Obj, scale: f64) -> Atlas needs { Metal, CoreText } fails { Broken } {
+fn upload_atlas(letters: Obj, scale: f64) -> Atlas needs { Metal, CoreText, Mac } fails { Broken } {
     Atlas.cut(scale) { pixels => Metal.write_texture(letters, Region { width: SHEET, height: SHEET }, 0, pixels, SHEET) }?
 }
 

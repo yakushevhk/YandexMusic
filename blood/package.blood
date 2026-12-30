@@ -29,7 +29,8 @@ Package {
             "setMainMenu:", "addItem:", "setSubmenu:", "initWithTitle:action:keyEquivalent:",
             "sel_registerName", "objc_retain", "objc_release", "clock_gettime_nsec_np",
             // CoreText letters
-            "CTFontCreateUIFontForLanguage", "CTFontGetAscent", "CTFontGetDescent",
+            "CTFontCreateUIFontForLanguage", "CTFontCreateWithName", "CTFontManagerRegisterFontsForURL",
+            "CTFontGetAscent", "CTFontGetDescent",
             "CTFontGetGlyphsForCharacters", "CTFontGetAdvancesForGlyphs", "CTFontDrawGlyphs",
             "CGColorSpaceCreateDeviceGray", "CGBitmapContextCreate", "CGBitmapContextGetData",
             "CGContextSetGrayFillColor", "CFRelease",

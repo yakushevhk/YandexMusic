@@ -62,12 +62,38 @@ fn prepare_dirs() -> str needs { std.sys.Env, std.sys.Fs } {
     covers
 }
 
+fn register_one_font(path: str) -> bool needs { bloodkit.Mac, bloodkit.CoreText, std.sys.Fs } {
+    let exists = try { std.sys.Fs.exists(path.clone())? } catch { _ => false }
+    if !exists { return false }
+    provide { std.mem.Arena } {
+        let c = std.ffi.CStr.from_str(path) catch { std.Malformed { .. } => return false }
+        let ns = bloodkit.Mac.string(bloodkit.Mac.string_class(), c)
+        let url_opt = bloodkit.Mac.file_url(bloodkit.Mac.url_class(), ns)
+        let .Some(url) = url_opt else { return false }
+        let err: Option<bloodkit.Obj> = .None
+        bloodkit.CoreText.register_font(url, 1u32, mut err)
+    }
+}
+
+fn register_bundled_fonts() needs { bloodkit.Mac, bloodkit.CoreText, std.sys.Env, std.sys.Fs } {
+    let exe = std.os.args()[0]
+    let marker = "/Contents/MacOS/"
+    let at = try { exe.find(marker)? } catch { std.NotFound { .. } => return }
+    let base = exe[0..at].clone()
+    let dir = "${base}/Contents/Resources/Fonts"
+    let _ = register_one_font("${dir}/YSText-Regular.ttf")
+    let _ = register_one_font("${dir}/YSText-Medium.ttf")
+    let _ = register_one_font("${dir}/YSText-Bold.ttf")
+    let _ = register_one_font("${dir}/YSMusic-HeadlineBold.ttf")
+}
+
 fn run_app() -> u8
     needs { bloodkit.Mac, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, Av, objc.AutoreleasePool,
-            std.sys.Host, std.tasks.Tasks, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+            std.sys.Host, std.tasks.Tasks, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Clock } {
     let opts = parse_options()
     let token = load_token()
     let covers = prepare_dirs()
+    register_bundled_fonts()
     let result_code = 0u8
 
     scope {

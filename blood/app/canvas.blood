@@ -60,6 +60,8 @@ pub const ACT_NAV_VIBE: u32 = 56u32
 pub const ACT_OPEN_LIKED: u32 = 57u32
 pub const ACT_SET_QUALITY: u32 = 58u32
 pub const ACT_PLAY_WAVE_START: u32 = 59u32
+pub const ACT_LYRICS_CLOSE: u32 = 60u32
+pub const ACT_LYRICS_SEEK: u32 = 61u32
 
 pub struct Hit {
     pub x: f32

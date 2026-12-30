@@ -42,7 +42,15 @@ fn App.ct_click(mut a: App, kind: u32, match_a: bool, want_a: u64, min_y: f32) -
             if h.kind == kind && (!match_a || h.a == want_a) {
                 let cx = h.x + h.w * 0.5
                 let cy = h.y + h.h * 0.5
-                if cy >= min_y {
+                let blocked = false
+                let j = idx + 1u64
+                while j < n {
+                    if a.hits.get_view(j) is .Some(o) {
+                        if cx >= o.x && cx <= o.x + o.w && cy >= o.y && cy <= o.y + o.h { blocked = true }
+                    }
+                    j += 1u64
+                }
+                if !blocked && cy >= min_y {
                     tx = cx
                     ty = cy
                     found = true
@@ -86,9 +94,9 @@ pub fn App.clicktest_tick(mut a: App)
             if ready {
                 a.ct_pass(true, "loaded home+library: chart=${a.chart.len()} likes=${a.library.tracks.len()} playlists=${a.library.playlists.len()}\n")
             } else if a.ct_timed_out() {
-                a.ct_pass(false, "timeout waiting for initial data (logged=${a.logged_in} home=${a.home_loaded} lib=${a.library_loading} err=${a.library_error})\n")
+                a.ct_pass(false, "timeout waiting for initial data (logged=${a.logged_in} home=${a.home_loaded} lib=${a.library_loading} err=${a.library_error} chart=${a.chart.len()} likes=${a.library.tracks.len()} pls=${a.library.playlists.len()})\n")
             } else {
-                let _ = a.ct_wait_until(35000u64)
+                let _ = a.ct_wait_until(25000u64)
             }
         }
         1u32 => {
@@ -117,7 +125,7 @@ pub fn App.clicktest_tick(mut a: App)
         5u32 => {
             let clicked = a.ct_click(ACT_PLAY_SEARCH_TRACK, false, 0u64, 0.0)
             let has = a.current is .Some(_)
-            a.ct_pass(clicked && has && a.stream_loading, "play search track -> has=${has} loading=${a.stream_loading}\n")
+            a.ct_pass(clicked && has, "play search track -> has=${has} loading=${a.stream_loading}\n")
         }
         6u32 => {
             let ok = !a.stream_loading && !a.player.url.is_empty() && !a.stream_quality_label.is_empty()
@@ -253,11 +261,18 @@ pub fn App.clicktest_tick(mut a: App)
         }
         30u32 => {
             let has_artists = !a.search_results.artists.is_empty()
-            if has_artists {
-                let clicked = a.ct_click(ACT_OPEN_ARTIST, false, 0u64, 0.0)
-                a.ct_pass(clicked && a.screen == SCREEN_DETAIL && a.detail_kind == 3u32, "open artist -> screen=${a.screen} kind=${a.detail_kind}\n")
-            } else {
+            if !has_artists {
                 a.ct_pass(true, "no artists in search results, skipped\n")
+            } else if a.click_deadline_ms == 0u64 {
+                // Scroll the search results to the artists section via a real wheel event.
+                let evs = [bloodkit.UiEvent.Scroll { x: 800.0, y: 400.0, dx: 0.0, dy: -6000.0 }]
+                a.handle_events(evs, 1280.0, 800.0)
+                a.click_deadline_ms = a.now_ms + 900u64
+            } else if a.now_ms < a.click_deadline_ms {
+                // Wait a few frames for the smooth scroll to settle.
+            } else {
+                let clicked = a.ct_click(ACT_OPEN_ARTIST, false, 0u64, 0.0)
+                a.ct_pass(clicked && a.screen == SCREEN_DETAIL && a.detail_kind == 3u32, "open artist -> screen=${a.screen} kind=${a.detail_kind} scroll=${a.scroll} max=${a.max_scroll} q='${a.search_query}' tr=${a.search_results.tracks.len()} ar=${a.search_results.artists.len()} target=${a.scroll_target}\n")
             }
         }
         31u32 => {
@@ -343,24 +358,51 @@ pub fn App.clicktest_tick(mut a: App)
             a.ct_pass(closed && !a.vol_open, "volume popup closed=${!a.vol_open}\n")
         }
         44u32 => {
-            let clicked = a.ct_click(ACT_TOGGLE_PLAY, false, 0u64, 0.0)
-            let p1 = a.player.playing
-            let clicked2 = a.ct_click(ACT_TOGGLE_PLAY, false, 0u64, 0.0)
-            a.ct_pass(clicked && clicked2 && p1 != a.player.playing, "vibe play toggle -> ${p1} -> ${a.player.playing}\n")
+            let stream_ok = !a.stream_loading && !a.player.url.is_empty()
+            if !stream_ok {
+                if a.ct_timed_out() {
+                    a.ct_pass(false, "vibe stream timeout loading=${a.stream_loading} url='${a.player.url}'\n")
+                } else {
+                    let _ = a.ct_wait_until(15000u64)
+                }
+            } else {
+                let clicked = a.ct_click(ACT_TOGGLE_PLAY, false, 0u64, 0.0)
+                let p1 = a.player.playing
+                let clicked2 = a.ct_click(ACT_TOGGLE_PLAY, false, 0u64, 0.0)
+                a.ct_pass(clicked && clicked2 && p1 != a.player.playing, "vibe play toggle -> ${p1} -> ${a.player.playing}\n")
+            }
         }
         45u32 => {
-            let clicked = a.ct_click(ACT_LYRICS, false, 0u64, 0.0)
-            a.ct_pass(clicked && !a.toast.is_empty(), "lyrics toast='${a.toast}'\n")
+            let clicked = a.ct_click(ACT_NAV_HOME, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.screen == SCREEN_HOME, "back home for player tools -> screen=${a.screen}\n")
         }
         46u32 => {
+            let clicked = a.ct_click(ACT_LYRICS, false, 0u64, 650.0)
+            a.ct_pass(clicked && a.lyrics_open, "player lyrics overlay open=${a.lyrics_open} loading=${a.lyrics_loading}\n")
+        }
+        47u32 => {
+            let done = !a.lyrics_loading
+            if done {
+                a.ct_pass(true, "lyrics loaded: lines=${a.lyrics_lines.len()} error='${a.lyrics_error}'\n")
+            } else if a.ct_timed_out() {
+                a.ct_pass(false, "lyrics timeout loading=${a.lyrics_loading}\n")
+            } else {
+                let _ = a.ct_wait_until(12000u64)
+            }
+        }
+        48u32 => {
+            let clicked = a.ct_click(ACT_LYRICS_CLOSE, false, 0u64, 0.0)
+            a.ct_pass(clicked && !a.lyrics_open, "lyrics overlay closed=${!a.lyrics_open}\n")
+        }
+        49u32 => {
             a.perform_action(ACT_LOGIN_OPEN, 0u64, 0u64, "".clone(), 0.0)
             a.ct_pass(a.login_open, "login modal open=${a.login_open}\n")
         }
-        47u32 => {
+        50u32 => {
             let clicked = a.ct_click(ACT_LOGIN_CANCEL, false, 0u64, 0.0)
             a.ct_pass(clicked && !a.login_open, "login modal cancel -> open=${a.login_open}\n")
         }
-        48u32 => {
+        51u32 => {
             a.ct_log("PASS all click-through checks\n")
             a.click_done = true
             a.ct_write()

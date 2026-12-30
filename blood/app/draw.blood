@@ -19,7 +19,7 @@ fn page_inset(width: f32) -> f32 {
 }
 
 pub fn App.frame(mut a: App, mut gpu: bloodkit.Gpu, input: bloodkit.Frame, mouse: bloodkit.Mouse, dt: f32, events: [bloodkit.UiEvent]) -> bool
-    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Process, std.sys.Env, std.sys.Fs } {
+    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Process, std.sys.Env, std.sys.Fs, std.sys.Clock } {
     let _ = mouse
     a.handle_events(events, input.width, input.height)
     a.update(mut gpu, dt)
@@ -81,6 +81,7 @@ pub fn App.frame(mut a: App, mut gpu: bloodkit.Gpu, input: bloodkit.Frame, mouse
     if a.vol_open { a.draw_vol_popup(mut canvas, atlas, theme) }
     if a.queue_open { a.draw_queue(mut canvas, atlas, theme, top, bottom) }
     if a.login_open { a.draw_login(mut canvas, atlas, theme) }
+    if a.lyrics_open { a.draw_lyrics(mut canvas, atlas, theme) }
     if !a.toast.is_empty() { a.draw_toast(mut canvas, atlas, theme) }
 
     let pending_hits = canvas.hits
@@ -770,5 +771,66 @@ pub fn App.draw_login(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: T
         c.text(atlas, .Body, msg, x + 24.0, y + 142.0, theme.dim)
         c.button(atlas, theme, x + 24.0, y + 172.0, 160.0, 40.0, "Повторить", true, ACT_LOGIN_RETRY, 0u64, 0u64, "")
         c.button(atlas, theme, x + 196.0, y + 172.0, 130.0, 40.0, "Закрыть", false, ACT_LOGIN_CANCEL, 0u64, 0u64, "")
+    }
+}
+
+
+pub fn App.draw_lyrics(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme) {
+    let w = std.f32.min(c.w - 80.0, 680.0)
+    let h = c.h - 120.0
+    let x = (c.w - w) * 0.5
+    let y = 60.0
+    c.hit(0.0, 0.0, c.w, c.h, ACT_LYRICS_CLOSE, 0u64, 0u64, "")
+    c.rect(x, y, w, h, ink_hex(0xFFFFFF, if theme.dark { 0.10 } else { 0.14 }), 20.0)
+    c.rect(x + 1.0, y + 1.0, w - 2.0, h - 2.0, theme.elevated, 19.0)
+    c.hit(x, y, w, h, ACT_NONE, 0u64, 0u64, "")
+    c.text(atlas, .Title, "Текст песни", x + 28.0, y + 44.0, theme.text)
+    let hov = c.hover(x + w - 56.0, y + 14.0, 42.0, 42.0)
+    c.text_c(atlas, .Title, "×", x + w - 35.0, y + 44.0, if hov { theme.text } else { theme.dim })
+    c.hit(x + w - 58.0, y + 12.0, 46.0, 46.0, ACT_LYRICS_CLOSE, 0u64, 0u64, "")
+    let cy0 = y + 68.0
+    let cy1 = y + h - 20.0
+    let view_h = std.f32.max(20.0, cy1 - cy0)
+    if a.lyrics_loading {
+        a.lyrics_max = 0.0
+        c.text_c(atlas, .Body, "Загружаем текст…", x + w * 0.5, cy0 + 40.0, theme.dim)
+        return
+    }
+    if !a.lyrics_error.is_empty() {
+        a.lyrics_max = 0.0
+        c.text_c(atlas, .Body, ellipsize(atlas, .Body, a.lyrics_error.clone(), w - 80.0), x + w * 0.5, cy0 + 40.0, theme.dim)
+        return
+    }
+    let lines = a.lyrics_lines.clone()
+    if lines.is_empty() {
+        a.lyrics_max = 0.0
+        c.text_c(atlas, .Body, "Текст песни недоступен", x + w * 0.5, cy0 + 40.0, theme.dim)
+        return
+    }
+    let line_h = 44.0
+    let total_h = lines.len().to_f32() * line_h
+    a.lyrics_max = std.f32.max(0.0, total_h - view_h)
+    a.lyrics_scroll = std.f32.clamp(a.lyrics_scroll, 0.0, a.lyrics_max)
+    a.lyrics_scroll_target = std.f32.clamp(a.lyrics_scroll_target, 0.0, a.lyrics_max)
+    let synced = lines[0].to_s > 0.0
+    let active = if synced { lyric_line_index(lines.clone(), a.player.current_s) } else { 999999u64 }
+    for i in 0..lines.len() {
+        let ly = cy0 + i.to_f32() * line_h - a.lyrics_scroll
+        if ly < cy0 || ly + line_h > cy1 { continue }
+        let line = lines.get_cloned(i) ?? LyricLine { from_s: 0.0, to_s: 0.0, text: "" }
+        let is_active = synced && active == i
+        let col = if is_active { theme.accent_text } else if synced && active < lines.len() && i < active { theme.faint } else { theme.text }
+        let shown = ellipsize(atlas, .Title, if line.text.is_empty() { "…".clone() } else { line.text.clone() }, w - 56.0)
+        c.text(atlas, .Title, shown, x + 28.0, ly + 30.0, col)
+        if synced {
+            c.hit(x + 16.0, ly, w - 32.0, line_h, ACT_LYRICS_SEEK, i, 0u64, "")
+        }
+    }
+    if a.lyrics_max > 1.0 {
+        let thumb_h = std.f32.max(28.0, view_h * view_h / total_h)
+        let travel = view_h - thumb_h
+        let frac = std.f32.clamp(a.lyrics_scroll / a.lyrics_max, 0.0, 1.0)
+        c.rect(x + w - 14.0, cy0, 4.0, view_h, ink_hex(0xFFFFFF, 0.08), 2.0)
+        c.rect(x + w - 14.0, cy0 + travel * frac, 4.0, thumb_h, ink_hex(0xFFFFFF, 0.35), 2.0)
     }
 }

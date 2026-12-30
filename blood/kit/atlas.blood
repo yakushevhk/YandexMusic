@@ -24,6 +24,8 @@ const MISSING_Y: f64 = -100000.0
 
 pub extern service CoreText {
     fn system_font(kind: u32, size: f64, language: Option<Obj>) -> Option<Obj> = "CTFontCreateUIFontForLanguage"
+    fn font_named(name: Obj, size: f64, matrix: Option<Obj>) -> Option<Obj> = "CTFontCreateWithName"
+    fn register_font(url: Obj, scope: u32, mut error: Option<Obj>) -> bool = "CTFontManagerRegisterFontsForURL"
     fn ascent(font: Obj) -> f64 = "CTFontGetAscent"
     fn descent(font: Obj) -> f64 = "CTFontGetDescent"
     fn glyphs(font: Obj, @ptr letters: [u16], @ptr mut glyphs: [u16], n: i64) -> bool = "CTFontGetGlyphsForCharacters"
@@ -71,17 +73,28 @@ fn index(style: Style) -> u64 {
     }
 }
 
-fn face_spec(style: Style) -> (u32, f64) {
+fn face_spec(style: Style) -> (str, u32, f64) {
     // Sizes follow the YM design tokens: display 103 (vibe), hero 48,
-    // page 32, section 24, label/body 14, caption 13.
+    // page 32, section 24, label/body 14, caption 13. Font families are the
+    // official YS Music Headline / YS Text faces bundled in Resources/Fonts,
+    // with the system UI font as a fallback when registration failed.
     match style {
-        .Display => (3u32, 103.0),
-        .Hero => (3u32, 48.0),
-        .Page => (3u32, 32.0),
-        .Title => (3u32, 24.0),
-        .Strong => (3u32, 14.0),
-        .Body => (2u32, 14.0),
-        .Small => (2u32, 13.0),
+        .Display => ("YSMusicHeadline-Bold".clone(), 3u32, 103.0),
+        .Hero => ("YSMusicHeadline-Bold".clone(), 3u32, 48.0),
+        .Page => ("YSMusicHeadline-Bold".clone(), 3u32, 32.0),
+        .Title => ("YSMusicHeadline-Bold".clone(), 3u32, 24.0),
+        .Strong => ("YSText-Bold".clone(), 3u32, 14.0),
+        .Body => ("YSText-Medium".clone(), 2u32, 14.0),
+        .Small => ("YSText-Medium".clone(), 2u32, 13.0),
+    }
+}
+
+fn named_font(name: str, size: f64) -> Option<Obj> needs { Mac, CoreText } {
+    provide { std.mem.Arena } {
+        let c = std.ffi.CStr.from_str(name) catch { std.Malformed { .. } => return Option.None }
+        let ns = Mac.string(Mac.string_class(), c)
+        // NSURL/NSString from the class helpers are autoreleased; never release them here.
+        CoreText.font_named(ns, size, .None)
     }
 }
 
@@ -167,61 +180,101 @@ pub fn Atlas.set(t: Atlas, mut quads: Vec<Quad>, style: Style, s: str, x: f32, y
 }
 
 /// Draws one face onto `sheet` from the row `top` down. Gives back the face and the next free row.
-fn cut(sheet: Obj, kind: u32, size: f64, top: f64, codes: [u16]) -> (Face, f64) needs { CoreText } fails { Broken } {
-    let .Some(font) = CoreText.system_font(kind, size, .None) else { fail Broken { why: "no system font" } }
-    defer CoreText.drop(font)
+fn cut(sheet: Obj, name: str, kind: u32, size: f64, top: f64, codes: [u16]) -> (Face, f64) needs { CoreText, Mac } fails { Broken } {
+    let chosen = named_font(name.clone(), size)
+    let font = if chosen is .Some(f) { f } else {
+        let .Some(sysfont) = CoreText.system_font(kind, size, .None) else { fail Broken { why: "no system font" } }
+        sysfont
+    }
+    let fb_opt = CoreText.system_font(kind, size, .None)
     let n = codes.len()
     let glyphs: Vec<u16> = Vec.filled(n, 0)
     let sizes: Vec<objc.CgSize> = Vec.filled(n, objc.CgSize.zero())
     let _ = CoreText.glyphs(font, codes, mut glyphs, n.to_i64())
     let _ = CoreText.advances(font, 0, glyphs, mut sizes, n.to_i64())
-    let ascent = std.f64.ceil(CoreText.ascent(font)) + MARGIN
-    let height = ascent + std.f64.ceil(CoreText.descent(font)) + MARGIN
+    let fb_glyphs: Vec<u16> = Vec.filled(n, 0)
+    let fb_sizes: Vec<objc.CgSize> = Vec.filled(n, objc.CgSize.zero())
+    let mut_has_fb = false
+    if fb_opt is .Some(fb) {
+        let _ = CoreText.glyphs(fb, codes, mut fb_glyphs, n.to_i64())
+        let _ = CoreText.advances(fb, 0, fb_glyphs, mut fb_sizes, n.to_i64())
+        mut_has_fb = true
+    }
+    let prim_a = CoreText.ascent(font)
+    let prim_d = CoreText.descent(font)
+    let fb_a = if fb_opt is .Some(fb) { CoreText.ascent(fb) } else { 0.0 }
+    let fb_d = if fb_opt is .Some(fb) { CoreText.descent(fb) } else { 0.0 }
+    // Rows are tall enough for both the YS face and SF glyph fallbacks.
+    let ascent_ceil = std.f64.max(prim_a, fb_a)
+    let descent_ceil = std.f64.max(prim_d, fb_d)
+    let ascent = std.f64.ceil(ascent_ceil) + MARGIN
+    let height = ascent + std.f64.ceil(descent_ceil) + MARGIN
     let side = SHEET.to_f64()
     let letters: Vec<Letter> = Vec.with_capacity(n)
-    let places: Vec<objc.CgPoint> = Vec.with_capacity(n)
+    let draw_glyphs: Vec<u16> = Vec.with_capacity(n)
+    let draw_places: Vec<objc.CgPoint> = Vec.with_capacity(n)
+    let fb_draw_glyphs: Vec<u16> = Vec.with_capacity(n)
+    let fb_draw_places: Vec<objc.CgPoint> = Vec.with_capacity(n)
     let x: f64 = 0.0
     let y = top
     for i in 0..n {
-        let s = sizes[i]
-        let has = glyphs[i] != 0u16
+        let has_primary = glyphs[i] != 0u16
+        let has_fallback = mut_has_fb && !has_primary && fb_glyphs[i] != 0u16
+        let s = if has_fallback { fb_sizes[i] } else { sizes[i] }
+        let has = has_primary || has_fallback
         let w = if has { std.f64.ceil(s.width) + 2.0 * MARGIN } else { 0.0 }
         if has && x + w > side {
             x = 0.0
             y += height
         }
-        if has {
-            letters.push(Letter { u: x.to_f32(), v: y.to_f32(), w: w.to_f32(), h: height.to_f32(), advance: s.width.to_f32() })
-            places.push(objc.CgPoint.new(x + MARGIN, side - y - ascent))
+        if has_primary {
+            letters.push(Letter { u: x.to_f32(), v: y.to_f32(), w: w.to_f32(), h: height.to_f32(), advance: sizes[i].width.to_f32() })
+            draw_glyphs.push(glyphs[i])
+            draw_places.push(objc.CgPoint.new(x + MARGIN, side - y - ascent))
+        } else if has_fallback {
+            letters.push(Letter { u: x.to_f32(), v: y.to_f32(), w: w.to_f32(), h: height.to_f32(), advance: fb_sizes[i].width.to_f32() })
+            fb_draw_glyphs.push(fb_glyphs[i])
+            fb_draw_places.push(objc.CgPoint.new(x + MARGIN, side - y - ascent))
         } else {
-            // Keep the slot count equal to the code count, with zero-size placeholders.
-            // Park missing glyphs far off-sheet so CTFontDrawGlyphs does not paint
-            // .notdef boxes into the top-left corner of the atlas.
+            // Park missing glyphs far off-sheet so nothing paints .notdef boxes.
             letters.push(Letter { u: 0.0, v: 0.0, w: 0.0, h: 0.0, advance: 0.0 })
-            places.push(objc.CgPoint.new(0.0, MISSING_Y))
         }
         x += w
     }
     if y + height > side { fail Broken { why: "the letters do not fit their sheet" } }
-    CoreText.draw(font, glyphs, places, n, sheet)
+    if draw_glyphs.len() > 0u64 {
+        CoreText.draw(font, draw_glyphs, draw_places, draw_glyphs.len(), sheet)
+    }
+    if fb_draw_glyphs.len() > 0u64 {
+        if fb_opt is .Some(fb) {
+            CoreText.draw(fb, fb_draw_glyphs, fb_draw_places, fb_draw_glyphs.len(), sheet)
+        }
+    }
     (Face { ascent: ascent.to_f32(), letters }, y + height)
 }
 
 /// Cuts every face at `scale` pixels to the point and hands the sheet's pixels to `use_sheet`.
-pub fn Atlas.cut(scale: f64, use_sheet: (Obj) -> ()) -> Atlas needs { CoreText } fails { Broken } {
+pub fn Atlas.cut(scale: f64, use_sheet: (Obj) -> ()) -> Atlas needs { CoreText, Mac } fails { Broken } {
     let gray = CoreText.gray()
     defer CoreText.drop(gray)
     let .Some(sheet) = CoreText.bitmap(.None, SHEET, SHEET, 8, SHEET, gray, 0) else { fail Broken { why: "no sheet to draw letters on" } }
     defer CoreText.drop(sheet)
     CoreText.set_gray(sheet, 1.0, 1.0)
     let codes = glyph_codes()
-    let (display, a) = cut(sheet, face_spec(.Display).0, face_spec(.Display).1 * scale, 0.0, codes)?
-    let (hero, b) = cut(sheet, face_spec(.Hero).0, face_spec(.Hero).1 * scale, a, codes)?
-    let (page, c) = cut(sheet, face_spec(.Page).0, face_spec(.Page).1 * scale, b, codes)?
-    let (title, d) = cut(sheet, face_spec(.Title).0, face_spec(.Title).1 * scale, c, codes)?
-    let (strong, e) = cut(sheet, face_spec(.Strong).0, face_spec(.Strong).1 * scale, d, codes)?
-    let (body, f) = cut(sheet, face_spec(.Body).0, face_spec(.Body).1 * scale, e, codes)?
-    let (small, _) = cut(sheet, face_spec(.Small).0, face_spec(.Small).1 * scale, f, codes)?
+    let ds = face_spec(.Display)
+    let (display, a) = cut(sheet, ds.0, ds.1, ds.2 * scale, 0.0, codes)?
+    let hs = face_spec(.Hero)
+    let (hero, b) = cut(sheet, hs.0, hs.1, hs.2 * scale, a, codes)?
+    let ps = face_spec(.Page)
+    let (page, c) = cut(sheet, ps.0, ps.1, ps.2 * scale, b, codes)?
+    let ts = face_spec(.Title)
+    let (title, d) = cut(sheet, ts.0, ts.1, ts.2 * scale, c, codes)?
+    let ss = face_spec(.Strong)
+    let (strong, e) = cut(sheet, ss.0, ss.1, ss.2 * scale, d, codes)?
+    let bs = face_spec(.Body)
+    let (body, f) = cut(sheet, bs.0, bs.1, bs.2 * scale, e, codes)?
+    let sm = face_spec(.Small)
+    let (small, _) = cut(sheet, sm.0, sm.1, sm.2 * scale, f, codes)?
     use_sheet(CoreText.pixels(sheet))
     Atlas { scale: scale.to_f32(), faces: [display, hero, page, title, strong, body, small] }
 }

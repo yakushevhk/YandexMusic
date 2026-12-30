@@ -165,3 +165,35 @@ test "liked ids batching and result array merging" {
     let extracted = extract_result_array("{\"result\":[{\"title\":\"a ] b\",\"id\":\"x\"}],\"invocationInfo\":{\"req-id\":\"z\"}}")
     assert extracted == "[{\"title\":\"a ] b\",\"id\":\"x\"}]"
 }
+
+
+test "official unwrapped meshes and rotor parsing" {
+    let acc = parse_account("{\"account\":{\"uid\":5,\"login\":\"a\",\"displayName\":\"A\"},\"plus\":{\"hasPlus\":true}}")
+    assert acc.uid == 5u64 && acc.plus
+    let pls = parse_playlists("[{\"uid\":1,\"kind\":2,\"title\":\"P\"}]")
+    assert pls.len() == 1u64
+    let stream = parse_stream_info("{\"downloadInfo\":{\"url\":\"https://cdn/x\",\"quality\":\"lossless\",\"codec\":\"flac-mp4\",\"bitrate\":0}}")
+    assert stream.url == "https://cdn/x"
+    assert stream.quality == "lossless"
+    let rotor = "{\"radioSessionId\":\"s1\",\"batchId\":\"b1\",\"sequence\":[{\"track\":{\"id\":1,\"title\":\"T\"}}]}"
+    assert parse_rotor_session(rotor) == "s1"
+    assert parse_rotor_batch(rotor) == "b1"
+    assert parse_rotor_tracks(rotor).len() == 1u64
+}
+
+test "lrc parsing finds sorted lines and active index" {
+    let lrc = "[ar:Artist]\n[00:10.00] First\n[00:15.50][00:20.00] Repeat\n[00:30.25] Last"
+    let lines = parse_lrc(lrc)
+    assert lines.len() == 4u64
+    assert lines[0].text == "First"
+    assert lines[0].from_s > 9.9 && lines[0].from_s < 10.1
+    assert lines[1].from_s > 15.4 && lines[1].from_s < 15.6
+    assert lines[2].from_s > 19.9 && lines[2].from_s < 20.1
+    assert lines[3].text == "Last"
+    assert lines[0].to_s > 15.4
+    assert lyric_line_index(lines, 5.0) == 999999u64
+    assert lyric_line_index(lines, 16.0) == 1u64
+    assert lyric_line_index(lines, 25.0) == 2u64
+    let plain = parse_plain_lyrics("line one\n\nline two")
+    assert plain.len() == 3u64
+}
