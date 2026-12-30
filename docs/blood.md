@@ -28,6 +28,7 @@ sh smoke.sh            # запуск на 8 секунд + скриншот о�
 | Аргумент | Что делает |
 |---|---|
 | `--seconds N` | выйти через N секунд (для smoke-тестов) |
+| `--benchmark` | писать метки готовности запуска (`first_frame`, `account`, `home`, `playlists`, `ready`, `tracks`, `all_data`) в `bench.log` каталога конфигурации |
 | `--light` | стартовать в светлой теме |
 | `--screen home\|search\|library\|settings\|detail\|vibe` | стартовый экран; `detail` открывает первый плейлист после загрузки библиотеки |
 

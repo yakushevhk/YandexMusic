@@ -156,11 +156,15 @@ pub struct App {
     pub click_log: str
     pub click_deadline_ms: u64
     pub click_fail_count: u64
+    pub benchmark: bool
+    pub bench_mask: u64
+    pub bench_log: str
+    pub bench_quiet: u64
 }
 
 pub fn App.new(move jobs: std.sync.Sink<NetJob>, move cover_jobs: std.sync.Sink<NetJob>,
                move replies: std.sync.Receiver<NetReply>, token: str,
-               cover_dir: str, demo: bool, start_screen: u32, start_light: bool, clicktest: bool) -> App
+               cover_dir: str, demo: bool, start_screen: u32, start_light: bool, clicktest: bool, benchmark: bool) -> App
     needs { std.sys.Env, std.sys.Fs } {
     let now = std.perf.now_ns() / 1_000_000u64
     let saved = load_settings()
@@ -265,6 +269,10 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move cover_jobs: std.sync.Sink<
         frames: 0u64,
         last_down_frame: 0xFFFFFFFFFFFFFFFFu64,
         clicktest,
+        benchmark,
+        bench_mask: 0u64,
+        bench_log: "",
+        bench_quiet: 0u64,
         click_done: false,
         click_step: 0u32,
         click_log: "",
@@ -1828,6 +1836,50 @@ fn App.apply_volume(mut a: App, x: f32, rect_x: f32, rect_w: f32) needs { bloodk
     a.player.set_volume(frac)
 }
 
+fn App.bench_write(mut a: App) needs { std.sys.Env, std.sys.Fs } {
+    let path = "${config_dir()}/bench.log"
+    let _ = try { std.sys.Fs.write(path, std.bytes.of_str(a.bench_log.clone()))? } catch { _ => () }
+}
+
+fn App.bench_mark(mut a: App, bit: u64, text: str) needs { std.sys.Env, std.sys.Fs, std.sys.Clock } {
+    if (a.bench_mask & bit) != 0u64 { return }
+    a.bench_mask = a.bench_mask | bit
+    let ms = std.sys.Clock.wall().ns / 1_000_000i64
+    a.bench_log.push("${text} ${ms}\n")
+    a.bench_write()
+}
+
+fn App.bench_tick(mut a: App) needs { std.sys.Env, std.sys.Fs, std.sys.Clock } {
+    if !a.benchmark { return }
+    if a.frames == 1u64 { a.bench_mark(1u64, "first_frame") }
+    if a.logged_in { a.bench_mark(2u64, "account") }
+    if a.home_loaded && !a.chart.is_empty() { a.bench_mark(4u64, "home") }
+    let pl_ready = !a.lib_playlists_loading && !a.library.playlists.is_empty()
+    if pl_ready { a.bench_mark(32u64, "playlists") }
+    let tr_ready = !a.lib_tracks_loading && !a.library.tracks.is_empty()
+    if tr_ready { a.bench_mark(64u64, "tracks") }
+    let cover_pending = 0u64
+    let cover_loaded = 0u64
+    let i = 0u64
+    while i < a.covers.len() {
+        if a.covers.get_cloned(i) is .Some(e) {
+            if e.state == 1u8 { cover_pending += 1u64 }
+            else if e.state == 2u8 { cover_loaded += 1u64 }
+        }
+        i += 1u64
+    }
+    if a.logged_in && a.home_loaded && !a.chart.is_empty() && pl_ready
+        && cover_pending == 0u64 && cover_loaded >= 4u64 {
+        a.bench_quiet += 1u64
+        if a.bench_quiet >= 20u64 { a.bench_mark(16u64, "ready") }
+    } else {
+        a.bench_quiet = 0u64
+    }
+    if a.logged_in && a.home_loaded && !a.chart.is_empty() && pl_ready && tr_ready && !a.library_loading {
+        a.bench_mark(8u64, "all_data")
+    }
+}
+
 pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
     needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
     a.frames += 1u64
@@ -1933,4 +1985,5 @@ pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
     a.scroll = std.f32.clamp(a.scroll, 0.0, a.max_scroll)
     if !a.toast.is_empty() && a.now_ms > a.toast_until_ms { a.toast = "" }
     if a.clicktest && !a.click_done { a.clicktest_tick() }
+    a.bench_tick()
 }
