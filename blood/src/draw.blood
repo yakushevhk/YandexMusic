@@ -837,9 +837,16 @@ priv fn draw_sidebar(mut v: ui.View<Msg>, s: State, p: Palette) {
         let acc_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(p.hover), pressed_bg: .Some(p.selected), radius: 12.0 })
         v.row("account", ui.Box { w: .Fill, h: .Fixed { pt: acc_h }, align: .Center, justify: if collapsed { .Center } else { .Start }, gap: if dense_h { 8.0 } else { 16.0 }, pad: if collapsed { ui.Insets.zero() } else { ui.Insets { left: 19.0, top: 0.0, right: 12.0, bottom: 0.0 } }, style: acc_st }, |mut v| {
             v.on_click(.OpenAuth)
-            let av_st = v.style(ui.Style { bg: .Some(ui.Color.with_alpha(p.text, 0.08)), corners: .Circle })
+            let live_named = !s.auth.account.is_empty() && s.auth.mode == "live"
+            let av_bg = if live_named { ui.Color.from_rgb(0xf5dc23u32, 1.0) } else { ui.Color.with_alpha(p.text, 0.08) }
+            let av_st = v.style(ui.Style { bg: .Some(av_bg), corners: .Circle })
             v.col("avatar", ui.Box { w: .Fixed { pt: av }, h: .Fixed { pt: av }, align: .Center, justify: .Center, style: av_st }, |mut v| {
-                draw_icon(mut v, "u", .User, if dense_h { 14.0 } else { 17.0 }, ui.Color.with_alpha(p.text, 0.86))
+                if live_named {
+                    let initst = ts(mut v, ui.Color.from_rgb(0x1a1a1au32, 1.0), if dense_h { 13.0 } else { 15.0 }, APP_FACE_BOLD)
+                    v.text("initial", clip_chars(s.auth.account, 1u64).upper(), initst)
+                } else {
+                    draw_icon(mut v, "u", .User, if dense_h { 14.0 } else { 17.0 }, ui.Color.with_alpha(p.text, 0.86))
+                }
             })
             if !collapsed {
                 let nm = ts(mut v, p.text, 14.0, APP_FACE_MEDIUM)
