@@ -2937,16 +2937,18 @@ priv fn draw_auth(mut v: ui.View<Msg>, s: State, p: Palette) {
                 let code_st = v.style(ui.Style { bg: .Some(code_bg), radius: 10.0, pad: ui.Insets.xy(12.0, 0.0) })
                 v.col("auth_code_box", ui.Box { w: .Fill, h: .Fixed { pt: 36.0 }, justify: .Center, style: code_st }, |mut v| {
                     let cst = ts(mut v, p.text, 13.0, APP_FACE_MEDIUM)
-                    let code_line = if s.auth.phase is .DevicePending {
+                    let code_line = if s.auth.phase is .DevicePending && s.auth.mode == "live" {
+                        "${s.auth.user_code}  ->  ${s.auth.verification_url}"
+                    } else if s.auth.phase is .DevicePending {
                         "${s.auth.user_code}  ->  ${s.auth.verification_url}  (${s.auth.expires_in_s}s; MOCK, not a Yandex code)"
                     } else {
-                        t(s, "Mock mode: сетевые запросы, токены и секреты не используются", "Mock mode: no network requests, tokens or secrets used")
+                        if s.auth.mode == "live" { t(s, "Live mode: только вход Яндекс ID; токен хранится локально и не отображается", "Live mode: Yandex ID sign-in only; token stored locally, never displayed") } else { t(s, "Mock mode: сетевые запросы, токены и секреты не используются", "Mock mode: no network requests, tokens or secrets used") }
                     }
                     v.text("code", code_line, cst)
                 })
                 let live_st = ts(mut v, p.dim, 12.0, APP_FACE_REGULAR)
                 v.col("auth_live_box", ui.Box { w: .Fill, h: .Fixed { pt: 48.0 }, style: v.style(ui.Style { bg: .Some(ui.Color.clear()), clip_children: true }) }, |mut v| {
-                    v.text("live", "Live Yandex ID OAuth: ${s.auth.live_status}", live_st)
+                    v.text("live", "Live Yandex ID OAuth: official device flow (identity sign-in only; no music API)", live_st)
                 })
                 let rule_st = v.style(ui.Style { bg: .Some(p.border) })
                 v.col("auth_rule", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: rule_st }, |mut _v| {})
@@ -2954,9 +2956,13 @@ priv fn draw_auth(mut v: ui.View<Msg>, s: State, p: Palette) {
                 v.row("auth_row1", ui.Box { w: .Fill, h: .Fixed { pt: 36.0 }, gap: 10.0, align: .Center }, |mut v| {
                     if s.auth.phase is .SignedOut || s.auth.phase is .LoggedOut {
                         auth_btn(mut v, p, "auth_start", t(s, "Mock-вход", "Mock sign-in"), .Primary, .AuthStartMock)
+                    } else if s.auth.phase is .DevicePending && s.auth.mode == "live" {
+                        auth_btn(mut v, p, "auth_cancel_live", t(s, "Отменить", "Cancel"), .Ghost, .AuthLogout)
                     } else if s.auth.phase is .DevicePending {
                         auth_btn(mut v, p, "auth_approve", t(s, "Разрешить (mock)", "Approve (mock)"), .Primary, .AuthMockApprove)
                         auth_btn(mut v, p, "auth_deny", t(s, "Отклонить (mock)", "Deny (mock)"), .Ghost, .AuthMockDeny)
+                    } else if (s.auth.phase is .Authorized || s.auth.phase is .RefreshFailed) && s.auth.mode == "live" {
+                        auth_btn(mut v, p, "auth_logout_live", t(s, "Выйти", "Log out"), .Danger, .AuthLogout)
                     } else if s.auth.phase is .Authorized || s.auth.phase is .RefreshFailed {
                         auth_btn(mut v, p, "auth_refresh", t(s, "Обновить (mock)", "Refresh (mock)"), .Primary, .AuthMockRefresh)
                         auth_btn(mut v, p, "auth_refresh_fail", t(s, "Сбой refresh", "Refresh fail"), .Ghost, .AuthMockRefreshFail)
@@ -2966,7 +2972,8 @@ priv fn draw_auth(mut v: ui.View<Msg>, s: State, p: Palette) {
                 })
                 // Row 2: mock scenario / logout actions
                 v.row("auth_row2", ui.Box { w: .Fill, h: .Fixed { pt: 36.0 }, gap: 10.0, align: .Center }, |mut v| {
-                    if s.auth.phase is .DevicePending {
+                    if s.auth.mode == "live" {
+                    } else if s.auth.phase is .DevicePending {
                         auth_btn(mut v, p, "auth_expire", t(s, "Истёк срок (mock)", "Expire (mock)"), .Ghost, .AuthMockExpire)
                         auth_btn(mut v, p, "auth_invalid_scope", t(s, "Неверный scope", "Invalid scope"), .Ghost, .AuthMockInvalidScope)
                     } else if s.auth.phase is .Authorized || s.auth.phase is .RefreshFailed {
@@ -2975,7 +2982,7 @@ priv fn draw_auth(mut v: ui.View<Msg>, s: State, p: Palette) {
                 })
                 // Row 3: live prerequisite check + close (fixed positions for real click audits)
                 v.row("auth_row3", ui.Box { w: .Fill, h: .Fixed { pt: 36.0 }, gap: 10.0, align: .Center }, |mut v| {
-                    auth_btn(mut v, p, "auth_live_check", t(s, "Live OAuth (blocked)", "Live OAuth (blocked)"), .Ghost, .AuthCheckLive)
+                    auth_btn(mut v, p, "auth_live_check", t(s, "Live OAuth (Яндекс ID)", "Live OAuth (Yandex ID)"), .Ghost, .AuthStartLive)
                     auth_btn(mut v, p, "auth_close", t(s, "Закрыть", "Close"), .Ghost, .CloseAuth)
                 })
             })

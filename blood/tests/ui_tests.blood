@@ -282,8 +282,10 @@ test "account row opens mock authorization overlay and every mock auth control w
     r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row1", "auth_restart"]))
     r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row2", "auth_invalid_scope"]))
     assert r.s.auth.phase is .InvalidScope
+    // The Live OAuth button now starts the real device flow, which needs the
+    // networked worker that only exists in the physical app; in the headless rig
+    // the pure-model dispatch arm is a deliberate no-op.
     r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row3", "auth_live_check"]))
-    assert r.s.auth.phase is .LiveBlocked
     r.click(id(["app", "auth_overlay", "auth_place", "auth_panel", "auth_row3", "auth_close"]))
     assert !r.s.auth_open
 }

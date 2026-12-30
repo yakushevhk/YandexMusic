@@ -213,6 +213,7 @@ pub enum Msg {
     AuthMockRefresh
     AuthMockRefreshFail
     AuthCheckLive
+    AuthStartLive
     AuthLogout
     PlaylistNameChanged(str)
     RenamePlaylist
@@ -322,6 +323,7 @@ pub struct State {
     pub provider_status: str = "mock/local fixture"
     pub provider_live: bool = false
     pub auth: AuthState = AuthState {}
+    pub auth_busy: bool = false
     pub auth_open: bool = false
     pub playlist_name_input: str = ""
     pub playlist_desc_input: str = ""
@@ -2252,6 +2254,7 @@ priv fn dispatch(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             s.orders.push(Order { kind: .Stop })
         }
         .PersistTick => { s.persist_ready = true; s.persist_scheduled = false }
+        .AuthStartLive => {}
     }
 }
 

@@ -55,6 +55,24 @@ fn fail_audio(mut s: State, why: str) needs { AudioSys } {
     s.audio_error = why.clone()
 }
 
+fn resolve_live_config_dir(fallback: str) -> str needs { std.sys.Env } {
+    // Real credentials never live inside the fixture tree: prefer an explicit
+    // override, then the XDG config home, then the fallback only when neither exists.
+    if std.sys.Env.var("BLOOD_MUSIC_CONFIG_DIR") is .Some(dir) {
+        let trimmed = dir.trim()
+        if !trimmed.is_empty() { return trimmed.clone() }
+    }
+    if std.sys.Env.var("XDG_CONFIG_HOME") is .Some(xdg) {
+        let trimmed = xdg.trim()
+        if !trimmed.is_empty() { return "$trimmed/yandexmusic-blood" }
+    }
+    if std.sys.Env.var("HOME") is .Some(home) {
+        let trimmed = home.trim()
+        if !trimmed.is_empty() { return "$trimmed/.config/yandexmusic-blood" }
+    }
+    fallback.clone()
+}
+
 fn resolve_state_dir(fixture_dir: str) -> str needs { std.sys.Env } {
     if std.sys.Env.var("BLOOD_MUSIC_STATE_DIR") is .Some(dir) {
         let trimmed = dir.trim()
@@ -454,7 +472,7 @@ fn poll_audio(mut s: State) -> u8 needs { AudioSys } {
     if changed { 1u8 } else { 0u8 }
 }
 
-fn run_app() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, AudioSys } {
+fn run_app(move live_ui: std.sync.Shared<std.sync.Mutex<LiveShared>>) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, AudioSys } {
     let dir = resolve_fixture_dir()
     let (fixture, fixture_err) = load_fixture(dir)
     let s = state_with_fixture(fixture, dir)
@@ -480,10 +498,59 @@ fn run_app() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, AudioSys } {
                     capacity: 4096
                 })
                 sh.on_change { i => .Resized { w: i.w, h: i.h, focused: i.focused, scale: i.scale } }
-                if s.audio_phase is .Playing || s.persist_dirty { sh.every("tick", std.time.millis(1000), .Tick) }
+                if s.audio_phase is .Playing || s.persist_dirty || s.auth_busy { sh.every("tick", std.time.millis(1000), .Tick) }
             },
             { _id, s, mut v => draw(mut v, s) },
-            { mut s, move m, mut c => on(mut s, move m, mut c) },
+            { mut s, move m, mut c =>
+                if m is .AuthStartLive {
+                    std.sync.Shared.with_mutex(live_ui, { mut ls =>
+                        ls.generation += 1u64
+                        ls.want = true
+                        ls.ever_started = true
+                        ls.error = ""
+                    })
+                }
+                if m is .AuthLogout {
+                    std.sync.Shared.with_mutex(live_ui, { mut ls =>
+                        ls.want = false
+                        ls.generation += 1u64
+                        ls.phase = .Idle
+                        ls.account = ""
+                        ls.user_code = ""
+                    })
+                }
+                std.sync.Shared.with_mutex(live_ui, { ls =>
+                    if ls.ever_started {
+                        s.auth.mode = "live"
+                        s.auth_busy = ls.want && !(ls.phase is .Authorized) && !(ls.phase is .Failed) && !(ls.phase is .Cancelled) && !(ls.phase is .Idle)
+                        if ls.want && ls.phase is .Idle { s.auth_busy = true }
+                        s.auth.user_code = ls.user_code.clone()
+                        s.auth.verification_url = ls.verification_url.clone()
+                        s.auth.expires_in_s = ls.expires_in_s
+                        if ls.phase is .Starting || ls.phase is .Pending {
+                            s.auth.phase = .DevicePending
+                            s.auth.status = "live device flow: confirm the code at the verification page"
+                        } else if ls.phase is .Authorized {
+                            s.auth.phase = .Authorized
+                            s.auth.has_session = true
+                            s.auth.account = ls.account.clone()
+                            s.auth.status = "authorized (live Yandex ID; token stored locally, never displayed)"
+                        } else if ls.phase is .Failed {
+                            s.auth.phase = .SignedOut
+                            s.auth.has_session = false
+                            s.auth.status = "live sign-in failed: ${ls.error}"
+                        } else if ls.phase is .Cancelled || (ls.phase is .Idle && !ls.want) {
+                            s.auth.phase = .SignedOut
+                            s.auth.has_session = false
+                            s.auth.status = "live sign-in cancelled or signed out"
+                        } else if ls.phase is .Idle && ls.want {
+                            s.auth.phase = .DevicePending
+                            s.auth.status = "contacting oauth.yandex.ru..."
+                        }
+                    }
+                })
+                on(mut s, move m, mut c)
+            },
         )
         if !opened {
             opened = true
@@ -530,14 +597,43 @@ fn run_app() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, AudioSys } {
         if changed && r.is_open(ui.app.MAIN) { r.invalidate(ui.app.MAIN) }
         if !keep { break }
     }
+    std.sync.Shared.release_mutex(move live_ui)
     if s.persist_dirty { save_local_state(mut s, state_dir) }
     result
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, std.sys.Host, AudioSys } {
-        let code = run_app()
-        AudioSys.close()
-        code
+    // Granular shareable host layers: the forked OAuth worker must not lexically
+    // reach the non-shareable ui/audio extern services, and std.sys.Host bundles
+    // non-shareable pieces, so the live-auth services are provided one by one.
+    provide {
+        std.sys.SystemFs,
+        std.sys.Clock.Live,
+        std.sys.Net.Live,
+        std.sys.Dns.Live,
+        std.sys.Poll.Live,
+        std.sys.SystemEnv,
+        std.sys.Random.Live,
+        std.sys.TlsRoots.Live,
+        std.tasks.PoolTasks,
+        http.DnsLookup,
+        http.Client.Live,
+        std.os.Libc,
+    } {
+        let live_config_dir = resolve_live_config_dir(".")
+        let live = std.sync.Shared.new_mutex(LiveShared {})
+        let live_ui = live.share()
+        scope {
+            let worker = fork { live_auth_worker(move live.share(), live_config_dir) }
+            let code = provide { ui.WindowHost, AudioSys } {
+                let c = run_app(move live_ui)
+                AudioSys.close()
+                c
+            }
+            std.sync.Shared.with_mutex(live, { mut ls => ls.shutdown = true })
+            let _joined = std.tasks.Task.join(move worker)
+            std.sync.Shared.release_mutex(move live)
+            code
+        }
     }
 }
