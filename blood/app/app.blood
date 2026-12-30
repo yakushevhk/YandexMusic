@@ -23,6 +23,7 @@ pub struct App {
     pub session: u64
     pub next_id: u64
     pub now_ms: u64
+    pub now_iso: str
     pub token: str
     pub account: Account
     pub logged_in: bool
@@ -168,6 +169,7 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move cover_jobs: std.sync.Sink<
         session: 1u64,
         next_id: 1u64,
         now_ms: now,
+        now_iso: "",
         token: token.clone(),
         account: empty_account(),
         logged_in: false,
@@ -678,9 +680,9 @@ pub fn App.open_lyrics(mut a: App) {
     }
 }
 
-fn App.wave_feedback(mut a: App, event_type: str, track_id: str, total_s: f64, length_s: f64) needs { std.sys.Clock } {
+fn App.wave_feedback(mut a: App, event_type: str, track_id: str, total_s: f64, length_s: f64) {
     if !a.wave_active || a.wave_session_id.is_empty() { return }
-    let iso = std.time.format_rfc3339(std.sys.Clock.wall())
+    let iso = a.now_iso.clone()
     let event_body = ""
     if event_type == "trackStarted" || event_type == "like" || event_type == "unlike" || event_type == "undislike" {
         event_body = "{\"batchId\":\"${a.wave_batch_id}\",\"event\":{\"type\":\"${event_type}\",\"timestamp\":\"${iso}\",\"trackId\":\"${track_id}\"}}"
@@ -719,6 +721,7 @@ pub fn App.toggle_play(mut a: App) needs { bloodkit.Mac, Av } {
 
 pub fn App.next_track(mut a: App) needs { bloodkit.Mac, Av } {
     if a.queue.is_empty() { return }
+    a.wave_feedback_finished("skip")
     if a.shuffle && !a.shuffle_order.is_empty() {
         if a.shuffle_pos + 1u64 < a.shuffle_order.len() {
             let nxt = a.shuffle_order[a.shuffle_pos + 1u64]
@@ -757,8 +760,19 @@ pub fn App.prev_track(mut a: App) needs { bloodkit.Mac, Av } {
     }
 }
 
+fn App.wave_feedback_finished(mut a: App, kind: str) {
+    if !a.wave_active { return }
+    if a.current is .Some(t) {
+        if t.id.is_empty() { return }
+        let tid = if t.album_id.is_empty() { t.id.clone() } else { "${t.id}:${t.album_id}" }
+        let dur = t.duration_ms.to_f64() / 1000.0
+        a.wave_feedback(kind.clone(), tid, a.player.current_s, dur)
+    }
+}
+
 pub fn App.auto_next(mut a: App) needs { bloodkit.Mac, Av } {
     if a.queue.is_empty() { return }
+    a.wave_feedback_finished("trackFinished")
     if a.shuffle && !a.shuffle_order.is_empty() {
         if a.shuffle_pos + 1u64 < a.shuffle_order.len() {
             let nxt = a.shuffle_order[a.shuffle_pos + 1u64]
@@ -808,6 +822,14 @@ pub fn App.is_liked_id(mut a: App, id: str) -> bool {
 pub fn App.toggle_heart(mut a: App, id: str) {
     if id.is_empty() { return }
     let was_liked = a.is_liked_id(id.clone())
+    if a.wave_active {
+        let mut_cur = false
+        if a.current is .Some(t) { if t.id == id { mut_cur = true } }
+        if mut_cur {
+            let tid = if a.current is .Some(t) { if t.album_id.is_empty() { t.id.clone() } else { "${t.id}:${t.album_id}" } } else { id.clone() }
+            a.wave_feedback(if was_liked { "unlike".clone() } else { "like".clone() }, tid, 0.0, 0.0)
+        }
+    }
     if was_liked {
         let kept: Vec<str> = []
         for x in a.heart_on { if x != id { kept.push(x.clone()) } }
@@ -948,6 +970,7 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
         }
         ACT_QUEUE_CLOSE => a.queue_open = false,
         ACT_QUEUE_JUMP => {
+            if a.wave_active { a.wave_feedback_finished("skip") }
             a.play_index(va)
             a.queue_open = false
         }
@@ -1106,6 +1129,11 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
         ACT_HEART_TRACK => a.toggle_heart(id),
         ACT_PLAYER_DISLIKE => {
             a.dislike_current = !a.dislike_current
+            if a.wave_active && a.current is .Some(t) {
+                let tid = if t.album_id.is_empty() { t.id.clone() } else { "${t.id}:${t.album_id}" }
+                let dur = t.duration_ms.to_f64() / 1000.0
+                a.wave_feedback(if a.dislike_current { "dislike".clone() } else { "undislike".clone() }, tid, a.player.current_s, dur)
+            }
             if a.logged_in && a.account.uid > 0u64 {
                 if a.current is .Some(t) {
                     if !t.id.is_empty() {
@@ -1189,7 +1217,7 @@ fn a_open_device_url(url: str) needs { std.sys.Process } {
 }
 
 pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
-    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs, std.sys.Process } {
     if reply.epoch != a.session { return }
     match reply.kind {
         JOB_ACCOUNT => {
@@ -1430,9 +1458,11 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
                     } else {
                         a.stream_quality_label = reply.aux.clone()
                         if a.wave_active {
-                            let tid = if a.current is .Some(t) { t.id.clone() } else { "" }
-                            let dur = if a.current is .Some(t) { t.duration_ms.to_f64() / 1000.0 } else { 0.0 }
-                            a.wave_feedback("trackStarted", tid, 0.0, dur)
+                            if a.current is .Some(t) {
+                                let tid = if t.album_id.is_empty() { t.id.clone() } else { "${t.id}:${t.album_id}" }
+                                let dur = t.duration_ms.to_f64() / 1000.0
+                                a.wave_feedback("trackStarted", tid, 0.0, dur)
+                            }
                         }
                     }
                 }
@@ -1704,7 +1734,6 @@ pub fn App.handle_key(mut a: App, code: u16, text: str, mods: u64) needs { blood
     else if code == 46u16 {
         if a.muted { a.player.set_volume(a.prev_volume); a.muted = false }
         else { a.prev_volume = if a.player.volume > 0.0 { a.player.volume } else { 0.8 }; a.player.set_volume(0.0); a.muted = true }
-        a.persist_settings()
     }
     else if code == 3u16 { if a.current is .Some(t) { a.toggle_heart(t.id.clone()) } }
     else if code == 2u16 {
@@ -1803,6 +1832,7 @@ pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
     needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
     a.frames += 1u64
     a.now_ms = std.perf.now_ns() / 1_000_000u64
+    a.now_iso = std.time.format_rfc3339(std.sys.Clock.wall())
     // Smooth scroll.
     let diff = a.scroll_target - a.scroll
     let factor = std.f32.min(1.0, dt * 16.0)
