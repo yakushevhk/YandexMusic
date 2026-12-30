@@ -1,7 +1,7 @@
 # Third-party notices
 
 This experimental subfolder (`blood/`) contains original application code. It builds with
-unmodified upstream Blood tools/packages and links the unmodified wgpu-native runtime. No
+unmodified upstream Blood tools/packages and links a wgpu-native runtime rebuilt from pinned upstream source with the local MemoryUsage device-hint patch. No
 Yandex Music service code, credentials, catalog data, cover art, lyrics, or audio is bundled.
 
 ## Blood 0.0.26 (toolchain and first-party packages)
@@ -23,9 +23,11 @@ Yandex Music service code, credentials, catalog data, cover art, lyrics, or audi
 - Release: `v29.0.1.1` (2026-06-23), `wgpu-linux-x86_64-release.zip`
 - License: dual MIT / Apache-2.0 (`LICENSES/wgpu-native-LICENSE.MIT`,
   `LICENSES/wgpu-native-LICENSE.APACHE`)
-- Used as `lib/libwgpu_native.so` by Blood's Linux `ui` package. The verified local prefix is
-  mounted into a private build namespace at `/usr/local/{include,lib}`; it is not installed
-  globally.
+- Used as `lib/libwgpu_native.so` by Blood's Linux `ui` package. The release prefix was
+  verified, then rebuilt locally from pinned source with `scripts/wgpu-native-memory-usage.patch`
+  (the upstream-documented MemoryUsage device hint) and stripped symbols. The verified local
+  prefix is mounted into a private build namespace at `/usr/local/{include,lib}`; it is not
+  installed globally.
 
 ## Reference study (not bundled)
 

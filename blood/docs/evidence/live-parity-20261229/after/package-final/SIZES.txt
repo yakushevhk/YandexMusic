@@ -1,0 +1,4 @@
+binary_bytes=1653496
+stage_extracted_bytes=17109992
+archive_bytes=4197436
+archive_sha256=8dfd1cd75961e2e8dc310e63ff03f833c1273671701d82a697657f5962c38618

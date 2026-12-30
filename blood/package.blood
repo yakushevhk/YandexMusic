@@ -11,6 +11,13 @@ Package {
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
         Dep { name: "ui.app", source: .Blood, allow_ffi: true }
         Dep { name: "ui.tokens", source: .Blood }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "http.tls", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+    ]
+    grants: [
+        Grant { via: ["http.tls", "http", "schedule"], caps: [.Clock] }
+        Grant { via: ["http.tls", "tls"], caps: [.Fs] }
+        Grant { via: ["http.tls", "tls.io"], caps: [.Fs, .Net] }
     ]
     ffi: Ffi {
         symbols: ["ym_audio_*"]

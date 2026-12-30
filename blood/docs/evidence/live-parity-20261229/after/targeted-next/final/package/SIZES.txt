@@ -1,0 +1,5 @@
+binary_bytes=1667208
+stage_extracted_bytes=17136988
+archive_bytes=4209564
+stage=/tmp/package-stage-v2/yandexmusic-blood
+archive=/tmp/yandexmusic-blood-0.3.0-linux-x86_64-v2.tar.gz

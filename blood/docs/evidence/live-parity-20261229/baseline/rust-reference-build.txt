@@ -1,0 +1,8 @@
+Rust implementation diff check: HEAD main 3d5abdc075c45dccc1349c5a7cb4a020f6b8467c is byte-identical to Rust reference commit 3d1bf99a0bf937ef8fe3f4c7909e4a5da4a53c25 for src/, Cargo.toml and Cargo.lock (`git diff --quiet` passes).
+
+Attempted read-only exact build command: cargo build --release --locked
+Host compiler: rustc 1.100.0 (0ef1bc386 2026-11-09), cargo 1.100.0
+Result: FAIL before linking, no Rust source changed. Compiler error:
+error[E0282]: type annotations needed for `&_` at src/app.rs:19997 in `.on_hover(cx.listener(move |this, hovered, _, cx| ...))`.
+
+Because the owner scope forbids Rust implementation changes, the repo was not patched. For baseline runtime comparison use the already downloaded signed-in Linux release binary v1.0.3 only as a visual/runtime reference fallback, and document that exact current-main Rust compilation is blocked by this compiler/source incompatibility unless a separate compiler-version baseline is established.

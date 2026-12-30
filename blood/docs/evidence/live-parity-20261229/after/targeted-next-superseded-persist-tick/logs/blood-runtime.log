@@ -1,0 +1,12 @@
+
+thread '<unnamed>' (210506) panicked at src/lib.rs:605:5:
+Error in wgpuSurfaceConfigure: Validation Error
+
+Caused by:
+  Surface does not support the adapter's queue family
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+fatal runtime error: failed to initiate panic, error 5, aborting
+blood crash: SIGABRT (signal 6) addr=0x3e80003364a
+backtrace:
+  #0 0x77698129691c

@@ -26,7 +26,7 @@ done
 # Subset Inter faces (hinted; Latin/Cyrillic/punctuation/symbols) + config; license lives in LICENSES/.
 cp "$ROOT"/fonts/*.ttf "$ROOT/fonts/fonts.conf" "$STAGE/fonts/"
 cp "$ROOT/README.md" "$STAGE/README.md"
-if [ -d "$ROOT/docs" ]; then cp -R "$ROOT/docs/." "$STAGE/docs/"; fi
+if [ -d "$ROOT/docs" ]; then cp -R "$ROOT/docs/." "$STAGE/docs/"; rm -rf "$STAGE/docs/evidence"; fi
 if [ -d "$ROOT/LICENSES" ]; then cp -R "$ROOT/LICENSES/." "$STAGE/LICENSES/"; fi
 [ -f "$ROOT/THIRD_PARTY_NOTICES.md" ] && cp "$ROOT/THIRD_PARTY_NOTICES.md" "$STAGE/THIRD_PARTY_NOTICES.md"
 [ -f "$ROOT/LICENSE" ] && cp "$ROOT/LICENSE" "$STAGE/LICENSE"
@@ -44,9 +44,28 @@ chmod 0755 "$STAGE/run.sh" "$STAGE/bin/yandexmusic-blood"
 cat > "$STAGE/VERSION.txt" <<VEROUT
 yandexmusic_blood $VER
 toolchain: Blood 0.0.26 (upstream tag v0.0.26, commit 5e39bf1df33b6f948a10ad29dc8060682bf0233d)
-wgpu-native: v29.0.1.1 (linux-x86_64 release)
+wgpu-native: v29.0.1.1 (pinned source rebuild + MemoryUsage hint patch, stripped)
 scope: local synthetic fixture prototype only; no Yandex service integration
 VEROUT
+BIN_SHA=$(sha256sum "$BIN" | awk '{print $1}')
+WGPU_SHA=$(sha256sum "$WGPU_LIB" | awk '{print $1}')
+BIN_BYTES=$(wc -c < "$BIN" | tr -d ' ')
+WGPU_BYTES=$(wc -c < "$WGPU_LIB" | tr -d ' ')
+cat > "$STAGE/SBOM.json" <<SBOMOUT
+{
+  "schema": "spdx-lite-evidence-v1",
+  "package": "yandexmusic-blood",
+  "version": "$VER",
+  "scope": "local synthetic fixture prototype; no network client, credentials, protected media, lyrics or artwork",
+  "components": [
+    {"name":"yandexmusic-blood","version":"$VER","bytes":$BIN_BYTES,"sha256":"$BIN_SHA"},
+    {"name":"wgpu-native","version":"29.0.1.1+memory-usage-hint","bytes":$WGPU_BYTES,"sha256":"$WGPU_SHA","license":"MIT OR Apache-2.0"},
+    {"name":"Blood toolchain","version":"0.0.26","license":"MIT","note":"build-time-only pinned upstream toolchain"},
+    {"name":"Inter","version":"subset hinted Latin/Cyrillic","license":"SIL OFL-1.1"}
+  ],
+  "license_files": ["LICENSE", "THIRD_PARTY_NOTICES.md", "LICENSES/"]
+}
+SBOMOUT
 ( cd "$STAGE" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS )
 mkdir -p "$(dirname "$ARCHIVE")"
 tar -C "$(dirname "$STAGE")" -czf "$ARCHIVE" yandexmusic-blood

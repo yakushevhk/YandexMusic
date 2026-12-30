@@ -1,0 +1,206 @@
+[
+  {
+    "app": "checkpoint",
+    "trial": 1,
+    "wall_to_exact_ms": 1064.032,
+    "app_cpu_ms_during_search": 4620.0,
+    "rss_delta_mib": 0.035,
+    "exact": true,
+    "details": {
+      "count_mean": 44.055,
+      "count_std": 49.805,
+      "row1_mean": 23.684,
+      "row1_std": 27.575,
+      "row2_mean": 18.0,
+      "row2_std": 0.0,
+      "expected_count": 1
+    }
+  },
+  {
+    "app": "latest",
+    "trial": 1,
+    "wall_to_exact_ms": 1089.127,
+    "app_cpu_ms_during_search": 5380.0,
+    "rss_delta_mib": 0.051,
+    "exact": true,
+    "details": {
+      "count_mean": 44.055,
+      "count_std": 49.805,
+      "row1_mean": 23.684,
+      "row1_std": 27.575,
+      "row2_mean": 18.0,
+      "row2_std": 0.0,
+      "expected_count": 1
+    }
+  },
+  {
+    "app": "latest",
+    "trial": 2,
+    "wall_to_exact_ms": 1034.323,
+    "app_cpu_ms_during_search": 5530.0,
+    "rss_delta_mib": 0.043,
+    "exact": true,
+    "details": {
+      "count_mean": 44.055,
+      "count_std": 49.805,
+      "row1_mean": 23.684,
+      "row1_std": 27.575,
+      "row2_mean": 18.0,
+      "row2_std": 0.0,
+      "expected_count": 1
+    }
+  },
+  {
+    "app": "checkpoint",
+    "trial": 2,
+    "wall_to_exact_ms": 1144.329,
+    "app_cpu_ms_during_search": 4510.0,
+    "rss_delta_mib": 0.039,
+    "exact": true,
+    "details": {
+      "count_mean": 44.055,
+      "count_std": 49.805,
+      "row1_mean": 23.684,
+      "row1_std": 27.575,
+      "row2_mean": 18.0,
+      "row2_std": 0.0,
+      "expected_count": 1
+    }
+  },
+  {
+    "app": "checkpoint",
+    "trial": 3,
+    "wall_to_exact_ms": 1049.905,
+    "app_cpu_ms_during_search": 4670.0,
+    "rss_delta_mib": 0.039,
+    "exact": true,
+    "details": {
+      "count_mean": 44.055,
+      "count_std": 49.805,
+      "row1_mean": 23.684,
+      "row1_std": 27.575,
+      "row2_mean": 18.0,
+      "row2_std": 0.0,
+      "expected_count": 1
+    }
+  },
+  {
+    "app": "latest",
+    "trial": 3,
+    "wall_to_exact_ms": 1162.324,
+    "app_cpu_ms_during_search": 5350.0,
+    "rss_delta_mib": 0.043,
+    "exact": true,
+    "details": {
+      "count_mean": 44.055,
+      "count_std": 49.805,
+      "row1_mean": 23.684,
+      "row1_std": 27.575,
+      "row2_mean": 18.0,
+      "row2_std": 0.0,
+      "expected_count": 1
+    }
+  },
+  {
+    "app": "latest",
+    "trial": 4,
+    "wall_to_exact_ms": 1097.303,
+    "app_cpu_ms_during_search": 5630.0,
+    "rss_delta_mib": 0.035,
+    "exact": true,
+    "details": {
+      "count_mean": 44.055,
+      "count_std": 49.805,
+      "row1_mean": 23.684,
+      "row1_std": 27.575,
+      "row2_mean": 18.0,
+      "row2_std": 0.0,
+      "expected_count": 1
+    }
+  },
+  {
+    "app": "checkpoint",
+    "trial": 4,
+    "wall_to_exact_ms": 1198.396,
+    "app_cpu_ms_during_search": 4640.0,
+    "rss_delta_mib": 0.035,
+    "exact": true,
+    "details": {
+      "count_mean": 44.055,
+      "count_std": 49.805,
+      "row1_mean": 23.684,
+      "row1_std": 27.575,
+      "row2_mean": 18.0,
+      "row2_std": 0.0,
+      "expected_count": 1
+    }
+  },
+  {
+    "app": "checkpoint",
+    "trial": 5,
+    "wall_to_exact_ms": 1058.501,
+    "app_cpu_ms_during_search": 4860.0,
+    "rss_delta_mib": 0.031,
+    "exact": true,
+    "details": {
+      "count_mean": 44.055,
+      "count_std": 49.805,
+      "row1_mean": 23.684,
+      "row1_std": 27.575,
+      "row2_mean": 18.0,
+      "row2_std": 0.0,
+      "expected_count": 1
+    }
+  },
+  {
+    "app": "latest",
+    "trial": 5,
+    "wall_to_exact_ms": 1124.269,
+    "app_cpu_ms_during_search": 5450.0,
+    "rss_delta_mib": 0.043,
+    "exact": true,
+    "details": {
+      "count_mean": 44.055,
+      "count_std": 49.805,
+      "row1_mean": 23.684,
+      "row1_std": 27.575,
+      "row2_mean": 18.0,
+      "row2_std": 0.0,
+      "expected_count": 1
+    }
+  },
+  {
+    "app": "latest",
+    "trial": 6,
+    "wall_to_exact_ms": 1165.012,
+    "app_cpu_ms_during_search": 5160.0,
+    "rss_delta_mib": 0.051,
+    "exact": true,
+    "details": {
+      "count_mean": 44.055,
+      "count_std": 49.805,
+      "row1_mean": 23.684,
+      "row1_std": 27.575,
+      "row2_mean": 18.0,
+      "row2_std": 0.0,
+      "expected_count": 1
+    }
+  },
+  {
+    "app": "checkpoint",
+    "trial": 6,
+    "wall_to_exact_ms": 1091.393,
+    "app_cpu_ms_during_search": 4860.0,
+    "rss_delta_mib": 0.035,
+    "exact": true,
+    "details": {
+      "count_mean": 44.055,
+      "count_std": 49.805,
+      "row1_mean": 23.684,
+      "row1_std": 27.575,
+      "row2_mean": 18.0,
+      "row2_std": 0.0,
+      "expected_count": 1
+    }
+  }
+]

@@ -13,6 +13,7 @@ import csv
 import json
 import os
 import subprocess
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -70,6 +71,30 @@ class Audit:
 
     def click(self, x: float, y: float, settle: float = 0.45) -> None:
         self.sb.click(int(round(x)), int(round(y)), settle, "blood")
+
+    def right_click(self, x: float, y: float, settle: float = 0.45) -> None:
+        env = self.sb.app_env("blood")
+        self.sb.activate_app(env)
+        ox, oy = self.sb.window_origin
+        self.sb.x("mousemove", str(ox + int(round(x))), str(oy + int(round(y))), env=env)
+        time.sleep(0.06)
+        self.sb.x("click", "3", env=env)
+        time.sleep(settle)
+
+    def drag(self, x1: float, y1: float, x2: float, y2: float, settle: float = 0.45) -> None:
+        env = self.sb.app_env("blood")
+        self.sb.activate_app(env)
+        ox, oy = self.sb.window_origin
+        self.sb.x("mousemove", str(ox + int(round(x1))), str(oy + int(round(y1))), "mousedown", "1", env=env)
+        time.sleep(0.08)
+        steps = 6
+        for i in range(1, steps + 1):
+            x = x1 + (x2 - x1) * i / steps
+            y = y1 + (y2 - y1) * i / steps
+            self.sb.x("mousemove", str(ox + int(round(x))), str(oy + int(round(y))), env=env)
+            time.sleep(0.04)
+        self.sb.x("mouseup", "1", env=env)
+        time.sleep(settle)
 
     def key(self, key: str, settle: float = 0.45) -> None:
         self.sb.key(key, settle, "blood")
@@ -202,12 +227,12 @@ def main() -> int:
         "1024_pl_like": mk(870, 301, 36, 36),
         "1024_pl_more": mk(918, 301, 36, 36),
         "1024_pl_addcur": mk(505, 345, 140, 28),
-        "1024_pl_delete": mk(660, 345, 90, 28),
-        "1024_pl_desc_field": mk(506, 389, 196, 36),
-        "1024_pl_desc_btn": mk(717, 389, 80, 36),
-        "1024_pl_priv_btn": mk(804, 389, 100, 36),
-        "1024_pl_cover_field": mk(506, 431, 196, 36),
-        "1024_pl_cover_btn": mk(717, 431, 80, 36),
+        "1024_pl_delete": mk(805, 345, 70, 28),
+        "1024_pl_desc_field": mk(506, 374, 196, 36),
+        "1024_pl_desc_btn": mk(717, 374, 80, 36),
+        "1024_pl_priv_btn": mk(804, 374, 100, 36),
+        "1024_pl_cover_field": mk(506, 418, 196, 36),
+        "1024_pl_cover_btn": mk(717, 418, 80, 36),
         "1024_pl_filter_field": mk(270, 500, 620, 36),
         "1024_pl_filter_all": mk(910, 500, 50, 36),
         "1024_pl_row0": mk(270, 562, 690, 56),
@@ -446,6 +471,28 @@ def main() -> int:
             return st["rms"] > 0.005, f"audio still playing after Up RMS {st['rms']}"
         audit.step("shell/keyboard", "Up volume", "press Up", lambda: audit.key("Up", 0.35), verify_volume_up)
         audit.step("shell/keyboard", "Down volume", "press Down", lambda: audit.key("Down", 0.35), verify_volume_up)
+        # Real accessible volume slider: drag inside the newly added yellow-accent control and
+        # assert the coalesced persisted numeric volume actually changed.
+        volume_rect = rects["1280_home_player_volume_slider"]
+        vx = volume_rect[0] + volume_rect[2] * 0.55
+        vy = volume_rect[1] + volume_rect[3] * 0.5
+        def persisted_volume():
+            state = audit.sb.home / ".config" / "yandexmusic-blood" / "state.json"
+            if not state.exists():
+                return None
+            try:
+                return int(json.loads(state.read_text(errors="replace")).get("volume_milli", -1))
+            except Exception:
+                return None
+        volume_before_drag = persisted_volume()
+        def verify_volume_drag(_b, _a, m):
+            deadline = time.time() + 1.5
+            vol = persisted_volume()
+            while time.time() < deadline and vol == volume_before_drag:
+                time.sleep(0.06)
+                vol = persisted_volume()
+            return vol is not None and 0 <= vol <= 1000 and vol != volume_before_drag, f"persisted volume {volume_before_drag}->{vol} after physical slider drag (MAE {m})"
+        audit.step("player", "volume slider drag", "drag volume slider thumb horizontally", lambda: audit.drag(vx, vy, vx + 14.0, vy, 0.75), verify_volume_drag)
         def verify_muted(_b, a, m):
             st = audit.capture_audio("mute", 0.5)
             return st["rms"] < 0.001 and m > 0.005, f"mute icon/state changed, monitor RMS {st['rms']} (MAE {m})"
@@ -475,6 +522,10 @@ def main() -> int:
             ("volume/mute", "1280_home_player_volume", audit.changed(0.005)),
         ]:
             c = click_center(rects[rectname])
+            if label == "next":
+                verify = verify_freq("click-next", 500, 545)
+            elif label == "prev":
+                verify = verify_freq("click-prev", 420, 460)
             audit.step("player", label, f"click {label} at ({c[0]:.0f},{c[1]:.0f})", lambda c=c: audit.click(*c, 0.5), verify or audit.changed(0.005))
             if label == "volume/mute":
                 # restore audible state for the subsequent detailed-click checks
@@ -558,7 +609,32 @@ def main() -> int:
         # --- Artist detail controls (we are now on ArtistDetail from card) ---
         def c_of(name: str):
             return click_center(rects[name])
-        audit.step("artist-detail", "back", "click back arrow", lambda: audit.click(*c_of("1024_ar_back"), 0.45), audit.changed(0.15))
+        back_x, back_y = c_of("1024_ar_back")
+        artist_before_nav = audit.grab(audit.refs / "artist-before-back-forward.png")
+        # detail-to-detail setup: open the pinned playlist from the global sidebar while on
+        # artist detail, so back lands on a page that physically has both nav arrows.
+        nav_pin = click_center(rects["1024_home_pin_0"])
+        audit.click(*nav_pin, 0.55)
+        pl_before_nav = audit.grab(audit.refs / "playlist-before-back-forward.png")
+        audit.step("playlist-detail", "back", "click back arrow", lambda: audit.click(back_x, back_y, 0.45), audit.changed(0.15))
+
+        def forward_restores_playlist(_before, after, _mae):
+            m = path_mae(pl_before_nav, after)
+            return m <= 2.5, f"forward restored playlist-detail view (MAE {m} vs pre-back reference)"
+
+        audit.step("playlist-detail", "forward", "click forward arrow", lambda: audit.click(back_x + 40.0, back_y, 0.45), forward_restores_playlist,
+                   note="Physical forward arrow on detail nav row after detail-to-detail back navigation")
+        # Global keyboard navigation: Alt+Left/Alt+Right work from any page, including
+        # non-detail pages that have no visible nav arrows.
+        audit.step("shell/keyboard", "Alt+Left back", "press alt+Left", lambda: audit.key("alt+Left", 0.45), audit.changed(0.15),
+                   note="Global keyboard back navigation bound to Alt+Left")
+
+        def forward_key_restores(_before, after, _mae):
+            m = path_mae(pl_before_nav, after)
+            return m <= 2.5, f"alt+Right restored playlist-detail view (MAE {m} vs pre-back reference)"
+
+        audit.step("shell/keyboard", "Alt+Right forward", "press alt+Right", lambda: audit.key("alt+Right", 0.45), forward_key_restores,
+                   note="Global keyboard forward navigation bound to Alt+Right")
         # reopen artist detail via card click
         audit.key("ctrl+3", 0.3)
         audit.click(516, 188, 0.35)
@@ -609,21 +685,110 @@ def main() -> int:
         audit.step("playlist-detail", "cover path input + apply", "type cover path + Cover", cover_edit, audit.changed(0.02))
         audit.step("playlist-detail", "Add current track", "click Add current", lambda: audit.click(*c_of("1024_pl_addcur"), 0.4), audit.changed(0.01), note="current track already in fixture playlist -> visible error notice")
         audit.step("playlist-detail", "Delete (blocked single playlist)", "click Delete", lambda: audit.click(*c_of("1024_pl_delete"), 0.4), audit.changed(0.01), note="single synthetic playlist protected -> error notice")
-        audit.step("playlist-detail", "Export (blocked)", "click Export", lambda: audit.click(*c_of("1024_pl_export"), 0.4), lambda b, a, m: (m > 0.01, f"visible blocked error notice (MAE {m})"), expect="BLOCKED", note="File dialog/export write not implemented in prototype")
+        def read_local_state():
+            state = audit.sb.home / ".config" / "yandexmusic-blood" / "state.json"
+            if not state.exists():
+                return {}
+            try:
+                return json.loads(state.read_text(errors="replace"))
+            except Exception:
+                return {}
+        def playlist_track_ids():
+            data = read_local_state()
+            pls = data.get("playlists") or []
+            return list(pls[0].get("track_ids", [])) if pls else []
+        def verify_playlist_first(expected: str):
+            def _v(_b, _a, m):
+                ids = playlist_track_ids()
+                return bool(ids) and ids[0] == expected, f"persisted playlist first={ids[0] if ids else '<missing>'}, expected {expected} (MAE {m})"
+            return _v
         # Per-row playlist controls: real clicks on heart/up/down/remove icons.
+        # Use 950px height here so the second row is not occluded by the player strip.
+        sb.x("windowsize", sb.window, "1024", "950", env=sb.app_env("blood"))
+        time.sleep(0.4)
+        sb.update_origin()
         audit.click(*c_of("1024_pl_filter_all"), 0.3)
-        audit.step("playlist-detail", "row heart like", "click row0 heart -> unlike", lambda: audit.click(891, 590, 0.4),
+        # Row controls move downward as edit/error notices appear. Locate the first
+        # visible yellow heart glyph in the real screenshot and derive the fixed row
+        # control positions from it instead of hard-coding a stale content offset.
+        probe = audit.grab()
+        pim = Image.open(probe).convert("RGB")
+        yellow = []
+        for yy in range(520, 830):
+            for xx in range(850, 920):
+                rr, gg, bb = pim.getpixel((xx, yy))
+                if rr > 180 and gg > 140 and bb < 80:
+                    yellow.append((xx, yy))
+        if not yellow:
+            raise RuntimeError("could not locate playlist row heart glyphs")
+        ymin = min(y for _x, y in yellow)
+        first_heart = [(x, y) for x, y in yellow if y < ymin + 24]
+        heart_x = round((min(x for x, _y in first_heart) + max(x for x, _y in first_heart)) / 2)
+        heart_y = round((min(y for _x, y in first_heart) + max(y for _x, y in first_heart)) / 2)
+        down_x = heart_x - 73
+        up_x = heart_x - 109
+        remove_x = heart_x - 36
+        grip_x = heart_x - 148
+        row1_y = heart_y + 60
+        audit.step("playlist-detail", "row heart like", "click row0 heart -> unlike", lambda: audit.click(heart_x, heart_y, 0.4),
                    lambda b, a, m: (m > 0.01, f"row heart toggled (MAE {m})"))
-        audit.step("playlist-detail", "row heart unlike", "click row0 heart -> like", lambda: audit.click(891, 590, 0.4),
+        audit.step("playlist-detail", "row heart unlike", "click row0 heart -> like", lambda: audit.click(heart_x, heart_y, 0.4),
                    lambda b, a, m: (m > 0.01, f"row heart toggled back (MAE {m})"))
-        audit.step("playlist-detail", "row reorder down", "click row0 down chevron", lambda: audit.click(838, 590, 0.45),
-                   lambda b, a, m: (m > 0.05, f"playlist row order changed (MAE {m})"))
-        audit.step("playlist-detail", "row reorder up", "click row1 up chevron", lambda: audit.click(810, 650, 0.45),
-                   lambda b, a, m: (m > 0.05, f"playlist row order restored (MAE {m})"))
-        audit.step("playlist-detail", "row remove", "click row0 remove icon", lambda: audit.click(862, 590, 0.45),
-                   lambda b, a, m: (m > 0.05, f"playlist row removed (MAE {m})"))
-        audit.passive("playlist-detail", "row drag/reorder/remove/heart icons", "row controls exercised above", "PASS",
-                      "heart like/unlike, up/down reorder and remove all worked via real clicks; pointer drag gesture not implemented (grip is decorative; buttons reorder)", note="verified by real click steps above")
+        audit.step("playlist-detail", "row reorder down", "click row0 down chevron", lambda: audit.click(down_x, heart_y, 0.45),
+                   verify_playlist_first("tone-beta"))
+        audit.step("playlist-detail", "row reorder up", "click row1 up chevron", lambda: audit.click(up_x, row1_y, 0.45),
+                   verify_playlist_first("tone-alpha"))
+        audit.step("playlist-detail", "row remove", "click row0 remove icon", lambda: audit.click(remove_x, heart_y, 0.45),
+                   verify_playlist_first("tone-beta"))
+        audit.step("playlist-detail", "row drag reorder", "drag row0 grip down one row", lambda: audit.drag(grip_x, heart_y, grip_x, row1_y, 0.55),
+                   verify_playlist_first("tone-gamma"))
+        audit.step("playlist-detail", "row context menu", "right-click playlist row", lambda: audit.right_click(700, heart_y, 0.45),
+                   lambda b, a, m: (m > 0.05, f"playlist row context menu opened (MAE {m})"))
+        audit.step("playlist-detail", "row context menu escape", "press Escape", lambda: audit.key("Escape", 0.4),
+                   lambda b, a, m: (m > 0.05, f"playlist row context menu closed (MAE {m})"))
+        def verify_export_file(_b, _a, m):
+            out = audit.sb.home / ".config" / "yandexmusic-blood" / "playlist-export.json"
+            ok = out.exists() and out.stat().st_size > 20 and m > 0.005
+            return ok, f"playlist-export.json written bytes={out.stat().st_size if out.exists() else 0} (MAE {m})"
+        audit.step("playlist-detail", "Export writes file", "click Export", lambda: audit.click(*c_of("1024_pl_export"), 0.65), verify_export_file,
+                   note="Local state-dir JSON/CSV/TXT export; no protected content")
+        def wait_state_text(marker: str, timeout: float = 3.0) -> str:
+            # Persistence is intentionally coalesced (300ms debounce, worst-case one extra
+            # 1s tick for order-driven mutations). Poll instead of reading once at a fixed
+            # instant so the verifier tests durable state, not write timing.
+            state = audit.sb.home / ".config" / "yandexmusic-blood" / "state.json"
+            deadline = time.monotonic() + timeout
+            txt = ""
+            while time.monotonic() < deadline:
+                if state.exists():
+                    txt = state.read_text(errors="replace")
+                    if marker in txt:
+                        return txt
+                time.sleep(0.15)
+            return txt
+
+        def verify_import_playlist(_b, _a, m):
+            txt = wait_state_text("pl-imported-")
+            ok = "pl-imported-" in txt and m > 0.01
+            return ok, f"imported playlist persisted in local state (MAE {m})"
+        audit.step("playlist-detail", "Import playlist JSON", "click Import JSON", lambda: audit.click(744, 320, 0.65), verify_import_playlist,
+                   note="Roundtrip imports the just-exported deterministic fixture playlist")
+        audit.step("playlist-detail", "Import local WAV missing file error", "click Import WAV without import.wav", lambda: audit.click(735, 365, 0.45),
+                   lambda b, a, m: (m > 0.005, f"missing local WAV produces explicit error (MAE {m})"),
+                   note="Secure fixed-path local import surface; valid authorized WAV is physically tested next")
+        def valid_wav_import():
+            state_dir = audit.sb.home / ".config" / "yandexmusic-blood"
+            state_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(shared["dir"] / "tone-alpha.wav", state_dir / "import.wav")
+            audit.click(735, 365, 0.65)
+        def verify_wav_import(_b, _a, m):
+            state_dir = audit.sb.home / ".config" / "yandexmusic-blood"
+            copied = state_dir / "local-import-1.wav"
+            txt = wait_state_text("local-import-1")
+            ok = copied.exists() and copied.stat().st_size > 100 and "local-import-1" in txt and m > 0.005
+            return ok, f"local WAV copied bytes={copied.stat().st_size if copied.exists() else 0}, persisted={'local-import-1' in txt} (MAE {m})"
+        audit.step("playlist-detail", "Import valid local WAV", "copy synthetic import.wav and click Import WAV", valid_wav_import, verify_wav_import,
+                   note="Authorized synthetic nonmusical PCM copied only inside isolated state dir; decoder validates before import")
         # State persistence across navigation: renamed/edited playlist survives Home round-trip.
         held_pl = audit.grab()
         pin1024 = rects["1024_home_pin_0"]
@@ -656,6 +821,10 @@ def main() -> int:
         audit.step("album-detail", "track row click", "click first album track row", lambda: audit.click(*c_of("1024_album_row0"), 0.5), lambda b, a, m: (m > 0.005 and audit.audio_sink(), f"row click changed state MAE {m}")[0:2])
         audit.ensure_paused()
 
+        sb.x("windowsize", sb.window, "1024", "800", env=sb.app_env("blood"))
+        time.sleep(0.4)
+        sb.update_origin()
+
         # --- Chart / Stations / NonMusic / Help / NowPlaying queue ---
         audit.ensure_paused()
         audit.key("ctrl+4", 0.4)
@@ -685,19 +854,37 @@ def main() -> int:
         audit.click(480, 260, 0.6)  # liked hero starts 7-track queue
         time.sleep(0.2)
         audit.key("q", 0.5)
-        audit.step("queue", "queue row jump", "click queue row q_2", lambda: audit.click(*c_of("1024_np_queue"), 0.55), lambda b, a, m: (m > 0.05, f"queue selection/playback changed MAE {m}"))
+        audit.step("queue", "queue row jump", "click second upcoming queue row body", lambda: audit.click(650, 352, 0.55), lambda b, a, m: (m > 0.05, f"queue selection/playback changed MAE {m}"))
         audit.ensure_paused()
         # Queue per-row controls (drag grip decorative; up/down chevrons, heart, remove, clear are clickable).
-        audit.step("queue", "queue row move down", "click down on first upcoming row", lambda: audit.click(861, 291, 0.45),
+        audit.step("queue", "queue row move down", "click down on first upcoming row", lambda: audit.click(838, 291, 0.45),
                    lambda b, a, m: (m > 0.02, f"queue order changed (MAE {m})"))
-        audit.step("queue", "queue row move up", "click up on next row", lambda: audit.click(837, 351, 0.45),
+        audit.step("queue", "queue row move up", "click up on next row", lambda: audit.click(804, 351, 0.45),
                    lambda b, a, m: (m > 0.02, f"queue order restored (MAE {m})"))
-        audit.step("queue", "queue row remove", "click remove on first upcoming row", lambda: audit.click(913, 291, 0.45),
+        audit.step("queue", "queue row remove", "click remove on first upcoming row", lambda: audit.click(908, 291, 0.45),
                    lambda b, a, m: (m > 0.05, f"queue row removed (MAE {m})"))
-        audit.step("queue", "queue row heart", "click heart on first upcoming row", lambda: audit.click(891, 291, 0.4),
+        audit.step("queue", "queue row heart", "click heart on first upcoming row", lambda: audit.click(873, 291, 0.4),
                    lambda b, a, m: (m > 0.01, f"queue row like toggled (MAE {m})"))
-        audit.step("queue", "queue row heart restore", "click heart again", lambda: audit.click(891, 291, 0.4),
+        audit.step("queue", "queue row heart restore", "click heart again", lambda: audit.click(873, 291, 0.4),
                    lambda b, a, m: (m > 0.01, f"queue row like restored (MAE {m})"))
+        qdrag_before = {}
+        def queue_drag_action():
+            data = read_local_state()
+            qdrag_before["queue"] = list(data.get("queue", []))
+            qdrag_before["pos"] = int(data.get("queue_pos", 0))
+            audit.drag(770, 291, 770, 351, 0.55)
+        def verify_queue_drag(_b, _a, m):
+            before = qdrag_before.get("queue", [])
+            after = list(read_local_state().get("queue", []))
+            pos = int(qdrag_before.get("pos", 0)) + 1
+            diffs = [i for i in range(min(len(before), len(after))) if before[i] != after[i]]
+            swapped = len(after) == len(before) and len(diffs) == 2 and diffs[1] == diffs[0] + 1 and after[diffs[0]] == before[diffs[1]] and after[diffs[1]] == before[diffs[0]]
+            return swapped, f"persisted queue adjacent rows swapped={swapped} diff={diffs} before={before[:5]} after={after[:5]} (MAE {m})"
+        audit.step("queue", "queue row drag reorder", "drag first upcoming row grip down", queue_drag_action, verify_queue_drag)
+        audit.step("queue", "queue row context menu", "right-click first upcoming queue row", lambda: audit.right_click(700, 291, 0.45),
+                   lambda b, a, m: (m > 0.05, f"queue context menu opened (MAE {m})"))
+        audit.step("queue", "queue row context escape", "press Escape", lambda: audit.key("Escape", 0.4),
+                   lambda b, a, m: (m > 0.05, f"queue context menu closed (MAE {m})"))
         audit.step("queue", "NowPlaying close chevron", "click close chevron", lambda: audit.click(*c_of("1024_np_close"), 0.45), audit.changed(0.1))
         # Reopen queue and verify Clear queue button empties the queue with a real click.
         audit.key("q", 0.5)
@@ -708,12 +895,28 @@ def main() -> int:
 
         # --- Search detailed at 1024 ---
         audit.ensure_paused()
+        def suggestion_flow():
+            audit.key("ctrl+f", 0.35)
+            audit.click(*c_of("1024_search_field"), 0.2)
+            audit.type_text("tone", 0.03)
+            time.sleep(0.12)
+            audit.click(500, 160, 0.1)
+            time.sleep(0.8)
+        audit.step("search", "suggestion apply", "type tone and click first live suggestion", suggestion_flow,
+                   lambda b, a, m: (m > 0.05, f"suggestion applied into results (MAE {m})"),
+                   note="Synthetic fixture suggestions; no network/import-link provider")
         audit.key("ctrl+f", 0.45)
         audit.click(*c_of("1024_search_field"), 0.25)
+        audit.key("ctrl+a", 0.12)
         audit.type_text("tone", 0.1)
         time.sleep(0.75)
         res_shot = audit.grab(audit.shots / "1024-search-results.png")
         audit.record("search", "results state", "type tone", "PASS", "results rendered (screenshot saved)", None, res_shot, None)
+        audit.step("search", "result context menu", "right-click first result row", lambda: audit.right_click(*c_of("1024_search_row0"), 0.45),
+                   lambda b, a, m: (m > 0.05, f"result context menu opened (MAE {m})"))
+        audit.step("search", "context add queue", "click Add to queue in context menu", lambda: audit.click(800, 413, 0.5),
+                   lambda b, a, m: (m > 0.03, f"context Add to queue changed player/queue state (MAE {m})"))
+        audit.ensure_paused()
         # Start from Tracks (All is active initially, so clicking All first would be a no-op);
         # end by returning to All so the default state is restored.
         for label, rname in [("Tracks", "1024_sf_tracks"), ("Albums", "1024_sf_albums"),
@@ -751,41 +954,72 @@ def main() -> int:
         audit.key("ctrl+5", 0.4)
         for label, rname, verify in [
             ("lite toggle", "1024_set_lite", audit.changed(0.005)),
-            ("crossfade toggle", "1024_set_cross", audit.changed(0.005)),
+            ("crossfade unsupported row", "1024_set_cross", audit.changed(0.005)),
+            ("playback speed row", "__speed__", audit.changed(0.01)),
             ("hotkeys row", "1024_set_hotkeys", audit.changed(0.1)),
         ]:
-            cx, cy = c_of(rname)
+            if rname == "__speed__":
+                cx, cy = 500, 462
+            else:
+                cx, cy = c_of(rname)
             audit.step("settings", label, f"click {label}", lambda x=cx, y=cy: audit.click(x, y, 0.45), verify)
-            if label == "hotkeys row":
+            if label in ("hotkeys row", "crossfade unsupported row"):
                 # overlay opened; close with Escape
                 audit.key("Escape", 0.35)
+        for i in range(3):
+            audit.click(500, 462, 0.15)
+        # Restore lite mode so later visual captures use the default full-quality mesh.
+        audit.step("settings", "lite toggle restore", "click lite toggle again", lambda: audit.click(*c_of("1024_set_lite"), 0.4), audit.changed(0.005))
         # Equalizer row opens an honest unsupported-DSP overlay; close button works.
         audit.step("settings", "equalizer row", "click Equalizer row", lambda: audit.click(400, 285, 0.45),
                    lambda b, a, m: (m > 0.05, f"honest equalizer overlay opened (MAE {m})"))
         audit.step("settings", "equalizer close", "click overlay Close button", lambda: audit.click(300, 578, 0.4),
                    lambda b, a, m: (m > 0.05, f"equalizer overlay closed (MAE {m})"))
-        audit.step("settings", "about row", "click About row", lambda: audit.click(400, 505, 0.4),
+        audit.step("settings", "about row", "click About row", lambda: audit.click(400, 620, 0.4),
                    lambda b, a, m: (m > 0.05, f"about overlay opened (MAE {m})"))
         audit.key("Escape", 0.35)
         cax, cay = c_of("1024_set_adv")
         cax = 400
-        audit.step("settings", "advanced row", "click Advanced settings", lambda: audit.click(cax, cay, 0.5), audit.changed(0.05))
-        # advanced panel controls visible at 950 height; coords from rect dump 1024x800 relative y; same top positions
-        # theme toggle at (711,691), lang (711,747), sidebar row center (500,804)
+        # Advanced panel is below the fold after the new speed/miniplayer rows;
+        # physically wheel-scroll it into view before clicking controls.
+        def scroll_settings_down(n=7):
+            audit.sb.x("mousemove", "700", "500", env=audit.sb.app_env("blood"))
+            for _ in range(n):
+                audit.sb.x("click", "5", env=audit.sb.app_env("blood"))
+                time.sleep(0.05)
+            time.sleep(0.35)
+        def open_advanced_visible():
+            audit.click(cax, cay, 0.2)
+            scroll_settings_down(7)
+        audit.step("settings", "advanced row", "click Advanced settings and scroll panel into view", open_advanced_visible, audit.changed(0.05))
         def verify_set_light(_b, a, m):
             im = Image.open(a).convert("RGB")
             px = im.getpixel((80, 400))
             return sum(px) > 500, f"light theme background {px}"
-        audit.step("settings", "dark theme toggle", "click Dark theme switch", lambda: audit.click(725, 690, 0.5), verify_set_light)
+        audit.step("settings", "dark theme toggle", "click Dark theme switch", lambda: audit.click(711, 720, 0.5), verify_set_light)
         def verify_set_dark(_b, a, m):
             im = Image.open(a).convert("RGB")
             px = im.getpixel((80, 400))
             return sum(px) < 120, f"dark theme background {px}"
-        audit.step("settings", "dark theme toggle back", "click theme switch again", lambda: audit.click(725, 690, 0.5), verify_set_dark)
-        audit.step("settings", "language toggle", "click Russian interface switch", lambda: audit.click(725, 747, 0.5), audit.changed(0.02))
-        audit.step("settings", "language toggle back", "click language switch again in English layout", lambda: audit.click(710, 735, 0.5), audit.changed(0.02))
-        audit.step("settings", "collapse sidebar row", "click Collapse sidebar row", lambda: audit.click(480, 804, 0.45), audit.changed(0.05))
-        audit.step("settings", "expand sidebar row", "click Collapse sidebar again", lambda: audit.click(480, 804, 0.45), audit.changed(0.05))
+        audit.step("settings", "dark theme toggle back", "click theme switch again", lambda: audit.click(711, 720, 0.5), verify_set_dark)
+        for idx, label in enumerate(["EN", "KK", "UZ", "RU"]):
+            audit.step("settings/locale", f"language row cycles to {label}", f"click interface language row ({idx+1}/4)", lambda: audit.click(500, 765, 0.45), audit.changed(0.02))
+        audit.step("settings", "collapse sidebar row", "click Collapse sidebar row", lambda: audit.click(500, 815, 0.45), audit.changed(0.05))
+        audit.step("settings", "expand sidebar row", "click Collapse sidebar again", lambda: audit.click(500, 815, 0.45), audit.changed(0.05))
+        # New compact player and command palette are real in-window modes.
+        audit.key("ctrl+5", 0.25)
+        audit.step("settings", "miniplayer row", "click Miniplayer row", lambda: audit.click(500, 532, 0.5),
+                   lambda b, a, m: (m > 0.15, f"compact miniplayer mode opened (MAE {m})"))
+        audit.step("settings", "miniplayer escape", "press Escape to restore full interface", lambda: audit.key("Escape", 0.45),
+                   lambda b, a, m: (m > 0.15, f"miniplayer closed (MAE {m})"))
+        def palette_chart():
+            audit.key("ctrl+k", 0.35)
+            audit.click(500, 101, 0.15)
+            audit.type_text("чарт", 0.2)
+            audit.click(500, 145, 0.5)
+        audit.step("settings", "command palette chart", "Ctrl+K, type chart, click command", palette_chart,
+                   lambda b, a, m: (m > 0.15, f"command palette dispatched Chart navigation (MAE {m})"))
+        audit.key("ctrl+5", 0.3)
         audit.step("settings", "provider line (static)", "verify provider info text", lambda: None, lambda b, a, m: (True, "provider line rendered from local/mock boundary"), expect="PASS", note="static status text")
 
         # --- 1024 search results row & queue already done; keyboard Ctrl+Tab filter cycle ---
@@ -846,6 +1080,7 @@ def main() -> int:
         time.sleep(0.45)
         sb.update_origin()
         audit.key("ctrl+3", 0.35)
+        audit.click(872, 130, 0.35)  # Overview tab (wide header row, measured x); Show all is not present on Tracks
         # Show all visible at 1440 on library Overview
         r = rects["1440_lib_showall"]
         audit.step("library/1440", "Show all button", "click Show all", lambda: audit.click(*click_center(r), 0.45), audit.changed(0.1))
@@ -856,14 +1091,34 @@ def main() -> int:
         audit.step("shell/sidebar", "pinned artist", "click pinned artist at 1440", lambda: audit.click(128, 644, 0.5), audit.changed(0.15))
 
         # --- Import / unsupported features explicit inventory ---
-        audit.passive("import", "playlist import control", "not present in Blood UI", "BLOCKED", "No import button/file dialog in Blood prototype; Rust reference playlist import flow not ported. Local fixture only.", "Safe boundary: no file system import/export in synthetic scope")
-        audit.passive("playlist-detail", "export writes file", "blocked by design in Blood UI", "BLOCKED", "Export button shows visible blocked error; no file dialog/write capability wired", "")
+        audit.passive("import", "playlist import control", "implemented and exercised above", "PASS", "Import JSON roundtrips the deterministic playlist export inside the isolated state directory; no picker or external service", "verified by real click/file assertion above")
+        audit.passive("playlist-detail", "export writes file", "implemented and exercised above", "PASS", "Export writes playlist-export.json/csv/txt inside the isolated state directory; no protected content", "verified by real click/file assertion above")
         audit.passive("player", "lyrics control", "disabled in player strip", "BLOCKED", "Lyrics icon is disabled (lyricsAvailable=false synthetic fixture; no lyrics fetch)", "")
-        audit.passive("queue", "remove/clear/reorder controls", "exercised above via real clicks", "PASS", "Queue row up/down reorder, remove, heart like and Clear queue all worked via real clicks; pointer drag gesture remains decorative grip", "verified by real click steps above")
+        audit.passive("queue", "remove/clear/reorder controls", "exercised above via real clicks", "PASS", "Queue row up/down reorder, remove, heart like and Clear queue all worked via real clicks; pointer drag gesture is physically exercised above", "verified by real click steps above")
         audit.passive("settings", "equalizer/about rows", "functional overlays exercised above", "PASS", "Equalizer opens explicit honest unsupported-DSP overlay (no fake sliders); About shows real app/provider/license info; both close via button/Escape", "verified by real click steps above")
         audit.passive("library", "library filter/sort", "functional controls exercised above", "PASS", "Collection filter filters cards to empty state, clearing restores them; sort buttons switch active order via real clicks; create playlist still functional", "verified by real click steps above")
         audit.passive("nonmusic", "collection cards", "clickable (tested above)", "PASS", "Synthetic Shelf / New Episodes cards start synthetic playback", "covered by nonmusic card click steps")
-        audit.passive("search", "suggestions/import link", "not implemented", "BLOCKED", "No Yandex link import/suggestions in local-only prototype", "")
+        audit.passive("search", "suggestions/import link", "suggestions implemented; external link import unsupported", "PARTIAL", "Synthetic fixture suggestions are physically exercised above. Yandex/URL import remains unsupported because no authorized provider/file dialog integration exists in this local prototype.", "")
+
+        # --- Restart persistence: light theme + edited playlist state must survive relaunch ---
+        audit.key("ctrl+1", 0.3)
+        audit.key("t", 0.45)  # dark -> light
+        state_path = sb.home / ".config" / "yandexmusic-blood" / "state.json"
+        deadline = time.time() + 2.0
+        while time.time() < deadline and not state_path.exists():
+            time.sleep(0.05)
+        sb.stop_app()
+        sb.launch_blood("dark", 1280, 800, shared["dir"])
+        time.sleep(0.4)
+        restart_after = audit.grab(audit.shots / "restart-persistence-after.png")
+        def restart_ok():
+            im = Image.open(restart_after).convert("RGB")
+            px = im.getpixel((80, 400))
+            txt = state_path.read_text(errors="replace") if state_path.exists() else ""
+            return sum(px) > 500 and "Audit Renamed Playlist" in txt, f"restored light pixel={px}, renamed playlist persisted={'Audit Renamed Playlist' in txt}"
+        ok, detail = restart_ok()
+        audit.record("state-persistence", "restart restore", "toggle light, stop app, relaunch same HOME", "PASS" if ok else "FAIL", detail, None, restart_after, None)
+        audit.key("t", 0.45)  # restore dark for quit-path baselines
 
         # --- Quit paths on fresh separate launches (window close X and Ctrl+Q) ---
         # Window close X by real click
@@ -901,6 +1156,9 @@ def main() -> int:
         summary = {
             "generated_at": ev.now_iso(),
             "platform": "Linux x86_64 X11 Xvfb 1600x1000 + openbox + dummy compositor selector, Mesa lavapipe software Vulkan, PulseAudio null sink; synthetic fixture only",
+            "blood_binary": str(Path(args.blood_binary).resolve()),
+            "blood_binary_sha256": ev.sha256_file(Path(args.blood_binary)),
+            "wgpu_lib": str(Path(args.wgpu_lib).resolve()),
             "total": len(audit.records),
             "passed": sum(1 for r in audit.records if r["status"] == "PASS"),
             "failed": sum(1 for r in audit.records if r["status"] == "FAIL"),

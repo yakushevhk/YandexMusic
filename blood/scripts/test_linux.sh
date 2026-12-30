@@ -17,10 +17,11 @@ if [ -z "${BLOOD_BUILD_LOCK_HELD:-}" ] && command -v flock >/dev/null 2>&1; then
 fi
 mkdir -p "$WORK/out" "$BUILD_HOME"
 AVAIL=$(df -B1 --output=avail "$WORK" | tail -1 | tr -d ' ')
-[ "$AVAIL" -ge 16106127360 ] || { echo "free disk below 15 GiB on $WORK" >&2; exit 1; }
-cat > "$WORK/wgpu-clang" <<'EOF'
+[ "$AVAIL" -ge 2147483648 ] || { echo "free disk below 2 GiB on $WORK" >&2; exit 1; }
+CLANG_BIN=${BLOOD_CLANG:-$(command -v clang || command -v clang-19 || printf clang)}
+cat > "$WORK/wgpu-clang" <<EOF
 #!/bin/sh
-exec clang -DUI_LINUX_HAS_WGPU=1 -I/usr/local/include -L/usr/local/lib "$@"
+exec $CLANG_BIN -DUI_LINUX_HAS_WGPU=1 -I/usr/local/include -L/usr/local/lib "\$@"
 EOF
 chmod 0755 "$WORK/wgpu-clang"
 
@@ -30,6 +31,15 @@ export BLOOD_JOBS=2
 
 if [ "$(id -u)" = "0" ]; then
     chown -R 65534:65534 "$BUILD_HOME" "$WORK/wgpu-clang"
+    # Tests run as unprivileged nobody: every ancestor of the checkout must be
+    # traversable. CI runners keep /home/runner mode 750, which otherwise makes
+    # the package loader fail with errno 13 while inspecting parent directories.
+    _ancestor="$ROOT"
+    while [ "$_ancestor" != "/" ] && [ -n "$_ancestor" ]; do
+        chmod o+x "$_ancestor" 2>/dev/null || true
+        _ancestor=$(dirname "$_ancestor")
+    done
+    chmod -R a+rX "$ROOT"
     setpriv --reuid=65534 --regid=65534 --clear-groups env \
         HOME="$BUILD_HOME" XDG_CACHE_HOME="$BUILD_HOME/.cache" XDG_CONFIG_HOME="$BUILD_HOME/.config" \
         PATH="$(dirname "$BLOOD"):/usr/bin:/bin" "$BLOOD" pkg fetch

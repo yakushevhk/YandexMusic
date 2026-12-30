@@ -1,0 +1,19 @@
+{
+  "checkpoint": {
+    "path": "/home/ubuntu/.cache/yandexfast-blood/work/out-checkpoint769/yandexmusic-blood",
+    "bytes": 1653496,
+    "sha256": "f0d600b2f7145a1666a9fe33930050ded66b63e6c15fa7b45d4396223e7ea0d6"
+  },
+  "latest_final": {
+    "path": "/home/ubuntu/.cache/yandexfast-blood/work/out-after/yandexmusic-blood",
+    "bytes": 1656440,
+    "sha256": "fff4ce378312b626b2824a96c7145ca47caa914a04d5885c11a7d43b1dfe54f8"
+  },
+  "wgpu": {
+    "path": "/home/ubuntu/.cache/yandexfast-blood/work/wgpu-native-hint/lib/libwgpu_native.so",
+    "bytes": 7675712,
+    "sha256": "547f4f8b7b050f53b01519688992a8ab32bedcc69cee86990b196e3fabb6419b"
+  },
+  "toolchain": "blood 0.0.26 (#9278c48e, store vintage #33f2e756)",
+  "source_freeze_note": "latest_final binary includes search index/cache, Unicode lowercasing, bounded sixty-row paging for large track/detail/queue surfaces, coalesced atomic persistence, volume slider and yellow accent slider rendering"
+}

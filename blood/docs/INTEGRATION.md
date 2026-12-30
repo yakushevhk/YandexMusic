@@ -14,6 +14,17 @@ Authorization is a local **mock device-flow state machine only** (`src/auth.bloo
 sends a request, shows a real Yandex activation code, or stores/display any bearer/refresh/secret
 value.
 
+Local persistence is intentionally non-secret: `state.json` in the user-controlled state
+directory (`BLOOD_MUSIC_STATE_DIR`, otherwise `~/.config/yandexmusic-blood`) contains only UI
+preferences, synthetic fixture library indices/playlists, queue position and validated imported
+local WAV metadata. It is capped at 4 MiB, schema-checked, written atomically and contains no
+credential fields. Imported WAV bytes are accepted only through the explicit local
+`import.wav` handoff in that directory, bounded to 32 MiB, decoded/validated as PCM WAV, copied
+to generated `state:local-import-N.wav` names and never resolved through `..` or nested paths.
+`state.json`, `import.wav` and `playlist-export.json` are `lstat`-checked as regular files;
+symlinks/directories are rejected, and state/export writes use atomic replace rather than
+following pre-existing symlink leaves.
+
 ## Authorized Yandex ID device flow (documented boundary, mock only)
 
 The only Yandex authorization contract consulted is the official published Yandex ID

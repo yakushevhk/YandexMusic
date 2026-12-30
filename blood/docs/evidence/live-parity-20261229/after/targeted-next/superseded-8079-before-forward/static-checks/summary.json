@@ -1,0 +1,14 @@
+{
+  "check_frozen_all_errors": true,
+  "test_linux_script": true,
+  "tests_executed": 61,
+  "tests_passed": 61,
+  "tests_failed": 0,
+  "lint_advice_only": true,
+  "frozen_build_reproduced_exact_sha256": true,
+  "binary_sha256": "8079e7e23e87ecfccf65bd59896f432d180319d387752c94d60124e08060abea",
+  "logs": [
+    "test-linux.log",
+    "build-linux.log"
+  ]
+}

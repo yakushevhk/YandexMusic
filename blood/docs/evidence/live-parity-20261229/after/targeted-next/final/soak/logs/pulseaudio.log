@@ -1,0 +1,4 @@
+W: [pulseaudio] authkey.c: Failed to open cookie file '/tmp/soak-v4/followup-home/.config/pulse/cookie': No such file or directory
+W: [pulseaudio] authkey.c: Failed to load authentication key '/tmp/soak-v4/followup-home/.config/pulse/cookie': No such file or directory
+W: [pulseaudio] authkey.c: Failed to open cookie file '/tmp/soak-v4/followup-home/.pulse-cookie': No such file or directory
+W: [pulseaudio] authkey.c: Failed to load authentication key '/tmp/soak-v4/followup-home/.pulse-cookie': No such file or directory

@@ -1,0 +1,13 @@
+{
+  "generated_at": "2026-12-29T19:23:07.213126+00:00",
+  "binary_sha256": "f0d600b2f7145a1666a9fe33930050ded66b63e6c15fa7b45d4396223e7ea0d6",
+  "binary_bytes": 1653496,
+  "sequence": "fresh Xvfb launch; Ctrl+5 settings; Ctrl+K; click palette input center (500,101); type Cyrillic \"\u0447\u0430\u0440\u0442\"; click first command (500,145)",
+  "observed": "palette input accepted Cyrillic text (xdotool visibly delivered prefix \u0447\u0430\u0440, enough to filter), filtered command list showed \u0427\u0430\u0440\u0442, and click navigated to Chart page",
+  "status": "PASS",
+  "evidence": [
+    "palette-chart-filtered.png",
+    "palette-chart-after.png"
+  ],
+  "note": "Corrects interaction-audit row 191 harness coordinate artifact; application behavior verified on final binary."
+}

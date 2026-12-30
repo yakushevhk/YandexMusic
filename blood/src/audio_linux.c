@@ -20,15 +20,21 @@ typedef struct {
     uint8_t paused;
     uint8_t ended;
     uint8_t error;
+    uint64_t generation;
 } AudioStatus;
 
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_cv = PTHREAD_COND_INITIALIZER;
 static float *g_samples = NULL;
+static float *g_next_samples = NULL;
 static uint64_t g_frames = 0;
+static uint64_t g_next_frames = 0;
 static uint64_t g_pos = 0;
 static uint32_t g_rate = 48000;
 static uint32_t g_channels = 2;
+static uint32_t g_next_rate = 0;
+static uint32_t g_next_channels = 0;
+static uint64_t g_generation = 0;
 static float g_volume = 0.75f;
 static int g_stop = 0;
 static int g_paused = 0;
@@ -88,6 +94,19 @@ static void *audio_worker(void *arg) {
             break;
         }
         if (g_pos >= g_frames) {
+            if (g_next_samples != NULL && g_next_frames > 0 && g_next_rate == g_rate && g_next_channels == g_channels) {
+                free(g_samples);
+                g_samples = g_next_samples;
+                g_frames = g_next_frames;
+                g_next_samples = NULL;
+                g_next_frames = 0;
+                g_next_rate = 0;
+                g_next_channels = 0;
+                g_pos = 0;
+                g_generation++;
+                pthread_mutex_unlock(&g_mu);
+                continue;
+            }
             pthread_mutex_unlock(&g_mu);
             snd_pcm_drain(pcm);
             pthread_mutex_lock(&g_mu);
@@ -166,6 +185,11 @@ static void stop_locked_detach(void) {
     pthread_mutex_unlock(&g_mu);
     if (joinable) pthread_join(th, NULL);
     pthread_mutex_lock(&g_mu);
+    free(g_next_samples);
+    g_next_samples = NULL;
+    g_next_frames = 0;
+    g_next_rate = 0;
+    g_next_channels = 0;
     g_live = 0;
     g_stop = 0;
     pthread_mutex_unlock(&g_mu);
@@ -189,6 +213,7 @@ int32_t ym_audio_start(const float *samples, uint64_t samples_len, uint64_t fram
     g_error = 0;
     g_error_msg[0] = '\0';
     g_pos = start_frame > frames ? frames : start_frame;
+    g_generation++;
     g_ended = g_pos >= frames;
     if (g_frames > 0u && samples != NULL) {
         size_t bytes = (size_t)frames * (size_t)channels * sizeof(float);
@@ -223,11 +248,47 @@ int32_t ym_audio_start(const float *samples, uint64_t samples_len, uint64_t fram
 
 void ym_audio_stop(void) { stop_locked_detach(); }
 
+int32_t ym_audio_queue_next(const float *samples, uint64_t samples_len, uint64_t frames, uint32_t rate, uint32_t channels) {
+    if (channels != 1u && channels != 2u) return -1;
+    if (rate < 8000u || rate > 192000u) return -2;
+    if (frames == 0u || samples == NULL || samples_len < frames * channels) return -3;
+    size_t bytes = (size_t)frames * (size_t)channels * sizeof(float);
+    float *copy = (float *)malloc(bytes);
+    if (!copy) return -4;
+    memcpy(copy, samples, bytes);
+    pthread_mutex_lock(&g_mu);
+    if (!g_live || g_ended || rate != g_rate || channels != g_channels) {
+        pthread_mutex_unlock(&g_mu);
+        free(copy);
+        return -6;
+    }
+    free(g_next_samples);
+    g_next_samples = copy;
+    g_next_frames = frames;
+    g_next_rate = rate;
+    g_next_channels = channels;
+    pthread_mutex_unlock(&g_mu);
+    return 0;
+}
+
+void ym_audio_clear_next(void) {
+    pthread_mutex_lock(&g_mu);
+    free(g_next_samples);
+    g_next_samples = NULL;
+    g_next_frames = 0;
+    g_next_rate = 0;
+    g_next_channels = 0;
+    pthread_mutex_unlock(&g_mu);
+}
+
 void ym_audio_close(void) {
     stop_locked_detach();
     pthread_mutex_lock(&g_mu);
     free(g_samples);
+    free(g_next_samples);
     g_samples = NULL;
+    g_next_samples = NULL;
+    g_next_frames = 0;
     g_frames = 0;
     g_pos = 0;
     g_ended = 1;
@@ -278,6 +339,7 @@ void ym_audio_status(AudioStatus *out) {
     out->paused = g_paused ? 1u : 0u;
     out->ended = g_ended ? 1u : 0u;
     out->error = g_error ? 1u : 0u;
+    out->generation = g_generation;
     pthread_mutex_unlock(&g_mu);
 }
 

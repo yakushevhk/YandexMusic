@@ -12,3 +12,6 @@ token
 settings.json
 
 __pycache__/
+
+# local runtime state incl. live OAuth token (never commit)
+blood/fixtures/.state/

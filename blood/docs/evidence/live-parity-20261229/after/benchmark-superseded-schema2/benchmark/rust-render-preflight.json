@@ -1,0 +1,20 @@
+{
+  "blocked": true,
+  "reason": "release v1.0.3 mapped an X11 window but rendered a uniform blank frame in the same Xvfb/lavapipe harness; runtime comparison BLOCKED",
+  "screenshot": "rust-render-preflight.png",
+  "rgb_extrema": [
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ]
+  ],
+  "binary": "/home/ubuntu/repos/yandexfast-release-v1.0.3/yandexfast"
+}

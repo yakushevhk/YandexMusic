@@ -1,0 +1,13 @@
+{
+  "schema": "spdx-lite-evidence-v1",
+  "package": "yandexmusic-blood",
+  "version": "0.3.0",
+  "scope": "local synthetic fixture prototype; no network client, credentials, protected media, lyrics or artwork",
+  "components": [
+    {"name":"yandexmusic-blood","version":"0.3.0","bytes":1667208,"sha256":"178d541f443d335027a6eb28aafd5d5e4b0abd899e15b266aef99e38763de9d1"},
+    {"name":"wgpu-native","version":"29.0.1.1+memory-usage-hint","bytes":7675712,"sha256":"547f4f8b7b050f53b01519688992a8ab32bedcc69cee86990b196e3fabb6419b","license":"MIT OR Apache-2.0"},
+    {"name":"Blood toolchain","version":"0.0.26","license":"MIT","note":"build-time-only pinned upstream toolchain"},
+    {"name":"Inter","version":"subset hinted Latin/Cyrillic","license":"SIL OFL-1.1"}
+  ],
+  "license_files": ["LICENSE", "THIRD_PARTY_NOTICES.md", "LICENSES/"]
+}

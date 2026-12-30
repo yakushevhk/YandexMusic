@@ -21,6 +21,7 @@ typedef struct {
     uint8_t paused;
     uint8_t ended;
     uint8_t error;
+    uint64_t generation;
 } AudioStatus;
 
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -296,6 +297,13 @@ int32_t ym_audio_start(const float *samples, uint64_t samples_len, uint64_t fram
     return 0;
 }
 
+int32_t ym_audio_queue_next(const float *samples, uint64_t samples_len, uint64_t frames, uint32_t rate, uint32_t channels) {
+    (void)samples; (void)samples_len; (void)frames; (void)rate; (void)channels;
+    return -100;
+}
+
+void ym_audio_clear_next(void) {}
+
 void ym_audio_stop(void) { stop_locked_join(); }
 
 void ym_audio_close(void) {
@@ -374,6 +382,7 @@ void ym_audio_status(AudioStatus *out) {
     out->paused = g_paused ? 1u : 0u;
     out->ended = g_ended ? 1u : 0u;
     out->error = g_error ? 1u : 0u;
+    out->generation = g_generation;
     pthread_mutex_unlock(&g_mu);
 }
 

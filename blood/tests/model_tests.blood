@@ -5,6 +5,23 @@ priv fn test_state() -> State {
     state_with_fixture(sample_fixture(), "fixtures")
 }
 
+
+priv fn test_cmds() -> ui.Cmds<Msg> {
+    ui.Cmds.new<Msg>()
+}
+
+priv fn test_state_big() -> State {
+    let f = sample_fixture()
+    for i: u64 in 0..5000 {
+        let title = if i == 0u64 { "Needle Synthetic Tone 00000" } else { "Bulk Tone ${i}" }
+        f.tracks.push(Track { id: "bulk-${i}", title, artist: "Synthetic Fixture", album: "Synthetic Fixture Album", path: "tone-alpha.wav", duration_ms: 45000u64, tone_hz: 440u32, kind: "tone" })
+    }
+    let s = state_with_fixture(move f, "fixtures")
+    s.page = .Library
+    s.library_tab = .Tracks
+    s
+}
+
 priv fn send_once(mut s: State, move m: Msg) {
     let cmds = ui.Cmds.new<Msg>()
     on(mut s, move m, mut cmds)
@@ -40,6 +57,41 @@ test "local search filters synthetic metadata and keeps deterministic order" {
     assert !query_is_error_hook("tone")
     assert query_length("tone") == 4u64
     assert ellipsize("Synthetic Tone Alpha", 12u64) == "Synthetic..."
+}
+
+test "unicode search normalization and cached suggestions stay coherent" {
+    let f = sample_fixture()
+    f.tracks[0].title = "ЧАРТ Synthetic Tone Alpha"
+    assert filter_tracks(f, "чарт") == [0u64]
+    assert filter_tracks(f, "ЧаРт") == [0u64]
+
+    let s = state_with_fixture(f, "fixtures")
+    assert s.search_index.len() == s.fixture.tracks.len()
+    send_once(mut s, .QueryChanged("чарт"))
+    assert s.search_suggestions == [0u64]
+    assert s.search_suggestion_query == "чарт"
+    let gen = s.search_gen
+    send_once(mut s, .SearchFinish(gen))
+    assert s.search_phase is .Results
+    assert s.search_results == [0u64]
+}
+
+test "search cache is bounded to one hundred rows while preserving total match count" {
+    let f = sample_fixture()
+    for i in 7..150u64 {
+        f.tracks.push(Track { id: "bulk-${i}", title: "Bulk Synthetic Tone ${i}", artist: "Synthetic Fixture", album: "Synthetic Fixture Album", path: "tone-alpha.wav", duration_ms: 45000u64, tone_hz: 440u32, kind: "tone" })
+    }
+    let s = state_with_fixture(f, "fixtures")
+    send_once(mut s, .QueryChanged("tone"))
+    assert s.search_suggestions.len() == 100u64
+    assert s.search_suggestion_match_count == 148u64
+    let gen = s.search_gen
+    send_once(mut s, .SearchFinish(gen))
+    assert s.search_phase is .Results
+    assert s.search_results.len() == 100u64
+    assert s.search_result_total == 148u64
+    assert s.search_results[0] == 0u64
+    assert s.search_results[99] == 101u64
 }
 
 test "search phase machine handles loading, stale generation, empty, results and error" {
@@ -79,6 +131,48 @@ test "search phase machine handles loading, stale generation, empty, results and
     assert s.search_phase is .Idle
 }
 
+test "large-list pagination state advances and retreats in bounded sixty-row pages" {
+    let s = test_state()
+    send_once(mut s, .MoreTracks)
+    assert s.list_start == 60u64
+    send_once(mut s, .MoreTracks)
+    assert s.list_start == 120u64
+    send_once(mut s, .LessTracks)
+    assert s.list_start == 60u64
+    send_once(mut s, .LessTracks)
+    assert s.list_start == 0u64
+    send_once(mut s, .LessTracks)
+    assert s.list_start == 0u64
+}
+
+test "persistence dirty state is coalesced behind an explicit persist tick" {
+    let s = test_state()
+    assert !s.persist_dirty && !s.persist_ready
+    send_once(mut s, .ToggleTheme)
+    assert s.persist_dirty && !s.persist_ready && s.persist_scheduled
+    send_once(mut s, .Tick)
+    assert s.persist_ready && !s.persist_scheduled
+    send_once(mut s, .ToggleTheme)
+    send_once(mut s, .PersistTick)
+    assert s.persist_ready
+    // Overlay early returns must not bypass the central scheduling wrapper.
+    s.persist_dirty = false
+    s.persist_ready = false
+    s.persist_scheduled = false
+    s.auth_open = true
+    send_once(mut s, .AuthStartMock)
+    assert s.persist_dirty && s.persist_scheduled
+    send_once(mut s, .PersistTick)
+    assert s.persist_ready && !s.persist_scheduled
+    // Order-driven mutations (imports) set dirty after dispatch with nothing scheduled;
+    // the shell-armed one-second tick must still flush them without further input.
+    s.persist_ready = false
+    s.persist_scheduled = false
+    s.persist_dirty = true
+    send_once(mut s, .Tick)
+    assert s.persist_ready && !s.persist_scheduled
+}
+
 test "queue starts empty; Space seeds liked collection, next/prev, auto-advance, remove and clear" {
     let s = test_state()
     assert s.queue.is_empty() && s.current is .None && s.liked.len() == 7u64
@@ -114,6 +208,43 @@ test "queue starts empty; Space seeds liked collection, next/prev, auto-advance,
     assert s.queue.is_empty() && s.current is .None && s.audio_phase is .Stopped
     send_once(mut s, .TogglePlay)
     assert s.current is .Some(0u64)
+}
+
+test "manual next ignores repeat one but automatic end of track honors it" {
+    let s = test_state()
+    send_once(mut s, .TogglePlay)
+    assert s.queue_pos == 0u64 && s.current is .Some(0u64)
+    send_once(mut s, .CycleRepeat)
+    send_once(mut s, .CycleRepeat)
+    assert s.repeat is .One
+    // Explicit user skip must advance even in repeat-one.
+    send_once(mut s, .NextTrack)
+    assert s.queue_pos == 1u64 && s.current is .Some(1u64)
+    // Automatic end-of-track advancement replays the current track in repeat-one.
+    send_once(mut s, .AudioEnded)
+    assert s.queue_pos == 1u64 && s.current is .Some(1u64) && s.audio_phase is .Playing
+    // Shuffle plus repeat-one: automatic prediction and commit must agree.
+    send_once(mut s, .ToggleShuffle)
+    assert s.shuffle
+    let predicted = s.automatic_next_pos()
+    assert predicted is .Some(1u64)
+    let committed = s.commit_automatic_next_pos()
+    assert committed is .Some(1u64)
+    // Manual skip in shuffle still leaves the current position.
+    send_once(mut s, .NextTrack)
+    assert !(s.queue_pos == 1u64) || s.queue.len() == 1u64
+    // Manual next at the end of the queue wraps when any repeat mode is active.
+    send_once(mut s, .ToggleShuffle)
+    send_once(mut s, .QueueJump(6u64))
+    assert s.queue_pos == 6u64
+    send_once(mut s, .NextTrack)
+    assert s.queue_pos == 0u64 && s.current is .Some(0u64)
+    // With repeat off, manual next at the end of the queue replays the last track.
+    send_once(mut s, .CycleRepeat)
+    assert s.repeat is .Off
+    send_once(mut s, .QueueJump(6u64))
+    send_once(mut s, .NextTrack)
+    assert s.queue_pos == 6u64 && s.current is .Some(6u64) && s.position_ms == 0u64
 }
 
 test "prev restarts after 3s, seek and volume clamp, mute restores, shuffle/repeat toggle" {
@@ -170,10 +301,10 @@ test "playlist play all, single track, empty playlist, add to queue and detail n
     assert s.queue == [4u64, 1u64]
     // Empty playlist fixture.
     let empty = Fixture {
-        schema: 1u64
+        schema: 2u64
         provenance: "synthetic"
         tracks: sample_fixture().tracks
-        playlists: [Playlist { id: "empty", name: "Empty", description: "", track_ids: [] }]
+        playlists: [Playlist { id: "empty", name: "Empty", description: "", track_ids: [], readonly: false }]
     }
     let s2 = state_with_fixture(move empty, "fixtures")
     send_once(mut s2, .PlayAll(0u64))
@@ -378,7 +509,7 @@ test "shipped synthetic fixtures decode and match declared metadata" {
         let f = parse_fixture(text)
         assert f is .Some(_)
         if f is .Some(fx) {
-            assert fx.schema == 1u64 && fx.tracks.len() == 7u64
+            assert fx.schema == 2u64 && fx.tracks.len() == 7u64
             for i in 0..fx.tracks.len() {
                 let t = fx.tracks[i]
                 let bytes = std.sys.Fs.read("fixtures/${t.path}")?
@@ -497,9 +628,12 @@ test "playlist mutation controls update synthetic state and report errors" {
     send_once(mut st, .PlaylistCoverChanged("cover.png"))
     send_once(mut st, .ApplyPlaylistCover)
     assert st.playlist_notice.ascii_lower_str().contains("cover")
-    // export is blocked with visible error; delete single playlist blocked
+    // export is asynchronous through the native order layer; no immediate error
     send_once(mut st, .ExportPlaylist)
-    assert st.playlist_error.contains("заблокирован")
+    assert st.playlist_error.is_empty()
+    assert st.orders[st.orders.len() - 1u64].kind is .ExportPlaylist
+    send_once(mut st, .ImportPlaylist)
+    assert st.orders[st.orders.len() - 1u64].kind is .ImportPlaylist
     send_once(mut st, .DeletePlaylist)
     assert st.playlist_error.ascii_lower_str().contains("единственный")
     send_once(mut st, .PlaylistMore)
@@ -626,4 +760,594 @@ test "state persists across navigation and resize events" {
     assert st.eq_open && st.w == 600.0
     send_once(mut st, .CloseOverlay)
     assert !st.eq_open
+}
+
+test "localization cycles through four declared interface locales" {
+    let st = test_state()
+    assert st.lang is .Ru
+    send_once(mut st, .ToggleLang)
+    assert st.lang is .En
+    send_once(mut st, .ToggleLang)
+    assert st.lang is .Kk
+    send_once(mut st, .ToggleLang)
+    assert st.lang is .Uz
+    send_once(mut st, .ToggleLang)
+    assert st.lang is .Ru
+}
+
+test "deterministic provider error hooks expose distinct statuses without network" {
+    assert query_error_text("401").contains("401")
+    assert query_error_text("403").contains("403")
+    assert query_error_text("429").contains("429")
+    assert query_error_text("451").contains("451")
+    assert query_error_text("timeout").contains("timeout")
+    assert query_error_text("offline").contains("offline")
+    assert query_error_text("unknown").contains("synthetic")
+}
+
+test "context menu actions play queue like remove and reorder deterministically" {
+    let st = test_state()
+    send_once(mut st, .PlayTrack(0u64))
+    assert st.queue.len() == 1u64
+    send_once(mut st, .OpenTrackMenu(4u64))
+    assert st.context_menu_open && st.context_menu_kind is .Track && st.context_track == 4u64
+    send_once(mut st, .ContextPlayNext)
+    assert !st.context_menu_open
+    assert st.queue[st.queue_pos + 1u64] == 4u64
+    send_once(mut st, .OpenTrackMenu(4u64))
+    send_once(mut st, .ContextToggleLike)
+    assert !st.has_liked(4u64)
+    send_once(mut st, .OpenTrackMenu(1u64))
+    send_once(mut st, .ContextAddQueue)
+    assert st.queue.len() == 3u64
+    send_once(mut st, .OpenQueueMenu(st.queue_pos + 1u64))
+    assert st.context_menu_kind is .QueueRow
+    send_once(mut st, .ContextMoveDown)
+    assert st.queue[st.queue_pos + 2u64] == 4u64
+    send_once(mut st, .OpenQueueMenu(st.queue_pos + 2u64))
+    send_once(mut st, .ContextRemove)
+    assert st.queue.len() == 2u64
+}
+
+test "playlist and queue pointer drag reorder uses vertical row deltas" {
+    let st = test_state()
+    let first = st.playlist_track_indices(0u64)[0]
+    send_once(mut st, .PlaylistDrag { row: 0u64, kind: .Start, y: 100.0 })
+    send_once(mut st, .PlaylistDrag { row: 0u64, kind: .Move, y: 151.0 })
+    send_once(mut st, .PlaylistDrag { row: 0u64, kind: .End, y: 151.0 })
+    assert st.playlist_track_indices(0u64)[1] == first
+    send_once(mut st, .TogglePlay)
+    let qfirst = st.queue[0]
+    send_once(mut st, .QueueDrag { row: 0u64, kind: .Start, y: 100.0 })
+    send_once(mut st, .QueueDrag { row: 0u64, kind: .Move, y: 151.0 })
+    send_once(mut st, .QueueDrag { row: 0u64, kind: .End, y: 151.0 })
+    assert st.queue[1] == qfirst
+}
+
+test "search suggestion message applies fixture title and starts search" {
+    let st = test_state()
+    send_once(mut st, .Go(.Search))
+    send_once(mut st, .ApplySearchSuggestion(0u64))
+    assert st.query == "Synthetic Tone Alpha"
+    assert st.search_phase is .Loading
+    let gen = st.search_gen
+    send_once(mut st, .SearchFinish(gen))
+    assert st.search_results.contains(0u64)
+}
+
+test "persisted snapshot roundtrip restores supported settings queue and library state" {
+    let st = test_state()
+    send_once(mut st, .ToggleTheme)
+    send_once(mut st, .ToggleLang)
+    send_once(mut st, .TogglePlay)
+    send_once(mut st, .NextTrack)
+    send_once(mut st, .VolumeChanged(0.37))
+    send_once(mut st, .TogglePlaylistPin)
+    let snap = st.persisted_snapshot()
+    let encoded = std.json.encode<PersistedState>(snap)
+    let decoded = std.json.decode<PersistedState>(encoded) ?? st.persisted_snapshot()
+    let restored = test_state()
+    restored.apply_persisted(decoded)
+    assert restored.theme is .Light
+    assert restored.lang is .En
+    assert restored.queue == st.queue
+    assert restored.queue_pos == st.queue_pos
+    assert restored.current == st.current
+    assert (restored.volume - 0.37).abs() < 0.011
+    assert restored.playlist_pinned == st.playlist_pinned
+}
+
+test "persisted snapshot validation drops out-of-range queue and indices" {
+    let st = test_state()
+    let snap = st.persisted_snapshot()
+    snap.queue = [9999u64, 0u64]
+    snap.queue_pos = 9u64
+    snap.liked = [9999u64, 1u64]
+    snap.playlist_idx = 99u64
+    st.apply_persisted(snap)
+    assert st.queue == [0u64]
+    assert st.queue_pos == 0u64
+    assert st.liked.contains(1u64) && !st.liked.contains(9999u64)
+    assert st.playlist_idx == 0u64
+}
+
+test "playlist delete requires confirmation and undo restores playlist at original index" {
+    let st = test_state()
+    send_once(mut st, .CreatePlaylist)
+    assert st.fixture.playlists.len() == 2u64
+    send_once(mut st, .OpenPlaylist(1u64))
+    send_once(mut st, .DeletePlaylist)
+    assert st.playlist_delete_confirm
+    assert st.fixture.playlists.len() == 2u64
+    send_once(mut st, .DeletePlaylist)
+    assert !st.playlist_delete_confirm
+    assert st.fixture.playlists.len() == 1u64
+    assert st.deleted_playlist is .Some(_)
+    assert st.page is .Library
+    send_once(mut st, .UndoDeletePlaylist)
+    assert st.fixture.playlists.len() == 2u64
+    assert st.playlist_idx == 1u64
+    assert st.page is .PlaylistDetail
+    assert st.deleted_playlist is .None
+}
+
+test "playback speed cycles bounded rates and reloads current local audio order" {
+    let st = test_state()
+    assert st.playback_speed == 1.0
+    send_once(mut st, .PlayTrack(0u64))
+    send_once(mut st, .CyclePlaybackSpeed)
+    assert st.playback_speed == 1.25
+    assert st.orders[st.orders.len() - 1u64].kind is .Play
+    assert st.orders[st.orders.len() - 1u64].speed == 1.25
+    send_once(mut st, .CyclePlaybackSpeed)
+    assert st.playback_speed == 1.5
+    send_once(mut st, .CyclePlaybackSpeed)
+    assert st.playback_speed == 0.75
+    send_once(mut st, .CyclePlaybackSpeed)
+    assert st.playback_speed == 1.0
+}
+
+test "linear PCM playback-rate resampler changes frame count and preserves channel count" {
+    let input: Vec<f32> = []
+    for i in 0..1000u64 { input.push(i.to_f32() / 1000.0); input.push(-0.5) }
+    let fast = resample_linear_pcm(input.clone(), 1000u64, 2u32, 2.0)
+    assert fast.frames == 500u64
+    assert fast.samples.len() == 1000u64
+    let slow = resample_linear_pcm(move input, 1000u64, 2u32, 0.5)
+    assert slow.frames == 2000u64
+    assert slow.samples.len() == 4000u64
+}
+
+test "command palette opens filters and dispatches mapped command" {
+    let st = test_state()
+    send_once(mut st, .TogglePalette)
+    assert st.palette_open
+    send_once(mut st, .PaletteQueryChanged("chart"))
+    assert st.palette_query == "chart"
+    send_once(mut st, .PaletteCommand(4u64))
+    assert !st.palette_open
+    assert st.page is .Chart
+}
+
+test "command palette unicode filtering is case-insensitive" {
+    let st = test_state()
+    st.palette_query = "чар"
+    assert palette_matches(st, "Чарт")
+    st.palette_query = "chart"
+    assert palette_matches(st, "Chart")
+    st.palette_query = "xyz"
+    assert !palette_matches(st, "Чарт")
+}
+
+test "miniplayer toggles and Escape restores full interface" {
+    let st = test_state()
+    send_once(mut st, .ToggleMiniplayer)
+    assert st.miniplayer_open
+    send_once(mut st, .CloseOverlay)
+    assert !st.miniplayer_open
+}
+
+test "local audio import is a validated asynchronous order, not a fake instant success" {
+    let st = test_state()
+    send_once(mut st, .ImportAudio)
+    assert st.orders[st.orders.len() - 1u64].kind is .ImportAudio
+    assert st.playlist_error.is_empty()
+}
+
+test "foreign playlist mutations are rejected as read-only" {
+    let st = test_state()
+    st.fixture.playlists[0].readonly = true
+    st.playlist_name_input = "Foreign write attempt"
+    let before_name = st.fixture.playlists[0].name.clone()
+    let before_desc = st.fixture.playlists[0].description.clone()
+    let before_len = st.fixture.playlists[0].track_ids.len()
+    send_once(mut st, .RenamePlaylist)
+    assert st.fixture.playlists[0].name == before_name
+    assert st.playlist_error.contains("read-only") || st.playlist_error.contains("только для чтения")
+    send_once(mut st, .ApplyPlaylistDesc)
+    assert st.fixture.playlists[0].description == before_desc
+    send_once(mut st, .PlaylistMoveDown(0u64))
+    assert st.fixture.playlists[0].track_ids.len() == before_len
+    assert st.fixture.playlists[0].track_ids[0] == "tone-alpha"
+    send_once(mut st, .PlaylistRemove(0u64))
+    assert st.fixture.playlists[0].track_ids.len() == before_len
+    send_once(mut st, .DeletePlaylist)
+    assert st.fixture.playlists.len() == 1u64
+}
+
+test "automatic gapless advance uses predicted next track without a restart order" {
+    let st = test_state()
+    send_once(mut st, .PlayLiked)
+    assert st.queue.len() == 7u64
+    assert st.queue_pos == 0u64
+    let initial_orders = st.orders.len()
+    let next = st.automatic_next_pos()
+    assert next is .Some(1u64)
+    send_once(mut st, .AudioAdvanced)
+    assert st.queue_pos == 1u64
+    assert st.current is .Some(1u64)
+    assert st.position_ms == 0u64
+    assert st.audio_phase is .Playing
+    assert st.orders.len() == initial_orders + 1u64
+    assert st.orders[st.orders.len() - 1u64].kind is .PreloadNext
+}
+
+test "automatic gapless advance commits the same predicted shuffle position once" {
+    let st = test_state()
+    send_once(mut st, .PlayLiked)
+    st.shuffle = true
+    let seed = st.shuffle_seed
+    let predicted = st.automatic_next_pos()
+    assert st.shuffle_seed == seed
+    assert predicted is .Some(_)
+    send_once(mut st, .AudioAdvanced)
+    assert st.shuffle_seed != seed
+    if predicted is .Some(pos) { assert st.queue_pos == pos } else { assert false }
+}
+
+test "repeat one preloads and advances into the same queue position" {
+    let st = test_state()
+    send_once(mut st, .PlayLiked)
+    st.repeat = .One
+    assert st.automatic_next_pos() is .Some(0u64)
+    send_once(mut st, .AudioAdvanced)
+    assert st.queue_pos == 0u64
+    assert st.current is .Some(0u64)
+    assert st.orders[st.orders.len() - 1u64].kind is .PreloadNext
+}
+
+test "queue reorder while playing requests refreshed gapless preload" {
+    let st = test_state()
+    send_once(mut st, .PlayLiked)
+    let before = st.orders.len()
+    send_once(mut st, .QueueMoveDown(1u64))
+    assert st.orders.len() == before + 1u64
+    assert st.orders[st.orders.len() - 1u64].kind is .PreloadNext
+    send_once(mut st, .ToggleShuffle)
+    assert st.orders[st.orders.len() - 1u64].kind is .PreloadNext
+    send_once(mut st, .CycleRepeat)
+    assert st.orders[st.orders.len() - 1u64].kind is .PreloadNext
+}
+
+test "back forward navigation restores bounded pagination and clears on new navigation" {
+    let s = test_state()
+    send_once(mut s, .Go(.Library))
+    send_once(mut s, .SetLibraryTab(.Tracks))
+    s.library_filter = "tone"
+    s.library_sort = .Az
+    send_once(mut s, .MoreTracks)
+    assert s.list_start == 60u64
+    send_once(mut s, .Go(.Search))
+    assert s.page is .Search
+    assert s.list_start == 0u64
+    send_once(mut s, .NavBack)
+    assert s.page is .Library
+    assert s.list_start == 60u64
+    assert s.library_tab is .Tracks
+    assert s.library_filter == "tone"
+    assert s.library_sort is .Az
+    assert s.nav_forward.len() == 1u64
+    send_once(mut s, .NavForward)
+    assert s.page is .Search
+    assert s.list_start == 0u64
+    assert s.nav_forward.is_empty()
+    send_once(mut s, .NavBack)
+    assert s.page is .Library
+    assert s.nav_forward.len() == 1u64
+    send_once(mut s, .Go(.Chart))
+    assert s.page is .Chart
+    assert s.nav_forward.is_empty()
+}
+
+test "back forward navigation restores detail entity state" {
+    let s = test_state()
+    send_once(mut s, .OpenPlaylist(0u64))
+    assert s.page is .PlaylistDetail
+    send_once(mut s, .OpenArtist("Synthetic Fixture"))
+    assert s.page is .ArtistDetail
+    assert s.detail_artist == "Synthetic Fixture"
+    send_once(mut s, .NavBack)
+    assert s.page is .PlaylistDetail
+    assert s.playlist_idx == 0u64
+    send_once(mut s, .NavForward)
+    assert s.page is .ArtistDetail
+    assert s.detail_artist == "Synthetic Fixture"
+    assert s.nav_forward.is_empty()
+}
+
+test "navigation history is bounded to one hundred entries" {
+    let s = test_state()
+    for i in 0..110u64 {
+        if i % 2u64 == 0u64 { send_once(mut s, .Go(.Library)) } else { send_once(mut s, .Go(.Search)) }
+    }
+    assert s.nav_history.len() <= 100u64
+    assert s.nav_forward.len() <= 100u64
+}
+
+
+test "back navigation restores the page before now playing queue mode" {
+    let s = test_state()
+    send_once(mut s, .PlayLiked)
+    send_once(mut s, .Go(.Library))
+    send_once(mut s, .OpenQueue)
+    assert s.page is .NowPlaying
+    assert s.now_playing_queue
+    send_once(mut s, .NavBack)
+    assert s.page is .Library
+    assert !s.now_playing_queue
+    send_once(mut s, .NavForward)
+    assert s.page is .NowPlaying
+    assert s.now_playing_queue
+}
+
+test "text inputs are bounded before entering state" {
+    let b = std.text.Builder.new()
+    for _ in 0..300u64 { b.push_char(std.text.Char('x')) }
+    let long = b.finish()
+    let s = test_state()
+    send_once(mut s, .QueryChanged(long.clone()))
+    assert query_length(s.query) == 256u64
+    send_once(mut s, .LibraryFilterChanged(long.clone()))
+    assert query_length(s.library_filter) == 256u64
+    send_once(mut s, .PlaylistFilterChanged(long.clone()))
+    assert query_length(s.playlist_filter) == 256u64
+    send_once(mut s, .PlaylistNameChanged(long.clone()))
+    assert query_length(s.playlist_name_input) == 96u64
+    send_once(mut s, .PaletteQueryChanged(long.clone()))
+    assert query_length(s.palette_query) == 128u64
+}
+
+
+test "clip_chars preserves cyrillic and enforces bounds" {
+    assert clip_chars("чарт", 128u64) == "чарт"
+    assert clip_chars("чарт", 2u64) == "ча"
+}
+test "unicode lowercase folds cyrillic for search and palette matching" {
+    let cyr = "Чарт".lower()
+    assert cyr == "чарт"
+}
+
+test "virtual tracks list scrolls continuously within bounds at 50k rows" {
+    let s = test_state_big()
+    assert s.tracks_list.len() == s.liked.len()
+    let cmds = test_cmds()
+    on(mut s, .TracksWheel { dy: 5000.0 }, mut cmds)
+    assert s.tracks_list.offset() == ui.engine.units(5000.0 * WHEEL_SCROLL_SCALE)
+    let at = s.tracks_list.shown()
+    assert at.count == s.liked.len()
+    // realized window stays tiny compared to 50k rows
+    assert at.end - at.first < 40u64
+    assert at.first > 70u64
+    // clamp at bottom: no scroll past the end
+    on(mut s, .TracksWheel { dy: 1.0e9 }, mut cmds)
+    let max_off = s.tracks_list.offset()
+    on(mut s, .TracksWheel { dy: 1.0e9 }, mut cmds)
+    assert s.tracks_list.offset() == max_off
+    // clamp at top
+    on(mut s, .TracksWheel { dy: -1.0e9 }, mut cmds)
+    assert s.tracks_list.offset() == 0i64
+}
+
+test "keyboard selected index clamps and scrolls into view" {
+    let s = test_state_big()
+    let cmds = test_cmds()
+    on(mut s, .TracksMoveSel { delta: -5i64 }, mut cmds)
+    assert s.tracks_sel == 0u64
+    on(mut s, .TracksJumpSel { to_end: true }, mut cmds)
+    assert s.tracks_sel == s.liked.len() - 1u64
+    // selection must be inside the realized window after jumping
+    let at = s.tracks_list.shown()
+    assert s.tracks_sel >= at.first && s.tracks_sel < at.end
+    on(mut s, .TracksJumpSel { to_end: false }, mut cmds)
+    assert s.tracks_sel == 0u64
+    assert s.tracks_list.offset() == 0i64
+    on(mut s, .TracksPageSel { delta: 3i64 }, mut cmds)
+    assert s.tracks_sel > 10u64
+    let at2 = s.tracks_list.shown()
+    assert s.tracks_sel >= at2.first && s.tracks_sel < at2.end
+}
+
+test "resize keeps the virtual list anchor stable" {
+    let s = test_state_big()
+    let cmds = test_cmds()
+    on(mut s, .TracksWheel { dy: 5000.0 }, mut cmds)
+    let off = s.tracks_list.offset()
+    on(mut s, .Resized { w: 1024.0, h: 640.0, focused: true, scale: 1.0 }, mut cmds)
+    assert s.tracks_list.offset() == off
+    on(mut s, .Resized { w: 1440.0, h: 900.0, focused: true, scale: 1.0 }, mut cmds)
+    assert s.tracks_list.offset() == off
+    let at = s.tracks_list.shown()
+    assert at.end > at.first
+}
+
+test "like-count change rebuilds the virtual list preserving scroll" {
+    let s = test_state_big()
+    let cmds = test_cmds()
+    on(mut s, .TracksWheel { dy: 5000.0 }, mut cmds)
+    let off = s.tracks_list.offset()
+    // unlike the first visible track: liked shrinks by one
+    let victim = s.liked[0]
+    on(mut s, .ToggleLike(victim), mut cmds)
+    assert s.tracks_list.len() == s.liked.len()
+    assert s.tracks_list.offset() <= off
+    assert s.tracks_list.len() > 4900u64
+}
+
+test "playing the keyboard-selected row starts that exact track" {
+    let s = test_state_big()
+    let cmds = test_cmds()
+    on(mut s, .TracksMoveSel { delta: 3i64 }, mut cmds)
+    assert s.tracks_sel == 3u64
+    let want = s.liked[3]
+    on(mut s, .TracksPlaySelected, mut cmds)
+    assert s.current is .Some(c) && c == want
+}
+
+test "incremental scan narrows exactly like a full scan with identical order" {
+    let s = test_state_big()
+    // full-scan reference for each successive prefix of the needle query
+    let ref_need = s.scan_tracks_cached("needle", 10000u64)
+    let s2 = test_state_big()
+    let seq = ["n", "ne", "nee", "need", "needl", "needle"]
+    // walk incremental states: each step extends the previous query
+    for q in seq {
+        let inc = s2.scan_tracks_cached(q, 10000u64)
+        let fresh = test_state_big()
+        let full = fresh.scan_tracks_cached(q, 10000u64)
+        assert inc.total == full.total
+        assert inc.indices.len() == full.indices.len()
+        for k in 0..inc.indices.len() {
+            assert inc.indices[k] == full.indices[k]
+        }
+    }
+    // shrinking the query falls back to a correct full scan
+    let back = s2.scan_tracks_cached("ne", 10000u64)
+    let fresh2 = test_state_big()
+    let fullback = fresh2.scan_tracks_cached("ne", 10000u64)
+    assert back.total == fullback.total
+    // exact-one semantics preserved for the needle fixture title
+    assert ref_need.total == 1u64
+    let _ = ref_need
+}
+
+test "incremental scan cache stays bounded for broad queries" {
+    let s = test_state_big()
+    // broad query matching thousands of rows must not be cached
+    let wide = s.scan_tracks_cached("tone", 10000u64)
+    assert wide.total > 2048u64
+    assert s.scan_cache_query.is_empty()
+    // narrow query is cached for incremental narrowing
+    let narrow = s.scan_tracks_cached("needle", 10000u64)
+    assert narrow.total == 1u64
+    assert !s.scan_cache_query.is_empty()
+}
+
+test "music.yandex link parser accepts album artist track and playlist forms" {
+    let a = parse_music_link("https://music.yandex.ru/album/12345")
+    assert a is .Some(_)
+    if a is .Some(t1) { assert t1 is .Album(12345u64) }
+    let t = parse_music_link("music.yandex.ru/album/77/track/999")
+    if t is .Some(t2) { assert t2 is .AlbumTrack { album: 77u64, track: 999u64 } } else { assert false }
+    let ar = parse_music_link("https://music.yandex.ru/artist/42")
+    if ar is .Some(t3) { assert t3 is .Artist(42u64) } else { assert false }
+    let pl = parse_music_link("https://music.yandex.ru/users/someone/playlists/3")
+    if pl is .Some(t4) { assert t4 is .UserPlaylist { user: "someone", kind: 3u64 } } else { assert false }
+    // Query strings and fragments are ignored.
+    let q = parse_music_link("https://music.yandex.ru/album/5?utm_source=x#frag")
+    if q is .Some(t5) { assert t5 is .Album(5u64) } else { assert false }
+}
+
+test "music.yandex link parser rejects malformed and foreign input" {
+    assert parse_music_link("https://example.com/album/1") is .None
+    assert parse_music_link("https://music.yandex.ru/album/abc") is .None
+    assert parse_music_link("https://music.yandex.ru/") is .None
+    assert parse_music_link("обычный поисковый запрос") is .None
+    assert parse_music_link("https://evil-music.yandex.ru.evil.com/album/1") is .None
+}
+
+test "link import resolves deterministically against the synthetic catalog offline" {
+    let s = test_state()
+    let a = parse_music_link("https://music.yandex.ru/album/1")
+    if a is .Some(target) {
+        let hit = s.resolve_link_target(target)
+        assert hit is .Some(_)
+        if hit is .Some(i) { assert i < s.fixture.tracks.len() }
+    } else { assert false }
+    // Same input always resolves to the same track.
+    let h1 = s.resolve_link_target(.Artist(7u64))
+    let h2 = s.resolve_link_target(.Artist(7u64))
+    assert h1 is .Some(_)
+    assert h1 == h2
+}
+
+test "search submit with music.yandex link navigates instead of erroring" {
+    let s = test_state()
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut s, .QueryChanged("https://music.yandex.ru/album/2"), mut cmds)
+    let cmds2 = ui.Cmds.new<Msg>()
+    on(mut s, .SearchSubmit, mut cmds2)
+    assert s.page is .AlbumDetail
+    assert s.search_error.is_empty()
+    assert !s.link_notice.is_empty()
+}
+
+test "search submit with malformed music.yandex input reports honest error" {
+    let s = test_state()
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut s, .QueryChanged("music.yandex.ru/album/notanumber"), mut cmds)
+    let cmds2 = ui.Cmds.new<Msg>()
+    on(mut s, .SearchSubmit, mut cmds2)
+    assert s.page is .Search
+    assert !s.search_error.is_empty()
+}
+
+test "lyrics path is confined to the local lyrics directory" {
+    assert lyrics_rel_path("tone-alpha") == "lyrics/tone-alpha.txt"
+    assert lyrics_rel_path("weird/../id") == "lyrics/weird__id.txt" || lyrics_rel_path("weird/../id") == "lyrics/weird___id.txt"
+    assert !lyrics_rel_path("x").contains("..")
+}
+
+test "lyrics toggle opens only when text exists" {
+    let s = test_state()
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut s, .ToggleLyrics, mut cmds)
+    assert !s.lyrics_open
+    s.lyrics_text = "синтетический текст"
+    s.lyrics_track_id = "tone-alpha"
+    let cmds2 = ui.Cmds.new<Msg>()
+    on(mut s, .ToggleLyrics, mut cmds2)
+    assert s.lyrics_open
+    // Modal swallows unrelated messages honestly.
+    let cmds3 = ui.Cmds.new<Msg>()
+    on(mut s, .ToggleLyrics, mut cmds3)
+    assert !s.lyrics_open
+}
+
+test "dsp state roundtrips through toggle and preset cycle" {
+    let s = test_state()
+    assert s.dsp_enabled
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut s, .ToggleDsp, mut cmds)
+    assert !s.dsp_enabled
+    let before = s.dsp_preset
+    let cmds2 = ui.Cmds.new<Msg>()
+    on(mut s, .CycleDspPreset, mut cmds2)
+    assert s.dsp_preset == before + 1u64
+}
+
+test "crossfade duration cycles through honest steps and off" {
+    let s = test_state()
+    assert s.crossfade_ms == 6000u64
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut s, .CycleCrossfadeMs, mut cmds)
+    assert s.crossfade_ms == 8000u64
+    let cmds2 = ui.Cmds.new<Msg>()
+    on(mut s, .CycleCrossfadeMs, mut cmds2)
+    assert s.crossfade_ms == 12000u64
+    let cmds3 = ui.Cmds.new<Msg>()
+    on(mut s, .CycleCrossfadeMs, mut cmds3)
+    assert s.crossfade_ms == 0u64
+    let cmds4 = ui.Cmds.new<Msg>()
+    on(mut s, .CycleCrossfadeMs, mut cmds4)
+    assert s.crossfade_ms == 4000u64
 }

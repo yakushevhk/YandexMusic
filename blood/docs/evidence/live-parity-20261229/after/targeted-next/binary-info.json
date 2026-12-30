@@ -1,0 +1,71 @@
+{
+  "checkpoint": {
+    "path": "/home/ubuntu/.cache/yandexfast-blood/work/out-checkpoint769/yandexmusic-blood",
+    "bytes": 1653496,
+    "sha256": "f0d600b2f7145a1666a9fe33930050ded66b63e6c15fa7b45d4396223e7ea0d6"
+  },
+  "latest_final": {
+    "path": "/home/ubuntu/.cache/yandexfast-blood/work/out-final-v2/yandexmusic-blood",
+    "bytes": 1667208,
+    "sha256": "178d541f443d335027a6eb28aafd5d5e4b0abd899e15b266aef99e38763de9d1"
+  },
+  "wgpu": {
+    "path": "/home/ubuntu/.cache/yandexfast-blood/work/wgpu-native-hint/lib/libwgpu_native.so",
+    "bytes": 7675712,
+    "sha256": "547f4f8b7b050f53b01519688992a8ab32bedcc69cee86990b196e3fabb6419b"
+  },
+  "toolchain": "blood 0.0.26 (#9278c48e, store vintage #33f2e756)",
+  "source_freeze_note": "latest_final binary includes invalidation-aware normalized search indexing, bounded retained search results with exact total counts, Unicode lowercasing, bounded sixty-row paging with Back/final-page controls, central coalesced atomic persistence with playback/modal-safe timer delivery, accessible volume slider, and bounded deferred next-track preloading for strict gapless automatic queue transitions at 1.0x speed; final navigation repair adds bounded back/forward entries with pagination/detail-state restoration and honest disabled coloring; final input hardening bounds search/filter/palette/playlist text inputs before state capture; final playback repair makes manual next/prev independent of repeat-one while automatic end-of-track advancement still honors it, keeps shuffle prediction/commit consistent, and adds global Alt+Left/Alt+Right navigation bindings; final persistence repair arms the one-second tick whenever dirty state exists so order-driven import mutations flush within about a second even while paused-idle, without adding idle wakeups when clean",
+  "superseded_latest_binaries": [
+    {
+      "bytes": 1656440,
+      "sha256": "fff4ce378312b626b2824a96c7145ca47caa914a04d5885c11a7d43b1dfe54f8",
+      "reason": "superseded before final evidence freeze by playback/modal persistence-timer repair"
+    },
+    {
+      "bytes": 1656232,
+      "sha256": "b82f1813bb055308d2158e7a870aba75d26ff58fc7fa7442ffa24a09934c5328",
+      "reason": "intermediate central-dispatch persistence wrapper, superseded by modal-safe timer routing"
+    },
+    {
+      "bytes": 1656200,
+      "sha256": "afeec44935d8d9b653b019df6d5ac5bd6ba7b546da15a84bb0ab9b77085bfb57",
+      "reason": "superseded before evidence freeze by bounded-pager Back/final-page repair"
+    },
+    {
+      "bytes": 1656408,
+      "sha256": "c4afe923bfb639c829e2869c6f2aa13a9375844f46e6c66fded2ab04561705f7",
+      "reason": "superseded before evidence freeze by search-suggestion cache invalidation on fixture-length changes"
+    },
+    {
+      "bytes": 1656456,
+      "sha256": "3182f0e31dcf14e8271e5f087e2bbae5b28732903afa39127a87ebc1665609e7",
+      "reason": "superseded before evidence freeze because instant-search caches still stored unbounded match-index vectors; final bounds retained indices to the 100 visible rows while preserving total count"
+    },
+    {
+      "bytes": 1656792,
+      "sha256": "d57166666d779e97ca173786e79ba2104bca1133f9ebf17b1255cc923e42d420",
+      "reason": "superseded before final evidence freeze because strict synthetic queue-transition measurement exposed a nonzero end-of-track gap; replaced by bounded native preloading"
+    },
+    {
+      "bytes": 1661928,
+      "sha256": "8a25de26474332132ee4c3a4fd2456e3367b9985ee28ab4345202ca2d8745f5b",
+      "reason": "intermediate immediate-preload gapless implementation; superseded before evidence freeze by deferred fifteen-second preload scheduling to reduce steady playback memory/CPU"
+    },
+    {
+      "bytes": 1662376,
+      "sha256": "8079e7e23e87ecfccf65bd59896f432d180319d387752c94d60124e08060abea",
+      "reason": "superseded before final evidence freeze because physical inventory exposed the forward navigation control as disabled; final implements bounded back/forward navigation state restoration"
+    },
+    {
+      "bytes": 1667000,
+      "sha256": "e35e4627b091ea29b23f4372d15f26956884c091baffab7c18cc2eccbf89734d",
+      "reason": "superseded after its own full audit exposed a real repeat-one manual-next regression and detail-only forward navigation; final fixes manual skip semantics, shuffle+repeat-one prediction/commit consistency, and adds global Alt+Left/Alt+Right navigation"
+    },
+    {
+      "bytes": 1667208,
+      "sha256": "497ffd456963737e370498af8ba44834c945eefc4e0cee5ec01ae136b1722f91",
+      "reason": "superseded after its exact-hash audit proved navigation/playback fixes but exposed that order-driven import mutations were never flushed while paused-idle (shell tick timer ran only during playback); final arms the one-second timer whenever state is dirty"
+    }
+  ]
+}

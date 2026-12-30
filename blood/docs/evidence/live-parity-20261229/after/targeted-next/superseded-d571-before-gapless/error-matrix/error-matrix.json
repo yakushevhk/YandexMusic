@@ -1,0 +1,228 @@
+{
+  "schema": 1,
+  "boundary": "deterministic local fixture hooks only; no network, no real provider statuses",
+  "blood_binary": "/home/ubuntu/.cache/yandexfast-blood/work/out-final-d571/yandexmusic-blood",
+  "blood_binary_sha256": "d57166666d779e97ca173786e79ba2104bca1133f9ebf17b1255cc923e42d420",
+  "total": 7,
+  "passed": 7,
+  "failed": 0,
+  "queries": [
+    {
+      "query": "401",
+      "expected": "401",
+      "loading": {
+        "file": "401-loading.png",
+        "sha256": "489a6c8ccbb6e0eb67cb51fc8947eb7640a6ae506a80aba5bb025cd9891a9ab4",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "terminal": {
+        "file": "401-terminal.png",
+        "sha256": "d2e834a5b777cc0925aca39ccaab23febcdc2c70c0355e36dd002aab787e7bfe",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "status": "PASS",
+      "recovery_tone": {
+        "file": "401-recovery-tone.png",
+        "sha256": "0581a418c8d82ddfd6108da75d5aa0d9f2bcef17a9570825fc5d1493855dce84",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "loading_terminal_mae": 2.5686,
+      "terminal_recovery_mae": 4.2251
+    },
+    {
+      "query": "403",
+      "expected": "403",
+      "loading": {
+        "file": "403-loading.png",
+        "sha256": "42c32f6827a0165fd5df6905e98bdbdfd446ff419429d6f5fd1cdd9fb2606b54",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "terminal": {
+        "file": "403-terminal.png",
+        "sha256": "dcc281ffdb97a9125e13cadcc9033bf5274103fee378ff1b3e2ff78b6333c880",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "status": "PASS",
+      "recovery_tone": {
+        "file": "403-recovery-tone.png",
+        "sha256": "0581a418c8d82ddfd6108da75d5aa0d9f2bcef17a9570825fc5d1493855dce84",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "loading_terminal_mae": 2.5661,
+      "terminal_recovery_mae": 4.2205
+    },
+    {
+      "query": "429",
+      "expected": "429",
+      "loading": {
+        "file": "429-loading.png",
+        "sha256": "3b64638554790b933df5ab9b8c350c473d5a50346ec6bdcac9b80a7fe4460ea3",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "terminal": {
+        "file": "429-terminal.png",
+        "sha256": "1565cc7274bb351540f0f4ddb3ceb8972e6b40ddcb4a608097c3e5967086aa72",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "status": "PASS",
+      "recovery_tone": {
+        "file": "429-recovery-tone.png",
+        "sha256": "0581a418c8d82ddfd6108da75d5aa0d9f2bcef17a9570825fc5d1493855dce84",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "loading_terminal_mae": 2.5615,
+      "terminal_recovery_mae": 4.2184
+    },
+    {
+      "query": "451",
+      "expected": "451",
+      "loading": {
+        "file": "451-loading.png",
+        "sha256": "47c99d3f4b9187ac37a667256229526d32b3d6a5c5816adb5a3d9f63e86db820",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "terminal": {
+        "file": "451-terminal.png",
+        "sha256": "5b767ea59bdecc395b863df0ea2863c8e72bae9ce4efd50c37b64d611b175279",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "status": "PASS",
+      "recovery_tone": {
+        "file": "451-recovery-tone.png",
+        "sha256": "0581a418c8d82ddfd6108da75d5aa0d9f2bcef17a9570825fc5d1493855dce84",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "loading_terminal_mae": 2.6118,
+      "terminal_recovery_mae": 4.2749
+    },
+    {
+      "query": "timeout",
+      "expected": "timeout",
+      "loading": {
+        "file": "timeout-loading.png",
+        "sha256": "381ebf5f0b65cdd73a8d6afad14f5ff46fad61104a376adf4b9c980cbf9acce2",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "terminal": {
+        "file": "timeout-terminal.png",
+        "sha256": "901802fdf778d85015367d797eeb8f2d93d28248357ea821a05893ae944aba68",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "status": "PASS",
+      "recovery_tone": {
+        "file": "timeout-recovery-tone.png",
+        "sha256": "0581a418c8d82ddfd6108da75d5aa0d9f2bcef17a9570825fc5d1493855dce84",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "loading_terminal_mae": 2.573,
+      "terminal_recovery_mae": 4.2314
+    },
+    {
+      "query": "offline",
+      "expected": "offline",
+      "loading": {
+        "file": "offline-loading.png",
+        "sha256": "60f8a6d0751f269591693dd4ad06d5d40d926e8bf7b08f23be8ca29c73e97217",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "terminal": {
+        "file": "offline-terminal.png",
+        "sha256": "55e5dd271a11dd2c59bafc05869cd7da8338390a3e6928ee1d4132f4adcc3fd4",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "status": "PASS",
+      "recovery_tone": {
+        "file": "offline-recovery-tone.png",
+        "sha256": "0581a418c8d82ddfd6108da75d5aa0d9f2bcef17a9570825fc5d1493855dce84",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "loading_terminal_mae": 2.5548,
+      "terminal_recovery_mae": 4.2161
+    },
+    {
+      "query": "error",
+      "expected": "error",
+      "loading": {
+        "file": "error-loading.png",
+        "sha256": "1b9258d78fd59d5ab4129d94382aa3fe9a9ff00bd63b691066a3545d791e4c94",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "terminal": {
+        "file": "error-terminal.png",
+        "sha256": "8844365b2ff229ccd0dd72c0bbd255f31374c9ed1a6e5995a9164f49d23372eb",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "status": "PASS",
+      "recovery_tone": {
+        "file": "error-recovery-tone.png",
+        "sha256": "0581a418c8d82ddfd6108da75d5aa0d9f2bcef17a9570825fc5d1493855dce84",
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "loading_terminal_mae": 2.4937,
+      "terminal_recovery_mae": 4.1417
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "archive": "/tmp/pkg-vlist5/yandexmusic-blood-0.3.0-linux-x86_64.tar.gz",
+  "archive_bytes": 4215872,
+  "archive_sha256": "245d213f80c16e4469ca7ea980eb31a30bbe3f68dcb8450805f83d6a8716bd2f",
+  "sha256sums_verified": true,
+  "process_alive": true,
+  "window": "10485760",
+  "screenshot": "/tmp/pkg-smoke-v5/clean-extract-launch.png",
+  "screenshot_mean_rgb": [
+    35.916,
+    25.518,
+    17.584
+  ],
+  "nonuniform_content": true,
+  "passed": true
+}

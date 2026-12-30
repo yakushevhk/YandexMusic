@@ -33,6 +33,8 @@ command -v clang >/dev/null 2>&1 || { echo "missing Xcode command line clang" >&
 # Link block; only the platform audio bridge differs from Linux.
 mkdir -p "$(dirname "$OUT")"
 cd "$ROOT"
+# Package dependencies (ui host) need a verified one-time fetch; re-running is a cheap no-op.
+BLOOD_CC="${BLOOD_CC:-clang}" "$BLOOD" pkg fetch
 BLOOD_OFFLINE=1 CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2} BLOOD_JOBS=${BLOOD_JOBS:-2} \
     BLOOD_CC="${BLOOD_CC:-clang}" \
     "$BLOOD" check --frozen --all-errors

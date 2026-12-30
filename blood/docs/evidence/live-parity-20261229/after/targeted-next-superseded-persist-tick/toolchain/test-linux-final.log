@@ -1,0 +1,12 @@
+ok: check
+src/model.blood:613:9: advice lint[manual_for_else] (bloodmusic.State.album_indices): manual search loop sets `seen` and breaks; use `for ... else` | fix: write `let seen = for ... { ... break true } else { false }`
+src/model.blood:506:13: advice lint[manual_for_else] (bloodmusic.State.apply_persisted): manual search loop sets `duplicate` and breaks; use `for ... else` | fix: write `let duplicate = for ... { ... break true } else { false }`
+src/model.blood:624:9: advice lint[manual_for_else] (bloodmusic.State.artist_indices): manual search loop sets `seen` and breaks; use `for ... else` | fix: write `let seen = for ... { ... break true } else { false }`
+src/provider.blood:56:1: advice lint[bool_param_flag] (bloodmusic.validate_gateway_config): public function `bloodmusic.validate_gateway_config` takes 2 `bool` parameters (bare `fn` without `priv` is public API); multiple boolean flags are easy to transpose at call sites | fix: mark a same-namespace internal helper `priv fn`, or group the flags into a named struct or an enum that makes invalid combinations unrepresentable
+src/auth.blood:46:1: advice lint[bool_param_flag] (bloodmusic.validate_live_oauth_config): public function `bloodmusic.validate_live_oauth_config` takes 2 `bool` parameters (bare `fn` without `priv` is public API); multiple boolean flags are easy to transpose at call sites | fix: mark a same-namespace internal helper `priv fn`, or group the flags into a named struct or an enum that makes invalid combinations unrepresentable
+src/draw.blood:253:9: advice lint[shadowed_param] (bloodmusic.flame_canvas): local binding `v` shadows parameter `v` in `bloodmusic.flame_canvas` | fix: rename the local binding so parameter `v` remains unambiguous
+note: test verdict cache disabled for .: native link inputs could not be proved
+query-v2 test scope=workspace
+bloodmusic.seeded queue/model operations preserve structural invariants (depth 0, Direct) native
+  pass cases=8
+ok listed=0 picked=56 executed=56 passed=56 failed=0 skipped=0 refused=0
