@@ -193,7 +193,7 @@ is open.
 - Linux x86_64 is the only verified runtime.
 - True fractional-scale HiDPI is blocked by the scale=1 Xvfb environment.
 - KK/UZ cover core chrome with English fallback, not full localization.
-- Large lists use bounded pagination/result caps rather than viewport-recycling virtualization.
+- Library Tracks and search results use true continuous `ui.VList` virtual scrolling (bounded realized rows at 1k/10k/50k, stable anchor, wheel + keyboard selection); queue/artist/album rows remain bounded non-virtualized lists.
 - Procedural static flame differs from the Rust reference's animated aura.
 - Official original visual parity is blocked by the regional unavailability screen; no playback
   or protected content was accessed.

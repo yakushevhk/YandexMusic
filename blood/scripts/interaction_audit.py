@@ -1080,7 +1080,7 @@ def main() -> int:
         time.sleep(0.45)
         sb.update_origin()
         audit.key("ctrl+3", 0.35)
-        audit.click(936, 130, 0.35)  # Overview tab; Show all is not present on Tracks
+        audit.click(872, 130, 0.35)  # Overview tab (wide header row, measured x); Show all is not present on Tracks
         # Show all visible at 1440 on library Overview
         r = rects["1440_lib_showall"]
         audit.step("library/1440", "Show all button", "click Show all", lambda: audit.click(*click_center(r), 0.45), audit.changed(0.1))

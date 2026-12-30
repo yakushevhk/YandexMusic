@@ -362,6 +362,10 @@ pub struct State {
 // Virtualized tracks list: uniform rows, exact heights, continuous native scrolling.
 pub const TRACK_ROW_H: f32 = 64.0
 
+// Discrete X11 wheel notches arrive as small point deltas; scale them so one
+// notch moves roughly three rows (measured 0.375 rows per notch unscaled).
+pub const WHEEL_SCROLL_SCALE: f32 = 8.0
+
 pub fn tracks_vlist(rows: u64) -> ui.VList {
     let hs: Vec<i64> = []
     let heads: Vec<bool> = []
@@ -380,7 +384,7 @@ pub fn tracks_view_h(s: State) -> f32 {
     let compact = s.w < 1080.0
     let hdr = if compact { 124.0 } else { 56.0 }
     let dense = s.h < 620.0
-    let pad_top = if dense { 16.0 } else { 24.0 }
+    let pad_top = if dense { 16.0 } else { 32.0 }
     let v = s.h - 40.0 - 36.0 - 93.0 - 12.0 - 2.0 - pad_top - hdr - 12.0 - 88.0 - 12.0
     if v < TRACK_ROW_H { TRACK_ROW_H } else { v }
 }
@@ -1826,12 +1830,12 @@ priv fn dispatch(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         }
         .TracksWheel { dy } => {
             if s.page is .Library && s.library_tab is .Tracks {
-                let _ = s.tracks_list.scroll_by(dy)
+                let _ = s.tracks_list.scroll_by(dy * WHEEL_SCROLL_SCALE)
             }
         }
         .SearchWheel { dy } => {
             if s.page is .Search {
-                let _ = s.search_list.scroll_by(dy)
+                let _ = s.search_list.scroll_by(dy * WHEEL_SCROLL_SCALE)
             }
         }
         .TracksMoveSel { delta } => {

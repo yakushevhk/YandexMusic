@@ -18,7 +18,7 @@ Do not use the older subset numbers as final results. `after/benchmark-supersede
 - Input-to-visible latencies are conservative upper bounds: xdotool typing/key delivery and ImageMagick capture time are included.
 - Exact baseline binary: 1,467,848 bytes, sha256 `dc05028ee0fc53d2e8842c5a48f3bfb08e1aea1c5d99d777ebef269f6aaa4f02`; it correctly requires fixture schema 1.
 - Checkpoint binary: 1,653,496 bytes, sha256 `f0d600b2f7145a1666a9fe33930050ded66b63e6c15fa7b45d4396223e7ea0d6`; it accepts schema 2 and includes the first interaction/persistence/security feature pass plus the paint-only rounded-corner repair.
-- Next-stage final binary: 1,667,208 bytes, sha256 `178d541f443d335027a6eb28aafd5d5e4b0abd899e15b266aef99e38763de9d1`; it adds cached bounded Unicode search indexing, bounded sixty-row paging, coalesced atomic persistence, the accessible volume slider, bounded deferred next-track preloading for strict gapless automatic transitions at 1.0× speed, and bounded back/forward navigation with pagination/tab/filter/sort/detail-state restoration, global Alt+Left/Alt+Right navigation, bounded text-input state, and repeat-one-correct manual skip semantics (automatic advancement still honors repeat-one; explicit user skips always advance).
+- Virtualization-round final binary: 1,678,248 bytes, sha256 `74ba217226f02a4c03174997afc83a513782df85fa7fdd10f7367b2d55cd0ddd` (vlist6, wheel-scale calibration; the full 220-row physical audit ran on bitwise-similar vlist5 `6b5e038f…` differing only in the wheel-speed constant and track-header padding); it adds true `ui.VList` virtual scrolling for library Tracks and search results, incremental exact-order search scanning, and keyboard row selection. Previous next-stage binary: 1,667,208 bytes, sha256 `178d541f443d335027a6eb28aafd5d5e4b0abd899e15b266aef99e38763de9d1`; it added cached bounded Unicode search indexing, bounded sixty-row paging, coalesced atomic persistence, the accessible volume slider, bounded deferred next-track preloading for strict gapless automatic transitions at 1.0× speed, and bounded back/forward navigation with pagination/tab/filter/sort/detail-state restoration, global Alt+Left/Alt+Right navigation, bounded text-input state, and repeat-one-correct manual skip semantics (automatic advancement still honors repeat-one; explicit user skips always advance).
 - Final wgpu-native library: 7,675,712 bytes, sha256 `547f4f8b7b050f53b01519688992a8ab32bedcc69cee86990b196e3fabb6419b`; original unmodified release library: 9,330,952 bytes.
 - Rust release v1.0.3 binary: 68,985,456 bytes, sha256 `3fc66d92452528e7acc6c2934e078e0b61c6be1cbcfdbcf64bb386f0f2bb0cda`; release-like tar.gz: 26,384,654 bytes.
 
@@ -130,7 +130,37 @@ Instant suggestions remain much faster than committed results (medians roughly 1
 
 `broad-search-cache/broad-cache-50k-summary.json` uses the broad query `tone`, matching almost all 50k rows rather than the rare exact `needle` query. After committed results settle, checkpoint RSS/PSS medians are 157.701/106.183 MiB and final are 162.266/110.851 MiB; settled CPU median is 0% and threads remain 36 in both. The final +4.565 MiB RSS cost is reported honestly. It is bounded infrastructure/normalized-index plus visible-row/glyph-cache cost, not an unbounded 50k match-index vector: the implementation retains at most 100 visible row indices while `search_result_total` preserves the exact count.
 
-### 50k large-library pagination
+### Virtualization round (vlist exact hash `6b5e038f…`, 1,678,232 bytes)
+
+This round replaces bounded pagination with true continuous virtual scrolling through the
+supported native `ui.VList` viewport API for the library Tracks tab and search results: only the
+realized window of rows is materialized at any library size, the anchor is stable across
+filter/like-count rebuilds and window resizes, wheel input feeds discrete X11 deltas back into the
+list, and Ctrl+Up/Down/PageUp/PageDown/Home/End plus Shift+Enter drive a persistent selected row.
+Queue/artist/album rows remain bounded non-virtualized lists (documented honestly in
+`PARITY_MATRIX.md`). Evidence lives under
+`docs/evidence/live-parity-20261229/after/vlist5-20261230/`.
+
+**50k large-list, six interleaved trials vs checkpoint `f0d600…`** (`largelist-50k-v5` raw JSON):
+opening Tracks 253.5 ms median vs 258.5 ms; scroll input-to-visible 222.2 ms vs 201.6 ms (p95
+windows overlap heavily across both; scrolling a virtualized 50k-row list stays in the same
+software-rasterization cost envelope as scrolling one bounded page); end RSS 164.6 vs 159.1 MiB,
+threads 36 in both, CPU 0% when settled. Unlike the paginated build, scrolling is now continuous
+through all 50k rows with no page boundaries, and the realized row count stays bounded (verified
+under 40 rows in unit invariants at 1k/10k/50k).
+
+**Isolated 50k search CPU, six interleaved trials** (`searchcpu-v5` raw JSON): checkpoint CPU
+4,405 ms median (p95 4,630) / wall 1,127.8 ms median; vlist CPU 5,020 ms median / wall 1,094.0 ms
+median. Exact-result assertions failed zero times; result order and counts are unit-verified
+identical between full and incremental scans. The CPU overhead is not metadata scanning: per-thread
+profiling in the previous round showed the main-thread app time drop (200 ms to 60 ms per input
+burst) while llvmpipe software-rasterization threads absorb the difference, because a faster main
+thread commits more full-window frames inside the measurement window. On GPU hardware these frames
+do not cost CPU; no selective-repaint/damage path is exposed by the upstream Linux ui/wgpu host, so
+this is documented as a software-renderer artifact of the CI host rather than hidden. RSS delta
+during search is identical (0.035 MiB in both).
+
+### 50k large-library pagination (superseded by virtualization round above)
 
 `large-list/large-list-50k-summary.json` uses a valid schema-2 50k fixture and six interleaved trials. Opening the bounded Tracks tab was 252.8 ms median (p95 271.1 ms) for checkpoint and 259.2 ms median (p95 267.6 ms) for final; scroll input-to-visible was 240.1 ms (p95 300.5 ms) and 212.4 ms (p95 293.1 ms) respectively. End RSS was 158.987 vs 163.770 MiB, PSS 105.925 vs 110.690 MiB, CPU 0% when settled, and threads 36 in both. This demonstrates the intended behavior of bounded sixty-row pages; it is not viewport-recycling virtualization and does not prove asymptotic unlimited-list behavior.
 

@@ -1333,8 +1333,7 @@ priv fn preview_row(mut v: ui.View<Msg>, s: State, p: Palette, key: str, idx: u6
 priv fn draw_library_tracks(mut v: ui.View<Msg>, s: State, p: Palette) {
     let dense_h = s.h < 620.0
     let pad = if dense_h { 16.0 } else { 32.0 }
-    let pad_top = if dense_h { 16.0 } else { 24.0 }
-    v.col("tracks_page", ui.Box { w: .Fill, h: .Fill, gap: 12.0, pad: ui.Insets { left: pad, top: pad_top, right: pad, bottom: 0.0 } }, |mut v| {
+    v.col("tracks_page", ui.Box { w: .Fill, h: .Fill, gap: 12.0, pad: ui.Insets { left: pad, top: pad, right: pad, bottom: 0.0 } }, |mut v| {
         library_header(mut v, s, p)
         liked_hero(mut v, s, p, true, true)
         let total = s.liked.len()

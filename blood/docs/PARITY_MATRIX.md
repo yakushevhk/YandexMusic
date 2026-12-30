@@ -42,7 +42,7 @@ Primary physical evidence is `docs/evidence/live-parity-20261229/after/targeted-
 | 25 | Live Yandex Music catalog/playback/lyrics/artwork | No unofficial endpoint replay, scraping, DRM/region bypass or protected content | **BLOCKED** — no partner-approved Music API contract/entitlement |
 | 26 | Real-account writes | Likes/library/playlists/history/account writes against real account | **BLOCKED/not implemented** — all mutations are isolated local fixture state |
 | 27 | Media keys/system playback integration | Linux desktop media-key bridge | **UNSUPPORTED** — not provided by current Blood Linux shell/app layer |
-| 28 | Large-list behavior | Search renders at most 100 rows while preserving exact total counts, library pagination 60 rows/page, measured 100/1k/10k/50k fixtures | **PARTIAL** — pagination is real and fast, but viewport-recycling `ui.VList` virtualization is not yet adopted |
+| 28 | Large-list behavior | True continuous virtual scrolling through native `ui.VList` for library Tracks and search results: only the realized window is materialized at 1k/10k/50k rows, stable anchor across filter/like-count rebuilds and resizes, wheel plus keyboard selection (arrows/PageUp/PageDown/Home/End/Shift+Enter); queue/artist/album rows remain bounded lists | **PASS for Tracks+Search** — 7/7 physical virtualization checks and unit invariants at 50k rows; search keeps exact counts/result order |
 | 29 | Visual parity to Rust reference | Prior authorized synthetic reference screenshots compared side-by-side; contact sheets in visual evidence | **PARTIAL/BLOCKED fresh comparison** — release v1.0.3 renders blank on this host, so no fresh pixel-parity score is claimed |
 | 30 | Official original visual parity | Official desktop/web reference | **BLOCKED** — official client in this environment showed unauthenticated regional unavailability; no playback or protected content accessed |
 | 31 | Performance | Interleaved baseline/final Blood benchmark, corrected search pass, 15-minute soak, raw JSON/CSV | **PASS measured Blood-only / BLOCKED Rust runtime comparison** — see `BENCHMARKS.md`; blank Rust window is never converted into fake numbers |
@@ -62,6 +62,6 @@ Primary physical evidence is `docs/evidence/live-parity-20261229/after/targeted-
 
 Live streaming/catalog, protected lyrics/artwork/audio, credential extraction, account writes,
 DRM/region bypass, updater installation, true equalizer/crossfade/time-stretch DSP, media keys,
-full KK/UZ translation, true viewport-recycling virtualization, macOS/Windows validation. These
+full KK/UZ translation, macOS/Windows validation. These
 remain explicit blockers or unsupported items; the UI exposes honest disabled/error states where
 a user can reach them.

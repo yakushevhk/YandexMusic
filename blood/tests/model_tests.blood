@@ -1132,7 +1132,7 @@ test "virtual tracks list scrolls continuously within bounds at 50k rows" {
     assert s.tracks_list.len() == s.liked.len()
     let cmds = test_cmds()
     on(mut s, .TracksWheel { dy: 5000.0 }, mut cmds)
-    assert s.tracks_list.offset() == ui.engine.units(5000.0)
+    assert s.tracks_list.offset() == ui.engine.units(5000.0 * WHEEL_SCROLL_SCALE)
     let at = s.tracks_list.shown()
     assert at.count == s.liked.len()
     // realized window stays tiny compared to 50k rows

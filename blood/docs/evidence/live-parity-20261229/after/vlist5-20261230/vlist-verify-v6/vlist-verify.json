@@ -1,0 +1,43 @@
+{
+  "generated_at": "2026-12-30T08:01:51Z",
+  "binary": "/home/ubuntu/.cache/yandexfast-blood/work/out-vlist6/yandexmusic-blood",
+  "checks": [
+    {
+      "check": "initial-render",
+      "status": "PASS",
+      "detail": "screenshot captured"
+    },
+    {
+      "check": "wheel-down-scrolls",
+      "status": "PASS",
+      "detail": "mae=2.42"
+    },
+    {
+      "check": "wheel-up-returns",
+      "status": "PASS",
+      "detail": "mae_return=0.66 vs forward=2.42"
+    },
+    {
+      "check": "keyboard-selection-visual",
+      "status": "PASS",
+      "detail": "mae=8.46"
+    },
+    {
+      "check": "bottom-reachable-content",
+      "status": "PASS",
+      "detail": "bottom band mean=34.6"
+    },
+    {
+      "check": "resize-render",
+      "status": "PASS",
+      "detail": "resize screenshot captured"
+    },
+    {
+      "check": "shift-enter-plays",
+      "status": "PASS",
+      "detail": "sink-inputs='0\\t0\\t3\\tprotocol-native.c\\ts16le 1ch 8000Hz'"
+    }
+  ],
+  "pass": 7,
+  "total": 7
+}
