@@ -1,0 +1,165 @@
+/// Streaming audio through AVFoundation's AVPlayer.
+namespace bloodmusic
+
+@derive(Copy)
+@repr(C)
+pub struct CmTime {
+    pub value: i64
+    pub timescale: i32
+    pub flags: u32
+    pub epoch: i64
+}
+
+fn cm_seconds(t: CmTime) -> f64 {
+    if t.timescale <= 0i32 { return 0.0 }
+    t.value.to_f64() / t.timescale.to_f64()
+}
+
+fn cm_from_seconds(seconds: f64) -> CmTime {
+    let clamped = std.f64.max(0.0, seconds)
+    CmTime { value: (clamped * 600.0).to_i64(), timescale: 600, flags: 1u32, epoch: 0i64 }
+}
+
+priv extern service Av {
+    @objc_class("AVPlayer") fn player_class() -> objc.ObjcClass
+    @objc_class("AVPlayerItem") fn item_class() -> objc.ObjcClass
+    @objc("alloc") fn alloc(c: objc.ObjcClass) -> bloodkit.Obj
+    @objc("initWithURL:") fn init_url(o: bloodkit.Obj, url: bloodkit.Obj) -> bloodkit.Obj
+    @objc("play") fn play(p: bloodkit.Obj)
+    @objc("pause") fn pause(p: bloodkit.Obj)
+    @objc("setVolume:") fn set_volume(p: bloodkit.Obj, v: f32)
+    @objc("volume") fn volume(p: bloodkit.Obj) -> f32
+    @objc("setRate:") fn set_rate(p: bloodkit.Obj, v: f32)
+    @objc("rate") fn rate(p: bloodkit.Obj) -> f32
+    @objc("currentTime") fn current_time(p: bloodkit.Obj) -> CmTime
+    @objc("seekToTime:") fn seek(p: bloodkit.Obj, t: CmTime)
+    @objc("currentItem") fn current_item(p: bloodkit.Obj) -> Option<bloodkit.Obj>
+    @objc("duration") fn duration(item: bloodkit.Obj) -> CmTime
+    @objc("status") fn status(item: bloodkit.Obj) -> i64
+    @objc("replaceCurrentItemWithPlayerItem:") fn replace_item(p: bloodkit.Obj, item: Option<bloodkit.Obj>)
+}
+
+pub struct Player {
+    handle: Option<bloodkit.Obj> = .None
+    item: Option<bloodkit.Obj> = .None
+    pub url: str = ""
+    pub current_s: f64 = 0.0
+    pub duration_s: f64 = 0.0
+    pub playing: bool = false
+    pub volume: f32 = 0.80
+    pub speed: f32 = 1.0
+    pub ready: bool = false
+    pub error: str = ""
+    pub track_id: str = ""
+}
+
+pub fn Player.close(mut p: Player) needs { bloodkit.Mac } {
+    if p.handle is .Some(h) {
+        Av.pause(h)
+    }
+    if p.item is .Some(i) { bloodkit.Mac.release(i) }
+    if p.handle is .Some(h) { bloodkit.Mac.release(h) }
+    p.item = .None
+    p.handle = .None
+    p.playing = false
+    p.ready = false
+    p.current_s = 0.0
+    p.duration_s = 0.0
+}
+
+/// Starts a fresh AVPlayer for a remote stream URL.
+pub fn Player.open(mut p: Player, url: str, track_id: str) -> bool needs { bloodkit.Mac } {
+    p.close()
+    p.url = url.clone()
+    p.track_id = track_id.clone()
+    p.error = ""
+    p.ready = false
+    p.playing = false
+    p.current_s = 0.0
+    p.duration_s = 0.0
+    let cstr = std.ffi.CStr.from_str(url) catch { std.Malformed { .. } => { p.error = "bad stream URL"; return false } }
+    let nsurl = bloodkit.Mac.url(bloodkit.Mac.url_class(), bloodkit.Mac.string(bloodkit.Mac.string_class(), cstr)) ?? { p.error = "bad stream URL"; return false }
+    defer bloodkit.Mac.release(nsurl)
+    let player = Av.init_url(Av.alloc(Av.player_class()), nsurl)
+    Av.set_volume(player, p.volume)
+    let item = Av.init_url(Av.alloc(Av.item_class()), nsurl)
+    Av.replace_item(player, .Some(item))
+    p.handle = .Some(player)
+    p.item = .Some(item)
+    Av.play(player)
+    Av.set_rate(player, p.speed)
+    p.playing = true
+    true
+}
+
+pub fn Player.play(mut p: Player) needs { bloodkit.Mac } {
+    if p.handle is .Some(h) {
+        if p.ready { Av.play(h); Av.set_rate(h, p.speed) } else { Av.set_rate(h, p.speed); Av.play(h) }
+        p.playing = true
+    }
+}
+
+pub fn Player.pause(mut p: Player) needs { bloodkit.Mac } {
+    if p.handle is .Some(h) { Av.pause(h) }
+    p.playing = false
+}
+
+pub fn Player.toggle(mut p: Player) needs { bloodkit.Mac } {
+    if p.playing { p.pause() } else { p.play() }
+}
+
+pub fn Player.seek(mut p: Player, seconds: f64) needs { bloodkit.Mac } {
+    let target = std.f64.clamp(seconds, 0.0, if p.duration_s > 0.0 { p.duration_s } else { seconds })
+    if p.handle is .Some(h) {
+        Av.seek(h, cm_from_seconds(target))
+        p.current_s = target
+    }
+}
+
+pub fn Player.set_volume(mut p: Player, v: f32) needs { bloodkit.Mac } {
+    p.volume = std.f32.clamp(v, 0.0, 1.0)
+    if p.handle is .Some(h) { Av.set_volume(h, p.volume) }
+}
+
+pub fn Player.set_speed(mut p: Player, v: f32) needs { bloodkit.Mac } {
+    p.speed = std.f32.clamp(v, 0.5, 2.0)
+    if p.playing {
+        if p.handle is .Some(h) { Av.set_rate(h, p.speed) }
+    }
+}
+
+/// Polls AVPlayer for clock and readiness. Call once a frame.
+pub fn Player.poll(mut p: Player) needs { bloodkit.Mac } {
+    let .Some(h) = p.handle else { return }
+    if p.ready && p.playing && p.current_s >= p.duration_s - 0.3 && p.duration_s > 1.0 {
+        // Do not rewind before the app has a chance to advance the queue.
+        p.current_s = p.duration_s
+        return
+    }
+    let t = Av.current_time(h)
+    let cur = cm_seconds(t)
+    if cur >= 0.0 && cur <= 86400.0 {
+        if p.playing || cur > p.current_s { p.current_s = cur }
+    }
+    if p.item is .Some(item) {
+        let st = Av.status(item)
+        let d = cm_seconds(Av.duration(item))
+        if d > 0.0 && d < 86400.0 { p.duration_s = d }
+        if st == 1i64 { p.ready = true }
+        if st == 2i64 {
+            p.ready = true
+            if p.error.is_empty() { p.error = "stream failed to load" }
+        }
+    }
+    if p.ready && p.playing {
+        let r = Av.rate(h)
+        if r <= 0.0001 && p.current_s < p.duration_s - 0.3 {
+            // Buffering: keep playing state, AVPlayer resumes on its own.
+            let _ = r
+        }
+    }
+}
+
+pub fn Player.is_finished(p: Player) -> bool {
+    p.ready && p.duration_s > 1.0 && p.current_s >= p.duration_s - 0.35
+}

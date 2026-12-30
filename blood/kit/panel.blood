@@ -1,0 +1,74 @@
+/// Rounded rectangles, gradients, text, covers and triangles, all as one quad list.
+namespace bloodkit
+
+pub const GLASS: f32 = 0.0
+pub const SOLID: f32 = 1.0
+pub const LETTER: f32 = 2.0
+pub const GRADIENT: f32 = 3.0
+pub const COVER: f32 = 4.0
+pub const TRIANGLE: f32 = 5.0
+
+/// Room for every control, line and glyph in a rich screen.
+pub const QUADS: u64 = 8192
+/// Cover atlas texture side in pixels (8 x 8 slots of 256px).
+pub const COVER_SHEET: u64 = 2048
+
+@derive(Copy)
+@repr(C)
+pub struct Ink {
+    pub r: f32
+    pub g: f32
+    pub b: f32
+    pub a: f32
+}
+
+/// One shape in points. The Metal vertex shader reads this layout as it is.
+@derive(Copy)
+@repr(C)
+pub struct Quad {
+    pub x: f32
+    pub y: f32
+    pub w: f32
+    pub h: f32
+    pub u: f32 = 0.0
+    pub v: f32 = 0.0
+    pub across: f32 = 0.0
+    pub down: f32 = 0.0
+    pub ink: Ink
+    pub ink2: Ink = Ink { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }
+    pub kind: f32 = SOLID
+    pub radius: f32 = 0.0
+    /// Gradient direction (0 vertical, 1 horizontal, 2 diagonal) or triangle direction (0 right, 1 left).
+    pub pad_a: f32 = 0.0
+    pub pad_b: f32 = 0.0
+}
+
+/// Simple helpers keep the drawing code compact and consistent.
+pub fn rect(mut out: Vec<Quad>, x: f32, y: f32, w: f32, h: f32, color: Ink, radius: f32) {
+    out.push(Quad { x, y, w, h, ink: color, kind: SOLID, radius })
+}
+
+pub fn gradient(mut out: Vec<Quad>, x: f32, y: f32, w: f32, h: f32, top: Ink, bottom: Ink, radius: f32, dir: f32) {
+    out.push(Quad { x, y, w, h, ink: top, ink2: bottom, kind: GRADIENT, radius, pad_a: dir })
+}
+
+pub fn cover_quad(mut out: Vec<Quad>, x: f32, y: f32, w: f32, h: f32, u: f32, v: f32, uw: f32, vh: f32, radius: f32, alpha: f32) {
+    out.push(Quad {
+        x, y, w, h, u, v, across: uw, down: vh
+        ink: Ink { r: 1.0, g: 1.0, b: 1.0, a: alpha }
+        kind: COVER
+        radius
+    })
+}
+
+pub fn triangle(mut out: Vec<Quad>, x: f32, y: f32, w: f32, h: f32, color: Ink, left: bool) {
+    out.push(Quad { x, y, w, h, ink: color, kind: TRIANGLE, pad_a: if left { 1.0 } else { 0.0 } })
+}
+
+/// Clip a rectangle to the visible viewport before emitting it.
+pub fn clipped(x: f32, y: f32, w: f32, h: f32, top: f32, bottom: f32) -> (f32, f32, f32, f32) {
+    let y0 = std.f32.max(y, top)
+    let y1 = std.f32.min(y + h, bottom)
+    if y1 <= y0 { return (x, y, w, 0.0) }
+    (x, y0, w, y1 - y0)
+}

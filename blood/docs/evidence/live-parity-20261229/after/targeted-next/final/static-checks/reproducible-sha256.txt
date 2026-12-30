@@ -1,2 +1,0 @@
-178d541f443d335027a6eb28aafd5d5e4b0abd899e15b266aef99e38763de9d1  /tmp/final-build-check-v4/yandexmusic-blood
-178d541f443d335027a6eb28aafd5d5e4b0abd899e15b266aef99e38763de9d1  /home/ubuntu/.cache/yandexfast-blood/work/out-final-v2/yandexmusic-blood

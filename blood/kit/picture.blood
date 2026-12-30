@@ -1,0 +1,128 @@
+/// A finished one-bit picture on the screen, unaltered. For a host that owns its view and its
+/// clock, and already has the pixels. None of the scene, blur, bloom, grading or HUD of `Gpu` runs.
+namespace bloodkit
+
+const PICTURE_SHADER: str = r#"
+struct Picture { uint width; uint height; uint row; uint scale; };
+fragment float4 picture_fragment(Full in [[stage_in]], constant Picture &p [[buffer(0)]],
+                                 const device uchar *bits [[buffer(1)]]) {
+    uint2 at = min(uint2(in.at.xy) / p.scale, uint2(p.width, p.height) - 1);
+    return float4(float3(bits[at.y * p.row + at.x / 8] >> (7 - at.x % 8) & 1), 1);
+}
+"#
+
+/// What one frame in flight owns. The CPU writes `bits` once `commands` is done.
+@derive(Copy)
+struct Plate {
+    bits: SharedBuffer
+    commands: Option<Obj> = .None
+}
+
+pub struct Picture {
+    device: Obj
+    queue: Obj
+    pass: RenderPass
+    layer: Obj
+    pipeline: Obj
+    sheet: Sheet
+    plates: Vec<Plate>
+    /// The plate with the newest picture.
+    turn: u64 = 0
+    pub errors: u64 = 0
+}
+
+/// Shows pictures of `width` by `height` in a `CAMetalLayer` made by the host. Takes ownership of
+/// the layer, so pass it retained. Nothing is on the screen until `resize`.
+pub fn Picture.open(layer: Obj, width: u32, height: u32, row: u32) -> Picture needs { Mac, Metal } fails { Broken } {
+    errdefer Mac.release(layer)
+    if width == 0 || height == 0 || row < (width + 7) / 8 { fail Broken { why: "no picture is $width x $height in rows of $row" } }
+    let .Some(device) = Metal.device() else { fail Broken { why: "no Metal device" } }
+    Metal.set_device(layer, device)
+    Metal.set_format(layer, FORMAT_SCREEN)
+    let state = fullscreen_pipeline(device, PICTURE_SHADER, "picture_fragment", FORMAT_SCREEN)?
+    errdefer Mac.release(state)
+    let plates: Vec<Plate> = Vec.with_capacity(IN_FLIGHT)
+    for _ in 0..IN_FLIGHT { plates.push(Plate { bits: buffer(device, (row * height).to_u64())? }) }
+    Picture {
+        device
+        queue: Metal.queue(device)
+        pass: RenderPass.new()
+        layer
+        pipeline: state
+        sheet: Sheet { width, height, row }
+        plates
+    }
+}
+
+/// Gives each pixel of the picture `scale` pixels of the screen each way. The host makes the
+/// layer that size, on whole pixels.
+pub fn Picture.resize(mut p: Picture, scale: u32) needs { Metal } {
+    if p.sheet.scale == scale { return }
+    p.sheet.scale = scale
+    let (w, h) = (p.sheet.width * scale, p.sheet.height * scale)
+    Metal.set_drawable_size(p.layer, objc.CgSize.new(w.to_f64(), h.to_f64()))
+}
+
+/// Keeps a copy of `bits` as the newest picture. Call `show` to put it on the screen.
+pub fn Picture.write(mut p: Picture, bits: [u8]) needs { Mac, Metal } {
+    assert bits.len() == (p.sheet.row * p.sheet.height).to_u64()
+    p.turn += 1
+    let plate = p.turn % IN_FLIGHT
+    p.settle(plate)
+    let _ = Metal.copy_bytes(p.plates[plate].bits.contents, bits, bits.len())
+}
+
+/// Presents the newest picture as soon as the display can. Returns false if the layer has no size
+/// or no drawable. The picture is kept, so call this again after a resize or a return to the screen.
+pub fn Picture.show(mut p: Picture) -> bool needs { Mac, Metal } {
+    if p.sheet.scale == 0 { return false }
+    let .Some(drawable) = Metal.drawable(p.layer) else { return false }
+    p.draw(Metal.texture(drawable), .Some(drawable))
+    true
+}
+
+fn Picture.draw(mut p: Picture, onto: Obj, drawable: Option<Obj>) needs { Mac, Metal } {
+    let plate = p.turn % IN_FLIGHT
+    p.settle(plate)
+    let commands = Mac.retain(Metal.commands(p.queue))
+    let e = p.pass.begin(commands, onto)
+    // Release the descriptor’s reference to the drawable before returning it to the layer.
+    Metal.set_target(p.pass.color, .None)
+    Metal.fragment_sheet(e, p.sheet, std.mem.size_of<Sheet>(), 0)
+    Metal.fragment_buffer(e, p.plates[plate].bits.handle, 0, 1)
+    fill(e, p.pipeline)
+    Metal.end(e)
+    if drawable is .Some(d) { Metal.present_now(commands, d) }
+    Metal.commit(commands)
+    p.plates[plate].commands = .Some(commands)
+}
+
+/// Waits until the GPU is done with a plate, and counts a picture it could not finish.
+fn Picture.settle(mut p: Picture, plate: u64) needs { Mac, Metal } {
+    let .Some(old) = p.plates[plate].commands else { return }
+    Metal.wait(old)
+    if Metal.status(old) == STATUS_ERROR { p.errors += 1 }
+    Mac.release(old)
+    p.plates[plate].commands = .None
+}
+
+/// Lets the GPU finish every picture it was given.
+pub fn Picture.finish_all(mut p: Picture) needs { Mac, Metal } {
+    for plate in 0..IN_FLIGHT { p.settle(plate) }
+}
+
+/// Copies back the newest picture, from the buffer the GPU reads.
+pub fn Picture.read(p: Picture, mut out: [u8]) needs { Metal } {
+    assert out.len() == (p.sheet.row * p.sheet.height).to_u64()
+    let _ = Metal.copy_back(mut out, p.plates[p.turn % IN_FLIGHT].bits.contents, out.len())
+}
+
+/// Call `finish_all` first.
+pub fn Picture.close(p: Picture) needs { Mac } {
+    for plate in p.plates { Mac.release(plate.bits.handle) }
+    Mac.release(p.pass.descriptor)
+    Mac.release(p.pipeline)
+    Mac.release(p.layer)
+    Mac.release(p.queue)
+    Mac.release(p.device)
+}

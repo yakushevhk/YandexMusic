@@ -1,0 +1,208 @@
+/// AppKit window, event delivery, occlusion and frame pacing for the Metal app.
+namespace bloodkit
+
+pub struct WindowConfig {
+    pub title: str
+    pub width: f64
+    pub height: f64
+    pub min_width: f64 = 480.0
+    pub min_height: f64 = 360.0
+}
+
+/// What the mouse is doing to the window.
+@derive(Copy, Eq)
+pub enum Mouse { Away, Over, Pressed }
+
+/// One input event from AppKit, in points from the top left.
+pub enum UiEvent {
+    Key { code: u16, text: str, mods: u64 },
+    MouseDown { x: f32, y: f32 },
+    MouseUp { x: f32, y: f32 },
+    MouseDrag { x: f32, y: f32 },
+    RightClick { x: f32, y: f32 },
+    Scroll { x: f32, y: f32, dx: f32, dy: f32 },
+}
+
+const TITLED_CLOSABLE_MINI_RESIZABLE_FULL: u64 = 32783
+const BUFFERED: u64 = 2
+const ANY_EVENT: u64 = std.u64.MAX
+const KEY_DOWN: u64 = 10
+const LEFT_DOWN: u64 = 1
+const LEFT_UP: u64 = 2
+const RIGHT_DOWN: u64 = 3
+const MOUSE_DRAGGED: u64 = 6
+const SCROLL_WHEEL: u64 = 22
+const COMMAND_KEY: u64 = 1048576
+const ON_SCREEN: u64 = 2
+
+/// Command-Q comes from the menu, so there is a menu.
+fn add_menu(app: Obj, title: str) needs { Mac } fails { Broken } {
+    let bar = Mac.make(Mac.menu_class())
+    let holder = Mac.make(Mac.item_class())
+    let menu = Mac.make(Mac.menu_class())
+    let quit = Mac.init_item(Mac.alloc(Mac.item_class()), text("Quit $title")?, Mac.selector(c"terminate:"), text("q")?)
+    Mac.add_item(menu, quit)
+    Mac.set_submenu(holder, menu)
+    Mac.add_item(bar, holder)
+    Mac.set_menu(app, bar)
+    Mac.release(quit)
+    Mac.release(menu)
+    Mac.release(holder)
+    Mac.release(bar)
+}
+
+fn open_window(layer: Obj, config: WindowConfig) -> Obj needs { Mac } fails { Broken } {
+    let at = objc.CgRect.new(0.0, 0.0, config.width, config.height)
+    let window = Mac.init_window(Mac.alloc(Mac.window_class()), at, TITLED_CLOSABLE_MINI_RESIZABLE_FULL, BUFFERED, false)
+    Mac.set_released_when_closed(window, false)
+    Mac.set_title(window, text(config.title)?)
+    Mac.set_clear_titlebar(window, true)
+    Mac.set_title_visibility(window, 1)
+    Mac.set_min_size(window, objc.CgSize.new(config.min_width, config.min_height))
+    Mac.set_mouse_moved(window, true)
+    Mac.set_movable_background(window, false)
+    let view = Mac.content(window)
+    Mac.set_layer(view, layer)
+    Mac.set_wants_layer(view, true)
+    Mac.center(window)
+    Mac.show(window, .None)
+    window
+}
+
+fn event_text(e: Obj) -> str needs { Mac } {
+    let raw = Mac.utf8(Mac.characters(e))
+    raw.to_str() ?? ""
+}
+
+/// Hands waiting AppKit events to the app and returns false when the window closes.
+fn pump(app: Obj, mode: Obj, patience: f64, content_h: f64, mut events: Vec<UiEvent>) -> bool needs { Mac } {
+    let until: Option<Obj> = if patience > 0.0 { .Some(Mac.date_in(Mac.date_class(), patience)) } else { .None }
+    while Mac.next_event(app, ANY_EVENT, until, mode, true) is .Some(e) {
+        until = .None
+        let kind = Mac.event_type(e)
+        if kind == KEY_DOWN {
+            let code = Mac.key(e)
+            let mods = Mac.modifiers(e)
+            if mods & COMMAND_KEY != 0 && code == 12u16 {
+                Mac.send_event(app, e)
+            } else {
+                events.push(UiEvent.Key { code, text: event_text(e), mods })
+            }
+        } else if kind == LEFT_DOWN {
+            let p = Mac.location(e)
+            events.push(UiEvent.MouseDown { x: p.x.to_f32(), y: (content_h - p.y).to_f32() })
+        } else if kind == LEFT_UP {
+            let p = Mac.location(e)
+            events.push(UiEvent.MouseUp { x: p.x.to_f32(), y: (content_h - p.y).to_f32() })
+        } else if kind == MOUSE_DRAGGED {
+            let p = Mac.location(e)
+            events.push(UiEvent.MouseDrag { x: p.x.to_f32(), y: (content_h - p.y).to_f32() })
+        } else if kind == RIGHT_DOWN {
+            let p = Mac.location(e)
+            events.push(UiEvent.RightClick { x: p.x.to_f32(), y: (content_h - p.y).to_f32() })
+        } else if kind == SCROLL_WHEEL {
+            let p = Mac.location(e)
+            let scale: f64 = if Mac.scroll_precise(e) { 1.0 } else { 10.0 }
+            events.push(UiEvent.Scroll {
+                x: p.x.to_f32(), y: (content_h - p.y).to_f32(),
+                dx: (Mac.scroll_dx(e) * scale).to_f32(),
+                dy: (Mac.scroll_dy(e) * scale).to_f32(),
+            })
+        } else {
+            Mac.send_event(app, e)
+        }
+    }
+    true
+}
+
+fn mouse_state(inside: bool) -> Mouse needs { Mac } {
+    if !inside { return .Away }
+    if Mac.buttons(Mac.event_class()) & 1 != 0 { .Pressed } else { .Over }
+}
+
+fn title_insets(width: f64, height: f64, clear: objc.CgRect) -> Insets {
+    Insets {
+        top: std.num.max(height - clear.origin.y - clear.size.height, 0.0).to_f32()
+        left: std.num.max(clear.origin.x, 0.0).to_f32()
+        bottom: std.num.max(clear.origin.y, 0.0).to_f32()
+        right: std.num.max(width - clear.origin.x - clear.size.width, 0.0).to_f32()
+    }
+}
+
+fn seconds_since(start: u64) -> f64 { (std.perf.now_ns() - start).to_f64() / 1.0e9 }
+
+/// The callback receives the frame in points, elapsed seconds and this frame's events.
+pub fn run_window(config: WindowConfig, limit: Option<u64>, mut gpu: Gpu,
+                  render: (mut Gpu, Stats, Frame, Mouse, f32, [UiEvent]) -> bool) -> u8
+    needs { Mac, Metal, CoreText, objc.AutoreleasePool, std.sys.Stdio } fails { Broken } {
+    let app = Mac.shared(Mac.app_class())
+    let _ = Mac.set_policy(app, 0)
+    let mode = Mac.retain(text("kCFRunLoopDefaultMode")?)
+    defer Mac.release(mode)
+    let window = objc.with_autorelease_pool() {
+        add_menu(app, config.title)?
+        Mac.finish_launching(app)
+        let w = open_window(gpu.layer, config)?
+        Mac.activate(app, true)
+        w
+    }
+    if limit is .Some(_) { std.sys.Stdio.eprintln("window ${Mac.number(window)}") }
+
+    let view = Mac.content(window)
+    let start = std.perf.now_ns()
+    let frames: u64 = 0
+    let before = start
+    let stats = Stats.new(start)
+    let open = true
+    let last_w: f32 = 0.0
+    let last_h: f32 = 0.0
+    while open {
+        objc.with_autorelease_pool() {
+            let seen = Mac.occlusion(window) & ON_SCREEN != 0
+            let view_size = Mac.frame(view).size
+            let events: Vec<UiEvent> = Vec.with_capacity(8)
+            open = pump(app, mode, if seen { 0.0 } else { 0.25 }, view_size.height, mut events)
+            let away = Mac.miniaturized(window) || Mac.hidden(app)
+            if !Mac.visible(window) && !away { open = false }
+            if limit is .Some(n) && seconds_since(start) >= n.to_f64() { open = false }
+            if !seen {
+                before = std.perf.now_ns()
+                stats.rest(before)
+            }
+            if open && seen {
+                let size = Mac.frame(view).size
+                let scale = Mac.scale(window)
+                gpu.resize((size.width * scale).to_u64(), (size.height * scale).to_u64(), scale)?
+                gpu.safe = title_insets(size.width, size.height, Mac.clear_area(window))
+                let now = std.perf.now_ns()
+                let dt = (now - before).to_f32() / 1.0e9
+                before = now
+                let time = (now - start).to_f32() / 1.0e9
+                let width = size.width.to_f32()
+                let height = size.height.to_f32()
+                let mouse = Mac.mouse(window)
+                let x = mouse.x.to_f32()
+                let y = height - mouse.y.to_f32()
+                let inside = x >= 0.0 && y >= 0.0 && x <= width && y <= height
+                let waited = gpu.waited
+                last_w = width
+                last_h = height
+                if render(mut gpu, stats, Frame {
+                    width, height, time, scale: scale.to_f32(), cursor_x: x, cursor_y: y, pull: 0.0
+                }, mouse_state(inside), dt, events) {
+                    frames += 1
+                    let done = std.perf.now_ns()
+                    stats.tick(done, dt * 1000.0, done - now - (gpu.waited - waited))
+                }
+                let _ = (last_w, last_h)
+            }
+        }
+    }
+    gpu.finish_all()
+    if limit is .Some(_) {
+        let took = seconds_since(start)
+        let rate = std.text.fmt_f64_fixed(frames.to_f64() / took, 1)
+        std.sys.Stdio.eprintln("$frames frames in ${std.text.fmt_f64_fixed(took, 1)} s, $rate fps, ${gpu.errors} GPU errors, ${std.text.fmt_f32_fixed(stats.cpu_ms, 2)} ms CPU")
+    }
+    0
+}

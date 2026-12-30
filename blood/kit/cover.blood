@@ -1,0 +1,47 @@
+/// Decode cover artwork files into top-left RGBA8 pixels for the Metal cover atlas.
+namespace bloodkit
+
+pub const COVER_PX: u64 = 256
+pub const MB: u64 = 1048576
+
+pub extern service ImageDecode {
+    fn source_from_url(url: Obj, options: Option<Obj>) -> Option<Obj> = "CGImageSourceCreateWithURL"
+    fn source_image(src: Obj, index: u64, options: Option<Obj>) -> Option<Obj> = "CGImageSourceCreateImageAtIndex"
+    fn width(img: Obj) -> u64 = "CGImageGetWidth"
+    fn height(img: Obj) -> u64 = "CGImageGetHeight"
+    fn rgb_space() -> Option<Obj> = "CGColorSpaceCreateDeviceRGB"
+    fn translate(ctx: Obj, x: f64, y: f64) = "CGContextTranslateCTM"
+    fn scale(ctx: Obj, x: f64, y: f64) = "CGContextScaleCTM"
+    fn draw(ctx: Obj, img: Obj, move rect: objc.CgRect) = "CGContextDrawImage"
+    fn release(o: Obj) = "CFRelease"
+    fn release_space(o: Obj) = "CGColorSpaceRelease"
+    fn release_image(o: Obj) = "CGImageRelease"
+}
+
+/// Decodes `path` into a square RGBA buffer (COVER_PX * COVER_PX * 4 bytes).
+pub fn decode_cover(path: str) -> Option<Vec<u8>> needs { Mac, CoreText, ImageDecode } {
+    let keep = CoreText.bitmap(.None, COVER_PX, COVER_PX, 8, COVER_PX * 4u64, ImageDecode.rgb_space() ?? return .None, 16385u32) ?? return .None
+    defer ImageDecode.release(keep)
+    let .Some(url) = Mac.url(Mac.url_class(), Mac.string(Mac.string_class(), std.ffi.CStr.from_str(path) catch { std.Malformed { .. } => return .None })) else { return .None }
+    defer Mac.release(url)
+    let .Some(src) = ImageDecode.source_from_url(url, .None) else { return .None }
+    defer ImageDecode.release(src)
+    let .Some(img) = ImageDecode.source_image(src, 0u64, .None) else { return .None }
+    defer ImageDecode.release_image(img)
+    let w = ImageDecode.width(img)
+    let h = ImageDecode.height(img)
+    if w == 0u64 || h == 0u64 { return .None }
+    let side = COVER_PX.to_f64()
+    let scale = std.f64.max(side / w.to_f64(), side / h.to_f64())
+    let dw = w.to_f64() * scale
+    let dh = h.to_f64() * scale
+    let ox = (side - dw) / 2.0
+    let oy = (side - dh) / 2.0
+    let ctx = CoreText.pixels(keep)
+    ImageDecode.translate(ctx, 0.0, side)
+    ImageDecode.scale(ctx, 1.0, -1.0)
+    ImageDecode.draw(ctx, img, objc.CgRect.new(ox, oy, dw, dh))
+    let out = Vec.filled(COVER_PX * COVER_PX * 4u64, 0u8)
+    let _ = Metal.copy_back(mut out, CoreText.pixels(keep), COVER_PX * COVER_PX * 4u64)
+    .Some(out)
+}

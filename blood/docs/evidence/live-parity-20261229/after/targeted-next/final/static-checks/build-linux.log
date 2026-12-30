@@ -1,5 +1,0 @@
-pkg: 11 verified dependencies
-  ui: ffi (13 c_sources, 20 libs)
-  ui.app: ffi (0 c_sources, 0 libs)
-ok: built bloodmusic.main -> /tmp/final-build-check-v4/yandexmusic-blood
--rwxr-xr-x 1 ubuntu ubuntu 1667208 Dec 30 00:21 /tmp/final-build-check-v4/yandexmusic-blood

@@ -1,35 +1,69 @@
-/// Experimental, local-only YandexMusic player prototype written in original Blood.
-/// No unauthorized Yandex API, account, cookies, streaming, downloads, or DRM are used.
-/// Authorized provider prerequisites are documented in docs/INTEGRATION.md; the enabled
-/// adapters are local synthetic fixture and deterministic mock only.
+/// Yandex Music native macOS client written in Blood 0.0.28 on BloodKit.
+/// The UI is drawn by Metal through BloodKit; AppKit supplies the window and input.
+/// Network requests run in a background worker and use the system curl binary so
+/// TLS 1.2/1.3, redirects and HTTP range handling stay native and up to date.
 Package {
     name: "yandexmusic_blood"
-    version: "0.3.0"
+    version: "0.4.0"
+    toolchain: "0.0.28"
     entry: "bloodmusic.main"
-    toolchain: "0.0.26"
-    deps: [
-        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
-        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
-        Dep { name: "ui.tokens", source: .Blood }
-        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
-        Dep { name: "http.tls", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
-    ]
-    grants: [
-        Grant { via: ["http.tls", "http", "schedule"], caps: [.Clock] }
-        Grant { via: ["http.tls", "tls"], caps: [.Fs] }
-        Grant { via: ["http.tls", "tls.io"], caps: [.Fs, .Net] }
-    ]
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
+    deps: [Dep { name: "objc", source: .Blood, allow_ffi: true }]
     ffi: Ffi {
-        symbols: ["ym_audio_*"]
-        linux: Link {
-            c_sources: ["src/audio_linux.c"]
-            c_flags: ["-std=c11", "-O2", "-Wall", "-Wextra"]
-            libs: ["asound", "pthread", "m"]
-        }
-        macos: Link {
-            c_sources: ["src/audio_macos.c"]
-            c_flags: ["-std=c11", "-O2", "-Wall", "-Wextra"]
-            frameworks: ["AudioToolbox", "CoreFoundation"]
-        }
+        symbols: [
+            // AppKit window, events and process
+            "NSApplication", "NSWindow", "NSString", "NSDate", "NSMenu", "NSMenuItem",
+            "NSWorkspace", "NSURL", "NSEvent", "NSProcessInfo",
+            "sharedApplication", "sharedWorkspace", "setActivationPolicy:", "finishLaunching",
+            "activateIgnoringOtherApps:", "isHidden", "alloc", "new",
+            "stringWithUTF8String:", "UTF8String", "dateWithTimeIntervalSinceNow:", "URLWithString:",
+            "openURL:", "initWithContentRect:styleMask:backing:defer:", "setTitle:",
+            "setTitlebarAppearsTransparent:", "setTitleVisibility:", "setReleasedWhenClosed:",
+            "setContentMinSize:", "setAcceptsMouseMovedEvents:", "setMovableByWindowBackground:",
+            "center", "makeKeyAndOrderFront:", "contentView", "contentLayoutRect",
+            "setWantsLayer:", "setLayer:", "frame", "backingScaleFactor", "windowNumber",
+            "isVisible", "isMiniaturized", "occlusionState", "mouseLocationOutsideOfEventStream",
+            "pressedMouseButtons", "nextEventMatchingMask:untilDate:inMode:dequeue:", "sendEvent:",
+            "type", "keyCode", "modifierFlags", "characters", "charactersIgnoringModifiers",
+            "locationInWindow", "scrollingDeltaX", "scrollingDeltaY", "hasPreciseScrollingDeltas",
+            "setMainMenu:", "addItem:", "setSubmenu:", "initWithTitle:action:keyEquivalent:",
+            "sel_registerName", "objc_retain", "objc_release", "clock_gettime_nsec_np",
+            // CoreText letters
+            "CTFontCreateUIFontForLanguage", "CTFontGetAscent", "CTFontGetDescent",
+            "CTFontGetGlyphsForCharacters", "CTFontGetAdvancesForGlyphs", "CTFontDrawGlyphs",
+            "CGColorSpaceCreateDeviceGray", "CGBitmapContextCreate", "CGBitmapContextGetData",
+            "CGContextSetGrayFillColor", "CFRelease",
+            // CoreGraphics / ImageIO for cover artwork
+            "CGImageSourceCreateWithURL", "CGImageSourceCreateImageAtIndex",
+            "CGImageGetWidth", "CGImageGetHeight", "CGColorSpaceCreateDeviceRGB",
+            "CGBitmapContextCreateImage", "CGContextDrawImage", "CGContextScaleCTM",
+            "CGContextTranslateCTM", "CGColorSpaceRelease", "CGImageRelease",
+            "kCGImageSourceShouldCache", "kCGImageSourceShouldCacheImmediately",
+            // Metal
+            "MTLCreateSystemDefaultDevice", "CAMetalLayer", "MTLRenderPassDescriptor",
+            "MTLRenderPipelineDescriptor", "MTLTextureDescriptor", "setDevice:", "setPixelFormat:",
+            "setDrawableSize:", "setContentsScale:", "newCommandQueue",
+            "newLibraryWithSource:options:error:", "localizedDescription", "newFunctionWithName:",
+            "setVertexFunction:", "setFragmentFunction:", "colorAttachments",
+            "objectAtIndexedSubscript:", "newRenderPipelineStateWithDescriptor:error:",
+            "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", "setUsage:", "setStorageMode:",
+            "newTextureWithDescriptor:", "nextDrawable", "texture", "commandBuffer", "setTexture:",
+            "setStoreAction:", "renderCommandEncoderWithDescriptor:", "setRenderPipelineState:",
+            "setFragmentTexture:atIndex:", "newBufferWithLength:options:", "contents", "memcpy",
+            "setVertexBuffer:offset:atIndex:", "setFragmentBuffer:offset:atIndex:",
+            "setBlendingEnabled:", "setDestinationRGBBlendFactor:", "setDestinationAlphaBlendFactor:",
+            "setVertexBytes:length:atIndex:", "setFragmentBytes:length:atIndex:",
+            "drawPrimitives:vertexStart:vertexCount:instanceCount:", "endEncoding",
+            "presentDrawable:", "presentDrawable:afterMinimumDuration:", "commit",
+            "replaceRegion:mipmapLevel:withBytes:bytesPerRow:",
+            "getBytes:bytesPerRow:fromRegion:mipmapLevel:", "waitUntilCompleted", "status",
+            "GPUStartTime", "GPUEndTime",
+            // AVFoundation streaming audio
+            "AVPlayer", "AVPlayerItem", "initWithURL:", "playerItemWithURL:", "play", "pause",
+            "setVolume:", "volume", "rate", "setRate:", "currentTime", "seekToTime:", "currentItem",
+            "duration", "replaceCurrentItemWithPlayerItem:",
+            "setAutomaticallyWaitsToMinimizeStalling:",
+        ]
+        macos: Link { frameworks: ["Cocoa", "Metal", "QuartzCore", "CoreText", "CoreGraphics", "AVFoundation", "ImageIO"] }
     }
 }

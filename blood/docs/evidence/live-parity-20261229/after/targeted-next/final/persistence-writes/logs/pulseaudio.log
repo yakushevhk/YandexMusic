@@ -1,4 +1,0 @@
-W: [pulseaudio] authkey.c: Failed to open cookie file '/tmp/persist-v2/latest-slider/followup-home/.config/pulse/cookie': No such file or directory
-W: [pulseaudio] authkey.c: Failed to load authentication key '/tmp/persist-v2/latest-slider/followup-home/.config/pulse/cookie': No such file or directory
-W: [pulseaudio] authkey.c: Failed to open cookie file '/tmp/persist-v2/latest-slider/followup-home/.pulse-cookie': No such file or directory
-W: [pulseaudio] authkey.c: Failed to load authentication key '/tmp/persist-v2/latest-slider/followup-home/.pulse-cookie': No such file or directory

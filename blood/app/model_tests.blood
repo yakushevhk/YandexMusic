@@ -1,0 +1,115 @@
+namespace bloodmusic
+
+test "account parser reads uid, display name and plus" {
+    let json = r#"{"result":{"account":{"uid":12345,"login":"ada","displayName":"Ada Lovelace","regionCode":"RU"},"plus":{"hasPlus":true}}}"#
+    let a = parse_account(json)
+    assert a.uid == 12345u64
+    assert a.login == "ada"
+    assert a.display_name == "Ada Lovelace"
+    assert a.plus
+}
+
+test "account parser falls back to login and permission list" {
+    let json = r#"{"result":{"account":{"uid":7,"login":"grace"},"permissions":{"values":["play-full-tracks"]}}}"#
+    let a = parse_account(json)
+    assert a.display_name == "grace"
+    assert a.plus
+}
+
+test "track parser joins artists and reads album cover" {
+    let json = r#"{"id":"t1","title":"Песня","durationMs":185000,"artists":[{"name":"Иван"},{"name":"Анна"}],"albums":[{"id":"a1","title":"Альбом","coverUri":"avatars.mds.yandex.net/x/%%"}]}"#
+    let v = std.json.Value.parse(json) catch { _ => assert false }
+    let t = parse_track(v)
+    assert t.id == "t1"
+    assert t.title == "Песня"
+    assert t.artists == "Иван, Анна"
+    assert t.album_id == "a1"
+    assert t.album_title == "Альбом"
+    assert t.duration_ms == 185000u64
+    assert t.available
+    assert t.cover_uri == "avatars.mds.yandex.net/x/%%"
+}
+
+test "search parser extracts sections" {
+    let json = r#"{"result":{"tracks":{"results":[{"id":"t1","title":"Track","artists":[{"name":"Artist"}],"durationMs":1000}]},"albums":{"results":[{"id":"a1","title":"Album","artists":[{"name":"Artist"}],"year":2020,"trackCount":9}]},"artists":{"results":[{"id":"ar1","name":"Artist"}]},"playlists":{"results":[{"uid":1,"kind":42,"title":"Mix","owner":{"name":"Me"},"trackCount":3}]}}}"#
+    let r = parse_search(json)
+    assert r.tracks.len() == 1u64
+    assert r.tracks[0].id == "t1"
+    assert r.albums.len() == 1u64
+    assert r.albums[0].year == "2020"
+    assert r.artists.len() == 1u64
+    assert r.playlists.len() == 1u64
+    assert r.playlists[0].kind == 42u64
+}
+
+test "home parser separates personal, new releases and playlists" {
+    let json = r#"{"result":{"blocks":[{"type":"personal-playlists","entities":[{"data":{"uid":1,"kind":10,"title":"Моя волна","cover":{"uri":"cover1"}}}]},{"type":"new-releases","entities":[{"data":{"id":"a1","title":"New","artists":[{"name":"A"}],"trackCount":5}}]},{"type":"new-playlists","entities":[{"data":{"uid":2,"kind":20,"title":"Editorial"}}]}]}}"#
+    let h = parse_home(json)
+    assert h.personal.len() == 1u64
+    assert h.personal[0].title == "Моя волна"
+    assert h.personal[0].cover_uri == "cover1"
+    assert h.albums.len() == 1u64
+    assert h.albums[0].id == "a1"
+    assert h.playlists.len() == 1u64
+    assert h.playlists[0].kind == 20u64
+}
+
+test "liked ids and query builder are bounded and ordered" {
+    let json = r#"{"result":{"library":{"tracks":[{"id":"a"},{"id":"b"},{"id":"c"}]}}}"#
+    let ids = parse_liked_ids(json)
+    assert ids.len() == 3u64
+    assert likes_query_from_ids(ids) == "a,b,c"
+}
+
+test "stream url parser supports direct and list forms" {
+    let one = r#"{"result":{"downloadInfo":{"url":"https://cdn.example/a.mp3"}}}"#
+    let two = r#"{"result":{"downloadInfo":{"urls":["https://cdn.example/b.mp3"]}}}"#
+    assert parse_stream_url(one) == "https://cdn.example/a.mp3"
+    assert parse_stream_url(two) == "https://cdn.example/b.mp3"
+}
+
+test "device flow parsers read code and pending states" {
+    let code = parse_device_code(r#"{"device_code":"dc","user_code":"ABCD-1234","verification_url":"https://ya.ru/device","interval":2,"expires_in":0}"#)
+    assert code.user_code == "ABCD-1234"
+    assert code.interval == 3u64
+    assert code.expires_in == 600u64
+    let pending = parse_poll_token(r#"{"error":"authorization_pending"}"#)
+    assert pending.pending
+    let ok = parse_poll_token(r#"{"access_token":"tok"}"#)
+    assert ok.token == "tok"
+    assert !ok.pending
+}
+
+test "playlist and album detail parsers flatten tracks" {
+    let pl = r#"{"result":{"uid":9,"kind":3,"title":"Дорога","tracks":[{"track":{"id":"t1","title":"One","artists":[{"name":"A"}]}},{"id":"t2","title":"Two"}]}}"#
+    let p = parse_playlist_data(pl)
+    assert p.playlist.uid == 9u64
+    assert p.tracks.len() == 2u64
+    assert p.tracks[0].id == "t1"
+    let al = r#"{"result":{"id":"a1","title":"Album","artists":[{"name":"B"}],"volumes":[[{"id":"x","title":"X"}],[{"id":"y","title":"Y"}]]}}"#
+    let a = parse_album_data(al)
+    assert a.album.id == "a1"
+    assert a.tracks.len() == 2u64
+    assert a.tracks[1].id == "y"
+}
+
+test "presentation helpers format time, covers and initials" {
+    assert format_time_ms(185000u64) == "3:05"
+    assert format_time_ms(60000u64) == "1:00"
+    assert format_seconds(65.4) == "1:05"
+    assert cover_url("avatars.mds/y/%%", "400x400") == "https://avatars.mds/y/400x400"
+    assert cover_url("https://x/%%", "200x200") == "https://x/200x200"
+    assert initials("Ada Lovelace") == "AL"
+    assert initials("иван петров") == "ИП"
+    assert plural_tracks(1u64) == "1 трек"
+    assert plural_tracks(3u64) == "3 трека"
+    assert plural_tracks(11u64) == "11 треков"
+    assert plural_tracks(25u64) == "25 треков"
+}
+
+test "malformed JSON never traps" {
+    assert parse_account("{bad").uid == 0u64
+    assert parse_search("[]").tracks.len() == 0u64
+    assert parse_device_code("null").user_code == ""
+    assert parse_stream_url("{}") == ""
+}

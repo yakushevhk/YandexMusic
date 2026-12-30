@@ -1,4 +1,0 @@
-W: [pulseaudio] authkey.c: Failed to open cookie file '/tmp/f8079w/broadcache/t1-checkpoint/followup-home/.config/pulse/cookie': No such file or directory
-W: [pulseaudio] authkey.c: Failed to load authentication key '/tmp/f8079w/broadcache/t1-checkpoint/followup-home/.config/pulse/cookie': No such file or directory
-W: [pulseaudio] authkey.c: Failed to open cookie file '/tmp/f8079w/broadcache/t1-checkpoint/followup-home/.pulse-cookie': No such file or directory
-W: [pulseaudio] authkey.c: Failed to load authentication key '/tmp/f8079w/broadcache/t1-checkpoint/followup-home/.pulse-cookie': No such file or directory

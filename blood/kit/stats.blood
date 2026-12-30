@@ -1,0 +1,46 @@
+namespace bloodkit
+
+/// Frame times the chart keeps.
+pub const HISTORY: u64 = 57
+
+/// What the panel reports. `cpu_ms` leaves out time spent waiting for the GPU or the display.
+pub struct Stats {
+    pub fps: f32 = 0.0
+    pub cpu_ms: f32 = 0.0
+    /// Ring of frame intervals in milliseconds.
+    pub history: Vec<f32>
+    oldest: u64 = 0
+    since: u64
+    frames: u64 = 0
+    cpu_ns: u64 = 0
+}
+
+pub fn Stats.new(now: u64) -> Stats { Stats { since: now, history: Vec.with_capacity(HISTORY) } }
+
+/// Counts a frame. The numbers change twice a second, so that they can be read.
+pub fn Stats.tick(mut s: Stats, now: u64, frame_ms: f32, cpu_ns: u64) {
+    if s.history.len() < HISTORY {
+        s.history.push(frame_ms)
+    } else {
+        s.history[s.oldest] = frame_ms
+        s.oldest = (s.oldest + 1) % HISTORY
+    }
+    s.frames += 1
+    s.cpu_ns += cpu_ns
+    let took = now - s.since
+    if took >= 500_000_000 {
+        s.fps = s.frames.to_f32() * 1.0e9 / took.to_f32()
+        s.cpu_ms = s.cpu_ns.to_f32() / 1.0e6 / s.frames.to_f32()
+        s.rest(now)
+    }
+}
+
+/// Starts counting afresh, so that time spent out of sight is not taken for slow frames.
+pub fn Stats.rest(mut s: Stats, now: u64) {
+    s.since = now
+    s.frames = 0
+    s.cpu_ns = 0
+}
+
+/// Frame intervals in chronological order, including after the ring wraps.
+pub fn Stats.interval(s: Stats, i: u64) -> f32 { s.history[(s.oldest + i) % HISTORY] }

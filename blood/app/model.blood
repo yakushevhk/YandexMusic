@@ -1,0 +1,578 @@
+/// Data model and owned JSON parsers for the Yandex Music API.
+namespace bloodmusic
+
+pub struct Track {
+    pub id: str
+    pub title: str
+    pub artists: str
+    pub album_id: str
+    pub album_title: str
+    pub duration_ms: u64
+    pub cover_uri: str
+    pub available: bool
+    pub explicit: bool
+}
+
+pub struct Album {
+    pub id: str
+    pub title: str
+    pub artists: str
+    pub year: str
+    pub cover_uri: str
+    pub track_count: u64
+}
+
+pub struct Artist {
+    pub id: str
+    pub name: str
+    pub cover_uri: str
+}
+
+pub struct Playlist {
+    pub uid: u64
+    pub kind: u64
+    pub title: str
+    pub owner: str
+    pub description: str
+    pub cover_uri: str
+    pub track_count: u64
+    pub generated: str
+}
+
+pub struct Account {
+    pub uid: u64
+    pub login: str
+    pub display_name: str
+    pub plus: bool
+}
+
+pub struct SearchResults {
+    pub tracks: Vec<Track>
+    pub albums: Vec<Album>
+    pub artists: Vec<Artist>
+    pub playlists: Vec<Playlist>
+}
+
+pub struct HomeData {
+    pub personal: Vec<Playlist>
+    pub albums: Vec<Album>
+    pub playlists: Vec<Playlist>
+}
+
+pub struct LibraryData {
+    pub tracks: Vec<Track>
+    pub playlists: Vec<Playlist>
+    pub albums: Vec<Album>
+    pub artists: Vec<Artist>
+}
+
+pub struct PlaylistData {
+    pub playlist: Playlist
+    pub tracks: Vec<Track>
+}
+
+pub struct AlbumData {
+    pub album: Album
+    pub tracks: Vec<Track>
+}
+
+pub struct DeviceCode {
+    pub device_code: str
+    pub user_code: str
+    pub verification_url: str
+    pub interval: u64
+    pub expires_in: u64
+}
+
+pub struct PollToken {
+    pub token: str
+    pub pending: bool
+    pub error: str
+}
+
+pub fn empty_track() -> Track {
+    Track { id: "", title: "", artists: "", album_id: "", album_title: "", duration_ms: 0u64, cover_uri: "", available: false, explicit: false }
+}
+
+pub fn empty_album() -> Album {
+    Album { id: "", title: "", artists: "", year: "", cover_uri: "", track_count: 0u64 }
+}
+
+pub fn empty_artist() -> Artist { Artist { id: "", name: "", cover_uri: "" } }
+
+pub fn empty_playlist() -> Playlist {
+    Playlist { uid: 0u64, kind: 0u64, title: "", owner: "", description: "", cover_uri: "", track_count: 0u64, generated: "" }
+}
+
+pub fn empty_account() -> Account { Account { uid: 0u64, login: "", display_name: "", plus: false } }
+
+pub fn empty_home() -> HomeData { HomeData { personal: [], albums: [], playlists: [] } }
+
+pub fn empty_library() -> LibraryData { LibraryData { tracks: [], playlists: [], albums: [], artists: [] } }
+
+// ---- Value helpers --------------------------------------------------------
+
+priv fn obj(v: std.json.Value, key: str) -> Option<std.json.Value> {
+    let got = try { v.get(key)? } catch { _ => return Option.None }
+    Option.Some(got)
+}
+
+priv fn j_list(v: std.json.Value, key: str) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    let got = try { v.get(key)? } catch { _ => return out }
+    match got {
+        .List { items } => {
+            for item in std.buf.view_of(items) {
+                out.push(item.clone())
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+priv fn j_str(v: std.json.Value, key: str) -> str {
+    let got = try { v.get(key)? } catch { _ => return "" }
+    got.as_str() ?? ""
+}
+
+priv fn j_text(v: std.json.Value, key: str) -> str {
+    let got = try { v.get(key)? } catch { _ => return "" }
+    match got {
+        .Str { value } => value.clone(),
+        .Number { value } => value.text.clone(),
+        _ => "",
+    }
+}
+
+priv fn j_u64(v: std.json.Value, key: str) -> u64 {
+    let got = try { v.get(key)? } catch { _ => return 0u64 }
+    got.as_u64() ?? 0u64
+}
+
+priv fn j_bool(v: std.json.Value, key: str) -> bool {
+    let got = try { v.get(key)? } catch { _ => return false }
+    got.as_bool() ?? false
+}
+
+priv fn j_bool_opt(v: std.json.Value, key: str) -> Option<bool> {
+    let got = try { v.get(key)? } catch { _ => return Option.None }
+    got.as_bool()
+}
+
+priv fn val_str(v: std.json.Value) -> str { v.as_str() ?? "" }
+
+priv fn first_non_empty(items: [str; 5]) -> str {
+    for item in items {
+        if !item.is_empty() { return item.clone() }
+    }
+    ""
+}
+
+priv fn join_artists(c: std.json.Value, field_name: str) -> str {
+    let names: Vec<str> = []
+    for item in j_list(c, field_name) {
+        let name = j_str(item, "name")
+        if !name.is_empty() { names.push(name) }
+    }
+    std.text.join(names, ", ")
+}
+
+priv fn nested_cover_uri(c: std.json.Value) -> str {
+    let .Some(cov) = obj(c, "cover") else { return "" }
+    let direct = j_str(cov, "uri")
+    if !direct.is_empty() { return direct }
+    for item in j_list(cov, "itemsUri") {
+        return val_str(item)
+    }
+    ""
+}
+
+pub fn parse_track(c: std.json.Value) -> Track {
+    let albums = j_list(c, "albums")
+    let album_id = ""
+    let album_title = ""
+    let album_cover = ""
+    let album_og = ""
+    for item in albums {
+        if album_id.is_empty() {
+            album_id = j_str(item, "id")
+            album_title = j_str(item, "title")
+            album_cover = j_str(item, "coverUri")
+            album_og = j_str(item, "ogImage")
+            if album_cover.is_empty() { album_cover = nested_cover_uri(item) }
+        }
+    }
+    let cover = first_non_empty([j_str(c, "coverUri"), j_str(c, "ogImage"), album_cover, album_og, ""])
+    let warning = j_str(c, "contentWarning")
+    let explicit = j_bool(c, "explicit") || warning.contains("explicit")
+    Track {
+        id: j_str(c, "id"),
+        title: j_str(c, "title"),
+        artists: join_artists(c, "artists"),
+        album_id,
+        album_title,
+        duration_ms: j_u64(c, "durationMs"),
+        cover_uri: cover,
+        available: j_bool_opt(c, "available") ?? true,
+        explicit,
+    }
+}
+
+pub fn parse_album(c: std.json.Value) -> Album {
+    let nested = nested_cover_uri(c)
+    Album {
+        id: j_str(c, "id"),
+        title: j_str(c, "title"),
+        artists: join_artists(c, "artists"),
+        year: j_text(c, "year"),
+        cover_uri: first_non_empty([j_str(c, "coverUri"), j_str(c, "ogImage"), nested, "", ""]),
+        track_count: j_u64(c, "trackCount"),
+    }
+}
+
+pub fn parse_artist(c: std.json.Value) -> Artist {
+    Artist {
+        id: j_str(c, "id"),
+        name: j_str(c, "name"),
+        cover_uri: first_non_empty([nested_cover_uri(c), j_str(c, "ogImage"), "", "", ""]),
+    }
+}
+
+priv fn parse_playlist_core(c: std.json.Value) -> Playlist {
+    let data = c.clone()
+    if obj(c, "data") is .Some(d) {
+        if j_u64(d, "uid") > 0u64 || j_u64(d, "kind") > 0u64 { data = d }
+    }
+    let owner = ""
+    if obj(data, "owner") is .Some(o) { owner = j_str(o, "name") }
+    Playlist {
+        uid: j_u64(data, "uid"),
+        kind: j_u64(data, "kind"),
+        title: j_str(data, "title"),
+        owner,
+        description: first_non_empty([j_str(data, "descriptionFormatted"), j_str(data, "description"), "", "", ""]),
+        cover_uri: first_non_empty([nested_cover_uri(data), j_str(data, "ogImage"), "", "", ""]),
+        track_count: j_u64(data, "trackCount"),
+        generated: first_non_empty([j_str(data, "generatedPlaylistType"), j_str(data, "type"), "", "", ""]),
+    }
+}
+
+pub fn parse_account(json: str) -> Account {
+    let root = std.json.Value.parse(json) catch { _ => return empty_account() }
+    let .Some(result) = obj(root, "result") else { return empty_account() }
+    let .Some(account) = obj(result, "account") else { return empty_account() }
+    let uid = j_u64(account, "uid")
+    let login = j_str(account, "login")
+    let display_name = j_str(account, "displayName")
+    if display_name.is_empty() { display_name = login.clone() }
+    let plus = false
+    if obj(result, "plus") is .Some(p) { plus = j_bool(p, "hasPlus") }
+    if obj(result, "permissions") is .Some(perms) {
+        if obj(perms, "values") is .Some(vals) {
+            for v in list_values(vals) {
+                if val_str(v) == "play-full-tracks" { plus = true }
+            }
+        }
+    }
+    Account { uid, login, display_name, plus }
+}
+
+priv fn list_values(v: std.json.Value) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    match v {
+        .List { items } => {
+            for item in std.buf.view_of(items) { out.push(item.clone()) }
+        }
+        _ => {}
+    }
+    out
+}
+
+pub fn parse_search(json: str) -> SearchResults {
+    let root = std.json.Value.parse(json) catch { _ => return SearchResults { tracks: [], albums: [], artists: [], playlists: [] } }
+    let .Some(result) = obj(root, "result") else { return SearchResults { tracks: [], albums: [], artists: [], playlists: [] } }
+    let tracks: Vec<Track> = []
+    if obj(result, "tracks") is .Some(sec) {
+        for item in j_list(sec, "results") {
+            let t = parse_track(item)
+            if !t.id.is_empty() { tracks.push(t) }
+        }
+    }
+    let albums: Vec<Album> = []
+    if obj(result, "albums") is .Some(sec) {
+        for item in j_list(sec, "results") {
+            let a = parse_album(item)
+            if !a.id.is_empty() { albums.push(a) }
+        }
+    }
+    let artists: Vec<Artist> = []
+    if obj(result, "artists") is .Some(sec) {
+        for item in j_list(sec, "results") {
+            let a = parse_artist(item)
+            if !a.id.is_empty() { artists.push(a) }
+        }
+    }
+    let playlists: Vec<Playlist> = []
+    if obj(result, "playlists") is .Some(sec) {
+        for item in j_list(sec, "results") {
+            let p = parse_playlist_core(item)
+            if p.kind != 0u64 { playlists.push(p) }
+        }
+    }
+    SearchResults { tracks, albums, artists, playlists }
+}
+
+pub fn parse_tracks(json: str) -> Vec<Track> {
+    let out: Vec<Track> = []
+    let root = std.json.Value.parse(json) catch { _ => return out }
+    let .Some(result) = obj(root, "result") else { return out }
+    for item in list_values(result) {
+        let tr = obj(item, "track") ?? item
+        let t = parse_track(tr)
+        if !t.id.is_empty() { out.push(t) }
+    }
+    out
+}
+
+pub fn parse_home(json: str) -> HomeData {
+    let out = empty_home()
+    let root = std.json.Value.parse(json) catch { _ => return out }
+    let .Some(result) = obj(root, "result") else { return out }
+    for block in j_list(result, "blocks") {
+        let typ = j_str(block, "type")
+        for entity in j_list(block, "entities") {
+            let is_personal = typ.contains("personal")
+            let is_releases = typ == "new-releases"
+            let is_playlists = typ == "new-playlists"
+            if !is_personal && !is_releases && !is_playlists { continue }
+            match obj(entity, "data") {
+                .Some(data) => {
+                    if is_personal {
+                        let p = parse_playlist_core(data)
+                        if p.kind != 0u64 { out.personal.push(p) }
+                    } else if is_releases {
+                        let a = parse_album(data)
+                        if !a.id.is_empty() { out.albums.push(a) }
+                    } else {
+                        let p = parse_playlist_core(data)
+                        if p.kind != 0u64 { out.playlists.push(p) }
+                    }
+                }
+                .None => {
+                    if is_releases {
+                        let a = parse_album(entity)
+                        if !a.id.is_empty() { out.albums.push(a) }
+                    } else if is_playlists {
+                        let p = parse_playlist_core(entity)
+                        if p.kind != 0u64 { out.playlists.push(p) }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+pub fn parse_chart(json: str) -> Vec<Track> {
+    let out: Vec<Track> = []
+    let root = std.json.Value.parse(json) catch { _ => return out }
+    let .Some(result) = obj(root, "result") else { return out }
+    let .Some(chart) = obj(result, "chart") else { return out }
+    for item in j_list(chart, "tracks") {
+        let tr = obj(item, "track") ?? item
+        let t = parse_track(tr)
+        if !t.id.is_empty() { out.push(t) }
+    }
+    out
+}
+
+pub fn parse_playlists(json: str) -> Vec<Playlist> {
+    let out: Vec<Playlist> = []
+    let root = std.json.Value.parse(json) catch { _ => return out }
+    let .Some(result) = obj(root, "result") else { return out }
+    for item in list_values(result) {
+        let core = obj(item, "playlist") ?? item
+        let p = parse_playlist_core(core)
+        if p.kind != 0u64 { out.push(p) }
+    }
+    out
+}
+
+pub fn parse_albums(json: str) -> Vec<Album> {
+    let out: Vec<Album> = []
+    let root = std.json.Value.parse(json) catch { _ => return out }
+    let .Some(result) = obj(root, "result") else { return out }
+    for item in list_values(result) {
+        let alb = obj(item, "album") ?? item
+        let a = parse_album(alb)
+        if !a.id.is_empty() { out.push(a) }
+    }
+    out
+}
+
+pub fn parse_artists(json: str) -> Vec<Artist> {
+    let out: Vec<Artist> = []
+    let root = std.json.Value.parse(json) catch { _ => return out }
+    let .Some(result) = obj(root, "result") else { return out }
+    for item in list_values(result) {
+        let ar = obj(item, "artist") ?? item
+        let a = parse_artist(ar)
+        if !a.id.is_empty() { out.push(a) }
+    }
+    out
+}
+
+pub fn parse_liked_ids(json: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let root = std.json.Value.parse(json) catch { _ => return out }
+    let .Some(result) = obj(root, "result") else { return out }
+    let .Some(lib) = obj(result, "library") else { return out }
+    for item in j_list(lib, "tracks") {
+        let id = j_str(item, "id")
+        if !id.is_empty() { out.push(id) }
+    }
+    out
+}
+
+pub fn likes_query_from_ids(ids: [str]) -> str {
+    let parts: Vec<str> = []
+    for id in ids {
+        if parts.len() >= 100u64 { break }
+        if !id.is_empty() { parts.push(id.clone()) }
+    }
+    std.text.join(parts, ",")
+}
+
+pub fn parse_playlist_data(json: str) -> PlaylistData {
+    let root = std.json.Value.parse(json) catch { _ => return PlaylistData { playlist: empty_playlist(), tracks: [] } }
+    let .Some(result) = obj(root, "result") else { return PlaylistData { playlist: empty_playlist(), tracks: [] } }
+    let playlist = parse_playlist_core(result)
+    let tracks: Vec<Track> = []
+    for item in j_list(result, "tracks") {
+        let tr = obj(item, "track") ?? item
+        let t = parse_track(tr)
+        if !t.id.is_empty() { tracks.push(t) }
+    }
+    PlaylistData { playlist, tracks }
+}
+
+pub fn parse_album_data(json: str) -> AlbumData {
+    let root = std.json.Value.parse(json) catch { _ => return AlbumData { album: empty_album(), tracks: [] } }
+    let .Some(result) = obj(root, "result") else { return AlbumData { album: empty_album(), tracks: [] } }
+    let album = parse_album(result)
+    let tracks: Vec<Track> = []
+    for vol in j_list(result, "volumes") {
+        for item in list_values(vol) {
+            let t = parse_track(item)
+            if !t.id.is_empty() { tracks.push(t) }
+        }
+    }
+    AlbumData { album, tracks }
+}
+
+pub fn parse_stream_url(json: str) -> str {
+    let root = std.json.Value.parse(json) catch { _ => return "" }
+    let .Some(result) = obj(root, "result") else { return "" }
+    let .Some(info) = obj(result, "downloadInfo") else { return "" }
+    let direct = j_str(info, "url")
+    if !direct.is_empty() { return direct }
+    for item in j_list(info, "urls") {
+        return val_str(item)
+    }
+    ""
+}
+
+pub fn parse_device_code(json: str) -> DeviceCode {
+    let c = std.json.Value.parse(json) catch { _ => return DeviceCode { device_code: "", user_code: "", verification_url: "", interval: 3u64, expires_in: 600u64 } }
+    let interval = j_u64(c, "interval")
+    if interval < 3u64 { interval = 3u64 }
+    let expires = j_u64(c, "expires_in")
+    if expires == 0u64 { expires = 600u64 }
+    DeviceCode {
+        device_code: j_str(c, "device_code"),
+        user_code: j_str(c, "user_code"),
+        verification_url: first_non_empty([j_str(c, "verification_url"), "https://ya.ru/device", "", "", ""]),
+        interval,
+        expires_in: expires,
+    }
+}
+
+pub fn parse_poll_token(json: str) -> PollToken {
+    let c = std.json.Value.parse(json) catch { _ => return PollToken { token: "", pending: false, error: "bad_response" } }
+    let token = j_str(c, "access_token")
+    if !token.is_empty() { return PollToken { token, pending: false, error: "" } }
+    let err = j_str(c, "error")
+    if err == "authorization_pending" || err == "slow_down" {
+        return PollToken { token: "", pending: true, error: err }
+    }
+    PollToken { token: "", pending: false, error: if err.is_empty() { "oauth_error" } else { err } }
+}
+
+// ---- URL and presentation helpers ----------------------------------------
+
+pub fn cover_url(uri: str, size: str) -> str {
+    if uri.is_empty() { return "" }
+    if uri.starts_with("http") { return uri.replace("%%", size) }
+    "https://${uri.replace("%%", size)}"
+}
+
+pub fn format_time_ms(ms: u64) -> str {
+    let total = ms / 1000u64
+    let m = total / 60u64
+    let s = total % 60u64
+    if s < 10u64 { "$m:0$s" } else { "$m:$s" }
+}
+
+pub fn format_seconds(sec: f64) -> str {
+    if sec < 0.0 { return "0:00" }
+    let total = sec.to_u64()
+    let m = total / 60u64
+    let s = total % 60u64
+    if s < 10u64 { "$m:0$s" } else { "$m:$s" }
+}
+
+pub fn hash_str(s: str) -> u64 {
+    let h: u64 = 1469598103934665603u64
+    let bs: [u8] = s
+    for b in bs {
+        h = h ^ b.to_u64()
+        h = h * 1099511628211u64
+    }
+    h
+}
+
+pub fn palette_index(id: str) -> u64 {
+    let h = hash_str(id)
+    (h ^ (h >> 17u64) ^ (h >> 31u64)) & 7u64
+}
+
+pub fn initials(name: str) -> str {
+    let trimmed = name.trim()
+    if trimmed.is_empty() { return "?" }
+    let out = ""
+    let first = std.text.upper_char(std.text.decode_char(trimmed, 0u64).c)
+    out.push_char(first)
+    let i: u64 = 1u64
+    while i < trimmed.len {
+        if trimmed.byte(i) == 32u8 && i + 1u64 < trimmed.len {
+            let next_at = i + 1u64
+            if trimmed.is_char_boundary(next_at) {
+                let next = std.text.decode_char(trimmed, next_at).c
+                out.push_char(std.text.upper_char(next))
+                break
+            }
+        }
+        i += 1u64
+    }
+    out
+}
+
+pub fn plural_tracks(n: u64) -> str {
+    let mod100 = n % 100u64
+    let mod10 = n % 10u64
+    if mod100 >= 11u64 && mod100 <= 14u64 { return "$n треков" }
+    if mod10 == 1u64 { return "$n трек" }
+    if mod10 >= 2u64 && mod10 <= 4u64 { return "$n трека" }
+    "$n треков"
+}

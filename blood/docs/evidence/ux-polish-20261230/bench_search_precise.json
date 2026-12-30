@@ -1,1 +1,0 @@
-{"binary": "/tmp/out-ux4/yandexmusic-blood", "method": "single-keystroke dispatch->visible, MAE>0.15, 15ms poll, 10k tracks", "narrow_Needl_e": {"p50": 206.7, "p95": 387.6, "min": 178.9, "n": 9}, "widen_backspace": {"p50": 193.1, "p95": 410.0, "min": 162.6, "n": 5}}

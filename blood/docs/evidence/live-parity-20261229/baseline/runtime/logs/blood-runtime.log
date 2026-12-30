@@ -1,4 +1,0 @@
-ui wgpu: no Vulkan graphics adapter; install a Vulkan driver and loader (libvulkan.so.1)
-ui linux: no Wayland (WAYLAND_DISPLAY) or X11 (DISPLAY) display to open a window on
-ui wgpu: could not build the renderer
-ui linux: no Wayland (WAYLAND_DISPLAY) or X11 (DISPLAY) display to open a window on

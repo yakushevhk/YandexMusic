@@ -1,0 +1,149 @@
+/// Shared Metal interface, post-processing and HUD. The consumer supplies scene_fragment.
+namespace bloodkit
+
+/// What every shader is told about the frame. `Frame` in `SHARED` has the same fields in the same order.
+@derive(Copy)
+@repr(C)
+pub struct Frame {
+    pub width: f32
+    pub height: f32
+    pub cursor_x: f32
+    pub cursor_y: f32
+    pub time: f32
+    /// How strongly the cursor pulls, 0 to 1. Below 0 it pushes.
+    pub pull: f32
+    pub scale: f32
+    pub pad: f32 = 0.0
+}
+
+const SHARED: str = r#"
+#include <metal_stdlib>
+using namespace metal;
+
+// Lengths are in points with the origin at the top left, as they are in Blood.
+struct Frame { float2 size; float2 cursor; float time; float pull; float scale; float pad; };
+
+float hash(float2 p) {
+    float3 q = fract(float3(p.xyx) * .1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+struct Full { float4 at [[position]]; float2 uv; };
+vertex Full full_vertex(uint i [[vertex_id]]) {
+    float2 p = float2((i << 1) & 2, i & 2);
+    return { float4(p * float2(2, -2) + float2(-1, 1), 0, 1), p };
+}
+"#
+
+const EFFECTS: str = r#"
+// ---- The blur: a quarter of the size, then a Gaussian each way. It is the frost in the glass and the bloom.
+constexpr sampler smooth(filter::linear, address::clamp_to_edge);
+fragment float4 shrink_fragment(Full in [[stage_in]], texture2d<float> from [[texture(0)]]) {
+    float2 t = 1 / float2(from.get_width(), from.get_height());
+    return .25 * (from.sample(smooth, in.uv + t * float2(-1, -1)) + from.sample(smooth, in.uv + t * float2(1, -1)) +
+                  from.sample(smooth, in.uv + t * float2(-1, 1)) + from.sample(smooth, in.uv + t * float2(1, 1)));
+}
+float4 gauss(texture2d<float> from, float2 uv, float2 way) {
+    float2 t = way / float2(from.get_width(), from.get_height());
+    float4 sum = 0;
+    float total = 0;
+    // Each tap lands between two texels, so 17 taps cover 34.
+    for (int i = -8; i <= 8; ++i) {
+        float x = i * 2 + .5, w = exp(-x * x / 98);
+        sum += w * from.sample(smooth, uv + t * x);
+        total += w;
+    }
+    return sum / total;
+}
+fragment float4 blur_x_fragment(Full in [[stage_in]], texture2d<float> from [[texture(0)]]) { return gauss(from, in.uv, float2(1, 0)); }
+fragment float4 blur_y_fragment(Full in [[stage_in]], texture2d<float> from [[texture(0)]]) { return gauss(from, in.uv, float2(0, 1)); }
+
+// ---- The finish: light to screen.
+float3 grade(float3 c) {
+    c *= 1.15;
+    return saturate((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14));
+}
+fragment float4 finish_fragment(Full in [[stage_in]],
+                                texture2d<float> scene [[texture(0)]], texture2d<float> blur [[texture(1)]]) {
+    float3 color = scene.sample(smooth, in.uv).rgb + .22 * blur.sample(smooth, in.uv).rgb;
+    float2 v = in.uv - .5;
+    color *= 1 - .55 * dot(v, v);
+    return float4(grade(color) + (hash(in.at.xy) - .5) / 255, 1);
+}
+"#
+
+const PANEL_SHADERS: str = r#"
+// ---- UI quads: glass, plain shapes, gradients, covers, triangles and letters.
+struct Quad { float4 box; float4 sheet; float4 ink; float4 ink2; float kind; float radius; float2 pad; };
+struct Part { float4 at [[position]]; float2 local; float2 sheet; uint n [[flat]]; };
+vertex Part panel_vertex(uint i [[vertex_id]], uint n [[instance_id]],
+                         constant Frame &f [[buffer(0)]], const device Quad *all [[buffer(1)]]) {
+    Quad q = all[n];
+    float2 corner = float2(i & 1, i >> 1), reach = q.kind == 0 ? 60 : 0;
+    float2 local = (corner - .5) * (q.box.zw + 2 * reach);
+    float2 at = q.box.xy + q.box.zw / 2 + local;
+    return { float4(at / f.size * float2(2, -2) + float2(-1, 1), 0, 1), local, q.sheet.xy + corner * q.sheet.zw, n };
+}
+// How far `p` is outside a rounded box. Negative inside.
+float edge(float2 p, float2 size, float radius) {
+    float2 q = abs(p) - size / 2 + radius;
+    return length(max(q, 0)) + min(max(q.x, q.y), 0.) - radius;
+}
+float4 glass(Quad q, float2 p, float2 pixel, constant Frame &f, texture2d<float> blur) {
+    float d = edge(p, q.box.zw, q.radius);
+    float2 out = normalize(float2(edge(p + float2(.5, 0), q.box.zw, q.radius) - edge(p - float2(.5, 0), q.box.zw, q.radius),
+                                  edge(p + float2(0, .5), q.box.zw, q.radius) - edge(p - float2(0, .5), q.box.zw, q.radius)) + 1e-5);
+    float bend = pow(saturate(1 + d / 20), 2.5);
+    float2 grain = float2(hash(pixel), hash(pixel + 71.7)) - .5;
+    float2 seen = q.box.xy + q.box.zw / 2 + p - out * bend * 30 + grain * 5;
+    float3 c = grade(blur.sample(smooth, seen / f.size).rgb);
+    c = max(mix(float3(dot(c, float3(.2126, .7152, .0722))), c, 1.3), 0.);
+    c = c * .55 + float3(.022, .018, .03);
+    c += .05 * saturate(.5 - p.y / q.box.w) + .008 * grain.x;
+    float rim = saturate(1 - abs(d + .8) / 1.1), lit = dot(out, normalize(float2(-.5, -.85)));
+    c += rim * (.07 + .5 * pow(max(lit, 0.), 2) + .2 * pow(max(-lit, 0.), 3));
+    float inside = saturate(.5 - d * f.scale);
+    float shade = .5 * exp(-pow(max(edge(p - float2(0, 10), q.box.zw, q.radius), 0.) / 22, 1.3));
+    return float4(c * inside, inside + shade * (1 - inside));
+}
+float4 triangle_shape(Quad q, float2 local, float scale) {
+    float2 p = local;
+    if (q.pad.x > .5) p.x = -p.x;
+    float hw = q.box.z * .5, hh = q.box.w * .5;
+    float x1 = p.x + hw;
+    if (x1 < 0. || x1 > 2. * hw) return float4(0.);
+    float allowed = hh * x1 / (2. * hw);
+    float d = min(min(x1, 2. * hw - x1), allowed - abs(p.y));
+    float cover = saturate(d * scale);
+    return float4(q.ink.rgb, 1.) * q.ink.a * cover;
+}
+float4 gradient_quad(Quad q, float2 local, float scale) {
+    float cover = saturate(.5 - edge(local, q.box.zw, q.radius) * scale);
+    float t = q.pad.x < .5 ? (local.y / q.box.w + .5)
+            : (q.pad.x < 1.5 ? (local.x / q.box.z + .5) : (.5 * (local.x / q.box.z + local.y / q.box.w + 1.)));
+    t = saturate(t);
+    float3 c = mix(q.ink.rgb, q.ink2.rgb, t);
+    float a = mix(q.ink.a, q.ink2.a, t);
+    return float4(c, 1.) * a * cover;
+}
+fragment float4 panel_fragment(Part in [[stage_in]], constant Frame &f [[buffer(0)]], const device Quad *all [[buffer(1)]],
+                               texture2d<float> letters [[texture(0)]], texture2d<float> blur [[texture(1)]],
+                               texture2d<float> covers [[texture(2)]]) {
+    Quad q = all[in.n];
+    if (q.kind == 0.) return glass(q, in.local, in.at.xy, f, blur);
+    if (q.kind == 2.) {
+        float a = letters.sample(smooth, in.sheet / float2(letters.get_width(), letters.get_height())).r;
+        return float4(q.ink.rgb, 1.) * q.ink.a * a;
+    }
+    if (q.kind == 3.) return gradient_quad(q, in.local, f.scale);
+    if (q.kind == 4.) {
+        float cover = saturate(.5 - edge(in.local, q.box.zw, q.radius) * f.scale);
+        float2 uv = in.sheet / float2(covers.get_width(), covers.get_height());
+        float3 c = covers.sample(smooth, uv).rgb;
+        return float4(c, 1.) * q.ink.a * cover;
+    }
+    if (q.kind == 5.) return triangle_shape(q, in.local, f.scale);
+    float cover = saturate(.5 - edge(in.local, q.box.zw, q.radius) * f.scale);
+    return float4(q.ink.rgb, 1.) * q.ink.a * cover;
+}
+"#
