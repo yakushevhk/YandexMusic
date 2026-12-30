@@ -165,6 +165,52 @@ pub struct App {
     pub scroll_target: f32
     pub max_scroll: f32
     pub queue_open: bool
+    pub menu_open: bool
+    pub menu_x: f32
+    pub menu_y: f32
+    pub menu_kind: u32
+    pub menu_sub: u32
+    pub menu_track: Track
+    pub menu_album_id: str
+    pub menu_album_title: str
+    pub menu_artist_id: str
+    pub menu_artist_name: str
+    pub menu_pl_uid: u64
+    pub menu_pl_kind: u64
+    pub menu_pl_title: str
+    pub menu_pl_owner: str
+    pub menu_pl_cover: str
+    pub menu_from_queue: bool
+    pub menu_queue_idx: u64
+    pub menu_from_playlist: bool
+    pub menu_playlist_pos: u64
+    pub menu_playlist_uid: u64
+    pub menu_playlist_kind: u64
+    pub menu_pin_key: str
+    pub menu_entity_kind: str
+    pub fs_open: bool
+    pub fs_seek_x: f32
+    pub fs_seek_y: f32
+    pub fs_seek_w: f32
+    pub fs_seek_h: f32
+    pub fs_vol_x: f32
+    pub fs_vol_y: f32
+    pub fs_vol_w: f32
+    pub fs_vol_h: f32
+    pub fs_last_click_ms: u64
+    pub fs_last_click_x: f32
+    pub fs_last_click_y: f32
+    pub pointer_x: f32
+    pub pointer_y: f32
+    pub pin_keys: Vec<str>
+    pub disliked: Vec<str>
+    pub pl_dialog_open: bool
+    pub pl_dialog_mode: u32
+    pub pl_dialog_text: str
+    pub pl_dialog_error: str
+    pub pl_edit_uid: u64
+    pub pl_edit_kind: u64
+    pub pl_dialog_job: u64
     pub login_open: bool
     pub login_phase: u32
     pub login_user_code: str
@@ -348,6 +394,46 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move cover_jobs: std.sync.Sink<
         scroll_target: 0.0,
         max_scroll: 0.0,
         queue_open: false,
+        menu_open: false,
+        menu_x: 0.0,
+        menu_y: 0.0,
+        menu_kind: 0u32,
+        menu_sub: 0u32,
+        menu_track: empty_track(),
+        menu_album_id: "",
+        menu_album_title: "",
+        menu_artist_id: "",
+        menu_artist_name: "",
+        menu_pl_uid: 0u64,
+        menu_pl_kind: 0u64,
+        menu_pl_title: "",
+        menu_pl_owner: "",
+        menu_pl_cover: "",
+        menu_from_queue: false,
+        menu_queue_idx: 0u64,
+        menu_from_playlist: false,
+        menu_playlist_pos: 0u64,
+        menu_playlist_uid: 0u64,
+        menu_playlist_kind: 0u64,
+        menu_pin_key: "",
+        menu_entity_kind: "",
+        fs_open: false,
+        fs_seek_x: 0.0, fs_seek_y: 0.0, fs_seek_w: 1.0, fs_seek_h: 1.0,
+        fs_vol_x: 0.0, fs_vol_y: 0.0, fs_vol_w: 1.0, fs_vol_h: 1.0,
+        fs_last_click_ms: 0u64,
+        fs_last_click_x: 0.0,
+        fs_last_click_y: 0.0,
+        pointer_x: 0.0,
+        pointer_y: 0.0,
+        pin_keys: load_pins(),
+        disliked: [],
+        pl_dialog_open: false,
+        pl_dialog_mode: 0u32,
+        pl_dialog_text: "",
+        pl_dialog_error: "",
+        pl_edit_uid: 0u64,
+        pl_edit_kind: 0u64,
+        pl_dialog_job: 0u64,
         login_open: false,
         login_phase: 0u32,
         login_user_code: "",
@@ -715,6 +801,519 @@ pub fn App.show_toast(mut a: App, msg: str) {
     a.toast_until_ms = a.now_ms + 4200u64
 }
 
+// ---- Pins, context targets and helpers -----------------------------------
+
+pub fn load_pins() -> Vec<str> needs { std.sys.Env, std.sys.Fs } {
+    let out: Vec<str> = []
+    let path = "${config_dir()}/pins"
+    let exists = std.sys.Fs.exists(path.clone()) catch { _ => false }
+    if !exists { return out }
+    let text = try { std.sys.Fs.read_text(path)? } catch { _ => return out }
+    for line in std.text.lines(text) {
+        let t = line.trim()
+        if !t.is_empty() { out.push(t.clone()) }
+    }
+    out
+}
+
+fn App.persist_pins(a: App) needs { std.sys.Env, std.sys.Fs } {
+    let path = "${config_dir()}/pins"
+    let text = ""
+    for p in a.pin_keys { text.push("${p}\n") }
+    let _ = try { std.sys.Fs.write(path, std.bytes.of_str(text))? } catch { _ => () }
+}
+
+fn detail_pin_key(a: App) -> str {
+    if a.detail_req_kind == 1u64 { return "pl-${a.detail_req_uid}-${a.detail_req_playlist_kind}" }
+    if a.detail_req_kind == 2u64 { return "al-${a.detail_req_id}" }
+    if a.detail_req_kind == 3u64 { return "ar-${a.detail_req_id}" }
+    if a.detail_key == "liked" { return "liked".clone() }
+    ""
+}
+
+pub fn App.is_pinned_key(a: App, key: str) -> bool {
+    if key.is_empty() { return false }
+    for x in a.pin_keys { if x == key { return true } }
+    false
+}
+
+fn App.toggle_pin_entity(mut a: App, key: str, kind: str, uid: u64, pl_kind: u64, id: str) -> bool
+    needs { std.sys.Env, std.sys.Fs } {
+    if key.is_empty() { return false }
+    let was = a.is_pinned_key(key.clone())
+    let want = !was
+    if want {
+        a.pin_keys.push(key.clone())
+    } else {
+        let kept: Vec<str> = []
+        for x in a.pin_keys { if x != key { kept.push(x.clone()) } }
+        a.pin_keys = kept
+    }
+    a.persist_pins()
+    if key == detail_pin_key(a) { a.detail_pinned = want }
+    if a.logged_in && a.account.uid > 0u64 {
+        let op = if want { "pin" } else { "unpin" }
+        if kind == "playlist" {
+            let _ = a.request(JOB_PIN, "playlist|${uid}|${pl_kind}|${op}", a.account.uid)
+        } else if kind == "album" {
+            let _ = a.request(JOB_PIN, "album|${id}||${op}", a.account.uid)
+        } else if kind == "artist" {
+            let _ = a.request(JOB_PIN, "artist|${id}||${op}", a.account.uid)
+        }
+    }
+    want
+}
+
+fn App.pin_toggle_entity(mut a: App, kind: str, key: str, uid: u64, pl_kind: u64, id: str, label: str)
+    needs { std.sys.Env, std.sys.Fs } {
+    let keyv = if kind == "liked" && key.is_empty() { "liked".clone() } else { key.clone() }
+    let pinned = a.toggle_pin_entity(keyv, kind, uid, pl_kind, id)
+    let what = if label.is_empty() { "Элемент".clone() } else { label.clone() }
+    a.show_toast(if pinned { "${what} закреплён" } else { "Закрепление снято" })
+}
+
+fn find_track_by_id(a: App, id: str) -> Track {
+    if id.is_empty() { return empty_track() }
+    if a.current is .Some(t) { if t.id == id { return t.clone() } }
+    for t in a.queue { if t.id == id { return t.clone() } }
+    for t in a.detail_tracks { if t.id == id { return t.clone() } }
+    for t in a.search_results.tracks { if t.id == id { return t.clone() } }
+    for t in a.library.tracks { if t.id == id { return t.clone() } }
+    for t in a.chart { if t.id == id { return t.clone() } }
+    empty_track()
+}
+
+fn find_playlist(a: App, uid: u64, kind: u64) -> Playlist {
+    for pl in a.library.playlists {
+        if pl.uid == uid && pl.kind == kind { return pl.clone() }
+    }
+    for pl in a.home.personal {
+        if pl.uid == uid && pl.kind == kind { return pl.clone() }
+    }
+    for pl in a.home.playlists {
+        if pl.uid == uid && pl.kind == kind { return pl.clone() }
+    }
+    for pl in a.search_results.playlists {
+        if pl.uid == uid && pl.kind == kind { return pl.clone() }
+    }
+    if a.detail_kind == 1u32 && a.detail_req_kind == 1u64 && a.detail_req_uid == uid && a.detail_req_playlist_kind == kind {
+        return Playlist {
+            uid, kind,
+            title: a.detail_title.clone(),
+            owner: a.detail_subtitle.clone(),
+            description: "",
+            cover_uri: a.detail_cover.clone(),
+            track_count: a.detail_tracks.len(),
+            generated: "",
+        }
+    }
+    empty_playlist()
+}
+
+fn find_album(a: App, id: str) -> Album {
+    if id.is_empty() { return empty_album() }
+    for al in a.library.albums { if al.id == id { return al.clone() } }
+    for al in a.home.albums { if al.id == id { return al.clone() } }
+    for al in a.search_results.albums { if al.id == id { return al.clone() } }
+    if a.detail_kind == 2u32 && a.detail_req_id == id {
+        return Album {
+            id: id.clone(),
+            title: a.detail_title.clone(),
+            artists: a.detail_subtitle.clone(),
+            artist_id: "",
+            year: "",
+            cover_uri: a.detail_cover.clone(),
+            track_count: a.detail_tracks.len(),
+        }
+    }
+    empty_album()
+}
+
+fn find_artist(a: App, id: str) -> Artist {
+    if id.is_empty() { return empty_artist() }
+    for ar in a.search_results.artists { if ar.id == id { return ar.clone() } }
+    for ar in a.library.artists { if ar.id == id { return ar.clone() } }
+    if a.detail_kind == 3u32 && a.detail_req_id == id {
+        return Artist { id: id.clone(), name: a.detail_title.clone(), cover_uri: a.detail_cover.clone() }
+    }
+    empty_artist()
+}
+
+fn App.open_track_menu(mut a: App, track: Track, from_queue: bool, queue_idx: u64) {
+    if track.id.is_empty() && track.title.is_empty() { return }
+    a.menu_open = true
+    a.menu_kind = 1u32
+    a.menu_sub = 0u32
+    a.menu_track = track.clone()
+    a.menu_from_queue = from_queue
+    a.menu_queue_idx = queue_idx
+    a.menu_from_playlist = false
+    a.menu_playlist_pos = 0u64
+    a.menu_playlist_uid = 0u64
+    a.menu_playlist_kind = 0u64
+    a.menu_pin_key = ""
+    a.menu_entity_kind = ""
+    a.menu_artist_id = track.artist_id.clone()
+    a.menu_artist_name = track.artists.clone()
+    a.menu_album_id = track.album_id.clone()
+    a.menu_album_title = track.album_title.clone()
+    if a.screen == SCREEN_DETAIL && a.detail_kind == 1u32 && a.detail_req_kind == 1u64 && a.account.uid > 0u64
+        && a.detail_req_uid == a.account.uid {
+        for i in 0..a.detail_tracks.len() {
+            let t = a.detail_tracks.get_cloned(i) ?? empty_track()
+            if t.id == track.id {
+                a.menu_from_playlist = true
+                a.menu_playlist_pos = i
+                a.menu_playlist_uid = a.detail_req_uid
+                a.menu_playlist_kind = a.detail_req_playlist_kind
+            }
+        }
+    }
+    a.menu_x = a.pointer_x + 10.0
+    a.menu_y = a.pointer_y + 10.0
+}
+
+fn App.open_playlist_menu(mut a: App, uid: u64, kind: u64) {
+    let pl = find_playlist(a, uid, kind)
+    a.menu_open = true
+    a.menu_kind = 2u32
+    a.menu_sub = 0u32
+    a.menu_track = empty_track()
+    a.menu_pl_uid = uid
+    a.menu_pl_kind = kind
+    a.menu_pl_title = if pl.title.is_empty() { "Плейлист".clone() } else { pl.title.clone() }
+    a.menu_pl_owner = pl.owner.clone()
+    a.menu_pl_cover = pl.cover_uri.clone()
+    a.menu_pin_key = "pl-${uid}-${kind}"
+    a.menu_entity_kind = "playlist".clone()
+    a.menu_album_id = ""
+    a.menu_album_title = ""
+    a.menu_artist_id = ""
+    a.menu_artist_name = ""
+    a.menu_from_queue = false
+    a.menu_from_playlist = false
+    a.menu_x = a.pointer_x + 10.0
+    a.menu_y = a.pointer_y + 10.0
+}
+
+fn App.open_album_menu(mut a: App, id: str) {
+    let al = find_album(a, id.clone())
+    a.menu_open = true
+    a.menu_kind = 3u32
+    a.menu_sub = 0u32
+    a.menu_track = empty_track()
+    a.menu_album_id = id.clone()
+    a.menu_album_title = if al.title.is_empty() { "Альбом".clone() } else { al.title.clone() }
+    a.menu_artist_id = al.artist_id.clone()
+    a.menu_artist_name = al.artists.clone()
+    a.menu_pin_key = "al-${id}"
+    a.menu_entity_kind = "album".clone()
+    a.menu_pl_uid = 0u64
+    a.menu_pl_kind = 0u64
+    a.menu_pl_title = ""
+    a.menu_pl_owner = ""
+    a.menu_pl_cover = ""
+    a.menu_from_queue = false
+    a.menu_from_playlist = false
+    a.menu_x = a.pointer_x + 10.0
+    a.menu_y = a.pointer_y + 10.0
+}
+
+fn App.open_artist_menu(mut a: App, id: str) {
+    let ar = find_artist(a, id.clone())
+    a.menu_open = true
+    a.menu_kind = 4u32
+    a.menu_sub = 0u32
+    a.menu_track = empty_track()
+    a.menu_artist_id = id.clone()
+    a.menu_artist_name = if ar.name.is_empty() { "Исполнитель".clone() } else { ar.name.clone() }
+    a.menu_pin_key = "ar-${id}"
+    a.menu_entity_kind = "artist".clone()
+    a.menu_album_id = ""
+    a.menu_album_title = ""
+    a.menu_pl_uid = 0u64
+    a.menu_pl_kind = 0u64
+    a.menu_pl_title = ""
+    a.menu_pl_owner = ""
+    a.menu_pl_cover = ""
+    a.menu_from_queue = false
+    a.menu_from_playlist = false
+    a.menu_x = a.pointer_x + 10.0
+    a.menu_y = a.pointer_y + 10.0
+}
+
+fn App.open_detail_menu(mut a: App) {
+    if a.detail_kind == 1u32 {
+        if a.detail_req_kind == 1u64 && a.detail_req_playlist_kind != 0u64 {
+            a.open_playlist_menu(a.detail_req_uid, a.detail_req_playlist_kind)
+        } else {
+            a.menu_open = true
+            a.menu_kind = 2u32
+            a.menu_sub = 0u32
+            a.menu_pl_uid = 0u64
+            a.menu_pl_kind = 0u64
+            a.menu_pl_title = "Любимые треки".clone()
+            a.menu_pl_owner = a.detail_subtitle.clone()
+            a.menu_pl_cover = a.detail_cover.clone()
+            a.menu_pin_key = "liked".clone()
+            a.menu_entity_kind = "liked".clone()
+            a.menu_track = empty_track()
+            a.menu_x = a.pointer_x + 10.0
+            a.menu_y = a.pointer_y + 10.0
+        }
+    } else if a.detail_kind == 2u32 {
+        a.open_album_menu(a.detail_req_id.clone())
+    } else if a.detail_kind == 3u32 {
+        a.open_artist_menu(a.detail_req_id.clone())
+    }
+}
+
+fn App.close_menu(mut a: App) {
+    a.menu_open = false
+    a.menu_sub = 0u32
+}
+
+fn App.play_next_track(mut a: App, track: Track) needs { bloodkit.Mac, Av } {
+    if track.id.is_empty() { return }
+    if a.queue.is_empty() {
+        a.queue.push(track.clone())
+        a.queue_index = 0u64
+        if a.current is .None {
+            a.current = Option.Some(track.clone())
+            a.start_stream()
+        }
+        if a.shuffle { a.build_shuffle_order(a.queue_index) }
+        a.show_toast("Трек добавлен в начало очереди")
+        return
+    }
+    let at = std.num.min(a.queue_index + 1u64, a.queue.len())
+    let out: Vec<Track> = []
+    let added = false
+    for i in 0..a.queue.len() {
+        if i == at {
+            out.push(track.clone())
+            added = true
+        }
+        out.push(a.queue.get_cloned(i) ?? empty_track())
+    }
+    if !added { out.push(track.clone()) }
+    a.queue = out
+    if a.queue_index >= a.queue.len() { a.queue_index = 0u64 }
+    if a.shuffle { a.build_shuffle_order(a.queue_index) }
+    a.show_toast("Трек будет воспроизведён следующим")
+}
+
+fn App.is_disliked_id(a: App, id: str) -> bool {
+    for x in a.disliked { if x == id { return true } }
+    false
+}
+
+fn App.toggle_dislike_track(mut a: App, id: str) {
+    if id.is_empty() { return }
+    let is_cur = if a.current is .Some(t) { t.id == id } else { false }
+    let was = if is_cur { a.dislike_current } else { a.is_disliked_id(id.clone()) }
+    let want = !was
+    if is_cur {
+        a.dislike_current = want
+        if a.wave_active && a.current is .Some(t) {
+            let tid = if t.album_id.is_empty() { t.id.clone() } else { "${t.id}:${t.album_id}" }
+            let dur = t.duration_ms.to_f64() / 1000.0
+            a.wave_feedback(if want { "dislike".clone() } else { "undislike".clone() }, tid, a.player.current_s, dur)
+        }
+    } else if want {
+        a.disliked.push(id.clone())
+    } else {
+        let kept: Vec<str> = []
+        for x in a.disliked { if x != id { kept.push(x.clone()) } }
+        a.disliked = kept
+    }
+    if a.logged_in && a.account.uid > 0u64 {
+        let op = if want { "dislike" } else { "undislike" }
+        let rid = a.request(JOB_DISLIKE_TRACK, "${id}|${op}", a.account.uid)
+        if rid == 0u64 { a.show_toast("Не удалось отправить запрос — попробуйте ещё раз") }
+    }
+    if want { a.show_toast("Больше не будем это включать") }
+}
+
+fn App.queue_move_index(mut a: App, idx: u64, delta: i64) {
+    let n = a.queue.len()
+    if idx >= n || n < 2u64 { return }
+    let target = if delta < 0i64 {
+        if idx == 0u64 { return }
+        idx - 1u64
+    } else {
+        if idx + 1u64 >= n { return }
+        idx + 1u64
+    }
+    let first = a.queue.get_cloned(idx) ?? empty_track()
+    let second = a.queue.get_cloned(target) ?? empty_track()
+    a.queue[idx] = second
+    a.queue[target] = first
+    if a.queue_index == idx { a.queue_index = target }
+    else if a.queue_index == target { a.queue_index = idx }
+    if a.shuffle { a.build_shuffle_order(a.queue_index) }
+}
+
+fn App.queue_remove_index(mut a: App, idx: u64) needs { bloodkit.Mac, Av } {
+    if idx >= a.queue.len() { return }
+    let was_current = idx == a.queue_index
+    let out: Vec<Track> = []
+    for i in 0..a.queue.len() {
+        if i != idx { out.push(a.queue.get_cloned(i) ?? empty_track()) }
+    }
+    a.queue = out
+    if a.queue.is_empty() {
+        a.queue_index = 0u64
+        a.current = Option.None
+        a.dislike_current = false
+        a.wave_active = false
+        a.wave_loading = false
+        a.wave_more_pending = false
+        a.wave_pending_next = false
+        a.wave_session_id = ""
+        a.stream_loading = false
+        a.player.close()
+        a.shuffle_order = []
+        a.show_toast("Очередь пуста")
+        return
+    }
+    if idx < a.queue_index {
+        a.queue_index -= 1u64
+    } else if was_current {
+        let ni = if idx < a.queue.len() { idx } else { a.queue.len() - 1u64 }
+        a.queue_index = ni
+        if a.shuffle { a.build_shuffle_order(ni) }
+        a.play_index(ni)
+        return
+    }
+    if a.shuffle { a.build_shuffle_order(a.queue_index) }
+    a.show_toast("Трек удалён из очереди")
+}
+
+fn copy_to_clipboard(text: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let path = "${config_dir()}/clipboard.tmp"
+    let written = try { std.sys.Fs.write(path.clone(), std.bytes.of_str(text))? } catch { _ => return false }
+    let _ = written
+    let cmd = std.sys.command("/bin/sh")
+    cmd.args.push("-c".clone())
+    cmd.args.push("/usr/bin/pbcopy < '${path}'".clone())
+    cmd.timeout_ns = 3_000_000_000u64
+    let res = try { std.sys.Process.run_status(cmd)? } catch { _ => return false }
+    match res.status {
+        std.sys.Exit.Code { code } => code == 0u8,
+        _ => false,
+    }
+}
+
+fn menu_share_link(a: App) -> str {
+    if a.menu_kind == 1u32 { return "https://music.yandex.ru/track/${a.menu_track.id}" }
+    if a.menu_kind == 2u32 && a.menu_pl_uid > 0u64 { return "https://music.yandex.ru/users/${a.menu_pl_uid}/playlists/${a.menu_pl_kind}" }
+    if a.menu_kind == 2u32 && a.menu_entity_kind == "liked" { return "https://music.yandex.ru/likes".clone() }
+    if a.menu_kind == 3u32 { return "https://music.yandex.ru/album/${a.menu_album_id}" }
+    if a.menu_kind == 4u32 { return "https://music.yandex.ru/artist/${a.menu_artist_id}" }
+    "https://music.yandex.ru".clone()
+}
+
+fn App.share_menu_copy(mut a: App, html: bool) needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let link = menu_share_link(a)
+    let payload = if html {
+        "<iframe width=\"100%\" height=\"180\" frameborder=\"0\" allow=\"autoplay\" src=\"${link}\"></iframe>".clone()
+    } else {
+        link
+    }
+    let ok = copy_to_clipboard(payload)
+    if ok {
+        a.show_toast(if html { "HTML-код скопирован" } else { "Ссылка скопирована" })
+    } else {
+        a.show_toast("Не удалось скопировать")
+    }
+}
+
+fn App.open_playlist_dialog_create(mut a: App) {
+    if !a.logged_in {
+        a.show_toast("Войдите, чтобы создавать плейлисты")
+        return
+    }
+    a.pl_dialog_open = true
+    a.pl_dialog_mode = 0u32
+    a.pl_dialog_text = ""
+    a.pl_dialog_error = ""
+    a.pl_edit_uid = 0u64
+    a.pl_edit_kind = 0u64
+    a.close_menu()
+    a.queue_open = false
+    a.vol_open = false
+}
+
+fn App.open_playlist_dialog_rename(mut a: App, uid: u64, kind: u64, title: str) {
+    if !a.logged_in {
+        a.show_toast("Войдите, чтобы изменять плейлисты")
+        return
+    }
+    a.pl_dialog_open = true
+    a.pl_dialog_mode = 1u32
+    a.pl_dialog_text = title.clone()
+    a.pl_dialog_error = ""
+    a.pl_edit_uid = uid
+    a.pl_edit_kind = kind
+    a.close_menu()
+    a.queue_open = false
+    a.vol_open = false
+}
+
+fn App.submit_playlist_dialog(mut a: App) {
+    let title = a.pl_dialog_text.trim().clone()
+    if title.is_empty() {
+        a.pl_dialog_error = "Введите название".clone()
+        return
+    }
+    if a.pl_dialog_mode == 0u32 {
+        if !a.logged_in {
+            a.pl_dialog_error = "Войдите, чтобы создавать плейлисты".clone()
+            return
+        }
+        let id = a.request(JOB_PLAYLIST_CREATE, title, a.account.uid)
+        a.pl_dialog_job = id
+        if id == 0u64 {
+            a.pl_dialog_error = "Не удалось отправить запрос".clone()
+            return
+        }
+        a.pl_dialog_open = false
+        a.pl_dialog_error = ""
+        a.show_toast("Создаём плейлист…")
+    } else {
+        let id = a.request(JOB_PLAYLIST_RENAME, "${a.pl_edit_kind}|${title}", a.pl_edit_uid)
+        a.pl_dialog_job = id
+        if id == 0u64 {
+            a.pl_dialog_error = "Не удалось отправить запрос".clone()
+            return
+        }
+        a.pl_dialog_open = false
+        a.pl_dialog_error = ""
+        a.show_toast("Переименовываем плейлист…")
+    }
+}
+
+fn App.go_artist_or_search(mut a: App, artist_id: str, name: str) {
+    if !artist_id.is_empty() {
+        a.open_artist(artist_id)
+        return
+    }
+    let q = name.trim().clone()
+    if q.is_empty() {
+        a.show_toast("Исполнитель недоступен")
+        return
+    }
+    a.screen = SCREEN_SEARCH
+    a.search_query = q
+    a.search_focused = true
+    a.search_edit_ms = a.now_ms
+    a.detail_focused = false
+    a.fs_open = false
+    a.reset_scroll()
+    if a.logged_in { a.submit_search() }
+}
+
 pub fn App.reset_scroll(mut a: App) {
     a.scroll = 0.0
     a.scroll_target = 0.0
@@ -727,6 +1326,10 @@ pub fn App.go_screen(mut a: App, screen: u32) {
     a.detail_focused = false
     a.vol_open = false
     a.queue_open = false
+    a.fs_open = false
+    a.menu_open = false
+    a.menu_sub = 0u32
+    a.pl_dialog_open = false
     a.reset_scroll()
 }
 
@@ -814,7 +1417,7 @@ pub fn App.open_playlist(mut a: App, uid: u64, kind: u64) {
     a.search_focused = false
     a.detail_query = ""
     a.detail_focused = false
-    a.detail_pinned = detail_is_pinned(a, 1u32, "", uid, kind)
+    a.detail_pinned = a.is_pinned_key("pl-${uid}-${kind}")
     a.reset_scroll()
     let id = a.request(JOB_PLAYLIST, "${uid}", kind)
     a.detail_job_id = id
@@ -842,7 +1445,7 @@ pub fn App.open_album(mut a: App, album_id: str) {
     a.search_focused = false
     a.detail_query = ""
     a.detail_focused = false
-    a.detail_pinned = detail_is_pinned(a, 2u32, album_id.clone(), 0u64, 0u64)
+    a.detail_pinned = a.is_pinned_key("al-${album_id}")
     a.reset_scroll()
     let id = a.request(JOB_ALBUM, album_id, 0u64)
     a.detail_job_id = id
@@ -850,16 +1453,6 @@ pub fn App.open_album(mut a: App, album_id: str) {
         a.detail_loading = false
         a.detail_error = "Не удалось отправить запрос — попробуйте ещё раз"
     }
-}
-
-fn find_artist(a: App, id: str) -> Artist {
-    for ar in a.search_results.artists {
-        if ar.id == id { return ar.clone() }
-    }
-    for ar in a.library.artists {
-        if ar.id == id { return ar.clone() }
-    }
-    empty_artist()
 }
 
 pub fn App.open_artist(mut a: App, artist_id: str) {
@@ -881,7 +1474,7 @@ pub fn App.open_artist(mut a: App, artist_id: str) {
     a.search_focused = false
     a.detail_query = ""
     a.detail_focused = false
-    a.detail_pinned = detail_is_pinned(a, 3u32, artist_id.clone(), 0u64, 0u64)
+    a.detail_pinned = a.is_pinned_key("ar-${artist_id}")
     a.reset_scroll()
     let id = a.request(JOB_ARTIST, artist_id, 0u64)
     a.detail_job_id = id
@@ -910,7 +1503,7 @@ pub fn App.open_liked(mut a: App) {
     a.search_focused = false
     a.detail_query = ""
     a.detail_focused = false
-    a.detail_pinned = false
+    a.detail_pinned = a.is_pinned_key("liked".clone())
     a.reset_scroll()
 }
 
@@ -1070,10 +1663,8 @@ fn App.request_wave_more(mut a: App) {
     if id == 0u64 { a.wave_more_pending = false }
 }
 
-pub fn App.open_lyrics(mut a: App) {
-    if a.lyrics_open { a.lyrics_open = false; return }
-    let .Some(t) = a.current else { a.show_toast("Нет активного трека"); return }
-    if t.id.is_empty() { a.show_toast("Нет активного трека"); return }
+fn App.open_lyrics_for(mut a: App, track_id: str) {
+    if track_id.is_empty() { a.show_toast("Нет активного трека"); return }
     a.lyrics_open = true
     a.lyrics_loading = true
     a.lyrics_error = ""
@@ -1081,12 +1672,19 @@ pub fn App.open_lyrics(mut a: App) {
     a.lyrics_scroll = 0.0
     a.lyrics_scroll_target = 0.0
     a.lyrics_max = 0.0
-    let id = a.request(JOB_LYRICS, "${t.id}|LRC", 0u64)
+    let id = a.request(JOB_LYRICS, "${track_id}|LRC", 0u64)
     a.lyrics_job_id = id
     if id == 0u64 {
         a.lyrics_loading = false
         a.lyrics_error = "Не удалось отправить запрос"
     }
+}
+
+pub fn App.open_lyrics(mut a: App) {
+    if a.lyrics_open { a.lyrics_open = false; return }
+    let .Some(t) = a.current else { a.show_toast("Нет активного трека"); return }
+    if t.id.is_empty() { a.show_toast("Нет активного трека"); return }
+    a.open_lyrics_for(t.id.clone())
 }
 
 fn App.wave_feedback(mut a: App, event_type: str, track_id: str, total_s: f64, length_s: f64) {
@@ -1262,7 +1860,7 @@ pub fn App.add_to_queue(mut a: App, track: Track) {
         a.queue_index = if a.queue.len() > 0u64 { a.queue.len() - 1u64 } else { 0u64 }
     }
     if a.shuffle { a.build_shuffle_order(a.queue_index) }
-    a.show_toast("Трек добавлен в очередь")
+    a.show_toast("Трек добавлен в конец очереди")
 }
 
 pub fn App.is_liked_id(mut a: App, id: str) -> bool {
@@ -1367,6 +1965,9 @@ fn App.set_detail_play_context(mut a: App) {
 
 pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, click_x: f32)
     needs { bloodkit.Mac, Av, std.sys.Process, std.sys.Env, std.sys.Fs } {
+    if a.menu_open && kind != ACT_NONE && (kind < ACT_MENU_CLOSE || kind > ACT_MENU_ABOUT_TRACK) {
+        a.close_menu()
+    }
     if kind != ACT_DETAIL_FOCUS && kind != ACT_DETAIL_CLEAR && kind != ACT_NONE {
         a.detail_focused = false
     }
@@ -1416,7 +2017,9 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             if a.search_results.tracks.get_cloned(va) is .Some(t) { a.add_to_queue(t) }
         }
         ACT_OPEN_NOW => {
-            if a.current is .Some(_) { a.go_screen(SCREEN_VIBE) }
+            if a.current is .Some(t) {
+                if !t.id.is_empty() { a.fs_open = true; a.queue_open = false; a.vol_open = false; a.close_menu() }
+            }
         }
         ACT_TOGGLE_PLAY => a.toggle_play(),
         ACT_PREV => a.prev_track(),
@@ -1435,6 +2038,9 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             if a.queue_open { a.queue_open = false } else { a.queue_open = true; a.vol_open = false; a.queue_scroll = 0.0; a.queue_target = 0.0 }
         }
         ACT_QUEUE_CLOSE => a.queue_open = false,
+        ACT_QUEUE_UP => a.queue_move_index(va, -1i64),
+        ACT_QUEUE_DOWN => a.queue_move_index(va, 1i64),
+        ACT_QUEUE_REMOVE => a.queue_remove_index(va),
         ACT_QUEUE_JUMP => {
             if a.wave_active { a.wave_feedback_finished("skip") }
             a.play_index_reason(va, "other_track")
@@ -1570,6 +2176,7 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             a.login_oauth_url = ""
             a.login_official = false
             a.pins = []
+            a.pin_keys = []
             a.pending_deeplink = ""
             clear_oauth_pending()
             a.reset_scroll()
@@ -1642,21 +2249,8 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
         }
         ACT_HEART_TRACK => a.toggle_heart(id),
         ACT_PLAYER_DISLIKE => {
-            a.dislike_current = !a.dislike_current
-            if a.wave_active && a.current is .Some(t) {
-                let tid = if t.album_id.is_empty() { t.id.clone() } else { "${t.id}:${t.album_id}" }
-                let dur = t.duration_ms.to_f64() / 1000.0
-                a.wave_feedback(if a.dislike_current { "dislike".clone() } else { "undislike".clone() }, tid, a.player.current_s, dur)
-            }
-            if a.logged_in && a.account.uid > 0u64 {
-                if a.current is .Some(t) {
-                    if !t.id.is_empty() {
-                        let op = if a.dislike_current { "dislike" } else { "undislike" }
-                        let rid = a.request(JOB_DISLIKE_TRACK, "${t.id}|${op}", a.account.uid)
-                        if rid == 0u64 { a.show_toast("Не удалось отправить запрос — попробуйте ещё раз") }
-                        if a.dislike_current { a.show_toast("Больше не будем это включать") }
-                    }
-                }
+            if a.current is .Some(t) {
+                if !t.id.is_empty() { a.toggle_dislike_track(t.id.clone()) }
             }
             // Official player dislike skips the current track (DISLIKE_MOVE_FORWARD
             // in Vibe, a plain moveForward elsewhere).
@@ -1684,21 +2278,11 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             a.detail_focused = true
         }
         ACT_DETAIL_PIN => {
-            a.detail_pinned = !a.detail_pinned
-            let what = if a.detail_kind == 2u32 { "Альбом" } else if a.detail_kind == 3u32 { "Исполнитель" } else { "Плейлист" }
-            let action = if a.detail_pinned { "pin" } else { "unpin" }
-            if a.logged_in && a.account.uid > 0u64 && a.detail_kind >= 1u32 && a.detail_kind <= 3u32 {
-                let arg = if a.detail_kind == 1u32 {
-                    "playlist||${a.detail_req_uid}|${a.detail_req_playlist_kind}|${action}"
-                } else if a.detail_kind == 2u32 {
-                    "album|${a.detail_req_id}|0|0|${action}"
-                } else {
-                    "artist|${a.detail_req_id}|0|0|${action}"
-                }
-                let rid = a.request(JOB_PIN_TOGGLE, arg, 0u64)
-                if rid == 0u64 { a.show_toast("Не удалось отправить запрос — попробуйте ещё раз") }
-            }
-            a.show_toast(if a.detail_pinned { "${what} закреплён" } else { "Закрепление снято" })
+            let key = detail_pin_key(a)
+            let kind = if a.detail_req_kind == 2u64 { "album" } else if a.detail_req_kind == 3u64 { "artist" } else if a.detail_key == "liked" { "liked" } else { "playlist" }
+            let idv = if a.detail_kind == 2u32 || a.detail_kind == 3u32 { a.detail_req_id.clone() } else { "".clone() }
+            let label = if kind == "album" { "Альбом".clone() } else if kind == "artist" { "Исполнитель".clone() } else if kind == "liked" { "Любимые треки".clone() } else { "Плейлист".clone() }
+            a.pin_toggle_entity(kind, key, a.detail_req_uid, a.detail_req_playlist_kind, idv, label)
         }
         ACT_DETAIL_DOWNLOAD => {
             let text = build_tracklist_text(a)
@@ -1743,6 +2327,157 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
                 a.open_artist(artist_id)
             }
         }
+        ACT_CTX_TRACK => {
+            let sel = find_track_by_id(a, id.clone())
+            a.open_track_menu(sel, false, 0u64)
+        }
+        ACT_CTX_PLAYLIST => a.open_playlist_menu(va, vb),
+        ACT_CTX_ALBUM => a.open_album_menu(id),
+        ACT_CTX_ARTIST => a.open_artist_menu(id),
+        ACT_CTX_DETAIL => a.open_detail_menu(),
+        ACT_MENU_CLOSE => a.close_menu(),
+        ACT_MENU_BACK => { a.menu_sub = 0u32 },
+        ACT_MENU_PLAY_NEXT => {
+            let tr = a.menu_track.clone()
+            a.play_next_track(tr)
+            a.close_menu()
+        }
+        ACT_MENU_PLAY_LAST => {
+            let tr = a.menu_track.clone()
+            if !tr.id.is_empty() { a.add_to_queue(tr) } else { a.show_toast("Не удалось добавить трек") }
+            a.close_menu()
+        }
+        ACT_MENU_ADD_PLAYLIST_SUB => { if a.menu_kind == 1u32 { a.menu_sub = 1u32 } },
+        ACT_MENU_ADD_PLAYLIST_ITEM => {
+            let tr = a.menu_track.clone()
+            if !a.logged_in {
+                a.show_toast("Войдите, чтобы добавлять треки в плейлисты")
+            } else if tr.id.is_empty() {
+                a.show_toast("Не удалось добавить трек")
+            } else {
+                let pl = find_playlist(a, va, vb)
+                let ptitle = if pl.title.is_empty() { "плейлист".clone() } else { pl.title.clone() }
+                let arg = "${va}|${vb}|${tr.id}|${tr.album_id}"
+                let rid = a.request(JOB_PLAYLIST_ADD_TRACK, arg, a.account.uid)
+                if rid == 0u64 {
+                    a.show_toast("Не удалось отправить запрос — попробуйте ещё раз")
+                } else {
+                    a.show_toast("Добавляем трек в плейлист «${ptitle}»")
+                }
+            }
+            a.close_menu()
+        }
+        ACT_MENU_LYRICS => {
+            let tid = a.menu_track.id.clone()
+            if !tid.is_empty() { a.open_lyrics_for(tid) }
+            a.close_menu()
+        }
+        ACT_MENU_LIKE => {
+            let tid = a.menu_track.id.clone()
+            if !tid.is_empty() { a.toggle_heart(tid) }
+            a.close_menu()
+        }
+        ACT_MENU_DISLIKE => {
+            let tid = a.menu_track.id.clone()
+            if !tid.is_empty() { a.toggle_dislike_track(tid) }
+            a.close_menu()
+        }
+        ACT_MENU_SHARE_SUB => { a.menu_sub = 2u32 },
+        ACT_MENU_SHARE_COPY => {
+            a.share_menu_copy(false)
+            a.close_menu()
+        }
+        ACT_MENU_SHARE_CODE => {
+            a.share_menu_copy(true)
+            a.close_menu()
+        }
+        ACT_MENU_GO_ARTIST => {
+            let aid = a.menu_artist_id.clone()
+            let aname = a.menu_artist_name.clone()
+            a.close_menu()
+            a.go_artist_or_search(aid, aname)
+        }
+        ACT_MENU_GO_ALBUM => {
+            let aid = a.menu_album_id.clone()
+            if !aid.is_empty() { a.open_album(aid) } else { a.show_toast("Альбом недоступен") }
+            a.close_menu()
+        }
+        ACT_MENU_GO_TRACK => {
+            let aid = a.menu_album_id.clone()
+            let title = a.menu_track.title.clone()
+            if !aid.is_empty() {
+                a.open_album(aid)
+                a.detail_query = title
+            } else {
+                a.show_toast("Трек уже в текущем списке")
+            }
+            a.close_menu()
+        }
+        ACT_MENU_REMOVE_QUEUE => {
+            if a.menu_from_queue {
+                let idx = a.menu_queue_idx
+                a.close_menu()
+                a.queue_remove_index(idx)
+            } else {
+                a.close_menu()
+            }
+        }
+        ACT_MENU_REMOVE_PLAYLIST => {
+            if a.logged_in && a.account.uid > 0u64 && a.menu_from_playlist && !a.menu_track.id.is_empty() {
+                let tr = a.menu_track.clone()
+                let pos = a.menu_playlist_pos
+                let uid = a.menu_playlist_uid
+                let pk = a.menu_playlist_kind
+                let arg = "${uid}|${pk}|${pos}|${tr.id}|${tr.album_id}"
+                let rid = a.request(JOB_PLAYLIST_REMOVE_TRACK, arg, a.account.uid)
+                if rid == 0u64 {
+                    a.show_toast("Не удалось отправить запрос — попробуйте ещё раз")
+                } else {
+                    a.show_toast("Удаляем трек из плейлиста…")
+                }
+            } else {
+                a.show_toast("Войдите, чтобы изменять плейлист")
+            }
+            a.close_menu()
+        }
+        ACT_MENU_PIN_TOGGLE => {
+            let key = a.menu_pin_key.clone()
+            let kind = a.menu_entity_kind.clone()
+            let uid = a.menu_pl_uid
+            let pk = a.menu_pl_kind
+            let idv = if a.menu_kind == 3u32 { a.menu_album_id.clone() } else if a.menu_kind == 4u32 { a.menu_artist_id.clone() } else { "".clone() }
+            let label = if kind == "album" { "Альбом".clone() } else if kind == "artist" { "Исполнитель".clone() } else if kind == "liked" { "Любимые треки".clone() } else if !a.menu_pl_title.is_empty() { "Плейлист «${a.menu_pl_title}»".clone() } else { "Плейлист".clone() }
+            a.pin_toggle_entity(kind, key, uid, pk, idv, label)
+            a.close_menu()
+        }
+        ACT_MENU_ENTITY_OPEN => {
+            if a.menu_kind == 2u32 {
+                if a.menu_entity_kind == "liked" { a.open_liked() } else { a.open_playlist(a.menu_pl_uid, a.menu_pl_kind) }
+            } else if a.menu_kind == 3u32 {
+                let aid = a.menu_album_id.clone()
+                a.open_album(aid)
+            } else if a.menu_kind == 4u32 {
+                let aid = a.menu_artist_id.clone()
+                a.open_artist(aid)
+            }
+            a.close_menu()
+        }
+        ACT_MENU_RENAME_PLAYLIST => {
+            let uid = a.menu_pl_uid
+            let pk = a.menu_pl_kind
+            let title = a.menu_pl_title.clone()
+            a.open_playlist_dialog_rename(uid, pk, title)
+        }
+        ACT_MENU_ABOUT_TRACK => {
+            let tr = a.menu_track.clone()
+            let alb = if tr.album_title.is_empty() { "".clone() } else { " • ${tr.album_title}" }
+            a.show_toast("«${tr.title}» — ${tr.artists}${alb}")
+            a.close_menu()
+        }
+        ACT_FS_CLOSE => { a.fs_open = false },
+        ACT_PLAYLIST_CREATE => a.open_playlist_dialog_create(),
+        ACT_PLAYLIST_DIALOG_CLOSE => { a.pl_dialog_open = false; a.pl_dialog_error = "" },
+        ACT_PLAYLIST_DIALOG_SUBMIT => a.submit_playlist_dialog(),
         _ => {}
     }
 }
@@ -2228,6 +2963,94 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
                 else { a.login_error = "Ошибка авторизации: ${polled.error}" }
             }
         }
+        JOB_PIN => {
+            if !reply.ok && !a.clicktest {
+                a.show_toast(if reply.error.is_empty() { "Не удалось обновить закреплённое".clone() } else { reply.error.clone() })
+            }
+        }
+        JOB_PLAYLIST_CREATE => {
+            if reply.ok {
+                let data = parse_playlist_data(reply.body)
+                let pl = data.playlist
+                a.load_library()
+                if pl.kind != 0u64 && pl.uid != 0u64 {
+                    a.show_toast("Плейлист создан")
+                    a.open_playlist(pl.uid, pl.kind)
+                } else {
+                    a.show_toast("Плейлист создан")
+                }
+            } else {
+                a.show_toast(if reply.error.is_empty() { "Не удалось создать плейлист".clone() } else { reply.error.clone() })
+            }
+        }
+        JOB_PLAYLIST_RENAME => {
+            let pair = split_bar(reply.aux.clone())
+            let requested = pair.1
+            if reply.ok {
+                let data = parse_playlist_data(reply.body)
+                let new_title = if data.playlist.title.is_empty() { requested } else { data.playlist.title.clone() }
+                let uid = a.pl_edit_uid
+                let pk = a.pl_edit_kind
+                for i in 0..a.library.playlists.len() {
+                    if a.library.playlists[i].uid == uid && a.library.playlists[i].kind == pk {
+                        a.library.playlists[i].title = new_title.clone()
+                    }
+                }
+                if a.detail_kind == 1u32 && a.detail_req_kind == 1u64 && a.detail_req_uid == uid && a.detail_req_playlist_kind == pk {
+                    a.detail_title = new_title.clone()
+                }
+                a.show_toast("Название плейлиста изменено")
+            } else {
+                a.show_toast(if reply.error.is_empty() { "Не удалось изменить название".clone() } else { reply.error.clone() })
+            }
+        }
+        JOB_PLAYLIST_ADD_TRACK => {
+            let (uid_s, r1) = split_bar(reply.aux.clone())
+            let (kind_s, r2) = split_bar(r1)
+            let (tid, _album) = split_bar(r2)
+            let uid = std.num.parse_u64(uid_s.trim()) catch { _ => 0u64 }
+            let pk = std.num.parse_u64(kind_s.trim()) catch { _ => 0u64 }
+            if reply.ok {
+                let pl = find_playlist(a, uid, pk)
+                let ptitle = if pl.title.is_empty() { "плейлист".clone() } else { pl.title.clone() }
+                a.show_toast("Трек добавлен в плейлист «${ptitle}»")
+                if a.detail_kind == 1u32 && a.detail_req_kind == 1u64 && a.detail_req_uid == uid && a.detail_req_playlist_kind == pk {
+                    let tr = find_track_by_id(a, tid)
+                    if !tr.id.is_empty() {
+                        let has = false
+                        for t in a.detail_tracks { if t.id == tr.id { has = true } }
+                        if !has {
+                            a.detail_tracks.push(tr)
+                            a.detail_subtitle = if pl.owner.is_empty() { plural_tracks(a.detail_tracks.len()) } else { "${pl.owner} • ${plural_tracks(a.detail_tracks.len())}" }
+                        }
+                    }
+                }
+            } else {
+                a.show_toast(if reply.error.is_empty() { "Не удалось добавить трек в плейлист".clone() } else { reply.error.clone() })
+            }
+        }
+        JOB_PLAYLIST_REMOVE_TRACK => {
+            let (uid_s, r1) = split_bar(reply.aux.clone())
+            let (kind_s, r2) = split_bar(r1)
+            let (pos_s, _rest) = split_bar(r2)
+            let uid = std.num.parse_u64(uid_s.trim()) catch { _ => 0u64 }
+            let pk = std.num.parse_u64(kind_s.trim()) catch { _ => 0u64 }
+            let pos = std.num.parse_u64(pos_s.trim()) catch { _ => 0u64 }
+            if reply.ok {
+                if a.detail_kind == 1u32 && a.detail_req_kind == 1u64 && a.detail_req_uid == uid && a.detail_req_playlist_kind == pk && pos < a.detail_tracks.len() {
+                    let out: Vec<Track> = []
+                    for i in 0..a.detail_tracks.len() {
+                        if i != pos { out.push(a.detail_tracks.get_cloned(i) ?? empty_track()) }
+                    }
+                    a.detail_tracks = out
+                    let pl = find_playlist(a, uid, pk)
+                    a.detail_subtitle = if pl.owner.is_empty() { plural_tracks(a.detail_tracks.len()) } else { "${pl.owner} • ${plural_tracks(a.detail_tracks.len())}" }
+                }
+                a.show_toast("Трек удалён из плейлиста")
+            } else {
+                a.show_toast(if reply.error.is_empty() { "Не удалось удалить трек из плейлиста".clone() } else { reply.error.clone() })
+            }
+        }
         JOB_COVER => {
             let .Some(slot) = parse_slot(reply.aux) else { return }
             if reply.ok {
@@ -2294,16 +3117,14 @@ pub fn App.handle_events(mut a: App, events: [bloodkit.UiEvent], width: f32, hei
             bloodkit.UiEvent.MouseDown { x, y } => a.handle_pointer_down(x, y),
             bloodkit.UiEvent.MouseUp { x, y } => {
                 let _ = (x, y)
-                if a.dragging == ACT_VOLUME { a.persist_settings() }
+                if a.dragging == ACT_VOLUME || a.dragging == ACT_FS_VOLUME { a.persist_settings() }
                 a.dragging = ACT_NONE
             }
             bloodkit.UiEvent.MouseDrag { x, y } => a.handle_drag(x),
-            bloodkit.UiEvent.RightClick { x, y } => {
-                let _ = (x, y)
-            }
+            bloodkit.UiEvent.RightClick { x, y } => a.handle_right_click(x, y),
             bloodkit.UiEvent.Scroll { x, y, dx, dy } => {
                 let _ = dx
-                if a.login_open || a.vol_open { }
+                if a.menu_open || a.fs_open || a.login_open || a.vol_open || a.pl_dialog_open { }
                 else if a.lyrics_open {
                     let next = a.lyrics_scroll_target - dy * 0.85
                     a.lyrics_scroll_target = std.f32.clamp(next, 0.0, a.lyrics_max)
@@ -2330,9 +3151,81 @@ pub fn App.handle_events(mut a: App, events: [bloodkit.UiEvent], width: f32, hei
     let _ = height
 }
 
+fn App.handle_right_click(mut a: App, x: f32, y: f32) {
+    a.pointer_x = x
+    a.pointer_y = y
+    let n = a.hits.len()
+    let i: u64 = 0u64
+    let handled = false
+    while i < n && !handled {
+        let idx = n - 1u64 - i
+        if a.hits.get_view(idx) is .Some(h) {
+            if x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h {
+                let k = h.kind
+                let va = h.a
+                let vb = h.b
+                let hid = h.id.clone()
+                if k == ACT_NONE || k == ACT_MENU_CLOSE { break }
+                if k == ACT_QUEUE_JUMP {
+                    let tr = a.queue.get_cloned(va) ?? empty_track()
+                    if !tr.id.is_empty() { a.open_track_menu(tr, true, va); handled = true }
+                    break
+                }
+                if k == ACT_PLAY_SEARCH_TRACK {
+                    let tr = a.search_results.tracks.get_cloned(va) ?? empty_track()
+                    if !tr.id.is_empty() { a.open_track_menu(tr, false, 0u64); handled = true }
+                } else if k == ACT_PLAY_LIB_TRACK {
+                    let tr = a.library.tracks.get_cloned(va) ?? empty_track()
+                    if !tr.id.is_empty() { a.open_track_menu(tr, false, 0u64); handled = true }
+                } else if k == ACT_PLAY_HOME_TRACK {
+                    let tr = a.chart.get_cloned(va) ?? empty_track()
+                    if !tr.id.is_empty() { a.open_track_menu(tr, false, 0u64); handled = true }
+                } else if k == ACT_PLAY_DETAIL_TRACK {
+                    let tr = a.detail_tracks.get_cloned(va) ?? empty_track()
+                    if !tr.id.is_empty() { a.open_track_menu(tr, false, 0u64); handled = true }
+                } else if k == ACT_CTX_TRACK || k == ACT_HEART_TRACK || k == ACT_QUEUE_SEARCH_TRACK {
+                    let tr = if k == ACT_CTX_TRACK || k == ACT_HEART_TRACK {
+                        find_track_by_id(a, hid)
+                    } else {
+                        a.search_results.tracks.get_cloned(va) ?? empty_track()
+                    }
+                    if !tr.id.is_empty() { a.open_track_menu(tr, false, 0u64); handled = true }
+                } else if k == ACT_CTX_PLAYLIST {
+                    a.open_playlist_menu(va, vb); handled = true
+                } else if k == ACT_CTX_ALBUM {
+                    a.open_album_menu(hid); handled = true
+                } else if k == ACT_CTX_ARTIST {
+                    a.open_artist_menu(hid); handled = true
+                } else if k == ACT_CTX_DETAIL {
+                    a.open_detail_menu(); handled = true
+                } else if k == ACT_OPEN_PLAYLIST {
+                    a.open_playlist_menu(va, vb); handled = true
+                } else if k == ACT_OPEN_ALBUM {
+                    a.open_album_menu(hid); handled = true
+                } else if k == ACT_OPEN_ARTIST {
+                    a.open_artist_menu(hid); handled = true
+                } else if k == ACT_OPEN_NOW {
+                    if a.current is .Some(t) { a.open_track_menu(t, false, 0u64); handled = true }
+                }
+            }
+        }
+        i += 1u64
+    }
+    if !handled { a.close_menu() }
+}
+
 pub fn App.handle_key(mut a: App, code: u16, text: str, mods: u64) needs { bloodkit.Mac, Av, std.sys.Env, std.sys.Fs, std.sys.Process } {
     let cmd = (mods & 1048576u64) != 0u64 || (mods & 262144u64) != 0u64
     if code == 53u16 {
+        if a.menu_open {
+            a.close_menu()
+            return
+        }
+        if a.pl_dialog_open {
+            a.pl_dialog_open = false
+            a.pl_dialog_error = ""
+            return
+        }
         if a.lyrics_open {
             a.lyrics_open = false
             return
@@ -2352,6 +3245,8 @@ pub fn App.handle_key(mut a: App, code: u16, text: str, mods: u64) needs { blood
             a.queue_open = false
         } else if a.vol_open {
             a.vol_open = false
+        } else if a.fs_open {
+            a.fs_open = false
         } else if a.detail_focused {
             a.detail_focused = false
         } else if a.search_focused {
@@ -2362,7 +3257,25 @@ pub fn App.handle_key(mut a: App, code: u16, text: str, mods: u64) needs { blood
         }
         return
     }
-    if a.login_open || a.queue_open || a.vol_open || a.lyrics_open {
+    if a.pl_dialog_open {
+        if code == 51u16 {
+            a.pl_dialog_text = trim_last_char(a.pl_dialog_text)
+            return
+        }
+        if code == 36u16 || code == 76u16 {
+            a.submit_playlist_dialog()
+            return
+        }
+        if code == 48u16 { return }
+        if text.len > 0u64 {
+            let clean = clean_input(text, 80u64)
+            if !clean.is_empty() && a.pl_dialog_text.len + clean.len <= 80u64 {
+                a.pl_dialog_text.push(clean)
+            }
+        }
+        return
+    }
+    if a.login_open || a.queue_open || a.vol_open || a.lyrics_open || a.menu_open {
         return
     }
     if cmd {
@@ -2425,8 +3338,12 @@ pub fn App.handle_key(mut a: App, code: u16, text: str, mods: u64) needs { blood
         }
         return
     }
-    if code == 49u16 || code == 40u16 { a.toggle_play() }
-    else if code == 45u16 || code == 45u16 { a.next_track() }
+    if code == 13u16 {
+        if a.fs_open { a.fs_open = false }
+        else if a.current is .Some(t) { if !t.id.is_empty() { a.fs_open = true } }
+    }
+    else if code == 49u16 || code == 40u16 { a.toggle_play() }
+    else if code == 45u16 { a.next_track() }
     else if code == 35u16 { a.prev_track() }
     else if code == 46u16 {
         if a.muted { a.player.set_volume(a.prev_volume); a.muted = false }
@@ -2464,6 +3381,14 @@ fn clean_input(text: str, max_len: u64) -> str {
 pub fn App.handle_pointer_down(mut a: App, x: f32, y: f32) needs { bloodkit.Mac, Av, std.sys.Process, std.sys.Env, std.sys.Fs } {
     if a.last_down_frame == a.frames { return }
     a.last_down_frame = a.frames
+    a.pointer_x = x
+    a.pointer_y = y
+    let is_dbl = a.fs_open && a.now_ms > 0u64 && a.now_ms <= a.fs_last_click_ms + 420u64
+        && std.f32.abs(x - a.fs_last_click_x) < 10.0 && std.f32.abs(y - a.fs_last_click_y) < 10.0
+    if a.fs_open {
+        if is_dbl { a.fs_last_click_ms = 0u64; a.fs_last_click_x = x; a.fs_last_click_y = y }
+        else { a.fs_last_click_ms = a.now_ms; a.fs_last_click_x = x; a.fs_last_click_y = y }
+    }
     let n = a.hits.len()
     let i: u64 = 0u64
     while i < n {
@@ -2490,7 +3415,18 @@ pub fn App.handle_pointer_down(mut a: App, x: f32, y: f32) needs { bloodkit.Mac,
                     a.apply_volume(x, a.vol_rect_x, a.vol_rect_w)
                     return
                 }
+                if kind == ACT_FS_SEEK {
+                    a.dragging = ACT_FS_SEEK
+                    a.apply_seek(x, a.fs_seek_x, a.fs_seek_w)
+                    return
+                }
+                if kind == ACT_FS_VOLUME {
+                    a.dragging = ACT_FS_VOLUME
+                    a.apply_volume(x, a.fs_vol_x, a.fs_vol_w)
+                    return
+                }
                 if kind == ACT_NONE {
+                    if a.fs_open && is_dbl { a.fs_open = false }
                     a.search_focused = false
                     a.detail_focused = false
                 } else {
@@ -2509,6 +3445,10 @@ pub fn App.handle_drag(mut a: App, x: f32) needs { bloodkit.Mac, Av } {
         a.apply_seek(x, a.seek_rect_x, a.seek_rect_w)
     } else if a.dragging == ACT_VOLUME {
         a.apply_volume(x, a.vol_rect_x, a.vol_rect_w)
+    } else if a.dragging == ACT_FS_SEEK {
+        a.apply_seek(x, a.fs_seek_x, a.fs_seek_w)
+    } else if a.dragging == ACT_FS_VOLUME {
+        a.apply_volume(x, a.fs_vol_x, a.fs_vol_w)
     }
 }
 
@@ -2529,6 +3469,7 @@ fn App.apply_volume(mut a: App, x: f32, rect_x: f32, rect_w: f32) needs { bloodk
     if rect_w <= 0.0 { return }
     let frac = std.f32.clamp((x - rect_x) / rect_w, 0.0, 1.0)
     a.player.set_volume(frac)
+    if frac > 0.0 { a.muted = false }
 }
 
 fn App.bench_write(mut a: App) needs { std.sys.Env, std.sys.Fs } {

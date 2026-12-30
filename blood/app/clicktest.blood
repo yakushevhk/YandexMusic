@@ -71,6 +71,35 @@ fn App.ct_click_xy(mut a: App, x: f32, y: f32) needs { bloodkit.Mac, Av, std.sys
     a.handle_pointer_down(x, y)
 }
 
+fn App.ct_right_click(mut a: App, kind: u32, min_y: f32) -> bool
+    needs { bloodkit.Mac, Av, std.sys.Process, std.sys.Env, std.sys.Fs } {
+    let n = a.hits.len()
+    let i = 0u64
+    let found = false
+    let tx = 0.0f32
+    let ty = 0.0f32
+    while i < n && !found {
+        let idx = n - 1u64 - i
+        if a.hits.get_view(idx) is .Some(h) {
+            if h.kind == kind {
+                let cx = h.x + h.w * 0.5
+                let cy = h.y + h.h * 0.5
+                if cy >= min_y {
+                    tx = cx
+                    ty = cy
+                    found = true
+                }
+            }
+        }
+        i += 1u64
+    }
+    if found {
+        let evs = [bloodkit.UiEvent.RightClick { x: tx, y: ty }]
+        a.handle_events(evs, 1280.0, 800.0)
+    }
+    found
+}
+
 fn App.ct_wait_until(mut a: App, timeout_ms: u64) -> bool {
     if a.click_deadline_ms == 0u64 { a.click_deadline_ms = a.now_ms + timeout_ms }
     if a.now_ms > a.click_deadline_ms { return false }
@@ -244,7 +273,9 @@ pub fn App.clicktest_tick(mut a: App)
             }
         }
         26u32 => {
+            let was = a.detail_pinned
             let clicked = a.ct_click(ACT_DETAIL_PIN, false, 0u64, 0.0)
+            if was { let _ = a.ct_click(ACT_DETAIL_PIN, false, 0u64, 0.0) }
             a.ct_pass(clicked && a.detail_pinned, "pin toggled=${a.detail_pinned}\n")
         }
         27u32 => {
@@ -403,6 +434,79 @@ pub fn App.clicktest_tick(mut a: App)
             a.ct_pass(clicked && !a.login_open, "login modal cancel -> open=${a.login_open}\n")
         }
         51u32 => {
+            let clicked = a.ct_click(ACT_CTX_TRACK, false, 0u64, 650.0)
+            a.ct_pass(clicked && a.menu_open && a.menu_kind == 1u32, "track context menu open=${a.menu_open} kind=${a.menu_kind}\n")
+        }
+        52u32 => {
+            let opened = a.menu_open
+            a.ct_click_xy(100.0, 650.0)
+            a.ct_pass(opened && !a.menu_open, "context menu outside closed=${!a.menu_open}\n")
+        }
+        53u32 => {
+            let right = a.ct_right_click(ACT_PLAY_HOME_TRACK, 0.0)
+            let opened = a.menu_open && a.menu_kind == 1u32
+            a.handle_key(53u16, "".clone(), 0u64)
+            a.ct_pass(right && opened && !a.menu_open, "right-click track menu open=${opened} esc_closed=${!a.menu_open}\n")
+        }
+        54u32 => {
+            let clicked = a.ct_click(ACT_OPEN_NOW, false, 0u64, 650.0)
+            a.ct_pass(clicked && a.fs_open, "fullscreen player opened=${a.fs_open}\n")
+        }
+        55u32 => {
+            let rects = a.fs_seek_w > 10.0 && a.fs_vol_w > 10.0
+            let clicked = a.ct_click(ACT_FS_CLOSE, false, 0u64, 0.0)
+            a.ct_pass(rects && clicked && !a.fs_open, "fullscreen close button closed=${!a.fs_open} rects=${rects}\n")
+        }
+        56u32 => {
+            a.handle_key(13u16, "".clone(), 0u64)
+            let opened = a.fs_open
+            a.handle_key(53u16, "".clone(), 0u64)
+            a.ct_pass(opened && !a.fs_open, "fullscreen W/Esc opened=${opened} closed=${!a.fs_open}\n")
+        }
+        57u32 => {
+            let clicked = a.ct_click(ACT_QUEUE_OPEN, false, 0u64, 650.0)
+            a.ct_pass(clicked && a.queue_open, "queue overlay open for reorder=${a.queue_open}\n")
+        }
+        58u32 => {
+            let n0 = a.queue.len()
+            if n0 < 2u64 {
+                a.ct_pass(false, "queue too short for reorder n=${n0}\n")
+                return
+            }
+            let cur0 = a.queue_index
+            let idx = if cur0 == 0u64 { 1u64 } else { 0u64 }
+            let can_down = idx + 1u64 < n0
+            let moved = if can_down {
+                a.ct_click(ACT_QUEUE_DOWN, true, idx, 0.0)
+            } else {
+                a.ct_click(ACT_QUEUE_UP, true, idx, 0.0)
+            }
+            let n1 = a.queue.len()
+            let removed = a.ct_click(ACT_QUEUE_REMOVE, true, idx, 0.0)
+            let n2 = a.queue.len()
+            let closed = a.ct_click(ACT_QUEUE_CLOSE, false, 0u64, 0.0)
+            a.ct_pass(moved && n1 == n0 && removed && n2 == n0 - 1u64 && closed && !a.queue_open,
+                      "queue reorder/remove n=${n0}->${n2} moved=${moved} removed=${removed} closed=${closed}\n")
+        }
+        59u32 => {
+            let clicked = a.ct_click(ACT_NAV_LIBRARY, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.screen == SCREEN_LIBRARY, "library for playlist dialog -> screen=${a.screen}\n")
+        }
+        60u32 => {
+            let clicked = a.ct_click(ACT_PLAYLIST_CREATE, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.pl_dialog_open && a.pl_dialog_mode == 0u32, "playlist create dialog open=${a.pl_dialog_open}\n")
+        }
+        61u32 => {
+            a.handle_key(0u16, "Мой плейлист".clone(), 0u64)
+            let typed = a.pl_dialog_text == "Мой плейлист"
+            a.handle_key(53u16, "".clone(), 0u64)
+            a.ct_pass(typed && !a.pl_dialog_open, "playlist dialog typing/esc text='${a.pl_dialog_text}' closed=${!a.pl_dialog_open}\n")
+        }
+        62u32 => {
+            let pins = load_pins()
+            a.ct_pass(!pins.is_empty() && !a.pins.is_empty(), "pins persisted count=${pins.len()}\n")
+        }
+        63u32 => {
             a.ct_log("PASS all click-through checks\n")
             a.click_done = true
             a.ct_write()

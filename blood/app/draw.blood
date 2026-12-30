@@ -78,10 +78,13 @@ pub fn App.frame(mut a: App, mut gpu: bloodkit.Gpu, input: bloodkit.Frame, mouse
         canvas.rect(panel_x, panel_y + 16.0, 1.0, panel_h - 32.0, theme.edge, 0.0)
         a.draw_player(mut canvas, atlas, theme)
     }
+    if a.fs_open { a.draw_fullscreen(mut canvas, atlas, theme) }
     if a.vol_open { a.draw_vol_popup(mut canvas, atlas, theme) }
     if a.queue_open { a.draw_queue(mut canvas, atlas, theme, top, bottom) }
+    if a.pl_dialog_open { a.draw_playlist_dialog(mut canvas, atlas, theme) }
     if a.login_open { a.draw_login(mut canvas, atlas, theme) }
     if a.lyrics_open { a.draw_lyrics(mut canvas, atlas, theme) }
+    if a.menu_open { a.draw_context_menu(mut canvas, atlas, theme) }
     if !a.toast.is_empty() { a.draw_toast(mut canvas, atlas, theme) }
 
     let pending_hits = canvas.hits
@@ -102,7 +105,7 @@ pub fn App.draw_background(mut a: App, mut c: Canvas, theme: Theme) {
 }
 
 pub fn App.draw_scrollbar(mut a: App, mut c: Canvas, theme: Theme, top: f32, bottom: f32) {
-    if a.max_scroll <= 1.0 || a.queue_open || a.vol_open || a.login_open { return }
+    if a.max_scroll <= 1.0 || a.queue_open || a.vol_open || a.login_open || a.fs_open || a.menu_open || a.pl_dialog_open { return }
     let view_h = bottom - top
     if view_h <= 40.0 { return }
     let content_h = view_h + a.max_scroll
@@ -409,6 +412,9 @@ pub fn App.draw_sidebar(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme:
             }
             if fully {
                 c.hit(if compact { sw * 0.5 - 24.0 } else { 16.0 }, ry, if compact { 48.0 } else { sw - 32.0 }, 56.0, ACT_OPEN_PLAYLIST, pl.uid, pl.kind, "")
+                if a.is_pinned_key("pl-${pl.uid}-${pl.kind}") {
+                    icon_pin(mut c, if compact { sw - 14.0 } else { sw - 22.0 }, ry + 20.0, 12.0, theme.accent_text)
+                }
             }
         }
     }
@@ -511,7 +517,9 @@ pub fn App.draw_player(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
             draw_explicit(mut c, atlas, theme, ex, py + 25.0)
             ex += 20.0
         }
-        icon_more(mut c, info_x + info_w + 30.0, py + 32.0, 20.0, theme.dim)
+        let more_hov = c.hover(info_x + info_w + 16.0, py + 18.0, 28.0, 28.0)
+        if more_hov { c.circle(info_x + info_w + 30.0, py + 32.0, 26.0, theme.hover) }
+        icon_more(mut c, info_x + info_w + 30.0, py + 32.0, 20.0, if more_hov { theme.text } else { theme.dim })
         let qbadge = stream_badge_label(a.stream_quality_label.clone())
         let qbadge_w = if qbadge.is_empty() { 0.0 } else { bloodkit.Atlas.width(atlas, .Small, qbadge) + 12.0 }
         let artist_limit = info_w - if qbadge.is_empty() { 0.0 } else { qbadge_w + 6.0 }
@@ -531,7 +539,7 @@ pub fn App.draw_player(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
             let qx2 = info_x + info_w - qbadge_w
             c.hit(qx2, py + 39.0, qbadge_w, 24.0, ACT_NAV_SETTINGS, 0u64, 0u64, "")
         }
-        c.hit(info_x + info_w + 16.0, py + 18.0, 28.0, 28.0, ACT_QUEUE_OPEN, 0u64, 0u64, "")
+        c.hit(info_x + info_w + 16.0, py + 18.0, 28.0, 28.0, ACT_CTX_TRACK, 0u64, 0u64, track.id.clone())
     } else {
         c.grad(tx, py + 8.0, 64.0, 64.0, ink_hex(0x3D3D3D, 1.0), ink_hex(0x1B1B1B, 1.0), 6.0, 0.0)
         icon_music(mut c, tx + 32.0, py + 40.0, 30.0, theme.faint)
@@ -678,15 +686,25 @@ pub fn App.draw_toast(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: T
     let _ = (x, w)
 }
 
+fn queue_arrow(mut c: Canvas, cx: f32, cy: f32, color: bloodkit.Ink, up: bool) {
+    if up {
+        c.rect(cx - 2.0, cy - 6.0, 4.0, 3.0, color, 1.0)
+        c.rect(cx - 4.5, cy - 3.0, 9.0, 3.0, color, 1.0)
+        c.rect(cx - 7.0, cy, 14.0, 3.0, color, 1.0)
+    } else {
+        c.rect(cx - 7.0, cy - 3.0, 14.0, 3.0, color, 1.0)
+        c.rect(cx - 4.5, cy, 9.0, 3.0, color, 1.0)
+        c.rect(cx - 2.0, cy + 3.0, 4.0, 3.0, color, 1.0)
+    }
+}
+
 pub fn App.draw_queue(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, top: f32, bottom: f32) {
     let _ = (top, bottom)
     c.hit(0.0, 0.0, c.w, c.h, ACT_QUEUE_CLOSE, 0u64, 0u64, "")
-    c.rect(0.0, 0.0, c.w, c.h, ink_hex(0x000000, 0.66), 0.0)
-    let w = std.f32.min(460.0, c.w - 80.0)
+    c.rect(0.0, 0.0, c.w, c.h, ink_hex(0x000000, 0.68), 0.0)
+    let w = std.f32.min(560.0, c.w - 80.0)
     let n = a.queue.len()
-    let max_h = std.f32.min(c.h * 0.78, c.h - 140.0)
-    let want_h = 88.0 + std.f32.max(56.0, n.to_f32() * 56.0) + 12.0
-    let h = std.f32.min(want_h, std.f32.max(160.0, max_h))
+    let h = std.f32.min(c.h - 84.0, 640.0)
     let x = (c.w - w) * 0.5
     let y = (c.h - h) * 0.5
     a.queue_rect_x = x
@@ -694,37 +712,97 @@ pub fn App.draw_queue(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: T
     a.queue_rect_w = w
     a.queue_rect_h = h
     let ring = ink_hex(0xFFFFFF, if theme.dark { 0.08 } else { 0.14 })
-    c.rect(x, y, w, h, ring, 16.0)
-    c.rect(x + 1.0, y + 1.0, w - 2.0, h - 2.0, theme.elevated, 15.0)
+    c.rect(x, y, w, h, ring, 18.0)
+    c.rect(x + 1.0, y + 1.0, w - 2.0, h - 2.0, theme.elevated, 17.0)
     c.hit(x, y, w, h, ACT_NONE, 0u64, 0u64, "")
-    c.text(atlas, .Title, "Очередь", x + 24.0, y + 44.0, theme.text)
+    c.text(atlas, .Title, "Очередь воспроизведения", x + 24.0, y + 44.0, theme.text)
+    c.text(atlas, .Small, plural_tracks(n), x + 24.0, y + 65.0, theme.dim)
+    if n > 0u64 {
+        let clear_w = 104.0
+        c.button(atlas, theme, x + w - 64.0 - clear_w, y + 18.0, clear_w, 32.0, "Очистить", false, ACT_QUEUE_CLEAR, 0u64, 0u64, "")
+    }
     let close_hover = c.hover(x + w - 50.0, y + 14.0, 36.0, 36.0)
-    c.text_c(atlas, .Title, "×", x + w - 34.0, y + 42.0, if close_hover { theme.text } else { theme.dim })
+    if close_hover { c.circle(x + w - 32.0, y + 32.0, 32.0, theme.hover) }
+    c.text_c(atlas, .Title, "×", x + w - 32.0, y + 42.0, if close_hover { theme.text } else { theme.dim })
     c.hit(x + w - 50.0, y + 14.0, 36.0, 36.0, ACT_QUEUE_CLOSE, 0u64, 0u64, "")
     if n == 0u64 {
-        c.text(atlas, .Body, "Очередь пуста", x + 24.0, y + 92.0, theme.dim)
-    } else {
-        c.text(atlas, .Small, plural_tracks(n), x + 24.0, y + 68.0, theme.dim)
-        let clear_w = 92.0
-        c.button(atlas, theme, x + w - 56.0 - clear_w, y + 18.0, clear_w, 32.0, "Очистить", false, ACT_QUEUE_CLEAR, 0u64, 0u64, "")
+        c.text_c(atlas, .Body, "Очередь пуста", x + w * 0.5, y + 150.0, theme.dim)
+        a.queue_max = 0.0
+        return
     }
-    let rows_top = y + 88.0
+    let has_cur = a.queue_index < n
+    let rows_top = if has_cur { y + 200.0 } else { y + 78.0 }
+    if has_cur {
+        let cur = a.queue.get_cloned(a.queue_index) ?? empty_track()
+        c.text(atlas, .Small, "Сейчас играет", x + 24.0, y + 91.0, theme.dim)
+        let cy0 = y + 100.0
+        c.rect(x + 20.0, cy0, w - 40.0, 64.0, theme.control, 12.0)
+        c.rect(x + 20.0, cy0 + 10.0, 3.0, 44.0, theme.accent, 1.5)
+        a.draw_art(mut c, atlas, x + 32.0, cy0 + 10.0, 44.0, 44.0, 5.0, cur.cover_uri, cur.id.clone(), cur.title.clone())
+        let ctitle = ellipsize(atlas, .Strong, if cur.title.is_empty() { "Без названия".clone() } else { cur.title.clone() }, w - 170.0)
+        c.text(atlas, .Strong, ctitle, x + 88.0, cy0 + 28.0, if a.player.playing { theme.accent_text } else { theme.text })
+        let cartist = ellipsize(atlas, .Body, if cur.artists.is_empty() { "Неизвестный артист".clone() } else { cur.artists.clone() }, w - 170.0)
+        c.text(atlas, .Body, cartist, x + 88.0, cy0 + 49.0, theme.dim)
+        let dur = if a.player.duration_s > 0.0 { a.player.duration_s } else { cur.duration_ms.to_f64() / 1000.0 }
+        let frac = if dur > 0.0 { std.f32.clamp((a.player.current_s / dur).to_f32(), 0.0, 1.0) } else { 0.0 }
+        let pbx = x + w - 122.0
+        let pbw = 94.0
+        c.rect(pbx, cy0 + 32.0, pbw, 3.0, theme.line, 1.5)
+        if frac > 0.0 { c.rect(pbx, cy0 + 32.0, pbw * frac, 3.0, theme.accent, 1.5) }
+        c.text(atlas, .Small, "Далее в очереди", x + 24.0, y + 192.0, theme.dim)
+    }
     let rows_bottom = y + h - 12.0
-    a.queue_max = std.f32.max(0.0, n.to_f32() * 56.0 - (rows_bottom - rows_top))
-    if n > 0u64 {
-        let save_top = c.top
-        let save_bottom = c.bottom
-        c.top = rows_top
-        c.bottom = rows_bottom
-        for i in 0..n {
-            let t = a.queue.get_cloned(i) ?? empty_track()
-            let ry = rows_top - a.queue_scroll + i.to_f32() * 56.0
-            if ry >= rows_top && ry + 56.0 <= rows_bottom {
-                a.draw_track_row(mut c, atlas, theme, x + 24.0, ry, w - 52.0, t, "", ACT_QUEUE_JUMP, i, false)
-            }
-        }
-        c.top = save_top
-        c.bottom = save_bottom
+    let row_count = if has_cur { n - 1u64 } else { n }
+    a.queue_max = std.f32.max(0.0, row_count.to_f32() * 56.0 - (rows_bottom - rows_top))
+    a.queue_scroll = std.f32.clamp(a.queue_scroll, 0.0, a.queue_max)
+    a.queue_target = std.f32.clamp(a.queue_target, 0.0, a.queue_max)
+    let save_top = c.top
+    let save_bottom = c.bottom
+    c.top = rows_top
+    c.bottom = rows_bottom
+    let row_ord = 0u64
+    for i in 0..n {
+        if has_cur && i == a.queue_index { continue }
+        let t = a.queue.get_cloned(i) ?? empty_track()
+        let ry = rows_top - a.queue_scroll + row_ord.to_f32() * 56.0
+        row_ord += 1u64
+        if ry < rows_top || ry + 56.0 > rows_bottom { continue }
+        let x0 = x + 16.0
+        let rw = w - 32.0
+        if c.hover(x0, ry, rw, 56.0) { c.rect(x0, ry, rw, 56.0, theme.hover, 8.0) }
+        a.draw_art(mut c, atlas, x0 + 8.0, ry + 8.0, 40.0, 40.0, 4.0, t.cover_uri, t.id.clone(), t.title.clone())
+        let text_w = std.f32.max(80.0, rw - 58.0 - 116.0)
+        let title = ellipsize(atlas, .Strong, if t.title.is_empty() { "Без названия".clone() } else { t.title.clone() }, text_w)
+        c.text(atlas, .Strong, title, x0 + 56.0, ry + 25.0, theme.text)
+        let artist = ellipsize(atlas, .Body, if t.artists.is_empty() { "Неизвестный артист".clone() } else { t.artists.clone() }, text_w)
+        c.text(atlas, .Body, artist, x0 + 56.0, ry + 44.0, theme.dim)
+        c.hit(x0, ry, rw - 110.0, 56.0, ACT_QUEUE_JUMP, i, 0u64, t.id.clone())
+        let cx_down = x0 + rw - 90.0
+        let cx_up = x0 + rw - 56.0
+        let cx_remove = x0 + rw - 22.0
+        let btn_y = ry + 12.0
+        let up_col = if i > 0u64 { theme.dim } else { theme.faint }
+        let down_col = if i + 1u64 < n { theme.dim } else { theme.faint }
+        if c.hover(cx_up - 16.0, btn_y, 32.0, 32.0) { c.circle(cx_up, ry + 28.0, 28.0, theme.hover) }
+        queue_arrow(mut c, cx_up, ry + 28.0, up_col, true)
+        if i > 0u64 { c.hit(cx_up - 16.0, btn_y, 32.0, 32.0, ACT_QUEUE_UP, i, 0u64, "") }
+        if c.hover(cx_down - 16.0, btn_y, 32.0, 32.0) { c.circle(cx_down, ry + 28.0, 28.0, theme.hover) }
+        queue_arrow(mut c, cx_down, ry + 28.0, down_col, false)
+        if i + 1u64 < n { c.hit(cx_down - 16.0, btn_y, 32.0, 32.0, ACT_QUEUE_DOWN, i, 0u64, "") }
+        if c.hover(cx_remove - 16.0, btn_y, 32.0, 32.0) { c.circle(cx_remove, ry + 28.0, 28.0, theme.hover) }
+        c.text_c(atlas, .Title, "×", cx_remove, ry + 36.0, theme.dim)
+        c.hit(cx_remove - 16.0, btn_y, 32.0, 32.0, ACT_QUEUE_REMOVE, i, 0u64, "")
+    }
+    c.top = save_top
+    c.bottom = save_bottom
+    if a.queue_max > 1.0 {
+        let view_h = std.f32.max(10.0, rows_bottom - rows_top)
+        let total_h = row_count.to_f32() * 56.0
+        let thumb_h = std.f32.max(28.0, view_h * view_h / total_h)
+        let travel = view_h - thumb_h
+        let frac = std.f32.clamp(a.queue_scroll / a.queue_max, 0.0, 1.0)
+        c.rect(x + w - 12.0, rows_top, 4.0, view_h, ink_hex(0xFFFFFF, 0.06), 2.0)
+        c.rect(x + w - 12.0, rows_top + travel * frac, 4.0, thumb_h, ink_hex(0xFFFFFF, 0.30), 2.0)
     }
 }
 
@@ -848,4 +926,369 @@ pub fn App.draw_lyrics(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
         c.rect(x + w - 14.0, cy0, 4.0, view_h, ink_hex(0xFFFFFF, 0.08), 2.0)
         c.rect(x + w - 14.0, cy0 + travel * frac, 4.0, thumb_h, ink_hex(0xFFFFFF, 0.35), 2.0)
     }
+}
+
+// ---- Fullscreen Now Playing -----------------------------------------------
+
+pub fn App.draw_fullscreen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme) {
+    c.hit(0.0, 0.0, c.w, c.h, ACT_NONE, 0u64, 0u64, "")
+    let dark = theme.dark
+    let base = if dark { ink_hex(0x080808, 1.0) } else { ink_hex(0xF0F0F0, 1.0) }
+    let glow = if dark { ink_hex(0x2B2B00, 1.0) } else { ink_hex(0xFFF6C2, 1.0) }
+    c.rect(0.0, 0.0, c.w, c.h, base, 0.0)
+    c.grad(0.0, 0.0, c.w, c.h, glow, base, 0.0, 0.0)
+    c.text(atlas, .Strong, "Сейчас играет", 40.0, 54.0, theme.dim)
+    let close_hov = c.hover(c.w - 80.0, 20.0, 48.0, 48.0)
+    if close_hov { c.circle(c.w - 56.0, 44.0, 44.0, theme.hover) }
+    else { c.circle(c.w - 56.0, 44.0, 44.0, theme.glass) }
+    c.text_c(atlas, .Title, "×", c.w - 56.0, 53.0, if close_hov { theme.text } else { theme.dim })
+    c.hit(c.w - 80.0, 20.0, 48.0, 48.0, ACT_FS_CLOSE, 0u64, 0u64, "")
+    let has_track = a.current is .Some(_)
+    let track = if a.current is .Some(t) { t.clone() } else { empty_track() }
+    let content_w = std.f32.min(c.w - 100.0, 1020.0)
+    let left = (c.w - content_w) * 0.5
+    let cover_s = std.f32.min(360.0, std.f32.min(c.h * 0.46, content_w * 0.40))
+    let cover_x = left
+    let cover_y = (c.h - cover_s) * 0.5 - 8.0
+    c.rect(cover_x - 4.0, cover_y - 4.0, cover_s + 8.0, cover_s + 8.0, ink_hex(0xFFFFFF, if dark { 0.08 } else { 0.5 }), 12.0)
+    if has_track {
+        a.draw_art(mut c, atlas, cover_x, cover_y, cover_s, cover_s, 8.0, track.cover_uri, track.id.clone(), track.title.clone())
+    } else {
+        c.grad(cover_x, cover_y, cover_s, cover_s, ink_hex(0x3D3D3D, 1.0), ink_hex(0x1B1B1B, 1.0), 8.0, 0.0)
+        icon_music(mut c, cover_x + cover_s * 0.5, cover_y + cover_s * 0.5, cover_s * 0.35, theme.faint)
+    }
+    c.hit(cover_x, cover_y, cover_s, cover_s, ACT_NONE, 0u64, 0u64, "")
+    let rx = cover_x + cover_s + 52.0
+    let rw = left + content_w - rx
+    let ry = cover_y + 16.0
+    if !has_track || track.title.is_empty() {
+        c.text(atlas, .Hero, "Ничего не играет", rx, ry + 54.0, theme.text)
+        c.text(atlas, .Body, "Выберите трек, чтобы открыть плеер", rx, ry + 92.0, theme.dim)
+        return
+    }
+    let title = ellipsize(atlas, .Hero, track.title, rw)
+    c.text(atlas, .Hero, title, rx, ry + 50.0, theme.text)
+    let artist_line = ellipsize(atlas, .Title, if track.artists.is_empty() { "Неизвестный артист".clone() } else { track.artists.clone() }, rw)
+    c.text(atlas, .Title, artist_line, rx, ry + 88.0, theme.text)
+    let album_line = ellipsize(atlas, .Body, if track.album_title.is_empty() { "Альбом недоступен".clone() } else { track.album_title.clone() }, rw - 60.0)
+    c.text(atlas, .Body, album_line, rx, ry + 114.0, theme.dim)
+    if track.explicit { draw_explicit(mut c, atlas, theme, rx + rw - 22.0, ry + 90.0) }
+    let dur = if a.player.duration_s > 0.0 { a.player.duration_s } else { track.duration_ms.to_f64() / 1000.0 }
+    let cur_s = a.player.current_s
+    let frac = if dur > 0.0 { std.f32.clamp((cur_s / dur).to_f32(), 0.0, 1.0) } else { 0.0 }
+    let seek_y = ry + 176.0
+    c.text(atlas, .Small, format_seconds(cur_s), rx, seek_y - 10.0, theme.dim)
+    c.text_r(atlas, .Small, format_seconds(dur), rx + rw, seek_y - 10.0, theme.dim)
+    let bar_y = seek_y + 6.0
+    c.rect(rx, bar_y, rw, 4.0, ink_hex(0xFFFFFF, if dark { 0.18 } else { 0.25 }), 2.0)
+    if frac > 0.0 { c.rect(rx, bar_y, rw * frac, 4.0, theme.accent, 2.0) }
+    c.circle(rx + rw * frac, bar_y + 2.0, 12.0, theme.accent)
+    c.hit(rx - 8.0, bar_y - 12.0, rw + 16.0, 28.0, ACT_FS_SEEK, 0u64, 0u64, "")
+    a.fs_seek_x = rx
+    a.fs_seek_y = bar_y - 12.0
+    a.fs_seek_w = rw
+    a.fs_seek_h = 28.0
+    let cy = ry + 264.0
+    let total_w = 288.0
+    let start = rx + rw * 0.5 - total_w * 0.5
+    let sh_cx = start + 18.0
+    let sh_col = if a.shuffle { theme.accent_text } else { theme.text }
+    if c.hover(sh_cx - 18.0, cy - 18.0, 36.0, 36.0) { c.circle(sh_cx, cy, 34.0, theme.hover) }
+    icon_shuffle(mut c, atlas, sh_cx, cy, sh_col)
+    c.hit(sh_cx - 18.0, cy - 18.0, 36.0, 36.0, ACT_TOGGLE_SHUFFLE, 0u64, 0u64, "")
+    let prev_cx = start + 50.0 + 22.0
+    if c.hover(prev_cx - 22.0, cy - 22.0, 44.0, 44.0) { c.circle(prev_cx, cy, 40.0, theme.hover) }
+    icon_prev(mut c, prev_cx, cy, theme.text)
+    c.hit(prev_cx - 22.0, cy - 22.0, 44.0, 44.0, ACT_PREV, 0u64, 0u64, "")
+    let play_cx = start + 108.0 + 36.0
+    let play_hov = c.hover(play_cx - 36.0, cy - 36.0, 72.0, 72.0)
+    let play_bg = if play_hov { ink_hex(if dark { 0xFFFF62 } else { 0xFFE06B }, 1.0) } else { theme.accent }
+    c.circle(play_cx, cy, 72.0, play_bg)
+    if a.stream_loading { c.text_c(atlas, .Title, "…", play_cx, cy + 8.0, theme.accent_ink) }
+    else if a.player.playing { icon_pause(mut c, play_cx, cy, theme.accent_ink) }
+    else { c.triangle(play_cx - 7.0, cy - 11.0, 18.0, 22.0, theme.accent_ink, false) }
+    c.hit(play_cx - 36.0, cy - 36.0, 72.0, 72.0, ACT_TOGGLE_PLAY, 0u64, 0u64, "")
+    let next_cx = start + 194.0 + 22.0
+    if c.hover(next_cx - 22.0, cy - 22.0, 44.0, 44.0) { c.circle(next_cx, cy, 40.0, theme.hover) }
+    icon_next(mut c, next_cx, cy, theme.text)
+    c.hit(next_cx - 22.0, cy - 22.0, 44.0, 44.0, ACT_NEXT, 0u64, 0u64, "")
+    let rep_cx = start + 252.0 + 18.0
+    let rep_col = if a.repeat_mode > 0u64 { theme.accent_text } else { theme.text }
+    if c.hover(rep_cx - 18.0, cy - 18.0, 36.0, 36.0) { c.circle(rep_cx, cy, 34.0, theme.hover) }
+    icon_repeat(mut c, atlas, rep_cx, cy, rep_col)
+    if a.repeat_mode == 2u64 { c.text(atlas, .Small, "1", rep_cx + 11.0, cy + 16.0, theme.accent_text) }
+    c.hit(rep_cx - 18.0, cy - 18.0, 36.0, 36.0, ACT_TOGGLE_REPEAT, 0u64, 0u64, "")
+    let y2 = ry + 348.0
+    let liked = a.is_liked_id(track.id.clone())
+    let like_cx = rx + 20.0
+    if c.hover(like_cx - 20.0, y2 - 20.0, 40.0, 40.0) { c.circle(like_cx, y2, 40.0, theme.hover) }
+    if liked { icon_heart(mut c, atlas, like_cx, y2, theme.accent_text) }
+    else { c.text_c(atlas, .Title, "♡", like_cx, y2 + 8.0, theme.text) }
+    c.hit(like_cx - 20.0, y2 - 20.0, 40.0, 40.0, ACT_HEART_TRACK, 0u64, 0u64, track.id.clone())
+    let more_cx = rx + 70.0
+    if c.hover(more_cx - 20.0, y2 - 20.0, 40.0, 40.0) { c.circle(more_cx, y2, 40.0, theme.hover) }
+    icon_more(mut c, more_cx, y2, 20.0, theme.text)
+    c.hit(more_cx - 20.0, y2 - 20.0, 40.0, 40.0, ACT_CTX_TRACK, 0u64, 0u64, track.id.clone())
+    let lyr_cx = rx + 120.0
+    if c.hover(lyr_cx - 20.0, y2 - 20.0, 40.0, 40.0) { c.circle(lyr_cx, y2, 40.0, theme.hover) }
+    icon_lyrics(mut c, lyr_cx, y2, 20.0, if a.lyrics_open { theme.accent_text } else { theme.text })
+    c.hit(lyr_cx - 20.0, y2 - 20.0, 40.0, 40.0, ACT_LYRICS, 0u64, 0u64, "")
+    let q_cx = rx + 170.0
+    if c.hover(q_cx - 20.0, y2 - 20.0, 40.0, 40.0) { c.circle(q_cx, y2, 40.0, theme.hover) }
+    icon_queue(mut c, q_cx, y2, 20.0, if a.queue_open { theme.accent_text } else { theme.text })
+    c.hit(q_cx - 20.0, y2 - 20.0, 40.0, 40.0, ACT_QUEUE_OPEN, 0u64, 0u64, "")
+    let vx = rx + 214.0
+    let vw = std.f32.max(80.0, rw - 248.0)
+    icon_volume(mut c, vx, y2, 20.0, theme.text)
+    let vsx = vx + 22.0
+    let vol = std.f32.clamp(a.player.volume, 0.0, 1.0)
+    let vsl_w = vw - 22.0
+    c.rect(vsx, y2 - 2.0, vsl_w, 4.0, ink_hex(0xFFFFFF, if dark { 0.18 } else { 0.25 }), 2.0)
+    c.rect(vsx, y2 - 2.0, vsl_w * vol, 4.0, theme.accent, 2.0)
+    c.circle(vsx + vsl_w * vol, y2, 12.0, theme.accent)
+    c.hit(vsx - 8.0, y2 - 14.0, vsl_w + 16.0, 28.0, ACT_FS_VOLUME, 0u64, 0u64, "")
+    a.fs_vol_x = vsx
+    a.fs_vol_y = y2 - 14.0
+    a.fs_vol_w = vsl_w
+    a.fs_vol_h = 28.0
+    let pct = (vol * 100.0).to_u64()
+    c.text_r(atlas, .Small, "$pct%", rx + rw, y2 + 38.0, theme.dim)
+    c.text(atlas, .Small, "Esc или двойной клик — закрыть", rx, ry + 430.0, theme.faint)
+}
+
+// ---- Context menu ---------------------------------------------------------
+
+fn menu_playlist_count(a: App) -> u64 {
+    std.num.min(a.library.playlists.len(), 8u64)
+}
+
+fn menu_row_count(a: App) -> u64 {
+    if a.menu_kind == 0u32 { return 0u64 }
+    if a.menu_sub == 1u32 {
+        let cnt = menu_playlist_count(a)
+        if cnt == 0u64 { return 2u64 }
+        return 1u64 + cnt
+    }
+    if a.menu_sub == 2u32 { return 3u64 }
+    if a.menu_kind == 1u32 {
+        let n = 11u64
+        let extra = 0u64
+        if a.menu_from_queue { extra += 1u64 }
+        if a.menu_from_playlist { extra += 1u64 }
+        return n + extra
+    }
+    if a.menu_kind == 2u32 {
+        let n = 3u64
+        let extra = 0u64
+        if a.account.uid > 0u64 && a.menu_pl_uid == a.account.uid && a.menu_pl_kind > 0u64 { extra += 1u64 }
+        if a.screen == SCREEN_DETAIL && a.detail_kind == 1u32 && a.detail_req_kind == 1u64
+            && a.detail_req_uid == a.menu_pl_uid && a.detail_req_playlist_kind == a.menu_pl_kind
+            && !a.detail_tracks.is_empty() { extra += 1u64 }
+        return n + extra
+    }
+    if a.menu_kind == 3u32 {
+        let n = 3u64
+        let extra = 0u64
+        if !a.menu_artist_id.is_empty() || !a.menu_artist_name.is_empty() { extra += 1u64 }
+        if a.screen == SCREEN_DETAIL && a.detail_kind == 2u32 && a.detail_req_id == a.menu_album_id
+            && !a.detail_tracks.is_empty() { extra += 1u64 }
+        return n + extra
+    }
+    if a.menu_kind == 4u32 {
+        let n = 3u64
+        if a.screen == SCREEN_DETAIL && a.detail_kind == 3u32 && a.detail_req_id == a.menu_artist_id
+            && !a.detail_tracks.is_empty() { return n + 1u64 }
+        return n
+    }
+    0u64
+}
+
+fn ctx_row(mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, x: f32, y: f32, w: f32, h: f32,
+           label: str, kind: u32, va: u64, vb: u64, id_str: str, accent: bool) {
+    let hov = c.hover(x, y, w, h)
+    if hov { c.rect(x + 4.0, y + 1.0, w - 8.0, h - 2.0, theme.hover, 8.0) }
+    let col = if accent { theme.accent_text } else { theme.text }
+    c.text(atlas, .Body, ellipsize(atlas, .Body, label, w - 32.0), x + 16.0, y + 23.0, col)
+    c.hit(x, y, w, h, kind, va, vb, id_str)
+}
+
+pub fn App.draw_context_menu(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme) {
+    if !a.menu_open { return }
+    let w = 312.0
+    let rows = menu_row_count(a)
+    if rows == 0u64 { return }
+    let row_h = 36.0
+    let h = 12.0 + rows.to_f32() * row_h
+    let x = a.menu_x
+    let y = a.menu_y
+    if x + w > c.w - 8.0 { x = c.w - w - 8.0 }
+    if y + h > c.h - 8.0 { y = c.h - h - 8.0 }
+    if x < 8.0 { x = 8.0 }
+    if y < 8.0 { y = 8.0 }
+    c.hit(0.0, 0.0, c.w, c.h, ACT_MENU_CLOSE, 0u64, 0u64, "")
+    c.rect(x - 1.0, y - 1.0, w + 2.0, h + 2.0, ink_hex(0x000000, 0.45), 16.0)
+    c.rect(x, y, w, h, theme.edge, 15.0)
+    c.rect(x + 1.0, y + 1.0, w - 2.0, h - 2.0, theme.elevated, 14.0)
+    c.hit(x, y, w, h, ACT_NONE, 0u64, 0u64, "")
+    let iy = y + 6.0
+    if a.menu_sub == 1u32 {
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "‹ Назад", ACT_MENU_BACK, 0u64, 0u64, "", false)
+        iy += row_h
+        let cnt = menu_playlist_count(a)
+        if cnt == 0u64 {
+            c.text(atlas, .Body, "Нет плейлистов", x + 16.0, iy + 23.0, theme.faint)
+        } else {
+            for j in 0..cnt {
+                let pl = a.library.playlists.get_cloned(j) ?? empty_playlist()
+                let ptitle = if pl.title.is_empty() { "Плейлист".clone() } else { pl.title.clone() }
+                ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, ptitle, ACT_MENU_ADD_PLAYLIST_ITEM, pl.uid, pl.kind, "", false)
+                iy += row_h
+            }
+        }
+        return
+    }
+    if a.menu_sub == 2u32 {
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "‹ Назад", ACT_MENU_BACK, 0u64, 0u64, "", false)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Скопировать ссылку", ACT_MENU_SHARE_COPY, 0u64, 0u64, "", false)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "HTML-код", ACT_MENU_SHARE_CODE, 0u64, 0u64, "", false)
+        return
+    }
+    if a.menu_kind == 1u32 {
+        let tr = a.menu_track
+        let liked = a.is_liked_id(tr.id.clone())
+        let is_cur = if a.current is .Some(t) { t.id == tr.id } else { false }
+        let disliked = if is_cur { a.dislike_current } else { a.is_disliked_id(tr.id.clone()) }
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, if liked { "Понравилось" } else { "Нравится" }, ACT_MENU_LIKE, 0u64, 0u64, "", liked)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Не нравится", ACT_MENU_DISLIKE, 0u64, 0u64, "", disliked)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Играть следующим", ACT_MENU_PLAY_NEXT, 0u64, 0u64, "", false)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Добавить в конец очереди", ACT_MENU_PLAY_LAST, 0u64, 0u64, "", false)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Добавить трек в плейлист  ›", ACT_MENU_ADD_PLAYLIST_SUB, 0u64, 0u64, "", false)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Показать текст песни", ACT_MENU_LYRICS, 0u64, 0u64, "", false)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Поделиться  ›", ACT_MENU_SHARE_SUB, 0u64, 0u64, "", false)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Перейти к исполнителю", ACT_MENU_GO_ARTIST, 0u64, 0u64, "", false)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Перейти к альбому", ACT_MENU_GO_ALBUM, 0u64, 0u64, "", false)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Перейти к треку", ACT_MENU_GO_TRACK, 0u64, 0u64, "", false)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "О треке", ACT_MENU_ABOUT_TRACK, 0u64, 0u64, "", false)
+        iy += row_h
+        if a.menu_from_queue {
+            ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Удалить из очереди", ACT_MENU_REMOVE_QUEUE, 0u64, 0u64, "", false)
+            iy += row_h
+        }
+        if a.menu_from_playlist {
+            ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Удалить из плейлиста", ACT_MENU_REMOVE_PLAYLIST, 0u64, 0u64, "", false)
+            iy += row_h
+        }
+        return
+    }
+    let pinned = a.is_pinned_key(a.menu_pin_key.clone())
+    let pin_label = if pinned { "Открепить" } else { "Закрепить" }
+    if a.menu_kind == 2u32 {
+        let can_play = a.screen == SCREEN_DETAIL && a.detail_kind == 1u32 && a.detail_req_kind == 1u64
+            && a.detail_req_uid == a.menu_pl_uid && a.detail_req_playlist_kind == a.menu_pl_kind
+            && !a.detail_tracks.is_empty()
+        if can_play {
+            ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Слушать", ACT_PLAY_DETAIL_ALL, 0u64, 0u64, "", false)
+            iy += row_h
+        }
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Открыть плейлист", ACT_MENU_ENTITY_OPEN, 0u64, 0u64, "", false)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, pin_label, ACT_MENU_PIN_TOGGLE, 0u64, 0u64, "", pinned)
+        iy += row_h
+        if a.account.uid > 0u64 && a.menu_pl_uid == a.account.uid && a.menu_pl_kind > 0u64 {
+            ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Изменить название", ACT_MENU_RENAME_PLAYLIST, 0u64, 0u64, "", false)
+            iy += row_h
+        }
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Поделиться  ›", ACT_MENU_SHARE_SUB, 0u64, 0u64, "", false)
+        return
+    }
+    if a.menu_kind == 3u32 {
+        let can_play = a.screen == SCREEN_DETAIL && a.detail_kind == 2u32 && a.detail_req_id == a.menu_album_id
+            && !a.detail_tracks.is_empty()
+        if can_play {
+            ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Слушать", ACT_PLAY_DETAIL_ALL, 0u64, 0u64, "", false)
+            iy += row_h
+        }
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Открыть альбом", ACT_MENU_ENTITY_OPEN, 0u64, 0u64, "", false)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, pin_label, ACT_MENU_PIN_TOGGLE, 0u64, 0u64, "", pinned)
+        iy += row_h
+        if !a.menu_artist_id.is_empty() || !a.menu_artist_name.is_empty() {
+            ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Перейти к исполнителю", ACT_MENU_GO_ARTIST, 0u64, 0u64, "", false)
+            iy += row_h
+        }
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Поделиться  ›", ACT_MENU_SHARE_SUB, 0u64, 0u64, "", false)
+        return
+    }
+    if a.menu_kind == 4u32 {
+        let can_play = a.screen == SCREEN_DETAIL && a.detail_kind == 3u32 && a.detail_req_id == a.menu_artist_id
+            && !a.detail_tracks.is_empty()
+        if can_play {
+            ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Слушать", ACT_PLAY_DETAIL_ALL, 0u64, 0u64, "", false)
+            iy += row_h
+        }
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Открыть исполнителя", ACT_MENU_ENTITY_OPEN, 0u64, 0u64, "", false)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, pin_label, ACT_MENU_PIN_TOGGLE, 0u64, 0u64, "", pinned)
+        iy += row_h
+        ctx_row(mut c, atlas, theme, x + 4.0, iy, w - 8.0, row_h, "Поделиться  ›", ACT_MENU_SHARE_SUB, 0u64, 0u64, "", false)
+    }
+    let _ = iy
+}
+
+// ---- Playlist create / rename dialog --------------------------------------
+
+pub fn App.draw_playlist_dialog(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme) {
+    if !a.pl_dialog_open { return }
+    c.hit(0.0, 0.0, c.w, c.h, ACT_PLAYLIST_DIALOG_CLOSE, 0u64, 0u64, "")
+    c.rect(0.0, 0.0, c.w, c.h, ink_hex(0x000000, if theme.dark { 0.66 } else { 0.35 }), 0.0)
+    let card_w = 440.0
+    let card_h = 232.0
+    let x = (c.w - card_w) * 0.5
+    let y = (c.h - card_h) * 0.5
+    let ring = ink_hex(0xFFFFFF, if theme.dark { 0.08 } else { 0.14 })
+    c.rect(x, y, card_w, card_h, ring, 16.0)
+    c.rect(x + 1.0, y + 1.0, card_w - 2.0, card_h - 2.0, theme.elevated, 15.0)
+    let title = if a.pl_dialog_mode == 0u32 { "Новый плейлист" } else { "Изменить название" }
+    c.text(atlas, .Title, title, x + 24.0, y + 44.0, theme.text)
+    let close_hov = c.hover(x + card_w - 50.0, y + 14.0, 36.0, 40.0)
+    c.text_c(atlas, .Title, "×", x + card_w - 32.0, y + 42.0, if close_hov { theme.text } else { theme.dim })
+    c.hit(x + card_w - 50.0, y + 14.0, 36.0, 40.0, ACT_PLAYLIST_DIALOG_CLOSE, 0u64, 0u64, "")
+    c.text(atlas, .Small, "Название", x + 24.0, y + 76.0, theme.dim)
+    let ix = x + 24.0
+    let iy = y + 88.0
+    let iw = card_w - 48.0
+    c.rect(ix, iy, iw, 46.0, theme.accent, 12.0)
+    c.rect(ix + 1.0, iy + 1.0, iw - 2.0, 44.0, theme.surface, 11.0)
+    let shown = a.pl_dialog_text.clone()
+    if shown.is_empty() {
+        c.text(atlas, .Body, "Введите название", ix + 14.0, iy + 29.0, theme.faint)
+    } else {
+        let cut = ellipsize(atlas, .Body, shown.clone(), iw - 28.0)
+        c.text(atlas, .Body, cut, ix + 14.0, iy + 29.0, theme.text)
+        let blink = ((std.perf.now_ns() / 500_000_000u64) % 2u64) == 0u64
+        if blink {
+            let tw = bloodkit.Atlas.width(atlas, .Body, cut)
+            if tw < iw - 30.0 { c.rect(ix + 16.0 + tw, iy + 12.0, 2.0, 22.0, theme.accent, 1.0) }
+        }
+    }
+    if !a.pl_dialog_error.is_empty() {
+        c.text(atlas, .Small, ellipsize(atlas, .Small, a.pl_dialog_error.clone(), card_w - 48.0), x + 24.0, y + 154.0, theme.danger)
+    } else {
+        c.text(atlas, .Small, if a.pl_dialog_mode == 0u32 { "Плейлист появится в вашей коллекции" } else { "Новое название появится в коллекции" }, x + 24.0, y + 154.0, theme.faint)
+    }
+    let submit_label = if a.pl_dialog_mode == 0u32 { "Создать" } else { "Сохранить" }
+    c.button(atlas, theme, x + 24.0, y + 174.0, 160.0, 40.0, submit_label, true, ACT_PLAYLIST_DIALOG_SUBMIT, 0u64, 0u64, "")
+    c.button(atlas, theme, x + 196.0, y + 174.0, 130.0, 40.0, "Отмена", false, ACT_PLAYLIST_DIALOG_CLOSE, 0u64, 0u64, "")
 }

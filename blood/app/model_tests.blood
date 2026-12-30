@@ -431,3 +431,15 @@ test "rotor batches attach session ids and wave helpers build official bodies" {
     assert pid.len() == 36u64
     assert pid[14..15] == "4"
 }
+
+test "artist ids and playlist revision parse" {
+    let v = std.json.Value.parse("{\"id\":\"t\",\"title\":\"T\",\"artists\":[{\"id\":42,\"name\":\"A\"}],\"albums\":[{\"id\":7,\"title\":\"Al\"}]}") catch { _ => assert false }
+    let tr = parse_track(v)
+    assert tr.artist_id == "42"
+    assert tr.album_id == "7"
+    let al = parse_album_data("{\"result\":{\"id\":\"a\",\"title\":\"A\",\"artists\":[{\"id\":\"ar\",\"name\":\"AA\"}],\"volumes\":[]}}")
+    assert al.album.artist_id == "ar"
+    assert parse_playlist_revision("{\"result\":{\"revision\":17}}") == 17u64
+    assert parse_playlist_revision("{\"revision\":\"23\"}") == 23u64
+    assert parse_playlist_revision("bad") == 0u64
+}

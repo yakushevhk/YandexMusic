@@ -38,6 +38,11 @@ pub const JOB_PLAY: u64 = 26u64
 pub const JOB_PROGRESS_SYNC: u64 = 27u64
 pub const JOB_PREFETCH_STREAM: u64 = 28u64
 pub const JOB_WAVE_RESET: u64 = 29u64
+pub const JOB_PIN: u64 = 30u64
+pub const JOB_PLAYLIST_CREATE: u64 = 31u64
+pub const JOB_PLAYLIST_RENAME: u64 = 32u64
+pub const JOB_PLAYLIST_ADD_TRACK: u64 = 33u64
+pub const JOB_PLAYLIST_REMOVE_TRACK: u64 = 34u64
 
 pub struct NetJob {
     pub id: u64
@@ -648,6 +653,86 @@ fn handle_job(job: NetJob, auth_conf: str, cover_dir: str) -> NetReply
             let r = curl_json("${API_BASE}/rotor/session/${url_encode(session)}/feedback/", auth_conf.clone(), body)
             let ok = r.ran && r.status >= 200u64 && r.status < 300u64
             if ok { replied(job, move r, true, "") } else { failed(job, move r) }
+        }
+        JOB_PIN => {
+            let (kind, rest) = split_once(job.arg.clone(), 124u8)
+            let (ident, rest2) = split_once(rest, 124u8)
+            let (extra, op) = split_once(rest2, 124u8)
+            let method = if op == "pin" { "PUT".clone() } else { "DELETE".clone() }
+            let mut_path = "/pin/album"
+            if kind == "playlist" { mut_path = "/pin/playlist" }
+            else if kind == "artist" { mut_path = "/pin/artist" }
+            let body = if kind == "playlist" {
+                "{\"uid\":${ident},\"kind\":${extra}}"
+            } else {
+                "{\"id\":\"${ident}\"}"
+            }
+            let r = curl_json_method(method, "${API_BASE}${mut_path}", auth_conf.clone(), body)
+            let ok = r.ran && r.status >= 200u64 && r.status < 300u64
+            if ok {
+                NetReply { id: job.id, kind: job.kind, ok: true, status: r.status, body: r.body, aux: job.arg.clone(), error: "", epoch: job.epoch }
+            } else {
+                failed(job, move r)
+            }
+        }
+        JOB_PLAYLIST_CREATE => {
+            let title = job.arg.clone()
+            let uid = job.arg2
+            let path = "/users/${uid}/playlists/create?visibility=public&title=${url_encode(title)}"
+            let r = curl_run("POST", "${API_BASE}${path}", auth_conf.clone(), "", true)
+            let ok = r.ran && r.status >= 200u64 && r.status < 300u64
+            if ok { replied(job, move r, true, "") } else { failed(job, move r) }
+        }
+        JOB_PLAYLIST_RENAME => {
+            let (kind, title) = split_once(job.arg.clone(), 124u8)
+            let uid = job.arg2
+            let path = "/users/${uid}/playlists/${kind}/name?value=${url_encode(title)}"
+            let r = curl_run("POST", "${API_BASE}${path}", auth_conf.clone(), "", true)
+            let ok = r.ran && r.status >= 200u64 && r.status < 300u64
+            if ok {
+                NetReply { id: job.id, kind: job.kind, ok: true, status: r.status, body: r.body, aux: job.arg.clone(), error: "", epoch: job.epoch }
+            } else {
+                failed(job, move r)
+            }
+        }
+        JOB_PLAYLIST_ADD_TRACK => {
+            let (uid_s, r1) = split_once(job.arg.clone(), 124u8)
+            let (kind_s, r2) = split_once(r1, 124u8)
+            let (track_id, album_id) = split_once(r2, 124u8)
+            let playlist = curl_run("GET", "${API_BASE}/users/${uid_s}/playlists/${kind_s}", auth_conf.clone(), "", true)
+            let pok = playlist.ran && playlist.status >= 200u64 && playlist.status < 300u64
+            if !pok { return failed(job, move playlist) }
+            let revision = parse_playlist_revision(playlist.body)
+            let diff = "[{\"op\":\"insert\",\"at\":0,\"tracks\":[{\"id\":\"${track_id}\",\"albumId\":\"${album_id}\"}]}]"
+            let form = "diff=${url_encode(diff)}&revision=${revision}"
+            let r = curl_run("POST", "${API_BASE}/users/${uid_s}/playlists/${kind_s}/change-relative", auth_conf.clone(), form, true)
+            let ok = r.ran && r.status >= 200u64 && r.status < 300u64
+            if ok {
+                NetReply { id: job.id, kind: job.kind, ok: true, status: r.status, body: r.body, aux: job.arg.clone(), error: "", epoch: job.epoch }
+            } else {
+                failed(job, move r)
+            }
+        }
+        JOB_PLAYLIST_REMOVE_TRACK => {
+            let (uid_s, r1) = split_once(job.arg.clone(), 124u8)
+            let (kind_s, r2) = split_once(r1, 124u8)
+            let (pos_s, r3) = split_once(r2, 124u8)
+            let (track_id, album_id) = split_once(r3, 124u8)
+            let playlist = curl_run("GET", "${API_BASE}/users/${uid_s}/playlists/${kind_s}", auth_conf.clone(), "", true)
+            let pok = playlist.ran && playlist.status >= 200u64 && playlist.status < 300u64
+            if !pok { return failed(job, move playlist) }
+            let revision = parse_playlist_revision(playlist.body)
+            let pos = std.num.parse_u64(pos_s.trim()) catch { _ => 0u64 }
+            let to_pos = pos + 1u64
+            let diff = "[{\"op\":\"delete\",\"from\":${pos},\"to\":${to_pos},\"tracks\":[{\"id\":\"${track_id}\",\"albumId\":\"${album_id}\"}]}]"
+            let form = "diff=${url_encode(diff)}&revision=${revision}"
+            let r = curl_run("POST", "${API_BASE}/users/${uid_s}/playlists/${kind_s}/change-relative", auth_conf.clone(), form, true)
+            let ok = r.ran && r.status >= 200u64 && r.status < 300u64
+            if ok {
+                NetReply { id: job.id, kind: job.kind, ok: true, status: r.status, body: r.body, aux: job.arg.clone(), error: "", epoch: job.epoch }
+            } else {
+                failed(job, move r)
+            }
         }
         JOB_COVER => {
             let key = hash_str(job.arg.clone())

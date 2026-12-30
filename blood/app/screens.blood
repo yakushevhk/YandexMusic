@@ -124,11 +124,21 @@ fn App.draw_coll_row(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Th
     } else {
         a.draw_art(mut c, atlas, x, y + 8.0, 40.0, 40.0, if circular { 20.0 } else { 4.0 }, uri, key, label)
     }
-    let t = ellipsize(atlas, .Strong, if title.is_empty() { "Без названия" } else { title }, w - 66.0)
+    let has_ctx = kind == ACT_OPEN_PLAYLIST || kind == ACT_OPEN_ALBUM || kind == ACT_OPEN_ARTIST
+    let title_max = w - 66.0 - if has_ctx { 34.0 } else { 0.0 }
+    let t = ellipsize(atlas, .Strong, if title.is_empty() { "Без названия" } else { title }, title_max)
     c.text(atlas, .Strong, t, x + 52.0, y + 24.0, theme.text)
-    let s2 = ellipsize(atlas, .Body, sub, w - 66.0)
+    let s2 = ellipsize(atlas, .Body, sub, title_max)
     c.text(atlas, .Body, s2, x + 52.0, y + 43.0, theme.dim)
     c.hit(x - 8.0, y, w + 16.0, 56.0, kind, va, vb, id)
+    if has_ctx {
+        let mcx = x + w - 16.0
+        let mhov = c.hover(mcx - 15.0, y + 13.0, 30.0, 30.0)
+        if mhov { c.circle(mcx, y + 28.0, 28.0, theme.hover) }
+        icon_more(mut c, mcx, y + 28.0, 16.0, if mhov { theme.text } else { theme.dim })
+        let ck = if kind == ACT_OPEN_PLAYLIST { ACT_CTX_PLAYLIST } else if kind == ACT_OPEN_ALBUM { ACT_CTX_ALBUM } else { ACT_CTX_ARTIST }
+        c.hit(mcx - 15.0, y + 13.0, 30.0, 30.0, ck, va, vb, id)
+    }
 }
 
 fn App.draw_track_row(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme,
@@ -141,7 +151,7 @@ fn App.draw_track_row(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: T
     }
     a.draw_art(mut c, atlas, cover_x, y + 8.0, 40.0, 40.0, 4.0, track.cover_uri, track.id.clone(), if track.title.is_empty() { "Без названия".clone() } else { track.title.clone() })
     let text_x = cover_x + 52.0
-    let right_block = 58.0 + 32.0 + if with_queue { 36.0 } else { 0.0 }
+    let right_block = 130.0 + if with_queue { 38.0 } else { 0.0 }
     let is_current = if a.current is .Some(cur) { !cur.id.is_empty() && cur.id == track.id } else { false }
     let playing_cur = is_current && a.player.playing
     let title_w = w - (text_x - x) - right_block - 8.0 - if track.explicit { 21.0 } else { 0.0 }
@@ -165,8 +175,13 @@ fn App.draw_track_row(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: T
         c.text_c(atlas, .Title, "♡", heart_cx, y + 36.0, theme.dim)
     }
     c.hit(heart_cx - 16.0, y + 12.0, 32.0, 32.0, ACT_HEART_TRACK, 0u64, 0u64, track.id.clone())
+    let more_cx = heart_cx - 38.0
+    let more_hover = c.hover(more_cx - 14.0, y + 14.0, 28.0, 28.0)
+    if more_hover { c.circle(more_cx, y + 28.0, 28.0, theme.hover) }
+    icon_more(mut c, more_cx, y + 28.0, 16.0, if more_hover { theme.text } else { theme.dim })
+    c.hit(more_cx - 14.0, y + 14.0, 28.0, 28.0, ACT_CTX_TRACK, 0u64, 0u64, track.id.clone())
     if with_queue {
-        let qcx = heart_cx - 32.0 - 14.0
+        let qcx = more_cx - 38.0
         let qhover = c.hover(qcx - 14.0, y + 14.0, 28.0, 28.0)
         c.circle(qcx, y + 28.0, 28.0, if qhover { theme.line } else { theme.control })
         c.text_c(atlas, .Strong, "+", qcx, y + 33.0, theme.text)
@@ -308,6 +323,12 @@ pub fn App.draw_home(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Th
                 let sub = if pl.owner.is_empty() { plural_tracks(pl.track_count) } else { pl.owner.clone() }
                 c.text(atlas, .Body, ellipsize(atlas, .Body, sub, card_w - 4.0), ax + 2.0, ay + card_w + 44.0, theme.dim)
                 c.hit(ax, ay, card_w, card_h, ACT_OPEN_PLAYLIST, pl.uid, pl.kind, "")
+                let pmx = ax + card_w - 20.0
+                let pmy = ay + 20.0
+                let pmh = c.hover(pmx - 15.0, pmy - 15.0, 30.0, 30.0)
+                c.circle(pmx, pmy, 28.0, ink_hex(0x000000, if pmh { 0.62 } else { 0.32 }))
+                icon_more(mut c, pmx, pmy, 16.0, ink_hex(0xFFFFFF, if pmh { 1.0 } else { 0.85 }))
+                c.hit(pmx - 15.0, pmy - 15.0, 30.0, 30.0, ACT_CTX_PLAYLIST, pl.uid, pl.kind, "")
             }
         }
         y += rows.to_f32() * (card_h + 16.0)
@@ -338,6 +359,12 @@ pub fn App.draw_home(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Th
                 c.text(atlas, .Strong, ellipsize(atlas, .Strong, if alb.title.is_empty() { "Без названия".clone() } else { alb.title.clone() }, card_w - 4.0), ax + 2.0, ay + card_w + 24.0, theme.text)
                 c.text(atlas, .Body, ellipsize(atlas, .Body, alb.artists, card_w - 4.0), ax + 2.0, ay + card_w + 44.0, theme.dim)
                 c.hit(ax, ay, card_w, card_h, ACT_OPEN_ALBUM, 0u64, 0u64, alb.id.clone())
+                let amx = ax + card_w - 20.0
+                let amy = ay + 20.0
+                let amh = c.hover(amx - 15.0, amy - 15.0, 30.0, 30.0)
+                c.circle(amx, amy, 28.0, ink_hex(0x000000, if amh { 0.62 } else { 0.32 }))
+                icon_more(mut c, amx, amy, 16.0, ink_hex(0xFFFFFF, if amh { 1.0 } else { 0.85 }))
+                c.hit(amx - 15.0, amy - 15.0, 30.0, 30.0, ACT_CTX_ALBUM, 0u64, 0u64, alb.id.clone())
             }
         }
         y += rows.to_f32() * (card_h + 16.0)
@@ -369,6 +396,12 @@ pub fn App.draw_home(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Th
                 let sub = if pl.owner.is_empty() { plural_tracks(pl.track_count) } else { pl.owner.clone() }
                 c.text(atlas, .Body, ellipsize(atlas, .Body, sub, card_w - 4.0), ax + 2.0, ay + card_w + 44.0, theme.dim)
                 c.hit(ax, ay, card_w, card_h, ACT_OPEN_PLAYLIST, pl.uid, pl.kind, "")
+                let pmx = ax + card_w - 20.0
+                let pmy = ay + 20.0
+                let pmh = c.hover(pmx - 15.0, pmy - 15.0, 30.0, 30.0)
+                c.circle(pmx, pmy, 28.0, ink_hex(0x000000, if pmh { 0.62 } else { 0.32 }))
+                icon_more(mut c, pmx, pmy, 16.0, ink_hex(0xFFFFFF, if pmh { 1.0 } else { 0.85 }))
+                c.hit(pmx - 15.0, pmy - 15.0, 30.0, 30.0, ACT_CTX_PLAYLIST, pl.uid, pl.kind, "")
             }
         }
         y += rows.to_f32() * (card_h + 16.0)
@@ -481,6 +514,12 @@ pub fn App.draw_search(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
                 c.text(atlas, .Strong, ellipsize(atlas, .Strong, if alb.title.is_empty() { "Без названия".clone() } else { alb.title.clone() }, card_w - 4.0), ax + 2.0, ay + card_w + 24.0, theme.text)
                 c.text(atlas, .Body, ellipsize(atlas, .Body, alb.artists, card_w - 4.0), ax + 2.0, ay + card_w + 44.0, theme.dim)
                 c.hit(ax, ay, card_w, card_h, ACT_OPEN_ALBUM, 0u64, 0u64, alb.id.clone())
+                let amx = ax + card_w - 20.0
+                let amy = ay + 20.0
+                let amh = c.hover(amx - 15.0, amy - 15.0, 30.0, 30.0)
+                c.circle(amx, amy, 28.0, ink_hex(0x000000, if amh { 0.62 } else { 0.32 }))
+                icon_more(mut c, amx, amy, 16.0, ink_hex(0xFFFFFF, if amh { 1.0 } else { 0.85 }))
+                c.hit(amx - 15.0, amy - 15.0, 30.0, 30.0, ACT_CTX_ALBUM, 0u64, 0u64, alb.id.clone())
             }
         }
         y += rows.to_f32() * (card_h + 16.0) + 24.0
@@ -513,9 +552,15 @@ pub fn App.draw_search(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
             if c.in_view(ay, 56.0) {
                 if c.hover(ax, ay, cell_w, 56.0) { c.rect(ax, ay, cell_w, 56.0, theme.hover, 8.0) }
                 a.draw_art(mut c, atlas, ax + 8.0, ay + 8.0, 40.0, 40.0, 20.0, ar.cover_uri, ar.id.clone(), ar.name.clone())
-                c.text(atlas, .Strong, ellipsize(atlas, .Strong, if ar.name.is_empty() { "Без названия".clone() } else { ar.name.clone() }, cell_w - 72.0), ax + 58.0, ay + 31.0, theme.text)
+                c.text(atlas, .Strong, ellipsize(atlas, .Strong, if ar.name.is_empty() { "Без названия".clone() } else { ar.name.clone() }, cell_w - 104.0), ax + 58.0, ay + 31.0, theme.text)
                 c.text(atlas, .Small, "Артист", ax + 58.0, ay + 49.0, theme.dim)
                 c.hit(ax, ay, cell_w, 56.0, ACT_OPEN_ARTIST, 0u64, 0u64, ar.id.clone())
+                let armx = ax + cell_w - 16.0
+                let army = ay + 28.0
+                let armh = c.hover(armx - 13.0, army - 13.0, 26.0, 26.0)
+                if armh { c.circle(armx, army, 26.0, theme.hover) }
+                icon_more(mut c, armx, army, 15.0, if armh { theme.text } else { theme.dim })
+                c.hit(armx - 13.0, army - 13.0, 26.0, 26.0, ACT_CTX_ARTIST, 0u64, 0u64, ar.id.clone())
             }
         }
         let rows = (limit + 2u64) / 3u64
@@ -546,6 +591,10 @@ pub fn App.draw_library(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme:
         c.text(atlas, .Body, pre, x, hy + 54.0, theme.dim)
         let pw2 = bloodkit.Atlas.width(atlas, .Body, pre)
         c.text(atlas, .Body, "цвет", x + pw2, hy + 54.0, theme.pink)
+        if a.logged_in {
+            let nbw = 172.0
+            c.button(atlas, theme, x + cw - nbw, hy + 10.0, nbw, 36.0, "Новый плейлист", false, ACT_PLAYLIST_CREATE, 0u64, 0u64, "")
+        }
     }
     y += 60.0
 
@@ -783,7 +832,7 @@ pub fn App.draw_detail(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
         let hov_more = c.hover(morex, ay - 20.0, 40.0, 40.0)
         c.circle(morex + 20.0, ay, 40.0, if hov_more { theme.hover } else { theme.glass })
         icon_more(mut c, morex + 20.0, ay, 20.0, theme.text)
-        c.hit(morex, ay - 20.0, 40.0, 40.0, ACT_QUEUE_OPEN, 0u64, 0u64, "")
+        c.hit(morex, ay - 20.0, 40.0, 40.0, ACT_CTX_DETAIL, 0u64, 0u64, "")
         let dlx = morex + 52.0
         let hov_dl = c.hover(dlx, ay - 20.0, 40.0, 40.0)
         c.circle(dlx + 20.0, ay, 40.0, if hov_dl { theme.hover } else { theme.glass })
@@ -1061,7 +1110,7 @@ pub fn App.draw_vibe_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, th
     let hov_more = c.hover(more_cx - 24.0, act_y - 24.0, 48.0, 48.0)
     c.circle(more_cx, act_y, 48.0, if hov_more { glass_hot } else { glass })
     icon_more(mut c, more_cx, act_y, 24.0, dim_white)
-    c.hit(more_cx - 24.0, act_y - 24.0, 48.0, 48.0, ACT_QUEUE_OPEN, 0u64, 0u64, "")
+    c.hit(more_cx - 24.0, act_y - 24.0, 48.0, 48.0, ACT_CTX_TRACK, 0u64, 0u64, track.id.clone())
 
     let tr_y = ay + ah * 0.79
     let prev_hov = c.hover(cx_s - 92.0, tr_y - 18.0, 32.0, 36.0)

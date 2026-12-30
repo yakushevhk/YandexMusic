@@ -5,6 +5,7 @@ pub struct Track {
     pub id: str
     pub title: str
     pub artists: str
+    pub artist_id: str
     pub album_id: str
     pub album_title: str
     pub duration_ms: u64
@@ -28,6 +29,7 @@ pub struct Album {
     pub id: str
     pub title: str
     pub artists: str
+    pub artist_id: str
     pub year: str
     pub cover_uri: str
     pub track_count: u64
@@ -119,7 +121,7 @@ pub struct PollToken {
 
 pub fn empty_track() -> Track {
     Track {
-        id: "", title: "", artists: "", album_id: "", album_title: "", duration_ms: 0u64,
+        id: "", title: "", artists: "", artist_id: "", album_id: "", album_title: "", duration_ms: 0u64,
         cover_uri: "", available: false, explicit: false,
         batch_id: "", radio_session_id: "",
         remember_position: false, stream_end_s: 0.0, ever_finished: false,
@@ -128,7 +130,7 @@ pub fn empty_track() -> Track {
 }
 
 pub fn empty_album() -> Album {
-    Album { id: "", title: "", artists: "", year: "", cover_uri: "", track_count: 0u64 }
+    Album { id: "", title: "", artists: "", artist_id: "", year: "", cover_uri: "", track_count: 0u64 }
 }
 
 pub fn empty_artist() -> Artist { Artist { id: "", name: "", cover_uri: "" } }
@@ -278,6 +280,10 @@ pub fn parse_track(c: std.json.Value) -> Track {
     let has_error = obj(c, "error") is .Some(_)
     let warning = j_str(c, "contentWarning")
     let explicit = j_bool(c, "explicit") || warning.contains("explicit")
+    let artist_id = ""
+    for item in j_list(c, "artists") {
+        if artist_id.is_empty() { artist_id = j_id(item, "id") }
+    }
     let stream_end = 0.0
     let ever_finished = false
     if obj(c, "streamProgress") is .Some(sp) {
@@ -288,6 +294,7 @@ pub fn parse_track(c: std.json.Value) -> Track {
         id: j_id(c, "id"),
         title: j_str(c, "title"),
         artists: join_artists(c, "artists"),
+        artist_id,
         album_id,
         album_title,
         duration_ms: j_u64(c, "durationMs"),
@@ -311,10 +318,15 @@ pub fn parse_album(c: std.json.Value) -> Album {
         let rd = j_str(c, "releaseDate")
         if rd.len >= 4u64 { mut_year = rd[0..4].clone() }
     }
+    let artist_id = ""
+    for item in j_list(c, "artists") {
+        if artist_id.is_empty() { artist_id = j_id(item, "id") }
+    }
     Album {
         id: j_id(c, "id"),
         title: j_str(c, "title"),
         artists: join_artists(c, "artists"),
+        artist_id,
         year: mut_year,
         cover_uri: first_non_empty([j_str(c, "coverUri"), j_str(c, "ogImage"), nested, "", ""]),
         track_count: j_u64(c, "trackCount"),
@@ -825,6 +837,12 @@ pub fn parse_playlist_data(json: str) -> PlaylistData {
         if !t.id.is_empty() { tracks.push(t) }
     }
     PlaylistData { playlist, tracks }
+}
+
+pub fn parse_playlist_revision(json: str) -> u64 {
+    let root = std.json.Value.parse(json) catch { _ => return 0u64 }
+    let result = payload(root)
+    j_u64(result, "revision")
 }
 
 pub fn parse_rotor_tracks(json: str) -> Vec<Track> {
