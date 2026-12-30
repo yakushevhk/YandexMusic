@@ -31,6 +31,15 @@ export BLOOD_JOBS=2
 
 if [ "$(id -u)" = "0" ]; then
     chown -R 65534:65534 "$BUILD_HOME" "$WORK/wgpu-clang"
+    # Tests run as unprivileged nobody: every ancestor of the checkout must be
+    # traversable. CI runners keep /home/runner mode 750, which otherwise makes
+    # the package loader fail with errno 13 while inspecting parent directories.
+    _ancestor="$ROOT"
+    while [ "$_ancestor" != "/" ] && [ -n "$_ancestor" ]; do
+        chmod o+x "$_ancestor" 2>/dev/null || true
+        _ancestor=$(dirname "$_ancestor")
+    done
+    chmod -R a+rX "$ROOT"
     setpriv --reuid=65534 --regid=65534 --clear-groups env \
         HOME="$BUILD_HOME" XDG_CACHE_HOME="$BUILD_HOME/.cache" XDG_CONFIG_HOME="$BUILD_HOME/.config" \
         PATH="$(dirname "$BLOOD"):/usr/bin:/bin" "$BLOOD" pkg fetch
