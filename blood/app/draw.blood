@@ -8,10 +8,15 @@ pub const PLAYER_H: f32 = 80.0
 pub const GUTTER: f32 = 12.0
 pub const PANEL_R: f32 = 16.0
 
-fn sidebar_w(width: f32) -> f32 {
+pub fn sidebar_w(width: f32) -> f32 {
     if width >= 1200.0 { return SIDEBAR_WIDE }
     if width >= 1080.0 { return SIDEBAR_MID }
     SIDEBAR_NARROW
+}
+
+/// Content panel height: window minus three 12 px gutters and the 80 px player.
+pub fn shell_panel_h(height: f32) -> f32 {
+    height - GUTTER * 3.0 - PLAYER_H
 }
 
 fn page_inset(width: f32) -> f32 {
@@ -30,11 +35,12 @@ pub fn App.frame(mut a: App, mut gpu: bloodkit.Gpu, input: bloodkit.Frame, mouse
     let panel_x = sw
     let panel_y = GUTTER
     let panel_w = input.width - panel_x - GUTTER
-    let panel_h = input.height - GUTTER * 3.0 - PLAYER_H
+    let panel_h = shell_panel_h(input.height)
     let top = panel_y + inset
     let bottom = panel_y + panel_h
     let vibe = a.screen == SCREEN_VIBE && !a.login_open
     let canvas = Canvas.new(input.width, input.height, panel_y, bottom, input.cursor_x, input.cursor_y)
+    canvas.icons_ready = a.icons_ready
     let atlas = gpu.atlas
 
     a.draw_background(mut canvas, theme)
@@ -191,6 +197,7 @@ pub fn icon_burst(mut c: Canvas, cx: f32, cy: f32, r: f32, color: bloodkit.Ink) 
 }
 
 pub fn icon_search(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink, bg: bloodkit.Ink) {
+    if c.icon("search_xs", cx, cy, s, color) { return }
     c.circle(cx - s * 0.09, cy - s * 0.09, s * 0.64, color)
     c.circle(cx - s * 0.09, cy - s * 0.09, s * 0.38, bg)
     c.rect(cx + s * 0.15, cy + s * 0.15, s * 0.17, s * 0.17, color, s * 0.05)
@@ -198,6 +205,7 @@ pub fn icon_search(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink,
 }
 
 pub fn icon_music(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    if c.icon(if s <= 22.0 { "note_xxs" } else { "note_xs" }, cx, cy, s, color) { return }
     c.circle(cx - s * 0.23, cy + s * 0.30, s * 0.31, color)
     c.circle(cx + s * 0.24, cy + s * 0.21, s * 0.31, color)
     c.rect(cx - s * 0.11, cy - s * 0.36, s * 0.09, s * 0.66, color, s * 0.04)
@@ -206,6 +214,8 @@ pub fn icon_music(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) 
 }
 
 pub fn icon_sliders(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink, bg: bloodkit.Ink) {
+    let _ = bg
+    if c.icon("settings_xs", cx, cy, s, color) { return }
     let w4 = s * 0.74
     let x0 = cx - w4 * 0.5
     c.rect(x0, cy - s * 0.27, w4, s * 0.09, color, s * 0.045)
@@ -220,6 +230,8 @@ pub fn icon_sliders(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink
 }
 
 pub fn icon_library(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink, filled: bool) {
+    let _ = atlas
+    if c.icon(if filled { "navigationCollection_selected_xs" } else { "navigationCollection_xs" }, cx, cy, s, color) { return }
     c.text_c(atlas, .Title, if filled { "♥" } else { "♡" }, cx, cy + 1.0, color)
     c.rect(cx - s * 0.34, cy + s * 0.30, s * 0.68, s * 0.09, color, s * 0.045)
     c.rect(cx - s * 0.34, cy + s * 0.21, s * 0.09, s * 0.17, color, s * 0.045)
@@ -227,10 +239,18 @@ pub fn icon_library(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, s: f
 }
 
 pub fn icon_heart(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, color: bloodkit.Ink) {
+    if c.icon("liked_xs", cx, cy, 24.0, color) { return }
     c.text_c(atlas, .Title, "♥", cx, cy + 8.0, color)
 }
 
+/// Like/unlike heart using the official liked/like symbol shapes.
+pub fn Canvas.like_icon(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, size: f32, liked: bool, color: bloodkit.Ink) {
+    if c.icon(if liked { "liked_xs" } else { "like_xs" }, cx, cy, size, color) { return }
+    c.text_c(atlas, .Title, if liked { "♥" } else { "♡" }, cx, cy + 8.0, color)
+}
+
 pub fn icon_dislike(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    if c.icon("dislike_xs", cx, cy, s, color) { return }
     c.text_c(atlas, .Title, "♡", cx, cy + 8.0, color)
     for i in 0..4u64 {
         let o = -0.27 + i.to_f32() * 0.18
@@ -240,29 +260,41 @@ pub fn icon_dislike(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, s: f
 
 pub fn icon_shuffle(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, color: bloodkit.Ink) {
     let _ = atlas
+    if c.icon("shuffle_xs", cx, cy, 24.0, color) { return }
     icon_shuffle_arrows(mut c, cx, cy, 24.0, color)
 }
 
 pub fn icon_repeat(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, color: bloodkit.Ink) {
+    if c.icon("repeat_xs", cx, cy, 24.0, color) { return }
     c.text_c(atlas, .Title, "↻", cx, cy + 8.0, color)
 }
 
+pub fn icon_repeat_mode(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, color: bloodkit.Ink, mode: u64) {
+    let name = if mode == 2u64 { "repeat_one_xs" } else { "repeat_xs" }
+    if c.icon(name, cx, cy, 24.0, color) { return }
+    icon_repeat(mut c, atlas, cx, cy, color)
+}
+
 pub fn icon_prev(mut c: Canvas, cx: f32, cy: f32, color: bloodkit.Ink) {
+    if c.icon("previous_xs", cx, cy, 24.0, color) { return }
     c.rect(cx - 8.0, cy - 8.0, 3.0, 16.0, color, 1.5)
     c.triangle(cx - 4.0, cy - 8.0, 12.0, 16.0, color, true)
 }
 
 pub fn icon_next(mut c: Canvas, cx: f32, cy: f32, color: bloodkit.Ink) {
+    if c.icon("next_xs", cx, cy, 24.0, color) { return }
     c.triangle(cx - 8.0, cy - 8.0, 12.0, 16.0, color, false)
     c.rect(cx + 5.0, cy - 8.0, 3.0, 16.0, color, 1.5)
 }
 
 pub fn icon_pause(mut c: Canvas, cx: f32, cy: f32, color: bloodkit.Ink) {
+    if c.icon("pause_xs", cx, cy, 24.0, color) { return }
     c.rect(cx - 7.0, cy - 8.0, 5.0, 16.0, color, 1.5)
     c.rect(cx + 2.0, cy - 8.0, 5.0, 16.0, color, 1.5)
 }
 
 pub fn icon_volume(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    if c.icon("volume_xs", cx, cy, s, color) { return }
     c.rect(cx - s * 0.38, cy - s * 0.12, s * 0.14, s * 0.24, color, s * 0.05)
     c.triangle(cx - s * 0.26, cy - s * 0.24, s * 0.32, s * 0.48, color, false)
     c.rect(cx + s * 0.16, cy - s * 0.26, s * 0.15, s * 0.15, color, s * 0.05)
@@ -271,6 +303,7 @@ pub fn icon_volume(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink)
 }
 
 pub fn icon_queue(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    if c.icon("playQueue_xs", cx, cy, s, color) { return }
     for i in 0..3u64 {
         let yy = cy + (i.to_f32() - 1.0) * s * 0.27
         c.circle(cx - s * 0.31, yy, s * 0.14, color)
@@ -279,6 +312,7 @@ pub fn icon_queue(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) 
 }
 
 pub fn icon_lyrics(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    if c.icon("syncLyrics_xs", cx, cy, s, color) { return }
     c.rect(cx - s * 0.35, cy - s * 0.33, s * 0.31, s * 0.11, color, s * 0.05)
     c.rect(cx - s * 0.25, cy - s * 0.33, s * 0.11, s * 0.66, color, s * 0.05)
     c.rect(cx + s * 0.05, cy - s * 0.27, s * 0.31, s * 0.10, color, s * 0.05)
@@ -287,12 +321,14 @@ pub fn icon_lyrics(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink)
 }
 
 pub fn icon_more(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    if c.icon(if s <= 20.0 { "more_xxs" } else { "more_xs" }, cx, cy, s, color) { return }
     c.circle(cx - s * 0.27, cy, s * 0.17, color)
     c.circle(cx, cy, s * 0.17, color)
     c.circle(cx + s * 0.27, cy, s * 0.17, color)
 }
 
 pub fn icon_pin(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    if c.icon(if s <= 20.0 { "pin_xxs" } else { "pin_xs" }, cx, cy, s, color) { return }
     c.rect(cx - s * 0.30, cy - s * 0.37, s * 0.54, s * 0.26, color, s * 0.07)
     c.rect(cx - s * 0.14, cy - s * 0.15, s * 0.21, s * 0.17, color, s * 0.05)
     c.rect(cx - s * 0.18, cy + s * 0.01, s * 0.13, s * 0.13, color, s * 0.04)
@@ -301,6 +337,7 @@ pub fn icon_pin(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
 }
 
 pub fn icon_download(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    if c.icon(if s <= 20.0 { "download_xxs" } else { "download_l" }, cx, cy, s, color) { return }
     c.rect(cx - s * 0.055, cy - s * 0.37, s * 0.11, s * 0.43, color, s * 0.05)
     c.rect(cx - s * 0.21, cy + s * 0.01, s * 0.13, s * 0.13, color, s * 0.04)
     c.rect(cx - s * 0.07, cy + s * 0.13, s * 0.13, s * 0.13, color, s * 0.04)
@@ -309,12 +346,14 @@ pub fn icon_download(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.In
 }
 
 pub fn icon_return(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    if c.icon("reset_xxs", cx, cy, s, color) { return }
     c.rect(cx - s * 0.38, cy + s * 0.10, s * 0.64, s * 0.15, color, s * 0.06)
     c.rect(cx - s * 0.38, cy - s * 0.24, s * 0.15, s * 0.34, color, s * 0.06)
     c.triangle(cx - s * 0.54, cy - s * 0.32, s * 0.26, s * 0.28, color, true)
 }
 
 pub fn icon_shuffle_arrows(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    if c.icon("shuffle_xs", cx, cy, s, color) { return }
     c.rect(cx - s * 0.34, cy - s * 0.21, s * 0.52, s * 0.14, color, s * 0.05)
     c.triangle(cx + s * 0.18, cy - s * 0.29, s * 0.25, s * 0.30, color, false)
     c.rect(cx - s * 0.18, cy + s * 0.08, s * 0.52, s * 0.14, color, s * 0.05)
@@ -322,6 +361,7 @@ pub fn icon_shuffle_arrows(mut c: Canvas, cx: f32, cy: f32, s: f32, color: blood
 }
 
 pub fn icon_chevron(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, color: bloodkit.Ink, left: bool) {
+    if c.icon(if left { "arrowLeft_xs" } else { "arrowRight_xs" }, cx, cy, 20.0, color) { return }
     c.text_c(atlas, .Title, if left { "‹" } else { "›" }, cx, cy + 8.0, color)
 }
 
@@ -358,10 +398,21 @@ fn nav_screen_index(screen: u32) -> u64 {
 }
 
 fn draw_sun_logo(mut c: Canvas, cx: f32, cy: f32, color: bloodkit.Ink) {
+    if c.icon("musicLogo", cx, cy, 34.0, color) { return }
     icon_burst(mut c, cx, cy, 17.0, color)
 }
 
 fn draw_nav_icon2(mut c: Canvas, theme: Theme, i: u64, cx: f32, cy: f32, color: bloodkit.Ink, atlas: bloodkit.Atlas, active: bool) {
+    if c.icons_ready {
+        let name = match i {
+            0u64 => "navigationSearch_xs",
+            1u64 => "navigationMyVibe_xs",
+            2u64 => if active { "navigationForYouAndTrends_selected_xs" } else { "navigationForYouAndTrends_xs" },
+            3u64 => "settings_xs",
+            _ => if active { "navigationCollection_selected_xs" } else { "navigationCollection_xs" },
+        }
+        if c.icon(name, cx, cy, 24.0, color) { return }
+    }
     match i {
         0u64 => icon_search(mut c, cx, cy, 24.0, color, theme.sidebar),
         1u64 => icon_burst(mut c, cx, cy, 12.0, color),
@@ -485,6 +536,10 @@ pub fn App.draw_sidebar(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme:
     }
 }
 
+fn player_hover_bg(mut c: Canvas, cx: f32, cy: f32, d: f32, hovered: bool, theme: Theme) {
+    if hovered { c.circle(cx, cy, d, ink_hex(if theme.dark { 0xFFFFFF } else { 0x171720 }, if theme.dark { 0.08 } else { 0.07 })) }
+}
+
 // ---- Player bar -----------------------------------------------------------
 
 pub fn App.draw_player(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme) {
@@ -552,13 +607,16 @@ pub fn App.draw_player(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
     let gap = 22.0
     let total_w = 32.0 * 6.0 + 40.0 + gap * 4.0 + 10.0 * 2.0
     let tcx = px + pw * 0.5 - total_w * 0.5 - 8.0
+    player_hover_bg(mut c, tcx + 16.0, cy, 32.0, has_track && c.hover(tcx, cy - 16.0, 32.0, 32.0), theme)
     icon_dislike(mut c, atlas, tcx + 16.0, cy, 24.0, if a.dislike_current { theme.accent_text } else { icon_col })
     if has_track { c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_PLAYER_DISLIKE, 0u64, 0u64, "") }
     tcx += 32.0 + gap
     let sh_col = if a.shuffle { theme.accent_text } else if a.queue.is_empty() { theme.faint } else { icon_col }
+    player_hover_bg(mut c, tcx + 16.0, cy, 32.0, !a.queue.is_empty() && c.hover(tcx, cy - 16.0, 32.0, 32.0), theme)
     icon_shuffle(mut c, atlas, tcx + 16.0, cy, sh_col)
     if !a.queue.is_empty() { c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_TOGGLE_SHUFFLE, 0u64, 0u64, "") }
     tcx += 32.0 + gap
+    player_hover_bg(mut c, tcx + 16.0, cy, 32.0, has_track && c.hover(tcx, cy - 16.0, 32.0, 32.0), theme)
     icon_prev(mut c, tcx + 16.0, cy, icon_col)
     if has_track { c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_PREV, 0u64, 0u64, "") }
     tcx += 32.0 + 10.0
@@ -575,19 +633,19 @@ pub fn App.draw_player(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
     }
     if can_play { c.hit(tcx, cy - 20.0, 40.0, 40.0, ACT_TOGGLE_PLAY, 0u64, 0u64, "") }
     tcx += 40.0 + 10.0
+    player_hover_bg(mut c, tcx + 16.0, cy, 32.0, can_play && c.hover(tcx, cy - 16.0, 32.0, 32.0), theme)
     icon_next(mut c, tcx + 16.0, cy, icon_col)
     if can_play { c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_NEXT, 0u64, 0u64, "") }
     tcx += 32.0 + gap
-    icon_repeat(mut c, atlas, tcx + 16.0, cy, if a.repeat_mode > 0u64 { theme.accent_text } else { icon_col })
+    player_hover_bg(mut c, tcx + 16.0, cy, 32.0, has_track && c.hover(tcx, cy - 16.0, 32.0, 32.0), theme)
+    let rep_col = if a.repeat_mode > 0u64 { theme.accent_text } else { icon_col }
+    icon_repeat_mode(mut c, atlas, tcx + 16.0, cy, rep_col, a.repeat_mode)
     if has_track { c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_TOGGLE_REPEAT, 0u64, 0u64, "") }
-    if a.repeat_mode == 2u64 { c.text(atlas, .Small, "1", tcx + 25.0, cy + 15.0, theme.accent_text) }
+    if a.repeat_mode == 2u64 && !c.icons_ready { c.text(atlas, .Small, "1", tcx + 25.0, cy + 15.0, theme.accent_text) }
     tcx += 32.0 + gap
     let liked_cur = if a.current is .Some(t) { a.is_liked_id(t.id.clone()) } else { false }
-    if liked_cur {
-        icon_heart(mut c, atlas, tcx + 16.0, cy, icon_col)
-    } else {
-        c.text_c(atlas, .Title, "♡", tcx + 16.0, cy + 8.0, icon_col)
-    }
+    player_hover_bg(mut c, tcx + 16.0, cy, 32.0, has_track && c.hover(tcx, cy - 16.0, 32.0, 32.0), theme)
+    c.like_icon(atlas, tcx + 16.0, cy, 24.0, liked_cur, icon_col)
     if has_track {
         let cur_id = if a.current is .Some(t) { t.id.clone() } else { "" }
         c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_HEART_TRACK, 0u64, 0u64, cur_id)
@@ -596,16 +654,23 @@ pub fn App.draw_player(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
     // Tools at the right: lyrics, queue, settings, volume.
     let tools_w = 4.0 * 32.0 + 3.0 * 16.0
     let toolx = px + pw - 16.0 - tools_w
+    player_hover_bg(mut c, toolx + 16.0, cy, 32.0, c.hover(toolx, cy - 16.0, 32.0, 32.0), theme)
     icon_lyrics(mut c, toolx + 16.0, cy, 24.0, icon_col)
     c.hit(toolx, cy - 16.0, 32.0, 32.0, ACT_LYRICS, 0u64, 0u64, "")
     toolx += 48.0
+    player_hover_bg(mut c, toolx + 16.0, cy, 32.0, c.hover(toolx, cy - 16.0, 32.0, 32.0), theme)
     icon_queue(mut c, toolx + 16.0, cy, 24.0, if a.queue_open { theme.accent_text } else { icon_col })
     c.hit(toolx, cy - 16.0, 32.0, 32.0, ACT_QUEUE_OPEN, 0u64, 0u64, "")
     toolx += 48.0
+    player_hover_bg(mut c, toolx + 16.0, cy, 32.0, c.hover(toolx, cy - 16.0, 32.0, 32.0), theme)
     icon_sliders(mut c, toolx + 16.0, cy, 24.0, icon_col, theme.player)
     c.hit(toolx, cy - 16.0, 32.0, 32.0, ACT_NAV_SETTINGS, 0u64, 0u64, "")
     toolx += 48.0
-    icon_volume(mut c, toolx + 16.0, cy, 24.0, if a.vol_open { theme.accent_text } else { icon_col })
+    player_hover_bg(mut c, toolx + 16.0, cy, 32.0, c.hover(toolx, cy - 16.0, 32.0, 32.0), theme)
+    let vol_col = if a.vol_open { theme.accent_text } else { icon_col }
+    if !(c.icons_ready && c.icon(if a.muted || a.player.volume <= 0.001 { "volumeOff_xs" } else { "volume_xs" }, toolx + 16.0, cy, 24.0, vol_col)) {
+        icon_volume(mut c, toolx + 16.0, cy, 24.0, vol_col)
+    }
     c.hit(toolx, cy - 16.0, 32.0, 32.0, ACT_VOL_TOGGLE, 0u64, 0u64, "")
 
     // Thin seek line along the bottom edge of the bar.

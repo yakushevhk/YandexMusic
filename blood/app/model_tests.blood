@@ -443,3 +443,69 @@ test "artist ids and playlist revision parse" {
     assert parse_playlist_revision("{\"revision\":\"23\"}") == 23u64
     assert parse_playlist_revision("bad") == 0u64
 }
+
+test "trackParameters parse into Track hue, energy and collection hue" {
+    let json = r#"{"id":"t1","title":"Wave","trackParameters":{"hue":212.5,"energy":0.8,"collectionHue":47,"userCollectionHue":47}}"#
+    let v = std.json.Value.parse(json) catch { _ => assert false }
+    let t = parse_track(v)
+    assert std.f32.abs(t.hue - 212.5) < 0.01
+    assert std.f32.abs(t.energy - 0.8) < 0.01
+    assert std.f32.abs(t.collection_hue - 47.0) < 0.01
+    let wrapped = r#"{"radioSessionId":"s1","sequence":[{"track":{"id":"t2","title":"W"},"trackParameters":{"hue":10,"energy":0.2}}]}"#
+    let rt = parse_rotor_tracks(wrapped)
+    assert rt.len() == 1u64
+    assert std.f32.abs(rt[0].hue - 10.0) < 0.01
+    assert std.f32.abs(rt[0].energy - 0.2) < 0.01
+    assert rt[0].collection_hue < 0.0
+    let plain = parse_track(std.json.Value.parse("{\"id\":\"t3\",\"title\":\"No params\"}") catch { _ => assert false })
+    assert plain.hue < 0.0 && plain.energy < 0.0
+}
+
+test "vibe animation helpers follow official timing and palette constants" {
+    assert std.f32.abs(vibe_energy_for(false, 0.9) - 0.2) < 0.001
+    assert std.f32.abs(vibe_energy_for(true, 0.6) - 0.64) < 0.001
+    assert std.f32.abs(vibe_energy_for(true, -1.0) - 0.64) < 0.001
+    assert std.f32.abs(vibe_energy_for(true, 1.0) - 0.8) < 0.001
+    let t1 = vibe_time_step(86399.99, 1.0, 1.0)
+    assert t1 < 2.0
+    assert std.f32.abs(vibe_time_step(10.0, 0.5, 2.0) - 10.05) < 0.001
+    assert std.f32.abs(vibe_background(true) - 0.0705) < 0.00001
+    assert std.f32.abs(vibe_background(false) - 0.9607) < 0.00001
+    assert std.f32.abs(vibe_layers(false) - 3.0) < 0.001
+    assert std.f32.abs(vibe_layers(true) - 2.0) < 0.001
+    assert std.f32.abs(vibe_react_pulse(0u64, 0u64)) < 0.001
+    assert std.f32.abs(vibe_react_pulse(850u64, 0u64) - 0.7) < 0.001
+    assert vibe_react_pulse(1200u64, 0u64) > 0.0 && vibe_react_pulse(1200u64, 0u64) < 0.7
+    assert vibe_react_pulse(1100u64, 1u64) > 0.0
+    assert vibe_react_pulse(1100u64, 2u64) > 0.0
+    assert std.f32.abs(vibe_react_pulse(5000u64, 0u64)) < 0.001
+    assert std.f32.abs(vibe_fallback_rate(false, 1.0) - 0.8) < 0.001
+    assert std.f32.abs(vibe_fallback_rate(true, 0.0) - 1.0) < 0.001
+    assert std.f32.abs(vibe_fallback_rate(true, 0.8) - 1.2) < 0.001
+    let p = vibe_frame_pair(3.9)
+    assert p.0 == 7u64 && p.1 == 0u64 && p.2 > 0.5
+    let q = vibe_frame_pair(4.1)
+    assert q.0 == 0u64 && q.1 == 1u64
+    assert std.f32.abs(VIBE_CENTER_X - 0.6808) < 0.0001
+    assert std.f32.abs(VIBE_BG_DARK - 0.0705) < 0.0001
+}
+
+test "chrome tokens and icon atlas mapping match official geometry" {
+    assert std.f32.abs(sidebar_w(1280.0) - 224.0) < 0.01
+    assert std.f32.abs(sidebar_w(1100.0) - 204.0) < 0.01
+    assert std.f32.abs(sidebar_w(900.0) - 80.0) < 0.01
+    assert std.f32.abs(PLAYER_H - 80.0) < 0.01
+    assert std.f32.abs(GUTTER - 12.0) < 0.01
+    assert std.f32.abs(PANEL_R - 16.0) < 0.01
+    assert std.f32.abs(shell_panel_h(800.0) - 684.0) < 0.01
+    let dark = theme_for(true)
+    assert std.f32.abs(dark.bg_top.r) < 0.001 && std.f32.abs(dark.bg_top.g) < 0.001
+    assert std.f32.abs(dark.surface.r - 0x12u32.to_f32() / 255.0) < 0.001
+    assert std.f32.abs(dark.edge.r - 0x1Bu32.to_f32() / 255.0) < 0.001
+    assert std.f32.abs(dark.accent.r - 1.0) < 0.001
+    assert std.f32.abs(dark.accent.g - 1.0) < 0.001
+    assert std.f32.abs(dark.accent.b - 0x05u32.to_f32() / 255.0) < 0.001
+    assert icon_cell("like_xs") is .Some(_)
+    assert icon_cell("musicLogo") is .Some(_)
+    assert icon_cell("not_a_real_icon") is .None
+}

@@ -25,40 +25,49 @@ fn make_nsstring(s: str) -> Option<Obj> needs { Mac } {
     }
 }
 
-/// Decodes `path` into a square RGBA buffer (COVER_PX * COVER_PX * 4 bytes).
-pub fn decode_cover(path: str) -> Option<Vec<u8>> needs { Mac, CoreText, ImageDecode, Metal } {
-    let space = ImageDecode.rgb_space() ?? return .None
+pub const ICON_ATLAS_W: u64 = 2048
+pub const ICON_ATLAS_H: u64 = 1024
+
+fn decode_image(path: str, out_w: u64, out_h: u64, cover_fit: bool) -> Option<Vec<u8>> needs { Mac, CoreText, ImageDecode, Metal } {
+    if out_w == 0u64 || out_h == 0u64 { return Option.None }
+    let space = ImageDecode.rgb_space() ?? return Option.None
     defer ImageDecode.release_space(space)
-    let keep = CoreText.bitmap(.None, COVER_PX, COVER_PX, 8, COVER_PX * 4u64, space, 16385u32) ?? return .None
+    let keep = CoreText.bitmap(.None, out_w, out_h, 8, out_w * 4u64, space, 16385u32) ?? return Option.None
     defer ImageDecode.release(keep)
-    let .Some(nsstr) = make_nsstring(path) else { return .None }
-    let .Some(url) = Mac.file_url(Mac.url_class(), nsstr) else { return .None }
-    let .Some(src) = ImageDecode.source_from_url(url, .None) else { return .None }
+    let .Some(nsstr) = make_nsstring(path) else { return Option.None }
+    let .Some(url) = Mac.file_url(Mac.url_class(), nsstr) else { return Option.None }
+    let .Some(src) = ImageDecode.source_from_url(url, .None) else { return Option.None }
     defer ImageDecode.release(src)
-    let .Some(img) = ImageDecode.source_image(src, 0u64, .None) else { return .None }
+    let .Some(img) = ImageDecode.source_image(src, 0u64, .None) else { return Option.None }
     defer ImageDecode.release_image(img)
     let w = ImageDecode.width(img)
     let h = ImageDecode.height(img)
-    if w == 0u64 || h == 0u64 { return .None }
-    let side = COVER_PX.to_f64()
-    let scale = std.f64.max(side / w.to_f64(), side / h.to_f64())
+    if w == 0u64 || h == 0u64 { return Option.None }
+    let side_w = out_w.to_f64()
+    let side_h = out_h.to_f64()
+    let scale = if cover_fit {
+        std.f64.max(side_w / w.to_f64(), side_h / h.to_f64())
+    } else {
+        std.f64.min(side_w / w.to_f64(), side_h / h.to_f64())
+    }
     let dw = w.to_f64() * scale
     let dh = h.to_f64() * scale
-    let ox = (side - dw) / 2.0
-    let oy = (side - dh) / 2.0
-    ImageDecode.translate(keep, 0.0, side)
+    let ox = (side_w - dw) / 2.0
+    let oy = (side_h - dh) / 2.0
+    ImageDecode.translate(keep, 0.0, side_h)
     ImageDecode.scale(keep, 1.0, -1.0)
     ImageDecode.draw(keep, objc.CgRect.new(ox, oy, dw, dh), img)
-    let out = Vec.filled(COVER_PX * COVER_PX * 4u64, 0u8)
-    let _ = Metal.copy_back(mut out, CoreText.pixels(keep), COVER_PX * COVER_PX * 4u64)
-    // Bitmap rows come out bottom-up against the atlas sampling convention:
+    let count = out_w * out_h * 4u64
+    let out = Vec.filled(count, 0u8)
+    let _ = Metal.copy_back(mut out, CoreText.pixels(keep), count)
+    // Bitmap rows come out bottom-up against the texture sampling convention:
     // reverse the row order so artwork is not vertically flipped on screen.
-    let row_bytes: u64 = COVER_PX * 4u64
-    let half: u64 = COVER_PX / 2u64
+    let row_bytes = out_w * 4u64
+    let half = out_h / 2u64
     let r: u64 = 0u64
     while r < half {
-        let top: u64 = r * row_bytes
-        let bot: u64 = (COVER_PX - 1u64 - r) * row_bytes
+        let top = r * row_bytes
+        let bot = (out_h - 1u64 - r) * row_bytes
         let i: u64 = 0u64
         while i < row_bytes {
             let tmp = out[top + i]
@@ -68,10 +77,7 @@ pub fn decode_cover(path: str) -> Option<Vec<u8>> needs { Mac, CoreText, ImageDe
         }
         r += 1u64
     }
-    // The bitmap is explicitly RGBA8 (premultipliedLast, byteOrder32Big), so the
-    // bytes are already in the order the shader samples. Reject only a fully
-    // empty decode so callers keep the gradient placeholder.
-    let total = COVER_PX * COVER_PX
+    let total = out_w * out_h
     let any = false
     let p: u64 = 0u64
     while p < total {
@@ -79,6 +85,21 @@ pub fn decode_cover(path: str) -> Option<Vec<u8>> needs { Mac, CoreText, ImageDe
         if out[i] != 0u8 || out[i + 1u64] != 0u8 || out[i + 2u64] != 0u8 || out[i + 3u64] != 0u8 { any = true }
         p += 251u64
     }
-    if !any { return .None }
-    .Some(out)
+    if !any { return Option.None }
+    Option.Some(out)
+}
+
+/// Decodes `path` into a square RGBA buffer (COVER_PX * COVER_PX * 4 bytes).
+pub fn decode_cover(path: str) -> Option<Vec<u8>> needs { Mac, CoreText, ImageDecode, Metal } {
+    decode_image(path, COVER_PX, COVER_PX, true)
+}
+
+/// Decodes a square source into exactly `side` x `side` RGBA8 (aspect-fill).
+pub fn decode_image_square(path: str, side: u64) -> Option<Vec<u8>> needs { Mac, CoreText, ImageDecode, Metal } {
+    decode_image(path, side, side, true)
+}
+
+/// Decodes the generated 2048x1024 R8/RGBA icon atlas used by kind ICON quads.
+pub fn decode_icon_atlas(path: str) -> Option<Vec<u8>> needs { Mac, CoreText, ImageDecode, Metal } {
+    decode_image(path, ICON_ATLAS_W, ICON_ATLAS_H, false)
 }

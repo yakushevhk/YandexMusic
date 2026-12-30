@@ -1,0 +1,67 @@
+/// "My Wave" animation helpers derived from official 5.133.2 Vibe evidence.
+namespace bloodmusic
+
+pub const VIBE_CENTER_X: f32 = 0.6808
+pub const VIBE_CENTER_Y: f32 = 0.47
+pub const VIBE_SCALE: f32 = 0.52
+pub const VIBE_BG_DARK: f32 = 0.0705
+pub const VIBE_BG_LIGHT: f32 = 0.9607
+pub const VIBE_DEFAULT_COLLECTION_HUE: f32 = 10.0
+pub const VIBE_TIME_START: f32 = 835.0
+
+/// Official worker time step: vTime advances by energy * dt (seconds), wraps 24h.
+pub fn vibe_time_step(time: f32, energy: f32, dt: f32) -> f32 {
+    let step = std.f32.clamp(dt, 0.0, 0.1) * std.f32.clamp(energy, 0.0, 2.0)
+    let next = time + step
+    if next >= 86400.0 { next - 86400.0 } else { next }
+}
+
+/// Official applySettings maps track energy (0..1) to 0.4*(energy+1); idle is 0.2.
+pub fn vibe_energy_for(playing: bool, track_energy: f32) -> f32 {
+    if !playing { return 0.2 }
+    let e = if track_energy < 0.0 { 0.6 } else { std.f32.clamp(track_energy, 0.0, 1.0) }
+    0.4 * (e + 1.0)
+}
+
+/// Official VibeAnimation background scalar: .0705 dark / .9607 light.
+pub fn vibe_background(dark: bool) -> f32 {
+    if dark { VIBE_BG_DARK } else { VIBE_BG_LIGHT }
+}
+
+/// Official layer count: 3 full, 2 in LITE animation mode.
+pub fn vibe_layers(lite: bool) -> f32 {
+    if lite { 2.0 } else { 3.0 }
+}
+
+/// Official likeAnimation pulses (target .7, 600ms transitions):
+/// top at 0..850ms, middle at 100..950ms, bottom at 150..1050ms, then decay 600ms.
+pub fn vibe_react_pulse(elapsed_ms: u64, layer: u64) -> f32 {
+    let start = if layer == 1u64 { 100u64 } else if layer == 2u64 { 150u64 } else { 0u64 }
+    let end = 850u64 + layer * 100u64
+    if elapsed_ms < start { return 0.0 }
+    if elapsed_ms < end {
+        let t = (elapsed_ms - start).to_f32() / 600.0
+        return 0.7 * std.f32.clamp(t, 0.0, 1.0)
+    }
+    let t = (elapsed_ms - end).to_f32() / 600.0
+    if t >= 1.0 { return 0.0 }
+    0.7 * (1.0 - t)
+}
+
+/// Official fallback video playbackRate: max(1.5*energy, 1) playing, else 0.8.
+pub fn vibe_fallback_rate(playing: bool, track_energy: f32) -> f32 {
+    if playing {
+        let e = if track_energy < 0.0 { 1.0 } else { std.f32.clamp(track_energy, 0.0, 2.0) }
+        return std.f32.max(1.5 * e, 1.0)
+    }
+    0.8
+}
+
+/// Crossfade position over 8 keyframes sampled from the 4-second official loop.
+pub fn vibe_frame_pair(video_s: f32) -> (u64, u64, f32) {
+    let t = video_s - 4.0 * std.f32.floor(video_s / 4.0)
+    let pos = t * 2.0
+    let a = std.f32.floor(pos).to_u64() % 8u64
+    let b = (a + 1u64) % 8u64
+    (a, b, pos - std.f32.floor(pos))
+}

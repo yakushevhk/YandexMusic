@@ -9,6 +9,7 @@ fn panel_top_of(c: Canvas, top: f32) -> f32 { top - page_inset(c.w) }
 fn draw_explicit(mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, x: f32, y: f32) {
     // 16px rounded outline E badge in the secondary colour (YM explicit mark).
     let col = theme.dim
+    if c.icon("explicit_xs", x + 8.0, y + 8.0, 18.0, col) { return }
     c.rect(x, y, 16.0, 3.0, col, 1.2)
     c.rect(x, y + 13.0, 16.0, 3.0, col, 1.2)
     c.rect(x, y + 2.0, 3.0, 12.0, col, 1.2)
@@ -169,11 +170,7 @@ fn App.draw_track_row(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: T
     c.hit(x - 8.0, y, w + 16.0, 56.0, kind, idx, 0u64, track.id.clone())
     let heart_cx = time_x - 58.0 - 16.0
     let liked = a.is_liked_id(track.id.clone())
-    if liked {
-        icon_heart(mut c, atlas, heart_cx, y + 28.0, theme.dim)
-    } else {
-        c.text_c(atlas, .Title, "♡", heart_cx, y + 36.0, theme.dim)
-    }
+    c.like_icon(atlas, heart_cx, y + 28.0, 24.0, liked, theme.dim)
     c.hit(heart_cx - 16.0, y + 12.0, 32.0, 32.0, ACT_HEART_TRACK, 0u64, 0u64, track.id.clone())
     let more_cx = heart_cx - 38.0
     let more_hover = c.hover(more_cx - 14.0, y + 14.0, 28.0, 28.0)
@@ -933,32 +930,48 @@ pub fn App.draw_vibe_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, th
     let cx_s = ax + aw * 0.6808
     let station_w = aw * 0.55
     let accent = ink_hex(0xFFFF05, 1.0)
-    let glass = ink_hex(0xFFFFFF, 0.08)
-    let glass_hot = ink_hex(0xFFFFFF, 0.15)
+    let accent_text = if theme.dark { ink_hex(0xFFFF05, 1.0) } else { ink_hex(0x1A1A1A, 1.0) }
+    let text_main = if theme.dark { ink_hex(0xFFFFFF, 1.0) } else { theme.text }
+    let dim_main = if theme.dark { ink_hex(0xFFFFFF, 0.70) } else { ink_hex(0x1A1A1A, 0.64) }
+    let faint_main = if theme.dark { ink_hex(0xFFFFFF, 0.46) } else { ink_hex(0x1A1A1A, 0.42) }
+    let glass = if theme.dark { ink_hex(0xFFFFFF, 0.08) } else { ink_hex(0x000000, 0.07) }
+    let glass_hot = if theme.dark { ink_hex(0xFFFFFF, 0.15) } else { ink_hex(0x000000, 0.12) }
 
-    // Animated plasma backdrop rendered by the WAVE shader (wave.svg stops):
-    // slow ambient drift while paused, beat-reactive pulse while playing.
-    let vibe_t = (a.now_ms % 3600000u64).to_f32() / 1000.0
-    let vibe_beat = 0.5 + 0.5 * std.f32.sin(vibe_t * 10.37)
-    let vibe_breath = 0.5 + 0.5 * std.f32.sin(vibe_t * 0.62)
-    let vibe_energy = if a.player.playing { 0.72 + 0.28 * vibe_beat } else { 0.30 + 0.12 * vibe_breath }
-    let vibe_amp = 0.30 + 0.70 * vibe_energy
-    let vibe_dx = std.f32.sin(vibe_t * 0.62) * 0.014 * vibe_amp
-    let vibe_dy = std.f32.cos(vibe_t * 0.51) * 0.014 * vibe_amp
-    let vibe_dx2 = std.f32.cos(vibe_t * 0.47 + 1.0) * 0.010 * vibe_amp
-    let vibe_dy2 = std.f32.sin(vibe_t * 0.58 + 0.5) * 0.010 * vibe_amp
-    let vibe_hx = 0.675 + 0.012 * std.f32.sin(vibe_t * 0.23)
-    let vibe_hy = 0.341 + 0.015 * std.f32.sin(vibe_t * 0.31 + 0.8)
-    let vibe_cx = 0.672 + 0.010 * std.f32.sin(vibe_t * 0.29 + 2.0)
-    let vibe_cy = 0.389 + 0.012 * std.f32.sin(vibe_t * 0.37 + 1.1)
-    let vibe_hs = 1.0 + 0.022 * std.f32.sin(vibe_t * 0.45) * vibe_amp
-    let vibe_pulse = 1.0 + (0.025 + 0.050 * vibe_beat) * vibe_energy
-    c.wave(ax, ay, aw, ah, vibe_energy, vibe_beat, vibe_dx, vibe_dy, vibe_dx2, vibe_dy2,
-           vibe_hx, vibe_hy, vibe_cx, vibe_cy, vibe_hs, vibe_pulse)
+    // Official Vibe page background: the shader canvas sits on #121212 (dark)
+    // / #F5F5F5 (light) content and is composited at 0.8 opacity with feathers.
+    let vibe_bg = if theme.dark { ink_hex(0x121212, 1.0) } else { ink_hex(0xF5F5F5, 1.0) }
+    c.rect(ax, ay, aw, ah, vibe_bg, 0.0)
 
     let track = if a.current is .Some(t) { t.clone() } else { empty_track() }
     let has_track = !track.id.is_empty()
-    let dim_white = ink_hex(0xFFFFFF, if has_track { 0.70 } else { 0.35 })
+    let track_hue = if has_track && track.hue >= 0.0 { track.hue } else { -1.0 }
+    let coll_hue = if has_track && track.collection_hue >= 0.0 { track.collection_hue } else { VIBE_DEFAULT_COLLECTION_HUE }
+    let elapsed_like = if a.vibe_like_ms > 0u64 && a.now_ms >= a.vibe_like_ms { a.now_ms - a.vibe_like_ms } else { 999999u64 }
+    let r_top = vibe_react_pulse(elapsed_like, 0u64)
+    let r_mid = vibe_react_pulse(elapsed_like, 1u64)
+    let r_bot = vibe_react_pulse(elapsed_like, 2u64)
+
+    if a.vibe_fallback && a.vibe_frames_ready {
+        // Official fallback loop decoded into 8 keyframes (4 s, playbackRate rule).
+        let base_slot = if theme.dark { 240u64 } else { 248u64 }
+        let pair = vibe_frame_pair(a.vibe_video_s)
+        let side = ah * 1.18
+        let fx = cx_s - side * 0.5
+        let fy = ay + ah * VIBE_CENTER_Y - side * 0.5
+        let s0 = base_slot + pair.0
+        let s1 = base_slot + pair.1
+        let u0 = (s0 % 16u64).to_f32() * 256.0 + 1.0
+        let v0 = (s0 / 16u64).to_f32() * 256.0 + 1.0
+        let u1 = (s1 % 16u64).to_f32() * 256.0 + 1.0
+        let v1 = (s1 / 16u64).to_f32() * 256.0 + 1.0
+        bloodkit.cover_quad(mut c.quads, fx, fy, side, side, u0, v0, 254.0, 254.0, 0.0, (1.0 - pair.2) * 0.8)
+        bloodkit.cover_quad(mut c.quads, fx, fy, side, side, u1, v1, 254.0, 254.0, 0.0, pair.2 * 0.8)
+    } else {
+        c.wave(ax, ay, aw, ah, a.vibe_time, track_hue, coll_hue, vibe_background(theme.dark),
+               VIBE_CENTER_X, VIBE_CENTER_Y, VIBE_SCALE, vibe_layers(false),
+               r_top, r_mid, r_bot, a.vibe_energy)
+    }
+    let dim_white = if has_track { dim_main } else { faint_main }
     let empty_mood = if !a.logged_in { "Войдите".clone() } else { "Загрузка…".clone() }
 
     // Mood stations along the left arc.
@@ -972,9 +985,9 @@ pub fn App.draw_vibe_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, th
         match i {
             1u64 => icon_burst(mut c, ix + mood_box * 0.5, cy, mood_box * 0.34, ink_hex(0xFB4D6D, 1.0)),
             2u64 => icon_burst(mut c, ix + mood_box * 0.5, cy, mood_box * 0.30, ink_hex(0x8FB4DE, 1.0)),
-            3u64 => icon_return(mut c, ix + mood_box * 0.5, cy, mood_box, accent),
+            3u64 => icon_return(mut c, ix + mood_box * 0.5, cy, mood_box, accent_text),
             4u64 => c.text_c(atlas, .Hero, "♥", ix + mood_box * 0.5, cy + 17.0, ink_hex(0xFF8A3D, 1.0)),
-            5u64 => icon_shuffle_arrows(mut c, ix + mood_box * 0.5, cy, mood_box, accent),
+            5u64 => icon_shuffle_arrows(mut c, ix + mood_box * 0.5, cy, mood_box, accent_text),
             _ => {
                 let src = if i == 0u64 { a.chart.get_cloned(0u64) ?? empty_track() } else { a.chart.get_cloned(1u64) ?? empty_track() }
                 if !src.cover_uri.is_empty() {
@@ -1011,14 +1024,14 @@ pub fn App.draw_vibe_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, th
         }
         let hit_w = mood_box + vibe_mood_gap(i) + label_w + 8.0
         let hovered_mood = c.hover(ix - 6.0, cy - mood_box * 0.5, hit_w + 6.0, mood_box)
-        let name_col = if accent_mood || hovered_mood { accent } else if i == 0u64 {
-            ink_hex(0xFFFFFF, 0.56)
+        let name_col = if accent_mood || hovered_mood { accent_text } else if i == 0u64 {
+            dim_main
         } else if faded {
-            ink_hex(0xFFFFFF, 0.34)
+            faint_main
         } else {
-            ink_hex(0xFFFFFF, 1.0)
+            text_main
         }
-        let kicker_col = if hovered_mood { accent } else if i == 0u64 { ink_hex(0xFFFFFF, 0.30) } else if faded { ink_hex(0xFFFFFF, 0.45) } else { ink_hex(0xFFFFFF, 1.0) }
+        let kicker_col = if hovered_mood { accent_text } else if i == 0u64 { faint_main } else if faded { faint_main } else { dim_main }
         match i {
             0u64 => {
                 let nm = chart_artist_at(a, 0u64)
@@ -1052,15 +1065,16 @@ pub fn App.draw_vibe_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, th
         let pill_w = 20.0 + tw + 9.0 + 22.0 + 13.0
         let pill_x = cx_s - pill_w * 0.5
         let pill_y = ay + ah * 0.03
-        c.rect(pill_x, pill_y, pill_w, 48.0, ink_hex(0x31002D, 0.40), 24.0)
-        c.text(atlas, .Title, st, pill_x + 20.0, pill_y + 32.0, accent)
+        let pill_bg = if theme.dark { ink_hex(0x31002D, 0.40) } else { ink_hex(0xFFFFFF, 0.80) }
+        c.rect(pill_x, pill_y, pill_w, 48.0, pill_bg, 24.0)
+        c.text(atlas, .Title, st, pill_x + 20.0, pill_y + 32.0, accent_text)
         c.circle(pill_x + pill_w - 24.0, pill_y + 24.0, 22.0, accent)
         c.text_c(atlas, .Title, "×", pill_x + pill_w - 24.0, pill_y + 32.0, ink_hex(0x680052, 1.0))
         c.hit(pill_x, pill_y, pill_w, 48.0, ACT_VIBE_RESET, 0u64, 0u64, "")
     }
 
     // Display title, current art, actions and transport.
-    c.text_c(atlas, .Display, "Моя волна", cx_s, ay + ah * 0.295 + 36.0, ink_hex(0xFFFFFF, 1.0))
+    c.text_c(atlas, .Display, "Моя волна", cx_s, ay + ah * 0.295 + 36.0, text_main)
     let art_s = ah * 0.12
     let art_y = ay + ah * 0.505
     if has_track {
@@ -1091,7 +1105,7 @@ pub fn App.draw_vibe_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, th
     } else {
         "Ничего не играет".clone()
     }
-    c.text_c(atlas, .Title, info_text, cx_s, act_y + 8.0, ink_hex(0xFFFFFF, 0.70))
+    c.text_c(atlas, .Title, info_text, cx_s, act_y + 8.0, dim_main)
     if has_track && track.explicit {
         draw_explicit(mut c, atlas, theme_for(true), info_x + info_w - 33.0, act_y - 8.0)
     }
@@ -1100,11 +1114,8 @@ pub fn App.draw_vibe_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, th
     let heart_cx = row_x + row_w - 76.0
     let hov_heart = c.hover(heart_cx - 24.0, act_y - 24.0, 48.0, 48.0)
     c.circle(heart_cx, act_y, 48.0, if hov_heart { glass_hot } else { glass })
-    if has_track && a.is_liked_id(track.id.clone()) {
-        icon_heart(mut c, atlas, heart_cx, act_y, dim_white)
-    } else {
-        c.text_c(atlas, .Title, "♡", heart_cx, act_y + 8.0, dim_white)
-    }
+    let vibe_liked = has_track && a.is_liked_id(track.id.clone())
+    c.like_icon(atlas, heart_cx, act_y, 24.0, vibe_liked, dim_white)
     if has_track { c.hit(heart_cx - 24.0, act_y - 24.0, 48.0, 48.0, ACT_HEART_TRACK, 0u64, 0u64, track.id.clone()) }
     let more_cx = row_x + row_w - 24.0
     let hov_more = c.hover(more_cx - 24.0, act_y - 24.0, 48.0, 48.0)
@@ -1114,7 +1125,7 @@ pub fn App.draw_vibe_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, th
 
     let tr_y = ay + ah * 0.79
     let prev_hov = c.hover(cx_s - 92.0, tr_y - 18.0, 32.0, 36.0)
-    icon_prev(mut c, cx_s - 76.0, tr_y, ink_hex(0xFFFFFF, if prev_hov { 0.75 } else { 0.50 }))
+    icon_prev(mut c, cx_s - 76.0, tr_y, if prev_hov { theme.text } else { theme.dim })
     if has_track { c.hit(cx_s - 92.0, tr_y - 18.0, 32.0, 36.0, ACT_PREV, 0u64, 0u64, "") }
     let play_hover = c.hover(cx_s - 32.0, tr_y - 32.0, 64.0, 64.0)
     c.circle(cx_s, tr_y, 64.0, if play_hover { ink_hex(0xFFFF62, 1.0) } else { accent })
@@ -1129,20 +1140,20 @@ pub fn App.draw_vibe_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, th
     if has_track { c.hit(cx_s - 32.0, tr_y - 32.0, 64.0, 64.0, ACT_TOGGLE_PLAY, 0u64, 0u64, "") }
     else { c.hit(cx_s - 32.0, tr_y - 32.0, 64.0, 64.0, ACT_PLAY_WAVE_START, 0u64, 0u64, "") }
     let next_hov = c.hover(cx_s + 60.0, tr_y - 18.0, 32.0, 36.0)
-    icon_next(mut c, cx_s + 76.0, tr_y, ink_hex(0xFFFFFF, if next_hov { 0.75 } else { 0.50 }))
+    icon_next(mut c, cx_s + 76.0, tr_y, if next_hov { theme.text } else { theme.dim })
     if has_track { c.hit(cx_s + 60.0, tr_y - 18.0, 32.0, 36.0, ACT_NEXT, 0u64, 0u64, "") }
 
     // Support block and yearly badge from the reference Vibe screen.
     let sup_y = ay + ah * 0.8805
-    c.text_c(atlas, .Strong, "Поддержать концертный тур", cx_s, sup_y + 18.0, ink_hex(0xFFFFFF, 0.92))
-    c.text_c(atlas, .Body, "Задонатить", cx_s, sup_y + 42.0, ink_hex(0xFFFFFF, 0.50))
+    c.text_c(atlas, .Strong, "Поддержать концертный тур", cx_s, sup_y + 18.0, text_main)
+    c.text_c(atlas, .Body, "Задонатить", cx_s, sup_y + 42.0, theme.dim)
     let badge_x = ax + aw - 16.0 - 40.0
     c.grad(badge_x, 32.0, 40.0, 48.0, ink_hex(0xF0356B, 1.0), ink_hex(0x6D5CFF, 1.0), 8.0, 2.0)
     c.text_c(atlas, .Small, "2026", badge_x + 20.0, 61.0, ink_hex(0xFFFF05, 1.0))
 
     // Version pill in the corner.
     c.rect(ax + aw - 66.0, ah - 36.0, 54.0, 24.0, glass, 12.0)
-    c.text_c(atlas, .Small, "0.4.0", ax + aw - 39.0, ah - 19.0, ink_hex(0xFFFFFF, 0.72))
+    c.text_c(atlas, .Small, "0.4.0", ax + aw - 39.0, ah - 19.0, theme.dim)
 }
 
 // ---- Settings -------------------------------------------------------------

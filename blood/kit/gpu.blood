@@ -8,6 +8,8 @@ const FORMAT_SCREEN: u64 = 81 // BGRA8Unorm_sRGB
 const FORMAT_LIGHT: u64 = 115 // RGBA16Float
 const FORMAT_LETTERS: u64 = 10 // R8Unorm
 const FORMAT_COVERS: u64 = 70 // RGBA8Unorm
+const ICON_W: u64 = 2048
+const ICON_H: u64 = 1024
 const USAGE_READ: u64 = 1
 const USAGE_TARGET: u64 = 5 // ShaderRead | RenderTarget
 const STORAGE_SHARED: u64 = 0
@@ -69,6 +71,7 @@ pub struct Gpu {
     panel: Obj
     letters: Obj
     covers: Obj
+    icons_tex: Obj
     pub atlas: Atlas
     /// Points the platform covers at each edge: a title bar, a notch or a home indicator.
     pub safe: Insets = Insets {}
@@ -153,6 +156,7 @@ fn open_layer(scene_source: str, layer: Obj) -> Gpu needs { Mac, Metal, CoreText
     }
     let letters = texture(device, FORMAT_LETTERS, SHEET, SHEET, USAGE_READ, STORAGE_SHARED)?
     let covers = texture(device, FORMAT_COVERS, COVER_SHEET, COVER_SHEET, USAGE_READ, STORAGE_SHARED)?
+    let icons_tex = texture(device, FORMAT_COVERS, ICON_W, ICON_H, USAGE_READ, STORAGE_SHARED)?
     let atlas = upload_atlas(letters, 2.0)?
     Gpu {
         device
@@ -167,6 +171,7 @@ fn open_layer(scene_source: str, layer: Obj) -> Gpu needs { Mac, Metal, CoreText
         panel: pipeline(device, library, "panel_vertex", "panel_fragment", FORMAT_SCREEN, .Over)?
         letters
         covers
+        icons_tex
         atlas
         finish: pipeline(device, library, "full_vertex", "finish_fragment", FORMAT_SCREEN, .Replace)?
         slots
@@ -327,6 +332,7 @@ pub fn Gpu.draw(mut g: Gpu, f: Frame, quads: [Quad], overlay: (Obj, u64) -> ()) 
         Metal.fragment_texture(screen, to.blur, 1)
         Metal.fragment_texture(screen, g.letters, 0)
         Metal.fragment_texture(screen, g.covers, 2)
+        Metal.fragment_texture(screen, g.icons_tex, 3)
         Metal.draw(screen, SHAPE_STRIP, 0, 4, parts)
         if g.measure_hud { g.hud_encode_ns += thread_ns() - before }
     }
@@ -353,6 +359,7 @@ pub fn Gpu.close(g: Gpu) needs { Mac } {
     if g.targets is .Some(t) { t.release() }
     for slot in g.slots { Mac.release(slot.quads.handle) }
     Mac.release(g.pass.descriptor)
+    Mac.release(g.icons_tex)
     Mac.release(g.covers)
     Mac.release(g.letters)
     Mac.release(g.panel)
@@ -367,6 +374,12 @@ pub fn Gpu.close(g: Gpu) needs { Mac } {
     Mac.release(g.device)
 }
 
+
+/// Upload the decoded 2048x1024 RGBA icon atlas into the Metal icon texture.
+pub fn Gpu.write_icons(mut g: Gpu, pixels: [u8]) needs { Mac, Metal } {
+    g.finish_all()
+    Metal.write_region(g.icons_tex, Region { width: ICON_W, height: ICON_H }, 0, pixels, ICON_W * 4u64)
+}
 
 /// Upload one square RGBA image (side * side * 4 bytes) into the cover atlas at pixel (x, y).
 /// Waits for in-flight command buffers first: replaceRegion is not synchronized

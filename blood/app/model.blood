@@ -23,6 +23,9 @@ pub struct Track {
     /// and the first album type; used to gate playback speed like the official client.
     pub kind: str
     pub album_kind: str
+    pub hue: f32
+    pub energy: f32
+    pub collection_hue: f32
 }
 
 pub struct Album {
@@ -126,6 +129,7 @@ pub fn empty_track() -> Track {
         batch_id: "", radio_session_id: "",
         remember_position: false, stream_end_s: 0.0, ever_finished: false,
         kind: "", album_kind: "",
+        hue: -1.0, energy: -1.0, collection_hue: -1.0,
     }
 }
 
@@ -212,6 +216,39 @@ priv fn j_u64(v: std.json.Value, key: str) -> u64 {
     }
 }
 
+priv fn j_f32_opt(v: std.json.Value, key: str) -> Option<f32> {
+    let got = try { v.get(key)? } catch { _ => return Option.None }
+    match got {
+        .Number { value } => {
+            let parsed = std.num.parse_f32(value.text.trim()) catch { _ => return Option.None }
+            return Option.Some(parsed)
+        }
+        .Str { value } => {
+            let parsed = std.num.parse_f32(value.trim()) catch { _ => return Option.None }
+            return Option.Some(parsed)
+        }
+        _ => {}
+    }
+    Option.None
+}
+
+priv fn apply_track_parameters(track: Track, tp: std.json.Value) -> Track {
+    let hue = j_f32_opt(tp, "hue") ?? track.hue
+    let energy = j_f32_opt(tp, "energy") ?? track.energy
+    let coll = j_f32_opt(tp, "collectionHue") ?? track.collection_hue
+    Track {
+        id: track.id.clone(), title: track.title.clone(), artists: track.artists.clone(),
+        artist_id: track.artist_id.clone(),
+        album_id: track.album_id.clone(), album_title: track.album_title.clone(),
+        duration_ms: track.duration_ms, cover_uri: track.cover_uri.clone(),
+        available: track.available, explicit: track.explicit,
+        batch_id: track.batch_id.clone(), radio_session_id: track.radio_session_id.clone(),
+        remember_position: track.remember_position, stream_end_s: track.stream_end_s,
+        ever_finished: track.ever_finished, kind: track.kind.clone(), album_kind: track.album_kind.clone(),
+        hue, energy, collection_hue: coll,
+    }
+}
+
 priv fn j_bool(v: std.json.Value, key: str) -> bool {
     let got = try { v.get(key)? } catch { _ => return false }
     got.as_bool() ?? false
@@ -290,7 +327,7 @@ pub fn parse_track(c: std.json.Value) -> Track {
         stream_end = j_f64(sp, "endPositionSec")
         ever_finished = j_bool(sp, "everFinished")
     }
-    Track {
+    let track = Track {
         id: j_id(c, "id"),
         title: j_str(c, "title"),
         artists: join_artists(c, "artists"),
@@ -308,7 +345,12 @@ pub fn parse_track(c: std.json.Value) -> Track {
         ever_finished,
         kind: j_str(c, "type"),
         album_kind,
+        hue: -1.0,
+        energy: -1.0,
+        collection_hue: -1.0,
     }
+    if obj(c, "trackParameters") is .Some(tp) { return apply_track_parameters(track, tp) }
+    track
 }
 
 pub fn parse_album(c: std.json.Value) -> Album {
@@ -854,6 +896,7 @@ pub fn parse_rotor_tracks(json: str) -> Vec<Track> {
     for item in j_list(result, "sequence") {
         let tr = obj(item, "track") ?? item
         let t = parse_track(tr)
+        if t.hue < 0.0 && obj(item, "trackParameters") is .Some(tp) { t = apply_track_parameters(t, tp) }
         if !t.id.is_empty() {
             if t.batch_id.is_empty() { t.batch_id = batch.clone() }
             if t.radio_session_id.is_empty() { t.radio_session_id = session.clone() }

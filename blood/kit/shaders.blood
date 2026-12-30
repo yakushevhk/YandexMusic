@@ -131,97 +131,240 @@ float4 gradient_quad(Quad q, float2 local, float scale) {
 }
 
 // ---- Animated "My Wave" plasma backdrop (one full-panel quad) -----------------
-// Time-dependent motion is precomputed on the CPU and passed through the quad:
-//   sheet.xy = drift A, sheet.zw = drift B
-//   ink.xy = halo centre, ink.zw = core centre, ink2.x = halo breathing scale
-//   radius = gold pulse scale, pad.x = energy, pad.y = beat
-float3 wave_light_ramp(float t) {
-    float3 a = float3(0.788, 0.204, 0.404); // #c93467
-    float3 b = float3(0.804, 0.706, 0.075); // #cdb413
-    float3 c = float3(0.800, 0.792, 0.165); // #ccca2a
-    float3 d = float3(0.800, 0.773, 0.125); // #ccc420
-    float3 o = mix(a, b, smoothstep(0.0, 0.24, t));
-    o = mix(o, c, smoothstep(0.20, 0.40, t));
-    return mix(o, d, smoothstep(0.60, 1.0, t));
+// Port of the official 5.133.2 Vibe fragment model: three simplex-noise
+// displaced radial layers, angular triangular-noise sparks, HSL palette from
+// track hue + collection hue, canonical theme background scalar and like
+// reaction. Audio bands are intentionally not faked (AVPlayer has no analyser).
+// Quad contract for kind WAVE:
+//   u = accumulated shader time (seconds, advanced by energy)
+//   v = track hue (negative when absent), across = collection hue, down = vScale
+//   ink.r = background scalar (.0705 dark / .9607 light)
+//   ink.g/b/a = like reaction for layers 0/1/2
+//   ink2.r/g/b = centre x/y (0..1) and layer count (2 or 3), ink2.a = unused
+//   pad.a = energy, pad.b = unused
+float wave_wrap(float x) { return x - 360.0 * floor(x / 360.0); }
+float wave_rand(float seed, float lo, float hi) {
+    return lo + (hi - lo) * fract(sin(seed * 12.9898 + 4.1414) * 43758.5453);
 }
-float wave_blob(float2 uv, float2 c, float2 r) {
-    float2 d = (uv - c) / r;
-    return exp(-dot(d, d));
+float wave_et(float t, float e) {
+    if (e >= 280.0 && e < 360.0) return fmod(t, 360.0);
+    return t;
+}
+float3 wave_hsl(float h, float s, float l) {
+    h = wave_wrap(h) / 60.0;
+    float c = (1.0 - abs(2.0 * l - 1.0)) * s;
+    float x = c * (1.0 - abs(fmod(h, 2.0) - 1.0));
+    float m = l - c * 0.5;
+    float3 rgb = float3(0.0);
+    int hi = int(floor(h));
+    if (hi == 0) rgb = float3(c, x, 0.0);
+    else if (hi == 1) rgb = float3(x, c, 0.0);
+    else if (hi == 2) rgb = float3(0.0, c, x);
+    else if (hi == 3) rgb = float3(0.0, x, c);
+    else if (hi == 4) rgb = float3(x, 0.0, c);
+    else rgb = float3(c, 0.0, x);
+    return rgb + m;
+}
+float4 wave_permute(float4 x) {
+    float4 a = ((x * 34.0) + 1.0) * x;
+    return a - 289.0 * floor(a / 289.0);
+}
+float4 wave_taylor(float4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+float wave_snoise(float3 v) {
+    const float3 C = float3(0.1666667, 0.3333333, 0.1666667);
+    const float4 D = float4(0.0, 0.5, 1.0, 2.0);
+    float3 i = floor(v + dot(v, C.yyy));
+    float3 x0 = v - i + dot(i, C.xxx);
+    float3 g = step(x0.yzx, x0.xyz);
+    float3 l = 1.0 - g;
+    float3 i1 = min(g.xyz, l.zxy);
+    float3 i2 = max(g.xyz, l.zxy);
+    float3 x1 = x0 - i1 + C.xxx;
+    float3 x2 = x0 - i2 + 2.0 * C.xxx;
+    float3 x3 = x0 - 1.0 + 3.0 * C.xxx;
+    i = i - 289.0 * floor(i / 289.0);
+    float4 p = wave_permute(wave_permute(wave_permute(
+        i.z + float4(0.0, i1.z, i2.z, 1.0))
+        + i.y + float4(0.0, i1.y, i2.y, 1.0))
+        + i.x + float4(0.0, i1.x, i2.x, 1.0));
+    float n_ = 0.142857142857;
+    float3 ns = n_ * D.wyz - D.xzx;
+    float4 j = p - 49.0 * floor(p * ns.z * ns.z);
+    float4 x_ = floor(j * ns.z);
+    float4 y_ = floor(j - 7.0 * x_);
+    float4 x = x_ * ns.x + ns.yyyy;
+    float4 y = y_ * ns.x + ns.yyyy;
+    float4 h = 1.0 - abs(x) - abs(y);
+    float4 b0 = float4(x.xy, y.xy);
+    float4 b1 = float4(x.zw, y.zw);
+    float4 s0 = floor(b0) * 2.0 + 1.0;
+    float4 s1 = floor(b1) * 2.0 + 1.0;
+    float4 sh = -step(h, float4(0.0));
+    float4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+    float4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+    float3 p0 = float3(a0.xy, h.x);
+    float3 p1 = float3(a0.zw, h.y);
+    float3 p2 = float3(a1.xy, h.z);
+    float3 p3 = float3(a1.zw, h.w);
+    float4 norm = wave_taylor(float4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
+    p0 *= norm.x;
+    p1 *= norm.y;
+    p2 *= norm.z;
+    p3 *= norm.w;
+    float4 m = max(0.6 - float4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
+    m = m * m;
+    return 42.0 * dot(m * m, float4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+}
+float wave_tri(float x) { return abs(fract(x) - 0.5); }
+float3 wave_tri3(float3 p) {
+    return float3(
+        wave_tri(p.z + wave_tri(p.y * 20.0)),
+        wave_tri(p.z + wave_tri(p.x)),
+        wave_tri(p.y + wave_tri(p.x)));
+}
+float wave_triNoise(float3 p, float t) {
+    float z = 0.4;
+    float rz = 0.1;
+    float3 bp = p;
+    for (int i = 0; i < 5; ++i) {
+        float3 dg = wave_tri3(bp * 0.01);
+        p += dg + float3(t * 0.01);
+        bp *= 4.0;
+        z *= 0.9;
+        p *= 1.6;
+        rz += wave_tri(p.z + wave_tri(0.6 * p.x + 0.1 * wave_tri(p.y))) / z;
+    }
+    return smoothstep(0.0, 8.0, rz + sin(rz + sin(z) * 2.8) * 2.2);
+}
+float wave_raw_spark(float angleIndex, float t) {
+    float angle = angleIndex * 6.283;
+    float shiftedAngle = angle + 3.1415;
+    if (shiftedAngle > 3.14159265359) shiftedAngle -= 6.28318530718;
+    float shiftedIndex = shiftedAngle * 0.15915963712;
+    float seamAngle = (shiftedAngle + 3.1415) * 0.5;
+    float seamWeight = smoothstep(0.9, 1.0, sin(seamAngle));
+    float spark = wave_triNoise(float3(angleIndex, 0.0, 0.0), t);
+    if (seamWeight > 0.0) {
+        float seamSpark = wave_triNoise(float3(shiftedIndex, 0.0, shiftedIndex), t);
+        spark = mix(spark, seamSpark, seamWeight);
+    }
+    return spark;
+}
+float wave_shape_spark(float rawSpark) {
+    float spark2 = rawSpark * rawSpark;
+    float spark4 = spark2 * spark2;
+    float spark8 = spark4 * spark4;
+    float spark = rawSpark * 0.2 + spark8 * spark2;
+    float gateInput = clamp(0.3 / max(spark, 0.00001), 0.0, 1.0);
+    float gate = gateInput * gateInput * (3.0 - 2.0 * gateInput);
+    return spark * gate;
+}
+float2 wave_rotate(float2 p, float angle) {
+    float s = sin(angle);
+    float c = cos(angle);
+    return float2(p.x * c - p.y * s, p.x * s + p.y * c);
+}
+float wave_layer_noise(float2 uv, float reaction, float3 rot, float offset, float t) {
+    float2 noiseOffset = wave_rotate(rot.xy, t * rot.z);
+    float2 localUv = uv * (1.0 - reaction * 0.5) + noiseOffset;
+    return clamp(wave_snoise(float3(localUv * 1.2 + offset, t * 0.5 + offset)) * 0.5 + 0.5, 0.0, 1.0);
+}
+float4 wave_blob(float2 uv, float baseLen, float layerNoise, float blob, float3 color1, float3 color2,
+                 float width, float baseReaction, float likeReaction, float offset, float3 rot, float t) {
+    float outerRadius = blob + width * 0.5 + baseReaction * (1.0 + max(likeReaction, 0.0) * 50.0 * baseReaction);
+    if (baseLen >= outerRadius) return float4(0.0);
+    float2 noiseOffset = wave_rotate(rot.xy, t * rot.z);
+    float2 localUv = uv * (1.0 - likeReaction * 0.5) + noiseOffset;
+    float localLen = length(localUv);
+    float distanceToNoise = abs(localLen - layerNoise);
+    float innerEdge = layerNoise + 1.1 + sin(t + offset);
+    float alpha = (1.0 - smoothstep(layerNoise, innerEdge, localLen)) * (1.0 - smoothstep(0.5, outerRadius, baseLen));
+    float strength = likeReaction;
+    float intensity = 0.15 * (1.0 - 0.75 * sin(t * 2.0 + offset * 0.5)) + 0.3 * strength;
+    float glow = intensity / (1.0 + 11.0 * distanceToNoise);
+    float3 color = clamp(mix(color1, color2, localUv.y * 2.0) + glow, 0.0, 1.0);
+    color += 0.6 * likeReaction * (1.0 - smoothstep(0.2, outerRadius * 0.8, baseLen));
+    return float4(color, alpha);
 }
 float4 wave_quad(Quad q, float2 local) {
-    float2 uv = local / q.box.zw + 0.5;
-    float energy = saturate(q.pad.x);
-    float beat = saturate(q.pad.y);
-    float3 c = float3(0.003, 0.001, 0.003);
+    float t = q.sheet.x;
+    float trackHue = q.sheet.y;
+    float collectionHue = q.sheet.z;
+    float scale = max(q.sheet.w, 0.1);
+    float bg = q.ink.r;
+    float3 react = float3(q.ink.g, q.ink.b, q.ink.a);
+    float layers = clamp(round(q.ink2.b), 2.0, 3.0);
+    float2 box = q.box.zw;
+    float minSide = min(box.x, box.y);
+    float2 centerPx = float2((q.ink2.r - 0.5) * box.x, (q.ink2.g - 0.5) * box.y);
+    float2 uv = (local - centerPx) * 2.0 / (minSide * scale);
+    float baseLen = length(uv);
 
-    // Magenta halo: #cd0b77 -> #a4097d -> #51034e -> transparent edge.
-    float2 hc = q.ink.xy;
-    float2 hr = float2(0.345, 0.440) * q.ink2.x;
-    float hd = length((uv - hc) / hr);
-    float3 hcol = mix(float3(0.804, 0.043, 0.467), float3(0.643, 0.035, 0.490), smoothstep(0.42, 0.70, hd));
-    hcol = mix(hcol, float3(0.318, 0.012, 0.306), smoothstep(0.68, 1.0, hd));
-    float ha = (1.0 - smoothstep(0.55, 1.0, hd)) * (0.88 + 0.12 * beat * energy);
-    c = mix(c, hcol, saturate(ha));
-
-    // Hot core: #cc0c73 -> #ce0d79 -> #c00aa3.
-    float2 cc = q.ink.zw;
-    float2 cr = float2(0.235, 0.280) * (1.0 + 0.025 * q.pad.x);
-    float cd = length((uv - cc) / cr);
-    float3 ccol = mix(float3(0.800, 0.047, 0.451), float3(0.753, 0.039, 0.639), smoothstep(0.55, 1.0, cd));
-    c = mix(c, ccol, 0.68 * (1.0 - smoothstep(0.35, 1.0, cd)));
-
-    // Signature golden butterfly core built from drifting soft blobs.
-    float2 drift = q.sheet.xy;
-    float2 drift2 = q.sheet.zw;
-    float pulse = q.radius;
-    float g = 0.0;
-    g += 1.15 * wave_blob(uv, float2(0.700, 0.318) + drift, float2(0.090, 0.070) * pulse);
-    g += 1.00 * wave_blob(uv, float2(0.625, 0.398) - drift * 0.6, float2(0.062, 0.115) * pulse);
-    g += 1.00 * wave_blob(uv, float2(0.772, 0.452) + drift2, float2(0.115, 0.062) * pulse);
-    g += 0.95 * wave_blob(uv, float2(0.666, 0.546) - drift2, float2(0.072, 0.100) * pulse);
-    g += 0.85 * wave_blob(uv, float2(0.805, 0.522) + drift * 0.5, float2(0.082, 0.056) * pulse);
-    float gmask = smoothstep(0.38, 0.62, g);
-    float grad_t = saturate((uv.x - 0.52) / 0.34 + (uv.y - 0.42) * 0.35);
-    float3 gold = wave_light_ramp(grad_t);
-    c = mix(c, gold, gmask * (0.82 + 0.18 * energy));
-    float glow = wave_blob(uv, float2(0.695, 0.405) + drift * 0.5, float2(0.11, 0.10) * pulse);
-    c += float3(0.18, 0.16, 0.03) * glow * (0.35 + 0.25 * beat * energy);
-
-    // Thin drifting light rays from the core (positions driven by drift).
-    for (int i = 0; i < 3; ++i) {
-        float fi = float(i);
-        float ry = 0.385 + (fi - 1.0) * 0.095 + drift.x * 4.0 * (fi - 1.0);
-        float rx = 0.67 + (fi - 1.0) * 0.06;
-        float line = exp(-pow((uv.y - ry - (uv.x - rx) * (0.10 + 0.04 * fi)) / 0.0035, 2.0));
-        float reach = exp(-pow((uv.x - rx) / 0.22, 2.0));
-        c += float3(0.62, 0.48, 0.16) * line * reach * (0.12 + 0.16 * energy);
+    // HSL palette from track hue and collection hue (official yt/At/_t logic).
+    float3 c0; float3 c1; float3 c2; float3 c3; float3 c4; float3 c5;
+    float rEnd = wave_rand(trackHue + 17.0, 30.0, 40.0);
+    float rMid = wave_rand(trackHue + 53.0, 40.0, 80.0);
+    if (trackHue >= 0.0) {
+        float e = wave_wrap(trackHue + 280.0);
+        float s = wave_et(e + rMid, e);
+        float n = wave_wrap(collectionHue + 280.0);
+        c2 = wave_hsl(e, 1.0, 0.5);                 // topStart
+        c5 = wave_hsl(wave_et(e + rEnd, e), 1.0, 0.5); // topEnd
+        c1 = wave_hsl(s, 1.0, 0.5);                 // middleStart
+        c4 = wave_hsl(wave_et(s + rEnd, e), 1.0, 0.5); // middleEnd
+        c0 = wave_hsl(n, 1.0, 0.5);                 // bottomStart
+        c3 = wave_hsl(wave_et(n + rEnd, e), 1.0, 0.5); // bottomEnd
+    } else {
+        float e = wave_wrap(collectionHue + 280.0);
+        float i = wave_et(e + rEnd, e);
+        c0 = wave_hsl(e, 1.0, 0.5);
+        c1 = wave_hsl(300.0, 1.0, 0.5);
+        c2 = wave_hsl(50.0, 1.0, 0.5);
+        c3 = wave_hsl(i, 1.0, 0.5);
+        c4 = wave_hsl(320.0, 1.0, 0.5);
+        c5 = wave_hsl(50.0, 1.0, 0.5);
     }
 
-    // Sparse twinkling sparks near the core (static hash, energy-scaled).
-    float2 gp = uv * float2(q.box.z, q.box.w);
-    float2 cell = floor(gp / 26.0);
-    float h = hash(cell);
-    float2 off = float2(hash(cell + 3.1), hash(cell + 7.7));
-    float2 sp = (cell + 0.25 + 0.5 * off) * 26.0 / float2(q.box.z, q.box.w);
-    float sd = length(uv - sp);
-    float tw = 0.4 + 0.6 * hash(cell + 11.0);
-    float spark = step(0.86, h) * exp(-pow(sd / 0.0035, 2.0)) * tw;
-    c += float3(0.9, 0.45, 0.55) * spark * (0.25 + 0.35 * energy);
+    float sharedNoise = wave_snoise(float3(uv * 1.2, t * 0.5));
+    float angleIndex = atan2(uv.y, uv.x) * 0.15915963712;
+    float spark = wave_shape_spark(wave_raw_spark(angleIndex, t));
 
-    // Depth and edge vignettes from wave.svg: dark top/bottom and a near-black
-    // left third so the mood stations read cleanly.
-    float vtop = 1.0 - smoothstep(0.0, 0.30, uv.y);
-    float vbot = smoothstep(0.57, 0.82, uv.y);
-    float vleft = 1.0 - smoothstep(0.06, 0.46, uv.x);
-    float vright = smoothstep(0.88, 1.0, uv.x) * 0.55;
-    float dark = saturate(vtop * 0.86 + vbot * 1.0 + vleft * 0.94 + vright);
-    c *= 1.0 - dark;
-    return float4(lin3(saturate(c)), 1.0);
+    float3 color = float3(bg);
+    float3 rot0 = float3(-0.3, 0.3, 0.2);
+    float3 rot1 = float3(-0.3, -0.3, -0.2);
+    float3 rot2 = float3(-0.3, -0.3, 0.2);
+
+    // Layer 0 (bottom): radius .95 width .8 strength 1.0 offset 0
+    float ln0 = wave_layer_noise(uv, react.x, rot0, 0.0, t);
+    float blob0 = 0.95 + 0.3 * sharedNoise;
+    float4 b0 = wave_blob(uv, baseLen, ln0, blob0, c0, c3, 0.8, 1.0 * spark, react.x, 0.0, rot0, t);
+    color = mix(color, b0.rgb, b0.a);
+
+    // Layer 1 (middle): radius .80 width .6 strength .7 offset 1.57
+    float ln1 = wave_layer_noise(uv, react.y, rot1, 1.57, t);
+    float blob1 = 0.80 + 0.3 * sharedNoise;
+    float4 b1 = wave_blob(uv, baseLen, ln1, blob1, c1, c4, 0.6, 0.7 * spark, react.y, 1.57, rot1, t);
+    color = mix(color, b1.rgb, b1.a);
+
+    // Layer 2 (top): radius .65 width .4 strength .4 offset 3.14 (LITE uses only 2 layers)
+    if (layers > 2.5) {
+        float ln2 = wave_layer_noise(uv, react.z, rot2, 3.14, t);
+        float blob2 = 0.65 + 0.3 * sharedNoise;
+        float4 b2 = wave_blob(uv, baseLen, ln2, blob2, c2, c5, 0.4, 0.4 * spark, react.z, 3.14, rot2, t);
+        color = mix(color, b2.rgb, b2.a);
+    }
+
+    // Official canvas opacity .8, 30px edge feather and 100px bottom fade to page.
+    float2 edgeDist = float2(box.x * 0.5 - abs(local.x), box.y * 0.5 - abs(local.y));
+    float feather = smoothstep(0.0, 30.0, min(edgeDist.x, edgeDist.y));
+    float bottomFade = smoothstep(0.0, 100.0, box.y * 0.5 - local.y);
+    float alpha = 0.8 * feather * bottomFade;
+    return float4(lin3(saturate(color)) * alpha, alpha);
 }
 
 fragment float4 panel_fragment(Part in [[stage_in]], constant Frame &f [[buffer(0)]], const device Quad *all [[buffer(1)]],
                                texture2d<float> letters [[texture(0)]], texture2d<float> blur [[texture(1)]],
-                               texture2d<float> covers [[texture(2)]]) {
+                               texture2d<float> covers [[texture(2)]], texture2d<float> icons [[texture(3)]]) {
     Quad q = all[in.n];
     if (q.kind == 0.) return glass(q, in.local, in.at.xy, f, blur);
     if (q.kind == 2.) {
@@ -237,6 +380,10 @@ fragment float4 panel_fragment(Part in [[stage_in]], constant Frame &f [[buffer(
     }
     if (q.kind == 5.) return triangle_shape(q, in.local, f.scale);
     if (q.kind == 6.) return wave_quad(q, in.local);
+    if (q.kind == 7.) {
+        float a = icons.sample(smooth, in.sheet / float2(icons.get_width(), icons.get_height())).a;
+        return float4(lin3(q.ink.rgb), 1.) * q.ink.a * a;
+    }
     float cover = saturate(.5 - edge(in.local, q.box.zw, q.radius) * f.scale);
     return float4(lin3(q.ink.rgb), 1.) * q.ink.a * cover;
 }

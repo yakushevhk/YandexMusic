@@ -273,11 +273,20 @@ pub struct App {
     pub bench_mask: u64
     pub bench_log: str
     pub bench_quiet: u64
+    pub vibe_time: f32
+    pub vibe_energy: f32
+    pub vibe_like_ms: u64
+    pub vibe_video_s: f32
+    pub vibe_fallback: bool
+    pub vibe_frames_ready: bool
+    pub icons_ready: bool
+    pub assets_loaded: bool
 }
 
 pub fn App.new(move jobs: std.sync.Sink<NetJob>, move cover_jobs: std.sync.Sink<NetJob>,
                move replies: std.sync.Receiver<NetReply>, token: str,
-               cover_dir: str, demo: bool, start_screen: u32, start_light: bool, clicktest: bool, benchmark: bool) -> App
+               cover_dir: str, demo: bool, start_screen: u32, start_light: bool, clicktest: bool, benchmark: bool,
+               vibe_fallback: bool = false) -> App
     needs { std.sys.Env, std.sys.Fs, bloodkit.Mac, bloodkit.MediaPlayer, objc.BlockRuntime } {
     let now = std.perf.now_ns() / 1_000_000u64
     let saved = load_settings()
@@ -492,6 +501,14 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move cover_jobs: std.sync.Sink<
         queue_target: 0.0,
         queue_max: 0.0,
         queue_rect_x: 0.0, queue_rect_y: 0.0, queue_rect_w: 1.0, queue_rect_h: 1.0,
+        vibe_time: VIBE_TIME_START,
+        vibe_energy: 0.2,
+        vibe_like_ms: 0u64,
+        vibe_video_s: 0.0,
+        vibe_fallback,
+        vibe_frames_ready: false,
+        icons_ready: false,
+        assets_loaded: false,
         demo,
     }
     app.player.volume = saved.volume
@@ -1891,6 +1908,7 @@ pub fn App.toggle_heart(mut a: App, id: str) {
         for x in a.heart_off { if x != id { kept.push(x.clone()) } }
         if kept.len() < a.heart_off.len() { a.heart_off = kept } else { a.heart_on.push(id.clone()) }
         a.show_toast("Добавлено в любимые")
+        if a.screen == SCREEN_VIBE || a.wave_active { a.vibe_like_ms = a.now_ms }
     }
     if a.logged_in && a.account.uid > 0u64 {
         let op = if was_liked { "unlike" } else { "like" }
@@ -3054,7 +3072,7 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
         JOB_COVER => {
             let .Some(slot) = parse_slot(reply.aux) else { return }
             if reply.ok {
-                if slot < 256u64 {
+                if slot < 240u64 {
                     if bloodkit.decode_cover(reply.body) is .Some(pixels) {
                         let sx = (slot % 16u64) * 256u64
                         let sy = (slot / 16u64) * 256u64
@@ -3101,12 +3119,53 @@ pub fn App.ensure_cover(mut a: App, uri: str, size: str) -> Option<u64> {
         }
         idx += 1u64
     }
-    if a.covers.len() >= 256u64 { return Option.None }
+    if a.covers.len() >= 240u64 { return Option.None }
     let slot = a.covers.len()
     a.covers.push(CoverEntry { uri: uri.clone(), slot, state: 1u8, retry_at_ms: 0u64 })
     let url = cover_url(uri, size)
     let _ = a.request_cover(url, slot)
     Option.None
+}
+
+fn bundled_resource_path(rel: str) -> str needs { bloodkit.Mac } {
+    provide { std.mem.Arena } {
+        let bundle = bloodkit.Mac.main_bundle(bloodkit.Mac.bundle_class())
+        let res = bloodkit.Mac.utf8(bloodkit.Mac.resource_path(bundle)).to_str() ?? ""
+        if res.is_empty() { return "" }
+        return "${res}/${rel}"
+    }
+}
+
+/// Loads the bundled official icon atlas and Vibe fallback keyframes once.
+fn App.ensure_bundled_assets(mut a: App, mut gpu: bloodkit.Gpu)
+    needs { bloodkit.Mac, bloodkit.Metal, bloodkit.ImageDecode, bloodkit.CoreText } {
+    if a.assets_loaded { return }
+    a.assets_loaded = true
+    let icon_path = bundled_resource_path("Icons/icons.png")
+    if !icon_path.is_empty() {
+        if bloodkit.decode_icon_atlas(icon_path) is .Some(pixels) {
+            gpu.write_icons(pixels)
+            a.icons_ready = true
+        }
+    }
+    let frames_ok = true
+    let i: u64 = 0u64
+    while i < 8u64 && frames_ok {
+        let dp = bundled_resource_path("Vibe/frames/dark-${i}.png")
+        let lp = bundled_resource_path("Vibe/frames/light-${i}.png")
+        if dp.is_empty() || lp.is_empty() {
+            frames_ok = false
+        } else if bloodkit.decode_image_square(dp, 256u64) is .Some(dpx) && bloodkit.decode_image_square(lp, 256u64) is .Some(lpx) {
+            let ds = 240u64 + i
+            let ls = 248u64 + i
+            gpu.write_cover((ds % 16u64) * 256u64, (ds / 16u64) * 256u64, 256u64, dpx)
+            gpu.write_cover((ls % 16u64) * 256u64, (ls / 16u64) * 256u64, 256u64, lpx)
+        } else {
+            frames_ok = false
+        }
+        i += 1u64
+    }
+    a.vibe_frames_ready = frames_ok
 }
 
 pub fn App.handle_events(mut a: App, events: [bloodkit.UiEvent], width: f32, height: f32)
@@ -3623,6 +3682,7 @@ pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
     a.frames += 1u64
     a.now_ms = std.perf.now_ns() / 1_000_000u64
     a.now_iso = std.time.format_rfc3339(std.sys.Clock.wall())
+    a.ensure_bundled_assets(mut gpu)
     // Smooth scroll.
     let diff = a.scroll_target - a.scroll
     let factor = std.f32.min(1.0, dt * 16.0)
@@ -3677,6 +3737,11 @@ pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
 
     // Player clock and automatic track advance.
     a.player.poll()
+    let vibe_te = if a.current is .Some(t) { t.energy } else { -1.0 }
+    a.vibe_energy = vibe_energy_for(a.player.playing, vibe_te)
+    a.vibe_time = vibe_time_step(a.vibe_time, a.vibe_energy, dt)
+    a.vibe_video_s += dt * vibe_fallback_rate(a.player.playing, vibe_te)
+    if a.vibe_video_s >= 4.0 { a.vibe_video_s -= 4.0 }
     let failure = a.player.take_failure()
     if !failure.is_empty() {
         // One silent retry at the last known position before surfacing a toast.

@@ -122,6 +122,7 @@ pub struct Canvas {
     pub bottom: f32
     pub cursor_x: f32
     pub cursor_y: f32
+    pub icons_ready: bool = false
 }
 
 pub fn Canvas.new(w: f32, h: f32, top: f32, bottom: f32, cursor_x: f32, cursor_y: f32) -> Canvas {
@@ -150,18 +151,29 @@ pub fn Canvas.line(mut c: Canvas, x: f32, y: f32, w: f32, h: f32, color: bloodki
     c.rect(x, y, w, h, color, 0.0)
 }
 
-pub fn Canvas.wave(mut c: Canvas, x: f32, y: f32, w: f32, h: f32, energy: f32, beat: f32,
-                    drift_x: f32, drift_y: f32, drift2_x: f32, drift2_y: f32,
-                    halo_x: f32, halo_y: f32, core_x: f32, core_y: f32,
-                    halo_scale: f32, pulse: f32) {
+pub fn Canvas.wave(mut c: Canvas, x: f32, y: f32, w: f32, h: f32,
+                   time: f32, track_hue: f32, collection_hue: f32, background: f32,
+                   center_x: f32, center_y: f32, scale: f32, layers: f32,
+                   react_top: f32, react_middle: f32, react_bottom: f32, energy: f32) {
     if w <= 0.0 || h <= 0.0 { return }
     c.quads.push(bloodkit.Quad {
         x, y, w, h,
-        u: drift_x, v: drift_y, across: drift2_x, down: drift2_y,
-        ink: bloodkit.Ink { r: halo_x, g: halo_y, b: core_x, a: core_y },
-        ink2: bloodkit.Ink { r: halo_scale, g: 1.0, b: 1.0, a: 1.0 },
-        kind: bloodkit.WAVE, radius: pulse, pad_a: energy, pad_b: beat,
+        u: time, v: track_hue, across: collection_hue, down: scale,
+        ink: bloodkit.Ink { r: background, g: react_top, b: react_middle, a: react_bottom },
+        ink2: bloodkit.Ink { r: center_x, g: center_y, b: layers, a: 1.0 },
+        kind: bloodkit.WAVE, pad_a: energy,
     })
+}
+
+pub fn Canvas.icon(mut c: Canvas, name: str, cx: f32, cy: f32, size: f32, color: bloodkit.Ink) -> bool {
+    if !c.icons_ready { return false }
+    let cell = icon_cell(name) ?? return false
+    c.quads.push(bloodkit.Quad {
+        x: cx - size * 0.5, y: cy - size * 0.5, w: size, h: size,
+        u: cell.0, v: cell.1, across: cell.2, down: cell.2,
+        ink: color, kind: bloodkit.ICON,
+    })
+    true
 }
 
 pub fn Canvas.triangle(mut c: Canvas, x: f32, y: f32, w: f32, h: f32, color: bloodkit.Ink, left: bool) {

@@ -8,6 +8,7 @@ pub const GRADIENT: f32 = 3.0
 pub const COVER: f32 = 4.0
 pub const TRIANGLE: f32 = 5.0
 pub const WAVE: f32 = 6.0
+pub const ICON: f32 = 7.0
 
 /// Room for every control, line and glyph in a rich screen.
 pub const QUADS: u64 = 8192
