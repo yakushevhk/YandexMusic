@@ -366,6 +366,13 @@ pub const TRACK_ROW_H: f32 = 64.0
 // notch moves roughly three rows (measured 0.375 rows per notch unscaled).
 pub const WHEEL_SCROLL_SCALE: f32 = 8.0
 
+// Application font slots registered with the bundled Inter family at startup
+// (ui.FACE_USER is 16; slots below are platform system faces).
+pub const APP_FACE_REGULAR: u8 = 16u8
+pub const APP_FACE_MEDIUM: u8 = 17u8
+pub const APP_FACE_SEMIBOLD: u8 = 18u8
+pub const APP_FACE_BOLD: u8 = 19u8
+
 pub fn tracks_vlist(rows: u64) -> ui.VList {
     let hs: Vec<i64> = []
     let heads: Vec<bool> = []

@@ -10,6 +10,15 @@ fn resolve_fixture_dir() -> str needs { std.sys.Env, std.sys.Fs } {
     "fixtures"
 }
 
+fn resolve_font_dir() -> str needs { std.sys.Env, std.sys.Fs } {
+    if std.sys.Env.var("BLOOD_MUSIC_FONT_DIR") is .Some(dir) { return dir }
+    if std.sys.Fs.exists("fonts/Inter-Regular.ttf") ?? false { return "fonts" }
+    if std.sys.Fs.exists("blood/fonts/Inter-Regular.ttf") ?? false { return "blood/fonts" }
+    // the staged packages cd into the fonts directory before exec
+    if std.sys.Fs.exists("Inter-Regular.ttf") ?? false { return "." }
+    "fonts"
+}
+
 fn load_fixture(dir: str) -> (Fixture, str) needs { std.sys.Fs } {
     let path = "$dir/library.json"
     let text = try { std.sys.Fs.read_text(path)? } catch { std.sys.IoError { .. } | std.Malformed { .. } => return (empty_fixture(), "fixture library not found at $path") }
@@ -481,6 +490,13 @@ fn run_app() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, AudioSys } {
             if !r.is_open(ui.app.MAIN) {
                 result = 2u8
                 break
+            }
+            let font_dir = resolve_font_dir()
+            let _ = r.with_window(ui.app.MAIN) { mut w =>
+                let _ = w.font(APP_FACE_REGULAR, "$font_dir/Inter-Regular.ttf", 0u8)
+                let _ = w.font(APP_FACE_MEDIUM, "$font_dir/Inter-Medium.ttf", 1u8)
+                let _ = w.font(APP_FACE_SEMIBOLD, "$font_dir/Inter-SemiBold.ttf", 2u8)
+                let _ = w.font(APP_FACE_BOLD, "$font_dir/Inter-Bold.ttf", 3u8)
             }
         }
         let changed = false
