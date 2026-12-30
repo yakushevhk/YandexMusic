@@ -95,6 +95,14 @@ test "playlist detail play all and player transport drive state and orders" {
     assert r.s.queue_pos == 0u64 && r.s.current is .Some(0u64)
 }
 
+test "player volume slider is a real accessible control and changes volume" {
+    let r = rig()
+    let before = r.s.volume
+    r.click(id(["app", "inset", "frame", "player_wrap", "player_row", "player", "player_content", "right_controls", "volume_slider", "action"]))
+    assert r.s.volume > before || (before == 1.0 && r.s.volume == 1.0)
+    assert r.s.orders.len() > 0u64 && r.s.orders[r.s.orders.len() - 1u64].kind is .Volume
+}
+
 test "liked hero plays the liked collection and opens the tracks tab" {
     let r = rig()
     r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_library"]))

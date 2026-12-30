@@ -1,0 +1,562 @@
+{
+  "checkpoint_startup_mapped_s": {
+    "samples": [
+      0.1454,
+      0.152,
+      0.1442,
+      0.1512,
+      0.1494,
+      0.1391
+    ],
+    "n": 6,
+    "min": 0.1391,
+    "median": 0.1474,
+    "p95": 0.152,
+    "max": 0.152
+  },
+  "checkpoint_startup_visible_s": {
+    "samples": [
+      0.8858,
+      0.5971,
+      0.6087,
+      0.5786,
+      0.6375,
+      0.6074
+    ],
+    "n": 6,
+    "min": 0.5786,
+    "median": 0.6081,
+    "p95": 0.8858,
+    "max": 0.8858
+  },
+  "checkpoint_startup_interactive_s": {
+    "samples": [
+      1.4719,
+      1.1717,
+      1.2086,
+      1.149,
+      1.2121,
+      1.2121
+    ],
+    "n": 6,
+    "min": 1.149,
+    "median": 1.2103,
+    "p95": 1.4719,
+    "max": 1.4719
+  },
+  "latest_startup_mapped_s": {
+    "samples": [
+      0.1459,
+      0.2035,
+      0.1545,
+      0.167,
+      0.1486,
+      0.1479
+    ],
+    "n": 6,
+    "min": 0.1459,
+    "median": 0.1516,
+    "p95": 0.2035,
+    "max": 0.2035
+  },
+  "latest_startup_visible_s": {
+    "samples": [
+      0.5775,
+      0.6791,
+      0.5929,
+      0.5926,
+      0.59,
+      0.6495
+    ],
+    "n": 6,
+    "min": 0.5775,
+    "median": 0.5927,
+    "p95": 0.6791,
+    "max": 0.6791
+  },
+  "latest_startup_interactive_s": {
+    "samples": [
+      1.1663,
+      1.269,
+      1.2091,
+      1.179,
+      1.1717,
+      1.2255
+    ],
+    "n": 6,
+    "min": 1.1663,
+    "median": 1.194,
+    "p95": 1.269,
+    "max": 1.269
+  },
+  "checkpoint_search_100_instant_suggestions_ms": {
+    "samples": [
+      117.9798,
+      155.4391,
+      143.6386,
+      148.186,
+      159.4406,
+      154.7171
+    ],
+    "n": 6,
+    "min": 117.9798,
+    "median": 151.4516,
+    "p95": 159.4406,
+    "max": 159.4406,
+    "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+  },
+  "checkpoint_search_100_committed_exact_one_ms": {
+    "samples": [
+      679.9022,
+      703.5293,
+      690.8769,
+      700.2789,
+      714.2775,
+      684.1365
+    ],
+    "n": 6,
+    "min": 679.9022,
+    "median": 695.5779,
+    "p95": 714.2775,
+    "max": 714.2775,
+    "expected_count": 1,
+    "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+  },
+  "checkpoint_search_100_rss_after_results_mib": {
+    "samples": [
+      136.484,
+      136.547,
+      136.555,
+      136.793,
+      136.742,
+      137.391
+    ],
+    "n": 6,
+    "min": 136.484,
+    "median": 136.6485,
+    "p95": 137.391,
+    "max": 137.391
+  },
+  "latest_search_100_instant_suggestions_ms": {
+    "samples": [
+      140.8063,
+      108.1797,
+      172.1051,
+      135.4346,
+      157.2034,
+      141.6978
+    ],
+    "n": 6,
+    "min": 108.1797,
+    "median": 141.2521,
+    "p95": 172.1051,
+    "max": 172.1051,
+    "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+  },
+  "latest_search_100_committed_exact_one_ms": {
+    "samples": [
+      680.3899,
+      669.8963,
+      688.0852,
+      681.2259,
+      737.9175,
+      701.4634
+    ],
+    "n": 6,
+    "min": 669.8963,
+    "median": 684.6556,
+    "p95": 737.9175,
+    "max": 737.9175,
+    "expected_count": 1,
+    "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+  },
+  "latest_search_100_rss_after_results_mib": {
+    "samples": [
+      136.977,
+      136.754,
+      136.762,
+      136.77,
+      136.629,
+      136.902
+    ],
+    "n": 6,
+    "min": 136.629,
+    "median": 136.766,
+    "p95": 136.977,
+    "max": 136.977
+  },
+  "search_100_exact_assertion_failures": [],
+  "checkpoint_search_1000_instant_suggestions_ms": {
+    "samples": [
+      154.0515,
+      150.0611,
+      198.7686,
+      106.9206,
+      164.3867,
+      159.902
+    ],
+    "n": 6,
+    "min": 106.9206,
+    "median": 156.9767,
+    "p95": 198.7686,
+    "max": 198.7686,
+    "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+  },
+  "checkpoint_search_1000_committed_exact_one_ms": {
+    "samples": [
+      836.3171,
+      738.6015,
+      680.3428,
+      761.9084,
+      797.4943,
+      715.9709
+    ],
+    "n": 6,
+    "min": 680.3428,
+    "median": 750.2549,
+    "p95": 836.3171,
+    "max": 836.3171,
+    "expected_count": 1,
+    "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+  },
+  "checkpoint_search_1000_rss_after_results_mib": {
+    "samples": [
+      140.703,
+      140.805,
+      140.566,
+      140.461,
+      141.469,
+      140.582
+    ],
+    "n": 6,
+    "min": 140.461,
+    "median": 140.6425,
+    "p95": 141.469,
+    "max": 141.469
+  },
+  "latest_search_1000_instant_suggestions_ms": {
+    "samples": [
+      127.3993,
+      144.4601,
+      178.7736,
+      145.39,
+      165.9204,
+      125.7748
+    ],
+    "n": 6,
+    "min": 125.7748,
+    "median": 144.925,
+    "p95": 178.7736,
+    "max": 178.7736,
+    "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+  },
+  "latest_search_1000_committed_exact_one_ms": {
+    "samples": [
+      666.8562,
+      709.9654,
+      767.0477,
+      742.741,
+      756.7169,
+      663.1886
+    ],
+    "n": 6,
+    "min": 663.1886,
+    "median": 726.3532,
+    "p95": 767.0477,
+    "max": 767.0477,
+    "expected_count": 1,
+    "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+  },
+  "latest_search_1000_rss_after_results_mib": {
+    "samples": [
+      140.852,
+      140.742,
+      140.879,
+      140.848,
+      140.543,
+      140.715
+    ],
+    "n": 6,
+    "min": 140.543,
+    "median": 140.795,
+    "p95": 140.879,
+    "max": 140.879
+  },
+  "search_1000_exact_assertion_failures": [],
+  "checkpoint_search_10000_instant_suggestions_ms": {
+    "samples": [
+      161.9682,
+      141.1215,
+      118.565,
+      122.2348,
+      157.7036,
+      142.4684
+    ],
+    "n": 6,
+    "min": 118.565,
+    "median": 141.7949,
+    "p95": 161.9682,
+    "max": 161.9682,
+    "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+  },
+  "checkpoint_search_10000_committed_exact_one_ms": {
+    "samples": [
+      705.1186,
+      700.4537,
+      709.2234,
+      761.1647,
+      675.6637,
+      772.2841
+    ],
+    "n": 6,
+    "min": 675.6637,
+    "median": 707.171,
+    "p95": 772.2841,
+    "max": 772.2841,
+    "expected_count": 1,
+    "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+  },
+  "checkpoint_search_10000_rss_after_results_mib": {
+    "samples": [
+      142.188,
+      142.012,
+      141.93,
+      142.082,
+      142.16,
+      142.301
+    ],
+    "n": 6,
+    "min": 141.93,
+    "median": 142.121,
+    "p95": 142.301,
+    "max": 142.301
+  },
+  "latest_search_10000_instant_suggestions_ms": {
+    "samples": [
+      174.1107,
+      150.1996,
+      109.8173,
+      108.8677,
+      154.099,
+      165.1328
+    ],
+    "n": 6,
+    "min": 108.8677,
+    "median": 152.1493,
+    "p95": 174.1107,
+    "max": 174.1107,
+    "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+  },
+  "latest_search_10000_committed_exact_one_ms": {
+    "samples": [
+      751.8261,
+      836.0601,
+      728.7476,
+      616.9045,
+      726.689,
+      738.8995
+    ],
+    "n": 6,
+    "min": 616.9045,
+    "median": 733.8235,
+    "p95": 836.0601,
+    "max": 836.0601,
+    "expected_count": 1,
+    "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+  },
+  "latest_search_10000_rss_after_results_mib": {
+    "samples": [
+      143.43,
+      143.309,
+      143.406,
+      143.328,
+      143.543,
+      144.172
+    ],
+    "n": 6,
+    "min": 143.309,
+    "median": 143.418,
+    "p95": 144.172,
+    "max": 144.172
+  },
+  "search_10000_exact_assertion_failures": [],
+  "checkpoint_search_50000_instant_suggestions_ms": {
+    "samples": [
+      126.8947,
+      134.9804,
+      136.838,
+      202.2439,
+      178.8785,
+      138.809
+    ],
+    "n": 6,
+    "min": 126.8947,
+    "median": 137.8235,
+    "p95": 202.2439,
+    "max": 202.2439,
+    "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+  },
+  "checkpoint_search_50000_committed_exact_one_ms": {
+    "samples": [
+      761.3629,
+      801.4406,
+      747.0818,
+      785.9348,
+      773.0278,
+      774.4685
+    ],
+    "n": 6,
+    "min": 747.0818,
+    "median": 773.7482,
+    "p95": 801.4406,
+    "max": 801.4406,
+    "expected_count": 1,
+    "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+  },
+  "checkpoint_search_50000_rss_after_results_mib": {
+    "samples": [
+      149.41,
+      150.348,
+      149.285,
+      149.562,
+      149.484,
+      150.379
+    ],
+    "n": 6,
+    "min": 149.285,
+    "median": 149.523,
+    "p95": 150.379,
+    "max": 150.379
+  },
+  "latest_search_50000_instant_suggestions_ms": {
+    "samples": [
+      139.9731,
+      141.1311,
+      230.4035,
+      166.5315,
+      121.4489,
+      133.4041
+    ],
+    "n": 6,
+    "min": 121.4489,
+    "median": 140.5521,
+    "p95": 230.4035,
+    "max": 230.4035,
+    "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+  },
+  "latest_search_50000_committed_exact_one_ms": {
+    "samples": [
+      789.3675,
+      710.1995,
+      729.3695,
+      818.6347,
+      670.027,
+      759.9466
+    ],
+    "n": 6,
+    "min": 670.027,
+    "median": 744.6581,
+    "p95": 818.6347,
+    "max": 818.6347,
+    "expected_count": 1,
+    "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+  },
+  "latest_search_50000_rss_after_results_mib": {
+    "samples": [
+      154.293,
+      154.043,
+      154.508,
+      154.367,
+      154.336,
+      154.125
+    ],
+    "n": 6,
+    "min": 154.043,
+    "median": 154.3145,
+    "p95": 154.508,
+    "max": 154.508
+  },
+  "search_50000_exact_assertion_failures": [],
+  "stale_response_cancellation": {
+    "checkpoint": {
+      "passed": true,
+      "row1_std": 0.0,
+      "row2_std": 0.0,
+      "sequence": "type needle; after 150 ms replace with zzzzzz before the 550 ms debounce; verify no stale needle row appears",
+      "screenshot": "stale-cancel-checkpoint.png"
+    },
+    "latest": {
+      "passed": true,
+      "row1_std": 0.0,
+      "row2_std": 0.0,
+      "sequence": "type needle; after 150 ms replace with zzzzzz before the 550 ms debounce; verify no stale needle row appears",
+      "screenshot": "stale-cancel-latest.png"
+    }
+  },
+  "process_tree_traces_50k": {
+    "checkpoint": {
+      "idle": {
+        "n": 22,
+        "process_tree_note": "RSS/PSS/ticks are summed over the process tree by proc_usage; this app normally has no child processes in fixture mode",
+        "rss_start": 148.98,
+        "rss_end": 148.98,
+        "pss_end": 98.187,
+        "threads_end": 36,
+        "cpu_median": 0.0,
+        "cpu_p95": 0.0
+      },
+      "search_committed": {
+        "n": 26,
+        "process_tree_note": "RSS/PSS/ticks are summed over the process tree by proc_usage; this app normally has no child processes in fixture mode",
+        "rss_start": 149.609,
+        "rss_end": 149.609,
+        "pss_end": 98.652,
+        "threads_end": 36,
+        "cpu_median": 0.0,
+        "cpu_p95": 0.0
+      },
+      "playing": {
+        "n": 25,
+        "process_tree_note": "RSS/PSS/ticks are summed over the process tree by proc_usage; this app normally has no child processes in fixture mode",
+        "rss_start": 158.887,
+        "rss_end": 158.93,
+        "pss_end": 104.263,
+        "threads_end": 38,
+        "cpu_median": 0.0,
+        "cpu_p95": 290.0
+      }
+    },
+    "latest": {
+      "idle": {
+        "n": 24,
+        "process_tree_note": "RSS/PSS/ticks are summed over the process tree by proc_usage; this app normally has no child processes in fixture mode",
+        "rss_start": 153.773,
+        "rss_end": 153.773,
+        "pss_end": 102.914,
+        "threads_end": 36,
+        "cpu_median": 0.0,
+        "cpu_p95": 0.0
+      },
+      "search_committed": {
+        "n": 25,
+        "process_tree_note": "RSS/PSS/ticks are summed over the process tree by proc_usage; this app normally has no child processes in fixture mode",
+        "rss_start": 154.234,
+        "rss_end": 154.234,
+        "pss_end": 103.294,
+        "threads_end": 36,
+        "cpu_median": 0.0,
+        "cpu_p95": 0.0
+      },
+      "playing": {
+        "n": 26,
+        "process_tree_note": "RSS/PSS/ticks are summed over the process tree by proc_usage; this app normally has no child processes in fixture mode",
+        "rss_start": 163.035,
+        "rss_end": 163.055,
+        "pss_end": 108.418,
+        "threads_end": 38,
+        "cpu_median": 0.0,
+        "cpu_p95": 270.0
+      }
+    }
+  }
+}

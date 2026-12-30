@@ -471,6 +471,28 @@ def main() -> int:
             return st["rms"] > 0.005, f"audio still playing after Up RMS {st['rms']}"
         audit.step("shell/keyboard", "Up volume", "press Up", lambda: audit.key("Up", 0.35), verify_volume_up)
         audit.step("shell/keyboard", "Down volume", "press Down", lambda: audit.key("Down", 0.35), verify_volume_up)
+        # Real accessible volume slider: drag inside the newly added yellow-accent control and
+        # assert the coalesced persisted numeric volume actually changed.
+        volume_rect = rects["1280_home_player_volume_slider"]
+        vx = volume_rect[0] + volume_rect[2] * 0.55
+        vy = volume_rect[1] + volume_rect[3] * 0.5
+        def persisted_volume():
+            state = audit.sb.home / ".config" / "yandexmusic-blood" / "state.json"
+            if not state.exists():
+                return None
+            try:
+                return int(json.loads(state.read_text(errors="replace")).get("volume_milli", -1))
+            except Exception:
+                return None
+        volume_before_drag = persisted_volume()
+        def verify_volume_drag(_b, _a, m):
+            deadline = time.time() + 1.5
+            vol = persisted_volume()
+            while time.time() < deadline and vol == volume_before_drag:
+                time.sleep(0.06)
+                vol = persisted_volume()
+            return vol is not None and 0 <= vol <= 1000 and vol != volume_before_drag, f"persisted volume {volume_before_drag}->{vol} after physical slider drag (MAE {m})"
+        audit.step("player", "volume slider drag", "drag volume slider thumb horizontally", lambda: audit.drag(vx, vy, vx + 14.0, vy, 0.75), verify_volume_drag)
         def verify_muted(_b, a, m):
             st = audit.capture_audio("mute", 0.5)
             return st["rms"] < 0.001 and m > 0.005, f"mute icon/state changed, monitor RMS {st['rms']} (MAE {m})"
@@ -587,7 +609,32 @@ def main() -> int:
         # --- Artist detail controls (we are now on ArtistDetail from card) ---
         def c_of(name: str):
             return click_center(rects[name])
-        audit.step("artist-detail", "back", "click back arrow", lambda: audit.click(*c_of("1024_ar_back"), 0.45), audit.changed(0.15))
+        back_x, back_y = c_of("1024_ar_back")
+        artist_before_nav = audit.grab(audit.refs / "artist-before-back-forward.png")
+        # detail-to-detail setup: open the pinned playlist from the global sidebar while on
+        # artist detail, so back lands on a page that physically has both nav arrows.
+        nav_pin = click_center(rects["1024_home_pin_0"])
+        audit.click(*nav_pin, 0.55)
+        pl_before_nav = audit.grab(audit.refs / "playlist-before-back-forward.png")
+        audit.step("playlist-detail", "back", "click back arrow", lambda: audit.click(back_x, back_y, 0.45), audit.changed(0.15))
+
+        def forward_restores_playlist(_before, after, _mae):
+            m = path_mae(pl_before_nav, after)
+            return m <= 2.5, f"forward restored playlist-detail view (MAE {m} vs pre-back reference)"
+
+        audit.step("playlist-detail", "forward", "click forward arrow", lambda: audit.click(back_x + 40.0, back_y, 0.45), forward_restores_playlist,
+                   note="Physical forward arrow on detail nav row after detail-to-detail back navigation")
+        # Global keyboard navigation: Alt+Left/Alt+Right work from any page, including
+        # non-detail pages that have no visible nav arrows.
+        audit.step("shell/keyboard", "Alt+Left back", "press alt+Left", lambda: audit.key("alt+Left", 0.45), audit.changed(0.15),
+                   note="Global keyboard back navigation bound to Alt+Left")
+
+        def forward_key_restores(_before, after, _mae):
+            m = path_mae(pl_before_nav, after)
+            return m <= 2.5, f"alt+Right restored playlist-detail view (MAE {m} vs pre-back reference)"
+
+        audit.step("shell/keyboard", "Alt+Right forward", "press alt+Right", lambda: audit.key("alt+Right", 0.45), forward_key_restores,
+                   note="Global keyboard forward navigation bound to Alt+Right")
         # reopen artist detail via card click
         audit.key("ctrl+3", 0.3)
         audit.click(516, 188, 0.35)
@@ -705,9 +752,24 @@ def main() -> int:
             return ok, f"playlist-export.json written bytes={out.stat().st_size if out.exists() else 0} (MAE {m})"
         audit.step("playlist-detail", "Export writes file", "click Export", lambda: audit.click(*c_of("1024_pl_export"), 0.65), verify_export_file,
                    note="Local state-dir JSON/CSV/TXT export; no protected content")
-        def verify_import_playlist(_b, _a, m):
+        def wait_state_text(marker: str, timeout: float = 3.0) -> str:
+            # Persistence is intentionally coalesced (300ms debounce, worst-case one extra
+            # 1s tick for order-driven mutations). Poll instead of reading once at a fixed
+            # instant so the verifier tests durable state, not write timing.
             state = audit.sb.home / ".config" / "yandexmusic-blood" / "state.json"
-            ok = state.exists() and "pl-imported-" in state.read_text(errors="replace") and m > 0.01
+            deadline = time.monotonic() + timeout
+            txt = ""
+            while time.monotonic() < deadline:
+                if state.exists():
+                    txt = state.read_text(errors="replace")
+                    if marker in txt:
+                        return txt
+                time.sleep(0.15)
+            return txt
+
+        def verify_import_playlist(_b, _a, m):
+            txt = wait_state_text("pl-imported-")
+            ok = "pl-imported-" in txt and m > 0.01
             return ok, f"imported playlist persisted in local state (MAE {m})"
         audit.step("playlist-detail", "Import playlist JSON", "click Import JSON", lambda: audit.click(744, 320, 0.65), verify_import_playlist,
                    note="Roundtrip imports the just-exported deterministic fixture playlist")
@@ -722,7 +784,7 @@ def main() -> int:
         def verify_wav_import(_b, _a, m):
             state_dir = audit.sb.home / ".config" / "yandexmusic-blood"
             copied = state_dir / "local-import-1.wav"
-            txt = (state_dir / "state.json").read_text(errors="replace") if (state_dir / "state.json").exists() else ""
+            txt = wait_state_text("local-import-1")
             ok = copied.exists() and copied.stat().st_size > 100 and "local-import-1" in txt and m > 0.005
             return ok, f"local WAV copied bytes={copied.stat().st_size if copied.exists() else 0}, persisted={'local-import-1' in txt} (MAE {m})"
         audit.step("playlist-detail", "Import valid local WAV", "copy synthetic import.wav and click Import WAV", valid_wav_import, verify_wav_import,

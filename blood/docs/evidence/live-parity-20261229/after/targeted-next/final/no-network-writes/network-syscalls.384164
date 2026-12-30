@@ -1,0 +1,14 @@
+socket(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC, 0) = 10
+setsockopt(10, SOL_SOCKET, SO_PRIORITY, [6], 4) = 0
+connect(10, {sa_family=AF_UNIX, sun_path="/tmp/blood-evrt-155-384045/pulse-sock"}, 110) = 0
+sendto(8, "W", 1, MSG_NOSIGNAL, NULL, 0) = -1 ENOTSOCK (Socket operation on non-socket)
+getsockopt(10, SOL_SOCKET, SO_ERROR, [0], [4]) = 0
+setsockopt(10, SOL_SOCKET, SO_RCVBUF, [65472], 4) = 0
+setsockopt(10, SOL_SOCKET, SO_SNDBUF, [65472], 4) = 0
+getsockname(10, {sa_family=AF_UNIX}, [256 => 2]) = 0
+setsockopt(10, SOL_SOCKET, SO_PASSCRED, [1], 4) = 0
+socket(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC, 0) = 12
+setsockopt(12, SOL_SOCKET, SO_PRIORITY, [6], 4) = 0
+connect(12, {sa_family=AF_UNIX, sun_path="/tmp/blood-evrt-155-384045/pulse-sock"}, 110) = 0
+sendto(10, "W", 1, MSG_NOSIGNAL, NULL, 0) = -1 ENOTSOCK (Socket operation on non-socket)
++++ killed by SIGTERM +++

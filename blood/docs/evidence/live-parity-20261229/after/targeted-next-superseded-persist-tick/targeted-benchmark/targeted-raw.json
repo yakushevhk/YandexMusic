@@ -1,0 +1,1843 @@
+{
+  "generated_at": "2026-12-29T21:00:00Z",
+  "platform": {
+    "host": "Linux devin-box 6.8.0-1060-aws #63~22.04.1-Ubuntu SMP Tue Jun 30 02:32:53 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux",
+    "display": ":140",
+    "renderer": "Mesa lavapipe software Vulkan (software rasterizer; no GPU acceleration)",
+    "checkpoint_binary": "/home/ubuntu/.cache/yandexfast-blood/work/out-checkpoint769/yandexmusic-blood",
+    "latest_binary": "/home/ubuntu/.cache/yandexfast-blood/work/out-after/yandexmusic-blood",
+    "query": "needle",
+    "expected_committed_result_count": 1,
+    "fixture_sizes": [
+      100,
+      1000,
+      10000,
+      50000
+    ]
+  },
+  "samples": [
+    {
+      "metric": "startup_mapped_s",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 1000,
+      "value": 0.1448
+    },
+    {
+      "metric": "startup_visible_s",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 1000,
+      "value": 1.0255
+    },
+    {
+      "metric": "startup_interactive_s",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 1000,
+      "value": 1.618
+    },
+    {
+      "metric": "startup_mapped_s",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 1000,
+      "value": 0.1444
+    },
+    {
+      "metric": "startup_visible_s",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 1000,
+      "value": 0.5659
+    },
+    {
+      "metric": "startup_interactive_s",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 1000,
+      "value": 1.1372
+    },
+    {
+      "metric": "startup_mapped_s",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 1000,
+      "value": 0.1572
+    },
+    {
+      "metric": "startup_visible_s",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 1000,
+      "value": 0.6357
+    },
+    {
+      "metric": "startup_interactive_s",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 1000,
+      "value": 1.2154
+    },
+    {
+      "metric": "startup_mapped_s",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 1000,
+      "value": 0.1556
+    },
+    {
+      "metric": "startup_visible_s",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 1000,
+      "value": 0.5992
+    },
+    {
+      "metric": "startup_interactive_s",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 1000,
+      "value": 1.2005
+    },
+    {
+      "metric": "startup_mapped_s",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 1000,
+      "value": 0.1512
+    },
+    {
+      "metric": "startup_visible_s",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 1000,
+      "value": 0.5945
+    },
+    {
+      "metric": "startup_interactive_s",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 1000,
+      "value": 1.1969
+    },
+    {
+      "metric": "startup_mapped_s",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 1000,
+      "value": 0.1796
+    },
+    {
+      "metric": "startup_visible_s",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 1000,
+      "value": 0.667
+    },
+    {
+      "metric": "startup_interactive_s",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 1000,
+      "value": 1.266
+    },
+    {
+      "metric": "startup_mapped_s",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 1000,
+      "value": 0.1575
+    },
+    {
+      "metric": "startup_visible_s",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 1000,
+      "value": 0.6138
+    },
+    {
+      "metric": "startup_interactive_s",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 1000,
+      "value": 1.1994
+    },
+    {
+      "metric": "startup_mapped_s",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 1000,
+      "value": 0.1454
+    },
+    {
+      "metric": "startup_visible_s",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 1000,
+      "value": 0.5903
+    },
+    {
+      "metric": "startup_interactive_s",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 1000,
+      "value": 1.1756
+    },
+    {
+      "metric": "startup_mapped_s",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 1000,
+      "value": 0.1679
+    },
+    {
+      "metric": "startup_visible_s",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 1000,
+      "value": 0.629
+    },
+    {
+      "metric": "startup_interactive_s",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 1000,
+      "value": 1.2155
+    },
+    {
+      "metric": "startup_mapped_s",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 1000,
+      "value": 0.1484
+    },
+    {
+      "metric": "startup_visible_s",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 1000,
+      "value": 0.5855
+    },
+    {
+      "metric": "startup_interactive_s",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 1000,
+      "value": 1.1532
+    },
+    {
+      "metric": "startup_mapped_s",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 1000,
+      "value": 0.2005
+    },
+    {
+      "metric": "startup_visible_s",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 1000,
+      "value": 0.6297
+    },
+    {
+      "metric": "startup_interactive_s",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 1000,
+      "value": 1.1994
+    },
+    {
+      "metric": "startup_mapped_s",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 1000,
+      "value": 0.2024
+    },
+    {
+      "metric": "startup_visible_s",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 1000,
+      "value": 0.6968
+    },
+    {
+      "metric": "startup_interactive_s",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 1000,
+      "value": 1.2849
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 100,
+      "value": 141.8003
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 100,
+      "value": 659.2645
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 100,
+      "value": 136.574
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 100,
+      "value": 154.1498
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 100,
+      "value": 692.605
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 100,
+      "value": 136.887
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 100,
+      "value": 121.7089
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 100,
+      "value": 777.5844
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 100,
+      "value": 136.637
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 100,
+      "value": 140.4336
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 100,
+      "value": 664.4012
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 100,
+      "value": 136.574
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 100,
+      "value": 140.9066
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 100,
+      "value": 713.3218
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 100,
+      "value": 136.707
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 100,
+      "value": 154.0185
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 100,
+      "value": 798.3879
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 100,
+      "value": 136.613
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 100,
+      "value": 144.4475
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 100,
+      "value": 728.4499
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 100,
+      "value": 136.809
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 100,
+      "value": 177.9242
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 100,
+      "value": 723.8174
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 100,
+      "value": 137.527
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 100,
+      "value": 144.5287
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 100,
+      "value": 715.7466
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 100,
+      "value": 136.422
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 100,
+      "value": 157.448
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 100,
+      "value": 736.2324
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 100,
+      "value": 136.684
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 100,
+      "value": 134.6666
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 100,
+      "value": 676.3166
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 100,
+      "value": 136.648
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 100,
+      "value": 139.154
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 100,
+      "value": 665.3294
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 100,
+      "value": 136.645
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 1000,
+      "value": 140.7604
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 1000,
+      "value": 702.2582
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 1000,
+      "value": 140.75
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 1000,
+      "value": 128.9228
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 1000,
+      "value": 618.8696
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 1000,
+      "value": 140.91
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 1000,
+      "value": 138.52
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 1000,
+      "value": 723.9176
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 1000,
+      "value": 140.824
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 1000,
+      "value": 128.7174
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 1000,
+      "value": 747.7031
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 1000,
+      "value": 140.43
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 1000,
+      "value": 142.648
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 1000,
+      "value": 732.3404
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 1000,
+      "value": 140.512
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 1000,
+      "value": 138.3372
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 1000,
+      "value": 669.7254
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 1000,
+      "value": 140.684
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 1000,
+      "value": 147.588
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 1000,
+      "value": 688.2597
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 1000,
+      "value": 140.918
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 1000,
+      "value": 124.8684
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 1000,
+      "value": 668.747
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 1000,
+      "value": 140.539
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 1000,
+      "value": 130.4313
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 1000,
+      "value": 693.998
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 1000,
+      "value": 140.531
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 1000,
+      "value": 115.029
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 1000,
+      "value": 783.2889
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 1000,
+      "value": 140.758
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 1000,
+      "value": 227.3269
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 1000,
+      "value": 736.3871
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 1000,
+      "value": 140.977
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 1000,
+      "value": 154.3382
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 1000,
+      "value": 767.2791
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 1000,
+      "value": 140.391
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 10000,
+      "value": 160.3349
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 10000,
+      "value": 706.412
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 10000,
+      "value": 141.922
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 10000,
+      "value": 158.6167
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 10000,
+      "value": 728.162
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 10000,
+      "value": 143.402
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 10000,
+      "value": 111.449
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 10000,
+      "value": 661.145
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 10000,
+      "value": 143.324
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 10000,
+      "value": 170.1974
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 10000,
+      "value": 752.488
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 10000,
+      "value": 142.09
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 10000,
+      "value": 154.6745
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 10000,
+      "value": 738.1206
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 10000,
+      "value": 142.008
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 10000,
+      "value": 138.0943
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 10000,
+      "value": 738.3897
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 10000,
+      "value": 143.422
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 10000,
+      "value": 130.2454
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 10000,
+      "value": 788.4572
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 10000,
+      "value": 143.988
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 10000,
+      "value": 177.3593
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 10000,
+      "value": 676.6163
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 10000,
+      "value": 141.996
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 10000,
+      "value": 169.5323
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 10000,
+      "value": 708.9044
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 10000,
+      "value": 141.918
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 10000,
+      "value": 153.0446
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 10000,
+      "value": 650.5423
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 10000,
+      "value": 143.473
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 10000,
+      "value": 147.3986
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 10000,
+      "value": 682.2705
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 10000,
+      "value": 143.621
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 10000,
+      "value": 153.0649
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 10000,
+      "value": 682.3694
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 10000,
+      "value": 142.094
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 50000,
+      "value": 177.2797
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 50000,
+      "value": 873.6323
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 1,
+      "fixture_size": 50000,
+      "value": 149.66
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 50000,
+      "value": 207.6907
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 50000,
+      "value": 834.6031
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 1,
+      "fixture_size": 50000,
+      "value": 154.352
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 50000,
+      "value": 201.313
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 50000,
+      "value": 738.9546
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 2,
+      "fixture_size": 50000,
+      "value": 154.363
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 50000,
+      "value": 131.4334
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 50000,
+      "value": 746.7121
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 2,
+      "fixture_size": 50000,
+      "value": 149.383
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 50000,
+      "value": 124.4248
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 50000,
+      "value": 642.0328
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 3,
+      "fixture_size": 50000,
+      "value": 149.414
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 50000,
+      "value": 216.0117
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 50000,
+      "value": 747.4271
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 3,
+      "fixture_size": 50000,
+      "value": 154.176
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 50000,
+      "value": 103.8978
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 50000,
+      "value": 730.0127
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 4,
+      "fixture_size": 50000,
+      "value": 154.141
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 50000,
+      "value": 162.383
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 50000,
+      "value": 683.847
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 4,
+      "fixture_size": 50000,
+      "value": 149.496
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 50000,
+      "value": 103.0684
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 50000,
+      "value": 759.1044
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 5,
+      "fixture_size": 50000,
+      "value": 149.5
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 50000,
+      "value": 110.0648
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 50000,
+      "value": 744.6697
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 5,
+      "fixture_size": 50000,
+      "value": 154.426
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 50000,
+      "value": 138.1175
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 50000,
+      "value": 705.4191
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "latest",
+      "trial": 6,
+      "fixture_size": 50000,
+      "value": 154.562
+    },
+    {
+      "metric": "search_instant_suggestions_ms",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 50000,
+      "value": 127.7635
+    },
+    {
+      "metric": "search_committed_exact_one_ms",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 50000,
+      "value": 663.5785
+    },
+    {
+      "metric": "search_result_rss_mib",
+      "app": "checkpoint",
+      "trial": 6,
+      "fixture_size": 50000,
+      "value": 149.391
+    }
+  ],
+  "summaries": {
+    "checkpoint_startup_mapped_s": {
+      "samples": [
+        0.1448,
+        0.1556,
+        0.1512,
+        0.1454,
+        0.1679,
+        0.2024
+      ],
+      "n": 6,
+      "min": 0.1448,
+      "median": 0.1534,
+      "p95": 0.2024,
+      "max": 0.2024
+    },
+    "checkpoint_startup_visible_s": {
+      "samples": [
+        1.0255,
+        0.5992,
+        0.5945,
+        0.5903,
+        0.629,
+        0.6968
+      ],
+      "n": 6,
+      "min": 0.5903,
+      "median": 0.6141,
+      "p95": 1.0255,
+      "max": 1.0255
+    },
+    "checkpoint_startup_interactive_s": {
+      "samples": [
+        1.618,
+        1.2005,
+        1.1969,
+        1.1756,
+        1.2155,
+        1.2849
+      ],
+      "n": 6,
+      "min": 1.1756,
+      "median": 1.208,
+      "p95": 1.618,
+      "max": 1.618
+    },
+    "latest_startup_mapped_s": {
+      "samples": [
+        0.1444,
+        0.1572,
+        0.1796,
+        0.1575,
+        0.1484,
+        0.2005
+      ],
+      "n": 6,
+      "min": 0.1444,
+      "median": 0.1574,
+      "p95": 0.2005,
+      "max": 0.2005
+    },
+    "latest_startup_visible_s": {
+      "samples": [
+        0.5659,
+        0.6357,
+        0.667,
+        0.6138,
+        0.5855,
+        0.6297
+      ],
+      "n": 6,
+      "min": 0.5659,
+      "median": 0.6217,
+      "p95": 0.667,
+      "max": 0.667
+    },
+    "latest_startup_interactive_s": {
+      "samples": [
+        1.1372,
+        1.2154,
+        1.266,
+        1.1994,
+        1.1532,
+        1.1994
+      ],
+      "n": 6,
+      "min": 1.1372,
+      "median": 1.1994,
+      "p95": 1.266,
+      "max": 1.266
+    },
+    "checkpoint_search_100_instant_suggestions_ms": {
+      "samples": [
+        141.8003,
+        140.4336,
+        140.9066,
+        177.9242,
+        144.5287,
+        139.154
+      ],
+      "n": 6,
+      "min": 139.154,
+      "median": 141.3535,
+      "p95": 177.9242,
+      "max": 177.9242,
+      "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+    },
+    "checkpoint_search_100_committed_exact_one_ms": {
+      "samples": [
+        659.2645,
+        664.4012,
+        713.3218,
+        723.8174,
+        715.7466,
+        665.3294
+      ],
+      "n": 6,
+      "min": 659.2645,
+      "median": 689.3256,
+      "p95": 723.8174,
+      "max": 723.8174,
+      "expected_count": 1,
+      "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+    },
+    "checkpoint_search_100_rss_after_results_mib": {
+      "samples": [
+        136.574,
+        136.574,
+        136.707,
+        137.527,
+        136.422,
+        136.645
+      ],
+      "n": 6,
+      "min": 136.422,
+      "median": 136.6095,
+      "p95": 137.527,
+      "max": 137.527
+    },
+    "latest_search_100_instant_suggestions_ms": {
+      "samples": [
+        154.1498,
+        121.7089,
+        154.0185,
+        144.4475,
+        157.448,
+        134.6666
+      ],
+      "n": 6,
+      "min": 121.7089,
+      "median": 149.233,
+      "p95": 157.448,
+      "max": 157.448,
+      "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+    },
+    "latest_search_100_committed_exact_one_ms": {
+      "samples": [
+        692.605,
+        777.5844,
+        798.3879,
+        728.4499,
+        736.2324,
+        676.3166
+      ],
+      "n": 6,
+      "min": 676.3166,
+      "median": 732.3411,
+      "p95": 798.3879,
+      "max": 798.3879,
+      "expected_count": 1,
+      "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+    },
+    "latest_search_100_rss_after_results_mib": {
+      "samples": [
+        136.887,
+        136.637,
+        136.613,
+        136.809,
+        136.684,
+        136.648
+      ],
+      "n": 6,
+      "min": 136.613,
+      "median": 136.666,
+      "p95": 136.887,
+      "max": 136.887
+    },
+    "search_100_exact_assertion_failures": [],
+    "checkpoint_search_1000_instant_suggestions_ms": {
+      "samples": [
+        140.7604,
+        128.7174,
+        142.648,
+        124.8684,
+        130.4313,
+        154.3382
+      ],
+      "n": 6,
+      "min": 124.8684,
+      "median": 135.5959,
+      "p95": 154.3382,
+      "max": 154.3382,
+      "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+    },
+    "checkpoint_search_1000_committed_exact_one_ms": {
+      "samples": [
+        702.2582,
+        747.7031,
+        732.3404,
+        668.747,
+        693.998,
+        767.2791
+      ],
+      "n": 6,
+      "min": 668.747,
+      "median": 717.2993,
+      "p95": 767.2791,
+      "max": 767.2791,
+      "expected_count": 1,
+      "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+    },
+    "checkpoint_search_1000_rss_after_results_mib": {
+      "samples": [
+        140.75,
+        140.43,
+        140.512,
+        140.539,
+        140.531,
+        140.391
+      ],
+      "n": 6,
+      "min": 140.391,
+      "median": 140.5215,
+      "p95": 140.75,
+      "max": 140.75
+    },
+    "latest_search_1000_instant_suggestions_ms": {
+      "samples": [
+        128.9228,
+        138.52,
+        138.3372,
+        147.588,
+        115.029,
+        227.3269
+      ],
+      "n": 6,
+      "min": 115.029,
+      "median": 138.4286,
+      "p95": 227.3269,
+      "max": 227.3269,
+      "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+    },
+    "latest_search_1000_committed_exact_one_ms": {
+      "samples": [
+        618.8696,
+        723.9176,
+        669.7254,
+        688.2597,
+        783.2889,
+        736.3871
+      ],
+      "n": 6,
+      "min": 618.8696,
+      "median": 706.0886,
+      "p95": 783.2889,
+      "max": 783.2889,
+      "expected_count": 1,
+      "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+    },
+    "latest_search_1000_rss_after_results_mib": {
+      "samples": [
+        140.91,
+        140.824,
+        140.684,
+        140.918,
+        140.758,
+        140.977
+      ],
+      "n": 6,
+      "min": 140.684,
+      "median": 140.867,
+      "p95": 140.977,
+      "max": 140.977
+    },
+    "search_1000_exact_assertion_failures": [],
+    "checkpoint_search_10000_instant_suggestions_ms": {
+      "samples": [
+        160.3349,
+        170.1974,
+        154.6745,
+        177.3593,
+        169.5323,
+        153.0649
+      ],
+      "n": 6,
+      "min": 153.0649,
+      "median": 164.9336,
+      "p95": 177.3593,
+      "max": 177.3593,
+      "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+    },
+    "checkpoint_search_10000_committed_exact_one_ms": {
+      "samples": [
+        706.412,
+        752.488,
+        738.1206,
+        676.6163,
+        708.9044,
+        682.3694
+      ],
+      "n": 6,
+      "min": 676.6163,
+      "median": 707.6582,
+      "p95": 752.488,
+      "max": 752.488,
+      "expected_count": 1,
+      "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+    },
+    "checkpoint_search_10000_rss_after_results_mib": {
+      "samples": [
+        141.922,
+        142.09,
+        142.008,
+        141.996,
+        141.918,
+        142.094
+      ],
+      "n": 6,
+      "min": 141.918,
+      "median": 142.002,
+      "p95": 142.094,
+      "max": 142.094
+    },
+    "latest_search_10000_instant_suggestions_ms": {
+      "samples": [
+        158.6167,
+        111.449,
+        138.0943,
+        130.2454,
+        153.0446,
+        147.3986
+      ],
+      "n": 6,
+      "min": 111.449,
+      "median": 142.7464,
+      "p95": 158.6167,
+      "max": 158.6167,
+      "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+    },
+    "latest_search_10000_committed_exact_one_ms": {
+      "samples": [
+        728.162,
+        661.145,
+        738.3897,
+        788.4572,
+        650.5423,
+        682.2705
+      ],
+      "n": 6,
+      "min": 650.5423,
+      "median": 705.2162,
+      "p95": 788.4572,
+      "max": 788.4572,
+      "expected_count": 1,
+      "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+    },
+    "latest_search_10000_rss_after_results_mib": {
+      "samples": [
+        143.402,
+        143.324,
+        143.422,
+        143.988,
+        143.473,
+        143.621
+      ],
+      "n": 6,
+      "min": 143.324,
+      "median": 143.4475,
+      "p95": 143.988,
+      "max": 143.988
+    },
+    "search_10000_exact_assertion_failures": [],
+    "checkpoint_search_50000_instant_suggestions_ms": {
+      "samples": [
+        177.2797,
+        131.4334,
+        124.4248,
+        162.383,
+        103.0684,
+        127.7635
+      ],
+      "n": 6,
+      "min": 103.0684,
+      "median": 129.5985,
+      "p95": 177.2797,
+      "max": 177.2797,
+      "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+    },
+    "checkpoint_search_50000_committed_exact_one_ms": {
+      "samples": [
+        873.6323,
+        746.7121,
+        642.0328,
+        683.847,
+        759.1044,
+        663.5785
+      ],
+      "n": 6,
+      "min": 642.0328,
+      "median": 715.2796,
+      "p95": 873.6323,
+      "max": 873.6323,
+      "expected_count": 1,
+      "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+    },
+    "checkpoint_search_50000_rss_after_results_mib": {
+      "samples": [
+        149.66,
+        149.383,
+        149.414,
+        149.496,
+        149.5,
+        149.391
+      ],
+      "n": 6,
+      "min": 149.383,
+      "median": 149.455,
+      "p95": 149.66,
+      "max": 149.66
+    },
+    "latest_search_50000_instant_suggestions_ms": {
+      "samples": [
+        207.6907,
+        201.313,
+        216.0117,
+        103.8978,
+        110.0648,
+        138.1175
+      ],
+      "n": 6,
+      "min": 103.8978,
+      "median": 169.7153,
+      "p95": 216.0117,
+      "max": 216.0117,
+      "note": "instant suggestion surface; must remain below the 550 ms debounce boundary"
+    },
+    "latest_search_50000_committed_exact_one_ms": {
+      "samples": [
+        834.6031,
+        738.9546,
+        747.4271,
+        730.0127,
+        744.6697,
+        705.4191
+      ],
+      "n": 6,
+      "min": 705.4191,
+      "median": 741.8121,
+      "p95": 834.6031,
+      "max": 834.6031,
+      "expected_count": 1,
+      "assertion": "count text present + first result row present + second row area exactly blank; 15000 ms means failed/timeout"
+    },
+    "latest_search_50000_rss_after_results_mib": {
+      "samples": [
+        154.352,
+        154.363,
+        154.176,
+        154.141,
+        154.426,
+        154.562
+      ],
+      "n": 6,
+      "min": 154.141,
+      "median": 154.3575,
+      "p95": 154.562,
+      "max": 154.562
+    },
+    "search_50000_exact_assertion_failures": [],
+    "stale_response_cancellation": {
+      "checkpoint": {
+        "passed": false,
+        "row1_std": 29.039,
+        "row2_std": 0.0,
+        "sequence": "type needle; after 150 ms replace with zzzzzz before the 550 ms debounce; verify no stale needle row appears",
+        "screenshot": "stale-cancel-checkpoint.png"
+      },
+      "latest": {
+        "passed": false,
+        "row1_std": 29.039,
+        "row2_std": 0.0,
+        "sequence": "type needle; after 150 ms replace with zzzzzz before the 550 ms debounce; verify no stale needle row appears",
+        "screenshot": "stale-cancel-latest.png"
+      }
+    },
+    "process_tree_traces_50k": {
+      "checkpoint": {
+        "idle": {
+          "n": 25,
+          "process_tree_note": "RSS/PSS/ticks are summed over the process tree by proc_usage; this app normally has no child processes in fixture mode",
+          "rss_start": 149.086,
+          "rss_end": 149.086,
+          "pss_end": 98.332,
+          "threads_end": 36,
+          "cpu_median": 0.0,
+          "cpu_p95": 0.0
+        },
+        "search_committed": {
+          "n": 25,
+          "process_tree_note": "RSS/PSS/ticks are summed over the process tree by proc_usage; this app normally has no child processes in fixture mode",
+          "rss_start": 149.484,
+          "rss_end": 149.484,
+          "pss_end": 98.582,
+          "threads_end": 36,
+          "cpu_median": 0.0,
+          "cpu_p95": 0.0
+        },
+        "playing": {
+          "n": 25,
+          "process_tree_note": "RSS/PSS/ticks are summed over the process tree by proc_usage; this app normally has no child processes in fixture mode",
+          "rss_start": 159.191,
+          "rss_end": 159.207,
+          "pss_end": 104.601,
+          "threads_end": 38,
+          "cpu_median": 0.0,
+          "cpu_p95": 2600.0
+        }
+      },
+      "latest": {
+        "idle": {
+          "n": 23,
+          "process_tree_note": "RSS/PSS/ticks are summed over the process tree by proc_usage; this app normally has no child processes in fixture mode",
+          "rss_start": 153.828,
+          "rss_end": 153.828,
+          "pss_end": 103.088,
+          "threads_end": 36,
+          "cpu_median": 0.0,
+          "cpu_p95": 0.0
+        },
+        "search_committed": {
+          "n": 26,
+          "process_tree_note": "RSS/PSS/ticks are summed over the process tree by proc_usage; this app normally has no child processes in fixture mode",
+          "rss_start": 154.02,
+          "rss_end": 154.02,
+          "pss_end": 102.999,
+          "threads_end": 36,
+          "cpu_median": 0.0,
+          "cpu_p95": 0.0
+        },
+        "playing": {
+          "n": 25,
+          "process_tree_note": "RSS/PSS/ticks are summed over the process tree by proc_usage; this app normally has no child processes in fixture mode",
+          "rss_start": 163.27,
+          "rss_end": 163.281,
+          "pss_end": 108.611,
+          "threads_end": 38,
+          "cpu_median": 0.0,
+          "cpu_p95": 2500.0
+        }
+      }
+    }
+  },
+  "methodology": "6 interleaved trials rotating checkpoint/latest order; timer starts after xdotool type dispatch; screenshots/assertions use exact structural committed-result criteria, not suggestion regexes"
+}

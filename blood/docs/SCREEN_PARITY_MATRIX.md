@@ -21,7 +21,7 @@ Therefore any fresh numeric MAE/near-match percentage against that blank window 
   - extra 1024×800 states: Books/Podcasts, playlist detail, artist detail, player, queue, paused
 - Prior authorized synthetic Rust reference screenshots: `../../docs/screenshots/v1/` (reference #2 fallback, not fresh same-fixture data)
 - Contact sheets: `visual-final/reference-sheets/dark-reference-contact-sheet.png` and `light-reference-contact-sheet.png`
-- Physical control evidence: `after/runtime-final7/interaction-audit/` (216 rows with before/after screenshots)
+- Physical control evidence: `after/targeted-next/final/interaction-audit/interaction-audit/` (220 rows with before/after screenshots on exact final binary `178d541f…`); checkpoint-era audit preserved at `after/runtime-final7/interaction-audit/`
 
 Both sides represent the logical application surface. The reference screenshots include a 20px shadow/frame band and are cropped during contact-sheet composition. Blood draws that frame inside its own window, so the capture harness windows were sized 40px larger and the 20px frame was cropped from every final Blood screenshot. They use synthetic/redacted data only.
 

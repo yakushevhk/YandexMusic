@@ -89,7 +89,7 @@ pub enum RepeatMode { Off, All, One }
 pub enum Lang { Ru, En, Kk, Uz }
 
 @derive(Copy, Eq)
-pub enum OrderKind { Play, Pause, Resume, Stop, Seek, Volume, ExportPlaylist, ImportPlaylist, ImportAudio }
+pub enum OrderKind { Play, Pause, Resume, Stop, Seek, Volume, PreloadNext, ExportPlaylist, ImportPlaylist, ImportAudio }
 
 @derive(Copy, Eq)
 pub enum ContextMenuKind { Track, QueueRow, PlaylistRow, Playlist, Artist }
@@ -103,12 +103,28 @@ pub struct Order {
     pub speed: f32 = 1.0
 }
 
+pub struct NavEntry {
+    pub page: Page = .Home
+    pub list_start: u64 = 0u64
+    pub now_playing_queue: bool = false
+    pub playlist_idx: u64 = 0u64
+    pub detail_artist: str = ""
+    pub detail_album: str = ""
+    pub home_trends_tab: bool = false
+    pub library_tab: LibraryTab = .Overview
+    pub library_sort: LibrarySort = .Added
+    pub library_filter: str = ""
+    pub playlist_filter: str = ""
+    pub search_filter: SearchFilter = .All
+}
+
 pub enum Msg {
     Noop
     Tick
     QuitApp
     Go(Page)
     NavBack
+    NavForward
     ToggleSidebar
     ToggleMiniplayer
     TogglePalette
@@ -184,7 +200,9 @@ pub enum Msg {
     MoreTracks
     LessTracks
     AudioEnded
+    AudioAdvanced
     AudioFailed(str)
+    PersistTick
     OpenAuth
     CloseAuth
     AuthStartMock
@@ -248,6 +266,12 @@ pub struct State {
     pub search_phase: SearchPhase = .Idle
     pub search_error: str = ""
     pub search_results: Vec<u64> = []
+    pub search_index: Vec<str> = []
+    pub search_suggestions: Vec<u64> = []
+    pub search_suggestion_query: str = ""
+    pub search_suggestion_track_count: u64 = 0u64
+    pub search_suggestion_match_count: u64 = 0u64
+    pub search_result_total: u64 = 0u64
     pub search_filter: SearchFilter = .All
     pub search_gen: u64 = 0
     pub search_debounce_ms: u64 = 550u64
@@ -265,6 +289,9 @@ pub struct State {
     pub disliked: Vec<u64> = []
     pub history: Vec<u64> = []
     pub audio_error: str = ""
+    pub audio_generation: u64 = 0
+    pub preloaded_queue_pos: i64 = -1i64
+    pub preloaded_track_index: i64 = -1i64
     pub help_open: bool = false
     pub wave_settings_open: bool = false
     pub now_playing_queue: bool = false
@@ -280,7 +307,8 @@ pub struct State {
     pub playlist_filter: str = ""
     pub eq_open: bool = false
     pub about_open: bool = false
-    pub nav_history: Vec<Page> = []
+    pub nav_history: Vec<NavEntry> = []
+    pub nav_forward: Vec<NavEntry> = []
     pub provider_label: str = "Local synthetic fixture"
     pub provider_status: str = "mock/local fixture"
     pub provider_live: bool = false
@@ -298,6 +326,8 @@ pub struct State {
     pub deleted_playlist: Option<Playlist> = .None
     pub deleted_playlist_idx: u64 = 0u64
     pub persist_dirty: bool = false
+    pub persist_ready: bool = false
+    pub persist_scheduled: bool = false
     pub stateio_status: str = ""
     pub context_menu_open: bool = false
     pub context_menu_kind: ContextMenuKind = .Track
@@ -323,6 +353,7 @@ pub fn state_with_fixture(move fixture: Fixture, fixture_dir: str) -> State {
     let liked: Vec<u64> = []
     for i in 0..s.fixture.tracks.len() { liked.push(i) }
     s.liked = move liked
+    s.rebuild_search_index()
     s
 }
 
@@ -456,11 +487,12 @@ pub fn State.persisted_snapshot(s: State) -> PersistedState {
 
 priv fn valid_indices(ids: Vec<u64>, count: u64, limit: u64) -> Vec<u64> {
     let out: Vec<u64> = []
+    let seen_flags: Vec<bool> = []
+    for _ in 0..count { seen_flags.push(false) }
     for id in ids {
-        if id < count && out.len() < limit {
-            let seen = false
-            for old in out { if old == id { seen = true; break } }
-            if !seen { out.push(id) }
+        if id < count && out.len() < limit && !seen_flags[id] {
+            seen_flags[id] = true
+            out.push(id)
         }
     }
     out
@@ -499,6 +531,7 @@ pub fn State.apply_persisted(mut s: State, p: PersistedState) {
             if !duplicate { s.fixture.tracks.push(tr.clone()) }
         }
     }
+    s.rebuild_search_index()
     let count = s.fixture.tracks.len()
     s.liked = valid_indices(p.liked, count, 10000u64)
     s.disliked = valid_indices(p.disliked, count, 10000u64)
@@ -763,21 +796,107 @@ pub fn State.playlist_rows(s: State, playlist_idx: u64) -> Vec<u64> {
     out
 }
 
+priv fn State.capture_nav_entry(s: State) -> NavEntry {
+    NavEntry {
+        page: s.page
+        list_start: s.list_start
+        now_playing_queue: s.now_playing_queue
+        playlist_idx: s.playlist_idx
+        detail_artist: s.detail_artist.clone()
+        detail_album: s.detail_album.clone()
+        home_trends_tab: s.home_trends_tab
+        library_tab: s.library_tab
+        library_sort: s.library_sort
+        library_filter: s.library_filter.clone()
+        playlist_filter: s.playlist_filter.clone()
+        search_filter: s.search_filter
+    }
+}
+
+priv fn State.restore_nav_entry(mut s: State, entry: NavEntry) {
+    s.page = entry.page
+    s.list_start = entry.list_start
+    s.now_playing_queue = entry.now_playing_queue
+    s.playlist_idx = entry.playlist_idx
+    s.detail_artist = entry.detail_artist.clone()
+    s.detail_album = entry.detail_album.clone()
+    s.home_trends_tab = entry.home_trends_tab
+    s.library_tab = entry.library_tab
+    s.library_sort = entry.library_sort
+    s.library_filter = entry.library_filter.clone()
+    s.playlist_filter = entry.playlist_filter.clone()
+    s.search_filter = entry.search_filter
+}
+
+priv fn State.navigate_back(mut s: State) {
+    if s.nav_history.is_empty() { return }
+    let cur = s.capture_nav_entry()
+    let prev = try { s.nav_history.pop()? } catch { std.NotFound { .. } => return }
+    if s.nav_forward.len() >= 100u64 { let _ = s.nav_forward.remove(0u64) ?? NavEntry {} }
+    s.nav_forward.push(cur)
+    s.restore_nav_entry(prev)
+}
+
+priv fn State.navigate_forward(mut s: State) {
+    if s.nav_forward.is_empty() { return }
+    let cur = s.capture_nav_entry()
+    let next = try { s.nav_forward.pop()? } catch { std.NotFound { .. } => return }
+    if s.nav_history.len() >= 100u64 { let _ = s.nav_history.remove(0u64) ?? NavEntry {} }
+    s.nav_history.push(cur)
+    s.restore_nav_entry(next)
+}
+
 priv fn State.push_page(mut s: State, page: Page) {
     if s.page != page {
-        s.nav_history.push(s.page)
+        if s.nav_history.len() >= 100u64 { let _ = s.nav_history.remove(0u64) ?? NavEntry {} }
+        s.nav_history.push(s.capture_nav_entry())
+        s.nav_forward = []
     }
     s.page = page
     s.list_start = 0u64
 }
 
+pub struct SearchScan {
+    pub indices: Vec<u64>
+    pub total: u64
+}
+
+priv fn track_search_haystack(t: Track) -> str {
+    "${t.title} ${t.artist} ${t.album}".lower()
+}
+
+pub fn State.rebuild_search_index(mut s: State) {
+    let out: Vec<str> = []
+    for t in s.fixture.tracks { out.push(track_search_haystack(t)) }
+    s.search_index = move out
+}
+
+pub fn State.scan_tracks_cached(mut s: State, query: str, limit: u64) -> SearchScan {
+    if s.search_index.len() != s.fixture.tracks.len() { s.rebuild_search_index() }
+    let out: Vec<u64> = []
+    let total: u64 = 0u64
+    let needle = query.trim().lower()
+    if needle.is_empty() { return SearchScan { indices: move out, total } }
+    for i in 0..s.search_index.len() {
+        if s.search_index[i].contains(needle) {
+            total += 1u64
+            if out.len() < limit { out.push(i) }
+        }
+    }
+    SearchScan { indices: move out, total }
+}
+
+pub fn State.filter_tracks_cached(mut s: State, query: str) -> Vec<u64> {
+    let scan = s.scan_tracks_cached(query, 10000u64)
+    scan.indices
+}
+
 pub fn filter_tracks(fixture: Fixture, query: str) -> Vec<u64> {
     let out: Vec<u64> = []
-    let needle = query.trim().ascii_lower_str()
+    let needle = query.trim().lower()
     if needle.is_empty() { return out }
     for i in 0..fixture.tracks.len() {
-        let t = fixture.tracks[i]
-        let hay = "${t.title} ${t.artist} ${t.album}".ascii_lower_str()
+        let hay = track_search_haystack(fixture.tracks[i])
         if hay.contains(needle) { out.push(i) }
     }
     out
@@ -818,6 +937,73 @@ pub fn old_search_filter_next(f: SearchFilter) -> SearchFilter {
     }
 }
 
+pub struct ShuffleStep {
+    pub seed: u64 = 0
+    pub pos: u64 = 0
+}
+
+pub fn shuffle_step(seed: u64, len: u64, cur: u64) -> ShuffleStep {
+    let next_seed = seed.wrapping_mul(6364136223846793005u64).wrapping_add(1442695040888963407u64)
+    let pos: u64 = 0u64
+    if len > 0u64 {
+        pos = (next_seed >> 33u64) % len
+        if len > 1u64 && pos == cur { pos = (pos + 1u64) % len }
+    }
+    ShuffleStep { seed: next_seed, pos }
+}
+
+/// Next automatic queue position without committing the shuffle seed. The audio
+/// bridge uses this to preload exactly the track that AudioAdvanced later commits.
+pub fn State.automatic_next_pos(s: State) -> Option<u64> {
+    if s.queue.is_empty() || s.queue_pos >= s.queue.len() { return .None }
+    if s.repeat is .One { return .Some(s.queue_pos) }
+    if s.shuffle && s.queue.len() > 1u64 {
+        let step = shuffle_step(s.shuffle_seed, s.queue.len(), s.queue_pos)
+        return .Some(step.pos)
+    }
+    if s.queue_pos + 1u64 < s.queue.len() { return .Some(s.queue_pos + 1u64) }
+    if s.repeat is .All { return .Some(0u64) }
+    .None
+}
+
+/// Commit the shuffle cursor and return the same automatic next position that
+/// automatic_next_pos predicted before the commit.
+pub fn State.commit_automatic_next_pos(mut s: State) -> Option<u64> {
+    if s.queue.is_empty() || s.queue_pos >= s.queue.len() { return .None }
+    if s.repeat is .One { return .Some(s.queue_pos) }
+    if s.shuffle && s.queue.len() > 1u64 {
+        let step = shuffle_step(s.shuffle_seed, s.queue.len(), s.queue_pos)
+        s.shuffle_seed = step.seed
+        return .Some(step.pos)
+    }
+    if s.queue_pos + 1u64 < s.queue.len() { return .Some(s.queue_pos + 1u64) }
+    if s.repeat is .All { return .Some(0u64) }
+    .None
+}
+
+/// Manual next always advances playback: repeat-one only governs automatic
+/// end-of-track advancement, never an explicit user skip. Shuffle commits the
+/// same cursor step the automatic path would have predicted.
+priv fn State.manual_next_pos(mut s: State) -> u64 {
+    if s.shuffle && s.queue.len() > 1u64 {
+        let step = shuffle_step(s.shuffle_seed, s.queue.len(), s.queue_pos)
+        s.shuffle_seed = step.seed
+        return step.pos
+    }
+    if s.queue_pos + 1u64 < s.queue.len() { return s.queue_pos + 1u64 }
+    if s.repeat is .All || s.repeat is .One { return 0u64 }
+    s.queue.len() - 1u64
+}
+
+priv fn State.note_history(mut s: State, idx: u64) {
+    let next_hist: Vec<u64> = [idx]
+    for old in s.history {
+        if old != idx && next_hist.len() < 40u64 { next_hist.push(old) }
+    }
+    s.history = move next_hist
+    s.persist_dirty = true
+}
+
 priv fn State.play_track_now(mut s: State, idx: u64, start_ms: u64) {
     if idx >= s.fixture.tracks.len() { return }
     let t = s.fixture.tracks[idx]
@@ -828,12 +1014,7 @@ priv fn State.play_track_now(mut s: State, idx: u64, start_ms: u64) {
     s.audio_phase = .Playing
     s.audio_error = ""
     // History: move track to front, bounded to 40 entries.
-    let next_hist: Vec<u64> = [idx]
-    for old in s.history {
-        if old != idx && next_hist.len() < 40u64 { next_hist.push(old) }
-    }
-    s.history = move next_hist
-    s.persist_dirty = true
+    s.note_history(idx)
     s.orders.push(Order { kind: .Play, track_index: idx, start_ms: start, volume: s.effective_volume(), speed: s.playback_speed })
 }
 
@@ -939,6 +1120,7 @@ pub fn State.queue_move_up_row(mut s: State, pos: u64) {
     s.queue[pos] = a
     if s.queue_pos == pos { s.queue_pos = pos - 1u64 }
     else if s.queue_pos == pos - 1u64 { s.queue_pos = pos }
+    if s.audio_phase is .Playing || s.audio_phase is .Paused { s.orders.push(Order { kind: .PreloadNext }) }
 }
 
 pub fn State.queue_move_down_row(mut s: State, pos: u64) {
@@ -950,6 +1132,7 @@ pub fn State.queue_move_down_row(mut s: State, pos: u64) {
     s.queue[pos + 1u64] = a
     if s.queue_pos == pos { s.queue_pos = pos + 1u64 }
     else if s.queue_pos == pos + 1u64 { s.queue_pos = pos }
+    if s.audio_phase is .Playing || s.audio_phase is .Paused { s.orders.push(Order { kind: .PreloadNext }) }
 }
 
 pub fn State.playlist_move_up_row(mut s: State, row: u64) {
@@ -1069,6 +1252,7 @@ pub fn State.queue_remove_at(mut s: State, pos: u64) {
     } else {
         if pos < s.queue_pos { s.queue_pos -= 1u64 }
         if s.queue_pos >= s.queue.len() { s.queue_pos = s.queue.len() - 1u64 }
+        if s.audio_phase is .Playing || s.audio_phase is .Paused { s.orders.push(Order { kind: .PreloadNext }) }
     }
 }
 
@@ -1118,6 +1302,7 @@ pub fn State.apply_context_action(mut s: State, move msg: Msg) {
                 let pos = if s.queue.is_empty() { 0u64 } else if s.queue_pos + 1u64 < s.queue.len() { s.queue_pos + 1u64 } else { s.queue.len() }
                 s.queue = insert_at_u64(s.queue, pos, idx)
                 s.persist_dirty = true
+                if s.audio_phase is .Playing || s.audio_phase is .Paused { s.orders.push(Order { kind: .PreloadNext }) }
                 if s.current is .None && pos < s.queue.len() {
                     s.queue_pos = pos
                     s.current = .Some(idx)
@@ -1131,6 +1316,7 @@ pub fn State.apply_context_action(mut s: State, move msg: Msg) {
             if idx < s.fixture.tracks.len() {
                 s.queue.push(idx)
                 s.persist_dirty = true
+                if s.audio_phase is .Playing || s.audio_phase is .Paused { s.orders.push(Order { kind: .PreloadNext }) }
                 if s.current is .None {
                     s.queue_pos = s.queue.len() - 1u64
                     s.current = .Some(idx)
@@ -1168,7 +1354,26 @@ pub fn State.apply_context_action(mut s: State, move msg: Msg) {
     s.context_menu_open = false
 }
 
-pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+priv fn dispatch(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    // Persistence timer messages are infrastructure, not overlay input. They must
+    // pass even while auth/help/menu modals swallow normal user-visible messages;
+    // otherwise a mutation inside a modal can wedge dirty state until shutdown.
+    if msg is .PersistTick {
+        s.persist_ready = true
+        s.persist_scheduled = false
+        return
+    }
+    if msg is .Tick {
+        // The shell arms this one-second timer while playing or whenever state is
+        // dirty, so order-driven mutations (for example WAV/playlist imports applied
+        // after the originating click's dispatch) still reach disk within about one
+        // second instead of waiting for the next unrelated user interaction.
+        if s.persist_dirty {
+            s.persist_ready = true
+            s.persist_scheduled = false
+        }
+        return
+    }
     if s.auth_open {
         match move msg {
             .OpenAuth => s.auth_open = true
@@ -1262,7 +1467,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .AuthMockRefreshFail => { auth_apply(mut s.auth, .AuthMockRefreshFail); s.persist_dirty = true }
         .AuthCheckLive => { auth_apply(mut s.auth, .AuthCheckLive); s.persist_dirty = true }
         .AuthLogout => { auth_apply(mut s.auth, .AuthLogout); s.persist_dirty = true }
-        .PlaylistNameChanged(v) => { s.playlist_name_input = v; s.playlist_error = "" }
+        .PlaylistNameChanged(v) => { s.playlist_name_input = clip_chars(v, 96u64); s.playlist_error = "" }
         .RenamePlaylist => {
             let idx = s.playlist_idx
             let next = s.playlist_name_input.trim().clone()
@@ -1283,7 +1488,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
                 s.playlist_notice = t(s, "Плейлист переименован: ${old} → ${next}", "Playlist renamed: ${old} → ${next}")
             }
         }
-        .PlaylistDescChanged(v) => { s.playlist_desc_input = v; s.playlist_error = "" }
+        .PlaylistDescChanged(v) => { s.playlist_desc_input = clip_chars(v, 256u64); s.playlist_error = "" }
         .ApplyPlaylistDesc => {
             let idx = s.playlist_idx
             let next = s.playlist_desc_input.trim().clone()
@@ -1295,7 +1500,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
                 s.playlist_notice = if next.is_empty() { t(s, "Описание очищено", "Description cleared") } else { t(s, "Описание обновлено", "Description updated") }
             }
         }
-        .PlaylistCoverChanged(v) => { s.playlist_cover_input = v; s.playlist_error = "" }
+        .PlaylistCoverChanged(v) => { s.playlist_cover_input = clip_chars(v, 512u64); s.playlist_error = "" }
         .ApplyPlaylistCover => {
             if s.playlist_readonly(s.playlist_idx) { s.readonly_playlist_error(); return }
             let path = s.playlist_cover_input.trim().clone()
@@ -1450,8 +1655,8 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         }
         .FilterAll => { s.query = ""; s.library_filter = ""; s.playlist_filter = "" }
         .SetLibrarySort(sort) => { s.library_sort = sort }
-        .LibraryFilterChanged(v) => { s.library_filter = v }
-        .PlaylistFilterChanged(v) => { s.playlist_filter = v }
+        .LibraryFilterChanged(v) => { s.library_filter = clip_chars(v, 256u64) }
+        .PlaylistFilterChanged(v) => { s.playlist_filter = clip_chars(v, 256u64) }
         .PlaylistMoveUp(row) => {
             let idx = s.playlist_idx
             if idx < s.fixture.playlists.len() && s.playlist_readonly(idx) {
@@ -1504,18 +1709,14 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         }
         .Go(page) => {
             if page is .NowPlaying {
-                if s.current is .Some(_) { s.now_playing_queue = false; s.push_page(.NowPlaying) }
+                if s.current is .Some(_) { s.push_page(.NowPlaying); s.now_playing_queue = false }
             } else {
                 s.push_page(page)
                 if page is .Wave && s.wave_settings_open { s.wave_settings_open = false }
             }
         }
-        .NavBack => {
-            if !s.nav_history.is_empty() {
-                let prev = try { s.nav_history.pop()? } catch { std.NotFound { .. } => Page.Home }
-                s.page = prev
-            }
-        }
+        .NavBack => s.navigate_back()
+        .NavForward => s.navigate_forward()
         .ToggleSidebar => { s.sidebar_collapsed = !s.sidebar_collapsed; s.persist_dirty = true }
         .ToggleMiniplayer => { s.miniplayer_open = !s.miniplayer_open }
         .CyclePlaybackSpeed => {
@@ -1532,7 +1733,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             s.palette_open = !s.palette_open
             if s.palette_open { s.palette_query = "" }
         }
-        .PaletteQueryChanged(v) => { s.palette_query = v }
+        .PaletteQueryChanged(v) => { s.palette_query = clip_chars(v, 128u64) }
         .PaletteCommand(id) => {
             s.palette_open = false
             s.palette_query = ""
@@ -1544,38 +1745,49 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .CycleSearchFilter => { s.search_filter = old_search_filter_next(s.search_filter) }
         .SelectPlaylist(idx) => {
             if idx < s.fixture.playlists.len() {
+                s.push_page(.PlaylistDetail)
                 s.playlist_idx = idx
                 s.playlist_filter = ""
-                s.push_page(.PlaylistDetail)
             }
         }
         .OpenPlaylist(idx) => {
             if idx < s.fixture.playlists.len() {
+                s.push_page(.PlaylistDetail)
                 s.playlist_idx = idx
                 s.playlist_filter = ""
-                s.push_page(.PlaylistDetail)
             }
         }
         .OpenLiked => {
-            s.library_tab = .Tracks
             s.push_page(.Library)
+            s.library_tab = .Tracks
         }
-        .OpenArtist(name) => { s.detail_artist = name; s.push_page(.ArtistDetail) }
-        .OpenAlbum(name) => { s.detail_album = name; s.push_page(.AlbumDetail) }
+        .OpenArtist(name) => { s.push_page(.ArtistDetail); s.detail_artist = name }
+        .OpenAlbum(name) => { s.push_page(.AlbumDetail); s.detail_album = name }
         .FocusSearch => {
             s.push_page(.Search)
             cmds.focus(search_field_id())
             if !s.query.trim().is_empty() && s.search_phase is .Idle { s.start_search(mut cmds) }
         }
         .QueryChanged(next) => {
-            s.query = next
+            s.query = clip_chars(next, 256u64)
             s.search_gen += 1u64
             s.search_results = []
             s.search_error = ""
             if s.query.trim().is_empty() || query_length(s.query.trim()) < 2u64 {
                 s.search_phase = .Idle
+                s.search_suggestions = []
+                s.search_suggestion_query = ""
+                s.search_suggestion_track_count = 0u64
+                s.search_suggestion_match_count = 0u64
+                s.search_result_total = 0u64
             } else {
                 s.search_phase = .Loading
+                let q = s.query.clone()
+                let scan = s.scan_tracks_cached(q, 100u64)
+                s.search_suggestions = scan.indices
+                s.search_suggestion_match_count = scan.total
+                s.search_suggestion_query = s.query.clone()
+                s.search_suggestion_track_count = s.fixture.tracks.len()
                 cmds.after(std.time.millis(s.search_debounce_ms.to_i64()), .SearchFinish(s.search_gen))
             }
         }
@@ -1595,6 +1807,11 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             s.search_phase = .Idle
             s.search_results = []
             s.search_error = ""
+            s.search_suggestions = []
+            s.search_suggestion_query = ""
+            s.search_suggestion_track_count = 0u64
+            s.search_suggestion_match_count = 0u64
+            s.search_result_total = 0u64
             cmds.focus(search_field_id())
         }
         .SearchFinish(gen) => {
@@ -1604,14 +1821,21 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
                 s.search_results = []
                 s.search_error = query_error_text(s.query)
             } else {
-                let found = filter_tracks(s.fixture, s.query)
-                if found.is_empty() {
+                let scan = if s.search_suggestion_query == s.query && s.search_suggestion_track_count == s.fixture.tracks.len() {
+                    SearchScan { indices: s.search_suggestions.clone(), total: s.search_suggestion_match_count }
+                } else {
+                    let q = s.query.clone()
+                    s.scan_tracks_cached(q, 100u64)
+                }
+                if scan.total == 0u64 {
                     s.search_phase = .Empty
                     s.search_results = []
+                    s.search_result_total = 0u64
                     s.search_error = ""
                 } else {
                     s.search_phase = .Results
-                    s.search_results = move found
+                    s.search_results = scan.indices
+                    s.search_result_total = scan.total
                     s.search_error = ""
                     s.list_start = 0u64
                 }
@@ -1625,6 +1849,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             if idx >= s.fixture.tracks.len() { return }
             s.persist_dirty = true
             s.queue.push(idx)
+            if s.audio_phase is .Playing || s.audio_phase is .Paused { s.orders.push(Order { kind: .PreloadNext }) }
             if s.current is .None {
                 s.queue_pos = s.queue.len() - 1u64
                 s.current = .Some(idx)
@@ -1655,6 +1880,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             s.queue[pos] = a
             if s.queue_pos == pos { s.queue_pos = pos - 1u64 }
             else if s.queue_pos == pos - 1u64 { s.queue_pos = pos }
+            if s.audio_phase is .Playing || s.audio_phase is .Paused { s.orders.push(Order { kind: .PreloadNext }) }
         }
         .QueueMoveDown(pos) => {
             if pos + 1u64 >= s.queue.len() { return }
@@ -1665,6 +1891,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             s.queue[pos + 1u64] = a
             if s.queue_pos == pos { s.queue_pos = pos + 1u64 }
             else if s.queue_pos == pos + 1u64 { s.queue_pos = pos }
+            if s.audio_phase is .Playing || s.audio_phase is .Paused { s.orders.push(Order { kind: .PreloadNext }) }
         }
         .OpenTrackMenu(idx) => s.open_context_menu(.Track, idx)
         .OpenQueueMenu(row) => s.open_context_menu(.QueueRow, row)
@@ -1697,18 +1924,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         }
         .NextTrack => {
             if s.queue.is_empty() { return }
-            let pos: u64 = 0u64
-            if s.shuffle && s.queue.len() > 1u64 {
-                s.shuffle_seed = s.shuffle_seed.wrapping_mul(6364136223846793005u64).wrapping_add(1442695040888963407u64)
-                pos = (s.shuffle_seed >> 33u64) % s.queue.len()
-                if pos == s.queue_pos { pos = (pos + 1u64) % s.queue.len() }
-            } else if s.queue_pos + 1u64 < s.queue.len() {
-                pos = s.queue_pos + 1u64
-            } else if s.repeat is .All {
-                pos = 0u64
-            } else {
-                pos = s.queue.len() - 1u64
-            }
+            let pos = s.manual_next_pos()
             s.play_queue_pos(pos, 0u64)
         }
         .PrevTrack => {
@@ -1753,10 +1969,15 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             s.muted = !s.muted
             s.orders.push(Order { kind: .Volume, volume: s.effective_volume() })
         }
-        .ToggleShuffle => { s.shuffle = !s.shuffle; s.persist_dirty = true }
+        .ToggleShuffle => {
+            s.shuffle = !s.shuffle
+            s.persist_dirty = true
+            if s.audio_phase is .Playing || s.audio_phase is .Paused { s.orders.push(Order { kind: .PreloadNext }) }
+        }
         .CycleRepeat => {
             s.repeat = match s.repeat { .Off => .All, .All => .One, .One => .Off }
             s.persist_dirty = true
+            if s.audio_phase is .Playing || s.audio_phase is .Paused { s.orders.push(Order { kind: .PreloadNext }) }
         }
         .ToggleLikeCurrent => {
             if s.current is .Some(idx) { toggle_in_list(mut s.liked, idx); s.persist_dirty = true }
@@ -1790,23 +2011,21 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             if s.page is .NowPlaying {
                 s.now_playing_queue = false
                 if !s.nav_history.is_empty() {
-                    let prev = try { s.nav_history.pop()? } catch { std.NotFound { .. } => Page.Home }
-                    s.page = prev
+                    s.navigate_back()
                 } else { s.page = .Home }
             }
         }
         .OpenNowPlaying => {
-            if s.current is .Some(_) { s.now_playing_queue = false; s.push_page(.NowPlaying) }
+            if s.current is .Some(_) { s.push_page(.NowPlaying); s.now_playing_queue = false }
         }
         .OpenQueue => {
-            if s.current is .Some(_) { s.now_playing_queue = true; s.push_page(.NowPlaying) }
+            if s.current is .Some(_) { s.push_page(.NowPlaying); s.now_playing_queue = true }
         }
         .CloseNowPlaying => {
             if s.page is .NowPlaying {
                 s.now_playing_queue = false
                 if !s.nav_history.is_empty() {
-                    let prev = try { s.nav_history.pop()? } catch { std.NotFound { .. } => Page.Home }
-                    s.page = prev
+                    s.navigate_back()
                 } else { s.page = .Home }
             }
         }
@@ -1822,17 +2041,36 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .AudioEnded => {
             if s.audio_phase is .Stopped || s.audio_phase is .Error { return }
             if s.current is .None { return }
-            if s.repeat is .One {
-                let idx = s.current ?? 0u64
-                s.play_track_now(idx, 0u64)
-            } else if s.queue_pos + 1u64 < s.queue.len() {
-                s.play_queue_pos(s.queue_pos + 1u64, 0u64)
-            } else if s.repeat is .All && !s.queue.is_empty() {
-                s.play_queue_pos(0u64, 0u64)
+            let next = s.commit_automatic_next_pos()
+            if next is .Some(pos) {
+                s.play_queue_pos(pos, 0u64)
             } else {
                 s.audio_phase = .Stopped
                 s.position_ms = s.duration_ms
                 s.orders.push(Order { kind: .Stop })
+            }
+        }
+        .AudioAdvanced => {
+            // The native output has already crossed into the preloaded next PCM
+            // buffer. Advance only model/queue state here; restarting the bridge
+            // would reintroduce the gap this path exists to remove.
+            if s.audio_phase is .Stopped || s.audio_phase is .Error { return }
+            if s.current is .None { return }
+            let next = s.commit_automatic_next_pos()
+            if next is .Some(pos) && pos < s.queue.len() {
+                s.queue_pos = pos
+                let idx = s.queue[pos]
+                if idx < s.fixture.tracks.len() {
+                    s.current = .Some(idx)
+                    s.position_ms = 0u64
+                    s.duration_ms = s.fixture.tracks[idx].duration_ms
+                    s.audio_phase = .Playing
+                    s.audio_error = ""
+                    s.note_history(idx)
+                    s.preloaded_queue_pos = -1i64
+                    s.preloaded_track_index = -1i64
+                    s.orders.push(Order { kind: .PreloadNext })
+                }
             }
         }
         .AudioFailed(why) => {
@@ -1840,6 +2078,15 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             s.audio_error = why
             s.orders.push(Order { kind: .Stop })
         }
+        .PersistTick => { s.persist_ready = true; s.persist_scheduled = false }
+    }
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    dispatch(mut s, move msg, mut cmds)
+    if s.persist_dirty && !s.persist_scheduled && !s.persist_ready {
+        s.persist_scheduled = true
+        cmds.after(std.time.millis(300), .PersistTick)
     }
 }
 

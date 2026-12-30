@@ -1,0 +1,24 @@
+{
+  "generated_at": "2026-12-30T00:36:27Z",
+  "renderer": "Mesa lavapipe software Vulkan",
+  "checkpoint": {
+    "binary_sha256": "f0d600b2f7145a1666a9fe33930050ded66b63e6c15fa7b45d4396223e7ea0d6",
+    "cpu_median_percent_one_core": 0.0,
+    "cpu_p95_percent_one_core": 0.0,
+    "rss_start_mib": 153.109,
+    "rss_end_mib": 153.109,
+    "pss_end_mib": 97.766,
+    "threads_end": 38,
+    "assertion": "settled paused synthetic playback has no 1 Hz progress redraw timer; CPU should settle near zero apart from rare input/timer noise"
+  },
+  "latest": {
+    "binary_sha256": "178d541f443d335027a6eb28aafd5d5e4b0abd899e15b266aef99e38763de9d1",
+    "cpu_median_percent_one_core": 0.0,
+    "cpu_p95_percent_one_core": 0.0,
+    "rss_start_mib": 153.199,
+    "rss_end_mib": 153.199,
+    "pss_end_mib": 97.888,
+    "threads_end": 38,
+    "assertion": "settled paused synthetic playback has no 1 Hz progress redraw timer; CPU should settle near zero apart from rare input/timer noise"
+  }
+}

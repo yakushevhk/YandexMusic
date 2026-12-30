@@ -89,8 +89,14 @@ fn save_local_state(mut s: State, state_dir: str) needs { std.sys.Fs } {
     }
     if ok {
         s.persist_dirty = false
+        s.persist_ready = false
+        s.persist_scheduled = false
         s.stateio_status = ""
     } else {
+        // Do not spin on a full/unwritable disk: the next user mutation can
+        // schedule another coalesced write, and app shutdown still flushes once.
+        s.persist_ready = false
+        s.persist_scheduled = false
         s.stateio_status = "could not write local state"
     }
 }
@@ -259,12 +265,81 @@ fn import_audio_file(mut s: State, state_dir: str) needs { std.sys.Fs } {
         kind: "local"
     }
     s.fixture.tracks.push(tr)
+    s.rebuild_search_index()
     if s.playlist_idx < s.fixture.playlists.len() {
         s.fixture.playlists[s.playlist_idx].track_ids.push(id.clone())
     }
     s.persist_dirty = true
     s.playlist_error = ""
     s.playlist_notice = "Imported authorized local WAV as Local WAV import $n"
+}
+
+/// Decode and hand the predicted automatic successor to the native output while
+/// the current track is still playing. Preloading is bounded to one next track;
+/// speed-shifted playback intentionally falls back to the explicit end/restart path
+/// because the model duration is rate-adjusted only when a fresh Play order runs.
+fn preload_next_track(mut s: State, state_dir: str) needs { std.sys.Fs, AudioSys } {
+    if !(s.audio_phase is .Playing || s.audio_phase is .Paused) {
+        AudioSys.clear_next()
+        s.preloaded_queue_pos = -1i64
+        s.preloaded_track_index = -1i64
+        return
+    }
+    let remaining_ms = if s.duration_ms > s.position_ms { s.duration_ms - s.position_ms } else { 0u64 }
+    if remaining_ms > 15000u64 {
+        // Keep playback memory bounded in the common early/middle portion of a
+        // track. Fifteen seconds is ample decode lead time for local PCM even on
+        // the software-rendered test host; queue mutations near the boundary still
+        // refresh through this same order.
+        AudioSys.clear_next()
+        s.preloaded_queue_pos = -1i64
+        s.preloaded_track_index = -1i64
+        return
+    }
+    if s.playback_speed < 0.999 || s.playback_speed > 1.001 {
+        AudioSys.clear_next()
+        s.preloaded_queue_pos = -3i64
+        s.preloaded_track_index = -3i64
+        return
+    }
+    let next = s.automatic_next_pos()
+    if next is .None {
+        AudioSys.clear_next()
+        s.preloaded_queue_pos = -3i64
+        s.preloaded_track_index = -3i64
+        return
+    }
+    let pos = if next is .Some(p) { p } else { s.queue.len() }
+    if pos >= s.queue.len() {
+        s.preloaded_queue_pos = -3i64
+        s.preloaded_track_index = -3i64
+        return
+    }
+    let idx = s.queue[pos]
+    if idx >= s.fixture.tracks.len() {
+        s.preloaded_queue_pos = -3i64
+        s.preloaded_track_index = -3i64
+        return
+    }
+    if s.preloaded_queue_pos == pos.to_i64() && s.preloaded_track_index == idx.to_i64() { return }
+    AudioSys.clear_next()
+    s.preloaded_queue_pos = -3i64
+    s.preloaded_track_index = -3i64
+    let rel = s.fixture.tracks[idx].path
+    let path = if rel.starts_with("state:") {
+        let leaf = try { std.text.strip_prefix(rel, "state:")? } catch { std.NotFound { .. } => rel.clone() }
+        if leaf.contains("/") || leaf.contains("..") { "$state_dir/__invalid__" } else { "$state_dir/$leaf" }
+    } else {
+        "${s.fixture_dir}/$rel"
+    }
+    let bytes = try { std.sys.Fs.read(path)? } catch { std.sys.IoError { .. } => return }
+    let wav = try { decode_wav_fixture(bytes.view_of())? } catch { WavError { .. } => return }
+    if wav.rate == 0u32 || wav.channels == 0u32 { return }
+    let rc = AudioSys.queue_next(wav.samples.view_of(), wav.frames, wav.rate, wav.channels)
+    if rc == 0i32 {
+        s.preloaded_queue_pos = pos.to_i64()
+        s.preloaded_track_index = idx.to_i64()
+    }
 }
 
 fn handle_order(mut s: State, o: Order, state_dir: str) needs { std.sys.Fs, AudioSys } {
@@ -299,6 +374,13 @@ fn handle_order(mut s: State, o: Order, state_dir: str) needs { std.sys.Fs, Audi
             let rc = AudioSys.start(resampled.samples.view_of(), resampled.frames, src_rate, src_channels, start_frame, o.volume)
             if rc != 0i32 {
                 fail_audio(mut s, audio_error_text())
+            } else {
+                let st = AudioStatus {}
+                AudioSys.status(mut st)
+                s.audio_generation = st.generation
+                s.preloaded_queue_pos = -1i64
+                s.preloaded_track_index = -1i64
+                preload_next_track(mut s, state_dir)
             }
         }
         .Pause => AudioSys.pause(1u8)
@@ -313,6 +395,7 @@ fn handle_order(mut s: State, o: Order, state_dir: str) needs { std.sys.Fs, Audi
             }
         }
         .Volume => AudioSys.volume(o.volume)
+        .PreloadNext => preload_next_track(mut s, state_dir)
         .ExportPlaylist => export_playlist_files(mut s, state_dir)
         .ImportPlaylist => import_playlist_file(mut s, state_dir)
         .ImportAudio => import_audio_file(mut s, state_dir)
@@ -333,6 +416,15 @@ fn poll_audio(mut s: State) -> u8 needs { AudioSys } {
         s.audio_phase = .Error
         s.audio_error = audio_error_text()
         return 3u8
+    }
+    if st.generation != s.audio_generation && s.audio_generation != 0u64 {
+        s.audio_generation = st.generation
+        return 4u8
+    }
+    if s.audio_phase is .Playing && s.preloaded_track_index == -1i64 && s.duration_ms > 0u64 {
+        let pos_estimate = if st.total_frames > 0u64 && st.rate > 0u32 { (st.position_frames.to_f64() * 1000.0 / st.rate.to_f64()).to_u64() } else { s.position_ms }
+        let remaining = if s.duration_ms > pos_estimate { s.duration_ms - pos_estimate } else { 0u64 }
+        if remaining <= 15000u64 { s.orders.push(Order { kind: .PreloadNext }) }
     }
     let changed = false
     if st.total_frames > 0u64 && st.rate > 0u32 {
@@ -379,7 +471,7 @@ fn run_app() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, AudioSys } {
                     capacity: 4096
                 })
                 sh.on_change { i => .Resized { w: i.w, h: i.h, focused: i.focused, scale: i.scale } }
-                if s.audio_phase is .Playing { sh.every("tick", std.time.millis(1000), .Tick) }
+                if s.audio_phase is .Playing || s.persist_dirty { sh.every("tick", std.time.millis(1000), .Tick) }
             },
             { _id, s, mut v => draw(mut v, s) },
             { mut s, move m, mut c => on(mut s, move m, mut c) },
@@ -402,6 +494,11 @@ fn run_app() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, AudioSys } {
             on(mut s, .AudioEnded, mut cmds)
             apply_orders(mut s, state_dir)
             changed = true
+        } else if ev == 4u8 {
+            let cmds = ui.Cmds.new<Msg>()
+            on(mut s, .AudioAdvanced, mut cmds)
+            apply_orders(mut s, state_dir)
+            changed = true
         } else if ev == 1u8 || ev == 3u8 {
             changed = true
         }
@@ -410,13 +507,14 @@ fn run_app() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, AudioSys } {
             let _ = r.with_window(ui.app.MAIN) { mut w => let _ = w.set_theme(token_theme(s.theme)) }
             changed = true
         }
-        if s.persist_dirty {
+        if s.persist_dirty && s.persist_ready {
             save_local_state(mut s, state_dir)
             changed = true
         }
         if changed && r.is_open(ui.app.MAIN) { r.invalidate(ui.app.MAIN) }
         if !keep { break }
     }
+    if s.persist_dirty { save_local_state(mut s, state_dir) }
     result
 }
 

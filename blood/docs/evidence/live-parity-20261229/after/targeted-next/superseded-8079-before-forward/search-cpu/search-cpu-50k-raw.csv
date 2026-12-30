@@ -1,0 +1,13 @@
+app,trial,cpu_ms,wall_ms,rss_delta_mib,exact
+checkpoint,1,4520.0,1085.516,0.031,True
+latest,1,5030.0,1116.79,0.039,True
+latest,2,4960.0,1061.171,0.043,True
+checkpoint,2,5030.0,1132.998,0.035,True
+checkpoint,3,4400.0,1185.906,0.043,True
+latest,3,5210.0,1065.391,0.043,True
+latest,4,5120.0,1086.793,0.039,True
+checkpoint,4,4690.0,1114.003,0.027,True
+checkpoint,5,4660.0,1064.612,0.035,True
+latest,5,5230.0,1116.733,0.043,True
+latest,6,5360.0,1179.956,0.047,True
+checkpoint,6,4550.0,1603.543,0.035,True

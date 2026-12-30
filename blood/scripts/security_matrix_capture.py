@@ -80,7 +80,7 @@ def main() -> int:
             target=work/'outside-playlist.json'; target.write_text('{"id":"pl-outside","name":"Outside Playlist","description":"","track_ids":["tone-alpha"],"readonly":false}')
             os.symlink(target,state_dir/'playlist-export.json')
         shoot_case('playlist-symlink-rejected',symlink_playlist,744,320,no_playlist)
-        result={'schema':1,'boundary':'isolated local fixture/state only; fixed leaf names; no secrets/network/protected content','rows':rows,
+        result={'schema':1,'boundary':'isolated local fixture/state only; fixed leaf names; no secrets/network/protected content','blood_binary':str(Path(args.blood_binary).resolve()),'blood_binary_sha256':ev.sha256_file(Path(args.blood_binary)),'total':len(rows),'passed':sum(1 for r in rows if r['status'] == 'PASS'),'failed':sum(1 for r in rows if r['status'] == 'FAIL'),'rows':rows,
                 'source_invariants':['import handoff leaf is exactly state_dir/import.wav','playlist import handoff leaf is exactly state_dir/playlist-export.json','state: resolution rejects nested separators and dot-dot leaves',' WAV cap is 32 MiB; playlist/state JSON cap is 4 MiB']}
         (out/'security-matrix.json').write_text(json.dumps(result,indent=2)+'\n')
         print(json.dumps({'total':len(rows),'passed':sum(r['status']=='PASS' for r in rows),'failed':sum(r['status']=='FAIL' for r in rows)},indent=2))

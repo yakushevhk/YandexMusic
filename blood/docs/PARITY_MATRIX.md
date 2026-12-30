@@ -10,8 +10,8 @@ Status meanings:
 - **BLOCKED**: cannot be implemented/validated without an external contract, platform, or working reference runtime.
 - **UNSUPPORTED**: intentionally absent; the UI must not fake it.
 
-Primary physical evidence is `docs/evidence/live-parity-20261229/after/runtime-final7/interaction-audit/inventory-corrected.json`:
-**216 checks — 214 PASS, 0 FAIL, 1 BLOCKED, 1 PARTIAL**. Every row has before/after native-window evidence. Raw verifier output is preserved beside the corrected inventory; the correction only reclassifies the command-palette coordinate artifact after fresh final-binary reproduction.
+Primary physical evidence is `docs/evidence/live-parity-20261229/after/targeted-next/final/interaction-audit/interaction-audit/inventory.json`:
+**220 checks — 218 PASS, 0 FAIL, 1 BLOCKED, 1 PARTIAL** on exact final binary sha256 `178d541f443d335027a6eb28aafd5d5e4b0abd899e15b266aef99e38763de9d1`. Every row has before/after native-window evidence. The checkpoint-era audit (216 rows) is preserved at `after/runtime-final7/interaction-audit/inventory-corrected.json`.
 
 | # | Feature / flow | Final Blood state | Status / evidence |
 |---:|---|---|---|
@@ -35,19 +35,19 @@ Primary physical evidence is `docs/evidence/live-parity-20261229/after/runtime-f
 | 18 | Localization | RU/EN complete core shell; KK/UZ core shell/player vocabulary with English fallback | **PARTIAL** — four-language cycle physically visible, but KK/UZ are not full translations |
 | 19 | Responsive/high-DPI behavior | 600×520 compact rail, 1024×640/1024×800/1280/1440 layouts, resize messages; no fractional-scale native display available | **PASS tested sizes / BLOCKED true HiDPI** — Xvfb scale=1 only |
 | 20 | Accessibility/focus/modal behavior | Labels/roles on controls, keyboard activation, modal input blocking, Escape/back behavior, contrast tests | **PARTIAL** — meaningful subset verified; no full AccessKit/AT-SPI platform audit |
-| 21 | Deterministic error states | 401/403/429/451/timeout/offline/error loading, terminal and recovery states | **PASS** — `error-matrix-final` 7/7 |
-| 22 | Import/path/corruption security | Invalid/oversized/directory/symlink WAV and invalid/symlink playlist JSON rejected without writes | **PASS** — `security-matrix-final` 6/6 |
+| 21 | Deterministic error states | 401/403/429/451/timeout/offline/error loading, terminal and recovery states | **PASS** — `targeted-next/final/error-matrix` 7/7 on exact final hash |
+| 22 | Import/path/input/corruption security | Invalid/oversized/directory/symlink WAV and invalid/symlink playlist JSON rejected without writes; bounded text inputs prevent unbounded state/navigation copies | **PASS** — `targeted-next/final/security-matrix` 6/6 on exact final hash |
 | 23 | Mock auth/device-flow UX | Pending/approve/deny/expire/retry/invalid scope/refresh failure/logout/close/Escape, explicit non-real `MOCK-482913` | **PASS local mock** — 16 physical auth rows pass |
 | 24 | Real Yandex identity authorization | Official device-flow contract documented; transport intentionally disabled in this build | **BLOCKED** — no owner-registered client/approved minimal identity scope in this synthetic build; identity alone is not Music entitlement |
 | 25 | Live Yandex Music catalog/playback/lyrics/artwork | No unofficial endpoint replay, scraping, DRM/region bypass or protected content | **BLOCKED** — no partner-approved Music API contract/entitlement |
 | 26 | Real-account writes | Likes/library/playlists/history/account writes against real account | **BLOCKED/not implemented** — all mutations are isolated local fixture state |
 | 27 | Media keys/system playback integration | Linux desktop media-key bridge | **UNSUPPORTED** — not provided by current Blood Linux shell/app layer |
-| 28 | Large-list behavior | Search cap 100 results, library pagination 60 rows/page, measured 100/1k/10k fixtures | **PARTIAL** — pagination is real and fast, but viewport-recycling `ui.VList` virtualization is not yet adopted |
+| 28 | Large-list behavior | Search renders at most 100 rows while preserving exact total counts, library pagination 60 rows/page, measured 100/1k/10k/50k fixtures | **PARTIAL** — pagination is real and fast, but viewport-recycling `ui.VList` virtualization is not yet adopted |
 | 29 | Visual parity to Rust reference | Prior authorized synthetic reference screenshots compared side-by-side; contact sheets in visual evidence | **PARTIAL/BLOCKED fresh comparison** — release v1.0.3 renders blank on this host, so no fresh pixel-parity score is claimed |
 | 30 | Official original visual parity | Official desktop/web reference | **BLOCKED** — official client in this environment showed unauthenticated regional unavailability; no playback or protected content accessed |
 | 31 | Performance | Interleaved baseline/final Blood benchmark, corrected search pass, 15-minute soak, raw JSON/CSV | **PASS measured Blood-only / BLOCKED Rust runtime comparison** — see `BENCHMARKS.md`; blank Rust window is never converted into fake numbers |
 | 32 | Linux package | tar.gz with binary, patched wgpu library, fixtures, fonts, licenses, docs, SBOM and SHA256SUMS | **PASS after package smoke** — exact archive/hash in `BENCHMARKS.md` and package evidence |
-| 33 | Tests/static checks | `blood check --frozen --all-errors`, lint advice-only, 52/52 tests | **PASS** — final logs in evidence |
+| 33 | Tests/static checks | `blood check --frozen --all-errors`, lint advice-only, 69/69 tests (incl. cyrillic lower/clip regression tests) | **PASS** — final logs in evidence |
 | 34 | macOS ARM64 | Source-separated AudioQueue bridge and scripts | **BLOCKED** — no authorized macOS runner in this session; not compiled or claimed |
 | 35 | Windows | No supported Blood Windows application host for this client | **UNSUPPORTED/BLOCKED** |
 

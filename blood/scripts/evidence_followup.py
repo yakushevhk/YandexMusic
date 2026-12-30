@@ -354,7 +354,9 @@ class Sandbox:
         self.display = args.display
         self.work = Path(args.work).resolve()
         self.out = Path(args.out).resolve()
-        self.runtime = self.work / "followup-runtime"
+        # Keep the runtime root short: PulseAudio unix sockets fail silently when the
+        # nested evidence work path exceeds the 108-byte AF_UNIX pathname limit.
+        self.runtime = Path(f"/tmp/blood-evrt-{args.display.lstrip(':')}-{os.getpid()}")
         self.home = self.work / "followup-home"
         for p in (self.work, self.out, self.runtime, self.home, self.out / "logs"):
             p.mkdir(parents=True, exist_ok=True)
@@ -633,7 +635,10 @@ class Sandbox:
     def type_text(self, text: str, settle: float = 0.1, app: str = "blood") -> None:
         env = self.app_env(app)
         self.activate_app(env)
-        self.x("type", "--clearmodifiers", "--delay", "5", text, env=env)
+        # xdotool remaps unused keysyms for non-ASCII input; a 5ms delay races the
+        # keymap propagation and can substitute the wrong Cyrillic character.
+        delay = "45" if any(ord(ch) > 127 for ch in text) else "12"
+        self.x("type", "--clearmodifiers", "--delay", delay, text, env=env)
         time.sleep(settle)
 
     def shot(self, path: Path) -> None:

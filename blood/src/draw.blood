@@ -1516,9 +1516,13 @@ priv fn stat_card(mut v: ui.View<Msg>, p: Palette, key: str, value: str, label: 
 
 priv fn pager(mut v: ui.View<Msg>, s: State, p: Palette, start: u64, end: u64, total: u64) {
     v.row("pager", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
-        pill_text_btn(mut v, p, "more_tracks", t(s, "Показать ещё", "Show more"), .Secondary, .MoreTracks)
+        if start > 0u64 {
+            pill_text_btn(mut v, p, "less_tracks", t(s, "Назад", "Back"), .Secondary, .LessTracks)
+        }
+        if end < total {
+            pill_text_btn(mut v, p, "more_tracks", t(s, "Показать ещё", "Show more"), .Secondary, .MoreTracks)
+        }
         let st = ts(mut v, p.muted, 13.0, ui.FACE_REGULAR)
-        let _ = start
         v.text("count", "${end} / ${total}", st)
     })
 }
@@ -1675,7 +1679,7 @@ priv fn draw_search(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.The
                 v.field("q", t(s, "Трек, альбом, исполнитель", "Track, album, artist"), s.query, ui.FieldSpec { w: .Fill, h: .Fixed { pt: 24.0 }, style: fst }, |move next| .QueryChanged(move next))
             })
             if query_length(s.query.trim()) >= 2u64 && (s.search_phase is .Loading || s.search_phase is .Idle) {
-                let suggestions = filter_tracks(s.fixture, s.query)
+                let suggestions = s.search_suggestions
                 if !suggestions.is_empty() {
                     let sug_st = v.style(ui.Style { bg: .Some(p.panel2), border_w: 1.0, border: .Some(p.border), radius: 12.0, pad: ui.Insets.all(6.0) })
                     v.col("search_suggestions", ui.Box { w: .Fill, h: .Hug, gap: 2.0, style: sug_st }, |mut v| {
@@ -1751,12 +1755,13 @@ priv fn draw_search(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.The
                 }
                 .Results => {
                     v.col("search_results_wrap", ui.Box { w: .Fill, h: .Hug, gap: 12.0, pad: ui.Insets { left: if dense_h { 16.0 } else { 32.0 }, top: 12.0, right: if dense_h { 16.0 } else { 32.0 }, bottom: 24.0 } }, |mut v| {
-                        let count = s.search_results.len()
+                        let count = s.search_result_total
                         let cst = ts(mut v, p.muted, 13.0, ui.FACE_REGULAR)
                         v.text("count", "${count} результатов", cst)
                         if s.search_filter is .Tracks || s.search_filter is .All {
                             v.col("result_rows", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }, |mut v| {
-                                let limit = if count > 100u64 { 100u64 } else { count }
+                                let available = s.search_results.len()
+                                let limit = if available > 100u64 { 100u64 } else { available }
                                 for i in 0..limit {
                                     let idx = s.search_results[i]
                                     track_row(mut v, s, p, "srow_${i}", idx, i, true)
@@ -2039,8 +2044,10 @@ priv fn draw_nonmusic(mut v: ui.View<Msg>, s: State, p: Palette) {
 
 priv fn detail_nav_row(mut v: ui.View<Msg>, s: State, p: Palette) {
     v.row("detail_nav", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
-        icon_button(mut v, p, "back", t(s, "Назад", "Back"), .ChevronL, 18.0, 32.0, 32.0, p.text, !s.nav_history.is_empty(), .NavBack)
-        icon_button(mut v, p, "forward", t(s, "Вперёд", "Forward"), .ChevronR, 18.0, 32.0, 32.0, p.muted, false, .Noop)
+        let back_enabled = !s.nav_history.is_empty()
+        let forward_enabled = !s.nav_forward.is_empty()
+        icon_button(mut v, p, "back", t(s, "Назад", "Back"), .ChevronL, 18.0, 32.0, 32.0, if back_enabled { p.text } else { p.muted }, back_enabled, .NavBack)
+        icon_button(mut v, p, "forward", t(s, "Вперёд", "Forward"), .ChevronR, 18.0, 32.0, 32.0, if forward_enabled { p.text } else { p.muted }, forward_enabled, .NavForward)
     })
 }
 
@@ -2289,11 +2296,16 @@ priv fn draw_artist_detail(mut v: ui.View<Msg>, s: State, p: Palette) {
             v.button_box("artist_filter_all", t(s, "Все", "All"), .Hug, .Fixed { pt: 32.0 }, chip, .FilterAll)
         })
         let tracks = s.artist_tracks(name)
+        let total = tracks.len()
+        let start = if s.list_start < total { s.list_start } else { 0u64 }
+        let end_raw = start + 60u64
+        let end = if end_raw > total { total } else { end_raw }
         v.col("artist_rows", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }, |mut v| {
-            for i in 0..tracks.len() {
+            for i in start..end {
                 track_row(mut v, s, p, "artist_row_${i}", tracks[i], i, true)
             }
         })
+        if total > 60u64 { pager(mut v, s, p, start, end, total) }
     })
 }
 
@@ -2318,11 +2330,16 @@ priv fn draw_album_detail(mut v: ui.View<Msg>, s: State, p: Palette) {
             })
         })
         let tracks = s.album_tracks(name)
+        let total = tracks.len()
+        let start = if s.list_start < total { s.list_start } else { 0u64 }
+        let end_raw = start + 60u64
+        let end = if end_raw > total { total } else { end_raw }
         v.col("album_rows", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }, |mut v| {
-            for i in 0..tracks.len() {
+            for i in start..end {
                 track_row(mut v, s, p, "album_row_${i}", tracks[i], i, true)
             }
         })
+        if total > 60u64 { pager(mut v, s, p, start, end, total) }
     })
 }
 
@@ -2351,10 +2368,17 @@ priv fn draw_queue_page(mut v: ui.View<Msg>, s: State, p: Palette) {
         if s.queue.is_empty() {
             empty_state(mut v, s, p, "queue_empty", t(s, "Очередь пуста", "Queue is empty"), t(s, "Запустите трек — следующие композиции появятся здесь.", "Start a track — upcoming songs will appear here."))
         } else {
-            v.col("queue_rows", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }, |mut v| {
-                for i in 0..s.queue.len() {
-                    queue_row(mut v, s, p, "qrow_${i}", s.queue[i], i, s.current is .Some(cur) && cur == s.queue[i] && s.queue_pos == i)
-                }
+            v.scroll("queue_scroll", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }, |mut v| {
+                let total = s.queue.len()
+                let start = if s.list_start < total { s.list_start } else { 0u64 }
+                let end_raw = start + 60u64
+                let end = if end_raw > total { total } else { end_raw }
+                v.col("queue_rows", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }, |mut v| {
+                    for i in start..end {
+                        queue_row(mut v, s, p, "qrow_${i}", s.queue[i], i, s.current is .Some(cur) && cur == s.queue[i] && s.queue_pos == i)
+                    }
+                })
+                if total > 60u64 { pager(mut v, s, p, start, end, total) }
             })
         }
     })
@@ -2397,6 +2421,92 @@ priv fn draw_now_playing_page(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.
     }
 }
 
+
+priv const YANDEX_SLIDER_HEIGHT: f32 = 24.0
+priv const YANDEX_SLIDER_TRACK_H: f32 = 4.0
+priv const YANDEX_SLIDER_THUMB: f32 = 16.0
+priv const YANDEX_SLIDER_PAGE_STEPS: i64 = 10
+
+/// Accent-coloured slider matching the YandexFast palette while preserving the same
+/// pointer/keyboard contract as ui.kit.slider (drag, arrows, PageUp/Down, Home/End).
+priv fn yandex_slider(mut v: ui.View<Msg>, s: State, p: Palette, key: str, label: str, value: f32, spec: ui.kit.SliderSpec, tt: ui.tokens.Theme, on_change: |f32| -> Msg) {
+    let _ = tt
+    let width = if spec.width > 0.0 { spec.width } else { 180.0 }
+    let ratio = ui.kit.slider_ratio(value, spec)
+    let travel = width - YANDEX_SLIDER_THUMB
+    let thumb_x = travel * ratio
+    let fill_w = if ratio > 0.0 { thumb_x + YANDEX_SLIDER_THUMB * 0.5 } else { 0.0 }
+    let pct = std.f32.round(ratio * 100.0).to_u64()
+    let track_color = p.muted.with_alpha(0.32)
+    let thumb_bg = if s.theme is .Dark { p.text } else { ui.Color.from_rgb(0xffffffu32, 1.0) }
+    let thumb_border = p.muted.with_alpha(0.40)
+    let root_st = v.style(ui.Style { opacity: if spec.disabled { 0.45 } else { 1.0 } })
+    v.stack(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: YANDEX_SLIDER_HEIGHT }, style: root_st }, |mut v| {
+        let action_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+        let focus_owner = if spec.disabled {
+            v.col("action", ui.Box { w: .Fill, h: .Fill, style: action_st }, |mut v| {
+                v.describe_label(label)
+                v.describe_u64(ui.DISABLED, pct)
+            })
+            ui.NO_KEY
+        } else {
+            let owner = v.scope_id().child("action")
+            let inc_msg = on_change(ui.kit.slider_step_by(value, 1, spec))
+            let dec_msg = on_change(ui.kit.slider_step_by(value, -1, spec))
+            let page_inc = on_change(ui.kit.slider_step_by(value, YANDEX_SLIDER_PAGE_STEPS, spec))
+            let page_dec = on_change(ui.kit.slider_step_by(value, -YANDEX_SLIDER_PAGE_STEPS, spec))
+            let min_msg = on_change(ui.kit.slider_from_ratio(0.0, spec))
+            let max_msg = on_change(ui.kit.slider_from_ratio(1.0, spec))
+            v.button_box("action", "", .Fill, .Fill, action_st, inc_msg.clone())
+            v.describe_label(label)
+            v.describe_u64(0u8, pct)
+            let rtl = v.rtl()
+            v.on_drag(|ev: ui.DragEvent| -> Option<Msg> {
+                if ev.kind is .Cancel { return .None }
+                let span = ev.rect.w - YANDEX_SLIDER_THUMB
+                let r = if span > 0.0 { (ev.x - ev.rect.x - YANDEX_SLIDER_THUMB * 0.5) / span } else { 0.0 }
+                let next = ui.kit.slider_from_ratio(if rtl { 1.0 - r } else { r }, spec)
+                if next == value { .None } else { .Some(on_change(next)) }
+            })
+            v.on_key(if rtl { .Right } else { .Left }, ui.Mods {}, dec_msg.clone())
+            v.on_key(.Down, ui.Mods {}, move dec_msg)
+            v.on_key(if rtl { .Left } else { .Right }, ui.Mods {}, inc_msg.clone())
+            v.on_key(.Up, ui.Mods {}, move inc_msg)
+            v.on_key(.PageDown, ui.Mods {}, move page_dec)
+            v.on_key(.PageUp, ui.Mods {}, move page_inc)
+            v.on_key(.Home, ui.Mods {}, move min_msg)
+            v.on_key(.End, ui.Mods {}, move max_msg)
+            owner
+        }
+        v.stack("visual", ui.Box.fill(), |mut v| {
+            v.decorative()
+            v.row("track_row", ui.Box { w: .Fill, h: .Fill, align: .Center }, |mut v| {
+                let track_st = v.style(ui.Style { corners: .Capsule, bg: .Some(track_color), clip_children: true })
+                v.row("track", ui.Box { w: .Fill, h: .Fixed { pt: YANDEX_SLIDER_TRACK_H }, style: track_st }, |mut v| {
+                    let fill_st = v.style(ui.Style { corners: .Capsule, bg: .Some(p.yellow), opacity: if ratio > 0.0 { 1.0 } else { 0.0 } })
+                    v.col("fill", ui.Box { w: .Fixed { pt: fill_w }, h: .Fill, style: fill_st }, |mut _v| {})
+                })
+            })
+            let thumb_row_st = v.style(ui.Style {
+                pad: ui.Insets { left: thumb_x, top: 0.0, right: travel - thumb_x, bottom: 0.0 }
+            })
+            v.row("thumb_row", ui.Box { w: .Fill, h: .Fill, align: .Center, style: thumb_row_st }, |mut v| {
+                let thumb_st = v.style(ui.Style {
+                    corners: .Circle
+                    bg: .Some(thumb_bg)
+                    border_w: 1.0
+                    border: .Some(thumb_border)
+                    shadow_blur: 2.0
+                    shadow_dy: 0.5
+                    shadow_alpha: 0.24
+                    focus_for: focus_owner
+                })
+                v.col("thumb", ui.Box { w: .Fixed { pt: YANDEX_SLIDER_THUMB }, h: .Fixed { pt: YANDEX_SLIDER_THUMB }, style: thumb_st }, |mut _v| {})
+            })
+        })
+    })
+}
+
 priv fn draw_now_playing_poster(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.Theme, track: Track, cover_size: f32, compact: bool) {
     let cur_idx = s.current ?? 0u64
     let h_style = if compact { v.style(ui.Style { bg: .Some(ui.Color.clear()) }) } else { v.style(ui.Style { bg: .Some(ui.Color.clear()) }) }
@@ -2427,7 +2537,7 @@ priv fn draw_now_playing_poster(mut v: ui.View<Msg>, s: State, p: Palette, tt: u
             let curst = ts(mut v, p.muted, 12.0, ui.FACE_MEDIUM)
             v.text("elapsed", format_time(s.position_ms), curst)
             let ratio = if s.duration_ms > 0u64 { clamp_f32(s.position_ms.to_f32() / s.duration_ms.to_f32(), 0.0, 1.0) } else { 0.0 }
-            ui.kit.slider(mut v, "np_seek", t(s, "Перемотка трека", "Track seek"), ratio, ui.kit.SliderSpec { min: 0.0, max: 1.0, step: 0.001, width: sw, disabled: s.duration_ms == 0u64 }, tt, |r| .SeekFraction(r))
+            yandex_slider(mut v, s, p, "np_seek", t(s, "Перемотка трека", "Track seek"), ratio, ui.kit.SliderSpec { min: 0.0, max: 1.0, step: 0.001, width: sw, disabled: s.duration_ms == 0u64 }, tt, |r| .SeekFraction(r))
             let durst = ts(mut v, p.muted, 12.0, ui.FACE_MEDIUM)
             v.text("duration", format_time(s.duration_ms), durst)
         })
@@ -2506,11 +2616,16 @@ priv fn draw_embedded_queue(mut v: ui.View<Msg>, s: State, p: Palette) {
                     v.col("next_title_wrap", ui.Box { w: .Fill, h: .Hug, pad: ui.Insets { left: 8.0, top: 24.0, right: 0.0, bottom: 4.0 } }, |mut v| {
                         v.text("next_title", t(s, "Далее в очереди", "Queuing"), next_st)
                     })
-                    for i in 0..s.queue.len() {
+                    let total = s.queue.len()
+                    let start = if s.list_start < total { s.list_start } else { 0u64 }
+                    let end_raw = start + 60u64
+                    let end = if end_raw > total { total } else { end_raw }
+                    for i in start..end {
                         if i == ci { continue }
                         let tidx = s.queue[i]
                         queue_row(mut v, s, p, "q_${i}", tidx, i, false)
                     }
+                    if total > 60u64 { pager(mut v, s, p, start, end, total) }
                 } else {
                     empty_state(mut v, s, p, "np_empty", t(s, "Очередь пуста", "Queue is empty"), t(s, "Запустите трек — следующие композиции появятся здесь.", "Start a track — upcoming songs will appear here."))
                 }
@@ -2608,7 +2723,7 @@ priv fn draw_player(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.The
                 let nano = s.w <= 560.0
                 let controls_gap = if s.w < 768.0 { 8.0 } else if s.w <= 1280.0 { 16.0 } else { 32.0 }
                 let left_w = if nano { 44.0 } else if micro { 140.0 } else if tiny { 150.0 } else if compact { 190.0 } else { 240.0 }
-                let right_w = if micro { 104.0 } else if tiny { 112.0 } else if compact { 172.0 } else { 240.0 }
+                let right_w = if micro { 104.0 } else if tiny { 112.0 } else if compact { 248.0 } else { 240.0 }
                 let cover_size = if micro { 36.0 } else if tiny { 48.0 } else { 64.0 }
                 v.row("player_content", ui.Box { w: .Fill, h: .Fill, gap: 0.0, align: .Center, pad: ui.Insets { left: 8.0, top: 0.0, right: 8.0, bottom: 0.0 } }, |mut v| {
                     // Left: current track info or empty region
@@ -2633,10 +2748,11 @@ priv fn draw_player(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.The
                     }
                     // Right controls
                     let right_pad = ui.Insets { left: 16.0, top: 0.0, right: 8.0, bottom: 0.0 }
+                    let right_gap = if compact { 8.0 } else { 16.0 }
                     let right_box = if compact {
-                        ui.Box { w: .Fixed { pt: right_w }, h: .Hug, align: .Center, justify: .End, gap: 16.0, pad: right_pad }
+                        ui.Box { w: .Fixed { pt: right_w }, h: .Hug, align: .Center, justify: .End, gap: right_gap, pad: right_pad }
                     } else {
-                        ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .End, gap: 16.0, pad: right_pad }
+                        ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .End, gap: right_gap, pad: right_pad }
                     }
                     v.row("right_controls", right_box, |mut v| {
                         if !tiny {
@@ -2647,6 +2763,7 @@ priv fn draw_player(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.The
                         }
                         icon_button(mut v, p, "overflow", t(s, "Дополнительные кнопки плеера", "More player controls"), .Sliders, 24.0, 32.0, 32.0, p.text, true, .Go(.Settings))
                         if !micro {
+                            yandex_slider(mut v, s, p, "volume_slider", t(s, "Громкость", "Volume"), s.volume, ui.kit.SliderSpec { min: 0.0, max: 1.0, step: 0.01, width: if compact { 48.0 } else { 64.0 }, disabled: false }, tt, |r| .VolumeChanged(r))
                             let muted = s.muted
                             icon_button(mut v, p, "volume_mute", if muted { t(s, "Включить звук", "Unmute") } else { t(s, "Выключить звук", "Mute") }, if muted { .VolumeOff } else { .Volume }, 24.0, 32.0, 32.0, p.text, true, .ToggleMute)
                         }
@@ -2947,6 +3064,8 @@ priv fn draw_keys(mut v: ui.View<Msg>, s: State) {
     v.key(ch('5'), cmd, .Go(.Settings))
     v.key(ch('6'), cmd, .Go(.Stations))
     v.key(.Tab, cmd, .CycleSearchFilter)
+    v.key(.Left, ui.Mods { opt: true }, .NavBack)
+    v.key(.Right, ui.Mods { opt: true }, .NavForward)
     v.key(ch('i'), cmd, .Go(.Home))
     // Plain aliases used by earlier interaction tests (still gated while typing).
     v.key(ch('1'), none, .Go(.Home))

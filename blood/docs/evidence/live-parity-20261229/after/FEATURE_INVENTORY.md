@@ -42,9 +42,9 @@ Generated from the final physical audit on 2026-12-29. This file is the index; t
 | Wave | play surface, customize overlay, mood/activity controls, close/Escape |
 | Library | 8 tabs, overview cards, liked hero, tracks/playlists/albums/artists/podcasts/history/statistics, filter field/clear, Added/A–Z/Oldest sort, pagination, create playlist |
 | Playlist detail | play, shuffle, like, pin, more, rename/apply, description/apply, cover/apply, private, add-current, delete/confirmation/undo, export, import, row play/like/remove/up/down/drag/context, filter |
-| Artist/album detail | play, shuffle, like/pin/more notices, rows, back/detail navigation |
+| Artist/album detail | play, shuffle, like/pin/more notices, rows, back/forward/detail navigation |
 | Search | focus Ctrl+F and `/`, typing, suggestions, results, empty/error/retry/clear, filters, result row play/context/add queue, long query |
-| Queue/player | play/pause/next/previous, seek, volume/mute, shuffle/repeat, like/dislike, queue open/jump/close, row like/remove/up/down/drag/context, clear, now-playing, miniplayer, playback speed |
+| Queue/player | play/pause/next/previous, seek, accessible volume slider plus keyboard volume/mute, shuffle/repeat, like/dislike, queue open/jump/close, row like/remove/up/down/drag/context, clear, now-playing, miniplayer, playback speed |
 | Settings | lite, crossfade unsupported state, playback speed, hotkeys, advanced, sidebar, equalizer honest unsupported panel, about, theme, language RU/EN/KK/UZ |
 | Auth overlay | mock start/approve/deny/expire/restart/invalid-scope/refresh/refresh-failure/retry/logout/live-boundary/close/Escape |
 | Command palette/keyboard/help | Ctrl+K including focused-field case, Unicode filtering, command activation, help overlay, Escape/back navigation |

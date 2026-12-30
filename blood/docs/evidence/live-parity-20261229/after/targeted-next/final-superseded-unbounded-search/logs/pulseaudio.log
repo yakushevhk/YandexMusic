@@ -1,0 +1,4 @@
+W: [pulseaudio] authkey.c: Failed to open cookie file '/home/ubuntu/.cache/yandexfast-blood/work/bench-targeted-final/followup-home/.config/pulse/cookie': No such file or directory
+W: [pulseaudio] authkey.c: Failed to load authentication key '/home/ubuntu/.cache/yandexfast-blood/work/bench-targeted-final/followup-home/.config/pulse/cookie': No such file or directory
+W: [pulseaudio] authkey.c: Failed to open cookie file '/home/ubuntu/.cache/yandexfast-blood/work/bench-targeted-final/followup-home/.pulse-cookie': No such file or directory
+W: [pulseaudio] authkey.c: Failed to load authentication key '/home/ubuntu/.cache/yandexfast-blood/work/bench-targeted-final/followup-home/.pulse-cookie': No such file or directory

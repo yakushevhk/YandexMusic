@@ -80,11 +80,11 @@ reference fallback; they are not same-fixture fresh measurements.
 | Build | Bytes | SHA-256 |
 |---|---:|---|
 | Exact main Blood baseline | 1,467,848 | `dc05028ee0fc53d2e8842c5a48f3bfb08e1aea1c5d99d777ebef269f6aaa4f02` |
-| Implemented Blood build | 1,653,496 | `f0d600b2f7145a1666a9fe33930050ded66b63e6c15fa7b45d4396223e7ea0d6` |
+| Final Blood build | 1,667,208 | `178d541f443d335027a6eb28aafd5d5e4b0abd899e15b266aef99e38763de9d1` |
 
-The implemented binary is larger than the exact baseline because it contains the added feature
+The final binary is larger than the exact baseline because it contains the added feature
 surface (context menus, drag reorder, import/export, persistence, palette, miniplayer, auth
-states, localization and validation). Size/performance trade-offs are measured in
+states, localization, validation, cached bounded search indexing, bounded paging, accessible slider controls, hardened atomic persistence, bounded back/forward navigation state with global Alt+Left/Alt+Right bindings, bounded text inputs, Linux gapless PCM handoff and repeat-one-correct manual skip semantics). Size/performance trade-offs are measured in
 `docs/BENCHMARKS.md`; no feature was deleted to improve numbers.
 
 ## Evidence environment

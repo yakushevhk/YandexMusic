@@ -16,8 +16,8 @@
 1280_home_player_next 660.0 705.0 44.0 44.0
 1280_home_player_repeat 720.0 711.0 32.0 32.0
 1280_home_player_like 768.0 705.0 44.0 44.0
-1280_home_player_queue 1103.0 711.0 32.0 32.0
-1280_home_player_overflow 1151.0 711.0 32.0 32.0
+1280_home_player_queue 1023.0 711.0 32.0 32.0
+1280_home_player_overflow 1071.0 711.0 32.0 32.0
 1280_home_player_volume 1199.0 711.0 32.0 32.0
 1280_home_player_current MISSING
 1280_home_wave_toggle 648.0769 294.0 229.84616 48.0
@@ -138,3 +138,4 @@
 1024_album_row0 269.0 376.0 690.0 64.0
 1024_chart_row0 269.0 188.61539 690.0 64.0
 1024_search_retry 566.5 255.69232 95.0 36.0
+1280_home_player_volume_slider 1104.0 715.0 64.0 24.0

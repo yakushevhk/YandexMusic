@@ -13,6 +13,7 @@ pub struct AudioStatus {
     pub paused: u8 = 0
     pub ended: u8 = 0
     pub error: u8 = 0
+    pub generation: u64 = 0
 }
 
 @derive(Eq)
@@ -103,6 +104,8 @@ pub fn decode_wav_fixture(data: [u8]) -> DecodedWav fails { WavError } {
 pub shareable extern service AudioSys {
     fn start(samples: [f32], frames: u64, rate: u32, channels: u32, start_frame: u64, volume: f32) -> i32 = "ym_audio_start"
     fn stop() = "ym_audio_stop"
+    fn queue_next(samples: [f32], frames: u64, rate: u32, channels: u32) -> i32 = "ym_audio_queue_next"
+    fn clear_next() = "ym_audio_clear_next"
     fn close() = "ym_audio_close"
     fn pause(paused: u8) = "ym_audio_pause"
     fn seek(frame: u64) -> i32 = "ym_audio_seek"

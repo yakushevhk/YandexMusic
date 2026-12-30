@@ -18,9 +18,10 @@ fi
 mkdir -p "$WORK/out" "$BUILD_HOME"
 AVAIL=$(df -B1 --output=avail "$WORK" | tail -1 | tr -d ' ')
 [ "$AVAIL" -ge 2147483648 ] || { echo "free disk below 2 GiB on $WORK" >&2; exit 1; }
-cat > "$WORK/wgpu-clang" <<'EOF'
+CLANG_BIN=${BLOOD_CLANG:-$(command -v clang || command -v clang-19 || printf clang)}
+cat > "$WORK/wgpu-clang" <<EOF
 #!/bin/sh
-exec clang -DUI_LINUX_HAS_WGPU=1 -I/usr/local/include -L/usr/local/lib "$@"
+exec $CLANG_BIN -DUI_LINUX_HAS_WGPU=1 -I/usr/local/include -L/usr/local/lib "\$@"
 EOF
 chmod 0755 "$WORK/wgpu-clang"
 

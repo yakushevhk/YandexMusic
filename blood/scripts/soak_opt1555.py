@@ -6,7 +6,7 @@ Samples RSS/PSS, process CPU, thread count and optional audio RMS every interval
 Writes JSON + CSV under <out>/perf/.
 """
 from __future__ import annotations
-import argparse, csv, json, statistics, sys, time
+import argparse, csv, hashlib, json, statistics, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_followup as ev  # noqa: E402
@@ -76,6 +76,8 @@ def main() -> int:
             post_delta = post[-1]["rss_mib_end"] - post[0]["rss_mib_end"]
             post_span = max(pys) - min(pys)
         res = {
+            "binary_sha256": hashlib.sha256(Path(args.blood_binary).read_bytes()).hexdigest(),
+            "renderer": "Mesa lavapipe software Vulkan",
             "seconds_requested": args.seconds,
             "interval_s": args.interval,
             "samples": samples,

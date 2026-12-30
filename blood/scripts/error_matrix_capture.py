@@ -64,6 +64,11 @@ def main() -> int:
         (out/"error-matrix.json").write_text(json.dumps({
             "schema":1,
             "boundary":"deterministic local fixture hooks only; no network, no real provider statuses",
+            "blood_binary":str(Path(args.blood_binary).resolve()),
+            "blood_binary_sha256":ev.sha256_file(Path(args.blood_binary)),
+            "total":len(rows),
+            "passed":sum(1 for r in rows if r["status"] == "PASS"),
+            "failed":sum(1 for r in rows if r["status"] == "FAIL"),
             "queries":rows,
         },indent=2)+"\n")
         print(json.dumps({"rows":len(rows),"passed":sum(r["status"]=="PASS" for r in rows),"out":str(out)},indent=2))
