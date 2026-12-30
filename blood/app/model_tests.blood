@@ -123,3 +123,45 @@ test "malformed JSON never traps" {
     assert parse_device_code("null").user_code == ""
     assert parse_stream_url("{}") == ""
 }
+
+test "presentation helpers handle hours, spaced initials and numeric strings" {
+    assert format_time_ms(3600000u64) == "1:00:00"
+    assert format_time_ms(3661000u64) == "1:01:01"
+    assert format_seconds(3725.0) == "1:02:05"
+    assert initials("Ada  Lovelace") == "AL"
+    assert initials("  grace   hopper ") == "GH"
+    let code = parse_device_code("{\"device_code\":\"d\",\"user_code\":\"U\",\"interval\":\"7\",\"expires_in\":\"900\"}")
+    assert code.interval == 7u64
+    assert code.expires_in == 900u64
+}
+
+test "html entities decode in titles and artists" {
+    let v = std.json.Value.parse("{\"id\":\"t1\",\"title\":\"Rock &amp; Roll &quot;Live&quot;\",\"artists\":[{\"name\":\"A &lt;3 B\"}]}") catch { _ => assert false }
+    let t = parse_track(v)
+    assert t.title == "Rock & Roll \"Live\""
+    assert t.artists == "A <3 B"
+}
+
+test "stream URL requires https and artist tracks parse" {
+    assert parse_stream_url("{\"result\":{\"downloadInfo\":{\"url\":\"http://evil/x.mp3\"}}}") == ""
+    assert parse_stream_url("{\"result\":{\"downloadInfo\":{\"urls\":[\"file:///x\",\"https://ok/x.mp3\"]}}}") == "https://ok/x.mp3"
+    let ts = parse_artist_tracks("{\"result\":{\"tracks\":[{\"id\":77,\"title\":\"Song\"},{\"title\":\"No id\"}]}}")
+    assert ts.len() == 1u64
+    assert ts[0].id == "77"
+}
+
+test "liked ids batching and result array merging" {
+    let ids: Vec<str> = []
+    for i in 0..150u64 { ids.push("${i}") }
+    assert likes_query_from_ids(ids).contains("149")
+    let first = likes_query_slice(ids, 0u64)
+    let second = likes_query_slice(ids, 100u64)
+    assert first.contains("99")
+    assert !first.contains("100")
+    assert second.contains("149")
+    assert !second.contains("99")
+    let merged = merge_result_arrays(["[{\"id\":\"a\"}]", "[{\"id\":\"b\"},{\"id\":\"c\"}]"])
+    assert merged == "[{\"id\":\"a\"},{\"id\":\"b\"},{\"id\":\"c\"}]"
+    let extracted = extract_result_array("{\"result\":[{\"title\":\"a ] b\",\"id\":\"x\"}],\"invocationInfo\":{\"req-id\":\"z\"}}")
+    assert extracted == "[{\"title\":\"a ] b\",\"id\":\"x\"}]"
+}

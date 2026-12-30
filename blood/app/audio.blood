@@ -133,7 +133,6 @@ pub fn Player.seek(mut p: Player, seconds: f64) needs { bloodkit.Mac, Av } {
     Av.seek(h, cm_from_seconds(target))
     p.current_s = target
     p.seeking = true
-    p.ready = p.ready
 }
 
 pub fn Player.set_volume(mut p: Player, v: f32) needs { bloodkit.Mac, Av } {

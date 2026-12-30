@@ -458,7 +458,11 @@ pub fn parse_liked_ids(json: str) -> Vec<str> {
 }
 
 pub fn likes_query_from_ids(ids: [str]) -> str {
-    likes_query_slice(ids, 0u64)
+    let out_parts: Vec<str> = []
+    for id in ids {
+        if !id.is_empty() { out_parts.push(id.clone()) }
+    }
+    std.text.join(out_parts, ",")
 }
 
 /// Comma-separated batch of up to 100 non-empty ids starting at `start`.

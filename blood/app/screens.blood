@@ -247,8 +247,7 @@ pub fn App.draw_home(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Th
         if c.in_view(row_y, 58.0) {
             let first = a.chart.get_cloned(0u64) ?? empty_track()
             a.draw_section_link(mut c, atlas, theme, x, row_y, cw, first.cover_uri, first.id.clone(), first.title.clone(),
-                                "Моя волна", "${plural_tracks(a.chart.len())} • чарт", ACT_NONE, 0u64, 0u64, "")
-            c.hit(x, row_y, cw, 58.0, ACT_NAV_VIBE, 0u64, 0u64, "")
+                                "Моя волна", "${plural_tracks(a.chart.len())} • чарт", ACT_NAV_VIBE, 0u64, 0u64, "")
             let chart_playing = false
             if a.current is .Some(cur) {
                 for t in a.chart { if t.id == cur.id { chart_playing = true } }

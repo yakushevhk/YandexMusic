@@ -46,6 +46,30 @@ pub fn App.frame(mut a: App, mut gpu: bloodkit.Gpu, input: bloodkit.Frame, mouse
     a.draw_sidebar(mut canvas, atlas, theme, top, bottom)
     a.draw_current_screen(mut canvas, atlas, theme, top, bottom)
     if !vibe {
+        // Mask the gutters around the content panel so partially scrolled
+        // rows can never bleed over the window edge, player or panel border.
+        let bg0 = ink_mix(theme.bg_top, theme.bg_bottom, 0.0)
+        let bg1 = ink_mix(theme.bg_top, theme.bg_bottom, 1.0)
+        let gx = panel_x
+        let gw = panel_w
+        // top strip (includes the top border line, redrawn below)
+        let ty = panel_y + 1.0
+        let cty = ty / input.height
+        canvas.grad(gx, 0.0, gw, ty, theme.bg_top, ink_mix(theme.bg_top, theme.bg_bottom, cty), 0.0, 0.0)
+        // bottom strip
+        let by = panel_y + panel_h - 1.0
+        let cby = std.f32.clamp(by / input.height, 0.0, 1.0)
+        canvas.grad(gx, by, gw, input.height - by, ink_mix(theme.bg_top, theme.bg_bottom, cby), theme.bg_bottom, 0.0, 0.0)
+        // right strip
+        let rx = panel_x + panel_w - 1.0
+        let cr = rx / input.width
+        canvas.rect(rx, panel_y + 1.0, input.width - rx, panel_h - 2.0, ink_mix(theme.bg_top, theme.bg_bottom, 0.5), 0.0)
+        let _ = (bg0, bg1, cr)
+        // panel border lines
+        canvas.rect(panel_x + 16.0, panel_y, panel_w - 32.0, 1.0, theme.edge, 0.0)
+        canvas.rect(panel_x + 16.0, panel_y + panel_h - 1.0, panel_w - 32.0, 1.0, theme.edge, 0.0)
+        canvas.rect(panel_x + panel_w - 1.0, panel_y + 16.0, 1.0, panel_h - 32.0, theme.edge, 0.0)
+        canvas.rect(panel_x, panel_y + 16.0, 1.0, panel_h - 32.0, theme.edge, 0.0)
         a.draw_player(mut canvas, atlas, theme)
     }
     if a.vol_open { a.draw_vol_popup(mut canvas, atlas, theme) }
@@ -475,10 +499,10 @@ pub fn App.draw_player(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
             ex += 20.0
         }
         icon_more(mut c, info_x + info_w + 20.0, py + 32.0, 20.0, theme.dim)
-        c.hit(info_x + info_w + 6.0, py + 18.0, 28.0, 28.0, ACT_QUEUE_OPEN, 0u64, 0u64, "")
-        let artist = ellipsize(atlas, .Body, if track.artists.is_empty() { "Неизвестный исполнитель" } else { track.artists }, info_w + 28.0)
+        let artist = ellipsize(atlas, .Body, if track.artists.is_empty() { "Неизвестный артист" } else { track.artists }, info_w + 28.0)
         c.text(atlas, .Body, artist, info_x, py + 56.0, theme.dim)
-        c.hit(px + 4.0, py + 4.0, info_x - px + info_w + 28.0, 60.0, ACT_OPEN_NOW, 0u64, 0u64, "")
+        c.hit(px + 4.0, py + 4.0, (info_x - px - 4.0) + info_w, 60.0, ACT_OPEN_NOW, 0u64, 0u64, "")
+        c.hit(info_x + info_w + 6.0, py + 18.0, 28.0, 28.0, ACT_QUEUE_OPEN, 0u64, 0u64, "")
     } else {
         c.grad(tx, py + 8.0, 64.0, 64.0, ink_hex(0x3D3D3D, 1.0), ink_hex(0x1B1B1B, 1.0), 6.0, 0.0)
         icon_music(mut c, tx + 32.0, py + 40.0, 30.0, theme.faint)

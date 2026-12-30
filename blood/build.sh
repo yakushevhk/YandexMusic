@@ -18,7 +18,6 @@ esac
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/"
-cp -R fonts "$app/Contents/Resources/" 2>/dev/null || true
 # shellcheck disable=SC2086
 blood $args build bloodmusic.main --opt 1 --lto thin -o "$app/Contents/MacOS/yandexmusic-blood"
 codesign --force --sign - "$app"

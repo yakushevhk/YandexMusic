@@ -202,29 +202,13 @@ fn handle_job(job: NetJob, token: str, cover_dir: str) -> NetReply
             let likes = curl_run("GET", "${API_BASE}/users/${uid}/likes/tracks?if-modified-since-revision=0", token, "", true)
             if !likes.ran || likes.status < 200u64 || likes.status >= 300u64 { return failed(job, move likes) }
             let ids = parse_liked_ids(likes.body)
-            let total = liked_ids_count(ids)
-            if total == 0u64 {
+            let query = likes_query_from_ids(ids)
+            if query.is_empty() {
                 let empty = HttpResult { ran: true, status: 200u64, body: "{\"result\":[]}", error: "" }
                 return replied(job, empty, true, "")
             }
-            let chunks: Vec<str> = []
-            let start: u64 = 0u64
-            let last_status: u64 = 200u64
-            while start < total {
-                let query = likes_query_slice(ids, start)
-                if query.is_empty() { break }
-                let form = "track-ids=${url_encode(query)}&with-positions=True"
-                let r = curl_run("POST", "${API_BASE}/tracks", token, form, true)
-                if !r.ran || r.status < 200u64 || r.status >= 300u64 {
-                    return failed(job, move r)
-                }
-                let arr = extract_result_array(r.body)
-                if !arr.is_empty() { chunks.push(arr) }
-                start += 100u64
-            }
-            let merged = merge_result_arrays(chunks)
-            let body = "{\"result\":${merged}}"
-            NetReply { id: job.id, kind: job.kind, ok: true, status: last_status, body, aux: "", error: "", epoch: job.epoch }
+            let form = "track-ids=${url_encode(query)}&with-positions=True"
+            post_api(job, "/tracks", token, form)
         }
         JOB_LIKED_ALBUMS => get_api(job, "/users/${job.arg}/likes/albums?rich=True", token),
         JOB_LIKED_ARTISTS => get_api(job, "/users/${job.arg}/likes/artists?rich=True", token),
