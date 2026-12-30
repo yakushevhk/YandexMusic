@@ -349,31 +349,54 @@ pub fn paint_search_large(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color, width:
     line(mut c, 14.9 * k, 14.9 * k, 20.5 * k, 20.5 * k, ink, width * k)
 }
 
-/// Procedural reference-style synthetic cover (not copyrighted artwork): colored square,
-/// yellow frame, diagonal accent line. Colours match the Rust fixture generator.
+/// Generative synthetic cover art (not copyrighted artwork): a curated duotone
+/// gradient mesh with index-varying blob placement. Deterministic per index.
 pub fn paint_cover(mut c: ui.canvas.Ctx, size: f32, index: u64) {
-    let r = (35u64 + (index * 23u64) % 160u64).to_u32()
-    let g = (48u64 + (index * 31u64) % 150u64).to_u32()
-    let b = (96u64 + (index * 17u64) % 130u64).to_u32()
-    let bg = ui.Color.from_rgb((r << 16u32) | (g << 8u32) | b, 1.0)
-    let yellow = ui.Color.from_rgb(0xf5dc23u32, 1.0)
-    let pink_comp = (70u64 + (index * 20u64) % 150u64).to_u32()
-    let pink = ui.Color.from_rgb(0xf50000u32 | (pink_comp << 8u32) | 0x78u32, 1.0)
-    fill_rect(mut c, 0.0, 0.0, size, size, bg)
-    let inset = size * 38.0 / 400.0
-    let bw = size * 10.0 / 400.0
-    let inner = size - inset * 2.0
-    // Frame as four filled bars.
-    fill_rect(mut c, inset, inset, inner, bw, yellow)
-    fill_rect(mut c, inset, size - inset - bw, inner, bw, yellow)
-    fill_rect(mut c, inset, inset, bw, inner, yellow)
-    fill_rect(mut c, size - inset - bw, inset, bw, inner, yellow)
-    let lw = size * 18.0 / 400.0
-    c.line(
-        pt(size * 78.0 / 400.0, size * 322.0 / 400.0),
-        pt(size * 322.0 / 400.0, size * 78.0 / 400.0),
-        stroke(pink, lw),
-    )
+    // Curated palettes: deep base + two luminous accents, all procedurally mixed.
+    let variant = index % 8u64
+    let base = ui.Color.from_rgb(if variant == 0u64 { 0x2a1a4eu32 } else if variant == 1u64 { 0x0c2a4au32 } else if variant == 2u64 { 0x4a1a2eu32 } else if variant == 3u64 { 0x142e1eu32 } else if variant == 4u64 { 0x3a2410u32 } else if variant == 5u64 { 0x1e1e4eu32 } else if variant == 6u64 { 0x3a1030u32 } else { 0x0f2e2eu32 }, 1.0)
+    let acc1 = ui.Color.from_rgb(if variant == 0u64 { 0x8b5cf6u32 } else if variant == 1u64 { 0x0ea5e9u32 } else if variant == 2u64 { 0xf43f5eu32 } else if variant == 3u64 { 0x10b981u32 } else if variant == 4u64 { 0xf59e0bu32 } else if variant == 5u64 { 0x6366f1u32 } else if variant == 6u64 { 0xd946efu32 } else { 0x14b8a6u32 }, 1.0)
+    let acc2 = ui.Color.from_rgb(if variant == 0u64 { 0xec4899u32 } else if variant == 1u64 { 0x67e8f9u32 } else if variant == 2u64 { 0xfb923cu32 } else if variant == 3u64 { 0xa3e635u32 } else if variant == 4u64 { 0xf87171u32 } else if variant == 5u64 { 0x38bdf8u32 } else if variant == 6u64 { 0xfb7185u32 } else { 0xfbbf24u32 }, 1.0)
+    let h1 = ((index * 2654435761u64 + 11u64) % 100003u64 % 1000u64).to_f32() / 1000.0
+    let h2 = ((index * 40503u64 + 77u64) % 65599u64 % 1000u64).to_f32() / 1000.0
+    let c1x = 0.18 + h1 * 0.30
+    let c1y = 0.16 + h2 * 0.24
+    let c2x = 0.86 - h2 * 0.28
+    let c2y = 0.88 - h1 * 0.26
+    // 4x4 cell mesh (32 triangles, well under the 128 cap): Gouraud-blended blobs.
+    let n: u64 = 5u64
+    let xs: [f32; 5] = [0.0; 5]
+    let ys: [f32; 5] = [0.0; 5]
+    for i in 0..n {
+        xs[i] = (i.to_f32() / 4.0) * size
+        ys[i] = (i.to_f32() / 4.0) * size
+    }
+    let colors: [ui.Color; 25] = [base; 25]
+    for iy in 0..n {
+        let v = iy.to_f32() / 4.0
+        for ix in 0..n {
+            let u = ix.to_f32() / 4.0
+            let col = base
+            col = blend_blob(col, u, v, c1x, c1y, 0.72, acc1, 1.0)
+            col = blend_blob(col, u, v, c2x, c2y, 0.78, acc2, 0.95)
+            col = blend_blob(col, u, v, 0.5, 1.15, 0.9, base, 0.55)
+            colors[iy * 5u64 + ix] = col
+        }
+    }
+    for iy in 0..4u64 {
+        for ix in 0..4u64 {
+            let i00 = iy * 5u64 + ix
+            let i10 = i00 + 1u64
+            let i01 = i00 + 5u64
+            let i11 = i01 + 1u64
+            let a = pt(xs[ix], ys[iy])
+            let b = pt(xs[ix + 1u64], ys[iy])
+            let d = pt(xs[ix + 1u64], ys[iy + 1u64])
+            let e = pt(xs[ix], ys[iy + 1u64])
+            c.tri(a, b, d, colors[i00], colors[i10], colors[i11], 0u32)
+            c.tri(a, d, e, colors[i00], colors[i11], colors[i01], 0u32)
+        }
+    }
 }
 
 /// Procedural radial flame/gradient scene close to the Rust Wave hero palette.

@@ -472,7 +472,7 @@ fn poll_audio(mut s: State) -> u8 needs { AudioSys } {
     if changed { 1u8 } else { 0u8 }
 }
 
-fn run_app(move live_ui: std.sync.Shared<std.sync.Mutex<LiveShared>>) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, AudioSys } {
+fn run_app(move live_ui: std.sync.Shared<std.sync.Mutex<LiveShared>>) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Process, AudioSys } {
     let dir = resolve_fixture_dir()
     let (fixture, fixture_err) = load_fixture(dir)
     let s = state_with_fixture(fixture, dir)
@@ -502,6 +502,7 @@ fn run_app(move live_ui: std.sync.Shared<std.sync.Mutex<LiveShared>>) -> u8 need
             },
             { _id, s, mut v => draw(mut v, s) },
             { mut s, move m, mut c =>
+                if m is .AuthStartLive || m is .AuthLogout { s.code_copied = false }
                 if m is .AuthStartLive {
                     std.sync.Shared.with_mutex(live_ui, { mut ls =>
                         ls.generation += 1u64
@@ -524,6 +525,7 @@ fn run_app(move live_ui: std.sync.Shared<std.sync.Mutex<LiveShared>>) -> u8 need
                         s.auth.mode = "live"
                         s.auth_busy = ls.want && !(ls.phase is .Authorized) && !(ls.phase is .Failed) && !(ls.phase is .Cancelled) && !(ls.phase is .Idle)
                         if ls.want && ls.phase is .Idle { s.auth_busy = true }
+                        if s.auth.user_code != ls.user_code { s.code_copied = false }
                         s.auth.user_code = ls.user_code.clone()
                         s.auth.verification_url = ls.verification_url.clone()
                         s.auth.expires_in_s = ls.expires_in_s
@@ -590,6 +592,25 @@ fn run_app(move live_ui: std.sync.Shared<std.sync.Mutex<LiveShared>>) -> u8 need
             let _ = r.with_window(ui.app.MAIN) { mut w => let _ = w.set_theme(token_theme(s.theme)) }
             changed = true
         }
+        if !s.copy_pending.is_empty() {
+            let text = s.copy_pending.clone()
+            s.copy_pending = ""
+            let _ = r.with_window(ui.app.MAIN) { mut w => let _ = w.clipboard_write(text.clone()) }
+            changed = true
+        }
+        if !s.open_url_pending.is_empty() {
+            let url = s.open_url_pending.clone()
+            s.open_url_pending = ""
+            let opener = if std.os.target() is .MacOs { "open" } else { "xdg-open" }
+            try {
+                // `open`/`xdg-open` return as soon as the browser takes the URL, so a
+                // bounded synchronous spawn never blocks the frame loop in practice.
+                let cmd = std.sys.shell_command("$opener \"$url\" >/dev/null 2>&1")
+                let _out = std.sys.Process.run_status(cmd)?
+                ()
+            } catch { _ => () }
+            changed = true
+        }
         if s.persist_dirty && s.persist_ready {
             save_local_state(mut s, state_dir)
             changed = true
@@ -625,7 +646,7 @@ pub fn main() -> u8 {
         let live_ui = live.share()
         scope {
             let worker = fork { live_auth_worker(move live.share(), live_config_dir) }
-            let code = provide { ui.WindowHost, AudioSys } {
+            let code = provide { ui.WindowHost, AudioSys, std.sys.SystemProcess } {
                 let c = run_app(move live_ui)
                 AudioSys.close()
                 c

@@ -757,7 +757,7 @@ priv fn draw_sidebar(mut v: ui.View<Msg>, s: State, p: Palette) {
         let liked_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(p.hover), pressed_bg: .Some(p.selected), radius: 8.0 })
         v.row("liked_pin", ui.Box { w: .Fill, h: .Fixed { pt: liked_h }, align: .Center, justify: if collapsed { .Center } else { .Start }, gap: 8.0, pad: if collapsed { ui.Insets.zero() } else { ui.Insets { left: 22.0, top: 0.0, right: 12.0, bottom: 0.0 } }, style: liked_st }, |mut v| {
             v.on_click(.OpenLiked)
-            cover_box(mut v, "cover", cover_sz, 0u64, 6.0)
+            cover_box(mut v, "cover", cover_sz, 0u64, 8.0)
             if !collapsed {
                 v.col("meta", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }, |mut v| {
                     let a = ts(mut v, p.text, 13.0, APP_FACE_MEDIUM)
@@ -778,7 +778,7 @@ priv fn draw_sidebar(mut v: ui.View<Msg>, s: State, p: Palette) {
                     let item_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(p.hover), pressed_bg: .Some(p.selected), radius: 8.0 })
                     v.row("pin_${i}", ui.Box { w: .Fill, h: .Fixed { pt: 56.0 }, align: .Center, gap: 8.0, pad: ui.Insets { left: 10.0, top: 0.0, right: 4.0, bottom: 0.0 }, style: item_st }, |mut v| {
                         v.on_click(.OpenPlaylist(i))
-                        cover_box(mut v, "cover", 40.0, 0u64, 6.0)
+                        cover_box(mut v, "cover", 40.0, 0u64, 8.0)
                         v.col("meta", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }, |mut v| {
                             let a = ts(mut v, p.text, 12.0, APP_FACE_MEDIUM)
                             let clip_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), clip_children: true })
@@ -796,7 +796,7 @@ priv fn draw_sidebar(mut v: ui.View<Msg>, s: State, p: Palette) {
                     let item_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(p.hover), pressed_bg: .Some(p.selected), radius: 8.0 })
                     v.row("pin_al_${i}", ui.Box { w: .Fill, h: .Fixed { pt: 56.0 }, align: .Center, gap: 8.0, pad: ui.Insets { left: 10.0, top: 0.0, right: 4.0, bottom: 0.0 }, style: item_st }, |mut v| {
                         v.on_click(.OpenAlbum(tr.album.clone()))
-                        cover_box(mut v, "cover", 40.0, i, 6.0)
+                        cover_box(mut v, "cover", 40.0, i, 8.0)
                         v.col("meta", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }, |mut v| {
                             let a = ts(mut v, p.text, 12.0, APP_FACE_MEDIUM)
                             let clip_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), clip_children: true })
@@ -814,7 +814,7 @@ priv fn draw_sidebar(mut v: ui.View<Msg>, s: State, p: Palette) {
                     let item_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(p.hover), pressed_bg: .Some(p.selected), radius: 8.0 })
                     v.row("pin_ar_${i}", ui.Box { w: .Fill, h: .Fixed { pt: 56.0 }, align: .Center, gap: 8.0, pad: ui.Insets { left: 10.0, top: 0.0, right: 4.0, bottom: 0.0 }, style: item_st }, |mut v| {
                         v.on_click(.OpenArtist(tr.artist.clone()))
-                        cover_box(mut v, "cover", 40.0, i, 6.0)
+                        cover_box(mut v, "cover", 40.0, i, 8.0)
                         v.col("meta", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }, |mut v| {
                             let a = ts(mut v, p.text, 12.0, APP_FACE_MEDIUM)
                             let clip_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), clip_children: true })
@@ -843,7 +843,9 @@ priv fn draw_sidebar(mut v: ui.View<Msg>, s: State, p: Palette) {
             })
             if !collapsed {
                 let nm = ts(mut v, p.text, 14.0, APP_FACE_MEDIUM)
-                let who = if s.auth.has_session { "Mock Yandex" } else { "Local Fixture" }
+                let who = if !s.auth.account.is_empty() && s.auth.mode == "live" {
+                    ellipsize(s.auth.account, 24u64)
+                } else if s.auth.has_session { "Mock Yandex" } else { "Local Fixture" }
                 v.text("name", who, nm)
             }
             v.describe_label(t(s, "Аккаунт и авторизация", "Account and authorization"))
@@ -1266,7 +1268,7 @@ priv fn liked_hero(mut v: ui.View<Msg>, s: State, p: Palette, card_bg: bool, pla
     })
     v.row("liked_hero", ui.Box { w: .Fill, h: .Fixed { pt: 88.0 }, align: .Center, gap: 16.0, style: st }, |mut v| {
         if play_on_click { v.on_click(.PlayLiked) } else { v.on_click(.OpenLiked) }
-        cover_box(mut v, "cover", 72.0, 0u64, 6.0)
+        cover_box(mut v, "cover", 72.0, 0u64, 8.0)
         v.col("meta", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }, |mut v| {
             let tst = ts(mut v, p.text, 20.0, APP_FACE_SEMIBOLD)
             v.text("title", t(s, "Мне нравится", "My Favorites"), tst)
@@ -1290,7 +1292,7 @@ priv fn preview_row(mut v: ui.View<Msg>, s: State, p: Palette, key: str, idx: u6
     })
     v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 64.0 }, align: .Center, gap: 12.0, style: st }, |mut v| {
         v.on_click(.PlayTrack(idx))
-        cover_box(mut v, "cover", 40.0, idx, 6.0)
+        cover_box(mut v, "cover", 40.0, idx, 8.0)
         v.col("meta", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }, |mut v| {
             let tmax: u64 = if two_col {
                 if tr.kind == "podcast" { 16u64 } else if tr.kind == "audiobook" { 30u64 } else { 56u64 }
@@ -1593,7 +1595,7 @@ priv fn playlist_card(mut v: ui.View<Msg>, s: State, p: Palette, key: str, idx: 
     let count = if idx < s.fixture.playlists.len() { s.fixture.playlists[idx].track_ids.len() } else { 0u64 }
     v.col(key, ui.Box { w: .Fixed { pt: size }, h: .Hug, gap: 8.0 }, |mut v| {
         if openable { v.on_click(.OpenPlaylist(idx)) }
-        cover_box(mut v, "cover", size, 0u64, 6.0)
+        cover_box(mut v, "cover", size, idx * 3u64 + 1u64, 10.0)
         let tst = ts(mut v, p.text, 13.0, APP_FACE_SEMIBOLD)
         v.text("title", ellipsize(name, if size < 120.0 { 18u64 } else { 24u64 }), tst)
         let sst = ts(mut v, p.muted, 13.0, APP_FACE_MEDIUM)
@@ -1605,7 +1607,7 @@ priv fn playlist_card(mut v: ui.View<Msg>, s: State, p: Palette, key: str, idx: 
 priv fn album_card(mut v: ui.View<Msg>, s: State, p: Palette, key: str, title: str, artist: str, idx: u64, size: f32, openable: bool) {
     v.col(key, ui.Box { w: .Fixed { pt: size }, h: .Hug, gap: 8.0 }, |mut v| {
         if openable { v.on_click(.OpenAlbum(title.clone())) }
-        cover_box(mut v, "cover", size, idx, 6.0)
+        cover_box(mut v, "cover", size, idx, 8.0)
         let tst = ts(mut v, p.text, 13.0, APP_FACE_SEMIBOLD)
         v.text("title", ellipsize(title, 24u64), tst)
         let sst = ts(mut v, p.muted, 13.0, APP_FACE_MEDIUM)
@@ -1645,7 +1647,7 @@ priv fn track_row(mut v: ui.View<Msg>, s: State, p: Palette, key: str, idx: u64,
         v.on_click(.PlayTrack(idx))
         v.on_right_click(.OpenTrackMenu(idx))
         if show_cover {
-            cover_box(mut v, "cover", 40.0, idx, 6.0)
+            cover_box(mut v, "cover", 40.0, idx, 8.0)
         } else {
             let nst = ts(mut v, p.dim, 12.0, ui.FACE_TABULAR_MONO)
             v.col("num", ui.Box { w: .Fixed { pt: 24.0 }, h: .Hug, align: .Center }, |mut v| { v.text("n", "${number + 1u64}", nst) })
@@ -2154,7 +2156,7 @@ priv fn draw_playlist_detail(mut v: ui.View<Msg>, s: State, p: Palette) {
         detail_nav_row(mut v, s, p)
         let header_st = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
         v.row("pl_head", ui.Box { w: .Fill, h: .Hug, gap: 32.0, align: .Start, style: header_st }, |mut v| {
-            cover_box(mut v, "pl_cover", 204.0, 0u64, 8.0)
+            cover_box(mut v, "pl_cover", 204.0, 0u64, 12.0)
             v.col("pl_meta", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }, |mut v| {
                 let kind = ts(mut v, p.text, 12.0, APP_FACE_MEDIUM)
                 v.text("kind", t(s, "ПЛЕЙЛИСТ", "PLAYLIST"), kind)
@@ -2281,7 +2283,7 @@ priv fn draw_playlist_detail(mut v: ui.View<Msg>, s: State, p: Palette) {
                     v.row("pl_row_${i}", ui.Box { w: .Fill, h: .Fixed { pt: 56.0 }, align: .Center, gap: 12.0, style: row_st }, |mut v| {
                         v.on_click(.PlayFromPlaylist { playlist: idx, track: tidx })
                         v.on_right_click(.OpenPlaylistTrackMenu(i))
-                        cover_box(mut v, "cover", 40.0, tidx, 6.0)
+                        cover_box(mut v, "cover", 40.0, tidx, 8.0)
                         v.col("meta", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }, |mut v| {
                             let tr = s.fixture.tracks[tidx]
                             let tst = ts(mut v, p.text, 14.0, APP_FACE_MEDIUM)
@@ -2612,7 +2614,7 @@ priv fn queue_row(mut v: ui.View<Msg>, s: State, p: Palette, key: str, idx: u64,
     v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 56.0 }, align: .Center, gap: 10.0, style: st }, |mut v| {
         v.on_click(.QueueJump(pos))
         v.on_right_click(.OpenQueueMenu(pos))
-        cover_box(mut v, "cover", 40.0, idx, 6.0)
+        cover_box(mut v, "cover", 40.0, idx, 8.0)
         v.col("meta", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }, |mut v| {
             let maxc: u64 = if s.w < 1100.0 { 24u64 } else { 34u64 }
             let tst = ts(mut v, p.text, 14.0, APP_FACE_MEDIUM)
@@ -2834,7 +2836,7 @@ priv fn player_track_info(mut v: ui.View<Msg>, s: State, p: Palette, cover_size:
         let idx = s.current ?? 0u64
         v.row("current_track", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 12.0 }, |mut v| {
             v.on_click(.OpenNowPlaying)
-            cover_box(mut v, "cover", cover_size, idx, 6.0)
+            cover_box(mut v, "cover", cover_size, idx, 8.0)
             v.col("meta", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }, |mut v| {
                 let title_color = if p.black == ui.Color.from_rgb(0x000000u32, 1.0) { ui.Color.from_rgb(0xffffffu32, 1.0) } else { ui.Color.from_rgb(0x1a1a1au32, 1.0) }
                 let tst = ts(mut v, title_color, 14.0, APP_FACE_MEDIUM)
@@ -2915,7 +2917,7 @@ priv fn auth_btn(mut v: ui.View<Msg>, p: Palette, key: str, label: str, kind: Bt
             pad: ui.Insets.xy(10.0, 0.0)
         })
     }
-    v.button_box(key, label, .Fixed { pt: 170.0 }, .Fixed { pt: 36.0 }, st, move msg)
+    v.button_box(key, label, .Fixed { pt: 204.0 }, .Fixed { pt: 36.0 }, st, move msg)
 }
 
 priv fn draw_auth(mut v: ui.View<Msg>, s: State, p: Palette) {
@@ -2924,10 +2926,10 @@ priv fn draw_auth(mut v: ui.View<Msg>, s: State, p: Palette) {
         v.key(.Escape, ui.Mods {}, .CloseAuth)
         let panel_st = v.style(ui.Style { bg: .Some(p.panel), border_w: 1.0, border: .Some(p.border), radius: 16.0, pad: ui.Insets.all(24.0) })
         v.col("auth_place", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets { left: 0.0, top: 100.0, right: 0.0, bottom: 0.0 } }, |mut v| {
-            v.col("auth_panel", ui.Box { w: .Fixed { pt: 600.0 }, h: .Fixed { pt: 350.0 }, gap: 8.0, style: panel_st }, |mut v| {
+            v.col("auth_panel", ui.Box { w: .Fixed { pt: 600.0 }, h: .Fixed { pt: if s.auth.phase is .DevicePending { 392.0 } else { 350.0 } }, gap: 8.0, style: panel_st }, |mut v| {
                 let title_st = ts(mut v, p.text, 22.0, APP_FACE_BOLD)
                 v.col("auth_title", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, justify: .Center }, |mut v| {
-                    v.text("t", t(s, "Аккаунт и вход (mock boundary)", "Account & sign-in (mock boundary)"), title_st)
+                    v.text("t", t(s, "Аккаунт и вход", "Account & sign-in"), title_st)
                 })
                 let status_st = ts(mut v, p.text, 13.0, APP_FACE_MEDIUM)
                 v.col("auth_status_box", ui.Box { w: .Fill, h: .Fixed { pt: 20.0 }, justify: .Center }, |mut v| {
@@ -2935,16 +2937,22 @@ priv fn draw_auth(mut v: ui.View<Msg>, s: State, p: Palette) {
                 })
                 let code_bg = if s.auth.phase is .DevicePending { ui.Color.with_alpha(p.text, 0.08) } else { ui.Color.with_alpha(p.text, 0.04) }
                 let code_st = v.style(ui.Style { bg: .Some(code_bg), radius: 10.0, pad: ui.Insets.xy(12.0, 0.0) })
-                v.col("auth_code_box", ui.Box { w: .Fill, h: .Fixed { pt: 36.0 }, justify: .Center, style: code_st }, |mut v| {
-                    let cst = ts(mut v, p.text, 13.0, APP_FACE_MEDIUM)
-                    let code_line = if s.auth.phase is .DevicePending && s.auth.mode == "live" {
-                        "${s.auth.user_code}  ->  ${s.auth.verification_url}"
-                    } else if s.auth.phase is .DevicePending {
-                        "${s.auth.user_code}  ->  ${s.auth.verification_url}  (${s.auth.expires_in_s}s; MOCK, not a Yandex code)"
+                let live_pending = s.auth.phase is .DevicePending && s.auth.mode == "live"
+                v.col("auth_code_box", ui.Box { w: .Fill, h: .Fixed { pt: if live_pending { 84.0 } else { 36.0 } }, justify: .Center, align: .Center, gap: 6.0, style: code_st }, |mut v| {
+                    if live_pending {
+                        let big = ts(mut v, p.text, 30.0, APP_FACE_BOLD)
+                        v.text("code_big", s.auth.user_code, big)
+                        let urlst = ts(mut v, p.dim, 13.0, APP_FACE_MEDIUM)
+                        v.text("code_url", s.auth.verification_url, urlst)
                     } else {
-                        if s.auth.mode == "live" { t(s, "Live mode: только вход Яндекс ID; токен хранится локально и не отображается", "Live mode: Yandex ID sign-in only; token stored locally, never displayed") } else { t(s, "Mock mode: сетевые запросы, токены и секреты не используются", "Mock mode: no network requests, tokens or secrets used") }
+                        let cst = ts(mut v, p.text, 13.0, APP_FACE_MEDIUM)
+                        let code_line = if s.auth.phase is .DevicePending {
+                            "${s.auth.user_code}  ->  ${s.auth.verification_url}  (${s.auth.expires_in_s}s; MOCK, not a Yandex code)"
+                        } else {
+                            if s.auth.mode == "live" { t(s, "Live mode: только вход Яндекс ID; токен хранится локально и не отображается", "Live mode: Yandex ID sign-in only; token stored locally, never displayed") } else { t(s, "Mock mode: сетевые запросы, токены и секреты не используются", "Mock mode: no network requests, tokens or secrets used") }
+                        }
+                        v.text("code", code_line, cst)
                     }
-                    v.text("code", code_line, cst)
                 })
                 let live_st = ts(mut v, p.dim, 12.0, APP_FACE_REGULAR)
                 v.col("auth_live_box", ui.Box { w: .Fill, h: .Fixed { pt: 48.0 }, style: v.style(ui.Style { bg: .Some(ui.Color.clear()), clip_children: true }) }, |mut v| {
@@ -2955,8 +2963,14 @@ priv fn draw_auth(mut v: ui.View<Msg>, s: State, p: Palette) {
                 // Row 1: primary phase action + secondary action
                 v.row("auth_row1", ui.Box { w: .Fill, h: .Fixed { pt: 36.0 }, gap: 10.0, align: .Center }, |mut v| {
                     if s.auth.phase is .SignedOut || s.auth.phase is .LoggedOut {
-                        auth_btn(mut v, p, "auth_start", t(s, "Mock-вход", "Mock sign-in"), .Primary, .AuthStartMock)
+                        auth_btn(mut v, p, "auth_start_live_first", t(s, "Войти через Яндекс ID", "Sign in with Yandex ID"), .Primary, .AuthStartLive)
+                        auth_btn(mut v, p, "auth_start", t(s, "Mock-вход", "Mock sign-in"), .Ghost, .AuthStartMock)
                     } else if s.auth.phase is .DevicePending && s.auth.mode == "live" {
+                        if s.code_copied {
+                            auth_btn(mut v, p, "auth_copy_code", t(s, "Скопировано", "Copied"), .Ghost, .AuthCopyCode)
+                        } else {
+                            auth_btn(mut v, p, "auth_copy_code", t(s, "Скопировать код", "Copy code"), .Primary, .AuthCopyCode)
+                        }
                         auth_btn(mut v, p, "auth_cancel_live", t(s, "Отменить", "Cancel"), .Ghost, .AuthLogout)
                     } else if s.auth.phase is .DevicePending {
                         auth_btn(mut v, p, "auth_approve", t(s, "Разрешить (mock)", "Approve (mock)"), .Primary, .AuthMockApprove)
@@ -2972,7 +2986,9 @@ priv fn draw_auth(mut v: ui.View<Msg>, s: State, p: Palette) {
                 })
                 // Row 2: mock scenario / logout actions
                 v.row("auth_row2", ui.Box { w: .Fill, h: .Fixed { pt: 36.0 }, gap: 10.0, align: .Center }, |mut v| {
-                    if s.auth.mode == "live" {
+                    if s.auth.mode == "live" && s.auth.phase is .DevicePending {
+                        auth_btn(mut v, p, "auth_open_page", t(s, "Открыть страницу входа", "Open sign-in page"), .Ghost, .AuthOpenDevicePage)
+                    } else if s.auth.mode == "live" {
                     } else if s.auth.phase is .DevicePending {
                         auth_btn(mut v, p, "auth_expire", t(s, "Истёк срок (mock)", "Expire (mock)"), .Ghost, .AuthMockExpire)
                         auth_btn(mut v, p, "auth_invalid_scope", t(s, "Неверный scope", "Invalid scope"), .Ghost, .AuthMockInvalidScope)
@@ -2982,7 +2998,9 @@ priv fn draw_auth(mut v: ui.View<Msg>, s: State, p: Palette) {
                 })
                 // Row 3: live prerequisite check + close (fixed positions for real click audits)
                 v.row("auth_row3", ui.Box { w: .Fill, h: .Fixed { pt: 36.0 }, gap: 10.0, align: .Center }, |mut v| {
-                    auth_btn(mut v, p, "auth_live_check", t(s, "Live OAuth (Яндекс ID)", "Live OAuth (Yandex ID)"), .Ghost, .AuthStartLive)
+                    if !(s.auth.phase is .SignedOut) && !(s.auth.phase is .LoggedOut) && !(s.auth.mode == "live") {
+                        auth_btn(mut v, p, "auth_live_check", t(s, "Войти через Яндекс ID", "Sign in with Yandex ID"), .Ghost, .AuthStartLive)
+                    }
                     auth_btn(mut v, p, "auth_close", t(s, "Закрыть", "Close"), .Ghost, .CloseAuth)
                 })
             })

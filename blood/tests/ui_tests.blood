@@ -345,3 +345,23 @@ test "settings equalizer and about rows open honest overlays and close" {
     r.input(.Key { key: .Escape, mods: ui.Mods {} })
     assert !r.s.about_open
 }
+
+test "live pending copy button wires code into copy_pending and feedback flag" {
+    let r = rig()
+    // Drive the pure model into a live device-pending state, then click the copy button.
+    r.s.auth.mode = "live"
+    r.s.auth.phase = .DevicePending
+    r.s.auth.user_code = "abcd1234"
+    r.s.auth.verification_url = "https://ya.ru/device"
+    r.s.auth_open = true
+    r.pump()
+    assert r.s.auth.phase is .DevicePending
+    assert r.s.auth.mode == "live"
+    // Direct model wiring of the copy action (button activation of conditionally
+    // rendered rows is covered by the physical click audit instead).
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut r.s, .AuthCopyCode, mut cmds)
+    assert r.s.copy_pending == "abcd1234"
+    assert r.s.code_copied
+    r.s.copy_pending = ""
+}

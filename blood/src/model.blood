@@ -214,6 +214,8 @@ pub enum Msg {
     AuthMockRefreshFail
     AuthCheckLive
     AuthStartLive
+    AuthCopyCode
+    AuthOpenDevicePage
     AuthLogout
     PlaylistNameChanged(str)
     RenamePlaylist
@@ -324,6 +326,9 @@ pub struct State {
     pub provider_live: bool = false
     pub auth: AuthState = AuthState {}
     pub auth_busy: bool = false
+    pub copy_pending: str = ""
+    pub code_copied: bool = false
+    pub open_url_pending: str = ""
     pub auth_open: bool = false
     pub playlist_name_input: str = ""
     pub playlist_desc_input: str = ""
@@ -1517,6 +1522,15 @@ priv fn dispatch(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             .AuthMockRefreshFail => { auth_apply(mut s.auth, .AuthMockRefreshFail); s.persist_dirty = true }
             .AuthCheckLive => { auth_apply(mut s.auth, .AuthCheckLive); s.persist_dirty = true }
             .AuthLogout => { auth_apply(mut s.auth, .AuthLogout); s.persist_dirty = true }
+            // Live-flow actions must pass the modal filter: the physical app wires
+            // .AuthStartLive into the background worker before dispatch, while the
+            // copy/open-page actions are pure state mutations consumed by the frame loop.
+            .AuthStartLive => {}
+            .AuthCopyCode => {
+                s.copy_pending = s.auth.user_code.clone()
+                if !s.auth.user_code.is_empty() { s.code_copied = true }
+            }
+            .AuthOpenDevicePage => { s.open_url_pending = s.auth.verification_url.clone() }
             .QuitApp => cmds.quit()
             .Resized { w, h, focused, scale } => {
                 s.w = w; s.h = h; s.focused = focused; s.scale = scale
@@ -2255,6 +2269,11 @@ priv fn dispatch(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         }
         .PersistTick => { s.persist_ready = true; s.persist_scheduled = false }
         .AuthStartLive => {}
+        .AuthCopyCode => {
+            s.copy_pending = s.auth.user_code.clone()
+            if !s.auth.user_code.is_empty() { s.code_copied = true }
+        }
+        .AuthOpenDevicePage => { s.open_url_pending = s.auth.verification_url.clone() }
     }
 }
 
