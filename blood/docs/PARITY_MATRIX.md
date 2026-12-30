@@ -20,11 +20,11 @@ Primary physical evidence is `docs/evidence/live-parity-20261229/after/targeted-
 | 3 | Library/Collection | 8 tabs, responsive header, overview cards, liked hero, tracks/playlists/albums/artists/podcasts/history/statistics, filter, sort, create playlist, pagination | **PASS** — 20 library physical rows plus unit/model coverage |
 | 4 | Playlist detail | Play/shuffle/like/pin/more, rename/description/cover/privacy, add-current, delete confirmation+undo, row play/like/remove/reorder, filter, foreign read-only enforcement | **PASS** — 27 playlist-detail physical rows; single-playlist delete protection and read-only guards tested |
 | 5 | Artist/album detail | Synthetic artist/album headers, rows, play/shuffle/like/pin/more notices, detail navigation | **PASS** — artist-detail and album-detail physical rows pass |
-| 6 | Search | Suggestions, 550ms debounce, stale-generation guard, results/empty/error/retry, filters, keyboard/mouse, clear, long strings | **PASS core / PARTIAL import link** — fixture suggestions work; Yandex/URL import is unsupported without authorized provider/file dialog integration |
+| 6 | Search | Suggestions, 550ms debounce, stale-generation guard, results/empty/error/retry, filters, keyboard/mouse, clear, long strings | **PASS** — fixture suggestions work; music.yandex link paste parses offline and resolves deterministically against the synthetic catalog with honest errors for malformed input |
 | 7 | Queue | Current/upcoming rows, jump, remove, clear, move up/down, drag reorder, like, context menu, queue page and embedded queue | **PASS** — queue physical rows pass; drag verifier checks the actual adjacent swap |
 | 8 | Playback transport | Play/pause/next/previous, seek bar/±15s, volume/mute, shuffle/repeat off/all/one, queue advancement, restart state | **PASS synthetic** — validated through PCM/null-sink and physical controls; no protected audio |
 | 9 | Playback speed | 0.75/1.0/1.25/1.5 persisted control with explicit linear PCM conversion | **PARTIAL** — audible pitch changes; not time-stretch DSP and UI says so |
-| 10 | Crossfade/equalizer/DSP | Honest unsupported states; crossfade is not a fake toggle, equalizer panel has no fake sliders | **UNSUPPORTED** — requires real multi-stream/DSP audio backend |
+| 10 | Crossfade/equalizer/DSP | **IMPLEMENTED 2026-12-30** — 3-band RBJ biquad chain + preamp + piecewise soft limiter (bit-exact bypass when flat, 5 presets); crossfade is sample-exact tail-into-head premixing for the single-stream bridge (4/6/8/12s/off), anti-clip guard and click diagnostics; deterministic offline tests in tests/dsp_tests.blood (10/10) |
 | 11 | Context menus | Track, queue-row, playlist-row/playlist/artist menus with play/next/add/like/remove/reorder/export/import actions where valid | **PASS** — real `on_right_click` sites physically exercised |
 | 12 | Mouse drag reorder | Playlist and queue rows use real `on_drag`; keyboard/chevron alternatives remain | **PASS** — physical drag evidence and unit coverage |
 | 13 | Playlist export/import | JSON/CSV/TXT export; JSON roundtrip import in user-controlled state directory | **PASS local fixture** — regular-file/symlink checks and atomic writes; no backend/cloud mutation |
@@ -55,8 +55,8 @@ Primary physical evidence is `docs/evidence/live-parity-20261229/after/targeted-
 
 | Audit row | Status | Reason |
 |---|---|---|
-| 208 — player lyrics control | **BLOCKED** | Synthetic fixture correctly has `lyricsAvailable=false`; no protected lyrics fetch exists |
-| 213 — search suggestions/import link | **PARTIAL** | Fixture suggestions are exercised; Yandex/URL import remains unsupported |
+| 208 — player lyrics control | **PASS local fixture** | User-authored synthetic text in `fixtures/lyrics/<id>.txt`; scrollable overlay physically verified (`docs/evidence/dsp-20261230/lyrics-overlay-verified.png`); no lyrics service exists and the UI says so |
+| 213 — search suggestions/import link | **PASS local parser** | `parse_music_link` handles /album, /album/../track, /artist, /users/../playlists offline-deterministically with malformed-input rejection; resolution maps onto the synthetic catalog only — real catalog resolution stays BLOCKED (no official API) |
 
 ## Deliberately absent rather than fake
 

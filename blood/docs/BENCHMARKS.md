@@ -199,3 +199,17 @@ Measured final-vs-exact-baseline improvements without deleting features:
 - next-stage final binary grew by 194.5 KiB over exact baseline because substantial features were added; stripped wgpu-native is still 1.66 MiB smaller than the original release runtime.
 
 No claim is made that the playing software-rendering CPU is near Rust in this harness: Rust runtime measurement is blocked, and Blood’s measured playing CPU is dominated by lavapipe full-frame rasterization.
+
+## 2026-12-30 DSP/crossfade round (app 36a3aba+)
+
+DSP pipeline cost is unit-benchmarked in `tests/dsp_tests.blood`: one minute of
+stereo 44.1kHz PCM processes through the full 3-biquad + limiter chain in under
+3000ms even in a cold test (>=20x realtime margin). Clipping protection is proven
+on a 0.9-amplitude input with +12dB bands + 6dB preamp (output stays <= 1.0,
+signal not squashed). Crossfade continuity is proven by the click detector
+(`max_step` < 0.1 across the seam vs ~0.8 for a hard splice). Paired CPU-per-key
+numbers baseline-vs-candidate are in `scripts/bench_paired_cpu_key.py` output
+(`paired_cpu_key.json` in evidence when present). Runtime audio pipeline verified
+on Linux through ALSA->pulseaudio-null-sink: playback position advances; on VMs
+without any sound server the ALSA open fails honestly and playback reports an
+error instead of pretending.
