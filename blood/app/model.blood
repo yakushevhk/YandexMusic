@@ -803,16 +803,20 @@ pub fn likes_query_from_ids(ids: [str]) -> str {
 }
 
 /// Comma-separated batch of up to 100 non-empty ids starting at `start`.
-pub fn likes_query_slice(ids: [str], start: u64) -> str {
+pub fn likes_query_slice_size(ids: [str], start: u64, size: u64) -> str {
     let out_parts: Vec<str> = []
     let seen: u64 = 0u64
     for id in ids {
         if !id.is_empty() {
-            if seen >= start && seen < start + 100u64 { out_parts.push(id.clone()) }
+            if seen >= start && seen < start + size { out_parts.push(id.clone()) }
             seen += 1u64
         }
     }
     std.text.join(out_parts, ",")
+}
+
+pub fn likes_query_slice(ids: [str], start: u64) -> str {
+    likes_query_slice_size(ids, start, 100u64)
 }
 
 pub fn liked_ids_count(ids: [str]) -> u64 {

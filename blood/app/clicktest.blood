@@ -294,6 +294,7 @@ pub fn App.clicktest_tick(mut a: App)
             let has_artists = !a.search_results.artists.is_empty()
             if !has_artists {
                 a.ct_pass(true, "no artists in search results, skipped\n")
+                a.click_step = 33u32
             } else if a.click_deadline_ms == 0u64 {
                 // Scroll the search results to the artists section via a real wheel event.
                 let evs = [bloodkit.UiEvent.Scroll { x: 800.0, y: 400.0, dx: 0.0, dy: -6000.0 }]

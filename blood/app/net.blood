@@ -445,7 +445,7 @@ fn handle_job(job: NetJob, auth_conf: str, cover_dir: str) -> NetReply
                 let chunks: Vec<str> = []
                 let start: u64 = 0u64
                 while start < ids.len() {
-                    let slice = likes_query_slice(ids.clone(), start)
+                    let slice = likes_query_slice_size(ids.clone(), start, 500u64)
                     if slice.is_empty() { break }
                     let fields: Vec<str> = []
                     for id in slice.split(",") {
@@ -458,7 +458,7 @@ fn handle_job(job: NetJob, auth_conf: str, cover_dir: str) -> NetReply
                         return failed(job, move got)
                     }
                     if !got.body.trim().is_empty() { chunks.push(got.body) }
-                    start += 100u64
+                    start += 500u64
                 }
                 let merged = merge_result_arrays(chunks)
                 let done = HttpResult { ran: true, status: 200u64, body: merged, error: "" }
