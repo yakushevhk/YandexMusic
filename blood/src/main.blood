@@ -496,6 +496,21 @@ fn handle_order(mut s: State, o: Order, state_dir: str) needs { std.sys.Fs, Audi
             if total_ms > 0u64 { s.duration_ms = total_ms }
             let start_frame = (o.start_ms.to_f64() * src_rate.to_f64() / 1000.0).to_u64()
             let rc = AudioSys.start(resampled.samples.view_of(), play_frames, src_rate, src_channels, start_frame, o.volume)
+            // Local user-authored lyrics fixture: a plain UTF-8 text file next to
+            // the synthetic audio in lyrics/<id>.txt. Loaded regardless of audio
+            // sink availability — lyrics are metadata, not a playback reward.
+            let tid = s.fixture.tracks[idx].id.clone()
+            let lrel = lyrics_rel_path(tid)
+            let lpath = "${s.fixture_dir}/$lrel"
+            let no_lyrics = "lyrics-absent"
+            let ltext = try {
+                let lb = std.sys.Fs.read(lpath)?
+                std.text.from_utf8_lossy(lb.view_of())
+            } catch { std.sys.IoError { .. } => no_lyrics.clone() }
+            let ltext = if ltext == no_lyrics { "" } else { ltext }
+            s.lyrics_text = ltext
+            s.lyrics_track_id = if s.lyrics_text.is_empty() { "" } else { tid }
+            if s.lyrics_text.is_empty() { s.lyrics_open = false }
             if rc != 0i32 {
                 fail_audio(mut s, audio_error_text())
             } else {
@@ -504,21 +519,6 @@ fn handle_order(mut s: State, o: Order, state_dir: str) needs { std.sys.Fs, Audi
                 s.audio_generation = st.generation
                 s.preloaded_queue_pos = -1i64
                 s.preloaded_track_index = -1i64
-                // Local user-authored lyrics fixture: a plain UTF-8 text file next
-                // to the synthetic audio in lyrics/<id>.txt. Absence is normal and
-                // honest — no lyrics service exists in this build.
-                let tid = s.fixture.tracks[idx].id.clone()
-                let lrel = lyrics_rel_path(tid)
-                let lpath = "${s.fixture_dir}/$lrel"
-                let no_lyrics = "lyrics-absent"
-                let ltext = try {
-                    let lb = std.sys.Fs.read(lpath)?
-                    std.text.from_utf8_lossy(lb.view_of())
-                } catch { std.sys.IoError { .. } => no_lyrics.clone() }
-                let ltext = if ltext == no_lyrics { "" } else { ltext }
-                s.lyrics_text = ltext
-                s.lyrics_track_id = if s.lyrics_text.is_empty() { "" } else { tid }
-                if s.lyrics_text.is_empty() { s.lyrics_open = false }
                 preload_next_track(mut s, state_dir)
             }
         }
