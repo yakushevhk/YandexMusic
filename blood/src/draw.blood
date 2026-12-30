@@ -2862,11 +2862,16 @@ priv fn player_transport(mut v: ui.View<Msg>, s: State, p: Palette, gap: f32) {
     let has_track = s.current is .Some(_)
     let dim = ui.Color.with_alpha(p.text, if has_track { 0.62 } else { 0.32 })
     let active_ink = p.yellow
+    let nano = s.w <= 560.0
     // dislike
-    icon_button(mut v, p, "dislike", t(s, "Не нравится", "Dislike"), .Dislike, 24.0, 44.0, 44.0, if has_track && s.has_disliked(s.current ?? 0u64) { active_ink } else { dim }, has_track, .ToggleDislikeCurrent)
+    if !nano {
+        icon_button(mut v, p, "dislike", t(s, "Не нравится", "Dislike"), .Dislike, 24.0, 44.0, 44.0, if has_track && s.has_disliked(s.current ?? 0u64) { active_ink } else { dim }, has_track, .ToggleDislikeCurrent)
+    }
     // shuffle + prev/play/next + repeat
     v.row("inner_controls", ui.Box { w: .Hug, h: .Hug, gap: gap, align: .Center }, |mut v| {
-        icon_button(mut v, p, "shuffle", t(s, "Перемешать", "Shuffle"), .Shuffle, 24.0, 32.0, 32.0, if s.shuffle { active_ink } else { dim }, has_track, .ToggleShuffle)
+        if !nano {
+            icon_button(mut v, p, "shuffle", t(s, "Перемешать", "Shuffle"), .Shuffle, 24.0, 32.0, 32.0, if s.shuffle { active_ink } else { dim }, has_track, .ToggleShuffle)
+        }
         v.row("main_controls", ui.Box { w: .Hug, h: .Hug, gap: 4.0, align: .Center }, |mut v| {
             icon_button(mut v, p, "prev", t(s, "Предыдущий трек", "Previous track"), .Prev, 20.0, 44.0, 44.0, dim, has_track, .PrevTrack)
             // Play/pause circle
@@ -2885,11 +2890,15 @@ priv fn player_transport(mut v: ui.View<Msg>, s: State, p: Palette, gap: f32) {
             })
             icon_button(mut v, p, "next", t(s, "Следующий трек", "Next track"), .Next, 20.0, 44.0, 44.0, dim, has_track, .NextTrack)
         })
-        icon_button(mut v, p, "repeat", t(s, "Повтор", "Repeat"), if s.repeat is .One { .RepeatOne } else { .Repeat }, 24.0, 32.0, 32.0, if s.repeat is .Off { dim } else { active_ink }, has_track, .CycleRepeat)
+        if !nano {
+            icon_button(mut v, p, "repeat", t(s, "Повтор", "Repeat"), if s.repeat is .One { .RepeatOne } else { .Repeat }, 24.0, 32.0, 32.0, if s.repeat is .Off { dim } else { active_ink }, has_track, .CycleRepeat)
+        }
     })
     // like
-    let liked = has_track && s.has_liked(s.current ?? 0u64)
-    icon_button(mut v, p, "like", t(s, "Лайк текущего трека", "Like current track"), if liked { .HeartFilled } else { .Heart }, 24.0, 44.0, 44.0, if liked { active_ink } else { dim }, has_track, .ToggleLikeCurrent)
+    if !nano {
+        let liked = has_track && s.has_liked(s.current ?? 0u64)
+        icon_button(mut v, p, "like", t(s, "Лайк текущего трека", "Like current track"), if liked { .HeartFilled } else { .Heart }, 24.0, 44.0, 44.0, if liked { active_ink } else { dim }, has_track, .ToggleLikeCurrent)
+    }
 }
 
 // ---------------------------------------------------------------------------
