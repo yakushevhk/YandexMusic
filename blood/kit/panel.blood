@@ -7,6 +7,7 @@ pub const LETTER: f32 = 2.0
 pub const GRADIENT: f32 = 3.0
 pub const COVER: f32 = 4.0
 pub const TRIANGLE: f32 = 5.0
+pub const WAVE: f32 = 6.0
 
 /// Room for every control, line and glyph in a rich screen.
 pub const QUADS: u64 = 8192
@@ -63,6 +64,17 @@ pub fn cover_quad(mut out: Vec<Quad>, x: f32, y: f32, w: f32, h: f32, u: f32, v:
 
 pub fn triangle(mut out: Vec<Quad>, x: f32, y: f32, w: f32, h: f32, color: Ink, left: bool) {
     out.push(Quad { x, y, w, h, ink: color, kind: TRIANGLE, pad_a: if left { 1.0 } else { 0.0 } })
+}
+
+/// Animated "My Wave" plasma backdrop evaluated entirely in the fragment shader.
+/// `energy` ranges from 0 (slow ambient drift) to 1 (full beat-reactive pulse).
+pub fn wave_quad(mut out: Vec<Quad>, x: f32, y: f32, w: f32, h: f32, energy: f32) {
+    out.push(Quad {
+        x, y, w, h
+        ink: Ink { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
+        kind: WAVE
+        pad_a: energy
+    })
 }
 
 /// Clip a rectangle to the visible viewport before emitting it.

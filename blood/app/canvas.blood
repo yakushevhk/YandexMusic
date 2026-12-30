@@ -58,6 +58,8 @@ pub const ACT_DETAIL_PIN: u32 = 54u32
 pub const ACT_LYRICS: u32 = 55u32
 pub const ACT_NAV_VIBE: u32 = 56u32
 pub const ACT_OPEN_LIKED: u32 = 57u32
+pub const ACT_SET_QUALITY: u32 = 58u32
+pub const ACT_PLAY_WAVE_START: u32 = 59u32
 
 pub struct Hit {
     pub x: f32
@@ -105,6 +107,20 @@ pub fn Canvas.circle(mut c: Canvas, cx: f32, cy: f32, d: f32, color: bloodkit.In
 
 pub fn Canvas.line(mut c: Canvas, x: f32, y: f32, w: f32, h: f32, color: bloodkit.Ink) {
     c.rect(x, y, w, h, color, 0.0)
+}
+
+pub fn Canvas.wave(mut c: Canvas, x: f32, y: f32, w: f32, h: f32, energy: f32, beat: f32,
+                    drift_x: f32, drift_y: f32, drift2_x: f32, drift2_y: f32,
+                    halo_x: f32, halo_y: f32, core_x: f32, core_y: f32,
+                    halo_scale: f32, pulse: f32) {
+    if w <= 0.0 || h <= 0.0 { return }
+    c.quads.push(bloodkit.Quad {
+        x, y, w, h,
+        u: drift_x, v: drift_y, across: drift2_x, down: drift2_y,
+        ink: bloodkit.Ink { r: halo_x, g: halo_y, b: core_x, a: core_y },
+        ink2: bloodkit.Ink { r: halo_scale, g: 1.0, b: 1.0, a: 1.0 },
+        kind: bloodkit.WAVE, radius: pulse, pad_a: energy, pad_b: beat,
+    })
 }
 
 pub fn Canvas.triangle(mut c: Canvas, x: f32, y: f32, w: f32, h: f32, color: bloodkit.Ink, left: bool) {

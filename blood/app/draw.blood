@@ -46,6 +46,12 @@ pub fn App.frame(mut a: App, mut gpu: bloodkit.Gpu, input: bloodkit.Frame, mouse
     a.draw_sidebar(mut canvas, atlas, theme, top, bottom)
     a.draw_current_screen(mut canvas, atlas, theme, top, bottom)
     if !vibe {
+        // Swallow clicks on the masked gutter strips around the content panel.
+        canvas.hit(panel_x, 0.0, panel_w, panel_y + 1.0, ACT_NONE, 0u64, 0u64, "")
+        canvas.hit(panel_x, panel_y + panel_h - 1.0, panel_w, input.height - (panel_y + panel_h - 1.0), ACT_NONE, 0u64, 0u64, "")
+        canvas.hit(panel_x + panel_w - 1.0, panel_y, input.width - (panel_x + panel_w - 1.0), panel_h, ACT_NONE, 0u64, 0u64, "")
+    }
+    if !vibe {
         // Mask the gutters around the content panel so partially scrolled
         // rows can never bleed over the window edge, player or panel border.
         let bg0 = ink_mix(theme.bg_top, theme.bg_bottom, 0.0)
@@ -481,6 +487,7 @@ pub fn App.draw_player(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
     c.hit(px, py, pw, PLAYER_H, ACT_NONE, 0u64, 0u64, "")
     let cy = py + PLAYER_H * 0.5
     let has_track = a.current is .Some(_)
+    let can_play = has_track || !a.queue.is_empty()
     let icon_col = if has_track { theme.dim } else { theme.faint }
 
     // Now playing: 64px cover, title/artist stack and a more button.
@@ -488,7 +495,7 @@ pub fn App.draw_player(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
     if a.current is .Some(track) {
         a.draw_art(mut c, atlas, tx, py + 8.0, 64.0, 64.0, 6.0, track.cover_uri, track.id.clone(), track.title.clone())
         let info_x = tx + 72.0
-        let info_w = std.f32.clamp(pw * 0.5 - 178.0 - (info_x - px) - 44.0, 96.0, 150.0)
+        let info_w = std.f32.clamp(pw * 0.5 - 178.0 - (info_x - px) - 30.0, 96.0, 180.0)
         let title_w = info_w - if track.explicit { 21.0 } else { 0.0 }
         let title = ellipsize(atlas, .Strong, if track.title.is_empty() { "Без названия" } else { track.title }, title_w)
         let title_col = if theme.dark { ink_hex(0xFFFFFF, 1.0) } else { theme.text }
@@ -498,11 +505,27 @@ pub fn App.draw_player(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
             draw_explicit(mut c, atlas, theme, ex, py + 25.0)
             ex += 20.0
         }
-        icon_more(mut c, info_x + info_w + 20.0, py + 32.0, 20.0, theme.dim)
-        let artist = ellipsize(atlas, .Body, if track.artists.is_empty() { "Неизвестный артист" } else { track.artists }, info_w + 28.0)
+        icon_more(mut c, info_x + info_w + 30.0, py + 32.0, 20.0, theme.dim)
+        let qbadge = stream_badge_label(a.stream_quality_label.clone())
+        let qbadge_w = if qbadge.is_empty() { 0.0 } else { bloodkit.Atlas.width(atlas, .Small, qbadge) + 12.0 }
+        let artist_limit = info_w - if qbadge.is_empty() { 0.0 } else { qbadge_w + 6.0 }
+        let artist = ellipsize(atlas, .Body, if track.artists.is_empty() { "Неизвестный артист" } else { track.artists }, artist_limit)
         c.text(atlas, .Body, artist, info_x, py + 56.0, theme.dim)
+        if !qbadge.is_empty() {
+            let qlossless = stream_badge_lossless(a.stream_quality_label.clone())
+            let qx = info_x + info_w - qbadge_w
+            let qy = py + 43.0
+            let qbg = if qlossless { theme.accent } else { ink_hex(0xFFFFFF, if theme.dark { 0.12 } else { 0.10 }) }
+            let qfg = if qlossless { theme.accent_ink } else { theme.text }
+            c.rect(qx, qy, qbadge_w, 16.0, qbg, 5.0)
+            c.text_c(atlas, .Small, qbadge, qx + qbadge_w * 0.5, qy + 12.0, qfg)
+        }
         c.hit(px + 4.0, py + 4.0, (info_x - px - 4.0) + info_w, 60.0, ACT_OPEN_NOW, 0u64, 0u64, "")
-        c.hit(info_x + info_w + 6.0, py + 18.0, 28.0, 28.0, ACT_QUEUE_OPEN, 0u64, 0u64, "")
+        if !qbadge.is_empty() {
+            let qx2 = info_x + info_w - qbadge_w
+            c.hit(qx2, py + 39.0, qbadge_w, 24.0, ACT_NAV_SETTINGS, 0u64, 0u64, "")
+        }
+        c.hit(info_x + info_w + 16.0, py + 18.0, 28.0, 28.0, ACT_QUEUE_OPEN, 0u64, 0u64, "")
     } else {
         c.grad(tx, py + 8.0, 64.0, 64.0, ink_hex(0x3D3D3D, 1.0), ink_hex(0x1B1B1B, 1.0), 6.0, 0.0)
         icon_music(mut c, tx + 32.0, py + 40.0, 30.0, theme.faint)
@@ -536,10 +559,10 @@ pub fn App.draw_player(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
     } else {
         c.triangle(pcx - 6.0, cy - 9.0, 16.0, 18.0, theme.accent_ink, false)
     }
-    if has_track { c.hit(tcx, cy - 20.0, 40.0, 40.0, ACT_TOGGLE_PLAY, 0u64, 0u64, "") }
+    if can_play { c.hit(tcx, cy - 20.0, 40.0, 40.0, ACT_TOGGLE_PLAY, 0u64, 0u64, "") }
     tcx += 40.0 + 10.0
     icon_next(mut c, tcx + 16.0, cy, icon_col)
-    if has_track { c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_NEXT, 0u64, 0u64, "") }
+    if can_play { c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_NEXT, 0u64, 0u64, "") }
     tcx += 32.0 + gap
     icon_repeat(mut c, atlas, tcx + 16.0, cy, if a.repeat_mode > 0u64 { theme.accent_text } else { icon_col })
     if has_track { c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_TOGGLE_REPEAT, 0u64, 0u64, "") }
@@ -646,7 +669,7 @@ pub fn App.draw_toast(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: T
     let y = if a.screen == SCREEN_VIBE { c.h - 62.0 } else { c.h - GUTTER - PLAYER_H - 50.0 }
     c.rect(x, y, w, 38.0, theme.accent, 19.0)
     c.text_c(atlas, .Body, text, c.w * 0.5, y + 24.0, theme.accent_ink)
-    c.hit(x, y, w, 38.0, ACT_NONE, 0u64, 0u64, "")
+    let _ = (x, w)
 }
 
 pub fn App.draw_queue(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, top: f32, bottom: f32) {

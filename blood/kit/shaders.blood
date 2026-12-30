@@ -129,6 +129,96 @@ float4 gradient_quad(Quad q, float2 local, float scale) {
     float a = mix(q.ink.a, q.ink2.a, t);
     return float4(c, 1.) * a * cover;
 }
+
+// ---- Animated "My Wave" plasma backdrop (one full-panel quad) -----------------
+// Time-dependent motion is precomputed on the CPU and passed through the quad:
+//   sheet.xy = drift A, sheet.zw = drift B
+//   ink.xy = halo centre, ink.zw = core centre, ink2.x = halo breathing scale
+//   radius = gold pulse scale, pad.x = energy, pad.y = beat
+float3 wave_light_ramp(float t) {
+    float3 a = float3(0.788, 0.204, 0.404); // #c93467
+    float3 b = float3(0.804, 0.706, 0.075); // #cdb413
+    float3 c = float3(0.800, 0.792, 0.165); // #ccca2a
+    float3 d = float3(0.800, 0.773, 0.125); // #ccc420
+    float3 o = mix(a, b, smoothstep(0.0, 0.24, t));
+    o = mix(o, c, smoothstep(0.20, 0.40, t));
+    return mix(o, d, smoothstep(0.60, 1.0, t));
+}
+float wave_blob(float2 uv, float2 c, float2 r) {
+    float2 d = (uv - c) / r;
+    return exp(-dot(d, d));
+}
+float4 wave_quad(Quad q, float2 local) {
+    float2 uv = local / q.box.zw + 0.5;
+    float energy = saturate(q.pad.x);
+    float beat = saturate(q.pad.y);
+    float3 c = float3(0.003, 0.001, 0.003);
+
+    // Magenta halo: #cd0b77 -> #a4097d -> #51034e -> transparent edge.
+    float2 hc = q.ink.xy;
+    float2 hr = float2(0.345, 0.440) * q.ink2.x;
+    float hd = length((uv - hc) / hr);
+    float3 hcol = mix(float3(0.804, 0.043, 0.467), float3(0.643, 0.035, 0.490), smoothstep(0.42, 0.70, hd));
+    hcol = mix(hcol, float3(0.318, 0.012, 0.306), smoothstep(0.68, 1.0, hd));
+    float ha = (1.0 - smoothstep(0.55, 1.0, hd)) * (0.88 + 0.12 * beat * energy);
+    c = mix(c, hcol, saturate(ha));
+
+    // Hot core: #cc0c73 -> #ce0d79 -> #c00aa3.
+    float2 cc = q.ink.zw;
+    float2 cr = float2(0.235, 0.280) * (1.0 + 0.025 * q.pad.x);
+    float cd = length((uv - cc) / cr);
+    float3 ccol = mix(float3(0.800, 0.047, 0.451), float3(0.753, 0.039, 0.639), smoothstep(0.55, 1.0, cd));
+    c = mix(c, ccol, 0.68 * (1.0 - smoothstep(0.35, 1.0, cd)));
+
+    // Signature golden butterfly core built from drifting soft blobs.
+    float2 drift = q.sheet.xy;
+    float2 drift2 = q.sheet.zw;
+    float pulse = q.radius;
+    float g = 0.0;
+    g += 1.15 * wave_blob(uv, float2(0.700, 0.318) + drift, float2(0.090, 0.070) * pulse);
+    g += 1.00 * wave_blob(uv, float2(0.625, 0.398) - drift * 0.6, float2(0.062, 0.115) * pulse);
+    g += 1.00 * wave_blob(uv, float2(0.772, 0.452) + drift2, float2(0.115, 0.062) * pulse);
+    g += 0.95 * wave_blob(uv, float2(0.666, 0.546) - drift2, float2(0.072, 0.100) * pulse);
+    g += 0.85 * wave_blob(uv, float2(0.805, 0.522) + drift * 0.5, float2(0.082, 0.056) * pulse);
+    float gmask = smoothstep(0.38, 0.62, g);
+    float grad_t = saturate((uv.x - 0.52) / 0.34 + (uv.y - 0.42) * 0.35);
+    float3 gold = wave_light_ramp(grad_t);
+    c = mix(c, gold, gmask * (0.82 + 0.18 * energy));
+    float glow = wave_blob(uv, float2(0.695, 0.405) + drift * 0.5, float2(0.11, 0.10) * pulse);
+    c += float3(0.18, 0.16, 0.03) * glow * (0.35 + 0.25 * beat * energy);
+
+    // Thin drifting light rays from the core (positions driven by drift).
+    for (int i = 0; i < 3; ++i) {
+        float fi = float(i);
+        float ry = 0.385 + (fi - 1.0) * 0.095 + drift.x * 4.0 * (fi - 1.0);
+        float rx = 0.67 + (fi - 1.0) * 0.06;
+        float line = exp(-pow((uv.y - ry - (uv.x - rx) * (0.10 + 0.04 * fi)) / 0.0035, 2.0));
+        float reach = exp(-pow((uv.x - rx) / 0.22, 2.0));
+        c += float3(0.62, 0.48, 0.16) * line * reach * (0.12 + 0.16 * energy);
+    }
+
+    // Sparse twinkling sparks near the core (static hash, energy-scaled).
+    float2 gp = uv * float2(q.box.z, q.box.w);
+    float2 cell = floor(gp / 26.0);
+    float h = hash(cell);
+    float2 off = float2(hash(cell + 3.1), hash(cell + 7.7));
+    float2 sp = (cell + 0.25 + 0.5 * off) * 26.0 / float2(q.box.z, q.box.w);
+    float sd = length(uv - sp);
+    float tw = 0.4 + 0.6 * hash(cell + 11.0);
+    float spark = step(0.86, h) * exp(-pow(sd / 0.0035, 2.0)) * tw;
+    c += float3(0.9, 0.45, 0.55) * spark * (0.25 + 0.35 * energy);
+
+    // Depth and edge vignettes from wave.svg: dark top/bottom and a near-black
+    // left third so the mood stations read cleanly.
+    float vtop = 1.0 - smoothstep(0.0, 0.30, uv.y);
+    float vbot = smoothstep(0.57, 0.82, uv.y);
+    float vleft = 1.0 - smoothstep(0.06, 0.46, uv.x);
+    float vright = smoothstep(0.88, 1.0, uv.x) * 0.55;
+    float dark = saturate(vtop * 0.86 + vbot * 1.0 + vleft * 0.94 + vright);
+    c *= 1.0 - dark;
+    return float4(lin3(saturate(c)), 1.0);
+}
+
 fragment float4 panel_fragment(Part in [[stage_in]], constant Frame &f [[buffer(0)]], const device Quad *all [[buffer(1)]],
                                texture2d<float> letters [[texture(0)]], texture2d<float> blur [[texture(1)]],
                                texture2d<float> covers [[texture(2)]]) {
@@ -146,6 +236,7 @@ fragment float4 panel_fragment(Part in [[stage_in]], constant Frame &f [[buffer(
         return float4(c, 1.) * q.ink.a * cover;
     }
     if (q.kind == 5.) return triangle_shape(q, in.local, f.scale);
+    if (q.kind == 6.) return wave_quad(q, in.local);
     float cover = saturate(.5 - edge(in.local, q.box.zw, q.radius) * f.scale);
     return float4(lin3(q.ink.rgb), 1.) * q.ink.a * cover;
 }

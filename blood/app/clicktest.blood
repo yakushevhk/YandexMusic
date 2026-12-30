@@ -1,0 +1,370 @@
+/// Scripted end-to-end click-through test: dispatches real pointer events at
+/// the centres of rendered hit regions and verifies UI/network/player results.
+namespace bloodmusic
+
+fn App.ct_write(mut a: App) needs { std.sys.Env, std.sys.Fs } {
+    let path = "${config_dir()}/clicktest.log"
+    let _ = try { std.sys.Fs.write(path, std.bytes.of_str(a.click_log.clone()))? } catch { _ => () }
+}
+
+fn App.ct_log(mut a: App, text: str) needs { std.sys.Env, std.sys.Fs } {
+    a.click_log.push(text)
+    a.ct_write()
+}
+
+fn App.ct_pass(mut a: App, ok: bool, msg: str) needs { std.sys.Env, std.sys.Fs } {
+    if ok {
+        a.ct_log("OK ${a.click_step}: ${msg}\n")
+        a.click_step += 1u32
+        a.click_deadline_ms = 0u64
+        a.click_fail_count = 0u64
+    } else {
+        a.ct_log("FAIL ${a.click_step}: ${msg}\n")
+        a.click_fail_count += 1u64
+        if a.click_fail_count > 2u64 {
+            a.ct_log("ABORT at step ${a.click_step}\n")
+            a.click_done = true
+            a.ct_write()
+        }
+    }
+}
+
+fn App.ct_click(mut a: App, kind: u32, match_a: bool, want_a: u64, min_y: f32) -> bool
+    needs { bloodkit.Mac, Av, std.sys.Process, std.sys.Env, std.sys.Fs } {
+    let n = a.hits.len()
+    let i = 0u64
+    let found = false
+    let tx = 0.0f32
+    let ty = 0.0f32
+    while i < n && !found {
+        let idx = n - 1u64 - i
+        if a.hits.get_view(idx) is .Some(h) {
+            if h.kind == kind && (!match_a || h.a == want_a) {
+                let cx = h.x + h.w * 0.5
+                let cy = h.y + h.h * 0.5
+                if cy >= min_y {
+                    tx = cx
+                    ty = cy
+                    found = true
+                }
+            }
+        }
+        i += 1u64
+    }
+    if found {
+        a.last_down_frame = 0xFFFFFFFFFFFFFFFFu64
+        a.handle_pointer_down(tx, ty)
+    }
+    found
+}
+
+fn App.ct_click_xy(mut a: App, x: f32, y: f32) needs { bloodkit.Mac, Av, std.sys.Process, std.sys.Env, std.sys.Fs } {
+    a.last_down_frame = 0xFFFFFFFFFFFFFFFFu64
+    a.handle_pointer_down(x, y)
+}
+
+fn App.ct_wait_until(mut a: App, timeout_ms: u64) -> bool {
+    if a.click_deadline_ms == 0u64 { a.click_deadline_ms = a.now_ms + timeout_ms }
+    if a.now_ms > a.click_deadline_ms { return false }
+    true
+}
+
+fn App.ct_timed_out(a: App) -> bool {
+    a.click_deadline_ms != 0u64 && a.now_ms > a.click_deadline_ms
+}
+
+fn ct_hasish(label: str, needle: str) -> bool {
+    text_lower(label).contains(text_lower(needle))
+}
+
+pub fn App.clicktest_tick(mut a: App)
+    needs { bloodkit.Mac, Av, std.sys.Process, std.sys.Env, std.sys.Fs } {
+    match a.click_step {
+        0u32 => {
+            let ready = a.logged_in && a.home_loaded && !a.library_loading && a.library_error.is_empty()
+                && !a.chart.is_empty() && !a.library.playlists.is_empty() && !a.library.tracks.is_empty()
+            if ready {
+                a.ct_pass(true, "loaded home+library: chart=${a.chart.len()} likes=${a.library.tracks.len()} playlists=${a.library.playlists.len()}\n")
+            } else if a.ct_timed_out() {
+                a.ct_pass(false, "timeout waiting for initial data (logged=${a.logged_in} home=${a.home_loaded} lib=${a.library_loading} err=${a.library_error})\n")
+            } else {
+                let _ = a.ct_wait_until(35000u64)
+            }
+        }
+        1u32 => {
+            let clicked = a.ct_click(ACT_NAV_SEARCH, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.screen == SCREEN_SEARCH, "nav search -> screen=${a.screen}\n")
+        }
+        2u32 => {
+            let clicked = a.ct_click(ACT_SEARCH_FOCUS, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.search_focused, "search focus -> focused=${a.search_focused}\n")
+        }
+        3u32 => {
+            a.handle_key(0u16, "кино".clone(), 0u64)
+            a.handle_key(36u16, "".clone(), 0u64)
+            a.ct_pass(a.search_last_query == "кино" || a.search_loading, "typed query='${a.search_query}' loading=${a.search_loading}\n")
+        }
+        4u32 => {
+            let done = !a.search_loading && (!a.search_results.tracks.is_empty() || !a.search_results.artists.is_empty())
+            if done {
+                a.ct_pass(true, "search results: tracks=${a.search_results.tracks.len()} albums=${a.search_results.albums.len()} artists=${a.search_results.artists.len()} playlists=${a.search_results.playlists.len()}\n")
+            } else if a.ct_timed_out() {
+                a.ct_pass(false, "search timeout error='${a.search_error}'\n")
+            } else {
+                let _ = a.ct_wait_until(12000u64)
+            }
+        }
+        5u32 => {
+            let clicked = a.ct_click(ACT_PLAY_SEARCH_TRACK, false, 0u64, 0.0)
+            let has = a.current is .Some(_)
+            a.ct_pass(clicked && has && a.stream_loading, "play search track -> has=${has} loading=${a.stream_loading}\n")
+        }
+        6u32 => {
+            let ok = !a.stream_loading && !a.player.url.is_empty() && !a.stream_quality_label.is_empty()
+            if ok {
+                a.ct_pass(true, "stream ready quality='${a.stream_quality_label}' playing=${a.player.playing}\n")
+            } else if a.ct_timed_out() {
+                a.ct_pass(false, "stream timeout url='${a.player.url}' q='${a.stream_quality_label}'\n")
+            } else {
+                let _ = a.ct_wait_until(18000u64)
+            }
+        }
+        7u32 => {
+            let clicked = a.ct_click(ACT_TOGGLE_PLAY, false, 0u64, 650.0)
+            a.ct_pass(clicked && !a.player.playing, "pause -> playing=${a.player.playing}\n")
+        }
+        8u32 => {
+            let clicked = a.ct_click(ACT_TOGGLE_PLAY, false, 0u64, 650.0)
+            a.ct_pass(clicked && a.player.playing, "resume -> playing=${a.player.playing}\n")
+        }
+        9u32 => {
+            let clicked = a.ct_click(ACT_TOGGLE_SHUFFLE, false, 0u64, 650.0)
+            let on = a.shuffle
+            let clicked2 = a.ct_click(ACT_TOGGLE_SHUFFLE, false, 0u64, 650.0)
+            a.ct_pass(clicked && on && clicked2 && !a.shuffle, "shuffle toggled on=${on} off=${!a.shuffle}\n")
+        }
+        10u32 => {
+            let clicked = a.ct_click(ACT_TOGGLE_REPEAT, false, 0u64, 650.0)
+            a.ct_pass(clicked && a.repeat_mode == 1u64, "repeat mode=${a.repeat_mode}\n")
+        }
+        11u32 => {
+            let clicked = a.ct_click(ACT_QUEUE_OPEN, false, 0u64, 650.0)
+            a.ct_pass(clicked && a.queue_open, "queue open=${a.queue_open}\n")
+        }
+        12u32 => {
+            let clicked = a.ct_click(ACT_QUEUE_JUMP, true, 1u64, 0.0)
+            a.ct_pass(clicked && a.queue_index == 1u64 && !a.queue_open, "queue jump idx=${a.queue_index} open=${a.queue_open}\n")
+        }
+        13u32 => {
+            if a.ct_timed_out() { return }
+            let ready = !a.stream_loading && !a.player.url.is_empty()
+            if ready {
+                let clicked = a.ct_click(ACT_VOL_TOGGLE, false, 0u64, 650.0)
+                a.ct_pass(clicked && a.vol_open, "volume popup open=${a.vol_open}\n")
+            } else {
+                let _ = a.ct_wait_until(12000u64)
+            }
+        }
+        14u32 => {
+            let clicked = a.ct_click(ACT_VOLUME, false, 0u64, 0.0)
+            let dragging = a.dragging == ACT_VOLUME
+            if clicked && dragging {
+                a.handle_drag(a.vol_rect_x + a.vol_rect_w * 0.25)
+            }
+            let vol = a.player.volume
+            let evs = [bloodkit.UiEvent.MouseUp { x: 0.0, y: 0.0 }]
+            a.handle_events(evs, 1280.0, 800.0)
+            let closed = a.ct_click(ACT_VOL_CLOSE, false, 0u64, 0.0)
+            a.player.set_volume(0.8)
+            a.ct_pass(clicked && dragging && vol < 0.45 && !a.vol_open, "volume drag vol=${vol} closed=${!a.vol_open} click=${closed}\n")
+        }
+        15u32 => {
+            let clicked = a.ct_click(ACT_NAV_SETTINGS, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.screen == SCREEN_SETTINGS, "nav settings -> screen=${a.screen}\n")
+        }
+        16u32 => {
+            let clicked = a.ct_click(ACT_SET_QUALITY, true, 1u64, 0.0)
+            a.ct_pass(clicked && a.quality == 1u64, "quality lossless -> q=${a.quality}\n")
+        }
+        17u32 => {
+            let ok = !a.stream_loading && !a.stream_quality_label.is_empty() && ct_hasish(a.stream_quality_label.clone(), "lossless")
+            if ok {
+                a.ct_pass(true, "lossless stream label='${a.stream_quality_label}' playing=${a.player.playing}\n")
+            } else if a.ct_timed_out() {
+                a.ct_pass(false, "lossless timeout label='${a.stream_quality_label}' loading=${a.stream_loading}\n")
+            } else {
+                let _ = a.ct_wait_until(15000u64)
+            }
+        }
+        18u32 => {
+            let clicked = a.ct_click(ACT_SET_QUALITY, true, 0u64, 0.0)
+            a.ct_pass(clicked && a.quality == 0u64, "quality back to optimal -> q=${a.quality}\n")
+        }
+        19u32 => {
+            let clicked = a.ct_click(ACT_THEME_LIGHT, false, 0u64, 0.0)
+            a.ct_pass(clicked && !a.theme_dark, "light theme -> dark=${a.theme_dark}\n")
+        }
+        20u32 => {
+            let clicked = a.ct_click(ACT_THEME_DARK, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.theme_dark, "dark theme -> dark=${a.theme_dark}\n")
+        }
+        21u32 => {
+            let clicked = a.ct_click(ACT_NAV_LIBRARY, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.screen == SCREEN_LIBRARY, "nav library -> screen=${a.screen}\n")
+        }
+        22u32 => {
+            let clicked = a.ct_click(ACT_OPEN_LIKED, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.screen == SCREEN_DETAIL && a.detail_tracks.len() == a.library.tracks.len(),
+                      "open liked tracks n=${a.detail_tracks.len()} screen=${a.screen}\n")
+        }
+        23u32 => {
+            let clicked = a.ct_click(ACT_BACK, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.screen == SCREEN_LIBRARY, "back to library -> screen=${a.screen}\n")
+        }
+        24u32 => {
+            let clicked = a.ct_click(ACT_OPEN_PLAYLIST, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.screen == SCREEN_DETAIL && a.detail_loading, "open playlist -> screen=${a.screen} loading=${a.detail_loading}\n")
+        }
+        25u32 => {
+            let ok = !a.detail_loading && !a.detail_tracks.is_empty()
+            if ok {
+                a.ct_pass(true, "playlist loaded title='${a.detail_title}' tracks=${a.detail_tracks.len()}\n")
+            } else if a.ct_timed_out() {
+                a.ct_pass(false, "playlist timeout err='${a.detail_error}'\n")
+            } else {
+                let _ = a.ct_wait_until(15000u64)
+            }
+        }
+        26u32 => {
+            let clicked = a.ct_click(ACT_DETAIL_PIN, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.detail_pinned, "pin toggled=${a.detail_pinned}\n")
+        }
+        27u32 => {
+            let clicked = a.ct_click(ACT_DETAIL_DOWNLOAD, false, 0u64, 0.0)
+            a.ct_pass(clicked && ct_hasish(a.toast.clone(), "сохранён"), "download toast='${a.toast}'\n")
+        }
+        28u32 => {
+            let clicked = a.ct_click(ACT_BACK, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.screen == SCREEN_LIBRARY, "back from playlist -> screen=${a.screen}\n")
+        }
+        29u32 => {
+            let clicked = a.ct_click(ACT_NAV_SEARCH, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.screen == SCREEN_SEARCH, "nav search again -> screen=${a.screen}\n")
+        }
+        30u32 => {
+            let has_artists = !a.search_results.artists.is_empty()
+            if has_artists {
+                let clicked = a.ct_click(ACT_OPEN_ARTIST, false, 0u64, 0.0)
+                a.ct_pass(clicked && a.screen == SCREEN_DETAIL && a.detail_kind == 3u32, "open artist -> screen=${a.screen} kind=${a.detail_kind}\n")
+            } else {
+                a.ct_pass(true, "no artists in search results, skipped\n")
+            }
+        }
+        31u32 => {
+            if a.detail_kind != 3u32 || a.screen != SCREEN_DETAIL {
+                let clicked = a.ct_click(ACT_SEARCH_CLEAR, false, 0u64, 0.0)
+                a.ct_pass(clicked && a.search_query.is_empty(), "search clear -> '${a.search_query}'\n")
+                return
+            }
+            let ok = !a.detail_loading && !a.detail_tracks.is_empty() && !a.detail_title.is_empty()
+            if ok {
+                a.ct_pass(true, "artist loaded title='${a.detail_title}' tracks=${a.detail_tracks.len()}\n")
+            } else if a.ct_timed_out() {
+                a.ct_pass(false, "artist timeout err='${a.detail_error}' title='${a.detail_title}'\n")
+            } else {
+                let _ = a.ct_wait_until(15000u64)
+            }
+        }
+        32u32 => {
+            let clicked = a.ct_click(ACT_BACK, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.screen == SCREEN_SEARCH, "back from artist -> screen=${a.screen}\n")
+        }
+        33u32 => {
+            let clicked = a.ct_click(ACT_SEARCH_CLEAR, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.search_query.is_empty(), "search clear -> '${a.search_query}'\n")
+        }
+        34u32 => {
+            let clicked = a.ct_click(ACT_NAV_HOME, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.screen == SCREEN_HOME, "nav home -> screen=${a.screen}\n")
+        }
+        35u32 => {
+            let clicked = a.ct_click(ACT_PLAY_HOME_CHART, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.current is .Some(_) && !a.wave_active, "play chart -> wave_active=${a.wave_active} loading=${a.stream_loading}\n")
+        }
+        36u32 => {
+            let clicked = a.ct_click(ACT_PLAY_WAVE_START, false, 0u64, 0.0)
+            a.ct_pass(clicked && (a.wave_loading || a.wave_active), "start wave -> loading=${a.wave_loading} active=${a.wave_active}\n")
+        }
+        37u32 => {
+            let ok = !a.wave_loading && a.wave_active && !a.wave_session_id.is_empty() && !a.queue.is_empty() && a.current is .Some(_)
+            if ok {
+                a.ct_pass(true, "rotor wave started session='${a.wave_session_id}' queue=${a.queue.len()} title='${a.toast}'\n")
+            } else if a.ct_timed_out() {
+                a.ct_pass(false, "wave timeout loading=${a.wave_loading} active=${a.wave_active} session='${a.wave_session_id}'\n")
+            } else {
+                let _ = a.ct_wait_until(18000u64)
+            }
+        }
+        38u32 => {
+            let clicked = a.ct_click(ACT_NAV_VIBE, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.screen == SCREEN_VIBE, "nav vibe -> screen=${a.screen}\n")
+        }
+        39u32 => {
+            let clicked = a.ct_click(ACT_VIBE_MOOD, true, 2u64, 0.0)
+            a.ct_pass(clicked && a.vibe_station == "Заряд энергии", "vibe mood 2 -> station='${a.vibe_station}' loading=${a.wave_loading}\n")
+        }
+        40u32 => {
+            let ok = !a.wave_loading && a.wave_active && !a.wave_session_id.is_empty() && a.current is .Some(_)
+            if ok {
+                a.ct_pass(true, "mood wave started session='${a.wave_session_id}' queue=${a.queue.len()}\n")
+            } else if a.ct_timed_out() {
+                a.ct_pass(false, "mood wave timeout loading=${a.wave_loading} session='${a.wave_session_id}'\n")
+            } else {
+                let _ = a.ct_wait_until(18000u64)
+            }
+        }
+        41u32 => {
+            let clicked = a.ct_click(ACT_VIBE_RESET, false, 0u64, 0.0)
+            a.ct_pass(clicked && a.vibe_station == "Моя волна", "vibe reset -> station='${a.vibe_station}'\n")
+        }
+        42u32 => {
+            let ok = !a.wave_loading && a.wave_active
+            if ok {
+                let clicked = a.ct_click(ACT_VOL_TOGGLE, false, 0u64, 0.0)
+                a.ct_pass(clicked && a.vol_open, "vibe volume popup open=${a.vol_open}\n")
+            } else if a.ct_timed_out() {
+                a.ct_pass(false, "default wave timeout loading=${a.wave_loading}\n")
+            } else {
+                let _ = a.ct_wait_until(15000u64)
+            }
+        }
+        43u32 => {
+            let closed = a.ct_click(ACT_VOL_CLOSE, false, 0u64, 0.0)
+            a.ct_pass(closed && !a.vol_open, "volume popup closed=${!a.vol_open}\n")
+        }
+        44u32 => {
+            let clicked = a.ct_click(ACT_TOGGLE_PLAY, false, 0u64, 0.0)
+            let p1 = a.player.playing
+            let clicked2 = a.ct_click(ACT_TOGGLE_PLAY, false, 0u64, 0.0)
+            a.ct_pass(clicked && clicked2 && p1 != a.player.playing, "vibe play toggle -> ${p1} -> ${a.player.playing}\n")
+        }
+        45u32 => {
+            let clicked = a.ct_click(ACT_LYRICS, false, 0u64, 0.0)
+            a.ct_pass(clicked && !a.toast.is_empty(), "lyrics toast='${a.toast}'\n")
+        }
+        46u32 => {
+            a.perform_action(ACT_LOGIN_OPEN, 0u64, 0u64, "".clone(), 0.0)
+            a.ct_pass(a.login_open, "login modal open=${a.login_open}\n")
+        }
+        47u32 => {
+            let clicked = a.ct_click(ACT_LOGIN_CANCEL, false, 0u64, 0.0)
+            a.ct_pass(clicked && !a.login_open, "login modal cancel -> open=${a.login_open}\n")
+        }
+        48u32 => {
+            a.ct_log("PASS all click-through checks\n")
+            a.click_done = true
+            a.ct_write()
+        }
+        _ => { a.click_done = true }
+    }
+}

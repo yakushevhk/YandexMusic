@@ -90,13 +90,24 @@ fn pump(app: Obj, mode: Obj, patience: f64, content_h: f64, mut events: Vec<UiEv
             }
         } else if kind == LEFT_DOWN {
             let p = Mac.location(e)
-            events.push(UiEvent.MouseDown { x: p.x.to_f32(), y: (content_h - p.y).to_f32() })
+            let top_y = content_h - p.y
+            if top_y < 46.0 {
+                // Titlebar traffic lights / window drag stay with AppKit.
+                Mac.send_event(app, e)
+            } else {
+                events.push(UiEvent.MouseDown { x: p.x.to_f32(), y: top_y.to_f32() })
+            }
         } else if kind == LEFT_UP {
             let p = Mac.location(e)
             events.push(UiEvent.MouseUp { x: p.x.to_f32(), y: (content_h - p.y).to_f32() })
         } else if kind == MOUSE_DRAGGED {
             let p = Mac.location(e)
-            events.push(UiEvent.MouseDrag { x: p.x.to_f32(), y: (content_h - p.y).to_f32() })
+            let top_y = content_h - p.y
+            if top_y < 46.0 {
+                Mac.send_event(app, e)
+            } else {
+                events.push(UiEvent.MouseDrag { x: p.x.to_f32(), y: top_y.to_f32() })
+            }
         } else if kind == RIGHT_DOWN {
             let p = Mac.location(e)
             events.push(UiEvent.RightClick { x: p.x.to_f32(), y: (content_h - p.y).to_f32() })

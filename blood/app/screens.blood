@@ -247,14 +247,11 @@ pub fn App.draw_home(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Th
         if c.in_view(row_y, 58.0) {
             let first = a.chart.get_cloned(0u64) ?? empty_track()
             a.draw_section_link(mut c, atlas, theme, x, row_y, cw, first.cover_uri, first.id.clone(), first.title.clone(),
-                                "Моя волна", "${plural_tracks(a.chart.len())} • чарт", ACT_NAV_VIBE, 0u64, 0u64, "")
-            let chart_playing = false
-            if a.current is .Some(cur) {
-                for t in a.chart { if t.id == cur.id { chart_playing = true } }
-            }
-            let label = if chart_playing { "Пауза" } else { "Слушать" }
+                                "Моя волна", "персональная станция", ACT_NAV_VIBE, 0u64, 0u64, "")
+            let wave_playing = a.wave_active && a.player.playing
+            let label = if wave_playing { "Пауза" } else { "Слушать" }
             let pw = listen_width(atlas, label)
-            listen_pill(mut c, atlas, theme, x + cw - pw, row_y + 9.0, pw, label, chart_playing, ACT_PLAY_HOME_CHART)
+            listen_pill(mut c, atlas, theme, x + cw - pw, row_y + 9.0, pw, label, wave_playing, ACT_PLAY_WAVE_START)
         }
         y += 58.0
     }
@@ -280,8 +277,7 @@ pub fn App.draw_home(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Th
             let ry = y - scroll + rowi.to_f32() * 56.0
             a.draw_track_row(mut c, atlas, theme, rx, ry, col_w, t, "${i + 1u64}", ACT_PLAY_HOME_TRACK, i, false)
         }
-        let used_rows = if limit == 0u64 { 0u64 } else { (limit + 1u64) / 2u64 }
-        y += used_rows.to_f32() * 56.0
+        y += rows.to_f32() * 56.0
     }
 
     // Personal playlists from the landing's personal block.
@@ -603,8 +599,7 @@ pub fn App.draw_library(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme:
                 a.draw_track_row(mut c, atlas, theme, rx, ry, col_w - 10.0, t, "", ACT_PLAY_LIB_TRACK, i, false)
             }
         }
-        let used_rows = if limit == 0u64 { 0u64 } else { (limit + 1u64) / 2u64 }
-        y += used_rows.to_f32() * 56.0
+        y += rows.to_f32() * 56.0
     }
 
     // Playlists.
@@ -768,8 +763,14 @@ pub fn App.draw_detail(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: 
         }
         let lbl = if a.player.playing && playing_here { "Пауза" } else { "Слушать" }
         let lw = listen_width(atlas, lbl)
-        listen_pill(mut c, atlas, theme, copy_x, ctop + 131.0, lw,
-                    lbl, a.player.playing && playing_here, ACT_PLAY_DETAIL_ALL)
+        if !a.detail_tracks.is_empty() {
+            listen_pill(mut c, atlas, theme, copy_x, ctop + 131.0, lw,
+                        lbl, a.player.playing && playing_here, ACT_PLAY_DETAIL_ALL)
+        } else {
+            c.rect(copy_x, ctop + 131.0, lw, 40.0, theme.chip, 20.0)
+            c.triangle(copy_x + 21.0, ctop + 144.0, 11.0, 14.0, theme.faint, false)
+            c.text(atlas, .Strong, lbl, copy_x + 42.0, ctop + 156.0, theme.faint)
+        }
         let ay = ctop + 151.0
         let pinx = copy_x + lw + 12.0
         let hov_pin = c.hover(pinx, ay - 20.0, 40.0, 40.0)
@@ -884,33 +885,25 @@ pub fn App.draw_vibe_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, th
     let glass = ink_hex(0xFFFFFF, 0.08)
     let glass_hot = ink_hex(0xFFFFFF, 0.15)
 
-    // Plasma backdrop (wave.svg palette): stacked stadium layers from a
-    // near-black magenta edge to a saturated core, with a golden core stack
-    // on top. Alpha feathers in at the outer edge of each stack and centres
-    // wander per layer, so the falloff reads as a soft glow instead of rings.
-    c.rect(ax, ay, aw, ah, ink_hex(0x000000, 1.0), 0.0)
-    for i in 0..64u64 {
-        let t = i.to_f32() / 63.0
-        let sm = t * t * (3.0 - 2.0 * t)
-        let bw = aw * 1.30 * (1.0 - 0.87 * sm)
-        let bh = bw * (0.78 - 0.16 * t)
-        let jx = ((i * 37u64) % 17u64).to_f32() * 2.0 - 16.0
-        let jy = ((i * 53u64) % 13u64).to_f32() * 2.0 - 12.0
-        let base = ink_mix(ink_hex(0x130011, 1.0), ink_hex(0xCD0B77, 1.0), sm)
-        let col = bloodkit.Ink { r: base.r, g: base.g, b: base.b, a: 0.22 + 0.78 * std.f32.clamp(t * 2.5, 0.0, 1.0) }
-        c.rect(ax + aw * 0.67 + jx - bw * 0.5, ay + ah * 0.42 + jy - bh * 0.5, bw, bh, col, bh * 0.5)
-    }
-    for i in 0..48u64 {
-        let t = i.to_f32() / 47.0
-        let sm = t * t * (3.0 - 2.0 * t)
-        let bw = aw * 0.70 * (1.0 - 0.81 * sm)
-        let bh = bw * (0.68 - 0.12 * t)
-        let jx = ((i * 41u64) % 15u64).to_f32() * 2.0 - 14.0 + t * 18.0
-        let jy = ((i * 29u64) % 11u64).to_f32() * 2.0 - 10.0 + t * 14.0
-        let base = ink_mix(ink_hex(0x6E5600, 1.0), ink_hex(0xE8D82A, 1.0), sm)
-        let col = bloodkit.Ink { r: base.r, g: base.g, b: base.b, a: std.f32.clamp(t * 3.0, 0.04, 1.0) }
-        c.rect(ax + aw * 0.64 + jx - bw * 0.5, ay + ah * 0.46 + jy - bh * 0.5, bw, bh, col, bh * 0.5)
-    }
+    // Animated plasma backdrop rendered by the WAVE shader (wave.svg stops):
+    // slow ambient drift while paused, beat-reactive pulse while playing.
+    let vibe_t = (a.now_ms % 3600000u64).to_f32() / 1000.0
+    let vibe_beat = 0.5 + 0.5 * std.f32.sin(vibe_t * 10.37)
+    let vibe_breath = 0.5 + 0.5 * std.f32.sin(vibe_t * 0.62)
+    let vibe_energy = if a.player.playing { 0.72 + 0.28 * vibe_beat } else { 0.30 + 0.12 * vibe_breath }
+    let vibe_amp = 0.30 + 0.70 * vibe_energy
+    let vibe_dx = std.f32.sin(vibe_t * 0.62) * 0.014 * vibe_amp
+    let vibe_dy = std.f32.cos(vibe_t * 0.51) * 0.014 * vibe_amp
+    let vibe_dx2 = std.f32.cos(vibe_t * 0.47 + 1.0) * 0.010 * vibe_amp
+    let vibe_dy2 = std.f32.sin(vibe_t * 0.58 + 0.5) * 0.010 * vibe_amp
+    let vibe_hx = 0.675 + 0.012 * std.f32.sin(vibe_t * 0.23)
+    let vibe_hy = 0.341 + 0.015 * std.f32.sin(vibe_t * 0.31 + 0.8)
+    let vibe_cx = 0.672 + 0.010 * std.f32.sin(vibe_t * 0.29 + 2.0)
+    let vibe_cy = 0.389 + 0.012 * std.f32.sin(vibe_t * 0.37 + 1.1)
+    let vibe_hs = 1.0 + 0.022 * std.f32.sin(vibe_t * 0.45) * vibe_amp
+    let vibe_pulse = 1.0 + (0.025 + 0.050 * vibe_beat) * vibe_energy
+    c.wave(ax, ay, aw, ah, vibe_energy, vibe_beat, vibe_dx, vibe_dy, vibe_dx2, vibe_dy2,
+           vibe_hx, vibe_hy, vibe_cx, vibe_cy, vibe_hs, vibe_pulse)
 
     let track = if a.current is .Some(t) { t.clone() } else { empty_track() }
     let has_track = !track.id.is_empty()
@@ -925,14 +918,6 @@ pub fn App.draw_vibe_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, th
         let ix = ax + cont_w * vibe_mood_left(i) / 100.0
         let accent_mood = i == 3u64 || i == 5u64
         let faded = i == 6u64
-        let name_col = if accent_mood { accent } else if i == 0u64 {
-            ink_hex(0xFFFFFF, 0.56)
-        } else if faded {
-            ink_hex(0xFFFFFF, 0.34)
-        } else {
-            ink_hex(0xFFFFFF, 1.0)
-        }
-        let kicker_col = if i == 0u64 { ink_hex(0xFFFFFF, 0.30) } else if faded { ink_hex(0xFFFFFF, 0.45) } else { ink_hex(0xFFFFFF, 1.0) }
         match i {
             1u64 => icon_burst(mut c, ix + mood_box * 0.5, cy, mood_box * 0.34, ink_hex(0xFB4D6D, 1.0)),
             2u64 => icon_burst(mut c, ix + mood_box * 0.5, cy, mood_box * 0.30, ink_hex(0x8FB4DE, 1.0)),
@@ -954,21 +939,15 @@ pub fn App.draw_vibe_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, th
         let label_w = match i {
             0u64 => {
                 let nm = chart_artist_at(a, 0u64)
-                c.text(atlas, .Body, "Артист", lx, cy - 7.0, kicker_col)
                 let shown = ellipsize(atlas, .Strong, if nm.is_empty() { empty_mood.clone() } else { nm }, max_w)
-                c.text(atlas, .Strong, shown, lx, cy + 13.0, name_col)
                 bloodkit.Atlas.width(atlas, .Strong, shown)
             }
             6u64 => {
                 let nm = chart_artist_at(a, 1u64)
-                c.text(atlas, .Body, "Похожие артисты", lx, cy - 7.0, kicker_col)
                 let shown = ellipsize(atlas, .Strong, if nm.is_empty() { empty_mood.clone() } else { nm }, max_w)
-                c.text(atlas, .Strong, shown, lx, cy + 13.0, name_col)
                 bloodkit.Atlas.width(atlas, .Strong, shown)
             }
             4u64 => {
-                c.text(atlas, .Strong, "Когда сердце наполнено", lx, cy - 2.0, name_col)
-                c.text(atlas, .Strong, "радостью", lx, cy + 18.0, name_col)
                 std.f32.max(
                     bloodkit.Atlas.width(atlas, .Strong, "Когда сердце наполнено"),
                     bloodkit.Atlas.width(atlas, .Strong, "радостью"))
@@ -976,15 +955,41 @@ pub fn App.draw_vibe_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, th
             _ => {
                 let label = if i == 1u64 { "Альтернатива и другое" } else if i == 2u64 { "Заряд энергии" } else if i == 3u64 { "Как обычно" } else { "Встряхнуть волну" }
                 let shown = ellipsize(atlas, .Strong, label, max_w)
-                c.text(atlas, .Strong, shown, lx, cy + 5.0, name_col)
                 bloodkit.Atlas.width(atlas, .Strong, shown)
             }
         }
         let hit_w = mood_box + vibe_mood_gap(i) + label_w + 8.0
-        let hovered = c.hover(ix, cy - mood_box * 0.5, hit_w, mood_box)
-        if hovered && !accent_mood {
-            // Hover highlights the label in the accent colour.
-            let _ = hovered
+        let hovered_mood = c.hover(ix - 6.0, cy - mood_box * 0.5, hit_w + 6.0, mood_box)
+        let name_col = if accent_mood || hovered_mood { accent } else if i == 0u64 {
+            ink_hex(0xFFFFFF, 0.56)
+        } else if faded {
+            ink_hex(0xFFFFFF, 0.34)
+        } else {
+            ink_hex(0xFFFFFF, 1.0)
+        }
+        let kicker_col = if hovered_mood { accent } else if i == 0u64 { ink_hex(0xFFFFFF, 0.30) } else if faded { ink_hex(0xFFFFFF, 0.45) } else { ink_hex(0xFFFFFF, 1.0) }
+        match i {
+            0u64 => {
+                let nm = chart_artist_at(a, 0u64)
+                c.text(atlas, .Body, "Артист", lx, cy - 7.0, kicker_col)
+                let shown = ellipsize(atlas, .Strong, if nm.is_empty() { empty_mood.clone() } else { nm }, max_w)
+                c.text(atlas, .Strong, shown, lx, cy + 13.0, name_col)
+            }
+            6u64 => {
+                let nm = chart_artist_at(a, 1u64)
+                c.text(atlas, .Body, "Похожие артисты", lx, cy - 7.0, kicker_col)
+                let shown = ellipsize(atlas, .Strong, if nm.is_empty() { empty_mood.clone() } else { nm }, max_w)
+                c.text(atlas, .Strong, shown, lx, cy + 13.0, name_col)
+            }
+            4u64 => {
+                c.text(atlas, .Strong, "Когда сердце наполнено", lx, cy - 2.0, name_col)
+                c.text(atlas, .Strong, "радостью", lx, cy + 18.0, name_col)
+            }
+            _ => {
+                let label = if i == 1u64 { "Альтернатива и другое" } else if i == 2u64 { "Заряд энергии" } else if i == 3u64 { "Как обычно" } else { "Встряхнуть волну" }
+                let shown = ellipsize(atlas, .Strong, label, max_w)
+                c.text(atlas, .Strong, shown, lx, cy + 5.0, name_col)
+            }
         }
         c.hit(ix - 6.0, cy - mood_box * 0.5, hit_w + 6.0, mood_box, ACT_VIBE_MOOD, i, 0u64, "")
     }
@@ -1071,6 +1076,7 @@ pub fn App.draw_vibe_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, th
         c.triangle(cx_s - 8.0, tr_y - 11.0, 18.0, 22.0, ink_hex(0x000000, 1.0), false)
     }
     if has_track { c.hit(cx_s - 32.0, tr_y - 32.0, 64.0, 64.0, ACT_TOGGLE_PLAY, 0u64, 0u64, "") }
+    else { c.hit(cx_s - 32.0, tr_y - 32.0, 64.0, 64.0, ACT_PLAY_WAVE_START, 0u64, 0u64, "") }
     let next_hov = c.hover(cx_s + 60.0, tr_y - 18.0, 32.0, 36.0)
     icon_next(mut c, cx_s + 76.0, tr_y, ink_hex(0xFFFFFF, if next_hov { 0.75 } else { 0.50 }))
     if has_track { c.hit(cx_s + 60.0, tr_y - 18.0, 32.0, 36.0, ACT_NEXT, 0u64, 0u64, "") }
@@ -1134,6 +1140,44 @@ pub fn App.draw_settings(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme
         c.hit(bx + 132.0, cy + 36.0, 120.0, 40.0, ACT_THEME_LIGHT, 0u64, 0u64, "")
     }
     y += card_h + 16.0
+
+    // Stream quality: Optimal (HQ/NQ), Superb (lossless FLAC), Efficient (LQ).
+    let q_h = 188.0
+    let qy = y - scroll
+    if c.in_view(qy, q_h) {
+        draw_settings_card(mut c, theme, x, qy, cw, q_h)
+        c.text(atlas, .Strong, "Качество звука", x + 24.0, qy + 40.0, theme.text)
+        c.text(atlas, .Small, ellipsize(atlas, .Small, "Оптимальное — сбалансированный HQ-поток, Превосходное — FLAC/Lossless, Экономичное — лёгкий поток для медленной сети.", cw - 48.0), x + 24.0, qy + 62.0, theme.dim)
+        let gap_q = 12.0
+        let bw_q = (cw - 48.0 - gap_q * 2.0) / 3.0
+        let by_q = qy + 82.0
+        for qi in 0..3u64 {
+            let mode = if qi == 0u64 { 0u64 } else if qi == 1u64 { 1u64 } else { 2u64 }
+            let qlabel = if mode == 1u64 { "Превосходное" } else if mode == 2u64 { "Экономичное" } else { "Оптимальное" }
+            let qsub = if mode == 1u64 { "Lossless · FLAC" } else if mode == 2u64 { "Экономичное · LQ" } else { "Оптимальное · HQ" }
+            let qx = x + 24.0 + (bw_q + gap_q) * qi.to_f32()
+            let qactive = a.quality == mode
+            let qhover = c.hover(qx, by_q, bw_q, 48.0)
+            if qactive {
+                c.rect(qx, by_q, bw_q, 48.0, theme.accent, 12.0)
+                c.rect(qx + 2.0, by_q + 2.0, bw_q - 4.0, 44.0, theme.control, 10.0)
+            } else {
+                c.rect(qx, by_q, bw_q, 48.0, if qhover { theme.chip } else { theme.edge }, 12.0)
+                c.rect(qx + 1.0, by_q + 1.0, bw_q - 2.0, 46.0, if qhover { theme.elevated } else { theme.surface }, 11.0)
+            }
+            c.text_c(atlas, .Strong, qlabel, qx + bw_q * 0.5, by_q + 22.0, if qactive { theme.text } else { theme.text })
+            c.text_c(atlas, .Small, qsub, qx + bw_q * 0.5, by_q + 39.0, if qactive { theme.dim } else { theme.faint })
+            c.hit(qx, by_q, bw_q, 48.0, ACT_SET_QUALITY, mode, 0u64, "")
+        }
+        let cur_q = if a.quality == 1u64 { "Превосходное" } else if a.quality == 2u64 { "Экономичное" } else { "Оптимальное" }
+        let stream_line = if a.stream_quality_label.is_empty() {
+            "Сейчас: ${cur_q} · поток ещё не выбран"
+        } else {
+            "Сейчас: ${cur_q} · ${a.stream_quality_label}"
+        }
+        c.text(atlas, .Small, ellipsize(atlas, .Small, stream_line, cw - 48.0), x + 24.0, qy + 160.0, theme.faint)
+    }
+    y += q_h + 16.0
 
     // Account.
     let acc_h = 152.0

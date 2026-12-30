@@ -17,6 +17,7 @@ struct Options {
     seconds: u64
     light: bool
     screen: u32
+    clicktest: bool
 }
 
 fn parse_screen(word: str) -> u32 {
@@ -30,7 +31,7 @@ fn parse_screen(word: str) -> u32 {
 }
 
 fn parse_options() -> Options needs { std.sys.Env } {
-    let opts = Options { seconds: 0u64, light: false, screen: SCREEN_HOME }
+    let opts = Options { seconds: 0u64, light: false, screen: SCREEN_HOME, clicktest: false }
     let args = std.os.args()
     let i: u64 = 0u64
     while i < args.len() {
@@ -41,6 +42,7 @@ fn parse_options() -> Options needs { std.sys.Env } {
             continue
         }
         if arg == "--light" { opts.light = true }
+        else if arg == "--clicktest" { opts.clicktest = true }
         else if arg == "--screen" && i + 1u64 < args.len() {
             opts.screen = parse_screen(args[i + 1u64])
             i += 1u64
@@ -80,10 +82,11 @@ fn run_app() -> u8
         let replies_tx = std.sync.Channel.sink<NetReply>(replies_ch)
         let replies_tx2 = replies_tx.share()
 
-        let worker = fork { net_worker(jobs_rx, replies_tx, token.clone(), covers.clone()); }
-        let cover_worker = fork { net_worker(cover_rx, replies_tx2, token.clone(), covers.clone()); }
+        let cfg_dir = config_dir()
+        let worker = fork { net_worker(jobs_rx, replies_tx, token.clone(), covers.clone(), cfg_dir.clone(), true); }
+        let cover_worker = fork { net_worker(cover_rx, replies_tx2, token.clone(), covers.clone(), cfg_dir.clone(), false); }
 
-        let app = App.new(move jobs_sink, move cover_jobs_sink, move replies_rx, token.clone(), covers.clone(), false, opts.screen, opts.light)
+        let app = App.new(move jobs_sink, move cover_jobs_sink, move replies_rx, token.clone(), covers.clone(), false, opts.screen, opts.light, opts.clicktest)
         if !token.is_empty() {
             app.begin_account()
         }

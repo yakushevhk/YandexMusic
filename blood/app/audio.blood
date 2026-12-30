@@ -60,6 +60,7 @@ pub struct Player {
     pub track_id: str = ""
     pub failed: bool = false
     seeking: bool = false
+    seek_wait: u64 = 0u64
 }
 
 pub fn Player.close(mut p: Player) needs { bloodkit.Mac, Av } {
@@ -76,6 +77,7 @@ pub fn Player.close(mut p: Player) needs { bloodkit.Mac, Av } {
     p.ready = false
     p.failed = false
     p.seeking = false
+    p.seek_wait = 0u64
     p.error = ""
     p.current_s = 0.0
     p.duration_s = 0.0
@@ -83,6 +85,12 @@ pub fn Player.close(mut p: Player) needs { bloodkit.Mac, Av } {
 
 /// Starts a fresh AVPlayer for a remote stream URL.
 pub fn Player.open(mut p: Player, url: str, track_id: str) -> bool needs { bloodkit.Mac, Av } {
+    p.open_at(url, track_id, 0.0, true)
+}
+
+/// Opens a stream at a given position and optionally leaves it paused. Used
+/// by quality switches to avoid a brief blip from 0s while paused.
+pub fn Player.open_at(mut p: Player, url: str, track_id: str, start_s: f64, autoplay: bool) -> bool needs { bloodkit.Mac, Av } {
     p.close()
     if !url.starts_with("https://") {
         p.error = "Некорректная ссылка на поток"
@@ -101,11 +109,22 @@ pub fn Player.open(mut p: Player, url: str, track_id: str) -> bool needs { blood
     p.error = ""
     p.failed = false
     p.seeking = false
+    p.seek_wait = 0u64
     p.current_s = 0.0
     p.duration_s = 0.0
-    Av.play(player)
-    Av.set_rate(player, p.speed)
-    p.playing = true
+    if start_s > 0.5 {
+        Av.seek(player, cm_from_seconds(start_s))
+        p.current_s = start_s
+        p.seeking = true
+    }
+    if autoplay {
+        Av.play(player)
+        Av.set_rate(player, p.speed)
+        p.playing = true
+    } else {
+        Av.pause(player)
+        p.playing = false
+    }
     true
 }
 
@@ -133,6 +152,7 @@ pub fn Player.seek(mut p: Player, seconds: f64) needs { bloodkit.Mac, Av } {
     Av.seek(h, cm_from_seconds(target))
     p.current_s = target
     p.seeking = true
+    p.seek_wait = 0u64
 }
 
 pub fn Player.set_volume(mut p: Player, v: f32) needs { bloodkit.Mac, Av } {
@@ -168,7 +188,11 @@ pub fn Player.poll(mut p: Player) needs { bloodkit.Mac, Av } {
     if p.seeking {
         // Keep the target clock until AVPlayer actually lands near it, so a
         // backward seek does not snap the progress bar back for a few frames.
-        if std.f64.abs(cur - p.current_s) < 1.5 { p.seeking = false }
+        p.seek_wait += 1u64
+        if std.f64.abs(cur - p.current_s) < 1.5 || p.seek_wait > 120u64 {
+            p.seeking = false
+            p.seek_wait = 0u64
+        }
     } else if cur >= 0.0 && cur <= 86400.0 {
         if p.playing || cur > p.current_s { p.current_s = cur }
     }

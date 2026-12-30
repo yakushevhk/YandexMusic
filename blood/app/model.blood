@@ -253,6 +253,22 @@ pub fn parse_album(c: std.json.Value) -> Album {
     }
 }
 
+pub fn parse_artist_info(json: str) -> Artist {
+    let root = std.json.Value.parse(json) catch { _ => return empty_artist() }
+    let .Some(result) = obj(root, "result") else { return empty_artist() }
+    if obj(result, "artist") is .Some(inner) { return parse_artist(inner) }
+    parse_artist(result)
+}
+
+pub fn split_bar(s: str) -> (str, str) {
+    let at: u64 = 0u64
+    while at < s.len {
+        if s.byte(at) == 124u8 { return (s[0..at].clone(), s[at + 1u64..].clone()) }
+        at += 1u64
+    }
+    (s.clone(), "".clone())
+}
+
 pub fn parse_artist(c: std.json.Value) -> Artist {
     Artist {
         id: j_id(c, "id"),
@@ -544,6 +560,24 @@ pub fn parse_playlist_data(json: str) -> PlaylistData {
     PlaylistData { playlist, tracks }
 }
 
+pub fn parse_rotor_tracks(json: str) -> Vec<Track> {
+    let out: Vec<Track> = []
+    let root = std.json.Value.parse(json) catch { _ => return out }
+    let .Some(result) = obj(root, "result") else { return out }
+    for item in j_list(result, "sequence") {
+        let tr = obj(item, "track") ?? item
+        let t = parse_track(tr)
+        if !t.id.is_empty() { out.push(t) }
+    }
+    out
+}
+
+pub fn parse_rotor_session(json: str) -> str {
+    let root = std.json.Value.parse(json) catch { _ => return "" }
+    let .Some(result) = obj(root, "result") else { return "" }
+    j_str(result, "radioSessionId")
+}
+
 pub fn parse_artist_tracks(json: str) -> Vec<Track> {
     let out: Vec<Track> = []
     let root = std.json.Value.parse(json) catch { _ => return out }
@@ -569,17 +603,67 @@ pub fn parse_album_data(json: str) -> AlbumData {
     AlbumData { album, tracks }
 }
 
-pub fn parse_stream_url(json: str) -> str {
-    let root = std.json.Value.parse(json) catch { _ => return "" }
-    let .Some(result) = obj(root, "result") else { return "" }
-    let .Some(info) = obj(result, "downloadInfo") else { return "" }
+pub struct StreamInfo {
+    pub url: str
+    pub quality: str
+    pub codec: str
+    pub bitrate: u64
+}
+
+pub fn empty_stream_info() -> StreamInfo {
+    StreamInfo { url: "", quality: "", codec: "", bitrate: 0u64 }
+}
+
+pub fn parse_stream_info(json: str) -> StreamInfo {
+    let root = std.json.Value.parse(json) catch { _ => return empty_stream_info() }
+    let .Some(result) = obj(root, "result") else { return empty_stream_info() }
+    let .Some(info) = obj(result, "downloadInfo") else { return empty_stream_info() }
     let direct = j_str(info, "url")
-    if direct.starts_with("https://") { return direct }
-    for item in j_list(info, "urls") {
-        let u = val_str(item)
-        if u.starts_with("https://") { return u }
+    let chosen = if direct.starts_with("https://") { direct } else {
+        let found = ""
+        for item in j_list(info, "urls") {
+            let u = val_str(item)
+            if found.is_empty() && u.starts_with("https://") { found = u }
+        }
+        found
     }
-    ""
+    StreamInfo {
+        url: chosen,
+        quality: j_str(info, "quality"),
+        codec: j_str(info, "codec"),
+        bitrate: j_u64(info, "bitrate"),
+    }
+}
+
+pub fn parse_stream_url(json: str) -> str {
+    parse_stream_info(json).url
+}
+
+pub fn stream_quality_label(info: StreamInfo) -> str {
+    if info.quality.is_empty() && info.codec.is_empty() { return "" }
+    if info.bitrate > 0u64 {
+        if info.quality.is_empty() { return "${info.codec} · ${info.bitrate} kbps" }
+        if info.codec.is_empty() { return "${info.quality} · ${info.bitrate} kbps" }
+        return "${info.quality} · ${info.codec} · ${info.bitrate} kbps"
+    }
+    if info.quality.is_empty() { return info.codec.clone() }
+    if info.codec.is_empty() { return info.quality.clone() }
+    "${info.quality} · ${info.codec}"
+}
+
+pub fn stream_badge_label(label: str) -> str {
+    if label.is_empty() { return "" }
+    let low = text_lower(label)
+    if low.contains("lossless") || low.contains("flac") { return "FLAC" }
+    if low.contains("lq") { return "LQ" }
+    if low.contains("nq") { return "HQ" }
+    "HQ"
+}
+
+pub fn stream_badge_lossless(label: str) -> bool {
+    if label.is_empty() { return false }
+    let low = text_lower(label)
+    low.contains("lossless") || low.contains("flac")
 }
 
 pub fn parse_device_code(json: str) -> DeviceCode {
