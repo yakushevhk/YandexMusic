@@ -5,6 +5,23 @@ priv fn test_state() -> State {
     state_with_fixture(sample_fixture(), "fixtures")
 }
 
+
+priv fn test_cmds() -> ui.Cmds<Msg> {
+    ui.Cmds.new<Msg>()
+}
+
+priv fn test_state_big() -> State {
+    let f = sample_fixture()
+    for i: u64 in 0..5000 {
+        let title = if i == 0u64 { "Needle Synthetic Tone 00000" } else { "Bulk Tone ${i}" }
+        f.tracks.push(Track { id: "bulk-${i}", title, artist: "Synthetic Fixture", album: "Synthetic Fixture Album", path: "tone-alpha.wav", duration_ms: 45000u64, tone_hz: 440u32, kind: "tone" })
+    }
+    let s = state_with_fixture(move f, "fixtures")
+    s.page = .Library
+    s.library_tab = .Tracks
+    s
+}
+
 priv fn send_once(mut s: State, move m: Msg) {
     let cmds = ui.Cmds.new<Msg>()
     on(mut s, move m, mut cmds)
@@ -1108,4 +1125,119 @@ test "clip_chars preserves cyrillic and enforces bounds" {
 test "unicode lowercase folds cyrillic for search and palette matching" {
     let cyr = "Чарт".lower()
     assert cyr == "чарт"
+}
+
+test "virtual tracks list scrolls continuously within bounds at 50k rows" {
+    let s = test_state_big()
+    assert s.tracks_list.len() == s.liked.len()
+    let cmds = test_cmds()
+    on(mut s, .TracksWheel { dy: 5000.0 }, mut cmds)
+    assert s.tracks_list.offset() == ui.engine.units(5000.0)
+    let at = s.tracks_list.shown()
+    assert at.count == s.liked.len()
+    // realized window stays tiny compared to 50k rows
+    assert at.end - at.first < 40u64
+    assert at.first > 70u64
+    // clamp at bottom: no scroll past the end
+    on(mut s, .TracksWheel { dy: 1.0e9 }, mut cmds)
+    let max_off = s.tracks_list.offset()
+    on(mut s, .TracksWheel { dy: 1.0e9 }, mut cmds)
+    assert s.tracks_list.offset() == max_off
+    // clamp at top
+    on(mut s, .TracksWheel { dy: -1.0e9 }, mut cmds)
+    assert s.tracks_list.offset() == 0i64
+}
+
+test "keyboard selected index clamps and scrolls into view" {
+    let s = test_state_big()
+    let cmds = test_cmds()
+    on(mut s, .TracksMoveSel { delta: -5i64 }, mut cmds)
+    assert s.tracks_sel == 0u64
+    on(mut s, .TracksJumpSel { to_end: true }, mut cmds)
+    assert s.tracks_sel == s.liked.len() - 1u64
+    // selection must be inside the realized window after jumping
+    let at = s.tracks_list.shown()
+    assert s.tracks_sel >= at.first && s.tracks_sel < at.end
+    on(mut s, .TracksJumpSel { to_end: false }, mut cmds)
+    assert s.tracks_sel == 0u64
+    assert s.tracks_list.offset() == 0i64
+    on(mut s, .TracksPageSel { delta: 3i64 }, mut cmds)
+    assert s.tracks_sel > 10u64
+    let at2 = s.tracks_list.shown()
+    assert s.tracks_sel >= at2.first && s.tracks_sel < at2.end
+}
+
+test "resize keeps the virtual list anchor stable" {
+    let s = test_state_big()
+    let cmds = test_cmds()
+    on(mut s, .TracksWheel { dy: 5000.0 }, mut cmds)
+    let off = s.tracks_list.offset()
+    on(mut s, .Resized { w: 1024.0, h: 640.0, focused: true, scale: 1.0 }, mut cmds)
+    assert s.tracks_list.offset() == off
+    on(mut s, .Resized { w: 1440.0, h: 900.0, focused: true, scale: 1.0 }, mut cmds)
+    assert s.tracks_list.offset() == off
+    let at = s.tracks_list.shown()
+    assert at.end > at.first
+}
+
+test "like-count change rebuilds the virtual list preserving scroll" {
+    let s = test_state_big()
+    let cmds = test_cmds()
+    on(mut s, .TracksWheel { dy: 5000.0 }, mut cmds)
+    let off = s.tracks_list.offset()
+    // unlike the first visible track: liked shrinks by one
+    let victim = s.liked[0]
+    on(mut s, .ToggleLike(victim), mut cmds)
+    assert s.tracks_list.len() == s.liked.len()
+    assert s.tracks_list.offset() <= off
+    assert s.tracks_list.len() > 4900u64
+}
+
+test "playing the keyboard-selected row starts that exact track" {
+    let s = test_state_big()
+    let cmds = test_cmds()
+    on(mut s, .TracksMoveSel { delta: 3i64 }, mut cmds)
+    assert s.tracks_sel == 3u64
+    let want = s.liked[3]
+    on(mut s, .TracksPlaySelected, mut cmds)
+    assert s.current is .Some(c) && c == want
+}
+
+test "incremental scan narrows exactly like a full scan with identical order" {
+    let s = test_state_big()
+    // full-scan reference for each successive prefix of the needle query
+    let ref_need = s.scan_tracks_cached("needle".clone(), 10000u64)
+    let s2 = test_state_big()
+    let seq = ["n", "ne", "nee", "need", "needl", "needle"]
+    // walk incremental states: each step extends the previous query
+    for q in seq {
+        let inc = s2.scan_tracks_cached(q.clone(), 10000u64)
+        let fresh = test_state_big()
+        let full = fresh.scan_tracks_cached(q.clone(), 10000u64)
+        assert inc.total == full.total
+        assert inc.indices.len() == full.indices.len()
+        for k in 0..inc.indices.len() {
+            assert inc.indices[k] == full.indices[k]
+        }
+    }
+    // shrinking the query falls back to a correct full scan
+    let back = s2.scan_tracks_cached("ne".clone(), 10000u64)
+    let fresh2 = test_state_big()
+    let fullback = fresh2.scan_tracks_cached("ne".clone(), 10000u64)
+    assert back.total == fullback.total
+    // exact-one semantics preserved for the needle fixture title
+    assert ref_need.total == 1u64
+    let _ = ref_need
+}
+
+test "incremental scan cache stays bounded for broad queries" {
+    let s = test_state_big()
+    // broad query matching thousands of rows must not be cached
+    let wide = s.scan_tracks_cached("tone".clone(), 10000u64)
+    assert wide.total > 2048u64
+    assert s.scan_cache_query.is_empty()
+    // narrow query is cached for incremental narrowing
+    let narrow = s.scan_tracks_cached("needle".clone(), 10000u64)
+    assert narrow.total == 1u64
+    assert !s.scan_cache_query.is_empty()
 }

@@ -1243,6 +1243,19 @@ priv fn library_header(mut v: ui.View<Msg>, s: State, p: Palette) {
     }
 }
 
+priv fn track_count_label(s: State, n: u64) -> str {
+    let ru = s.lang is .Ru
+    let last = n % 10u64
+    let last100 = n % 100u64
+    if ru {
+        if last == 1u64 && last100 != 11u64 { return "${n} трек" }
+        if last >= 2u64 && last <= 4u64 && (last100 < 12u64 || last100 > 14u64) { return "${n} трека" }
+        "${n} треков"
+    } else {
+        if n == 1u64 { "1 track" } else { "${n} tracks" }
+    }
+}
+
 priv fn liked_hero(mut v: ui.View<Msg>, s: State, p: Palette, card_bg: bool, play_on_click: bool) {
     let st = v.style(ui.Style {
         bg: .Some(if card_bg { p.panel } else { ui.Color.clear() })
@@ -1258,7 +1271,7 @@ priv fn liked_hero(mut v: ui.View<Msg>, s: State, p: Palette, card_bg: bool, pla
             let tst = ts(mut v, p.text, 20.0, ui.FACE_SEMIBOLD)
             v.text("title", t(s, "Мне нравится", "My Favorites"), tst)
             let cst = ts(mut v, p.muted, 13.0, ui.FACE_REGULAR)
-            v.text("count", "7 треков", cst)
+            v.text("count", track_count_label(s, s.liked.len()), cst)
         })
         draw_icon(mut v, "chev", .ChevronR, 20.0, p.dim)
         v.describe_label(t(s, "Мне нравится", "My Favorites"))
@@ -1314,7 +1327,46 @@ priv fn preview_row(mut v: ui.View<Msg>, s: State, p: Palette, key: str, idx: u6
     })
 }
 
+// Virtualized tracks tab: fixed chrome, native ui.VList continuous scrolling.
+// Rows are uniform-height and declared only for the realized window; the wheel
+// handler on the list node feeds discrete X11 wheel deltas back into the VList.
+priv fn draw_library_tracks(mut v: ui.View<Msg>, s: State, p: Palette) {
+    let dense_h = s.h < 620.0
+    let pad = if dense_h { 16.0 } else { 32.0 }
+    let pad_top = if dense_h { 16.0 } else { 24.0 }
+    v.col("tracks_page", ui.Box { w: .Fill, h: .Fill, gap: 12.0, pad: ui.Insets { left: pad, top: pad_top, right: pad, bottom: 0.0 } }, |mut v| {
+        library_header(mut v, s, p)
+        liked_hero(mut v, s, p, true, true)
+        let total = s.liked.len()
+        if total == 0u64 {
+            empty_state(mut v, s, p, "tracks_empty", t(s, "Треков пока нет", "No tracks yet"), t(s, "Импортируйте синтетические WAV-файлы или отметьте треки.", "Import synthetic WAV files or like tracks."))
+        } else {
+            let at = s.tracks_list.shown()
+            let g = v.open_list("tracks_list", ui.Box { w: .Fill, h: .Fill, gap: 0.0 }, at)
+            let r = at.first
+            while r < at.end {
+                if r < total {
+                    let idx = s.liked[r]
+                    track_row(mut v, s, p, "row_${r}", idx, r, true, r == s.tracks_sel)
+                }
+                r += 1u64
+            }
+            v.end(move g)
+            v.on_input(|move e: ui.InputEvent| -> ui.Reply<Msg> {
+                match e.kind {
+                    .Wheel { dy, .. } => .Send(.TracksWheel { dy })
+                    _ => .Pass
+                }
+            })
+        }
+    })
+}
+
 priv fn draw_library(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.Theme) {
+    if s.library_tab is .Tracks {
+        draw_library_tracks(mut v, s, p)
+        return
+    }
     let dense_h = s.h < 620.0
     let pad = if dense_h { 16.0 } else { 32.0 }
     let gap = if dense_h { 12.0 } else { 20.0 }
@@ -1390,22 +1442,6 @@ priv fn draw_library(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.Th
                 })
             }
             .Tracks => {
-                liked_hero(mut v, s, p, true, true)
-                let total = s.liked.len()
-                let start = s.list_start
-                let end_raw = start + 60u64
-                let end = if end_raw > total { total } else { end_raw }
-                v.col("track_rows", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }, |mut v| {
-                    let i = start
-                    while i < end {
-                        let idx = s.liked[i]
-                        track_row(mut v, s, p, "track_${i}", idx, i, true)
-                        i += 1u64
-                    }
-                })
-                if total > 60u64 {
-                    pager(mut v, s, p, start, end, total)
-                }
             }
             .Playlists => {
                 let pl_ids = s.library_playlists()
@@ -1594,12 +1630,12 @@ priv fn artist_card(mut v: ui.View<Msg>, s: State, p: Palette, key: str, name: s
 // ---------------------------------------------------------------------------
 // Track row (Rust list item visual: 40px cover, 14px medium two lines, heart, duration)
 
-priv fn track_row(mut v: ui.View<Msg>, s: State, p: Palette, key: str, idx: u64, number: u64, show_cover: bool) {
+priv fn track_row(mut v: ui.View<Msg>, s: State, p: Palette, key: str, idx: u64, number: u64, show_cover: bool, selected: bool = false) {
     if idx >= s.fixture.tracks.len() { return }
     let tr = s.fixture.tracks[idx]
     let current = s.current is .Some(cur) && cur == idx
     let st = v.style(ui.Style {
-        bg: .Some(if current { ui.Color.with_alpha(p.text, 0.07) } else { ui.Color.clear() })
+        bg: .Some(if current { ui.Color.with_alpha(p.text, 0.07) } else if selected { ui.Color.with_alpha(p.text, 0.13) } else { ui.Color.clear() })
         hover_bg: .Some(ui.Color.with_alpha(p.text, 0.055))
         pressed_bg: .Some(p.selected)
         radius: 8.0
@@ -1709,6 +1745,9 @@ priv fn draw_search(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.The
                 })
             }
         })
+        if s.search_phase is .Results && (s.search_filter is .Tracks || s.search_filter is .All) && !s.search_results.is_empty() {
+            draw_search_results_virtual(mut v, s, p)
+        } else {
         v.scroll("search_body_scroll", ui.Box { w: .Fill, h: .Fill, gap: 0.0 }, |mut v| {
             match s.search_phase {
                 .Idle => {
@@ -1755,24 +1794,39 @@ priv fn draw_search(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.The
                 }
                 .Results => {
                     v.col("search_results_wrap", ui.Box { w: .Fill, h: .Hug, gap: 12.0, pad: ui.Insets { left: if dense_h { 16.0 } else { 32.0 }, top: 12.0, right: if dense_h { 16.0 } else { 32.0 }, bottom: 24.0 } }, |mut v| {
-                        let count = s.search_result_total
-                        let cst = ts(mut v, p.muted, 13.0, ui.FACE_REGULAR)
-                        v.text("count", "${count} результатов", cst)
-                        if s.search_filter is .Tracks || s.search_filter is .All {
-                            v.col("result_rows", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }, |mut v| {
-                                let available = s.search_results.len()
-                                let limit = if available > 100u64 { 100u64 } else { available }
-                                for i in 0..limit {
-                                    let idx = s.search_results[i]
-                                    track_row(mut v, s, p, "srow_${i}", idx, i, true)
-                                }
-                            })
-                        }
-                        if !(s.search_filter is .Tracks || s.search_filter is .All) {
-                            empty_state(mut v, s, p, "filter_empty", t(s, "В этом разделе ничего нет", "Nothing in this section"), t(s, "Попробуйте другой фильтр или измените запрос.", "Try another filter or change the query."))
-                        }
+                        empty_state(mut v, s, p, "filter_empty", t(s, "В этом разделе ничего нет", "Nothing in this section"), t(s, "Попробуйте другой фильтр или измените запрос.", "Try another filter or change the query."))
                     })
                 }
+            }
+        })
+        }
+    })
+}
+
+// Virtualized search results: uniform rows, native ui.VList continuous scroll.
+priv fn draw_search_results_virtual(mut v: ui.View<Msg>, s: State, p: Palette) {
+    let dense_h = s.h < 620.0
+    let pad = if dense_h { 16.0 } else { 32.0 }
+    v.col("search_results_page", ui.Box { w: .Fill, h: .Fill, gap: 12.0, pad: ui.Insets { left: pad, top: 12.0, right: pad, bottom: 0.0 } }, |mut v| {
+        let count = s.search_result_total
+        let cst = ts(mut v, p.muted, 13.0, ui.FACE_REGULAR)
+        v.text("count", "${count} результатов", cst)
+        let total = s.search_results.len()
+        let at = s.search_list.shown()
+        let g = v.open_list("search_results_list", ui.Box { w: .Fill, h: .Fill, gap: 0.0 }, at)
+        let r = at.first
+        while r < at.end {
+            if r < total {
+                let idx = s.search_results[r]
+                track_row(mut v, s, p, "srow_${r}", idx, r, true)
+            }
+            r += 1u64
+        }
+        v.end(move g)
+        v.on_input(|move e: ui.InputEvent| -> ui.Reply<Msg> {
+            match e.kind {
+                .Wheel { dy, .. } => .Send(.SearchWheel { dy })
+                _ => .Pass
             }
         })
     })
@@ -3057,6 +3111,13 @@ priv fn draw_keys(mut v: ui.View<Msg>, s: State) {
     v.key(ch('m'), cmd, .ToggleMiniplayer)
     v.key(ch('k'), cmd, .TogglePalette)
     v.key(ch('q'), none, .OpenQueue)
+    v.key(.Up, cmd, .TracksMoveSel { delta: -1i64 })
+    v.key(.Down, cmd, .TracksMoveSel { delta: 1i64 })
+    v.key(.PageUp, cmd, .TracksPageSel { delta: -1i64 })
+    v.key(.PageDown, cmd, .TracksPageSel { delta: 1i64 })
+    v.key(.Home, cmd, .TracksJumpSel { to_end: false })
+    v.key(.End, cmd, .TracksJumpSel { to_end: true })
+    v.key(.Enter, shift, .TracksPlaySelected)
     v.key(ch('1'), cmd, .Go(.Home))
     v.key(ch('2'), cmd, .Go(.Wave))
     v.key(ch('3'), cmd, .Go(.Library))

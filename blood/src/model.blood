@@ -244,6 +244,12 @@ pub enum Msg {
     ToggleEqualizer
     ToggleAbout
     Resized { w: f32, h: f32, focused: bool, scale: f32 }
+    TracksWheel { dy: f32 }
+    SearchWheel { dy: f32 }
+    TracksMoveSel { delta: i64 }
+    TracksPageSel { delta: i64 }
+    TracksJumpSel { to_end: bool }
+    TracksPlaySelected
 }
 
 pub struct State {
@@ -267,6 +273,8 @@ pub struct State {
     pub search_error: str = ""
     pub search_results: Vec<u64> = []
     pub search_index: Vec<str> = []
+    pub scan_cache_query: str = ""
+    pub scan_cache_matches: Vec<u64> = []
     pub search_suggestions: Vec<u64> = []
     pub search_suggestion_query: str = ""
     pub search_suggestion_track_count: u64 = 0u64
@@ -302,6 +310,7 @@ pub struct State {
     pub wave_mood: u64 = 1u64
     pub wave_activity: u64 = 0u64
     pub list_start: u64 = 0u64
+    pub tracks_sel: u64 = 0u64
     pub library_sort: LibrarySort = .Added
     pub library_filter: str = ""
     pub playlist_filter: str = ""
@@ -342,14 +351,88 @@ pub struct State {
     pub artist_notice: str = ""
     pub shuffle_seed: u64 = 7u64
     pub orders: Vec<Order> = []
+    pub tracks_list: ui.VList
+    pub search_list: ui.VList
     pub w: f32 = 1280.0
     pub h: f32 = 800.0
     pub focused: bool = true
     pub scale: f32 = 1.0
 }
 
+// Virtualized tracks list: uniform rows, exact heights, continuous native scrolling.
+pub const TRACK_ROW_H: f32 = 64.0
+
+pub fn tracks_vlist(rows: u64) -> ui.VList {
+    let hs: Vec<i64> = []
+    let heads: Vec<bool> = []
+    let hu = ui.engine.units(TRACK_ROW_H)
+    for r: u64 in 0..rows {
+        hs.push(hu)
+        heads.push(false)
+    }
+    ui.VList.from(rows + 64u64, 0u64, hs, heads, 400.0, TRACK_ROW_H * 2.0)
+}
+
+// Exact fixed-chrome arithmetic for the virtualized tracks page. Every element
+// above the list has a fixed height in the layout (see draw_library_tracks);
+// the only estimated term is the hug header block, verified physically.
+pub fn tracks_view_h(s: State) -> f32 {
+    let compact = s.w < 1080.0
+    let hdr = if compact { 124.0 } else { 56.0 }
+    let dense = s.h < 620.0
+    let pad_top = if dense { 16.0 } else { 24.0 }
+    let v = s.h - 40.0 - 36.0 - 93.0 - 12.0 - 2.0 - pad_top - hdr - 12.0 - 88.0 - 12.0
+    if v < TRACK_ROW_H { TRACK_ROW_H } else { v }
+}
+
+// Exact chrome arithmetic for the virtualized search results list in the
+// Results phase: inset 40 + titlebar 36 + player 93 + main_top 12 + border 2,
+// search pad-top 24 + bar 40 + gap 20 + filter row 32 + gap 20 + count label ~32.
+pub fn search_view_h(s: State) -> f32 {
+    let dense = s.h < 620.0
+    let pad_top = if dense { 16.0 } else { 24.0 }
+    let v = s.h - 40.0 - 36.0 - 93.0 - 12.0 - 2.0 - pad_top - 40.0 - 20.0 - 32.0 - 20.0 - 44.0
+    if v < TRACK_ROW_H { TRACK_ROW_H } else { v }
+}
+
+// Rebuilds the row index when the visible row count changed (likes/imports),
+// preserving the scroll offset; refreshes the viewport height after resizes.
+pub fn State.sync_tracks_list(mut s: State) {
+    if s.tracks_list.len() != s.liked.len() {
+        let off = s.tracks_list.offset()
+        s.tracks_list = tracks_vlist(s.liked.len())
+        if s.liked.len() > 0u64 { let _ = s.tracks_list.scroll_to(off) }
+        if s.liked.len() == 0u64 {
+            s.tracks_sel = 0u64
+        } else if s.tracks_sel >= s.liked.len() {
+            s.tracks_sel = s.liked.len() - 1u64
+        }
+    }
+    s.tracks_list.view = ui.engine.units(tracks_view_h(s))
+    if s.search_list.len() != s.search_results.len() {
+        // Result sets are replaced wholesale; a new set always starts at the top.
+        s.search_list = tracks_vlist(s.search_results.len())
+    }
+    s.search_list.view = ui.engine.units(search_view_h(s))
+}
+
+pub fn State.tracks_scroll_sel_visible(mut s: State) {
+    let n = s.liked.len()
+    if n == 0u64 { return }
+    let row_u = ui.engine.units(TRACK_ROW_H)
+    let view_u = ui.engine.units(tracks_view_h(s))
+    let top = s.tracks_sel.to_i64() * row_u
+    let off = s.tracks_list.offset()
+    if top < off {
+        let _ = s.tracks_list.scroll_to(top)
+    } else if top + row_u > off + view_u {
+        let _ = s.tracks_list.scroll_to(top + row_u - view_u)
+    }
+}
+
 pub fn state_with_fixture(move fixture: Fixture, fixture_dir: str) -> State {
-    let s = State { fixture: fixture, fixture_dir: fixture_dir.clone() }
+    let ntracks = fixture.tracks.len()
+    let s = State { fixture: fixture, fixture_dir: fixture_dir.clone(), tracks_list: tracks_vlist(ntracks), search_list: tracks_vlist(0u64) }
     let liked: Vec<u64> = []
     for i in 0..s.fixture.tracks.len() { liked.push(i) }
     s.liked = move liked
@@ -872,16 +955,50 @@ pub fn State.rebuild_search_index(mut s: State) {
 }
 
 pub fn State.scan_tracks_cached(mut s: State, query: str, limit: u64) -> SearchScan {
-    if s.search_index.len() != s.fixture.tracks.len() { s.rebuild_search_index() }
+    if s.search_index.len() != s.fixture.tracks.len() {
+        s.rebuild_search_index()
+        s.scan_cache_query = ""
+        s.scan_cache_matches = []
+    }
     let out: Vec<u64> = []
     let total: u64 = 0u64
     let needle = query.trim().lower()
     if needle.is_empty() { return SearchScan { indices: move out, total } }
-    for i in 0..s.search_index.len() {
-        if s.search_index[i].contains(needle) {
-            total += 1u64
-            if out.len() < limit { out.push(i) }
+    // Incremental narrowing: a query that strictly extends the cached one can only
+    // match a subset of the cached matches, in the same index order. An empty cached
+    // set means no extension can match either. The cache is only kept when small,
+    // so memory stays bounded and the first broad keystrokes cost one full scan each.
+    let cache_usable = !s.scan_cache_query.is_empty()
+        && needle.len() > s.scan_cache_query.len()
+        && needle.starts_with(s.scan_cache_query)
+    if cache_usable && s.scan_cache_matches.is_empty() {
+        return SearchScan { indices: move out, total }
+    }
+    let narrowed: Vec<u64> = []
+    if cache_usable {
+        for k in 0..s.scan_cache_matches.len() {
+            let i = s.scan_cache_matches[k]
+            if s.search_index[i].contains(needle) {
+                total += 1u64
+                narrowed.push(i)
+                if out.len() < limit { out.push(i) }
+            }
         }
+    } else {
+        for i in 0..s.search_index.len() {
+            if s.search_index[i].contains(needle) {
+                total += 1u64
+                narrowed.push(i)
+                if out.len() < limit { out.push(i) }
+            }
+        }
+    }
+    if total <= 2048u64 {
+        s.scan_cache_query = needle.clone()
+        s.scan_cache_matches = move narrowed
+    } else {
+        s.scan_cache_query = ""
+        s.scan_cache_matches = []
     }
     SearchScan { indices: move out, total }
 }
@@ -1707,6 +1824,51 @@ priv fn dispatch(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             s.focused = focused
             s.scale = scale
         }
+        .TracksWheel { dy } => {
+            if s.page is .Library && s.library_tab is .Tracks {
+                let _ = s.tracks_list.scroll_by(dy)
+            }
+        }
+        .SearchWheel { dy } => {
+            if s.page is .Search {
+                let _ = s.search_list.scroll_by(dy)
+            }
+        }
+        .TracksMoveSel { delta } => {
+            let n = s.liked.len()
+            if n > 0u64 {
+                let cur = s.tracks_sel.to_i64() + delta
+                let max = (n - 1u64).to_i64()
+                let clamped = if cur < 0i64 { 0i64 } else if cur > max { max } else { cur }
+                s.tracks_sel = clamped.to_u64()
+                s.tracks_scroll_sel_visible()
+            }
+        }
+        .TracksPageSel { delta } => {
+            let n = s.liked.len()
+            if n > 0u64 {
+                let step = tracks_view_h(s).to_i64() / TRACK_ROW_H.to_i64()
+                let d = delta * (if step < 1i64 { 1i64 } else { step })
+                let cur = s.tracks_sel.to_i64() + d
+                let max = (n - 1u64).to_i64()
+                let clamped = if cur < 0i64 { 0i64 } else if cur > max { max } else { cur }
+                s.tracks_sel = clamped.to_u64()
+                s.tracks_scroll_sel_visible()
+            }
+        }
+        .TracksJumpSel { to_end } => {
+            let n = s.liked.len()
+            if n > 0u64 {
+                s.tracks_sel = if to_end { n - 1u64 } else { 0u64 }
+                s.tracks_scroll_sel_visible()
+            }
+        }
+        .TracksPlaySelected => {
+            if s.tracks_sel < s.liked.len() {
+                let idx = s.liked[s.tracks_sel]
+                on(mut s, .PlayTrack(idx), mut cmds)
+            }
+        }
         .Go(page) => {
             if page is .NowPlaying {
                 if s.current is .Some(_) { s.push_page(.NowPlaying); s.now_playing_queue = false }
@@ -1741,7 +1903,7 @@ priv fn dispatch(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         }
         .SetHomeTab(tab) => { s.home_trends_tab = tab == 1u64 }
         .SetLibraryTab(tab) => { s.library_tab = tab; s.list_start = 0u64 }
-        .SetSearchFilter(f) => { s.search_filter = f }
+        .SetSearchFilter(f) => { s.search_filter = f; let _ = s.search_list.scroll_to(0i64) }
         .CycleSearchFilter => { s.search_filter = old_search_filter_next(s.search_filter) }
         .SelectPlaylist(idx) => {
             if idx < s.fixture.playlists.len() {
@@ -2084,6 +2246,7 @@ priv fn dispatch(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
 
 pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
     dispatch(mut s, move msg, mut cmds)
+    s.sync_tracks_list()
     if s.persist_dirty && !s.persist_scheduled && !s.persist_ready {
         s.persist_scheduled = true
         cmds.after(std.time.millis(300), .PersistTick)
