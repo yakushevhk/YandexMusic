@@ -92,6 +92,7 @@ fn register_bundled_fonts() needs { bloodkit.Mac, bloodkit.CoreText, std.sys.Env
 
 fn run_app() -> u8
     needs { bloodkit.Mac, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, Av, objc.AutoreleasePool,
+            bloodkit.MediaPlayer, bloodkit.MediaPlayerC, objc.BlockRuntime,
             std.Unsafe, UrlFfi,
             std.sys.Host, std.tasks.Tasks, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Clock } {
     let opts = parse_options()
@@ -186,6 +187,7 @@ fn run_app() -> u8
 pub fn main() -> u8 {
     provide {
         bloodkit.Mac, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, Av,
+        bloodkit.MediaPlayer, bloodkit.MediaPlayerC, objc.BlockSys, objc.DarwinBlockRuntime,
         objc.Runtime, objc.DarwinAutoreleasePool, std.Unsafe, UrlFfi,
         std.sys.Host, std.tasks.PoolTasks,
     } {

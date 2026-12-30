@@ -11,6 +11,17 @@ pub struct Track {
     pub cover_uri: str
     pub available: bool
     pub explicit: bool
+    /// Vibe session bookkeeping attached to rotor sequence tracks.
+    pub batch_id: str
+    pub radio_session_id: str
+    /// Audiobooks: server-side listening progress and the user's "remember position" flag.
+    pub remember_position: bool
+    pub stream_end_s: f64
+    pub ever_finished: bool
+    /// Raw meta `type` ("music", "podcast", "audiobook", "fairy_tale", "practice", ...)
+    /// and the first album type; used to gate playback speed like the official client.
+    pub kind: str
+    pub album_kind: str
 }
 
 pub struct Album {
@@ -107,7 +118,13 @@ pub struct PollToken {
 }
 
 pub fn empty_track() -> Track {
-    Track { id: "", title: "", artists: "", album_id: "", album_title: "", duration_ms: 0u64, cover_uri: "", available: false, explicit: false }
+    Track {
+        id: "", title: "", artists: "", album_id: "", album_title: "", duration_ms: 0u64,
+        cover_uri: "", available: false, explicit: false,
+        batch_id: "", radio_session_id: "",
+        remember_position: false, stream_end_s: 0.0, ever_finished: false,
+        kind: "", album_kind: "",
+    }
 }
 
 pub fn empty_album() -> Album {
@@ -203,6 +220,15 @@ priv fn j_bool_opt(v: std.json.Value, key: str) -> Option<bool> {
     got.as_bool()
 }
 
+priv fn j_f64(v: std.json.Value, key: str) -> f64 {
+    let got = try { v.get(key)? } catch { _ => return 0.0 }
+    if got.as_f64() is .Some(n) { return n }
+    match got {
+        .Str { value } => std.num.parse_f64(value.trim()) catch { _ => 0.0 },
+        _ => 0.0,
+    }
+}
+
 priv fn val_str(v: std.json.Value) -> str { v.as_str() ?? "" }
 
 priv fn first_non_empty(items: [str; 5]) -> str {
@@ -237,12 +263,14 @@ pub fn parse_track(c: std.json.Value) -> Track {
     let album_title = ""
     let album_cover = ""
     let album_og = ""
+    let album_kind = ""
     for item in albums {
         if album_id.is_empty() {
             album_id = j_id(item, "id")
             album_title = j_str(item, "title")
             album_cover = j_str(item, "coverUri")
             album_og = j_str(item, "ogImage")
+            album_kind = j_str(item, "type")
             if album_cover.is_empty() { album_cover = nested_cover_uri(item) }
         }
     }
@@ -250,6 +278,12 @@ pub fn parse_track(c: std.json.Value) -> Track {
     let has_error = obj(c, "error") is .Some(_)
     let warning = j_str(c, "contentWarning")
     let explicit = j_bool(c, "explicit") || warning.contains("explicit")
+    let stream_end = 0.0
+    let ever_finished = false
+    if obj(c, "streamProgress") is .Some(sp) {
+        stream_end = j_f64(sp, "endPositionSec")
+        ever_finished = j_bool(sp, "everFinished")
+    }
     Track {
         id: j_id(c, "id"),
         title: j_str(c, "title"),
@@ -260,6 +294,13 @@ pub fn parse_track(c: std.json.Value) -> Track {
         cover_uri: cover,
         available: (j_bool_opt(c, "available") ?? true) && !has_error,
         explicit,
+        batch_id: j_str(c, "batchId"),
+        radio_session_id: j_str(c, "radioSessionId"),
+        remember_position: j_bool(c, "rememberPosition"),
+        stream_end_s: stream_end,
+        ever_finished,
+        kind: j_str(c, "type"),
+        album_kind,
     }
 }
 
@@ -790,12 +831,24 @@ pub fn parse_rotor_tracks(json: str) -> Vec<Track> {
     let out: Vec<Track> = []
     let root = std.json.Value.parse(json) catch { _ => return out }
     let result = payload(root)
+    let batch = j_str(result, "batchId")
+    let session = j_str(result, "radioSessionId")
     for item in j_list(result, "sequence") {
         let tr = obj(item, "track") ?? item
         let t = parse_track(tr)
-        if !t.id.is_empty() { out.push(t) }
+        if !t.id.is_empty() {
+            if t.batch_id.is_empty() { t.batch_id = batch.clone() }
+            if t.radio_session_id.is_empty() { t.radio_session_id = session.clone() }
+            out.push(t)
+        }
     }
     out
+}
+
+pub fn parse_rotor_terminated(json: str) -> bool {
+    let root = std.json.Value.parse(json) catch { _ => return false }
+    let result = payload(root)
+    j_bool(result, "terminated")
 }
 
 pub fn parse_rotor_batch(json: str) -> str {
@@ -916,6 +969,255 @@ pub fn lyric_line_index(lines: Vec<LyricLine>, pos_s: f64) -> u64 {
         i += 1u64
     }
     active
+}
+
+// ---- Playback reporting, speed and restore helpers ------------------------
+
+pub const PLAY_FROM: str = "blood-desktop"
+pub const WAVE_FROM: str = "blood-desktop-radio"
+
+pub const SPEED_OPTIONS: [f32; 5] = [1.0, 1.25, 1.5, 1.75, 2.0]
+
+/// Official rotor session/new body: seeds, queue, wave model and interactive flags.
+pub fn build_wave_start_body(seed: str) -> str {
+    let w = std.json.Writer.new()
+    w.begin_object()
+    w.key("seeds")
+    w.begin_array()
+    w.str(seed)
+    w.end_array()
+    w.key("queue")
+    w.begin_array()
+    w.end_array()
+    w.field_bool("includeTracksInResponse", true)
+    w.field_bool("includeWaveModel", true)
+    w.field_bool("interactive", true)
+    w.end_object()
+    w.finish()
+}
+
+/// Queue parameter for rotor/session/{id}/tracks: the last two played ids
+/// (current + next), matching Sonata's eK helper.
+pub fn wave_queue_ids(queue: Vec<Track>, index: u64) -> str {
+    let ids = ""
+    let i = index
+    while i < queue.len() && i < index + 2u64 {
+        let t = queue.get_cloned(i) ?? empty_track()
+        if !t.id.is_empty() {
+            if !ids.is_empty() { ids.push(",") }
+            ids.push(t.id.clone())
+        }
+        i += 1u64
+    }
+    ids
+}
+
+/// Official playback speed table: [1, 1.25, 1.5, 1.75, 2].
+pub fn speed_value(idx: u64) -> f32 {
+    if idx < 5u64 { SPEED_OPTIONS[idx] } else { 1.0 }
+}
+
+pub fn speed_valid(v: f32) -> bool {
+    for s in SPEED_OPTIONS {
+        if std.f32.abs(s - v) < 0.01 { return true }
+    }
+    false
+}
+
+pub fn speed_index(v: f32) -> u64 {
+    let best: u64 = 0u64
+    let dist = std.f32.abs(SPEED_OPTIONS[0] - v)
+    let i: u64 = 1u64
+    while i < 5u64 {
+        let d = std.f32.abs(SPEED_OPTIONS[i] - v)
+        if d < dist {
+            dist = d
+            best = i
+        }
+        i += 1u64
+    }
+    best
+}
+
+pub fn speed_label(idx: u64) -> str {
+    match idx {
+        1u64 => "1,25×".clone(),
+        2u64 => "1,5×".clone(),
+        3u64 => "1,75×".clone(),
+        4u64 => "2×".clone(),
+        _ => "1×".clone(),
+    }
+}
+
+/// Speed control is offered only for non-music content, matching Sonata's
+/// `supportsSpeedControl`: podcasts, audiobooks, fairy tales and practice tracks.
+pub fn track_supports_speed(t: Track) -> bool {
+    let k = text_lower(t.kind)
+    if k == "podcast" || k == "podcast_episode" || k == "audiobook" || k == "fairy_tale" || k == "practice" { return true }
+    let ak = text_lower(t.album_kind)
+    ak == "podcast" || ak == "practice"
+}
+
+/// Restores a rememberPosition track at its last synced position (finished
+/// tracks restart from 0, exactly like ContinuePlayingPlugin).
+pub fn track_restore_s(t: Track) -> f64 {
+    if !t.remember_position { return 0.0 }
+    if t.ever_finished { return 0.0 }
+    if t.stream_end_s > 0.0 && t.stream_end_s < 86400.0 { return t.stream_end_s }
+    0.0
+}
+
+/// Official aL middleware: totalPlayedSeconds and endPositionSeconds snap to
+/// the full track length when within 0.5 s of it.
+pub fn snap_play_times(length_s: f64, total_s: f64, end_s: f64) -> (f64, f64) {
+    let total = total_s
+    let end = end_s
+    if length_s > 0.0 && std.f64.abs(length_s - total) < 0.5 { total = length_s }
+    if length_s > 0.0 && std.f64.abs(length_s - end) < 0.5 { end = length_s }
+    (total, end)
+}
+
+/// UUID-shaped opaque play identifier (36 chars, 8-4-4-4-12).
+pub fn make_play_id(now_ms: u64, seq: u64, uid: u64) -> str {
+    let h1 = hash_str("${now_ms}:${seq}:${uid}:a")
+    let h2 = hash_str("${now_ms}:${seq}:${uid}:b")
+    let a = std.text.fmt_hex_u64(h1, 16u64)
+    let b = std.text.fmt_hex_u64(h2, 16u64)
+    "${a[0..8]}-${a[8..12]}-4${a[13..16]}-8${b[1..4]}-${b[4..16]}"
+}
+
+/// One entry of the official `POST /plays` body. Fields mirror the Sonata
+/// PlayData pipeline (PlaysPlugin a5 / middleware aU..a1).
+pub struct PlayReport {
+    pub play_id: str
+    pub track_id: str
+    pub album_id: str = ""
+    pub context: str = "various"
+    pub context_item: str = ""
+    pub from: str = "blood-desktop"
+    pub timestamp: str
+    pub total_played_s: f64 = 0.0
+    pub end_position_s: f64 = 0.0
+    pub track_length_s: f64 = 0.0
+    pub change_reason: str = ""
+    pub seek: bool = false
+    pub pause: bool = false
+    pub start_timestamp: str = ""
+    pub max_stage: str = ""
+    pub is_repeated: bool = false
+    pub radio_session_id: str = ""
+    pub batch_id: str = ""
+    pub is_from_autoflow: bool = false
+    pub is_from_pumpkin: bool = false
+    pub smart_preview: bool = false
+    pub from_cache: bool = false
+    pub is_restored: bool = false
+    pub start_position_s: f64 = 0.0
+    pub expected_length_s: f64 = 0.0
+    pub fade_mode: str = "none"
+    pub add_tracks_to_player_time: str = ""
+    pub is_start: bool = false
+}
+
+fn write_play_object(mut w: std.json.Writer, r: PlayReport) {
+    w.begin_object()
+    w.field_str("playId", r.play_id)
+    w.field_str("from", r.from)
+    w.field_str("trackId", r.track_id)
+    if !r.album_id.is_empty() { w.field_str("albumId", r.album_id) }
+    w.field_str("timestamp", r.timestamp)
+    w.field_str("context", r.context)
+    if !r.context_item.is_empty() { w.field_str("contextItem", r.context_item) }
+    w.field_f64("totalPlayedSeconds", r.total_played_s)
+    w.field_f64("endPositionSeconds", r.end_position_s)
+    w.field_f64("trackLengthSeconds", r.track_length_s)
+    if !r.change_reason.is_empty() { w.field_str("changeReason", r.change_reason) }
+    w.field_bool("seek", r.seek)
+    w.field_bool("pause", r.pause)
+    if !r.start_timestamp.is_empty() { w.field_str("startTimestamp", r.start_timestamp) }
+    if !r.max_stage.is_empty() { w.field_str("maxPlayerStage", r.max_stage) }
+    w.field_bool("isRepeated", r.is_repeated)
+    w.field_bool("isLivePlayableIndex", true)
+    if r.context == "radio" {
+        if !r.radio_session_id.is_empty() { w.field_str("radioSessionId", r.radio_session_id) }
+        if !r.batch_id.is_empty() { w.field_str("batchId", r.batch_id) }
+        w.field_bool("isFromAutoflow", r.is_from_autoflow)
+        w.field_bool("isFromPumpkin", r.is_from_pumpkin)
+    }
+    if r.smart_preview { w.field_bool("smartPreview", true) }
+    w.field_bool("fromCache", r.from_cache)
+    w.field_bool("isRestored", r.is_restored)
+    if r.start_position_s > 0.0 || !r.is_start { w.field_f64("startPositionSeconds", r.start_position_s) }
+    if r.expected_length_s > 0.0 && !r.is_start { w.field_f64("expectedTrackLengthSeconds", r.expected_length_s) }
+    if !r.is_start { w.field_str("fadeMode", r.fade_mode) }
+    if !r.add_tracks_to_player_time.is_empty() { w.field_str("addTracksToPlayerTime", r.add_tracks_to_player_time) }
+    w.field_str("audioAuto", "none")
+    w.field_str("audioOutputName", "Динамик")
+    w.field_str("audioOutputType", "Speaker")
+    w.end_object()
+}
+
+/// Builds the JSON body for `POST /plays?clientNow=<iso>`.
+pub fn build_play_body(r: PlayReport) -> str {
+    let w = std.json.Writer.new()
+    w.begin_object()
+    w.key("plays")
+    w.begin_array()
+    write_play_object(mut w, r)
+    w.end_array()
+    w.end_object()
+    w.finish()
+}
+
+/// Builds the JSON body for `POST /streams/progress/sync`.
+pub fn build_progress_sync_body(last_iso: str, track_id: str, position_sec: u64, length_sec: u64, finished: bool, ts_iso: str) -> str {
+    let w = std.json.Writer.new()
+    w.begin_object()
+    w.field_str("lastSyncTimestamp", last_iso)
+    w.key("trackStreams")
+    w.begin_array()
+    w.begin_object()
+    w.field_str("trackId", track_id)
+    w.field_u64("positionSec", position_sec)
+    w.field_u64("trackLengthSec", length_sec)
+    w.field_bool("finished", finished)
+    w.field_str("timestamp", ts_iso)
+    w.end_object()
+    w.end_array()
+    w.end_object()
+    w.finish()
+}
+
+/// Builds a Vibe feedback body: `{event, batchId, from}` per the official
+/// sessionFeedback resource (radioStarted carries `from` inside the event too).
+pub fn build_wave_feedback_body(kind: str, from: str, batch_id: str, track_id: str, ts_iso: str, total_s: f64, length_s: f64) -> str {
+    let w = std.json.Writer.new()
+    w.begin_object()
+    if kind == "radioStarted" {
+        w.key("event")
+        w.begin_object()
+        w.field_str("type", "radioStarted")
+        w.field_str("timestamp", ts_iso)
+        w.field_str("from", from)
+        w.end_object()
+    } else {
+        w.field_str("batchId", batch_id)
+        w.key("event")
+        w.begin_object()
+        w.field_str("type", kind)
+        w.field_str("timestamp", ts_iso)
+        w.field_str("trackId", track_id)
+        if kind == "trackFinished" {
+            w.field_f64("totalPlayedSeconds", total_s)
+            w.field_f64("trackLengthSeconds", length_s)
+        } else if kind == "skip" || kind == "dislike" {
+            w.field_f64("totalPlayedSeconds", total_s)
+        }
+        w.end_object()
+    }
+    w.field_str("from", from)
+    w.end_object()
+    w.finish()
 }
 
 pub fn parse_artist_tracks(json: str) -> Vec<Track> {

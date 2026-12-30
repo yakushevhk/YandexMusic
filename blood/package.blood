@@ -73,7 +73,21 @@ Package {
             "setVolume:", "volume", "rate", "setRate:", "currentTime", "seekToTime:", "currentItem",
             "duration", "replaceCurrentItemWithPlayerItem:",
             "setAutomaticallyWaitsToMinimizeStalling:",
+            // MediaPlayer: Now Playing metadata and remote command center
+            "MPNowPlayingInfoCenter", "MPRemoteCommandCenter", "MPMediaItemArtwork",
+            "NSMutableDictionary", "NSNumber", "dictionary", "numberWithDouble:",
+            "setObject:forKey:", "defaultCenter", "sharedCommandCenter", "setNowPlayingInfo:",
+            "setPlaybackState:", "playCommand", "pauseCommand", "togglePlayPauseCommand",
+            "stopCommand", "nextTrackCommand", "previousTrackCommand",
+            "changePlaybackPositionCommand", "addTargetWithHandler:", "setEnabled:",
+            "positionTime", "np_key_title", "np_key_artist", "np_key_album",
+            "np_key_duration", "np_key_artwork", "np_key_elapsed", "np_key_rate",
+            "np_key_default_rate", "np_make_artwork", "_Block_copy", "_Block_release",
         ]
-        macos: Link { frameworks: ["Cocoa", "Metal", "QuartzCore", "CoreText", "CoreGraphics", "AVFoundation", "ImageIO"] }
+        macos: Link {
+            frameworks: ["Cocoa", "Metal", "QuartzCore", "CoreText", "CoreGraphics", "AVFoundation", "ImageIO", "MediaPlayer"]
+            c_sources: ["kit/nowplaying_shim.m"]
+            c_flags: ["-fobjc-arc"]
+        }
     }
 }

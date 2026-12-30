@@ -1181,6 +1181,61 @@ pub fn App.draw_settings(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme
     }
     y += q_h + 16.0
 
+    // Crossfade.
+    let cf_h = 112.0
+    let cf_y = y - scroll
+    if c.in_view(cf_y, cf_h) {
+        draw_settings_card(mut c, theme, x, cf_y, cw, cf_h)
+        c.text(atlas, .Strong, "Кроссфейд", x + 24.0, cf_y + 40.0, theme.text)
+        c.text(atlas, .Small, ellipsize(atlas, .Small, "Плавно смешивает конец трека с началом следующего (4 с).", cw - 220.0), x + 24.0, cf_y + 62.0, theme.dim)
+        let tw = 120.0
+        let tx = x + cw - 24.0 - tw
+        let cf_on = a.crossfade
+        if cf_on {
+            c.rect(tx, cf_y + 36.0, tw, 40.0, theme.accent, 20.0)
+            c.rect(tx + 2.0, cf_y + 38.0, tw - 4.0, 36.0, theme.control, 18.0)
+        } else {
+            c.rect(tx, cf_y + 36.0, tw, 40.0, theme.control, 20.0)
+        }
+        c.text_c(atlas, .Strong, if cf_on { "Включён" } else { "Выключен" }, tx + tw * 0.5, cf_y + 61.0, if cf_on { theme.text } else { theme.dim })
+        c.hit(tx, cf_y + 36.0, tw, 40.0, ACT_TOGGLE_CROSSFADE, 0u64, 0u64, "")
+    }
+    y += cf_h + 16.0
+
+    // Playback speed (podcasts / audiobooks only, like the official client).
+    let sp_h = 148.0
+    let sp_y = y - scroll
+    if c.in_view(sp_y, sp_h) {
+        draw_settings_card(mut c, theme, x, sp_y, cw, sp_h)
+        c.text(atlas, .Strong, "Скорость воспроизведения", x + 24.0, sp_y + 40.0, theme.text)
+        c.text(atlas, .Small, ellipsize(atlas, .Small, "Для подкастов, аудиокниг и сказок.", cw - 48.0), x + 24.0, sp_y + 62.0, theme.dim)
+        let gap_s = 8.0
+        let bw_s = (cw - 48.0 - gap_s * 4.0) / 5.0
+        let by_s = sp_y + 82.0
+        let cur_si = speed_index(a.speed)
+        for si in 0..5u64 {
+            let sx = x + 24.0 + (bw_s + gap_s) * si.to_f32()
+            let sactive = cur_si == si
+            let shover = c.hover(sx, by_s, bw_s, 44.0)
+            if sactive {
+                c.rect(sx, by_s, bw_s, 44.0, theme.accent, 12.0)
+                c.rect(sx + 2.0, by_s + 2.0, bw_s - 4.0, 40.0, theme.control, 10.0)
+            } else {
+                c.rect(sx, by_s, bw_s, 44.0, if shover { theme.chip } else { theme.edge }, 12.0)
+                c.rect(sx + 1.0, by_s + 1.0, bw_s - 2.0, 42.0, if shover { theme.elevated } else { theme.surface }, 11.0)
+            }
+            c.text_c(atlas, .Strong, speed_label(si), sx + bw_s * 0.5, by_s + 28.0, if sactive { theme.text } else { theme.dim })
+            c.hit(sx, by_s, bw_s, 44.0, ACT_SET_SPEED, si, 0u64, "")
+        }
+        let sp_note = if a.current is .Some(t) && track_supports_speed(t) {
+            "Сейчас: ${speed_label(cur_si)}"
+        } else {
+            "Сейчас: ${speed_label(cur_si)} · применится к подкастам и аудиокнигам"
+        }
+        c.text(atlas, .Small, ellipsize(atlas, .Small, sp_note, cw - 48.0), x + 24.0, sp_y + 140.0, theme.faint)
+    }
+    y += sp_h + 16.0
+
     // Account.
     let acc_h = 152.0
     let acc_y = y - scroll

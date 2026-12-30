@@ -9,11 +9,39 @@ pub const SCREEN_SETTINGS: u32 = 3u32
 pub const SCREEN_DETAIL: u32 = 4u32
 pub const SCREEN_VIBE: u32 = 5u32
 
+pub const CROSSFADE_MS: u64 = 4000u64
+pub const PLAY_HEARTBEAT_MS: u64 = 30000u64
+pub const SYNC_INTERVAL_MS: u64 = 30000u64
+
 pub struct CoverEntry {
     pub uri: str
     pub slot: u64
     pub state: u8
     pub retry_at_ms: u64
+}
+
+/// Active listening session used to build official `POST /plays` bodies
+/// (start / periodic progress / end, with the same fields as Sonata PlayData).
+pub struct PlaySession {
+    pub active: bool = false
+    pub play_id: str = ""
+    pub track_id: str = ""
+    pub album_id: str = ""
+    pub context: str = "various"
+    pub context_item: str = ""
+    pub from: str = ""
+    pub started_iso: str = ""
+    pub add_tracks_to_player_time: str = ""
+    pub played_s: f64 = 0.0
+    pub seeked: bool = false
+    pub paused: bool = false
+    pub is_restored: bool = false
+    pub start_pos_s: f64 = 0.0
+    pub length_s: f64 = 0.0
+    pub radio_session_id: str = ""
+    pub batch_id: str = ""
+    pub last_progress_ms: u64 = 0u64
+    pub last_sync_ms: u64 = 0u64
 }
 
 pub struct App {
@@ -74,6 +102,40 @@ pub struct App {
     pub stream_pending_id: str
     pub stream_quality_label: str
     pub quality: u64
+    pub play: PlaySession
+    pub play_seq: u64
+    pub play_context: str
+    pub play_context_item: str
+    pub speed: f32
+    pub crossfade: bool
+    pub np_handle: u64
+    pub np_ready: bool
+    pub np_track_id: str
+    pub np_sent_playing: bool
+    pub np_sent_rate: f32
+    pub np_sent_duration: f64
+    pub np_sent_elapsed: f64
+    pub np_sent_seek: u64
+    pub np_art_sent: str
+    pub np_sent_art: str
+    pub np_art_check_ms: u64
+    pub prefetch_retry_ms: u64
+    pub prefetch_url: str
+    pub prefetch_label: str
+    pub prefetch_track_id: str
+    pub prefetch_quality: u64
+    pub prefetch_job_id: u64
+    pub prefetch_pending_id: str
+    pub prefetch_pending_quality: u64
+    pub prefetch_at_ms: u64
+    pub stream_retries: u64
+    pub stream_keep_session: bool
+    pub left_synced: bool
+    pub sync_pending: bool
+    pub sync_hold_until_ms: u64
+    pub was_finished: bool
+    pub wave_reset_pending: bool
+    pub last_play_tick_ms: u64
     pub lyrics_open: bool
     pub lyrics_loading: bool
     pub lyrics_error: str
@@ -170,7 +232,7 @@ pub struct App {
 pub fn App.new(move jobs: std.sync.Sink<NetJob>, move cover_jobs: std.sync.Sink<NetJob>,
                move replies: std.sync.Receiver<NetReply>, token: str,
                cover_dir: str, demo: bool, start_screen: u32, start_light: bool, clicktest: bool, benchmark: bool) -> App
-    needs { std.sys.Env, std.sys.Fs } {
+    needs { std.sys.Env, std.sys.Fs, bloodkit.Mac, bloodkit.MediaPlayer, objc.BlockRuntime } {
     let now = std.perf.now_ns() / 1_000_000u64
     let saved = load_settings()
     let app = App {
@@ -229,6 +291,40 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move cover_jobs: std.sync.Sink<
         stream_pending_id: "",
         stream_quality_label: "",
         quality: saved.quality,
+        play: PlaySession {},
+        play_seq: 1u64,
+        play_context: "various".clone(),
+        play_context_item: "",
+        speed: if speed_valid(saved.speed) { saved.speed } else { 1.0 },
+        crossfade: saved.crossfade,
+        np_handle: 0u64,
+        np_ready: false,
+        np_track_id: "",
+        np_sent_playing: false,
+        np_sent_rate: 1.0,
+        np_sent_duration: 0.0,
+        np_sent_elapsed: 0.0,
+        np_sent_seek: 0u64,
+        np_art_sent: "",
+        np_sent_art: "",
+        np_art_check_ms: 0u64,
+        prefetch_retry_ms: 0u64,
+        prefetch_url: "",
+        prefetch_label: "",
+        prefetch_track_id: "",
+        prefetch_quality: 0u64,
+        prefetch_job_id: 0u64,
+        prefetch_pending_id: "",
+        prefetch_pending_quality: 0u64,
+        prefetch_at_ms: 0u64,
+        stream_retries: 0u64,
+        stream_keep_session: false,
+        left_synced: false,
+        sync_pending: false,
+        sync_hold_until_ms: 0u64,
+        was_finished: false,
+        wave_reset_pending: false,
+        last_play_tick_ms: 0u64,
         lyrics_open: false,
         lyrics_loading: false,
         lyrics_error: "",
@@ -313,11 +409,17 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move cover_jobs: std.sync.Sink<
         demo,
     }
     app.player.volume = saved.volume
+    let np = bloodkit.np_setup()
+    if np is .Some(h) {
+        app.np_handle = h
+        app.np_ready = true
+    }
     app
 }
 
-pub fn App.close(move a: App) needs { bloodkit.Mac, Av } {
+pub fn App.close(move a: App) needs { bloodkit.Mac, Av, bloodkit.MediaPlayer } {
     a.player.close()
+    if a.np_handle != 0u64 { bloodkit.np_close(a.np_handle) }
     std.sync.Sink.release(a.jobs)
     std.sync.Sink.release(a.cover_jobs)
     std.sync.Receiver.release(a.replies)
@@ -343,6 +445,269 @@ pub fn App.request_cover(mut a: App, arg: str, arg2: u64) -> u64 {
         .Ok(_) => id,
         .Err(_) => 0u64,
     }
+}
+
+// ---- Playback reporting: official /plays and /streams/progress/sync --------
+
+pub fn App.effective_speed(a: App) -> f32 {
+    if a.current is .Some(t) {
+        if track_supports_speed(t) { return a.speed }
+    }
+    1.0
+}
+
+pub fn App.apply_speed(mut a: App) needs { bloodkit.Mac, Av } {
+    let sp = a.effective_speed()
+    a.player.set_speed(sp)
+}
+
+fn App.current_length_s(a: App) -> f64 {
+    if a.current is .Some(t) {
+        if t.duration_ms > 0u64 { return t.duration_ms.to_f64() / 1000.0 }
+    }
+    if a.player.duration_s > 0.0 { return a.player.duration_s }
+    0.0
+}
+
+fn format_play_add_time(now_ms: u64, seq: u64) -> str {
+    let r = (seq * 2654435761u64) % 1000000000000000u64
+    "${r}-${(now_ms + 500u64) / 1000u64}"
+}
+
+fn App.build_play_report(a: App, reason: str, total_s: f64, end_s: f64, is_start: bool, is_repeated: bool) -> PlayReport {
+    let length = a.play.length_s
+    if length <= 0.0 { length = a.current_length_s() }
+    let (tt, ee0) = snap_play_times(length, total_s, end_s)
+    let ee = if a.play.context == "radio" { tt } else { ee0 }
+    PlayReport {
+        play_id: a.play.play_id.clone(),
+        track_id: a.play.track_id.clone(),
+        album_id: a.play.album_id.clone(),
+        context: a.play.context.clone(),
+        context_item: a.play.context_item.clone(),
+        from: a.play.from.clone(),
+        timestamp: a.now_iso.clone(),
+        total_played_s: tt,
+        end_position_s: ee,
+        track_length_s: length,
+        change_reason: reason.clone(),
+        seek: a.play.seeked,
+        pause: a.play.paused,
+        start_timestamp: a.play.started_iso.clone(),
+        max_stage: if is_start { "".clone() } else { "play".clone() },
+        is_repeated,
+        radio_session_id: a.play.radio_session_id.clone(),
+        batch_id: a.play.batch_id.clone(),
+        is_from_autoflow: false,
+        is_from_pumpkin: false,
+        smart_preview: false,
+        from_cache: false,
+        is_restored: a.play.is_restored,
+        start_position_s: a.play.start_pos_s,
+        expected_length_s: length,
+        fade_mode: "none".clone(),
+        add_tracks_to_player_time: a.play.add_tracks_to_player_time.clone(),
+        is_start,
+    }
+}
+
+fn App.send_play(mut a: App, r: PlayReport) {
+    if !a.logged_in || a.play.play_id.is_empty() { return }
+    let body = build_play_body(r)
+    let _ = a.request(JOB_PLAY, body, 0u64)
+}
+
+fn App.begin_play_session(mut a: App, start_pos_s: f64, restored: bool) {
+    let .Some(t) = a.current else { return }
+    if t.id.is_empty() { return }
+    a.play_seq += 1u64
+    let uid = if a.logged_in { a.account.uid } else { 0u64 }
+    let is_vibe = a.wave_active && !t.radio_session_id.is_empty()
+    let ctx = if is_vibe { "radio".clone() } else { a.play_context.clone() }
+    let item = if is_vibe { a.wave_seed.clone() } else { a.play_context_item.clone() }
+    let from = if is_vibe { WAVE_FROM.clone() } else { PLAY_FROM.clone() }
+    let length = if t.duration_ms > 0u64 { t.duration_ms.to_f64() / 1000.0 } else { 0.0 }
+    a.play = PlaySession {
+        active: true,
+        play_id: make_play_id(a.now_ms, a.play_seq, uid),
+        track_id: t.id.clone(),
+        album_id: t.album_id.clone(),
+        context: ctx,
+        context_item: item,
+        from,
+        started_iso: a.now_iso.clone(),
+        add_tracks_to_player_time: format_play_add_time(a.now_ms, a.play_seq),
+        played_s: 0.0,
+        seeked: false,
+        paused: false,
+        is_restored: restored,
+        start_pos_s: start_pos_s,
+        length_s: length,
+        radio_session_id: if a.wave_active {
+            if !t.radio_session_id.is_empty() { t.radio_session_id.clone() } else { a.wave_session_id.clone() }
+        } else { "".clone() },
+        batch_id: if a.wave_active {
+            if !t.batch_id.is_empty() { t.batch_id.clone() } else { a.wave_batch_id.clone() }
+        } else { "".clone() },
+        last_progress_ms: a.now_ms,
+        last_sync_ms: a.now_ms,
+    }
+    let r = a.build_play_report("", 0.0, 0.0, true, false)
+    a.send_play(r)
+}
+
+fn App.end_play_session(mut a: App, reason: str, repeated: bool) {
+    if !a.play.active { return }
+    let length = a.play.length_s
+    let total = a.play.played_s
+    if length > 0.0 && total > length { total = length }
+    let r = a.build_play_report(reason.clone(), total, a.player.current_s, false, repeated)
+    a.send_play(r)
+    a.play.active = false
+    a.play.played_s = 0.0
+}
+
+fn App.send_progress_play(mut a: App) {
+    if !a.play.active { return }
+    let length = a.play.length_s
+    let total = a.play.played_s
+    if length > 0.0 && total > length { total = length }
+    let r = a.build_play_report("in_progress", total, a.player.current_s, false, false)
+    a.send_play(r)
+    a.play.last_progress_ms = a.now_ms
+}
+
+/// POST /streams/progress/sync for rememberPosition tracks (audiobooks).
+fn App.sync_progress(mut a: App, finished: bool) {
+    if !a.logged_in { return }
+    let .Some(t) = a.current else { return }
+    if !t.remember_position || t.id.is_empty() { return }
+    let length_s = if t.duration_ms > 0u64 { t.duration_ms.to_f64() / 1000.0 } else { a.player.duration_s }
+    if length_s <= 0.0 { return }
+    let length_u = length_s.to_u64()
+    if length_u == 0u64 { return }
+    let pos_s = if finished { length_s } else { std.f64.max(0.0, a.player.current_s) }
+    let pos_u = pos_s.to_u64()
+    let body = build_progress_sync_body(a.now_iso.clone(), t.id.clone(), pos_u, length_u, finished, a.now_iso.clone())
+    let _ = a.request(JOB_PROGRESS_SYNC, body, 0u64)
+    a.play.last_sync_ms = a.now_ms
+    a.sync_pending = false
+    let nt = t.clone()
+    if finished {
+        nt.ever_finished = true
+        nt.stream_end_s = 0.0
+    } else {
+        nt.stream_end_s = std.f64.max(0.0, a.player.current_s)
+    }
+    a.current = Option.Some(nt.clone())
+    if a.queue_index < a.queue.len() {
+        a.queue[a.queue_index] = nt
+    }
+}
+
+fn App.leave_current(mut a: App, reason: str, finished: bool) {
+    if a.left_synced { return }
+    a.sync_progress(finished)
+    a.end_play_session(reason, false)
+    a.left_synced = true
+}
+
+/// Sends the previous track's END play and marks progress sync for it, then
+/// clears prefetched stream state for the next entity.
+fn App.prepare_next_track(mut a: App, reason: str, finished: bool) {
+    a.leave_current(reason, finished)
+}
+
+pub fn App.set_play_context(mut a: App, kind: str, item: str) {
+    a.play_context = kind.clone()
+    a.play_context_item = item.clone()
+}
+
+/// Next queue index for natural advance / crossfade prefetch (None at the end
+/// or for repeat-one).
+fn App.next_index_for_auto(a: App) -> Option<u64> {
+    if a.queue.is_empty() { return Option.None }
+    if a.repeat_mode == 2u64 { return Option.None }
+    if a.shuffle && !a.shuffle_order.is_empty() {
+        if a.shuffle_pos + 1u64 < a.shuffle_order.len() {
+            return Option.Some(a.shuffle_order[a.shuffle_pos + 1u64])
+        }
+        if a.repeat_mode == 1u64 {
+            if a.shuffle_order.is_empty() { return Option.None }
+            return Option.Some(a.shuffle_order[0])
+        }
+        return Option.None
+    }
+    if a.queue_index + 1u64 < a.queue.len() { return Option.Some(a.queue_index + 1u64) }
+    if a.repeat_mode == 1u64 && a.queue.len() > 1u64 { return Option.Some(0u64) }
+    Option.None
+}
+
+fn App.request_prefetch_next(mut a: App) {
+    let .Some(idx) = a.next_index_for_auto() else { return }
+    if idx == a.queue_index { return }
+    let nt = a.queue.get_cloned(idx) ?? empty_track()
+    if nt.id.is_empty() { return }
+    if a.prefetch_track_id == nt.id && a.prefetch_quality == a.quality && !a.prefetch_url.is_empty()
+        && a.now_ms < a.prefetch_at_ms + 3600000u64 {
+        return
+    }
+    if a.prefetch_job_id != 0u64 && a.prefetch_pending_id == nt.id && a.prefetch_pending_quality == a.quality { return }
+    a.prefetch_pending_id = nt.id.clone()
+    a.prefetch_pending_quality = a.quality
+    let id = a.request(JOB_PREFETCH_STREAM, nt.id, a.quality)
+    a.prefetch_job_id = id
+    if id == 0u64 { a.prefetch_job_id = 0u64 }
+}
+
+fn App.open_stream_url(mut a: App, url: str, label: str, xfade_ms: u64) needs { bloodkit.Mac, Av } {
+    let .Some(t) = a.current else { return }
+    let start_s = a.resume_stream_s
+    let autoplay = a.resume_stream_play
+    let keep_session = a.stream_keep_session
+    a.stream_keep_session = false
+    let opened = a.player.open_at_xfade(url, t.id.clone(), start_s, autoplay, xfade_ms * 1_000_000u64)
+    if !opened {
+        a.stream_loading = false
+        let err = if a.player.error.is_empty() { "Не удалось запустить поток".clone() } else { a.player.error.clone() }
+        a.show_toast(err)
+        a.resume_stream_s = 0.0
+        a.resume_stream_play = true
+        return
+    }
+    a.stream_loading = false
+    a.stream_quality_label = label.clone()
+    a.resume_stream_s = 0.0
+    a.resume_stream_play = true
+    a.stream_retries = 0u64
+    a.apply_speed()
+    if !keep_session {
+        let restored = start_s > 0.5 && t.remember_position
+        a.begin_play_session(start_s, restored)
+        a.left_synced = false
+        if a.wave_active {
+            let tid = if t.album_id.is_empty() { t.id.clone() } else { "${t.id}:${t.album_id}" }
+            let dur = t.duration_ms.to_f64() / 1000.0
+            a.wave_feedback("trackStarted", tid, 0.0, dur)
+        }
+    }
+    a.request_prefetch_next()
+}
+
+fn App.crossfade_to(mut a: App, nidx: u64, nt: Track, url: str, label: str) needs { bloodkit.Mac, Av } {
+    a.prefetch_url = ""
+    a.prefetch_track_id = ""
+    a.wave_feedback_finished("trackFinished")
+    a.leave_current("finish", true)
+    a.queue_index = nidx
+    a.sync_shuffle_pos()
+    a.current = Option.Some(nt.clone())
+    a.dislike_current = false
+    a.resume_stream_s = track_restore_s(nt)
+    a.resume_stream_play = true
+    a.left_synced = false
+    a.stream_loading = false
+    a.open_stream_url(url, label, CROSSFADE_MS)
 }
 
 pub fn App.show_toast(mut a: App, msg: str) {
@@ -589,30 +954,48 @@ fn App.sync_shuffle_pos(mut a: App) {
 pub fn App.play_list(mut a: App, tracks: Vec<Track>, start: u64) needs { bloodkit.Mac, Av } {
     if tracks.is_empty() { return }
     a.lyrics_open = false
+    a.leave_current("other_track", false)
     a.wave_active = false
     a.wave_loading = false
     a.wave_pending_next = false
     a.wave_session_id = ""
+    a.prefetch_url = ""
+    a.prefetch_track_id = ""
     a.resume_stream_s = 0.0
     a.resume_stream_play = true
     a.queue = tracks.clone()
     let idx = if start < a.queue.len() { start } else { 0u64 }
     a.queue_index = idx
     if a.shuffle { a.build_shuffle_order(idx) }
-    a.current = Option.Some(a.queue.get_cloned(idx) ?? empty_track())
+    let cur = a.queue.get_cloned(idx) ?? empty_track()
+    a.current = Option.Some(cur.clone())
     a.dislike_current = false
+    a.left_synced = false
+    a.stream_retries = 0u64
+    let restore = track_restore_s(cur)
+    if restore > 0.5 { a.resume_stream_s = restore }
     a.start_stream()
 }
 
 pub fn App.play_index(mut a: App, idx: u64) needs { bloodkit.Mac, Av } {
+    a.play_index_reason(idx, "other_track")
+}
+
+pub fn App.play_index_reason(mut a: App, idx: u64, reason: str) needs { bloodkit.Mac, Av } {
     if idx >= a.queue.len() { return }
     a.lyrics_open = false
+    a.leave_current(reason, false)
     a.resume_stream_s = 0.0
     a.resume_stream_play = true
     a.queue_index = idx
     a.sync_shuffle_pos()
-    a.current = Option.Some(a.queue.get_cloned(idx) ?? empty_track())
+    let cur = a.queue.get_cloned(idx) ?? empty_track()
+    a.current = Option.Some(cur.clone())
     a.dislike_current = false
+    a.left_synced = false
+    a.stream_retries = 0u64
+    let restore = track_restore_s(cur)
+    if restore > 0.5 { a.resume_stream_s = restore }
     a.start_stream()
 }
 
@@ -622,7 +1005,17 @@ pub fn App.start_stream(mut a: App) needs { bloodkit.Mac, Av } {
         a.show_toast("У этого трека нет ссылки на воспроизведение")
         return
     }
-    a.player.close()
+    // Official preloads the next entity's strm URL for 1 h; reuse it for this
+    // track when it matches, avoiding a second get-file-info round trip.
+    if !a.prefetch_url.is_empty() && a.prefetch_track_id == t.id && a.prefetch_quality == a.quality
+        && a.now_ms < a.prefetch_at_ms + 3600000u64 {
+        let url = a.prefetch_url.clone()
+        let label = a.prefetch_label.clone()
+        a.prefetch_url = ""
+        a.prefetch_track_id = ""
+        a.open_stream_url(url, label, 0u64)
+        return
+    }
     a.stream_quality_label = ""
     a.stream_loading = true
     a.stream_pending_id = t.id.clone()
@@ -641,6 +1034,7 @@ pub fn App.restart_stream_keep_position(mut a: App) needs { bloodkit.Mac, Av } {
     if t.id.is_empty() { return }
     let pos = if a.player.current_s > 0.0 { a.player.current_s } else { 0.0 }
     let was_playing = a.player.playing || a.stream_loading
+    a.stream_keep_session = true
     a.resume_stream_s = pos
     a.resume_stream_play = was_playing
     a.start_stream()
@@ -651,6 +1045,7 @@ pub fn App.start_wave(mut a: App, seed: str) needs { bloodkit.Mac, Av } {
         a.show_toast("Войдите, чтобы слушать Мою волну")
         return
     }
+    a.leave_current("other_track", false)
     a.wave_loading = true
     a.wave_active = true
     a.wave_more_pending = false
@@ -668,12 +1063,8 @@ pub fn App.start_wave(mut a: App, seed: str) needs { bloodkit.Mac, Av } {
 
 fn App.request_wave_more(mut a: App) {
     if a.wave_session_id.is_empty() || a.wave_more_pending { return }
-    let ids = ""
-    for t in a.queue {
-        if t.id.is_empty() { continue }
-        if !ids.is_empty() { ids.push(",") }
-        ids.push(t.id.clone())
-    }
+    // Official eK: queue parameter carries the current and next playable ids.
+    let ids = wave_queue_ids(a.queue.clone(), a.queue_index)
     a.wave_more_pending = true
     let id = a.request(JOB_WAVE_MORE, "${a.wave_session_id}|${ids}", 0u64)
     if id == 0u64 { a.wave_more_pending = false }
@@ -700,22 +1091,15 @@ pub fn App.open_lyrics(mut a: App) {
 
 fn App.wave_feedback(mut a: App, event_type: str, track_id: str, total_s: f64, length_s: f64) {
     if !a.wave_active || a.wave_session_id.is_empty() { return }
-    let iso = a.now_iso.clone()
-    let event_body = ""
-    if event_type == "trackStarted" || event_type == "like" || event_type == "unlike" || event_type == "undislike" {
-        event_body = "{\"batchId\":\"${a.wave_batch_id}\",\"event\":{\"type\":\"${event_type}\",\"timestamp\":\"${iso}\",\"trackId\":\"${track_id}\"}}"
-    } else if event_type == "trackFinished" {
-        event_body = "{\"batchId\":\"${a.wave_batch_id}\",\"event\":{\"type\":\"trackFinished\",\"timestamp\":\"${iso}\",\"trackId\":\"${track_id}\",\"totalPlayedSeconds\":${total_s},\"trackLengthSeconds\":${length_s}}}"
-    } else if event_type == "skip" || event_type == "dislike" {
-        event_body = "{\"batchId\":\"${a.wave_batch_id}\",\"event\":{\"type\":\"${event_type}\",\"timestamp\":\"${iso}\",\"trackId\":\"${track_id}\",\"totalPlayedSeconds\":${total_s}}}"
-    } else {
-        event_body = "{\"event\":{\"type\":\"${event_type}\",\"timestamp\":\"${iso}\"}}"
-    }
+    let batch = if a.current is .Some(t) {
+        if !t.batch_id.is_empty() { t.batch_id.clone() } else { a.wave_batch_id.clone() }
+    } else { a.wave_batch_id.clone() }
+    let event_body = build_wave_feedback_body(event_type.clone(), WAVE_FROM.clone(), batch, track_id, a.now_iso.clone(), total_s, length_s)
     let _ = a.request(JOB_WAVE_FEEDBACK, "${a.wave_session_id}|${event_body}", 0u64)
 }
 
 fn App.persist_settings(a: App) needs { std.sys.Env, std.sys.Fs } {
-    let ok = save_settings(a.theme_dark, a.quality, a.player.volume)
+    let ok = save_settings(a.theme_dark, a.quality, a.player.volume, a.crossfade, a.speed)
     let _ = ok
 }
 
@@ -733,48 +1117,97 @@ pub fn App.toggle_play(mut a: App) needs { bloodkit.Mac, Av } {
         a.start_stream()
         return
     }
-    if a.player.is_finished() { a.player.seek(0.0) }
-    a.player.toggle()
+    if a.player.is_finished() || a.was_finished {
+        // Restarting a finished track starts a fresh play (new playId/START).
+        if a.player.is_finished() { a.player.seek(0.0) }
+        a.was_finished = false
+        if !a.play.active {
+            a.left_synced = false
+            a.begin_play_session(0.0, false)
+        }
+        a.player.play()
+        return
+    }
+    if a.player.playing {
+        a.play.paused = true
+        a.player.pause()
+        a.sync_pending = true
+        a.sync_hold_until_ms = a.now_ms + 300u64
+    } else {
+        a.player.play()
+        if !a.play.active {
+            a.left_synced = false
+            a.begin_play_session(0.0, false)
+        }
+    }
 }
 
 pub fn App.next_track(mut a: App) needs { bloodkit.Mac, Av } {
+    a.next_track_reason("skip")
+}
+
+pub fn App.next_track_reason(mut a: App, reason: str) needs { bloodkit.Mac, Av } {
     if a.queue.is_empty() { return }
-    a.wave_feedback_finished("skip")
+    if reason == "skip" { a.wave_feedback_finished("skip") }
+    a.leave_current(reason.clone(), false)
+    let nxt = a.next_index_for_manual()
+    if nxt is .Some(idx) {
+        if a.shuffle && a.repeat_mode == 1u64 && a.shuffle_pos + 1u64 >= a.shuffle_order.len() {
+            a.build_shuffle_order(a.queue_index)
+            let first = if a.shuffle_order.is_empty() { 0u64 } else { a.shuffle_order[0] }
+            a.play_index_reason(first, reason)
+        } else {
+            a.play_index_reason(idx, reason)
+        }
+    } else {
+        a.player.pause()
+        a.player.seek(0.0)
+        a.was_finished = true
+        a.stream_loading = false
+    }
+}
+
+fn App.next_index_for_manual(a: App) -> Option<u64> {
+    if a.queue.is_empty() { return Option.None }
     if a.shuffle && !a.shuffle_order.is_empty() {
         if a.shuffle_pos + 1u64 < a.shuffle_order.len() {
-            let nxt = a.shuffle_order[a.shuffle_pos + 1u64]
-            a.play_index(nxt)
-        } else if a.repeat_mode == 1u64 {
-            a.build_shuffle_order(a.queue_index)
-            let nxt = if a.shuffle_order.is_empty() { 0u64 } else { a.shuffle_order[0] }
-            a.play_index(nxt)
+            return Option.Some(a.shuffle_order[a.shuffle_pos + 1u64])
         }
-        return
+        if a.repeat_mode == 1u64 && !a.shuffle_order.is_empty() {
+            return Option.Some(a.shuffle_order[0])
+        }
+        return Option.None
     }
-    if a.queue_index + 1u64 < a.queue.len() {
-        a.play_index(a.queue_index + 1u64)
-    } else if a.repeat_mode == 1u64 {
-        a.play_index(0u64)
-    }
+    if a.queue_index + 1u64 < a.queue.len() { return Option.Some(a.queue_index + 1u64) }
+    if a.repeat_mode == 1u64 { return Option.Some(0u64) }
+    Option.None
 }
 
 pub fn App.prev_track(mut a: App) needs { bloodkit.Mac, Av } {
     if a.queue.is_empty() { return }
-    if a.player.current_s > 3.0 {
+    // Official moveBackward restarts the current track when position > 5 s.
+    if a.player.current_s > 5.0 {
         a.player.seek(0.0)
+        a.play.seeked = true
+        a.sync_pending = true
+        a.sync_hold_until_ms = a.now_ms + 300u64
         return
     }
+    a.leave_current("back_skip", false)
     if a.shuffle && !a.shuffle_order.is_empty() && a.shuffle_pos > 0u64 {
         let prv = a.shuffle_order[a.shuffle_pos - 1u64]
-        a.play_index(prv)
+        a.play_index_reason(prv, "back_skip")
         return
     }
     if a.queue_index > 0u64 {
-        a.play_index(a.queue_index - 1u64)
+        a.play_index_reason(a.queue_index - 1u64, "back_skip")
     } else if a.repeat_mode == 1u64 {
-        a.play_index(a.queue.len() - 1u64)
+        a.play_index_reason(a.queue.len() - 1u64, "back_skip")
     } else {
         a.player.seek(0.0)
+        a.play.seeked = true
+        a.sync_pending = true
+        a.sync_hold_until_ms = a.now_ms + 300u64
     }
 }
 
@@ -791,24 +1224,26 @@ fn App.wave_feedback_finished(mut a: App, kind: str) {
 pub fn App.auto_next(mut a: App) needs { bloodkit.Mac, Av } {
     if a.queue.is_empty() { return }
     a.wave_feedback_finished("trackFinished")
+    a.leave_current("finish", true)
     if a.shuffle && !a.shuffle_order.is_empty() {
         if a.shuffle_pos + 1u64 < a.shuffle_order.len() {
             let nxt = a.shuffle_order[a.shuffle_pos + 1u64]
-            a.play_index(nxt)
+            a.play_index_reason(nxt, "finish")
         } else if a.repeat_mode == 1u64 {
             a.build_shuffle_order(a.queue_index)
             let nxt = if a.shuffle_order.is_empty() { 0u64 } else { a.shuffle_order[0] }
-            a.play_index(nxt)
+            a.play_index_reason(nxt, "finish")
         } else {
             a.player.pause()
             a.player.seek(0.0)
+            a.was_finished = true
         }
         return
     }
     if a.queue_index + 1u64 < a.queue.len() {
-        a.play_index(a.queue_index + 1u64)
+        a.play_index_reason(a.queue_index + 1u64, "finish")
     } else if a.repeat_mode == 1u64 {
-        a.play_index(0u64)
+        a.play_index_reason(0u64, "finish")
     } else if a.wave_active && !a.wave_session_id.is_empty() {
         a.wave_pending_next = true
         a.player.pause()
@@ -817,6 +1252,7 @@ pub fn App.auto_next(mut a: App) needs { bloodkit.Mac, Av } {
     } else {
         a.player.pause()
         a.player.seek(0.0)
+        a.was_finished = true
     }
 }
 
@@ -917,6 +1353,18 @@ fn build_tracklist_text(a: App) -> str {
     text
 }
 
+fn App.set_detail_play_context(mut a: App) {
+    if a.detail_kind == 2u32 {
+        a.set_play_context("album", a.detail_req_id.clone())
+    } else if a.detail_kind == 3u32 {
+        a.set_play_context("artist", a.detail_req_id.clone())
+    } else if a.detail_req_uid > 0u64 && a.detail_req_playlist_kind > 0u64 {
+        a.set_play_context("playlist", "${a.detail_req_uid}:${a.detail_req_playlist_kind}")
+    } else {
+        a.set_play_context("playlist", "liked")
+    }
+}
+
 pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, click_x: f32)
     needs { bloodkit.Mac, Av, std.sys.Process, std.sys.Env, std.sys.Fs } {
     if kind != ACT_DETAIL_FOCUS && kind != ACT_DETAIL_CLEAR && kind != ACT_NONE {
@@ -942,27 +1390,27 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
         ACT_OPEN_ALBUM => a.open_album(id),
         ACT_OPEN_ARTIST => a.open_artist(id),
         ACT_OPEN_LIKED => a.open_liked(),
-        ACT_PLAY_HOME_TRACK => a.play_list(a.chart.clone(), va),
+        ACT_PLAY_HOME_TRACK => { a.set_play_context("various", "home"); a.play_list(a.chart.clone(), va) },
         ACT_PLAY_HOME_CHART => {
             let mut_in = false
             if a.current is .Some(cur) {
                 for t in a.chart { if t.id == cur.id { mut_in = true } }
             }
-            if mut_in && !a.wave_active { a.toggle_play() } else { a.play_list(a.chart.clone(), 0u64) }
+            if mut_in && !a.wave_active { a.toggle_play() } else { a.set_play_context("various", "chart"); a.play_list(a.chart.clone(), 0u64) }
         }
         ACT_PLAY_WAVE_START => {
             if a.wave_active && a.current is .Some(_) { a.toggle_play() }
             else { let seed = if a.wave_seed.is_empty() { "user:onyourwave".clone() } else { a.wave_seed.clone() }; a.start_wave(seed) }
         }
-        ACT_PLAY_SEARCH_TRACK => a.play_list(a.search_results.tracks.clone(), va),
-        ACT_PLAY_LIB_TRACK => a.play_list(a.library.tracks.clone(), va),
-        ACT_PLAY_DETAIL_TRACK => a.play_list(a.detail_tracks.clone(), va),
+        ACT_PLAY_SEARCH_TRACK => { a.set_play_context("search", ""); a.play_list(a.search_results.tracks.clone(), va) },
+        ACT_PLAY_LIB_TRACK => { a.set_play_context("playlist", "liked"); a.play_list(a.library.tracks.clone(), va) },
+        ACT_PLAY_DETAIL_TRACK => { a.set_detail_play_context(); a.play_list(a.detail_tracks.clone(), va) },
         ACT_PLAY_DETAIL_ALL => {
             let mut_in = false
             if a.current is .Some(cur) {
                 for t in a.detail_tracks { if t.id == cur.id { mut_in = true } }
             }
-            if mut_in { a.toggle_play() } else { a.play_list(a.detail_tracks.clone(), 0u64) }
+            if mut_in { a.toggle_play() } else { a.set_detail_play_context(); a.play_list(a.detail_tracks.clone(), 0u64) }
         }
         ACT_QUEUE_SEARCH_TRACK => {
             if a.search_results.tracks.get_cloned(va) is .Some(t) { a.add_to_queue(t) }
@@ -989,10 +1437,11 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
         ACT_QUEUE_CLOSE => a.queue_open = false,
         ACT_QUEUE_JUMP => {
             if a.wave_active { a.wave_feedback_finished("skip") }
-            a.play_index(va)
+            a.play_index_reason(va, "other_track")
             a.queue_open = false
         }
         ACT_QUEUE_CLEAR => {
+            a.leave_current("other_track", false)
             a.queue = []
             a.queue_index = 0u64
             a.current = Option.None
@@ -1002,10 +1451,15 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             a.wave_pending_next = false
             a.wave_session_id = ""
             a.stream_loading = false
+            a.stream_keep_session = false
+            a.prefetch_url = ""
+            a.prefetch_track_id = ""
             a.shuffle_order = []
             a.queue_scroll = 0.0
             a.queue_target = 0.0
             a.dislike_current = false
+            a.was_finished = false
+            a.left_synced = false
             a.player.close()
             a.show_toast("Очередь очищена")
         }
@@ -1133,10 +1587,33 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             if mode != a.quality {
                 a.quality = mode
                 a.persist_settings()
+                a.prefetch_url = ""
+                a.prefetch_track_id = ""
                 let label = if mode == 1u64 { "Превосходное (Lossless)" } else if mode == 2u64 { "Экономичное" } else { "Оптимальное (HQ)" }
                 a.show_toast("Качество потока: ${label}")
                 if a.current is .Some(_) { a.restart_stream_keep_position() }
             }
+        }
+        ACT_SET_SPEED => {
+            let idx = if va < 5u64 { va } else { 0u64 }
+            a.speed = speed_value(idx)
+            a.persist_settings()
+            let label = speed_label(idx)
+            if a.current is .Some(t) {
+                if track_supports_speed(t) {
+                    a.apply_speed()
+                    a.show_toast("Скорость воспроизведения: ${label}")
+                } else {
+                    a.show_toast("Скорость ${label} — для подкастов и аудиокниг")
+                }
+            } else {
+                a.show_toast("Скорость воспроизведения: ${label}")
+            }
+        }
+        ACT_TOGGLE_CROSSFADE => {
+            a.crossfade = !a.crossfade
+            a.persist_settings()
+            a.show_toast(if a.crossfade { "Кроссфейд включён" } else { "Кроссфейд выключен" })
         }
         ACT_HOME_REFRESH => {
             if a.logged_in {
@@ -1179,6 +1656,13 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
                         if rid == 0u64 { a.show_toast("Не удалось отправить запрос — попробуйте ещё раз") }
                         if a.dislike_current { a.show_toast("Больше не будем это включать") }
                     }
+                }
+            }
+            // Official player dislike skips the current track (DISLIKE_MOVE_FORWARD
+            // in Vibe, a plain moveForward elsewhere).
+            if a.dislike_current && a.current is .Some(t) {
+                if !t.id.is_empty() && !a.queue.is_empty() {
+                    a.next_track_reason("dislike")
                 }
             }
         }
@@ -1230,7 +1714,14 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
         ACT_VIBE_RESET => {
             a.vibe_station = "Моя волна"
             a.wave_seed = "user:onyourwave".clone()
-            if a.logged_in { a.start_wave("user:onyourwave".clone()) }
+            if a.logged_in {
+                let id = a.request(JOB_WAVE_RESET, "", 0u64)
+                if id != 0u64 {
+                    a.wave_reset_pending = true
+                } else {
+                    a.start_wave("user:onyourwave".clone())
+                }
+            }
             a.show_toast("Станция сброшена")
         },
         ACT_VIBE_MOOD => {
@@ -1604,6 +2095,7 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
                     a.wave_pending_next = false
                     a.resume_stream_s = 0.0
                     a.resume_stream_play = true
+                    a.left_synced = false
                     a.start_stream()
                     a.wave_feedback("radioStarted", "", 0.0, 0.0)
                 } else {
@@ -1646,30 +2138,37 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
             if reply.ok {
                 let matches = if a.current is .Some(t) { t.id == a.stream_pending_id } else { false }
                 if matches {
-                    let opened = a.player.open_at(reply.body, a.stream_pending_id.clone(), a.resume_stream_s, a.resume_stream_play)
-                    if !opened {
-                        let err = if a.player.error.is_empty() { "Не удалось запустить поток" } else { a.player.error.clone() }
-                        a.show_toast(err)
-                    } else {
-                        a.stream_quality_label = reply.aux.clone()
-                        if a.wave_active {
-                            if a.current is .Some(t) {
-                                let tid = if t.album_id.is_empty() { t.id.clone() } else { "${t.id}:${t.album_id}" }
-                                let dur = t.duration_ms.to_f64() / 1000.0
-                                a.wave_feedback("trackStarted", tid, 0.0, dur)
-                            }
-                        }
-                    }
+                    a.open_stream_url(reply.body.clone(), reply.aux.clone(), 0u64)
+                } else {
+                    a.stream_keep_session = false
+                    a.resume_stream_s = 0.0
+                    a.resume_stream_play = true
                 }
-                a.resume_stream_s = 0.0
-                a.resume_stream_play = true
             } else {
                 let why = if reply.error.is_empty() { "Не удалось получить поток" } else { reply.error.clone() }
                 a.player.close()
                 a.stream_quality_label = ""
+                a.stream_keep_session = false
                 a.resume_stream_s = 0.0
                 a.resume_stream_play = true
                 a.show_toast("Ошибка воспроизведения: $why")
+            }
+        }
+        JOB_PREFETCH_STREAM => {
+            if reply.id != a.prefetch_job_id { return }
+            a.prefetch_job_id = 0u64
+            if reply.ok && !reply.body.is_empty() && !a.prefetch_pending_id.is_empty() {
+                a.prefetch_url = reply.body.clone()
+                a.prefetch_label = reply.aux.clone()
+                a.prefetch_track_id = a.prefetch_pending_id.clone()
+                a.prefetch_quality = a.prefetch_pending_quality
+                a.prefetch_at_ms = a.now_ms
+            }
+        }
+        JOB_WAVE_RESET => {
+            if a.wave_reset_pending {
+                a.wave_reset_pending = false
+                a.start_wave("user:onyourwave".clone())
             }
         }
         JOB_DEVICE_CODE => {
@@ -2017,7 +2516,13 @@ fn App.apply_seek(mut a: App, x: f32, rect_x: f32, rect_w: f32) needs { bloodkit
     if rect_w <= 0.0 { return }
     let frac = std.f32.clamp((x - rect_x) / rect_w, 0.0, 1.0)
     let dur = if a.player.duration_s > 0.0 { a.player.duration_s } else { 0.0 }
-    if dur > 0.0 { a.player.seek(frac.to_f64() * dur) }
+    if dur > 0.0 {
+        a.player.seek(frac.to_f64() * dur)
+        a.play.seeked = true
+        a.was_finished = false
+        a.sync_pending = true
+        a.sync_hold_until_ms = a.now_ms + 500u64
+    }
 }
 
 fn App.apply_volume(mut a: App, x: f32, rect_x: f32, rect_w: f32) needs { bloodkit.Mac, Av } {
@@ -2070,8 +2575,110 @@ fn App.bench_tick(mut a: App) needs { std.sys.Env, std.sys.Fs, std.sys.Clock } {
     }
 }
 
+fn App.seek_from_media(mut a: App, seconds: f64) needs { bloodkit.Mac, Av } {
+    if a.current is .None { return }
+    let target = std.f64.clamp(seconds, 0.0, if a.player.duration_s > 0.0 { a.player.duration_s } else { std.f64.max(0.0, seconds) })
+    a.player.seek(target)
+    a.play.seeked = true
+    a.was_finished = false
+    a.sync_pending = true
+    a.sync_hold_until_ms = a.now_ms + 500u64
+}
+
+fn App.handle_np_commands(mut a: App) needs { bloodkit.Mac, Av } {
+    if a.np_handle == 0u64 { return }
+    let cmds = bloodkit.np_poll(a.np_handle)
+    if cmds.bits == 0u32 { return }
+    if (cmds.bits & bloodkit.NP_CMD_SEEK) != 0u32 { a.seek_from_media(cmds.seek_s) }
+    if (cmds.bits & bloodkit.NP_CMD_PLAY) != 0u32 {
+        if !a.player.playing || a.was_finished { a.toggle_play() }
+    }
+    if (cmds.bits & (bloodkit.NP_CMD_PAUSE | bloodkit.NP_CMD_STOP)) != 0u32 {
+        if a.player.playing {
+            a.play.paused = true
+            a.player.pause()
+            a.sync_pending = true
+            a.sync_hold_until_ms = a.now_ms + 300u64
+        }
+    }
+    if (cmds.bits & bloodkit.NP_CMD_TOGGLE) != 0u32 { a.toggle_play() }
+    if (cmds.bits & bloodkit.NP_CMD_NEXT) != 0u32 { a.next_track() }
+    if (cmds.bits & bloodkit.NP_CMD_PREV) != 0u32 { a.prev_track() }
+}
+
+fn App.sync_now_playing(mut a: App) needs { std.sys.Fs, bloodkit.Mac, bloodkit.MediaPlayer, bloodkit.MediaPlayerC } {
+    if a.np_handle == 0u64 { return }
+    let has_track = a.current is .Some(t) && !t.id.is_empty()
+    if !has_track {
+        if a.np_track_id != "" || a.np_sent_playing {
+            bloodkit.np_clear(a.np_handle)
+            a.np_track_id = ""
+            a.np_sent_playing = false
+            a.np_sent_art = ""
+            a.np_art_sent = ""
+        }
+        return
+    }
+    let t = a.current ?? empty_track()
+    let title = if t.title.is_empty() { "Без названия".clone() } else { t.title.clone() }
+    let artist = if t.artists.is_empty() { "Неизвестный артист".clone() } else { t.artists.clone() }
+    let duration = if a.player.duration_s > 0.0 { a.player.duration_s } else { t.duration_ms.to_f64() / 1000.0 }
+    let playing = a.player.playing && !a.stream_loading
+    let elapsed = a.player.current_s
+    let rate = if playing { a.player.speed.to_f64() } else { 0.0 }
+    let art_path = if t.cover_uri.is_empty() { "" } else {
+        "${a.cover_dir}/cover-${hash_str(cover_url(t.cover_uri, "400x400"))}.img"
+    }
+    let art_ready = false
+    if !art_path.is_empty() {
+        if a.np_art_sent == art_path {
+            art_ready = true
+        } else if a.now_ms >= a.np_art_check_ms {
+            let exists = std.sys.Fs.exists(art_path.clone()) catch { _ => false }
+            a.np_art_check_ms = a.now_ms + 400u64
+            if exists {
+                a.np_art_sent = art_path.clone()
+                art_ready = true
+            } else {
+                a.np_art_sent = ""
+            }
+        }
+    } else {
+        a.np_art_sent = ""
+    }
+    let want_art_key = if art_ready { art_path.clone() } else { "" }
+    let changed = a.np_track_id != t.id
+        || a.np_sent_playing != playing
+        || std.f32.abs(a.np_sent_rate - a.player.speed) > 0.001
+        || std.f64.abs(a.np_sent_duration - duration) > 0.2
+        || a.np_sent_seek != a.player.seek_seq
+        || a.np_sent_art != want_art_key
+        || (!playing && std.f64.abs(a.np_sent_elapsed - elapsed) > 0.4)
+    if !changed { return }
+    let can_next = a.next_index_for_manual() is .Some(_)
+    let can_prev = a.queue.len() > 0u64 && (a.queue_index > 0u64 || a.player.current_s > 5.0 || a.repeat_mode == 1u64)
+    let tr = bloodkit.NpTrack {
+        title: title,
+        artist: artist,
+        album: t.album_title.clone(),
+        duration_s: std.f64.max(0.0, duration),
+        elapsed_s: std.f64.max(0.0, elapsed),
+        rate: a.player.speed.to_f64(),
+        playing: playing,
+        art_path: art_path,
+    }
+    bloodkit.np_update(a.np_handle, tr, can_next, can_prev, art_ready)
+    a.np_track_id = t.id.clone()
+    a.np_sent_playing = playing
+    a.np_sent_rate = a.player.speed
+    a.np_sent_duration = duration
+    a.np_sent_elapsed = elapsed
+    a.np_sent_seek = a.player.seek_seq
+    a.np_sent_art = want_art_key
+}
+
 pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
-    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, bloodkit.MediaPlayer, bloodkit.MediaPlayerC, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
     a.frames += 1u64
     a.now_ms = std.perf.now_ns() / 1_000_000u64
     a.now_iso = std.time.format_rfc3339(std.sys.Clock.wall())
@@ -2131,17 +2738,83 @@ pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
     a.player.poll()
     let failure = a.player.take_failure()
     if !failure.is_empty() {
-        a.player.close()
-        a.show_toast("Ошибка воспроизведения: ${failure}")
+        // One silent retry at the last known position before surfacing a toast.
+        if a.stream_retries < 2u64 && a.current is .Some(t) && !t.id.is_empty() {
+            a.stream_retries += 1u64
+            let pos = if a.player.current_s > 0.0 { a.player.current_s } else { 0.0 }
+            let was = a.player.playing
+            a.player.close()
+            a.stream_keep_session = true
+            a.resume_stream_s = pos
+            a.resume_stream_play = was
+            a.start_stream()
+        } else {
+            a.player.close()
+            a.stream_retries = 0u64
+            a.leave_current("error", false)
+            a.show_toast("Ошибка воспроизведения: ${failure}")
+        }
+    }
+    // Crossfade: start the next track ~4 s before the current one ends.
+    if a.crossfade && !a.stream_loading && !a.player.is_crossfading() && a.player.playing
+        && a.player.duration_s > 5.0 && a.repeat_mode != 2u64 {
+        let remaining = a.player.duration_s - a.player.current_s
+        if remaining <= CROSSFADE_MS.to_f64() / 1000.0 + 0.15 && remaining > 0.0 {
+            if a.next_index_for_auto() is .Some(nidx) {
+                let nt = a.queue.get_cloned(nidx) ?? empty_track()
+                if !nt.id.is_empty() && !a.prefetch_url.is_empty()
+                    && a.prefetch_track_id == nt.id && a.prefetch_quality == a.quality {
+                    let url = a.prefetch_url.clone()
+                    let label = a.prefetch_label.clone()
+                    a.crossfade_to(nidx, nt, url, label)
+                }
+            }
+        }
+    }
+    // Prefetch the next stream URL when the current track is loaded.
+    if a.player.ready && !a.player.url.is_empty() && a.current is .Some(t) && !t.id.is_empty()
+        && a.now_ms >= a.prefetch_retry_ms {
+        a.request_prefetch_next()
+        a.prefetch_retry_ms = a.now_ms + 5000u64
     }
     if a.player.is_finished() && a.player.playing && !a.stream_loading {
         if a.repeat_mode == 2u64 {
+            // Repeat-one: a repeated play is reported as a new START entry.
+            a.sync_progress(true)
+            a.end_play_session("repeat", true)
+            a.left_synced = true
             a.player.seek(0.0)
             a.player.play()
+            a.begin_play_session(0.0, false)
+            a.left_synced = false
         } else {
             a.auto_next()
         }
     }
+    // Official play heartbeat (START + periodic progress + END) and audiobook
+    // progress sync for rememberPosition tracks.
+    if a.play.active && a.player.playing && !a.stream_loading {
+        let dt_ms = if a.last_play_tick_ms > 0u64 && a.now_ms > a.last_play_tick_ms {
+            a.now_ms - a.last_play_tick_ms
+        } else { 0u64 }
+        let speed_f = a.effective_speed().to_f64()
+        a.play.played_s += dt_ms.to_f64() / 1000.0 * speed_f
+        if a.now_ms >= a.play.last_progress_ms + PLAY_HEARTBEAT_MS {
+            a.send_progress_play()
+        }
+        if a.now_ms >= a.play.last_sync_ms + SYNC_INTERVAL_MS {
+            a.sync_progress(false)
+        }
+    }
+    a.last_play_tick_ms = a.now_ms
+    // Deferred progress sync (pause/seek debounce).
+    if a.sync_pending && a.now_ms >= a.sync_hold_until_ms && a.current is .Some(_) {
+        a.sync_pending = false
+        a.sync_progress(false)
+    }
+    // Media keys / Now Playing.
+    a.handle_np_commands()
+    a.sync_now_playing()
     // Keep the real "My Wave" radio topped up before the queue runs dry.
     if a.wave_active && !a.wave_loading && !a.wave_more_pending && !a.wave_session_id.is_empty()
         && !a.queue.is_empty() && a.queue_index + 2u64 >= a.queue.len() {

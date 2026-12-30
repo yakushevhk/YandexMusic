@@ -1,0 +1,232 @@
+/// macOS Now Playing metadata (MPNowPlayingInfoCenter) and remote commands
+/// (MPRemoteCommandCenter: play/pause/toggle/stop/next/previous/seek).
+/// Command handlers write into a std.hot state box polled by the app loop, so
+/// media keys work even while the window is hidden and never touch UI state
+/// directly from the MediaPlayer thread.
+namespace bloodkit
+
+pub const NP_CMD_PLAY: u32 = 1u32
+pub const NP_CMD_PAUSE: u32 = 2u32
+pub const NP_CMD_TOGGLE: u32 = 4u32
+pub const NP_CMD_NEXT: u32 = 8u32
+pub const NP_CMD_PREV: u32 = 16u32
+pub const NP_CMD_SEEK: u32 = 32u32
+pub const NP_CMD_STOP: u32 = 64u32
+
+@derive(Copy)
+pub struct NpCommands {
+    pub bits: u32 = 0u32
+    pub seek_s: f64 = 0.0
+}
+
+@derive(Copy)
+struct NpBox {
+    bits: u32 = 0u32
+    seek_s: f64 = 0.0
+    art_raw: u64 = 0u64
+    art_hash: u64 = 0u64
+}
+
+pub struct NpTrack {
+    pub title: str
+    pub artist: str
+    pub album: str
+    pub duration_s: f64
+    pub elapsed_s: f64
+    pub rate: f64
+    pub playing: bool
+    pub art_path: str
+}
+
+pub extern service MediaPlayer {
+    @objc_class("NSMutableDictionary") fn dict_class() -> objc.ObjcClass
+    @objc_class("NSNumber") fn number_class() -> objc.ObjcClass
+    @objc_class("NSString") fn string_class() -> objc.ObjcClass
+    @objc("dictionary") fn dict_new(c: objc.ObjcClass) -> Obj
+    @objc("numberWithDouble:") fn number_double(c: objc.ObjcClass, v: f64) -> Obj
+    @objc("stringWithUTF8String:") fn ns_string(c: objc.ObjcClass, s: std.ffi.CStr) -> Obj
+    @objc("setObject:forKey:") fn set_object(d: Obj, v: Obj, k: Obj)
+    @objc_class("MPNowPlayingInfoCenter") fn center_class() -> objc.ObjcClass
+    @objc_class("MPRemoteCommandCenter") fn command_class() -> objc.ObjcClass
+    @objc("defaultCenter") fn default_center(c: objc.ObjcClass) -> Obj
+    @objc("sharedCommandCenter") fn shared_center(c: objc.ObjcClass) -> Obj
+    @objc("setNowPlayingInfo:") fn set_info(c: Obj, info: Option<Obj>)
+    @objc("setPlaybackState:") fn set_state(c: Obj, state: u64)
+    @objc("playCommand") fn play_command(c: Obj) -> Obj
+    @objc("pauseCommand") fn pause_command(c: Obj) -> Obj
+    @objc("togglePlayPauseCommand") fn toggle_command(c: Obj) -> Obj
+    @objc("stopCommand") fn stop_command(c: Obj) -> Obj
+    @objc("nextTrackCommand") fn next_command(c: Obj) -> Obj
+    @objc("previousTrackCommand") fn prev_command(c: Obj) -> Obj
+    @objc("changePlaybackPositionCommand") fn seek_command(c: Obj) -> Obj
+    @objc("addTargetWithHandler:") fn add_target(cmd: Obj, handler: objc.ObjcBlock<fn(Obj) -> i64>) -> Obj
+    @objc("setEnabled:") fn set_enabled(cmd: Obj, yes: bool)
+    @objc("positionTime") fn position_time(ev: Obj) -> f64
+    @objc_block("repeatable") fn block(f: (Obj) -> i64) -> objc.ObjcBlock<fn(Obj) -> i64>
+}
+
+pub extern service MediaPlayerC {
+    fn key_title() -> Obj = "np_key_title"
+    fn key_artist() -> Obj = "np_key_artist"
+    fn key_album() -> Obj = "np_key_album"
+    fn key_duration() -> Obj = "np_key_duration"
+    fn key_artwork() -> Obj = "np_key_artwork"
+    fn key_elapsed() -> Obj = "np_key_elapsed"
+    fn key_rate() -> Obj = "np_key_rate"
+    fn key_default_rate() -> Obj = "np_key_default_rate"
+    fn make_artwork(path: std.ffi.CStr) -> Option<Obj> = "np_make_artwork"
+}
+
+fn np_hash(s: str) -> u64 {
+    let h: u64 = 14695981039346656037u64
+    let bs: [u8] = s
+    for b in bs {
+        h = h ^ b.to_u64()
+        h = h * 1099511628211u64
+    }
+    h
+}
+
+fn np_note(handle: u64, bit: u32, seek_s: f64) {
+    let _ = std.hot.try_with_box_mut<NpBox, ()>(handle, { mut b =>
+        b.bits = b.bits | bit
+        if seek_s > 0.0 { b.seek_s = seek_s }
+        ()
+    })
+}
+
+fn np_try_art(path: str) -> Option<Obj> needs { std.mem.Arena, MediaPlayerC } {
+    let cs = try { std.ffi.CStr.from_str(path)? } catch { std.Malformed { .. } => return Option.None }
+    MediaPlayerC.make_artwork(cs)
+}
+
+fn ns_str(s: str) -> Option<Obj> needs { MediaPlayer } {
+    provide { std.mem.Arena } {
+        let c = std.ffi.CStr.from_str(s) catch { std.Malformed { .. } => return Option.None }
+        Option.Some(MediaPlayer.ns_string(MediaPlayer.string_class(), c))
+    }
+}
+
+/// Installs MediaPlayer remote command handlers. Returns the hot-box handle or
+/// None when the state box could not be allocated.
+pub fn np_setup() -> Option<u64> needs { Mac, MediaPlayer, objc.BlockRuntime } {
+    let box = std.hot.try_box_new_shared<NpBox>(NpBox {})
+    let handle = match box {
+        .Ok(h) => h,
+        .Err(_) => return Option.None,
+    }
+    let cmds = MediaPlayer.shared_center(MediaPlayer.command_class())
+    let play_b = MediaPlayer.block() { ev => let _ = ev; np_note(handle, NP_CMD_PLAY, 0.0); 0i64 }
+    let _ = MediaPlayer.add_target(MediaPlayer.play_command(cmds), play_b)
+    objc.block_release(move play_b)
+    let pause_b = MediaPlayer.block() { ev => let _ = ev; np_note(handle, NP_CMD_PAUSE, 0.0); 0i64 }
+    let _ = MediaPlayer.add_target(MediaPlayer.pause_command(cmds), pause_b)
+    objc.block_release(move pause_b)
+    let toggle_b = MediaPlayer.block() { ev => let _ = ev; np_note(handle, NP_CMD_TOGGLE, 0.0); 0i64 }
+    let _ = MediaPlayer.add_target(MediaPlayer.toggle_command(cmds), toggle_b)
+    objc.block_release(move toggle_b)
+    let stop_b = MediaPlayer.block() { ev => let _ = ev; np_note(handle, NP_CMD_STOP, 0.0); 0i64 }
+    let _ = MediaPlayer.add_target(MediaPlayer.stop_command(cmds), stop_b)
+    objc.block_release(move stop_b)
+    let next_b = MediaPlayer.block() { ev => let _ = ev; np_note(handle, NP_CMD_NEXT, 0.0); 0i64 }
+    let _ = MediaPlayer.add_target(MediaPlayer.next_command(cmds), next_b)
+    objc.block_release(move next_b)
+    let prev_b = MediaPlayer.block() { ev => let _ = ev; np_note(handle, NP_CMD_PREV, 0.0); 0i64 }
+    let _ = MediaPlayer.add_target(MediaPlayer.prev_command(cmds), prev_b)
+    objc.block_release(move prev_b)
+    let seek_b = MediaPlayer.block() { ev =>
+        let pos = MediaPlayer.position_time(ev)
+        if pos >= 0.0 { np_note(handle, NP_CMD_SEEK, pos) }
+        0i64
+    }
+    let _ = MediaPlayer.add_target(MediaPlayer.seek_command(cmds), seek_b)
+    objc.block_release(move seek_b)
+    MediaPlayer.set_enabled(MediaPlayer.play_command(cmds), true)
+    MediaPlayer.set_enabled(MediaPlayer.pause_command(cmds), true)
+    MediaPlayer.set_enabled(MediaPlayer.toggle_command(cmds), true)
+    MediaPlayer.set_enabled(MediaPlayer.stop_command(cmds), true)
+    MediaPlayer.set_enabled(MediaPlayer.seek_command(cmds), true)
+    Option.Some(handle)
+}
+
+/// Takes pending remote commands (bit mask in `bits`, seconds in `seek_s`).
+pub fn np_poll(handle: u64) -> NpCommands {
+    if handle == 0u64 { return NpCommands {} }
+    let got = std.hot.try_with_box_mut<NpBox, NpCommands>(handle, { mut b =>
+        let out = NpCommands { bits: b.bits, seek_s: b.seek_s }
+        b.bits = 0u32
+        b.seek_s = 0.0
+        out
+    })
+    match got {
+        .Some(v) => v,
+        .None => NpCommands {},
+    }
+}
+
+/// Publishes metadata, elapsed/rate, playback state and command availability.
+pub fn np_update(handle: u64, t: NpTrack, can_next: bool, can_prev: bool, art_ready: bool) needs { Mac, MediaPlayer, MediaPlayerC } {
+    if handle == 0u64 { return }
+    let want_hash = if art_ready && !t.art_path.is_empty() { np_hash(t.art_path) } else { 0u64 }
+    let have_hash = std.hot.try_with_box<NpBox, u64>(handle, { b => b.art_hash }) ?? 0u64
+    if want_hash != have_hash || want_hash == 0u64 {
+        let old = std.hot.try_with_box_mut<NpBox, u64>(handle, { mut b =>
+            let o = b.art_raw
+            b.art_raw = 0u64
+            b.art_hash = 0u64
+            o
+        }) ?? 0u64
+        if old != 0u64 { Mac.release(Obj { raw: old }) }
+        if want_hash != 0u64 {
+            let made: Option<Obj> = provide { std.mem.Arena } { np_try_art(t.art_path) }
+            if made is .Some(art) {
+                let raw = art.raw
+                let _ = std.hot.try_with_box_mut<NpBox, ()>(handle, { mut b => b.art_raw = raw; b.art_hash = want_hash; () })
+            }
+        }
+    }
+    let center = MediaPlayer.default_center(MediaPlayer.center_class())
+    let d = MediaPlayer.dict_new(MediaPlayer.dict_class())
+    let title = if t.title.is_empty() { "Без названия".clone() } else { t.title.clone() }
+    if ns_str(title) is .Some(v) { MediaPlayer.set_object(d, v, MediaPlayerC.key_title()) }
+    if ns_str(t.artist) is .Some(v) { MediaPlayer.set_object(d, v, MediaPlayerC.key_artist()) }
+    if ns_str(t.album) is .Some(v) { MediaPlayer.set_object(d, v, MediaPlayerC.key_album()) }
+    if t.duration_s > 0.0 { MediaPlayer.set_object(d, MediaPlayer.number_double(MediaPlayer.number_class(), t.duration_s), MediaPlayerC.key_duration()) }
+    MediaPlayer.set_object(d, MediaPlayer.number_double(MediaPlayer.number_class(), std.f64.max(0.0, t.elapsed_s)), MediaPlayerC.key_elapsed())
+    let rate = if t.playing { t.rate } else { 0.0 }
+    MediaPlayer.set_object(d, MediaPlayer.number_double(MediaPlayer.number_class(), rate), MediaPlayerC.key_rate())
+    if t.rate > 0.0 { MediaPlayer.set_object(d, MediaPlayer.number_double(MediaPlayer.number_class(), t.rate), MediaPlayerC.key_default_rate()) }
+    let art_raw = std.hot.try_with_box<NpBox, u64>(handle, { b => b.art_raw }) ?? 0u64
+    if art_raw != 0u64 { MediaPlayer.set_object(d, Obj { raw: art_raw }, MediaPlayerC.key_artwork()) }
+    MediaPlayer.set_info(center, Option.Some(d))
+    MediaPlayer.set_state(center, if t.playing { 1u64 } else { 2u64 })
+    let cmds = MediaPlayer.shared_center(MediaPlayer.command_class())
+    MediaPlayer.set_enabled(MediaPlayer.next_command(cmds), can_next)
+    MediaPlayer.set_enabled(MediaPlayer.prev_command(cmds), can_prev)
+    MediaPlayer.set_enabled(MediaPlayer.seek_command(cmds), t.duration_s > 0.0)
+}
+
+/// Clears Now Playing (no track / stopped) and releases cached artwork.
+pub fn np_clear(handle: u64) needs { Mac, MediaPlayer } {
+    let center = MediaPlayer.default_center(MediaPlayer.center_class())
+    MediaPlayer.set_info(center, Option.None)
+    MediaPlayer.set_state(center, 3u64)
+    if handle != 0u64 {
+        let old = std.hot.try_with_box_mut<NpBox, u64>(handle, { mut b =>
+            let o = b.art_raw
+            b.art_raw = 0u64
+            b.art_hash = 0u64
+            b.bits = 0u32
+            b.seek_s = 0.0
+            o
+        }) ?? 0u64
+        if old != 0u64 { Mac.release(Obj { raw: old }) }
+    }
+}
+
+/// Drops the command box and releases any artwork. Safe with 0.
+pub fn np_close(handle: u64) needs { Mac, MediaPlayer } {
+    if handle == 0u64 { return }
+    np_clear(handle)
+    let _ = std.hot.try_box_drop<NpBox>(handle)
+}

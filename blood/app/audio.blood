@@ -59,11 +59,40 @@ pub struct Player {
     pub error: str = ""
     pub track_id: str = ""
     pub failed: bool = false
+    pub seek_seq: u64 = 0u64
     seeking: bool = false
     seek_wait: u64 = 0u64
+    // Crossfade: the outgoing AVPlayer keeps playing while its volume ramps
+    // down and the new current player ramps up.
+    out_handle: Option<bloodkit.Obj> = .None
+    out_item: Option<bloodkit.Obj> = .None
+    xfade_active: bool = false
+    xfade_start_ns: u64 = 0u64
+    xfade_ns: u64 = 0u64
+    xfade_out_base: f32 = 0.0
+}
+
+/// Ends an active crossfade immediately: releases the outgoing player and
+/// restores the current player's full volume.
+fn Player.finish_crossfade(mut p: Player) needs { bloodkit.Mac, Av } {
+    if !p.xfade_active { return }
+    if p.out_handle is .Some(h) {
+        Av.pause(h)
+        Av.set_volume(h, 0.0)
+    }
+    if p.out_item is .Some(i) { bloodkit.Mac.release(i) }
+    if p.out_handle is .Some(h) { bloodkit.Mac.release(h) }
+    p.out_handle = .None
+    p.out_item = .None
+    p.xfade_active = false
+    p.xfade_start_ns = 0u64
+    p.xfade_ns = 0u64
+    p.xfade_out_base = 0.0
+    if p.handle is .Some(h) { Av.set_volume(h, p.volume) }
 }
 
 pub fn Player.close(mut p: Player) needs { bloodkit.Mac, Av } {
+    p.finish_crossfade()
     if p.handle is .Some(h) {
         Av.pause(h)
     }
@@ -91,7 +120,29 @@ pub fn Player.open(mut p: Player, url: str, track_id: str) -> bool needs { blood
 /// Opens a stream at a given position and optionally leaves it paused. Used
 /// by quality switches to avoid a brief blip from 0s while paused.
 pub fn Player.open_at(mut p: Player, url: str, track_id: str, start_s: f64, autoplay: bool) -> bool needs { bloodkit.Mac, Av } {
-    p.close()
+    p.open_at_xfade(url, track_id, start_s, autoplay, 0u64)
+}
+
+/// Opens the next stream while the previous one fades out over `xfade_ns`
+/// nanoseconds (true crossfade with two AVPlayers). Falls back to a normal
+/// hard switch when there is no playing stream to cross with.
+pub fn Player.open_at_xfade(mut p: Player, url: str, track_id: str, start_s: f64, autoplay: bool, xfade_ns: u64) -> bool needs { bloodkit.Mac, Av } {
+    let can_xfade = xfade_ns > 0u64 && p.handle is .Some(_) && p.item is .Some(_) && p.playing && !p.failed
+    let old_volume = p.volume
+    if can_xfade {
+        p.finish_crossfade()
+        p.out_handle = p.handle
+        p.out_item = p.item
+        p.handle = .None
+        p.item = .None
+        p.playing = false
+        p.ready = false
+        p.seeking = false
+        p.seek_wait = 0u64
+        p.failed = false
+    } else {
+        p.close()
+    }
     if !url.starts_with("https://") {
         p.error = "Некорректная ссылка на поток"
         return false
@@ -99,7 +150,11 @@ pub fn Player.open_at(mut p: Player, url: str, track_id: str, start_s: f64, auto
     let .Some(nsstr) = make_nsstring(url) else { p.error = "Некорректная ссылка на поток"; return false }
     let nsurl = bloodkit.Mac.url(bloodkit.Mac.url_class(), nsstr) ?? { p.error = "Некорректная ссылка на поток"; return false }
     let player = Av.init_url(Av.alloc(Av.player_class()), nsurl)
-    Av.set_volume(player, p.volume)
+    if can_xfade {
+        Av.set_volume(player, 0.0)
+    } else {
+        Av.set_volume(player, old_volume)
+    }
     let item = Av.init_url(Av.alloc(Av.item_class()), nsurl)
     Av.replace_item(player, .Some(item))
     p.handle = .Some(player)
@@ -125,7 +180,17 @@ pub fn Player.open_at(mut p: Player, url: str, track_id: str, start_s: f64, auto
         Av.pause(player)
         p.playing = false
     }
+    if can_xfade {
+        p.xfade_active = true
+        p.xfade_start_ns = std.perf.now_ns()
+        p.xfade_ns = xfade_ns
+        p.xfade_out_base = old_volume
+    }
     true
+}
+
+pub fn Player.is_crossfading(p: Player) -> bool {
+    p.xfade_active
 }
 
 pub fn Player.play(mut p: Player) needs { bloodkit.Mac, Av } {
@@ -137,6 +202,7 @@ pub fn Player.play(mut p: Player) needs { bloodkit.Mac, Av } {
 }
 
 pub fn Player.pause(mut p: Player) needs { bloodkit.Mac, Av } {
+    p.finish_crossfade()
     if p.handle is .Some(h) { Av.pause(h) }
     p.playing = false
 }
@@ -147,16 +213,21 @@ pub fn Player.toggle(mut p: Player) needs { bloodkit.Mac, Av } {
 
 pub fn Player.seek(mut p: Player, seconds: f64) needs { bloodkit.Mac, Av } {
     let .Some(h) = p.handle else { return }
+    p.finish_crossfade()
     let hi = if p.duration_s > 0.0 { p.duration_s } else { std.f64.max(0.0, seconds) }
     let target = std.f64.clamp(seconds, 0.0, hi)
     Av.seek(h, cm_from_seconds(target))
     p.current_s = target
     p.seeking = true
     p.seek_wait = 0u64
+    p.seek_seq += 1u64
 }
 
 pub fn Player.set_volume(mut p: Player, v: f32) needs { bloodkit.Mac, Av } {
     p.volume = std.f32.clamp(v, 0.0, 1.0)
+    if p.xfade_active {
+        return
+    }
     if p.handle is .Some(h) { Av.set_volume(h, p.volume) }
 }
 
@@ -169,6 +240,17 @@ pub fn Player.set_speed(mut p: Player, v: f32) needs { bloodkit.Mac, Av } {
 
 /// Polls AVPlayer for clock and readiness. Call once a frame.
 pub fn Player.poll(mut p: Player) needs { bloodkit.Mac, Av } {
+    if p.xfade_active {
+        let now = std.perf.now_ns()
+        if p.xfade_ns == 0u64 || now >= p.xfade_start_ns + p.xfade_ns {
+            p.finish_crossfade()
+        } else {
+            let f = ((now - p.xfade_start_ns).to_f64() / p.xfade_ns.to_f64()).to_f32()
+            let c = std.f32.clamp(f, 0.0, 1.0)
+            if p.handle is .Some(h) { Av.set_volume(h, p.volume * c) }
+            if p.out_handle is .Some(oh) { Av.set_volume(oh, p.xfade_out_base * (1.0 - c)) }
+        }
+    }
     let .Some(h) = p.handle else { return }
     if p.item is .Some(item) {
         let st = Av.status(item)

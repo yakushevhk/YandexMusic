@@ -34,6 +34,10 @@ pub const JOB_WAVE_FEEDBACK: u64 = 22u64
 pub const JOB_PINS: u64 = 23u64
 pub const JOB_PIN_TOGGLE: u64 = 24u64
 pub const JOB_SET_UID: u64 = 25u64
+pub const JOB_PLAY: u64 = 26u64
+pub const JOB_PROGRESS_SYNC: u64 = 27u64
+pub const JOB_PREFETCH_STREAM: u64 = 28u64
+pub const JOB_WAVE_RESET: u64 = 29u64
 
 pub struct NetJob {
     pub id: u64
@@ -292,6 +296,45 @@ fn curl_json_method(method: str, url: str, auth_conf: str, body: str) -> HttpRes
     HttpResult { ran: true, status, body: body_out, error: "" }
 }
 
+fn stream_job_reply(job: NetJob, auth_conf: str) -> NetReply needs { std.sys.Process, std.sys.Clock } {
+    // Try the requested quality twice (transient CDN resets), then fall
+    // back to normal quality if lossless/efficient is unavailable.
+    let requested = job.arg2
+    let attempt: u64 = 0u64
+    let last_err = "Не удалось получить ссылку на воспроизведение".clone()
+    let last_status: u64 = 0u64
+    while attempt < 3u64 {
+        attempt += 1u64
+        let mode = if attempt == 3u64 && requested != QUALITY_NQ { QUALITY_NQ } else { requested }
+        let ts = std.sys.Clock.wall().ns.to_u64() / 1_000_000_000u64
+        let path = file_info_endpoint(job.arg, ts, mode)
+        let r = curl_run("GET", "${API_BASE}${path}", auth_conf.clone(), "", true)
+        last_status = r.status
+        if r.ran && r.status >= 200u64 && r.status < 300u64 {
+            let info = parse_stream_info(r.body)
+            if !info.url.is_empty() {
+                let preview = info.quality == "preview"
+                if preview && !auth_conf.is_empty() && mode == QUALITY_NQ {
+                    last_err = "Яндекс вернул только предпросмотр — проверьте подписку или войдите снова".clone()
+                } else if preview && !auth_conf.is_empty() {
+                    last_err = "Этот трек недоступен в выбранном качестве".clone()
+                } else {
+                    let label = stream_quality_label(info.clone())
+                    return NetReply { id: job.id, kind: job.kind, ok: true, status: r.status, body: info.url, aux: label, error: "", epoch: job.epoch }
+                }
+            } else {
+                last_err = "Не удалось получить ссылку на воспроизведение".clone()
+            }
+        } else if !r.error.is_empty() {
+            last_err = r.error.clone()
+        } else {
+            last_err = friendly_http(r.status)
+        }
+        if r.status == 401u64 { break }
+    }
+    NetReply { id: job.id, kind: job.kind, ok: false, status: last_status, body: "", aux: "", error: last_err, epoch: job.epoch }
+}
+
 fn split_once(s: str, sep: u8) -> (str, str) {
     let at: u64 = 0u64
     while at < s.len {
@@ -512,44 +555,7 @@ fn handle_job(job: NetJob, auth_conf: str, cover_dir: str) -> NetReply
                 failed(job, move r)
             }
         }
-        JOB_STREAM => {
-            // Try the requested quality twice (transient CDN resets), then fall
-            // back to normal quality if lossless/efficient is unavailable.
-            let requested = job.arg2
-            let attempt: u64 = 0u64
-            let last_err = "Не удалось получить ссылку на воспроизведение".clone()
-            let last_status: u64 = 0u64
-            while attempt < 3u64 {
-                attempt += 1u64
-                let mode = if attempt == 3u64 && requested != QUALITY_NQ { QUALITY_NQ } else { requested }
-                let ts = std.sys.Clock.wall().ns.to_u64() / 1_000_000_000u64
-                let path = file_info_endpoint(job.arg, ts, mode)
-                let r = curl_run("GET", "${API_BASE}${path}", auth_conf.clone(), "", true)
-                last_status = r.status
-                if r.ran && r.status >= 200u64 && r.status < 300u64 {
-                    let info = parse_stream_info(r.body)
-                    if !info.url.is_empty() {
-                        let preview = info.quality == "preview"
-                        if preview && !auth_conf.is_empty() && mode == QUALITY_NQ {
-                            last_err = "Яндекс вернул только предпросмотр — проверьте подписку или войдите снова".clone()
-                        } else if preview && !auth_conf.is_empty() {
-                            last_err = "Этот трек недоступен в выбранном качестве".clone()
-                        } else {
-                            let label = stream_quality_label(info.clone())
-                            return NetReply { id: job.id, kind: job.kind, ok: true, status: r.status, body: info.url, aux: label, error: "", epoch: job.epoch }
-                        }
-                    } else {
-                        last_err = "Не удалось получить ссылку на воспроизведение".clone()
-                    }
-                } else if !r.error.is_empty() {
-                    last_err = r.error.clone()
-                } else {
-                    last_err = friendly_http(r.status)
-                }
-                if r.status == 401u64 { break }
-            }
-            NetReply { id: job.id, kind: job.kind, ok: false, status: last_status, body: "", aux: "", error: last_err, epoch: job.epoch }
-        }
+        JOB_STREAM | JOB_PREFETCH_STREAM => stream_job_reply(job, auth_conf.clone()),
         JOB_DEVICE_CODE => {
             let now = std.perf.now_ns()
             let form = "client_id=${url_encode(OAUTH_CLIENT_ID)}&device_id=ymblood${now}&device_name=${url_encode("Yandex Music Blood")}"
@@ -566,7 +572,7 @@ fn handle_job(job: NetJob, auth_conf: str, cover_dir: str) -> NetReply
         }
         JOB_WAVE_START => {
             let seed = if job.arg.is_empty() { "user:onyourwave".clone() } else { job.arg.clone() }
-            let body = "{\"seeds\":[\"${seed}\"],\"queue\":[],\"includeTracksInResponse\":true,\"includeWaveModel\":true,\"interactive\":true}"
+            let body = build_wave_start_body(seed)
             let r = curl_json("${API_BASE}/rotor/session/new", auth_conf.clone(), body)
             let ok = r.ran && r.status >= 200u64 && r.status < 300u64
             if ok { replied(job, move r, true, "") } else { failed(job, move r) }
@@ -578,6 +584,23 @@ fn handle_job(job: NetJob, auth_conf: str, cover_dir: str) -> NetReply
             let queue_json = if ids.is_empty() { "[]".clone() } else { "[${ids}]".clone() }
             let body = "{\"queue\":${queue_json}}"
             let r = curl_json("${API_BASE}/rotor/session/${url_encode(session)}/tracks", auth_conf.clone(), body)
+            let ok = r.ran && r.status >= 200u64 && r.status < 300u64
+            if ok { replied(job, move r, true, "") } else { failed(job, move r) }
+        }
+        JOB_WAVE_RESET => {
+            let r = curl_json("${API_BASE}/rotor/wave/last/reset", auth_conf.clone(), "{}")
+            let ok = r.ran && r.status >= 200u64 && r.status < 300u64
+            if ok { replied(job, move r, true, "") } else { failed(job, move r) }
+        }
+        JOB_PLAY => {
+            // arg = complete {"plays":[…]} body; clientNow is the ISO timestamp.
+            let iso = std.time.format_rfc3339(std.sys.Clock.wall())
+            let r = curl_json("${API_BASE}/plays?clientNow=${url_encode(iso)}", auth_conf.clone(), job.arg.clone())
+            let ok = r.ran && r.status >= 200u64 && r.status < 300u64
+            if ok { replied(job, move r, true, "") } else { failed(job, move r) }
+        }
+        JOB_PROGRESS_SYNC => {
+            let r = curl_json("${API_BASE}/streams/progress/sync", auth_conf.clone(), job.arg.clone())
             let ok = r.ran && r.status >= 200u64 && r.status < 300u64
             if ok { replied(job, move r, true, "") } else { failed(job, move r) }
         }
@@ -943,10 +966,12 @@ pub struct SavedSettings {
     pub dark: bool
     pub quality: u64
     pub volume: f32
+    pub crossfade: bool
+    pub speed: f32
 }
 
 pub fn default_settings() -> SavedSettings {
-    SavedSettings { dark: true, quality: QUALITY_NQ, volume: 0.80 }
+    SavedSettings { dark: true, quality: QUALITY_NQ, volume: 0.80, crossfade: true, speed: 1.0 }
 }
 
 pub fn load_settings() -> SavedSettings needs { std.sys.Env, std.sys.Fs } {
@@ -967,17 +992,26 @@ pub fn load_settings() -> SavedSettings needs { std.sys.Env, std.sys.Fs } {
             let v = std.num.parse_f32(raw) catch { _ => 0.80 }
             if v >= 0.0 && v <= 1.0 { out.volume = v }
         }
+        else if trimmed == "crossfade=0" { out.crossfade = false }
+        else if trimmed == "crossfade=1" { out.crossfade = true }
+        else if trimmed.starts_with("speed=") {
+            let raw = trimmed[6..].trim()
+            let v = std.num.parse_f32(raw) catch { _ => 1.0 }
+            if speed_valid(v) { out.speed = v }
+        }
     }
     out
 }
 
-pub fn save_settings(dark: bool, quality: u64, volume: f32) -> bool needs { std.sys.Env, std.sys.Fs } {
+pub fn save_settings(dark: bool, quality: u64, volume: f32, crossfade: bool, speed: f32) -> bool needs { std.sys.Env, std.sys.Fs } {
     let dir = config_dir()
     let made = try { std.sys.Fs.make_dir_all(dir.clone())? } catch { _ => return false }
     let _ = made
     let q = if quality == QUALITY_LOSSLESS { 1u64 } else if quality == QUALITY_LQ { 2u64 } else { 0u64 }
     let d = if dark { "1".clone() } else { "0".clone() }
-    let text = "dark=${d}\nquality=${q}\nvolume=${std.f32.clamp(volume, 0.0, 1.0)}\n"
+    let cf = if crossfade { "1".clone() } else { "0".clone() }
+    let sp = if speed_valid(speed) { speed } else { 1.0 }
+    let text = "dark=${d}\nquality=${q}\nvolume=${std.f32.clamp(volume, 0.0, 1.0)}\ncrossfade=${cf}\nspeed=${sp}\n"
     let path = "$dir/settings"
     let written = try { std.sys.Fs.write(path, std.bytes.of_str(text))? } catch { _ => return false }
     let _ = written

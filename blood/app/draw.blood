@@ -19,7 +19,7 @@ fn page_inset(width: f32) -> f32 {
 }
 
 pub fn App.frame(mut a: App, mut gpu: bloodkit.Gpu, input: bloodkit.Frame, mouse: bloodkit.Mouse, dt: f32, events: [bloodkit.UiEvent]) -> bool
-    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Process, std.sys.Env, std.sys.Fs, std.sys.Clock } {
+    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, bloodkit.MediaPlayer, bloodkit.MediaPlayerC, std.sys.Process, std.sys.Env, std.sys.Fs, std.sys.Clock } {
     let _ = mouse
     a.handle_events(events, input.width, input.height)
     a.update(mut gpu, dt)

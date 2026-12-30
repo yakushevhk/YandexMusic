@@ -318,3 +318,116 @@ test "official image url buckets and retina selection" {
     assert image_size_bucket("10") == "30x30"
     assert cover_url("avatars.mds.yandex.net/get-yapic/abc/islands-middle", "400x400") == "https://avatars.mds.yandex.net/get-yapic/abc/islands-middle"
 }
+
+test "play report body mirrors official /plays fields" {
+    let r = PlayReport {
+        play_id: "00000000-0000-4000-8000-000000000001",
+        track_id: "42",
+        album_id: "7",
+        context: "album",
+        context_item: "7",
+        timestamp: "2026-01-01T00:00:00Z",
+        total_played_s: 12.5,
+        end_position_s: 12.5,
+        track_length_s: 180.0,
+        change_reason: "skip",
+        seek: true,
+        pause: false,
+        start_timestamp: "2026-01-01T00:00:00Z",
+        max_stage: "play",
+        is_repeated: false,
+        is_restored: true,
+        start_position_s: 4.0,
+        expected_length_s: 180.0,
+        add_tracks_to_player_time: "123-456",
+        is_start: false,
+    }
+    let body = build_play_body(r)
+    assert body.contains("\"plays\"")
+    assert body.contains("\"playId\":\"00000000-0000-4000-8000-000000000001\"")
+    assert body.contains("\"from\":\"blood-desktop\"")
+    assert body.contains("\"trackId\":\"42\"")
+    assert body.contains("\"context\":\"album\"")
+    assert body.contains("\"changeReason\":\"skip\"")
+    assert body.contains("\"maxPlayerStage\":\"play\"")
+    assert body.contains("\"audioAuto\":\"none\"")
+    assert body.contains("\"audioOutputType\":\"Speaker\"")
+    assert body.contains("\"isRestored\":true")
+    let start = build_play_body(PlayReport {
+        play_id: "id", track_id: "1", timestamp: "t", is_start: true,
+    })
+    assert !start.contains("maxPlayerStage")
+    assert !start.contains("fadeMode")
+    assert start.contains("\"context\":\"various\"")
+}
+
+test "radio play report includes Vibe session fields" {
+    let r = PlayReport {
+        play_id: "id", track_id: "1", timestamp: "t",
+        context: "radio", context_item: "user:onyourwave", from: "blood-desktop-radio",
+        radio_session_id: "sess", batch_id: "batch",
+    }
+    let body = build_play_body(r)
+    assert body.contains("\"radioSessionId\":\"sess\"")
+    assert body.contains("\"batchId\":\"batch\"")
+    assert body.contains("\"isFromAutoflow\":false")
+    assert body.contains("\"isFromPumpkin\":false")
+    assert body.contains("\"from\":\"blood-desktop-radio\"")
+}
+
+test "progress sync body carries remembering stream fields" {
+    let body = build_progress_sync_body("2026-01-01T00:00:00Z", "book1", 125u64, 3600u64, false, "2026-01-01T00:00:30Z")
+    assert body.contains("\"lastSyncTimestamp\":\"2026-01-01T00:00:00Z\"")
+    assert body.contains("\"trackStreams\"")
+    assert body.contains("\"trackId\":\"book1\"")
+    assert body.contains("\"positionSec\":125")
+    assert body.contains("\"trackLengthSec\":3600")
+    assert body.contains("\"finished\":false")
+}
+
+test "playback speed options, labels, gating and restore" {
+    assert SPEED_OPTIONS.len() == 5u64
+    assert speed_value(0u64) == 1.0
+    assert speed_value(4u64) == 2.0
+    assert speed_valid(1.5)
+    assert !speed_valid(1.3)
+    assert speed_index(1.75) == 3u64
+    assert speed_label(1u64) == "1,25×"
+    assert speed_label(4u64) == "2×"
+    let v = std.json.Value.parse("{\"id\":\"1\",\"type\":\"music\",\"albums\":[{\"id\":\"a\",\"type\":\"music\"}]}") catch { _ => assert false }
+    assert !track_supports_speed(parse_track(v))
+    let pod = std.json.Value.parse("{\"id\":\"2\",\"type\":\"podcast\",\"albums\":[{\"id\":\"a\"}]}") catch { _ => assert false }
+    assert track_supports_speed(parse_track(pod))
+    let book = parse_track(std.json.Value.parse("{\"id\":\"3\",\"type\":\"audiobook\",\"rememberPosition\":true,\"streamProgress\":{\"endPositionSec\":120.5,\"everFinished\":false}}") catch { _ => assert false })
+    assert book.remember_position
+    assert book.stream_end_s > 120.0 && book.stream_end_s < 121.0
+    assert !book.ever_finished
+    assert track_restore_s(book) > 120.0 && track_restore_s(book) < 121.0
+    assert track_supports_speed(book)
+    let done = parse_track(std.json.Value.parse("{\"id\":\"4\",\"type\":\"audiobook\",\"rememberPosition\":true,\"streamProgress\":{\"endPositionSec\":120.5,\"everFinished\":true}}") catch { _ => assert false })
+    assert track_restore_s(done) == 0.0
+    let (t, e) = snap_play_times(100.0, 99.7, 99.6)
+    assert t == 100.0 && e == 100.0
+}
+
+test "rotor batches attach session ids and wave helpers build official bodies" {
+    let rotor = "{\"result\":{\"radioSessionId\":\"s1\",\"batchId\":\"b1\",\"sequence\":[{\"track\":{\"id\":1,\"title\":\"T\"}},{\"track\":{\"id\":2,\"title\":\"U\",\"radioSessionId\":\"own\"}}]}}"
+    let ts = parse_rotor_tracks(rotor)
+    assert ts.len() == 2u64
+    assert ts[0].batch_id == "b1"
+    assert ts[0].radio_session_id == "s1"
+    assert ts[1].radio_session_id == "own"
+    assert parse_rotor_terminated("{\"result\":{\"terminated\":true}}")
+    let start = build_wave_start_body("user:onyourwave")
+    assert start.contains("\"includeWaveModel\":true")
+    assert start.contains("\"interactive\":true")
+    assert start.contains("\"includeTracksInResponse\":true")
+    let fb = build_wave_feedback_body("radioStarted", "blood-desktop-radio", "", "", "2026-01-01T00:00:00Z", 0.0, 0.0)
+    assert fb.contains("\"type\":\"radioStarted\"")
+    assert fb.contains("\"from\":\"blood-desktop-radio\"")
+    let ids = wave_queue_ids(ts, 0u64)
+    assert ids.contains("1") && ids.contains("2")
+    let pid = make_play_id(1000u64, 2u64, 5u64)
+    assert pid.len() == 36u64
+    assert pid[14..15] == "4"
+}
