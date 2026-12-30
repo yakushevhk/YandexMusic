@@ -602,13 +602,14 @@ fn run_app(move live_ui: std.sync.Shared<std.sync.Mutex<LiveShared>>) -> u8 need
             let url = s.open_url_pending.clone()
             s.open_url_pending = ""
             let opener = if std.os.target() is .MacOs { "open" } else { "xdg-open" }
-            try {
-                // `open`/`xdg-open` return as soon as the browser takes the URL, so a
-                // bounded synchronous spawn never blocks the frame loop in practice.
+            // `open`/`xdg-open` return as soon as the browser takes the URL, so a
+            // bounded synchronous spawn never blocks the frame loop in practice.
+            // Failure to spawn leaves the code visible for manual entry.
+            let _opened = try {
                 let cmd = std.sys.shell_command("$opener \"$url\" >/dev/null 2>&1")
                 let _out = std.sys.Process.run_status(cmd)?
-                ()
-            } catch { _ => () }
+                true
+            } catch { std.sys.IoError { .. } => false }
             changed = true
         }
         if s.persist_dirty && s.persist_ready {

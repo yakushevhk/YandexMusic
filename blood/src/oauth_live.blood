@@ -93,10 +93,10 @@ priv fn form_body(pairs: [(str, str)]) -> Vec<u8> {
 priv fn post_form(url: str, move body: Vec<u8>) -> http.ClientResponse needs { http.Client } fails { NetError } {
     let req = http.ClientRequest.post(url)
         .with_bytes_body(move body)
-    let req2 = try { req.with_header("Content-Type", "application/x-www-form-urlencoded")? } catch { _ =>
+    let req2 = try { req.with_header("Content-Type", "application/x-www-form-urlencoded")? } catch { http.InvalidHeader.EmptyName | http.InvalidHeader.BadNameByte { .. } | http.InvalidHeader.BadValueByte { .. } | http.InvalidHeader.EmptyBearerToken =>
         fail NetError { why: "static header rejected" }
     }
-    try { http.Client.execute(req2)? } catch { _ =>
+    try { http.Client.execute(req2)? } catch { http.ClientError.Request { .. } | http.ClientError.Response { .. } =>
         fail NetError { why: "network request failed" }
     }
 }
@@ -170,10 +170,10 @@ pub fn live_poll_token(device_code: str) -> PollOutcome needs { http.Client } {
 /// Identity lookup with the issued token; empty on any failure (identity is best-effort).
 pub fn live_fetch_account(token: str) -> str needs { http.Client } {
     let req0 = http.ClientRequest.get(OAUTH_LIVE_ACCOUNT_URL)
-    let req = try { req0.with_header("Authorization", "OAuth $token")? } catch { _ =>
+    let req = try { req0.with_header("Authorization", "OAuth $token")? } catch { http.InvalidHeader.EmptyName | http.InvalidHeader.BadNameByte { .. } | http.InvalidHeader.BadValueByte { .. } | http.InvalidHeader.EmptyBearerToken =>
         return ""
     }
-    let resp = try { http.Client.execute(req)? } catch { _ =>
+    let resp = try { http.Client.execute(req)? } catch { http.ClientError.Request { .. } | http.ClientError.Response { .. } =>
         return ""
     }
     if resp.status < 200u16 || resp.status > 299u16 { return "" }
@@ -201,7 +201,7 @@ priv fn live_sleep_s(sh: view std.sync.Shared<std.sync.Mutex<LiveShared>>, gen: 
     // returns true when the flow was cancelled during the wait
     let left = secs
     while left > 0u64 {
-        try { std.tasks.sleep(std.time.millis(1000))? } catch { _ => () }
+        try { std.tasks.sleep(std.time.millis(1000))? } catch { std.tasks.Cancelled { .. } => return true }
         if live_cancelled(sh, gen) { return true }
         left -= 1u64
     }
@@ -213,17 +213,29 @@ priv fn live_store_token(state_dir: str, token: str) -> bool needs { std.sys.Fs,
     // never copied anywhere else
     try {
         std.sys.Fs.make_dir_all(state_dir)?
-        std.os.replace_file_bytes_with_mode(std.bytes.of_str("$state_dir/live_token").view_of(), std.bytes.of_str(token.clone()).view_of(), .Synced, 0o600)?
+        std.os.replace_file_bytes_with_mode(std.bytes.of_str("$state_dir/live_token").view_of(), std.bytes.of_str(token).view_of(), .Synced, 0o600)?
         true
-    } catch { _ => false }
+    } catch {
+        std.sys.IoError { .. } => false,
+        std.os.Errno { .. } => false
+    }
 }
 
 priv fn live_clear_token(state_dir: str) needs { std.sys.Fs } {
-    try { std.sys.Fs.remove("$state_dir/live_token")? } catch { _ => () }
+    // best-effort: absent file and removal both end in "no token stored"
+    let _cleared = try {
+        std.sys.Fs.remove("$state_dir/live_token")?
+        true
+    } catch { std.sys.IoError { .. } => false }
 }
 
-priv fn live_read_token(state_dir: str) -> str needs { std.sys.Fs } {
-    try { std.sys.Fs.read_text("$state_dir/live_token")? } catch { _ => "" }
+priv fn live_read_token(state_dir: str) -> std.Option<str> needs { std.sys.Fs } {
+    try {
+        .Some(std.sys.Fs.read_text("$state_dir/live_token")?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+        std.Malformed { .. } => .None
+    }
 }
 
 priv fn live_run_flow(sh: view std.sync.Shared<std.sync.Mutex<LiveShared>>, state_dir: str, gen: u64) needs { http.Client, std.sys.Fs, std.tasks.Tasks, std.os.Libc } {
@@ -256,19 +268,19 @@ priv fn live_run_flow(sh: view std.sync.Shared<std.sync.Mutex<LiveShared>>, stat
                 }
                 waited += interval
                 if waited > expires_in_s + 30u64 {
-                    live_set(sh, { mut ls => ls.phase = .Failed; ls.error = "device code expired".clone() })
+                    live_set(sh, { mut ls => ls.phase = .Failed; ls.error = "device code expired" })
                     return
                 }
                 match live_poll_token(device_code.clone()) {
                     .Token { value } => {
                         if !live_store_token(state_dir, value.clone()) {
-                            live_set(sh, { mut ls => ls.phase = .Failed; ls.error = "could not store token locally".clone() })
+                            live_set(sh, { mut ls => ls.phase = .Failed; ls.error = "could not store token locally" })
                             return
                         }
                         let account = live_fetch_account(value)
                         live_set(sh, { mut ls =>
                             ls.phase = .Authorized
-                            ls.account = if account.is_empty() { "Yandex ID (authorized)".clone() } else { account.clone() }
+                            ls.account = if account.is_empty() { "Yandex ID (authorized)" } else { account.clone() }
                             ls.error = ""
                         })
                         return
@@ -289,7 +301,7 @@ priv fn live_run_flow(sh: view std.sync.Shared<std.sync.Mutex<LiveShared>>, stat
 /// validates a stored token on startup. Exits when `shutdown` is set.
 pub fn live_auth_worker(move sh: std.sync.Shared<std.sync.Mutex<LiveShared>>, state_dir: str) needs { http.Client, std.sys.Fs, std.tasks.Tasks, std.os.Libc } {
     // startup: if a token file exists, validate it once and adopt the session
-    let stored = live_read_token(state_dir)
+    let stored = live_read_token(state_dir) ?? ""
     if !stored.is_empty() {
         live_set(sh, { mut ls => ls.phase = .Starting })
         let account = live_fetch_account(stored)
@@ -315,7 +327,14 @@ pub fn live_auth_worker(move sh: std.sync.Shared<std.sync.Mutex<LiveShared>>, st
             seen = gen
             live_run_flow(sh, state_dir.clone(), gen)
         } else {
-            try { std.tasks.sleep(std.time.millis(300))? } catch { _ => () }
+            let stop = try {
+                std.tasks.sleep(std.time.millis(300))?
+                false
+            } catch { std.tasks.Cancelled { .. } => true }
+            if stop {
+                std.sync.Shared.release_mutex(move sh)
+                return
+            }
         }
     }
 }
