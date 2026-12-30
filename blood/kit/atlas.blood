@@ -2,22 +2,25 @@
 /// The renderer packs glyphs, measures UTF-8 strings and emits letter quads.
 namespace bloodkit
 
-pub const SHEET: u64 = 2048
+pub const SHEET: u64 = 4096
 const ASCII_FIRST: u32 = 0x20
 const ASCII_COUNT: u64 = 95
 const CYR_FIRST: u32 = 0x0400
 const CYR_COUNT: u64 = 96
+const LATIN1_FIRST: u32 = 0x00A0
+const LATIN1_COUNT: u64 = 96
 const MARGIN: f64 = 8.0
 
 /// Extra glyphs supported by the system font that the UI uses for icons and punctuation.
-const EXTRAS: [u32; 28] = [
+const EXTRAS: [u32; 40] = [
     0x00AB, 0x00BB, 0x00D7, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D,
     0x2022, 0x2026, 0x2039, 0x203A, 0x20BD, 0x2116, 0x2194, 0x21BB, 0x2212,
     0x25B6, 0x25C0, 0x25B7, 0x25C1, 0x2605, 0x2606, 0x2661, 0x2665, 0x2713,
-    0x00A0,
+    0x02BB, 0x02BC, 0x02B9, 0x2010, 0x2011, 0x2032, 0x2033, 0x2015,
+    0x2302, 0x266A, 0x2726, 0x2699, 0x2261,
 ]
-const EXTRA_BASE: u64 = ASCII_COUNT + CYR_COUNT
-const GLYPH_COUNT: u64 = ASCII_COUNT + CYR_COUNT + 28
+const EXTRA_BASE: u64 = ASCII_COUNT + CYR_COUNT + LATIN1_COUNT
+const GLYPH_COUNT: u64 = ASCII_COUNT + CYR_COUNT + LATIN1_COUNT + 40
 
 pub extern service CoreText {
     fn system_font(kind: u32, size: f64, language: Option<Obj>) -> Option<Obj> = "CTFontCreateUIFontForLanguage"
@@ -84,6 +87,9 @@ fn glyph_codes() -> Vec<u16> {
     for i in 0..CYR_COUNT {
         codes.push((CYR_FIRST + i.to_u32()).to_u16())
     }
+    for i in 0..LATIN1_COUNT {
+        codes.push((LATIN1_FIRST + i.to_u32()).to_u16())
+    }
     for code in EXTRAS {
         codes.push(code.to_u16())
     }
@@ -98,6 +104,9 @@ fn glyph_index(code: u32) -> Option<u64> {
     }
     if code >= CYR_FIRST && code < CYR_FIRST + CYR_COUNT.to_u32() {
         return .Some(ASCII_COUNT + (code - CYR_FIRST).to_u64())
+    }
+    if code >= LATIN1_FIRST && code < LATIN1_FIRST + LATIN1_COUNT.to_u32() {
+        return .Some(ASCII_COUNT + CYR_COUNT + (code - LATIN1_FIRST).to_u64())
     }
     for i in 0..EXTRAS.len() {
         if EXTRAS[i] == code { return .Some(EXTRA_BASE + i) }

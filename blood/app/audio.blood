@@ -39,6 +39,13 @@ priv extern service Av {
     @objc("replaceCurrentItemWithPlayerItem:") fn replace_item(p: bloodkit.Obj, item: Option<bloodkit.Obj>)
 }
 
+fn make_nsstring(s: str) -> Option<bloodkit.Obj> needs { bloodkit.Mac } {
+    provide { std.mem.Arena } {
+        let c = std.ffi.CStr.from_str(s) catch { std.Malformed { .. } => return Option.None }
+        Option.Some(bloodkit.Mac.string(bloodkit.Mac.string_class(), c))
+    }
+}
+
 pub struct Player {
     handle: Option<bloodkit.Obj> = .None
     item: Option<bloodkit.Obj> = .None
@@ -53,7 +60,7 @@ pub struct Player {
     pub track_id: str = ""
 }
 
-pub fn Player.close(mut p: Player) needs { bloodkit.Mac } {
+pub fn Player.close(mut p: Player) needs { bloodkit.Mac, Av } {
     if p.handle is .Some(h) {
         Av.pause(h)
     }
@@ -68,7 +75,7 @@ pub fn Player.close(mut p: Player) needs { bloodkit.Mac } {
 }
 
 /// Starts a fresh AVPlayer for a remote stream URL.
-pub fn Player.open(mut p: Player, url: str, track_id: str) -> bool needs { bloodkit.Mac } {
+pub fn Player.open(mut p: Player, url: str, track_id: str) -> bool needs { bloodkit.Mac, Av } {
     p.close()
     p.url = url.clone()
     p.track_id = track_id.clone()
@@ -77,9 +84,8 @@ pub fn Player.open(mut p: Player, url: str, track_id: str) -> bool needs { blood
     p.playing = false
     p.current_s = 0.0
     p.duration_s = 0.0
-    let cstr = std.ffi.CStr.from_str(url) catch { std.Malformed { .. } => { p.error = "bad stream URL"; return false } }
-    let nsurl = bloodkit.Mac.url(bloodkit.Mac.url_class(), bloodkit.Mac.string(bloodkit.Mac.string_class(), cstr)) ?? { p.error = "bad stream URL"; return false }
-    defer bloodkit.Mac.release(nsurl)
+    let .Some(nsstr) = make_nsstring(url) else { p.error = "bad stream URL"; return false }
+    let nsurl = bloodkit.Mac.url(bloodkit.Mac.url_class(), nsstr) ?? { p.error = "bad stream URL"; return false }
     let player = Av.init_url(Av.alloc(Av.player_class()), nsurl)
     Av.set_volume(player, p.volume)
     let item = Av.init_url(Av.alloc(Av.item_class()), nsurl)
@@ -92,23 +98,23 @@ pub fn Player.open(mut p: Player, url: str, track_id: str) -> bool needs { blood
     true
 }
 
-pub fn Player.play(mut p: Player) needs { bloodkit.Mac } {
+pub fn Player.play(mut p: Player) needs { bloodkit.Mac, Av } {
     if p.handle is .Some(h) {
         if p.ready { Av.play(h); Av.set_rate(h, p.speed) } else { Av.set_rate(h, p.speed); Av.play(h) }
         p.playing = true
     }
 }
 
-pub fn Player.pause(mut p: Player) needs { bloodkit.Mac } {
+pub fn Player.pause(mut p: Player) needs { bloodkit.Mac, Av } {
     if p.handle is .Some(h) { Av.pause(h) }
     p.playing = false
 }
 
-pub fn Player.toggle(mut p: Player) needs { bloodkit.Mac } {
+pub fn Player.toggle(mut p: Player) needs { bloodkit.Mac, Av } {
     if p.playing { p.pause() } else { p.play() }
 }
 
-pub fn Player.seek(mut p: Player, seconds: f64) needs { bloodkit.Mac } {
+pub fn Player.seek(mut p: Player, seconds: f64) needs { bloodkit.Mac, Av } {
     let target = std.f64.clamp(seconds, 0.0, if p.duration_s > 0.0 { p.duration_s } else { seconds })
     if p.handle is .Some(h) {
         Av.seek(h, cm_from_seconds(target))
@@ -116,12 +122,12 @@ pub fn Player.seek(mut p: Player, seconds: f64) needs { bloodkit.Mac } {
     }
 }
 
-pub fn Player.set_volume(mut p: Player, v: f32) needs { bloodkit.Mac } {
+pub fn Player.set_volume(mut p: Player, v: f32) needs { bloodkit.Mac, Av } {
     p.volume = std.f32.clamp(v, 0.0, 1.0)
     if p.handle is .Some(h) { Av.set_volume(h, p.volume) }
 }
 
-pub fn Player.set_speed(mut p: Player, v: f32) needs { bloodkit.Mac } {
+pub fn Player.set_speed(mut p: Player, v: f32) needs { bloodkit.Mac, Av } {
     p.speed = std.f32.clamp(v, 0.5, 2.0)
     if p.playing {
         if p.handle is .Some(h) { Av.set_rate(h, p.speed) }
@@ -129,7 +135,7 @@ pub fn Player.set_speed(mut p: Player, v: f32) needs { bloodkit.Mac } {
 }
 
 /// Polls AVPlayer for clock and readiness. Call once a frame.
-pub fn Player.poll(mut p: Player) needs { bloodkit.Mac } {
+pub fn Player.poll(mut p: Player) needs { bloodkit.Mac, Av } {
     let .Some(h) = p.handle else { return }
     if p.ready && p.playing && p.current_s >= p.duration_s - 0.3 && p.duration_s > 1.0 {
         // Do not rewind before the app has a chance to advance the queue.

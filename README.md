@@ -40,6 +40,19 @@ sha256sum -c --ignore-missing SHA256SUMS.txt
 
 Подробные инструкции, первый запуск macOS/Windows и сборка из исходников: [docs/installation.md](docs/installation.md). Release workflow публикует ровно четыре platform-архива и `SHA256SUMS.txt`; временные manifest-файлы в release не входят. Полная интерактивная проверка macOS/Windows не заявляется без нативных машин.
 
+## Blood-версия для macOS (нативная)
+
+В каталоге [`blood/`](blood/) живёт второй клиент: полностью нативное приложение для macOS на языке Blood 0.0.28 и BloodKit (Metal/AppKit). Это не мокап — настоящий API, OAuth Device Flow, поиск, библиотека, плейлисты/альбомы и стриминг через AVFoundation; токен переиспользуется у Rust-клиента, если он уже сохранён. Дизайн повторяет оригинальный клиент: чёрный фон, плавающая панель, сайдбар с жёлтым «солнцем», плеер-пилюля.
+
+```bash
+cd blood
+export PATH="$HOME/.blood/bin:$PATH"
+sh build.sh   # -> build/YandexMusic.app
+open build/YandexMusic.app
+```
+
+Подробнее — архитектура, воркер на системном curl, подпись стримов, хранение токена и ограничения: [docs/blood.md](docs/blood.md).
+
 ## Вход в аккаунт и приватность
 
 Рекомендуемый вход — OAuth Device Flow: нажмите **Войти**, откройте `https://ya.ru/device` на любом своём устройстве и введите одноразовый код из приложения. Не публикуйте этот код и никому не передавайте OAuth-токен.

@@ -79,6 +79,7 @@ pub extern service Mac {
 
     @objc("sharedWorkspace") fn shared_workspace(c: objc.ObjcClass) -> Obj
     @objc("URLWithString:") fn url(c: objc.ObjcClass, s: Obj) -> Option<Obj>
+    @objc("fileURLWithPath:") fn file_url(c: objc.ObjcClass, s: Obj) -> Option<Obj>
     @objc("openURL:") fn open_url(ws: Obj, url: Obj) -> bool
 }
 

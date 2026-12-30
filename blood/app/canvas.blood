@@ -1,0 +1,168 @@
+/// Immediate-mode drawing canvas: Metal quads plus clickable hit regions.
+namespace bloodmusic
+
+pub const ACT_NONE: u32 = 0u32
+pub const ACT_NAV_HOME: u32 = 1u32
+pub const ACT_NAV_SEARCH: u32 = 2u32
+pub const ACT_NAV_LIBRARY: u32 = 3u32
+pub const ACT_NAV_SETTINGS: u32 = 4u32
+pub const ACT_BACK: u32 = 5u32
+pub const ACT_OPEN_PLAYLIST: u32 = 6u32
+pub const ACT_OPEN_ALBUM: u32 = 7u32
+pub const ACT_OPEN_ARTIST: u32 = 8u32
+pub const ACT_PLAY_HOME_TRACK: u32 = 9u32
+pub const ACT_PLAY_SEARCH_TRACK: u32 = 10u32
+pub const ACT_PLAY_LIB_TRACK: u32 = 11u32
+pub const ACT_PLAY_DETAIL_TRACK: u32 = 12u32
+pub const ACT_PLAY_DETAIL_ALL: u32 = 13u32
+pub const ACT_PLAY_HOME_CHART: u32 = 14u32
+pub const ACT_QUEUE_SEARCH_TRACK: u32 = 15u32
+pub const ACT_QUEUE_TRACK_ID: u32 = 16u32
+pub const ACT_OPEN_NOW: u32 = 17u32
+pub const ACT_CLOSE_NOW: u32 = 18u32
+pub const ACT_TOGGLE_PLAY: u32 = 19u32
+pub const ACT_PREV: u32 = 20u32
+pub const ACT_NEXT: u32 = 21u32
+pub const ACT_SEEK: u32 = 22u32
+pub const ACT_VOLUME: u32 = 23u32
+pub const ACT_TOGGLE_SHUFFLE: u32 = 24u32
+pub const ACT_TOGGLE_REPEAT: u32 = 25u32
+pub const ACT_QUEUE_OPEN: u32 = 26u32
+pub const ACT_QUEUE_CLOSE: u32 = 27u32
+pub const ACT_QUEUE_JUMP: u32 = 28u32
+pub const ACT_QUEUE_CLEAR: u32 = 29u32
+pub const ACT_LOGIN_OPEN: u32 = 30u32
+pub const ACT_LOGIN_START: u32 = 31u32
+pub const ACT_LOGIN_CANCEL: u32 = 32u32
+pub const ACT_LOGIN_LOGOUT: u32 = 33u32
+pub const ACT_OPEN_DEVICE: u32 = 34u32
+pub const ACT_THEME_DARK: u32 = 35u32
+pub const ACT_THEME_LIGHT: u32 = 36u32
+pub const ACT_HOME_REFRESH: u32 = 37u32
+pub const ACT_SEARCH_FOCUS: u32 = 38u32
+pub const ACT_SEARCH_CLEAR: u32 = 39u32
+pub const ACT_SEARCH_SUBMIT: u32 = 40u32
+pub const ACT_LIB_TAB: u32 = 41u32
+pub const ACT_DETAIL_RETRY: u32 = 42u32
+pub const ACT_LOGIN_RETRY: u32 = 43u32
+pub const ACT_PLAY_DETAIL_QUEUE: u32 = 44u32
+
+pub struct Hit {
+    pub x: f32
+    pub y: f32
+    pub w: f32
+    pub h: f32
+    pub kind: u32
+    pub a: u64
+    pub b: u64
+    pub id: str
+}
+
+pub struct Canvas {
+    pub quads: Vec<bloodkit.Quad>
+    pub hits: Vec<Hit>
+    pub w: f32
+    pub h: f32
+    pub top: f32
+    pub bottom: f32
+    pub cursor_x: f32
+    pub cursor_y: f32
+}
+
+pub fn Canvas.new(w: f32, h: f32, top: f32, bottom: f32, cursor_x: f32, cursor_y: f32) -> Canvas {
+    Canvas {
+        quads: Vec.with_capacity(2048u64),
+        hits: Vec.with_capacity(128u64),
+        w, h, top, bottom, cursor_x, cursor_y,
+    }
+}
+
+pub fn Canvas.rect(mut c: Canvas, x: f32, y: f32, w: f32, h: f32, color: bloodkit.Ink, radius: f32) {
+    if w <= 0.0 || h <= 0.0 { return }
+    c.quads.push(bloodkit.Quad { x, y, w, h, ink: color, kind: bloodkit.SOLID, radius })
+}
+
+pub fn Canvas.grad(mut c: Canvas, x: f32, y: f32, w: f32, h: f32, from: bloodkit.Ink, to: bloodkit.Ink, radius: f32, dir: f32) {
+    if w <= 0.0 || h <= 0.0 { return }
+    c.quads.push(bloodkit.Quad { x, y, w, h, ink: from, ink2: to, kind: bloodkit.GRADIENT, radius, pad_a: dir })
+}
+
+pub fn Canvas.circle(mut c: Canvas, cx: f32, cy: f32, d: f32, color: bloodkit.Ink) {
+    c.rect(cx - d * 0.5, cy - d * 0.5, d, d, color, d * 0.5)
+}
+
+pub fn Canvas.line(mut c: Canvas, x: f32, y: f32, w: f32, h: f32, color: bloodkit.Ink) {
+    c.rect(x, y, w, h, color, 0.0)
+}
+
+pub fn Canvas.triangle(mut c: Canvas, x: f32, y: f32, w: f32, h: f32, color: bloodkit.Ink, left: bool) {
+    c.quads.push(bloodkit.Quad { x, y, w, h, ink: color, kind: bloodkit.TRIANGLE, pad_a: if left { 0.0 } else { 1.0 } })
+}
+
+pub fn Canvas.text(mut c: Canvas, atlas: bloodkit.Atlas, style: bloodkit.Style, s: str, x: f32, y: f32, color: bloodkit.Ink) {
+    if s.is_empty() { return }
+    bloodkit.Atlas.set(atlas, mut c.quads, style, s, x, y, color)
+}
+
+pub fn Canvas.text_c(mut c: Canvas, atlas: bloodkit.Atlas, style: bloodkit.Style, s: str, cx: f32, y: f32, color: bloodkit.Ink) {
+    let w = bloodkit.Atlas.width(atlas, style, s)
+    c.text(atlas, style, s, cx - w * 0.5, y, color)
+}
+
+pub fn Canvas.text_r(mut c: Canvas, atlas: bloodkit.Atlas, style: bloodkit.Style, s: str, right: f32, y: f32, color: bloodkit.Ink) {
+    let w = bloodkit.Atlas.width(atlas, style, s)
+    c.text(atlas, style, s, right - w, y, color)
+}
+
+pub fn Canvas.hit(mut c: Canvas, x: f32, y: f32, w: f32, h: f32, kind: u32, a: u64, b: u64, id: str) {
+    c.hits.push(Hit { x, y, w, h, kind, a, b, id: id.clone() })
+}
+
+pub fn Canvas.in_view(c: Canvas, y: f32, h: f32) -> bool {
+    if h <= 0.0 { return false }
+    y + h > c.top && y < c.bottom
+}
+
+pub fn Canvas.hover(c: Canvas, x: f32, y: f32, w: f32, h: f32) -> bool {
+    c.cursor_x >= x && c.cursor_x <= x + w && c.cursor_y >= y && c.cursor_y <= y + h
+}
+
+pub fn Canvas.hover_round(mut c: Canvas, x: f32, y: f32, w: f32, h: f32, radius: f32, color: bloodkit.Ink) {
+    if c.hover(x, y, w, h) { c.rect(x, y, w, h, color, radius) }
+}
+
+/// Truncates with an ellipsis to fit `max_w` points.
+pub fn ellipsize(atlas: bloodkit.Atlas, style: bloodkit.Style, s: str, max_w: f32) -> str {
+    if s.is_empty() { return "" }
+    if bloodkit.Atlas.width(atlas, style, s) <= max_w { return s.clone() }
+    let ell = "…"
+    let ell_w = bloodkit.Atlas.width(atlas, style, ell)
+    let at: u64 = 0u64
+    while at < s.len {
+        let d = std.text.decode_char(s, at)
+        let next = at + d.len
+        if bloodkit.Atlas.width(atlas, style, s[0..next]) + ell_w > max_w { break }
+        at = next
+    }
+    let out = s[0..at].clone()
+    out.push(ell)
+    out
+}
+
+pub fn truncate_plain(s: str, max_bytes: u64) -> str {
+    if s.len <= max_bytes { return s.clone() }
+    let at: u64 = 0u64
+    while at < s.len && at < max_bytes {
+        let d = std.text.decode_char(s, at)
+        if at + d.len > max_bytes { break }
+        at += d.len
+    }
+    s[0..at].clone()
+}
+
+pub fn trim_last_char(s: str) -> str {
+    if s.len == 0u64 { return "" }
+    let i = s.len - 1u64
+    while i > 0u64 && (s.byte(i) & 0xC0u8) == 0x80u8 { i -= 1u64 }
+    s[0..i].clone()
+}

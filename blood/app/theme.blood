@@ -1,0 +1,109 @@
+/// Colour palette and deterministic cover gradients.
+namespace bloodmusic
+
+pub fn ink_hex(v: u32, a: f32) -> bloodkit.Ink {
+    let r = ((v >> 16u32) & 255u32).to_f32() / 255.0
+    let g = ((v >> 8u32) & 255u32).to_f32() / 255.0
+    let b = (v & 255u32).to_f32() / 255.0
+    bloodkit.Ink { r, g, b, a }
+}
+
+@derive(Copy)
+pub struct Theme {
+    pub dark: bool
+    pub bg_top: bloodkit.Ink
+    pub bg_bottom: bloodkit.Ink
+    pub sidebar: bloodkit.Ink
+    pub surface: bloodkit.Ink
+    pub card: bloodkit.Ink
+    pub elevated: bloodkit.Ink
+    pub player: bloodkit.Ink
+    pub border: bloodkit.Ink
+    pub text: bloodkit.Ink
+    pub dim: bloodkit.Ink
+    pub faint: bloodkit.Ink
+    pub accent: bloodkit.Ink
+    pub accent_text: bloodkit.Ink
+    pub accent_ink: bloodkit.Ink
+    pub accent_soft: bloodkit.Ink
+    pub danger: bloodkit.Ink
+    pub good: bloodkit.Ink
+    pub shadow: bloodkit.Ink
+    pub hover: bloodkit.Ink
+    pub chip: bloodkit.Ink
+    pub hero_top: bloodkit.Ink
+    pub hero_bottom: bloodkit.Ink
+    pub hero_text: bloodkit.Ink
+}
+
+pub fn theme_for(dark: bool) -> Theme {
+    if dark {
+        Theme {
+            dark: true,
+            bg_top: ink_hex(0x000000, 1.0),
+            bg_bottom: ink_hex(0x000000, 1.0),
+            sidebar: ink_hex(0x000000, 1.0),
+            surface: ink_hex(0x141414, 1.0),
+            card: ink_hex(0x1A1A1A, 1.0),
+            elevated: ink_hex(0x242424, 1.0),
+            player: ink_hex(0x232323, 1.0),
+            border: ink_hex(0xFFFFFF, 0.07),
+            text: ink_hex(0xEDEDED, 1.0),
+            dim: ink_hex(0x9C9C9C, 1.0),
+            faint: ink_hex(0x6F6F6F, 1.0),
+            accent: ink_hex(0xFFDB4D, 1.0),
+            accent_text: ink_hex(0xFFDB4D, 1.0),
+            accent_ink: ink_hex(0x16130A, 1.0),
+            accent_soft: ink_hex(0xFFDB4D, 0.14),
+            danger: ink_hex(0xFF6B6B, 1.0),
+            good: ink_hex(0x48D17D, 1.0),
+            shadow: ink_hex(0x000000, 0.35),
+            hover: ink_hex(0xFFFFFF, 0.06),
+            chip: ink_hex(0xFFFFFF, 0.08),
+            hero_top: ink_hex(0x3D1485, 1.0),
+            hero_bottom: ink_hex(0xB3125F, 1.0),
+            hero_text: ink_hex(0xFFFFFF, 1.0),
+        }
+    } else {
+        Theme {
+            dark: false,
+            bg_top: ink_hex(0xF5F5F5, 1.0),
+            bg_bottom: ink_hex(0xEDEEF0, 1.0),
+            sidebar: ink_hex(0xFFFFFF, 0.9),
+            surface: ink_hex(0xFFFFFF, 0.97),
+            card: ink_hex(0xFFFFFF, 0.95),
+            elevated: ink_hex(0xEBEBEB, 1.0),
+            player: ink_hex(0xFFFFFF, 0.97),
+            border: ink_hex(0x171720, 0.08),
+            text: ink_hex(0x1A1A1A, 1.0),
+            dim: ink_hex(0x666666, 1.0),
+            faint: ink_hex(0x9A9A9A, 1.0),
+            accent: ink_hex(0xFFDB4D, 1.0),
+            accent_text: ink_hex(0x707000, 1.0),
+            accent_ink: ink_hex(0x18140A, 1.0),
+            accent_soft: ink_hex(0xFFD426, 0.34),
+            danger: ink_hex(0xD64545, 1.0),
+            good: ink_hex(0x188F50, 1.0),
+            shadow: ink_hex(0x202030, 0.16),
+            hover: ink_hex(0x171720, 0.05),
+            chip: ink_hex(0x171720, 0.07),
+            hero_top: ink_hex(0x5B21B6, 1.0),
+            hero_bottom: ink_hex(0xC2185F, 1.0),
+            hero_text: ink_hex(0xFFFFFF, 1.0),
+        }
+    }
+}
+
+/// Two-stop gradient for procedural cover artwork.
+pub fn cover_colors(idx: u64) -> (bloodkit.Ink, bloodkit.Ink) {
+    match idx % 8u64 {
+        0 => (ink_hex(0x6D28D9, 1.0), ink_hex(0xDB2777, 1.0)),
+        1 => (ink_hex(0x2563EB, 1.0), ink_hex(0x06B6D4, 1.0)),
+        2 => (ink_hex(0xF97316, 1.0), ink_hex(0xDC2626, 1.0)),
+        3 => (ink_hex(0x10B981, 1.0), ink_hex(0x0EA5E9, 1.0)),
+        4 => (ink_hex(0xEC4899, 1.0), ink_hex(0x8B5CF6, 1.0)),
+        5 => (ink_hex(0xF59E0B, 1.0), ink_hex(0xEA580C, 1.0)),
+        6 => (ink_hex(0x14B8A6, 1.0), ink_hex(0x0F766E, 1.0)),
+        _ => (ink_hex(0x4F46E5, 1.0), ink_hex(0x1E3A8A, 1.0)),
+    }
+}

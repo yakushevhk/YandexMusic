@@ -89,6 +89,9 @@ float edge(float2 p, float2 size, float radius) {
     float2 q = abs(p) - size / 2 + radius;
     return length(max(q, 0)) + min(max(q.x, q.y), 0.) - radius;
 }
+// Panel Ink values are authored in sRGB; the screen target is sRGB, so decode to linear first.
+float lin1(float c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
+float3 lin3(float3 c) { return float3(lin1(c.x), lin1(c.y), lin1(c.z)); }
 float4 glass(Quad q, float2 p, float2 pixel, constant Frame &f, texture2d<float> blur) {
     float d = edge(p, q.box.zw, q.radius);
     float2 out = normalize(float2(edge(p + float2(.5, 0), q.box.zw, q.radius) - edge(p - float2(.5, 0), q.box.zw, q.radius),
@@ -115,14 +118,14 @@ float4 triangle_shape(Quad q, float2 local, float scale) {
     float allowed = hh * x1 / (2. * hw);
     float d = min(min(x1, 2. * hw - x1), allowed - abs(p.y));
     float cover = saturate(d * scale);
-    return float4(q.ink.rgb, 1.) * q.ink.a * cover;
+    return float4(lin3(q.ink.rgb), 1.) * q.ink.a * cover;
 }
 float4 gradient_quad(Quad q, float2 local, float scale) {
     float cover = saturate(.5 - edge(local, q.box.zw, q.radius) * scale);
     float t = q.pad.x < .5 ? (local.y / q.box.w + .5)
             : (q.pad.x < 1.5 ? (local.x / q.box.z + .5) : (.5 * (local.x / q.box.z + local.y / q.box.w + 1.)));
     t = saturate(t);
-    float3 c = mix(q.ink.rgb, q.ink2.rgb, t);
+    float3 c = mix(lin3(q.ink.rgb), lin3(q.ink2.rgb), t);
     float a = mix(q.ink.a, q.ink2.a, t);
     return float4(c, 1.) * a * cover;
 }
@@ -133,17 +136,17 @@ fragment float4 panel_fragment(Part in [[stage_in]], constant Frame &f [[buffer(
     if (q.kind == 0.) return glass(q, in.local, in.at.xy, f, blur);
     if (q.kind == 2.) {
         float a = letters.sample(smooth, in.sheet / float2(letters.get_width(), letters.get_height())).r;
-        return float4(q.ink.rgb, 1.) * q.ink.a * a;
+        return float4(lin3(q.ink.rgb), 1.) * q.ink.a * a;
     }
     if (q.kind == 3.) return gradient_quad(q, in.local, f.scale);
     if (q.kind == 4.) {
         float cover = saturate(.5 - edge(in.local, q.box.zw, q.radius) * f.scale);
         float2 uv = in.sheet / float2(covers.get_width(), covers.get_height());
-        float3 c = covers.sample(smooth, uv).rgb;
+        float3 c = lin3(covers.sample(smooth, uv).rgb);
         return float4(c, 1.) * q.ink.a * cover;
     }
     if (q.kind == 5.) return triangle_shape(q, in.local, f.scale);
     float cover = saturate(.5 - edge(in.local, q.box.zw, q.radius) * f.scale);
-    return float4(q.ink.rgb, 1.) * q.ink.a * cover;
+    return float4(lin3(q.ink.rgb), 1.) * q.ink.a * cover;
 }
 "#

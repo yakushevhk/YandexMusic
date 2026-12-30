@@ -1,0 +1,731 @@
+/// Screen layouts: Home, Search, Library, Detail and Settings.
+namespace bloodmusic
+
+fn page_x(c: Canvas) -> f32 { sidebar_w(c.w) + 8.0 + 36.0 }
+fn page_w(c: Canvas) -> f32 { std.f32.max(200.0, c.w - sidebar_w(c.w) - 18.0 - 72.0) }
+
+fn draw_explicit(mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, x: f32, y: f32) {
+    c.rect(x, y, 13.0, 13.0, theme.faint, 3.0)
+    c.rect(x + 1.5, y + 1.5, 10.0, 10.0, theme.card, 2.0)
+    c.text_c(atlas, .Small, "E", x + 6.5, y + 10.5, theme.dim)
+}
+
+fn listen_pill(mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, x: f32, y: f32, w: f32, label: str, kind: u32) {
+    let hovered = c.hover(x, y, w, 44.0)
+    let bg = if hovered { ink_hex(if theme.dark { 0xFFE45C } else { 0xFFDF4D }, 1.0) } else { theme.accent }
+    c.rect(x, y, w, 44.0, bg, 22.0)
+    c.triangle(x + 19.0, y + 15.0, 11.0, 14.0, theme.accent_ink, false)
+    c.text_c(atlas, .Strong, label, x + w * 0.5 + 7.0, y + 27.0, theme.accent_ink)
+    c.hit(x, y, w, 44.0, kind, 0u64, 0u64, "")
+}
+
+pub fn App.draw_current_screen(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, top: f32, bottom: f32) {
+    a.max_scroll = 0.0
+    match a.screen {
+        SCREEN_HOME => a.draw_home(mut c, atlas, theme, top, bottom),
+        SCREEN_SEARCH => a.draw_search(mut c, atlas, theme, top, bottom),
+        SCREEN_LIBRARY => a.draw_library(mut c, atlas, theme, top, bottom),
+        SCREEN_DETAIL => a.draw_detail(mut c, atlas, theme, top, bottom),
+        _ => a.draw_settings(mut c, atlas, theme, top, bottom),
+    }
+}
+
+fn section_header(mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, x: f32, y: f32, title: str) {
+    c.text(atlas, .Title, title, x, y + 20.0, theme.text)
+}
+
+fn skeleton_rows(mut c: Canvas, theme: Theme, x: f32, y: f32, w: f32, rows: u64) {
+    for i in 0..rows {
+        let ry = y + i.to_f32() * 62.0
+        c.rect(x, ry, 42.0, 42.0, theme.chip, 10.0)
+        c.rect(x + 58.0, ry + 6.0, std.f32.min(w - 160.0, 240.0 + (i % 3u64).to_f32() * 32.0), 12.0, theme.chip, 6.0)
+        c.rect(x + 58.0, ry + 26.0, 140.0, 10.0, theme.chip, 5.0)
+    }
+}
+
+fn App.draw_track_row(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme,
+                      x: f32, y: f32, w: f32, track: Track, lead: str, kind: u32, idx: u64, with_queue: bool) {
+    if !c.in_view(y, 58.0) { return }
+    let hovered = c.hover(x, y, w, 56.0)
+    if hovered { c.rect(x, y, w, 56.0, theme.hover, 12.0) }
+    if !lead.is_empty() {
+        c.text(atlas, .Small, lead, x + 10.0, y + 35.0, theme.faint)
+    }
+    a.draw_art(mut c, atlas, x + 32.0, y + 6.0, 44.0, 44.0, 9.0, track.cover_uri, track.id.clone(), track.title.clone())
+    let right_space = if with_queue { 122.0 } else { 74.0 }
+    let is_current = if a.current is .Some(cur) { !cur.id.is_empty() && cur.id == track.id } else { false }
+    let title = ellipsize(atlas, .Strong, track.title, w - 104.0 - right_space)
+    c.text(atlas, .Strong, title, x + 86.0, y + 25.0, if is_current { theme.accent_text } else { theme.text })
+    if track.explicit {
+        let tw = bloodkit.Atlas.width(atlas, .Strong, title)
+        draw_explicit(mut c, atlas, theme, x + 86.0 + tw + 6.0, y + 12.0)
+    }
+    let artist = ellipsize(atlas, .Body, if track.artists.is_empty() { "Неизвестный исполнитель" } else { track.artists }, w - 104.0 - right_space)
+    c.text(atlas, .Body, artist, x + 86.0, y + 43.0, theme.dim)
+    c.text_r(atlas, .Small, format_time_ms(track.duration_ms), x + w - 14.0, y + 34.0, theme.faint)
+    if is_current {
+        let bx = x + w - 66.0 - if with_queue { 40.0 } else { 0.0 }
+        let h1 = if a.player.playing { 7.0 } else { 5.0 }
+        let h2 = if a.player.playing { 12.0 } else { 5.0 }
+        let h3 = if a.player.playing { 9.0 } else { 5.0 }
+        c.rect(bx, y + 34.0 - h1, 3.0, h1, theme.accent_text, 1.5)
+        c.rect(bx + 6.0, y + 34.0 - h2, 3.0, h2, theme.accent_text, 1.5)
+        c.rect(bx + 12.0, y + 34.0 - h3, 3.0, h3, theme.accent_text, 1.5)
+    }
+    c.hit(x, y, w, 56.0, kind, idx, 0u64, "")
+    if with_queue {
+        let bx = x + w - 54.0
+        let by = y + 12.0
+        if c.hover(bx, by, 32.0, 32.0) { c.circle(bx + 16.0, by + 16.0, 34.0, theme.hover) }
+        c.circle(bx + 16.0, by + 16.0, 28.0, theme.chip)
+        c.text_c(atlas, .Strong, "+", bx + 16.0, by + 22.0, theme.text)
+        c.hit(bx, by, 32.0, 32.0, ACT_QUEUE_SEARCH_TRACK, idx, 0u64, "")
+    }
+}
+
+fn App.draw_error_card(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, x: f32, y: f32, w: f32, msg: str, button_label: str, button_kind: u32) {
+    let _ = a
+    c.rect(x, y, std.f32.min(w, 560.0), 132.0, theme.surface, 18.0)
+    let text = ellipsize(atlas, .Body, msg, std.f32.min(w, 560.0) - 40.0)
+    c.text(atlas, .Body, text, x + 22.0, y + 38.0, theme.danger)
+    c.button(atlas, theme, x + 22.0, y + 64.0, 150.0, 40.0, button_label, true, button_kind, 0u64, 0u64, "")
+}
+
+fn App.draw_welcome(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, x: f32, y: f32, w: f32) {
+    c.grad(x, y, w, 228.0, ink_hex(0x312E81, 1.0), ink_hex(0x9D174D, 1.0), 24.0, 2.0)
+    c.circle(x + w - 110.0, y + 60.0, 190.0, ink_hex(0xFFFFFF, 0.07))
+    c.circle(x + 120.0, y + 220.0, 190.0, ink_hex(0x000000, 0.10))
+    c.text(atlas, .Hero, "Яндекс Музыка", x + 36.0, y + 78.0, ink_hex(0xFFFFFF, 1.0))
+    c.text(atlas, .Body, "Войдите, чтобы слушать любимые треки, плейлисты и персональные подборки.", x + 36.0, y + 108.0, ink_hex(0xFFFFFF, 0.82))
+    if a.auth_loading {
+        c.text(atlas, .Small, "Проверяем сохранённый токен…", x + 36.0, y + 142.0, ink_hex(0xFFFFFF, 0.65))
+    } else if !a.auth_error.is_empty() {
+        c.text(atlas, .Small, ellipsize(atlas, .Small, a.auth_error.clone(), w - 72.0), x + 36.0, y + 142.0, ink_hex(0xFFD1D1, 0.95))
+    } else {
+        c.text(atlas, .Small, "Вход по одноразовому коду — без пароля и без передачи токена наружу.", x + 36.0, y + 142.0, ink_hex(0xFFFFFF, 0.65))
+    }
+    c.button(atlas, theme, x + 36.0, y + 162.0, 164.0, 44.0, "Войти", true, ACT_LOGIN_OPEN, 0u64, 0u64, "")
+    if !a.auth_error.is_empty() {
+        c.button(atlas, theme, x + 214.0, y + 162.0, 164.0, 44.0, "Повторить", false, ACT_HOME_REFRESH, 0u64, 0u64, "")
+    }
+}
+
+// ---- Home -----------------------------------------------------------------
+
+pub fn App.draw_home(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, top: f32, bottom: f32) {
+    let x = page_x(c)
+    let cw = page_w(c)
+    let scroll = a.scroll
+    let y = top + 6.0
+
+    if !a.logged_in {
+        a.draw_welcome(mut c, atlas, theme, x, y + 8.0, cw)
+        a.max_scroll = 0.0
+        return
+    }
+
+    let hy0 = y - scroll
+    if c.in_view(hy0, 82.0) {
+        c.text(atlas, .Hero, "Главная", x, hy0 + 34.0, theme.text)
+        let hello = if a.account.display_name.is_empty() { "Ваша музыка" } else { "Привет, ${truncate_plain(a.account.display_name.clone(), 28u64)}" }
+        c.text(atlas, .Body, "$hello • персональные рекомендации и чарт", x, hy0 + 56.0, theme.dim)
+        c.button(atlas, theme, x + cw - 108.0, hy0 + 10.0, 108.0, 38.0, "Обновить", false, ACT_HOME_REFRESH, 0u64, 0u64, "")
+    }
+    y += 82.0
+
+    // Hero card.
+    let hero_y = y - scroll
+    if c.in_view(hero_y, 168.0) {
+        c.rect(x + 4.0, hero_y + 10.0, cw, 158.0, theme.shadow, 24.0)
+        c.grad(x, hero_y, cw, 158.0, theme.hero_top, theme.hero_bottom, 24.0, 2.0)
+        c.text(atlas, .Hero, "Моя волна", x + 34.0, hero_y + 66.0, ink_hex(0xFFFFFF, 1.0))
+        c.text(atlas, .Body, "Бесконечный поток любимой музыки и свежих находок", x + 34.0, hero_y + 94.0, ink_hex(0xFFFFFF, 0.85))
+        listen_pill(mut c, atlas, theme, x + 34.0, hero_y + 108.0, 158.0, "Слушать", ACT_PLAY_HOME_CHART)
+        c.text(atlas, .Small, "Чарт • ${plural_tracks(a.chart.len())}", x + 208.0, hero_y + 135.0, ink_hex(0xFFFFFF, 0.65))
+    }
+    y += 158.0 + 30.0
+
+    if a.home_loading && !a.home_loaded {
+        c.text(atlas, .Title, "Загрузка подборок…", x, y + 22.0, theme.text)
+        skeleton_rows(mut c, theme, x, y + 46.0, cw, 4u64)
+        a.max_scroll = std.f32.max(0.0, y + 46.0 + 4.0 * 62.0 + 24.0 - bottom)
+        return
+    }
+    if !a.home_error.is_empty() && !a.home_loaded {
+        a.draw_error_card(mut c, atlas, theme, x, y, cw, a.home_error.clone(), "Повторить", ACT_HOME_REFRESH)
+        a.max_scroll = std.f32.max(0.0, y + 160.0 - bottom)
+        return
+    }
+
+    // Chart.
+    if !a.chart.is_empty() {
+        section_header(mut c, atlas, theme, x, y, "Чарт")
+        let link_w = 96.0
+        c.text(atlas, .Small, "Слушать всё", x + cw - link_w, y + 18.0, theme.accent_text)
+        c.hit(x + cw - link_w - 8.0, y - 6.0, link_w + 16.0, 34.0, ACT_PLAY_HOME_CHART, 0u64, 0u64, "")
+        y += 38.0
+        let limit = std.num.min(a.chart.len(), 8u64)
+        for i in 0..limit {
+            let t = a.chart.get_cloned(i) ?? empty_track()
+            let rank = "${i + 1u64}"
+            let row_y = y - scroll
+            if c.in_view(row_y, 58.0) {
+                c.text(atlas, .Small, rank, x + 10.0, row_y + 35.0, theme.faint)
+                a.draw_track_row(mut c, atlas, theme, x, row_y, cw, t, "", ACT_PLAY_HOME_TRACK, i, false)
+            }
+            y += 60.0
+        }
+        y += 22.0
+    }
+
+    // New releases grid.
+    if !a.home.albums.is_empty() {
+        section_header(mut c, atlas, theme, x, y, "Новые релизы")
+        y += 40.0
+        let cols = std.num.clamp(std.f32.floor((cw + 16.0) / 180.0).to_u64(), 2u64, 6u64)
+        let gap = 16.0
+        let card_w = (cw - gap * (cols - 1u64).to_f32()) / cols.to_f32()
+        let card_h = card_w + 58.0
+        let count = std.num.min(a.home.albums.len(), cols * 2u64)
+        let rows = (count + cols - 1u64) / cols
+        for i in 0..count {
+            let col = i % cols
+            let row = i / cols
+            let ax = x + col.to_f32() * (card_w + gap)
+            let ay = y + row.to_f32() * (card_h + 18.0) - scroll
+            if c.in_view(ay, card_h) {
+                let alb = a.home.albums.get_cloned(i) ?? empty_album()
+                if c.hover(ax, ay, card_w, card_h) { c.rect(ax - 6.0, ay - 6.0, card_w + 12.0, card_h + 12.0, theme.hover, 18.0) }
+                a.draw_art(mut c, atlas, ax, ay, card_w, card_w, 14.0, alb.cover_uri, alb.id.clone(), alb.title.clone())
+                let title = ellipsize(atlas, .Strong, alb.title, card_w - 4.0)
+                c.text(atlas, .Strong, title, ax + 2.0, ay + card_w + 24.0, theme.text)
+                let sub = ellipsize(atlas, .Small, alb.artists, card_w - 4.0)
+                c.text(atlas, .Small, sub, ax + 2.0, ay + card_w + 42.0, theme.dim)
+                c.hit(ax - 4.0, ay - 4.0, card_w + 8.0, card_h + 4.0, ACT_OPEN_ALBUM, 0u64, 0u64, alb.id.clone())
+            }
+        }
+        y += rows.to_f32() * (card_h + 18.0) + 18.0
+    }
+
+    // Playlists grid.
+    if !a.home.playlists.is_empty() {
+        section_header(mut c, atlas, theme, x, y, "Плейлисты")
+        y += 40.0
+        let cols = std.num.clamp(std.f32.floor((cw + 16.0) / 180.0).to_u64(), 2u64, 6u64)
+        let gap = 16.0
+        let card_w = (cw - gap * (cols - 1u64).to_f32()) / cols.to_f32()
+        let card_h = card_w + 58.0
+        let count = std.num.min(a.home.playlists.len(), cols * 2u64)
+        let rows = (count + cols - 1u64) / cols
+        for i in 0..count {
+            let col = i % cols
+            let row = i / cols
+            let ax = x + col.to_f32() * (card_w + gap)
+            let ay = y + row.to_f32() * (card_h + 18.0) - scroll
+            if c.in_view(ay, card_h) {
+                let pl = a.home.playlists.get_cloned(i) ?? empty_playlist()
+                if c.hover(ax, ay, card_w, card_h) { c.rect(ax - 6.0, ay - 6.0, card_w + 12.0, card_h + 12.0, theme.hover, 18.0) }
+                a.draw_art(mut c, atlas, ax, ay, card_w, card_w, 14.0, pl.cover_uri, pl.title.clone(), pl.title.clone())
+                let title = ellipsize(atlas, .Strong, pl.title, card_w - 4.0)
+                c.text(atlas, .Strong, title, ax + 2.0, ay + card_w + 24.0, theme.text)
+                let sub = ellipsize(atlas, .Small, if pl.owner.is_empty() { plural_tracks(pl.track_count) } else { pl.owner.clone() }, card_w - 4.0)
+                c.text(atlas, .Small, sub, ax + 2.0, ay + card_w + 42.0, theme.dim)
+                c.hit(ax - 4.0, ay - 4.0, card_w + 8.0, card_h + 4.0, ACT_OPEN_PLAYLIST, pl.uid, pl.kind, "")
+            }
+        }
+        y += rows.to_f32() * (card_h + 18.0) + 18.0
+    }
+
+    if a.home_loaded && a.chart.is_empty() && a.home.albums.is_empty() && a.home.playlists.is_empty() {
+        c.text(atlas, .Body, "Пока нет рекомендаций — обновите экран чуть позже.", x, y + 24.0, theme.dim)
+        y += 60.0
+    }
+    a.max_scroll = std.f32.max(0.0, y + 10.0 - bottom)
+}
+
+// ---- Search ---------------------------------------------------------------
+
+fn App.draw_search_input(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, x: f32, cw: f32, input_y: f32, input_h: f32) {
+    if a.search_focused {
+        c.rect(x - 2.0, input_y - 2.0, cw + 4.0, input_h + 4.0, theme.accent_soft, 26.0)
+    }
+    c.rect(x, input_y, cw, input_h, theme.elevated, 24.0)
+    c.circle(x + 27.0, input_y + input_h * 0.5 - 1.0, 15.0, theme.faint)
+    c.circle(x + 27.0, input_y + input_h * 0.5 - 1.0, 9.0, theme.elevated)
+    c.rect(x + 32.0, input_y + input_h * 0.5 + 3.5, 7.5, 2.8, theme.faint, 1.4)
+    c.hit(x, input_y, cw, input_h, ACT_SEARCH_FOCUS, 0u64, 0u64, "")
+    let text_x = x + 48.0
+    let field_w = cw - (if a.search_query.is_empty() { 100.0 } else { 190.0 })
+    if a.search_query.is_empty() {
+        c.text(atlas, .Strong, "Что вы хотите послушать?", text_x, input_y + 31.0, theme.faint)
+    } else {
+        let shown = ellipsize(atlas, .Strong, a.search_query.clone(), field_w)
+        c.text(atlas, .Strong, shown, text_x, input_y + 31.0, theme.text)
+        if a.search_focused {
+            let blink = ((std.perf.now_ns() / 500_000_000u64) % 2u64) == 0u64
+            if blink {
+                let w = bloodkit.Atlas.width(atlas, .Strong, shown)
+                c.rect(text_x + w + 2.0, input_y + 14.0, 2.0, 22.0, theme.accent, 1.0)
+            }
+        }
+    }
+    let find_w = 78.0
+    let find_x = x + cw - find_w - 8.0
+    c.button(atlas, theme, find_x, input_y + 7.0, find_w, 36.0, "Найти", true, ACT_SEARCH_SUBMIT, 0u64, 0u64, "")
+    if !a.search_query.is_empty() {
+        c.icon_button(atlas, theme, find_x - 22.0, input_y + input_h * 0.5, 28.0, "×", theme.dim, true, ACT_SEARCH_CLEAR, 0u64, 0u64, "")
+    }
+}
+
+pub fn App.draw_search(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, top: f32, bottom: f32) {
+    let x = page_x(c)
+    let cw = page_w(c)
+    let input_y = top + 4.0
+    let input_h = 48.0
+    a.draw_search_input(mut c, atlas, theme, x, cw, input_y, input_h)
+
+    c.top = input_y + input_h + 2.0
+    let content_top = input_y + input_h + 18.0;
+    let scroll = a.scroll
+    let y = content_top
+    if !a.logged_in {
+        let cy = content_top - scroll
+        if c.in_view(cy, 160.0) {
+            c.rect(x, cy, cw, 136.0, theme.surface, 18.0)
+            c.text(atlas, .Strong, "Войдите, чтобы искать музыку", x + 24.0, cy + 46.0, theme.text)
+            c.text(atlas, .Body, "Поиск работает через ваш аккаунт Яндекс Музыки.", x + 24.0, cy + 68.0, theme.dim)
+            c.button(atlas, theme, x + 24.0, cy + 82.0, 140.0, 38.0, "Войти", true, ACT_LOGIN_OPEN, 0u64, 0u64, "")
+        }
+        a.max_scroll = 0.0
+        a.draw_search_input(mut c, atlas, theme, x, cw, input_y, input_h)
+        return
+    }
+    if a.search_query.trim().is_empty() {
+        let cy = content_top - scroll
+        c.text_c(atlas, .Body, "Начните вводить название трека, исполнителя или альбома", x + cw * 0.5, cy + 60.0, theme.faint)
+        c.text_c(atlas, .Small, "Enter — найти сразу, Esc — снять фокус", x + cw * 0.5, cy + 84.0, theme.faint)
+        a.max_scroll = 0.0
+        a.draw_search_input(mut c, atlas, theme, x, cw, input_y, input_h)
+        return
+    }
+    if a.search_loading && a.search_results.tracks.is_empty() && a.search_results.albums.is_empty() && a.search_results.playlists.is_empty() {
+        let cy = content_top - scroll
+        c.text(atlas, .Body, "Ищем «${ellipsize(atlas, .Body, a.search_query.trim().clone(), cw - 80.0)}»…", x, cy + 22.0, theme.dim)
+        skeleton_rows(mut c, theme, x, cy + 44.0, cw, 4u64)
+        a.max_scroll = std.f32.max(0.0, content_top + 44.0 + 4.0 * 62.0 - bottom)
+        a.draw_search_input(mut c, atlas, theme, x, cw, input_y, input_h)
+        return
+    }
+    if !a.search_error.is_empty() {
+        let cy = content_top - scroll
+        a.draw_error_card(mut c, atlas, theme, x, cy, cw, a.search_error.clone(), "Повторить", ACT_SEARCH_SUBMIT)
+        a.max_scroll = std.f32.max(0.0, content_top + 150.0 - bottom)
+        a.draw_search_input(mut c, atlas, theme, x, cw, input_y, input_h)
+        return
+    }
+
+    let res = a.search_results.clone()
+    let any = false
+    let full_y = content_top - scroll;
+    y = full_y
+    if !res.tracks.is_empty() {
+        any = true
+        c.text(atlas, .Title, "Треки", x, y + 20.0, theme.text)
+        y += 34.0
+        let limit = std.num.min(res.tracks.len(), 24u64)
+        for i in 0..limit {
+            let t = res.tracks.get_cloned(i) ?? empty_track()
+            let ry = y
+            a.draw_track_row(mut c, atlas, theme, x, ry, cw, t, "", ACT_PLAY_SEARCH_TRACK, i, true)
+            y += 60.0
+        }
+        y += 14.0
+    }
+    if !res.albums.is_empty() {
+        any = true
+        c.text(atlas, .Title, "Альбомы", x, y + 20.0, theme.text)
+        y += 38.0
+        let cols = std.num.clamp(std.f32.floor((cw + 16.0) / 180.0).to_u64(), 2u64, 6u64)
+        let gap = 16.0
+        let card_w = (cw - gap * (cols - 1u64).to_f32()) / cols.to_f32()
+        let card_h = card_w + 56.0
+        let count = std.num.min(res.albums.len(), 12u64)
+        let rows = (count + cols - 1u64) / cols
+        for i in 0..count {
+            let col = i % cols
+            let row = i / cols
+            let ax = x + col.to_f32() * (card_w + gap)
+            let ay = y + row.to_f32() * (card_h + 16.0) - scroll
+            if c.in_view(ay, card_h) {
+                let alb = res.albums.get_cloned(i) ?? empty_album()
+                if c.hover(ax, ay, card_w, card_h) { c.rect(ax - 6.0, ay - 6.0, card_w + 12.0, card_h + 12.0, theme.hover, 18.0) }
+                a.draw_art(mut c, atlas, ax, ay, card_w, card_w, 14.0, alb.cover_uri, alb.id.clone(), alb.title.clone())
+                c.text(atlas, .Strong, ellipsize(atlas, .Strong, alb.title, card_w - 4.0), ax + 2.0, ay + card_w + 24.0, theme.text)
+                c.text(atlas, .Small, ellipsize(atlas, .Small, alb.artists, card_w - 4.0), ax + 2.0, ay + card_w + 42.0, theme.dim)
+                c.hit(ax - 4.0, ay - 4.0, card_w + 8.0, card_h + 4.0, ACT_OPEN_ALBUM, 0u64, 0u64, alb.id.clone())
+            }
+        }
+        y += rows.to_f32() * (card_h + 16.0) + 16.0
+    }
+    if !res.playlists.is_empty() {
+        any = true
+        c.text(atlas, .Title, "Плейлисты", x, y + 20.0, theme.text)
+        y += 42.0
+        let limit = std.num.min(res.playlists.len(), 8u64)
+        for i in 0..limit {
+            let pl = res.playlists.get_cloned(i) ?? empty_playlist()
+            let ry = y - scroll
+            if c.in_view(ry, 58.0) {
+                if c.hover(x, ry, cw, 56.0) { c.rect(x, ry, cw, 56.0, theme.hover, 12.0) }
+                a.draw_art(mut c, atlas, x + 12.0, ry + 6.0, 44.0, 44.0, 9.0, pl.cover_uri, pl.title.clone(), pl.title.clone())
+                let title = ellipsize(atlas, .Strong, pl.title, cw - 140.0)
+                c.text(atlas, .Strong, title, x + 70.0, ry + 25.0, theme.text)
+                let sub = if pl.owner.is_empty() { plural_tracks(pl.track_count) } else { "${pl.owner} • ${plural_tracks(pl.track_count)}" }
+                c.text(atlas, .Body, ellipsize(atlas, .Body, sub, cw - 140.0), x + 70.0, ry + 43.0, theme.dim)
+                c.hit(x, ry, cw, 56.0, ACT_OPEN_PLAYLIST, pl.uid, pl.kind, "")
+            }
+            y += 60.0
+        }
+        y += 14.0
+    }
+    if !res.artists.is_empty() {
+        any = true
+        c.text(atlas, .Title, "Исполнители", x, y + 20.0, theme.text)
+        y += 42.0
+        let limit = std.num.min(res.artists.len(), 12u64)
+        for i in 0..limit {
+            let ar = res.artists.get_cloned(i) ?? empty_artist()
+            let row = i / 3u64
+            let col = i % 3u64
+            let cell_w = (cw - 24.0) / 3.0
+            let ax = x + col.to_f32() * (cell_w + 12.0)
+            let ay = y + row.to_f32() * 76.0 - scroll
+            if c.in_view(ay, 68.0) {
+                if c.hover(ax, ay, cell_w, 64.0) { c.rect(ax, ay, cell_w, 64.0, theme.hover, 14.0) }
+                let (c1, c2) = cover_colors(palette_index(ar.id.clone()))
+                c.grad(ax + 8.0, ay + 10.0, 44.0, 44.0, c1, c2, 22.0, 2.0)
+                c.text_c(atlas, .Strong, initials(ar.name.clone()), ax + 30.0, ay + 38.0, ink_hex(0xFFFFFF, 0.95))
+                c.text(atlas, .Strong, ellipsize(atlas, .Strong, ar.name, cell_w - 72.0), ax + 62.0, ay + 29.0, theme.text)
+                c.text(atlas, .Small, "Исполнитель", ax + 62.0, ay + 45.0, theme.faint)
+            }
+        }
+        let rows = (limit + 2u64) / 3u64
+        y += rows.to_f32() * 76.0 + 10.0
+    }
+    if !any {
+        c.text_c(atlas, .Body, "Ничего не найдено", x + cw * 0.5, content_top - scroll + 54.0, theme.dim)
+        a.max_scroll = 0.0
+    } else {
+        a.max_scroll = std.f32.max(0.0, y + 14.0 - bottom)
+    }
+    a.draw_search_input(mut c, atlas, theme, x, cw, input_y, input_h)
+    let _ = full_y
+}
+
+// ---- Library --------------------------------------------------------------
+
+pub fn App.draw_library(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, top: f32, bottom: f32) {
+    let x = page_x(c)
+    let cw = page_w(c)
+    let scroll = a.scroll
+    let y = top + 6.0
+    let hy0 = y - scroll
+    if c.in_view(hy0, 80.0) {
+        c.text(atlas, .Hero, "Коллекция", x, hy0 + 32.0, theme.text)
+        c.text(atlas, .Body, "Любимые треки, плейлисты, альбомы и исполнители", x, hy0 + 54.0, theme.dim)
+    }
+    y += 80.0
+
+    if !a.logged_in {
+        let cy = y - scroll
+        c.rect(x, cy, cw, 140.0, theme.surface, 18.0)
+        c.text(atlas, .Strong, "Войдите, чтобы открыть свою коллекцию", x + 24.0, cy + 48.0, theme.text)
+        c.text(atlas, .Body, "Плейлисты и любимые треки синхронизируются с аккаунтом.", x + 24.0, cy + 70.0, theme.dim)
+        c.button(atlas, theme, x + 24.0, cy + 84.0, 140.0, 38.0, "Войти", true, ACT_LOGIN_OPEN, 0u64, 0u64, "")
+        a.max_scroll = 0.0
+        return
+    }
+
+    // Tabs.
+    let tabs = ["Треки", "Плейлисты", "Альбомы", "Исполнители"]
+    let tab_w = 132.0
+    for i in 0..4u64 {
+        let tx = x + i.to_f32() * (tab_w + 10.0)
+        let active = a.lib_tab == i
+        let ty = y - scroll
+        let hovered = c.hover(tx, ty, tab_w, 38.0)
+        if c.in_view(ty, 38.0) {
+            if active {
+                c.rect(tx, ty, tab_w, 38.0, theme.accent, 19.0)
+                c.rect(tx + 2.0, ty + 2.0, tab_w - 4.0, 34.0, theme.elevated, 17.0)
+            } else if hovered {
+                c.rect(tx, ty, tab_w, 38.0, theme.elevated, 19.0)
+            } else {
+                c.rect(tx, ty, tab_w, 38.0, theme.surface, 19.0)
+            }
+            c.text_c(atlas, if active { .Strong } else { .Body }, tabs[i], tx + tab_w * 0.5, ty + 24.0, if active { theme.text } else { theme.dim })
+        }
+        c.hit(tx, ty, tab_w, 38.0, ACT_LIB_TAB, i, 0u64, "")
+    }
+    y += 58.0
+    let content_y = y - scroll
+
+    if a.library_loading && a.library.tracks.is_empty() && a.library.playlists.is_empty() && a.library.albums.is_empty() && a.library.artists.is_empty() {
+        skeleton_rows(mut c, theme, x, content_y, cw, 5u64)
+        a.max_scroll = std.f32.max(0.0, y + 5.0 * 62.0 + 20.0 - bottom)
+        return
+    }
+
+    if a.lib_tab == 0u64 {
+        if a.library.tracks.is_empty() {
+            c.text(atlas, .Body, "В любимых треках пока пусто", x, content_y + 28.0, theme.dim)
+            a.max_scroll = 0.0
+            return
+        }
+        let count = a.library.tracks.len()
+        c.text(atlas, .Small, plural_tracks(count), x, content_y + 12.0, theme.faint)
+        if c.in_view(content_y, 50.0) {
+            c.button(atlas, theme, x + cw - 160.0, content_y - 12.0, 160.0, 36.0, "Слушать всё", true, ACT_PLAY_LIB_TRACK, 0u64, 0u64, "")
+        }
+        let ty = content_y + 38.0
+        let limit = std.num.min(count, 200u64)
+        for i in 0..limit {
+            let t = a.library.tracks.get_cloned(i) ?? empty_track()
+            a.draw_track_row(mut c, atlas, theme, x, ty, cw, t, "", ACT_PLAY_LIB_TRACK, i, false)
+            ty += 60.0
+        }
+        a.max_scroll = std.f32.max(0.0, y + 38.0 + limit.to_f32() * 60.0 + 16.0 - bottom)
+    } else if a.lib_tab == 1u64 {
+        if a.library.playlists.is_empty() {
+            c.text(atlas, .Body, "Плейлистов пока нет", x, content_y + 28.0, theme.dim)
+            a.max_scroll = 0.0
+            return
+        }
+        let cols = std.num.clamp(std.f32.floor((cw + 16.0) / 180.0).to_u64(), 2u64, 6u64)
+        let gap = 16.0
+        let card_w = (cw - gap * (cols - 1u64).to_f32()) / cols.to_f32()
+        let card_h = card_w + 58.0
+        let count = std.num.min(a.library.playlists.len(), 60u64)
+        let rows = (count + cols - 1u64) / cols
+        for i in 0..count {
+            let col = i % cols
+            let row = i / cols
+            let ax = x + col.to_f32() * (card_w + gap)
+            let ay = content_y + row.to_f32() * (card_h + 18.0)
+            if c.in_view(ay, card_h) {
+                let pl = a.library.playlists.get_cloned(i) ?? empty_playlist()
+                if c.hover(ax, ay, card_w, card_h) { c.rect(ax - 6.0, ay - 6.0, card_w + 12.0, card_h + 12.0, theme.hover, 18.0) }
+                a.draw_art(mut c, atlas, ax, ay, card_w, card_w, 14.0, pl.cover_uri, pl.title.clone(), pl.title.clone())
+                c.text(atlas, .Strong, ellipsize(atlas, .Strong, pl.title, card_w - 4.0), ax + 2.0, ay + card_w + 24.0, theme.text)
+                c.text(atlas, .Small, ellipsize(atlas, .Small, if pl.owner.is_empty() { plural_tracks(pl.track_count) } else { pl.owner.clone() }, card_w - 4.0), ax + 2.0, ay + card_w + 42.0, theme.dim)
+                c.hit(ax - 4.0, ay - 4.0, card_w + 8.0, card_h + 4.0, ACT_OPEN_PLAYLIST, pl.uid, pl.kind, "")
+            }
+        }
+        a.max_scroll = std.f32.max(0.0, content_y + rows.to_f32() * (card_h + 18.0) + 16.0 - bottom)
+    } else if a.lib_tab == 2u64 {
+        if a.library.albums.is_empty() {
+            c.text(atlas, .Body, "Альбомов пока нет", x, content_y + 28.0, theme.dim)
+            a.max_scroll = 0.0
+            return
+        }
+        let cols = std.num.clamp(std.f32.floor((cw + 16.0) / 180.0).to_u64(), 2u64, 6u64)
+        let gap = 16.0
+        let card_w = (cw - gap * (cols - 1u64).to_f32()) / cols.to_f32()
+        let card_h = card_w + 58.0
+        let count = std.num.min(a.library.albums.len(), 60u64)
+        let rows = (count + cols - 1u64) / cols
+        for i in 0..count {
+            let col = i % cols
+            let row = i / cols
+            let ax = x + col.to_f32() * (card_w + gap)
+            let ay = content_y + row.to_f32() * (card_h + 18.0)
+            if c.in_view(ay, card_h) {
+                let alb = a.library.albums.get_cloned(i) ?? empty_album()
+                if c.hover(ax, ay, card_w, card_h) { c.rect(ax - 6.0, ay - 6.0, card_w + 12.0, card_h + 12.0, theme.hover, 18.0) }
+                a.draw_art(mut c, atlas, ax, ay, card_w, card_w, 14.0, alb.cover_uri, alb.id.clone(), alb.title.clone())
+                c.text(atlas, .Strong, ellipsize(atlas, .Strong, alb.title, card_w - 4.0), ax + 2.0, ay + card_w + 24.0, theme.text)
+                c.text(atlas, .Small, ellipsize(atlas, .Small, alb.artists, card_w - 4.0), ax + 2.0, ay + card_w + 42.0, theme.dim)
+                c.hit(ax - 4.0, ay - 4.0, card_w + 8.0, card_h + 4.0, ACT_OPEN_ALBUM, 0u64, 0u64, alb.id.clone())
+            }
+        }
+        a.max_scroll = std.f32.max(0.0, content_y + rows.to_f32() * (card_h + 18.0) + 16.0 - bottom)
+    } else {
+        if a.library.artists.is_empty() {
+            c.text(atlas, .Body, "Исполнителей пока нет", x, content_y + 28.0, theme.dim)
+            a.max_scroll = 0.0
+            return
+        }
+        let count = std.num.min(a.library.artists.len(), 60u64)
+        let cols = std.num.clamp(std.f32.floor((cw + 12.0) / 220.0).to_u64(), 2u64, 4u64)
+        let cell_w = (cw - 12.0 * (cols - 1u64).to_f32()) / cols.to_f32()
+        let rows = (count + cols - 1u64) / cols
+        for i in 0..count {
+            let col = i % cols
+            let row = i / cols
+            let ax = x + col.to_f32() * (cell_w + 12.0)
+            let ay = content_y + row.to_f32() * 78.0
+            if c.in_view(ay, 66.0) {
+                let ar = a.library.artists.get_cloned(i) ?? empty_artist()
+                if c.hover(ax, ay, cell_w, 66.0) { c.rect(ax, ay, cell_w, 66.0, theme.hover, 14.0) }
+                let (c1, c2) = cover_colors(palette_index(ar.id.clone()))
+                c.grad(ax + 10.0, ay + 10.0, 46.0, 46.0, c1, c2, 23.0, 2.0)
+                c.text_c(atlas, .Strong, initials(ar.name.clone()), ax + 33.0, ay + 39.0, ink_hex(0xFFFFFF, 0.95))
+                c.text(atlas, .Strong, ellipsize(atlas, .Strong, ar.name, cell_w - 76.0), ax + 66.0, ay + 31.0, theme.text)
+                c.text(atlas, .Small, "Исполнитель", ax + 66.0, ay + 47.0, theme.faint)
+            }
+        }
+        a.max_scroll = std.f32.max(0.0, content_y + rows.to_f32() * 78.0 + 16.0 - bottom)
+    }
+}
+
+// ---- Detail ---------------------------------------------------------------
+
+pub fn App.draw_detail(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, top: f32, bottom: f32) {
+    let x = page_x(c)
+    let cw = page_w(c)
+    let scroll = a.scroll
+    let y = top + 4.0
+    c.circle(x + 18.0, y + 18.0, 36.0, theme.elevated)
+    c.text_c(atlas, .Title, "‹", x + 18.0, y + 25.0, theme.text)
+    c.hit(x, y, 36.0, 36.0, ACT_BACK, 0u64, 0u64, "")
+    y += 52.0
+
+    if a.detail_loading {
+        let cy = y - scroll
+        c.rect(x, cy, 180.0, 180.0, theme.chip, 20.0)
+        c.rect(x + 208.0, cy + 30.0, 120.0, 10.0, theme.chip, 5.0)
+        c.rect(x + 208.0, cy + 52.0, std.f32.min(360.0, cw - 220.0), 26.0, theme.chip, 10.0)
+        c.rect(x + 208.0, cy + 96.0, 240.0, 12.0, theme.chip, 6.0)
+        skeleton_rows(mut c, theme, x, cy + 224.0, cw, 4u64)
+        a.max_scroll = std.f32.max(0.0, y + 224.0 + 4.0 * 62.0 - bottom)
+        return
+    }
+    if !a.detail_error.is_empty() {
+        let cy = y - scroll
+        a.draw_error_card(mut c, atlas, theme, x, cy, cw, a.detail_error.clone(), "Повторить", ACT_DETAIL_RETRY)
+        a.max_scroll = std.f32.max(0.0, y + 160.0 - bottom)
+        return
+    }
+
+    // Hero header.
+    let hy = y - scroll
+    if c.in_view(hy, 214.0) {
+        let dcover = a.detail_cover.clone()
+        let dkey = a.detail_key.clone()
+        let dtitle = a.detail_title.clone()
+        a.draw_art(mut c, atlas, x, hy + 6.0, 190.0, 190.0, 16.0, dcover, dkey, dtitle)
+        let text_x = x + 216.0
+        let eyebrow = if a.detail_kind == 1u32 { "Плейлист" } else { "Альбом" }
+        c.text(atlas, .Small, eyebrow, text_x, hy + 42.0, theme.dim)
+        let title = ellipsize(atlas, .Hero, a.detail_title.clone(), cw - 244.0)
+        c.text(atlas, .Hero, title, text_x, hy + 84.0, theme.text)
+        let sub = ellipsize(atlas, .Body, a.detail_subtitle.clone(), cw - 244.0)
+        c.text(atlas, .Body, sub, text_x, hy + 108.0, theme.dim)
+        listen_pill(mut c, atlas, theme, text_x, hy + 126.0, 172.0, "Слушать", ACT_PLAY_DETAIL_ALL)
+        if a.detail_tracks.len() > 0u64 {
+            let total_ms: u64 = 0u64
+            let _ = total_ms
+            c.text(atlas, .Small, plural_tracks(a.detail_tracks.len()), text_x + 190.0, hy + 158.0, theme.faint)
+        }
+    }
+    y += 214.0 + 22.0
+
+    if a.detail_tracks.is_empty() {
+        c.text(atlas, .Body, "В этом списке пока нет треков", x, y - scroll + 24.0, theme.dim)
+        a.max_scroll = std.f32.max(0.0, y + 80.0 - bottom)
+        return
+    }
+    section_header(mut c, atlas, theme, x, y - scroll, "Треки")
+    y += 42.0
+    let count = a.detail_tracks.len()
+    for i in 0..count {
+        let t = a.detail_tracks.get_cloned(i) ?? empty_track()
+        let ry = y - scroll
+        if c.in_view(ry, 58.0) {
+            if c.hover(x, ry, cw, 56.0) { c.rect(x, ry, cw, 56.0, theme.hover, 12.0) }
+            c.text(atlas, .Small, "${i + 1u64}", x + 10.0, ry + 35.0, theme.faint)
+            a.draw_art(mut c, atlas, x + 32.0, ry + 6.0, 44.0, 44.0, 9.0, t.cover_uri, t.id.clone(), t.title.clone())
+            let title = ellipsize(atlas, .Strong, t.title, cw - 170.0)
+            c.text(atlas, .Strong, title, x + 86.0, ry + 25.0, theme.text)
+            if t.explicit {
+                let tw = bloodkit.Atlas.width(atlas, .Strong, title)
+                draw_explicit(mut c, atlas, theme, x + 86.0 + tw + 6.0, ry + 12.0)
+            }
+            let artist = ellipsize(atlas, .Body, t.artists, cw - 170.0)
+            c.text(atlas, .Body, artist, x + 86.0, ry + 43.0, theme.dim)
+            c.text_r(atlas, .Small, format_time_ms(t.duration_ms), x + cw - 14.0, ry + 34.0, theme.faint)
+            c.hit(x, ry, cw, 56.0, ACT_PLAY_DETAIL_TRACK, i, 0u64, "")
+        }
+        y += 60.0
+    }
+    a.max_scroll = std.f32.max(0.0, y + 16.0 - bottom)
+    c.circle(x + 18.0, top + 22.0, 36.0, theme.elevated)
+    c.text_c(atlas, .Title, "‹", x + 18.0, top + 29.0, theme.text)
+}
+
+// ---- Settings -------------------------------------------------------------
+
+pub fn App.draw_settings(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, top: f32, bottom: f32) {
+    let x = page_x(c)
+    let cw = std.f32.min(page_w(c), 720.0)
+    let scroll = a.scroll
+    let y = top + 6.0
+    if c.in_view(y - scroll, 58.0) {
+        c.text(atlas, .Hero, "Настройки", x, y + 32.0 - scroll, theme.text)
+    }
+    y += 58.0
+
+    // Appearance.
+    let card_h = 112.0
+    let cy = y - scroll
+    if c.in_view(cy, card_h) {
+        c.rect(x, cy, cw, card_h, theme.elevated, 18.0)
+        c.text(atlas, .Strong, "Оформление", x + 22.0, cy + 32.0, theme.text)
+        c.text(atlas, .Body, "Тема интерфейса", x + 22.0, cy + 76.0, theme.dim)
+        let bx = x + cw - 260.0
+        let dark_active = a.theme_dark
+        c.rect(bx, cy + 54.0, 120.0, 38.0, if dark_active { theme.accent } else { theme.elevated }, 19.0)
+        c.text_c(atlas, .Strong, "Тёмная", bx + 60.0, cy + 78.0, if dark_active { theme.accent_ink } else { theme.text })
+        c.hit(bx, cy + 54.0, 120.0, 38.0, ACT_THEME_DARK, 0u64, 0u64, "")
+        c.rect(bx + 130.0, cy + 54.0, 120.0, 38.0, if !dark_active { theme.accent } else { theme.elevated }, 19.0)
+        c.text_c(atlas, .Strong, "Светлая", bx + 190.0, cy + 78.0, if !dark_active { theme.accent_ink } else { theme.text })
+        c.hit(bx + 130.0, cy + 54.0, 120.0, 38.0, ACT_THEME_LIGHT, 0u64, 0u64, "")
+        if c.in_view(cy, card_h) && c.hover(x, cy, cw, card_h) { }
+    }
+    y += card_h + 16.0
+
+    // Account.
+    let acc_y = y - scroll
+    if c.in_view(acc_y, 152.0) {
+        c.rect(x, acc_y, cw, 152.0, theme.elevated, 18.0)
+        c.text(atlas, .Strong, "Аккаунт", x + 22.0, acc_y + 32.0, theme.text)
+        if a.logged_in {
+            let (c1, c2) = cover_colors(palette_index(a.account.login.clone()))
+            c.grad(x + 22.0, acc_y + 54.0, 56.0, 56.0, c1, c2, 28.0, 2.0)
+            c.text_c(atlas, .Title, initials(a.account.display_name.clone()), x + 50.0, acc_y + 90.0, ink_hex(0xFFFFFF, 0.96))
+            c.text(atlas, .Title, ellipsize(atlas, .Title, a.account.display_name.clone(), cw - 320.0), x + 96.0, acc_y + 82.0, theme.text)
+            let sub = if a.account.plus { "Яндекс Плюс • ${a.account.login}" } else { "Аккаунт • ${a.account.login}" }
+            c.text(atlas, .Body, ellipsize(atlas, .Body, sub, cw - 320.0), x + 96.0, acc_y + 104.0, if a.account.plus { theme.accent_text } else { theme.dim })
+            c.button(atlas, theme, x + cw - 150.0, acc_y + 62.0, 124.0, 40.0, "Выйти", false, ACT_LOGIN_LOGOUT, 0u64, 0u64, "")
+        } else {
+            c.text(atlas, .Body, "Вы не вошли в аккаунт. Войдите по коду, чтобы слушать музыку.", x + 22.0, acc_y + 68.0, theme.dim)
+            c.button(atlas, theme, x + 22.0, acc_y + 86.0, 150.0, 40.0, "Войти", true, ACT_LOGIN_OPEN, 0u64, 0u64, "")
+        }
+    }
+    y += 152.0 + 16.0
+
+    // About.
+    let about_h = 186.0
+    let ab_y = y - scroll
+    if c.in_view(ab_y, about_h) {
+        c.rect(x, ab_y, cw, about_h, theme.elevated, 18.0)
+        c.text(atlas, .Strong, "О приложении", x + 22.0, ab_y + 32.0, theme.text)
+        c.text(atlas, .Body, "Яндекс Музыка для macOS • Blood 0.0.28 + BloodKit (Metal)", x + 22.0, ab_y + 62.0, theme.dim)
+        c.text(atlas, .Body, "Версия 0.4.0 • аудио AVFoundation • сеть curl / системный TLS", x + 22.0, ab_y + 84.0, theme.dim)
+        c.text(atlas, .Small, "Неофициальный open-source клиент. Не связан с Яндексом.", x + 22.0, ab_y + 118.0, theme.faint)
+        c.text(atlas, .Small, "Токен хранится только локально в ~/Library/Application Support/yandexmusic-blood.", x + 22.0, ab_y + 138.0, theme.faint)
+        c.button(atlas, theme, x + 22.0, ab_y + 148.0, 170.0, 34.0, "Обновить данные", false, ACT_HOME_REFRESH, 0u64, 0u64, "")
+    }
+    y += about_h + 20.0
+    a.max_scroll = std.f32.max(0.0, y - bottom)
+}

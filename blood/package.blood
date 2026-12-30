@@ -7,7 +7,7 @@ Package {
     version: "0.4.0"
     toolchain: "0.0.28"
     entry: "bloodmusic.main"
-    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio, .Tty]
     deps: [Dep { name: "objc", source: .Blood, allow_ffi: true }]
     ffi: Ffi {
         symbols: [
@@ -16,7 +16,7 @@ Package {
             "NSWorkspace", "NSURL", "NSEvent", "NSProcessInfo",
             "sharedApplication", "sharedWorkspace", "setActivationPolicy:", "finishLaunching",
             "activateIgnoringOtherApps:", "isHidden", "alloc", "new",
-            "stringWithUTF8String:", "UTF8String", "dateWithTimeIntervalSinceNow:", "URLWithString:",
+            "stringWithUTF8String:", "UTF8String", "dateWithTimeIntervalSinceNow:", "URLWithString:", "fileURLWithPath:",
             "openURL:", "initWithContentRect:styleMask:backing:defer:", "setTitle:",
             "setTitlebarAppearsTransparent:", "setTitleVisibility:", "setReleasedWhenClosed:",
             "setContentMinSize:", "setAcceptsMouseMovedEvents:", "setMovableByWindowBackground:",

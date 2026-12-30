@@ -12,18 +12,25 @@ pub extern service ImageDecode {
     fn rgb_space() -> Option<Obj> = "CGColorSpaceCreateDeviceRGB"
     fn translate(ctx: Obj, x: f64, y: f64) = "CGContextTranslateCTM"
     fn scale(ctx: Obj, x: f64, y: f64) = "CGContextScaleCTM"
-    fn draw(ctx: Obj, img: Obj, move rect: objc.CgRect) = "CGContextDrawImage"
+    fn draw(ctx: Obj, move rect: objc.CgRect, img: Obj) = "CGContextDrawImage"
     fn release(o: Obj) = "CFRelease"
     fn release_space(o: Obj) = "CGColorSpaceRelease"
     fn release_image(o: Obj) = "CGImageRelease"
 }
 
+fn make_nsstring(s: str) -> Option<Obj> needs { Mac } {
+    provide { std.mem.Arena } {
+        let c = std.ffi.CStr.from_str(s) catch { std.Malformed { .. } => return Option.None }
+        Option.Some(Mac.string(Mac.string_class(), c))
+    }
+}
+
 /// Decodes `path` into a square RGBA buffer (COVER_PX * COVER_PX * 4 bytes).
-pub fn decode_cover(path: str) -> Option<Vec<u8>> needs { Mac, CoreText, ImageDecode } {
+pub fn decode_cover(path: str) -> Option<Vec<u8>> needs { Mac, CoreText, ImageDecode, Metal } {
     let keep = CoreText.bitmap(.None, COVER_PX, COVER_PX, 8, COVER_PX * 4u64, ImageDecode.rgb_space() ?? return .None, 16385u32) ?? return .None
     defer ImageDecode.release(keep)
-    let .Some(url) = Mac.url(Mac.url_class(), Mac.string(Mac.string_class(), std.ffi.CStr.from_str(path) catch { std.Malformed { .. } => return .None })) else { return .None }
-    defer Mac.release(url)
+    let .Some(nsstr) = make_nsstring(path) else { return .None }
+    let .Some(url) = Mac.file_url(Mac.url_class(), nsstr) else { return .None }
     let .Some(src) = ImageDecode.source_from_url(url, .None) else { return .None }
     defer ImageDecode.release(src)
     let .Some(img) = ImageDecode.source_image(src, 0u64, .None) else { return .None }
@@ -37,11 +44,47 @@ pub fn decode_cover(path: str) -> Option<Vec<u8>> needs { Mac, CoreText, ImageDe
     let dh = h.to_f64() * scale
     let ox = (side - dw) / 2.0
     let oy = (side - dh) / 2.0
-    let ctx = CoreText.pixels(keep)
-    ImageDecode.translate(ctx, 0.0, side)
-    ImageDecode.scale(ctx, 1.0, -1.0)
-    ImageDecode.draw(ctx, img, objc.CgRect.new(ox, oy, dw, dh))
+    ImageDecode.translate(keep, 0.0, side)
+    ImageDecode.scale(keep, 1.0, -1.0)
+    ImageDecode.draw(keep, objc.CgRect.new(ox, oy, dw, dh), img)
     let out = Vec.filled(COVER_PX * COVER_PX * 4u64, 0u8)
     let _ = Metal.copy_back(mut out, CoreText.pixels(keep), COVER_PX * COVER_PX * 4u64)
+    // Byte order in the bitmap can differ by platform; the opaque channel of a
+    // cover is 255 everywhere. Find it and force plain RGBA, and treat a fully
+    // empty decode as a failure so callers keep the gradient placeholder.
+    let total = COVER_PX * COVER_PX
+    let c0: u64 = 0u64
+    let c1: u64 = 0u64
+    let c2: u64 = 0u64
+    let c3: u64 = 0u64
+    let p: u64 = 0u64
+    while p < total {
+        let i = p * 4u64
+        if out[i] == 255u8 { c0 += 1u64 }
+        if out[i + 1u64] == 255u8 { c1 += 1u64 }
+        if out[i + 2u64] == 255u8 { c2 += 1u64 }
+        if out[i + 3u64] == 255u8 { c3 += 1u64 }
+        p += 251u64
+    }
+    if c0 == 0u64 && c1 == 0u64 && c2 == 0u64 && c3 == 0u64 { return .None }
+    let alpha_idx = if c0 >= c1 && c0 >= c2 && c0 >= c3 { 0u64 }
+                    else if c1 >= c2 && c1 >= c3 { 1u64 }
+                    else if c2 >= c3 { 2u64 } else { 3u64 }
+    if alpha_idx != 3u64 {
+        let q: u64 = 0u64
+        while q < total {
+            let i = q * 4u64
+            let b0 = out[i]
+            let b1 = out[i + 1u64]
+            let b2 = out[i + 2u64]
+            let b3 = out[i + 3u64]
+            match alpha_idx {
+                0u64 => { out[i] = b1; out[i + 1u64] = b2; out[i + 2u64] = b3; out[i + 3u64] = b0 }
+                1u64 => { out[i] = b0; out[i + 1u64] = b2; out[i + 2u64] = b3; out[i + 3u64] = b1 }
+                _ => { out[i] = b0; out[i + 1u64] = b1; out[i + 2u64] = b3; out[i + 3u64] = b2 }
+            }
+            q += 1u64
+        }
+    }
     .Some(out)
 }

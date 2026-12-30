@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Добавлено
+- Blood-версия для macOS (`blood/`): полноценный нативный клиент на Blood 0.0.28 + BloodKit (Metal/AppKit) с настоящим API вместо прежнего синтетического прототипа — OAuth Device Flow с переиспользованием токена Rust-клиента, главная/чарт, поиск, библиотека, деталки плейлистов и альбомов, стриминг через AVFoundation и очередь. Дизайн выровнен под оригинал (чёрный фон, плавающая панель, жёлтое «солнце»-лого и плеер-пилюля), палитра тёмной темы — как в Rust-клиенте. Сеть — фоновый воркер на системном curl; подпись get-file-info совпадает с Rust (codecs в подписи без запятых). Подробно: `docs/blood.md`.
+
 ### Исправлено
 - Canonical home landing больше не отключает Chart data: `YandexClient::home()` дополнительно загружает `/landing3/chart` и сохраняет треки Chart route при успешном skeleton landing.
 - Встроенные release notes выбирают первый numbered release и пропускают editorial-only `Unreleased` heading.

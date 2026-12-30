@@ -1,0 +1,989 @@
+/// Application state, events, network reconciliation and actions.
+namespace bloodmusic
+
+
+pub const SCREEN_HOME: u32 = 0u32
+pub const SCREEN_SEARCH: u32 = 1u32
+pub const SCREEN_LIBRARY: u32 = 2u32
+pub const SCREEN_SETTINGS: u32 = 3u32
+pub const SCREEN_DETAIL: u32 = 4u32
+
+pub struct CoverEntry {
+    pub uri: str
+    pub slot: u64
+    pub state: u8
+}
+
+pub struct App {
+    pub jobs: std.sync.Sink<NetJob>
+    pub replies: std.sync.Receiver<NetReply>
+    pub next_id: u64
+    pub now_ms: u64
+    pub token: str
+    pub account: Account
+    pub logged_in: bool
+    pub auth_loading: bool
+    pub auth_error: str
+    pub screen: u32
+    pub prev_screen: u32
+    pub home: HomeData
+    pub chart: Vec<Track>
+    pub home_loading: bool
+    pub home_loaded: bool
+    pub home_error: str
+    pub search_query: str
+    pub search_focused: bool
+    pub search_loading: bool
+    pub search_error: str
+    pub search_results: SearchResults
+    pub search_seq: u64
+    pub search_edit_ms: u64
+    pub search_last_query: str
+    pub library: LibraryData
+    pub library_loading: bool
+    pub lib_tab: u64
+    pub lib_playlists_loading: bool
+    pub lib_tracks_loading: bool
+    pub lib_albums_loading: bool
+    pub lib_artists_loading: bool
+    pub detail_kind: u32
+    pub detail_title: str
+    pub detail_subtitle: str
+    pub detail_cover: str
+    pub detail_key: str
+    pub detail_tracks: Vec<Track>
+    pub detail_loading: bool
+    pub detail_error: str
+    pub detail_job_id: u64
+    pub detail_req_kind: u64
+    pub detail_req_uid: u64
+    pub detail_req_playlist_kind: u64
+    pub detail_req_id: str
+    pub queue: Vec<Track>
+    pub queue_index: u64
+    pub current: Option<Track>
+    pub player: Player
+    pub stream_loading: bool
+    pub stream_job_id: u64
+    pub stream_pending_id: str
+    pub shuffle: bool
+    pub repeat_mode: u64
+    pub dragging: u32
+    pub seek_rect_x: f32
+    pub seek_rect_y: f32
+    pub seek_rect_w: f32
+    pub seek_rect_h: f32
+    pub vol_rect_x: f32
+    pub vol_rect_y: f32
+    pub vol_rect_w: f32
+    pub vol_rect_h: f32
+    pub scroll: f32
+    pub scroll_target: f32
+    pub max_scroll: f32
+    pub queue_open: bool
+    pub now_open: bool
+    pub login_open: bool
+    pub login_phase: u32
+    pub login_user_code: str
+    pub login_verification_url: str
+    pub login_device_code: str
+    pub login_interval: u64
+    pub login_expires_ms: u64
+    pub login_next_poll_ms: u64
+    pub login_poll_inflight: bool
+    pub login_error: str
+    pub theme_dark: bool
+    pub toast: str
+    pub toast_until_ms: u64
+    pub covers: Vec<CoverEntry>
+    pub hits: Vec<Hit>
+    pub cover_dir: str
+    pub start_ns: u64
+    pub frames: u64
+    pub demo: bool
+}
+
+pub fn App.new(move jobs: std.sync.Sink<NetJob>, move replies: std.sync.Receiver<NetReply>, token: str,
+               cover_dir: str, demo: bool, start_screen: u32, start_light: bool) -> App {
+    let now = std.perf.now_ns() / 1_000_000u64
+    App {
+        jobs, replies,
+        next_id: 1u64,
+        now_ms: now,
+        token: token.clone(),
+        account: empty_account(),
+        logged_in: false,
+        auth_loading: false,
+        auth_error: "",
+        screen: start_screen,
+        prev_screen: SCREEN_HOME,
+        home: empty_home(),
+        chart: [],
+        home_loading: false,
+        home_loaded: false,
+        home_error: "",
+        search_query: "",
+        search_focused: start_screen == SCREEN_SEARCH,
+        search_loading: false,
+        search_error: "",
+        search_results: SearchResults { tracks: [], albums: [], artists: [], playlists: [] },
+        search_seq: 0u64,
+        search_edit_ms: now,
+        search_last_query: "",
+        library: empty_library(),
+        library_loading: false,
+        lib_tab: 0u64,
+        lib_playlists_loading: false,
+        lib_tracks_loading: false,
+        lib_albums_loading: false,
+        lib_artists_loading: false,
+        detail_kind: 0u32,
+        detail_title: "",
+        detail_subtitle: "",
+        detail_cover: "",
+        detail_key: "",
+        detail_tracks: [],
+        detail_loading: false,
+        detail_error: "",
+        detail_job_id: 0u64,
+        detail_req_kind: 0u64,
+        detail_req_uid: 0u64,
+        detail_req_playlist_kind: 0u64,
+        detail_req_id: "",
+        queue: [],
+        queue_index: 0u64,
+        current: Option.None,
+        player: Player {},
+        stream_loading: false,
+        stream_job_id: 0u64,
+        stream_pending_id: "",
+        shuffle: false,
+        repeat_mode: 0u64,
+        dragging: ACT_NONE,
+        seek_rect_x: 0.0, seek_rect_y: 0.0, seek_rect_w: 1.0, seek_rect_h: 1.0,
+        vol_rect_x: 0.0, vol_rect_y: 0.0, vol_rect_w: 1.0, vol_rect_h: 1.0,
+        scroll: 0.0,
+        scroll_target: 0.0,
+        max_scroll: 0.0,
+        queue_open: false,
+        now_open: false,
+        login_open: false,
+        login_phase: 0u32,
+        login_user_code: "",
+        login_verification_url: "https://ya.ru/device",
+        login_device_code: "",
+        login_interval: 5u64,
+        login_expires_ms: 0u64,
+        login_next_poll_ms: 0u64,
+        login_poll_inflight: false,
+        login_error: "",
+        theme_dark: !start_light,
+        toast: "",
+        toast_until_ms: 0u64,
+        covers: [],
+        hits: [],
+        cover_dir: cover_dir.clone(),
+        start_ns: std.perf.now_ns(),
+        frames: 0u64,
+        demo,
+    }
+}
+
+pub fn App.close(move a: App) needs { bloodkit.Mac, Av } {
+    a.player.close()
+    std.sync.Sink.release(a.jobs)
+    std.sync.Receiver.release(a.replies)
+}
+
+pub fn App.request(mut a: App, kind: u64, arg: str, arg2: u64) -> u64 {
+    let id = a.next_id
+    a.next_id += 1u64
+    let job = NetJob { id, kind, arg: arg.clone(), arg2 }
+    let _ = a.jobs.try_send(job)
+    id
+}
+
+pub fn App.show_toast(mut a: App, msg: str) {
+    a.toast = msg.clone()
+    a.toast_until_ms = a.now_ms + 4200u64
+}
+
+pub fn App.reset_scroll(mut a: App) {
+    a.scroll = 0.0
+    a.scroll_target = 0.0
+    a.max_scroll = 0.0
+}
+
+pub fn App.go_screen(mut a: App, screen: u32) {
+    a.screen = screen
+    a.search_focused = screen == SCREEN_SEARCH
+    a.reset_scroll()
+}
+
+pub fn App.load_home(mut a: App) {
+    if !a.logged_in { return }
+    a.home_loading = true
+    a.home_error = ""
+    let _ = a.request(JOB_HOME, "", 0u64)
+}
+
+pub fn App.load_library(mut a: App) {
+    if !a.logged_in { return }
+    let uid = "${a.account.uid}"
+    a.library_loading = true
+    a.lib_playlists_loading = true
+    a.lib_tracks_loading = true
+    a.lib_albums_loading = true
+    a.lib_artists_loading = true
+    let _ = a.request(JOB_USER_PLAYLISTS, uid.clone(), 0u64)
+    let _ = a.request(JOB_LIKED_TRACKS, uid.clone(), 0u64)
+    let _ = a.request(JOB_LIKED_ALBUMS, uid.clone(), 0u64)
+    let _ = a.request(JOB_LIKED_ARTISTS, uid, 0u64)
+}
+
+pub fn App.begin_account(mut a: App) {
+    a.auth_loading = true
+    a.auth_error = ""
+    let _ = a.request(JOB_ACCOUNT, "", 0u64)
+}
+
+pub fn App.submit_search(mut a: App) {
+    let query = a.search_query.trim().clone()
+    if query.is_empty() {
+        a.search_results = SearchResults { tracks: [], albums: [], artists: [], playlists: [] }
+        a.search_loading = false
+        a.search_error = ""
+        a.search_last_query = ""
+        a.search_seq = 0u64
+        return
+    }
+    a.search_loading = true
+    a.search_error = ""
+    a.search_last_query = query.clone()
+    let id = a.request(JOB_SEARCH, query, 0u64)
+    a.search_seq = id
+}
+
+pub fn App.open_playlist(mut a: App, uid: u64, kind: u64) {
+    a.detail_kind = 1u32
+    a.detail_req_kind = 1u64
+    a.detail_req_uid = uid
+    a.detail_req_playlist_kind = kind
+    a.detail_req_id = ""
+    a.detail_title = ""
+    a.detail_subtitle = ""
+    a.detail_cover = ""
+    a.detail_key = "pl-${uid}-${kind}"
+    a.detail_tracks = []
+    a.detail_error = ""
+    a.detail_loading = true
+    a.prev_screen = if a.screen == SCREEN_DETAIL { SCREEN_HOME } else { a.screen }
+    a.screen = SCREEN_DETAIL
+    a.search_focused = false
+    a.reset_scroll()
+    let id = a.request(JOB_PLAYLIST, "${uid}", kind)
+    a.detail_job_id = id
+}
+
+pub fn App.open_album(mut a: App, album_id: str) {
+    a.detail_kind = 2u32
+    a.detail_req_kind = 2u64
+    a.detail_req_id = album_id.clone()
+    a.detail_req_uid = 0u64
+    a.detail_req_playlist_kind = 0u64
+    a.detail_title = ""
+    a.detail_subtitle = ""
+    a.detail_cover = ""
+    a.detail_key = "al-${album_id}"
+    a.detail_tracks = []
+    a.detail_error = ""
+    a.detail_loading = true
+    a.prev_screen = if a.screen == SCREEN_DETAIL { SCREEN_HOME } else { a.screen }
+    a.screen = SCREEN_DETAIL
+    a.search_focused = false
+    a.reset_scroll()
+    let id = a.request(JOB_ALBUM, album_id, 0u64)
+    a.detail_job_id = id
+}
+
+pub fn App.play_list(mut a: App, tracks: Vec<Track>, start: u64) needs { bloodkit.Mac, Av } {
+    if tracks.is_empty() { return }
+    a.queue = tracks.clone()
+    let idx = if start < a.queue.len() { start } else { 0u64 }
+    a.queue_index = idx
+    a.current = Option.Some(a.queue.get_cloned(idx) ?? empty_track())
+    a.start_stream()
+}
+
+pub fn App.play_index(mut a: App, idx: u64) needs { bloodkit.Mac, Av } {
+    if idx >= a.queue.len() { return }
+    a.queue_index = idx
+    a.current = Option.Some(a.queue.get_cloned(idx) ?? empty_track())
+    a.start_stream()
+}
+
+pub fn App.start_stream(mut a: App) needs { bloodkit.Mac, Av } {
+    let .Some(t) = a.current else { return }
+    if t.id.is_empty() { return }
+    a.player.pause()
+    a.stream_loading = true
+    a.stream_pending_id = t.id.clone()
+    let id = a.request(JOB_STREAM, t.id, 0u64)
+    a.stream_job_id = id
+}
+
+pub fn App.toggle_play(mut a: App) needs { bloodkit.Mac, Av } {
+    let .Some(t) = a.current else { return }
+    if t.id.is_empty() || a.stream_loading { return }
+    if a.player.url.is_empty() {
+        a.start_stream()
+        return
+    }
+    if a.player.is_finished() { a.player.seek(0.0) }
+    a.player.toggle()
+}
+
+pub fn App.next_track(mut a: App) needs { bloodkit.Mac, Av } {
+    if a.queue.is_empty() { return }
+    if a.shuffle {
+        let n = a.queue.len()
+        let idx = (std.perf.now_ns() / 1000u64) % n
+        if n > 1u64 && idx == a.queue_index { idx = (idx + 1u64) % n }
+        a.play_index(idx)
+        return
+    }
+    if a.queue_index + 1u64 < a.queue.len() {
+        a.play_index(a.queue_index + 1u64)
+    } else if a.repeat_mode == 1u64 {
+        a.play_index(0u64)
+    }
+}
+
+pub fn App.prev_track(mut a: App) needs { bloodkit.Mac, Av } {
+    if a.queue.is_empty() { return }
+    if a.player.current_s > 3.0 {
+        a.player.seek(0.0)
+        return
+    }
+    if a.queue_index > 0u64 {
+        a.play_index(a.queue_index - 1u64)
+    } else {
+        a.player.seek(0.0)
+    }
+}
+
+pub fn App.auto_next(mut a: App) needs { bloodkit.Mac, Av } {
+    if a.queue.is_empty() { return }
+    if a.shuffle {
+        let n = a.queue.len()
+        let idx = (std.perf.now_ns() / 1000u64) % n
+        if n > 1u64 && idx == a.queue_index { idx = (idx + 1u64) % n }
+        a.play_index(idx)
+        return
+    }
+    if a.queue_index + 1u64 < a.queue.len() {
+        a.play_index(a.queue_index + 1u64)
+    } else if a.repeat_mode == 1u64 {
+        a.play_index(0u64)
+    } else {
+        a.player.pause()
+        a.player.seek(0.0)
+    }
+}
+
+pub fn App.add_to_queue(mut a: App, track: Track) {
+    a.queue.push(track.clone())
+    if a.current is .None {
+        a.queue_index = if a.queue.len() > 0u64 { a.queue.len() - 1u64 } else { 0u64 }
+        a.show_toast("Трек добавлен в очередь")
+    } else {
+        a.show_toast("Трек добавлен в очередь")
+    }
+}
+
+pub fn App.open_external(url: str) needs { std.sys.Process } {
+    if url.is_empty() { return }
+    let cmd = std.sys.command("/usr/bin/open")
+    cmd.args.push(url.clone())
+    cmd.timeout_ns = 5_000_000_000u64
+    let res = try { std.sys.Process.run_status(cmd)? } catch { _ => return }
+    let _ = res
+}
+
+pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, click_x: f32)
+    needs { bloodkit.Mac, Av, std.sys.Process, std.sys.Env, std.sys.Fs } {
+    match kind {
+        ACT_NONE => {}
+        ACT_NAV_HOME => a.go_screen(SCREEN_HOME),
+        ACT_NAV_SEARCH => a.go_screen(SCREEN_SEARCH),
+        ACT_NAV_LIBRARY => a.go_screen(SCREEN_LIBRARY),
+        ACT_NAV_SETTINGS => a.go_screen(SCREEN_SETTINGS),
+        ACT_BACK => {
+            a.screen = a.prev_screen
+            a.search_focused = false
+            a.reset_scroll()
+        }
+        ACT_OPEN_PLAYLIST => a.open_playlist(va, vb),
+        ACT_OPEN_ALBUM => a.open_album(id),
+        ACT_PLAY_HOME_TRACK => {}
+        ACT_PLAY_HOME_CHART => a.play_list(a.chart.clone(), 0u64),
+        ACT_PLAY_SEARCH_TRACK => a.play_list(a.search_results.tracks.clone(), va),
+        ACT_PLAY_LIB_TRACK => a.play_list(a.library.tracks.clone(), va),
+        ACT_PLAY_DETAIL_TRACK => a.play_list(a.detail_tracks.clone(), va),
+        ACT_PLAY_DETAIL_ALL => a.play_list(a.detail_tracks.clone(), 0u64),
+        ACT_QUEUE_SEARCH_TRACK => {
+            if a.search_results.tracks.get_cloned(va) is .Some(t) { a.add_to_queue(t) }
+        }
+        ACT_OPEN_NOW => {
+            if a.current is .Some(_) { a.now_open = true }
+        }
+        ACT_CLOSE_NOW => a.now_open = false,
+        ACT_TOGGLE_PLAY => a.toggle_play(),
+        ACT_PREV => a.prev_track(),
+        ACT_NEXT => a.next_track(),
+        ACT_TOGGLE_SHUFFLE => {
+            a.shuffle = !a.shuffle
+            a.show_toast(if a.shuffle { "Перемешивание включено" } else { "Перемешивание выключено" })
+        }
+        ACT_TOGGLE_REPEAT => {
+            a.repeat_mode = (a.repeat_mode + 1u64) % 3u64
+            let msg = if a.repeat_mode == 0u64 { "Повтор выключен" } else if a.repeat_mode == 1u64 { "Повтор очереди" } else { "Повтор трека" }
+            a.show_toast(msg)
+        }
+        ACT_QUEUE_OPEN => a.queue_open = true,
+        ACT_QUEUE_CLOSE => a.queue_open = false,
+        ACT_QUEUE_JUMP => a.play_index(va),
+        ACT_QUEUE_CLEAR => {
+            a.queue = []
+            a.queue_index = 0u64
+            a.current = Option.None
+            a.stream_loading = false
+            a.player.close()
+            a.show_toast("Очередь очищена")
+        }
+        ACT_LOGIN_OPEN => {
+            a.login_open = true
+            a.login_phase = 0u32
+            a.login_error = ""
+            a.login_poll_inflight = false
+        }
+        ACT_LOGIN_START | ACT_LOGIN_RETRY => {
+            if a.login_phase == 1u32 { return }
+            a.login_open = true
+            a.login_phase = 1u32
+            a.login_error = ""
+            a.login_poll_inflight = false
+            let _ = a.request(JOB_DEVICE_CODE, "", 0u64)
+        }
+        ACT_LOGIN_CANCEL => {
+            a.login_open = false
+            a.login_phase = 0u32
+            a.login_poll_inflight = false
+        }
+        ACT_LOGIN_LOGOUT => {
+            clear_token()
+            a.token = ""
+            let _ = a.request(JOB_SET_TOKEN, "", 0u64)
+            a.logged_in = false
+            a.account = empty_account()
+            a.home = empty_home()
+            a.chart = []
+            a.home_loaded = false
+            a.library = empty_library()
+            a.search_results = SearchResults { tracks: [], albums: [], artists: [], playlists: [] }
+            a.queue = []
+            a.current = Option.None
+            a.player.close()
+            a.now_open = false
+            a.queue_open = false
+            a.login_open = false
+            a.show_toast("Вы вышли из аккаунта")
+        }
+        ACT_OPEN_DEVICE => a_open_device_url(a.login_verification_url),
+        ACT_THEME_DARK => a.theme_dark = true,
+        ACT_THEME_LIGHT => a.theme_dark = false,
+        ACT_HOME_REFRESH => {
+            if a.logged_in {
+                a.load_home()
+                a.load_library()
+            } else {
+                a.begin_account()
+            }
+        }
+        ACT_SEARCH_FOCUS => a.search_focused = true,
+        ACT_SEARCH_CLEAR => {
+            a.search_query = ""
+            a.search_results = SearchResults { tracks: [], albums: [], artists: [], playlists: [] }
+            a.search_loading = false
+            a.search_error = ""
+            a.search_last_query = ""
+            a.search_seq = 0u64
+            a.search_focused = true
+            a.search_edit_ms = a.now_ms
+        }
+        ACT_SEARCH_SUBMIT => a.submit_search(),
+        ACT_LIB_TAB => {
+            a.lib_tab = va
+            a.reset_scroll()
+        }
+        ACT_DETAIL_RETRY => {
+            if a.detail_req_kind == 1u64 {
+                a.open_playlist(a.detail_req_uid, a.detail_req_playlist_kind)
+            } else if a.detail_req_kind == 2u64 {
+                let album_id = a.detail_req_id.clone()
+                a.open_album(album_id)
+            }
+        }
+        _ => {}
+    }
+}
+
+fn a_open_device_url(url: str) needs { std.sys.Process } {
+    open_external_plain(url)
+}
+
+fn open_external_plain(url: str) needs { std.sys.Process } {
+    if url.is_empty() { return }
+    let cmd = std.sys.command("/usr/bin/open")
+    cmd.args.push(url.clone())
+    cmd.timeout_ns = 5_000_000_000u64
+    let res = try { std.sys.Process.run_status(cmd)? } catch { _ => return }
+    let _ = res
+}
+
+pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
+    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs } {
+    match reply.kind {
+        JOB_ACCOUNT => {
+            a.auth_loading = false
+            a.auth_error = ""
+            if !reply.ok {
+                a.logged_in = false
+                a.auth_error = if reply.error.is_empty() { "Не удалось войти" } else { reply.error.clone() }
+                return
+            }
+            let acc = parse_account(reply.body)
+            if acc.uid == 0u64 {
+                a.logged_in = false
+                a.auth_error = "Токен не принят Яндекс Музыкой"
+                return
+            }
+            a.account = acc
+            a.logged_in = true
+            a.load_home()
+            a.load_library()
+        }
+        JOB_HOME => {
+            a.home_loading = false
+            if reply.ok {
+                a.home = parse_home(reply.body)
+                a.chart = parse_chart(reply.aux)
+                a.home_loaded = true
+                a.home_error = ""
+            } else {
+                a.home_error = if reply.error.is_empty() { "Не удалось загрузить главную" } else { reply.error.clone() }
+            }
+        }
+        JOB_SEARCH => {
+            if reply.id == a.search_seq {
+                a.search_loading = false
+                if reply.ok {
+                    a.search_results = parse_search(reply.body)
+                    a.search_error = ""
+                } else {
+                    a.search_error = if reply.error.is_empty() { "Поиск не удался" } else { reply.error.clone() }
+                }
+            }
+        }
+        JOB_USER_PLAYLISTS => {
+            a.lib_playlists_loading = false
+            if reply.ok { a.library.playlists = parse_playlists(reply.body) }
+            a.library_loading = a.lib_playlists_loading || a.lib_tracks_loading || a.lib_albums_loading || a.lib_artists_loading
+        }
+        JOB_LIKED_TRACKS => {
+            a.lib_tracks_loading = false
+            if reply.ok { a.library.tracks = parse_tracks(reply.body) }
+            a.library_loading = a.lib_playlists_loading || a.lib_tracks_loading || a.lib_albums_loading || a.lib_artists_loading
+        }
+        JOB_LIKED_ALBUMS => {
+            a.lib_albums_loading = false
+            if reply.ok { a.library.albums = parse_albums(reply.body) }
+            a.library_loading = a.lib_playlists_loading || a.lib_tracks_loading || a.lib_albums_loading || a.lib_artists_loading
+        }
+        JOB_LIKED_ARTISTS => {
+            a.lib_artists_loading = false
+            if reply.ok { a.library.artists = parse_artists(reply.body) }
+            a.library_loading = a.lib_playlists_loading || a.lib_tracks_loading || a.lib_albums_loading || a.lib_artists_loading
+        }
+        JOB_PLAYLIST => {
+            if reply.id != a.detail_job_id { return }
+            a.detail_loading = false
+            if reply.ok {
+                let data = parse_playlist_data(reply.body)
+                let ptitle = data.playlist.title.clone()
+                a.detail_title = ptitle.clone()
+                a.detail_subtitle = if data.playlist.owner.is_empty() { plural_tracks(data.tracks.len()) } else { "${data.playlist.owner} • ${plural_tracks(data.tracks.len())}" }
+                a.detail_cover = data.playlist.cover_uri.clone()
+                a.detail_key = if ptitle.is_empty() { a.detail_key.clone() } else { ptitle.clone() }
+                a.detail_tracks = data.tracks
+                a.detail_error = ""
+            } else {
+                a.detail_error = if reply.error.is_empty() { "Плейлист не загрузился" } else { reply.error.clone() }
+            }
+        }
+        JOB_ALBUM => {
+            if reply.id != a.detail_job_id { return }
+            a.detail_loading = false
+            if reply.ok {
+                let data = parse_album_data(reply.body)
+                let atitle = data.album.title.clone()
+                a.detail_title = atitle.clone()
+                a.detail_subtitle = if data.album.artists.is_empty() { plural_tracks(data.tracks.len()) } else { "${data.album.artists} • ${plural_tracks(data.tracks.len())}" }
+                a.detail_cover = data.album.cover_uri.clone()
+                a.detail_key = if atitle.is_empty() { a.detail_key.clone() } else { atitle.clone() }
+                a.detail_tracks = data.tracks
+                a.detail_error = ""
+            } else {
+                a.detail_error = if reply.error.is_empty() { "Альбом не загрузился" } else { reply.error.clone() }
+            }
+        }
+        JOB_STREAM => {
+            if reply.id != a.stream_job_id { return }
+            a.stream_loading = false
+            if reply.ok {
+                let matches = if a.current is .Some(t) { t.id == a.stream_pending_id } else { false }
+                if matches {
+                    let opened = a.player.open(reply.body, a.stream_pending_id.clone())
+                    if !opened {
+                        let err = if a.player.error.is_empty() { "Не удалось запустить поток" } else { a.player.error.clone() }
+                        a.show_toast(err)
+                    }
+                }
+            } else {
+                let why = if reply.error.is_empty() { "Не удалось получить поток" } else { reply.error.clone() }
+                a.show_toast("Ошибка воспроизведения: $why")
+            }
+        }
+        JOB_DEVICE_CODE => {
+            if reply.ok {
+                let code = parse_device_code(reply.body)
+                if code.device_code.is_empty() {
+                    a.login_phase = 3u32
+                    a.login_error = "Сервер не выдал код устройства"
+                } else {
+                    a.login_user_code = code.user_code
+                    a.login_verification_url = code.verification_url
+                    a.login_device_code = code.device_code
+                    a.login_interval = code.interval
+                    a.login_phase = 2u32
+                    a.login_error = ""
+                    a.login_poll_inflight = false
+                    a.login_next_poll_ms = a.now_ms + code.interval * 1000u64
+                    a.login_expires_ms = a.now_ms + code.expires_in * 1000u64
+                }
+            } else {
+                a.login_phase = 3u32
+                a.login_error = if reply.error.is_empty() { "Не удалось получить код" } else { reply.error.clone() }
+            }
+        }
+        JOB_DEVICE_POLL => {
+            a.login_poll_inflight = false
+            if !a.login_open { return }
+            if !reply.ok {
+                a.login_phase = 3u32
+                a.login_error = if reply.error.is_empty() { "Ошибка проверки кода" } else { reply.error.clone() }
+                return
+            }
+            let polled = parse_poll_token(reply.body)
+            if !polled.token.is_empty() {
+                if save_token(polled.token) {
+                    a.token = polled.token.clone()
+                    let _ = a.request(JOB_SET_TOKEN, a.token.clone(), 0u64)
+                    a.login_open = false
+                    a.login_phase = 0u32
+                    a.login_poll_inflight = false
+                    a.show_toast("Вход выполнен")
+                    a.begin_account()
+                } else {
+                    a.login_phase = 3u32
+                    a.login_error = "Не удалось сохранить токен"
+                }
+            } else if polled.pending {
+                let extra = if polled.error == "slow_down" { 5000u64 } else { 0u64 }
+                a.login_next_poll_ms = a.now_ms + a.login_interval * 1000u64 + extra
+            } else {
+                a.login_phase = 3u32
+                if polled.error == "access_denied" { a.login_error = "Доступ отклонён" }
+                else if polled.error == "expired_token" { a.login_error = "Код истёк — получите новый" }
+                else if polled.error == "invalid_grant" { a.login_error = "Код больше не действителен" }
+                else { a.login_error = "Ошибка авторизации: ${polled.error}" }
+            }
+        }
+        JOB_COVER => {
+            if reply.ok {
+                let slot = std.num.parse_u64(reply.aux) catch { _ => 0u64 }
+                if slot < 64u64 {
+                    if bloodkit.decode_cover(reply.body) is .Some(pixels) {
+                        let sx = (slot % 8u64) * 256u64
+                        let sy = (slot / 8u64) * 256u64
+                        gpu.write_cover(sx, sy, 256u64, pixels)
+                        for i in 0..a.covers.len() {
+                            if a.covers[i].slot == slot { a.covers[i].state = 2u8 }
+                        }
+                    } else {
+                        for i in 0..a.covers.len() {
+                            if a.covers[i].slot == slot { a.covers[i].state = 3u8 }
+                        }
+                    }
+                }
+            } else {
+                let slot = std.num.parse_u64(reply.aux) catch { _ => 0u64 }
+                for i in 0..a.covers.len() {
+                    if a.covers[i].slot == slot { a.covers[i].state = 3u8 }
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+pub fn App.ensure_cover(mut a: App, uri: str, size: str) -> Option<u64> {
+    if uri.is_empty() { return Option.None }
+    for e in a.covers {
+        if e.uri == uri {
+            if e.state == 2u8 { return Option.Some(e.slot) }
+            return Option.None
+        }
+    }
+    if a.covers.len() >= 64u64 { return Option.None }
+    let slot = a.covers.len()
+    a.covers.push(CoverEntry { uri: uri.clone(), slot, state: 1u8 })
+    let url = cover_url(uri, size)
+    let _ = a.request(JOB_COVER, url, slot)
+    Option.None
+}
+
+pub fn App.handle_events(mut a: App, events: [bloodkit.UiEvent], width: f32, height: f32)
+    needs { bloodkit.Mac, Av, std.sys.Process, std.sys.Env, std.sys.Fs } {
+    for ev in events {
+        match ev {
+            bloodkit.UiEvent.Key { code, text, mods } => a.handle_key(code, text, mods),
+            bloodkit.UiEvent.MouseDown { x, y } => a.handle_pointer_down(x, y),
+            bloodkit.UiEvent.MouseUp { x, y } => {
+                let _ = (x, y)
+                a.dragging = ACT_NONE
+            }
+            bloodkit.UiEvent.MouseDrag { x, y } => a.handle_drag(x),
+            bloodkit.UiEvent.RightClick { x, y } => {
+                let _ = (x, y)
+            }
+            bloodkit.UiEvent.Scroll { x, y, dx, dy } => {
+                let _ = (x, y, dx)
+                if !a.login_open && !a.now_open {
+                    let next = a.scroll_target - dy * 0.85
+                    a.scroll_target = std.f32.clamp(next, 0.0, a.max_scroll)
+                }
+            }
+        }
+    }
+    let _ = (width, height)
+}
+
+pub fn App.handle_key(mut a: App, code: u16, text: str, mods: u64) needs { bloodkit.Mac, Av } {
+    let cmd = (mods & 1048576u64) != 0u64 || (mods & 262144u64) != 0u64
+    if code == 53u16 {
+        if a.login_open {
+            if a.login_phase == 2u32 { return }
+            a.login_open = false
+            a.login_phase = 0u32
+        } else if a.now_open {
+            a.now_open = false
+        } else if a.queue_open {
+            a.queue_open = false
+        } else if a.search_focused {
+            a.search_focused = false
+        } else if a.screen == SCREEN_DETAIL {
+            a.screen = a.prev_screen
+            a.reset_scroll()
+        }
+        return
+    }
+    if cmd {
+        if code == 3u16 {
+            a.go_screen(SCREEN_SEARCH)
+            a.search_focused = true
+        } else if code == 18u16 { a.go_screen(SCREEN_HOME) }
+        else if code == 19u16 { a.go_screen(SCREEN_SEARCH) }
+        else if code == 20u16 { a.go_screen(SCREEN_LIBRARY) }
+        else if code == 21u16 { a.go_screen(SCREEN_SETTINGS) }
+        return
+    }
+    if a.search_focused && a.screen == SCREEN_SEARCH {
+        if code == 51u16 {
+            a.search_query = trim_last_char(a.search_query)
+            a.search_edit_ms = a.now_ms
+            if a.search_query.is_empty() {
+                a.search_results = SearchResults { tracks: [], albums: [], artists: [], playlists: [] }
+                a.search_loading = false
+                a.search_error = ""
+                a.search_last_query = ""
+                a.search_seq = 0u64
+            }
+            return
+        }
+        if code == 36u16 || code == 76u16 {
+            a.submit_search()
+            return
+        }
+        if code == 48u16 { return }
+        if text.len > 0u64 {
+            let clean = clean_input(text, 160u64)
+            if !clean.is_empty() {
+                if a.search_query.len + clean.len <= 160u64 {
+                    a.search_query.push(clean)
+                }
+                a.search_edit_ms = a.now_ms
+            }
+        }
+        return
+    }
+    if code == 49u16 { a.toggle_play() }
+    else if code == 45u16 { a.next_track() }
+    else if code == 35u16 { a.prev_track() }
+    else if code == 123u16 { a.player.seek(a.player.current_s - 5.0) }
+    else if code == 124u16 { a.player.seek(a.player.current_s + 5.0) }
+    else if code == 125u16 { a.player.set_volume(a.player.volume - 0.05) }
+    else if code == 126u16 { a.player.set_volume(a.player.volume + 0.05) }
+}
+
+fn clean_input(text: str, max_len: u64) -> str {
+    let out = ""
+    let at: u64 = 0u64
+    while at < text.len {
+        let d = std.text.decode_char(text, at)
+        let code: u32 = d.c
+        if code >= 32u32 && code != 127u32 {
+            if out.len + d.len > max_len { break }
+            std.text.push_char(mut out, d.c)
+        }
+        at += d.len
+    }
+    out
+}
+
+pub fn App.handle_pointer_down(mut a: App, x: f32, y: f32) needs { bloodkit.Mac, Av, std.sys.Process, std.sys.Env, std.sys.Fs } {
+    let n = a.hits.len()
+    let i: u64 = 0u64
+    while i < n {
+        let idx = n - 1u64 - i
+        if a.hits.get_view(idx) is .Some(h) {
+            if x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h {
+                let kind = h.kind
+                let va = h.a
+                let vb = h.b
+                let hid = h.id.clone()
+                let hx = h.x
+                let hw = h.w
+                if kind == ACT_SEEK {
+                    a.dragging = ACT_SEEK
+                    a.apply_seek(x, hx, hw)
+                    return
+                }
+                if kind == ACT_VOLUME {
+                    a.dragging = ACT_VOLUME
+                    a.apply_volume(x, hx, hw)
+                    return
+                }
+                if kind != ACT_NONE {
+                    a.perform_action(kind, va, vb, hid, x)
+                }
+                return
+            }
+        }
+        i += 1u64
+    }
+}
+
+pub fn App.handle_drag(mut a: App, x: f32) needs { bloodkit.Mac, Av } {
+    if a.dragging == ACT_SEEK {
+        a.apply_seek(x, a.seek_rect_x, a.seek_rect_w)
+    } else if a.dragging == ACT_VOLUME {
+        a.apply_volume(x, a.vol_rect_x, a.vol_rect_w)
+    }
+}
+
+fn App.apply_seek(mut a: App, x: f32, rect_x: f32, rect_w: f32) needs { bloodkit.Mac, Av } {
+    if rect_w <= 0.0 { return }
+    let frac = std.f32.clamp((x - rect_x) / rect_w, 0.0, 1.0)
+    let dur = if a.player.duration_s > 0.0 { a.player.duration_s } else { 0.0 }
+    if dur > 0.0 { a.player.seek(frac.to_f64() * dur) }
+}
+
+fn App.apply_volume(mut a: App, x: f32, rect_x: f32, rect_w: f32) needs { bloodkit.Mac, Av } {
+    if rect_w <= 0.0 { return }
+    let frac = std.f32.clamp((x - rect_x) / rect_w, 0.0, 1.0)
+    a.player.set_volume(frac)
+}
+
+pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
+    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs } {
+    a.frames += 1u64
+    a.now_ms = std.perf.now_ns() / 1_000_000u64
+    // Smooth scroll.
+    let diff = a.scroll_target - a.scroll
+    let factor = std.f32.min(1.0, dt * 16.0)
+    a.scroll += diff * factor
+    if std.f32.abs(diff) < 0.3 { a.scroll = a.scroll_target }
+
+    // Drain worker replies.
+    while true {
+        let incoming = a.replies.try_recv()
+        match move incoming {
+            .Ok(reply) => a.on_reply(mut gpu, reply),
+            .Err(.Empty) => break,
+            .Err(.Closed) => break,
+        }
+    }
+
+    // Deep-link (--screen detail): open the first playlist once the library arrives.
+    if a.screen == SCREEN_DETAIL && a.detail_req_uid == 0u64 && a.detail_req_kind == 0u64 && !a.library.playlists.is_empty() {
+        let first = a.library.playlists.get_cloned(0u64) ?? empty_playlist()
+        if first.uid != 0u64 { a.open_playlist(first.uid, first.kind) }
+    }
+
+    // Player clock and automatic track advance.
+    a.player.poll()
+    if a.player.is_finished() && a.player.playing && !a.stream_loading {
+        if a.repeat_mode == 2u64 {
+            a.player.seek(0.0)
+            a.player.play()
+        } else {
+            a.auto_next()
+        }
+    }
+
+    // Search debounce.
+    if a.screen == SCREEN_SEARCH && a.logged_in && !a.search_query.is_empty() {
+        let q = a.search_query.trim().clone()
+        if !q.is_empty() && q != a.search_last_query && a.now_ms >= a.search_edit_ms + 480u64 && !a.search_loading {
+            a.submit_search()
+        }
+    }
+
+    // Login device poll.
+    if a.login_open && a.login_phase == 2u32 && !a.login_poll_inflight {
+        if a.now_ms >= a.login_expires_ms {
+            a.login_phase = 3u32
+            a.login_error = "Код истёк — получите новый"
+            a.login_poll_inflight = false
+        } else if a.now_ms >= a.login_next_poll_ms {
+            a.login_poll_inflight = true
+            a.login_next_poll_ms = a.now_ms + a.login_interval * 1000u64
+            let _ = a.request(JOB_DEVICE_POLL, a.login_device_code.clone(), 0u64)
+        }
+    }
+    if !a.demo && !a.logged_in && !a.auth_loading && a.auth_error.is_empty() && a.token.is_empty() {
+        // No token: stay on the welcome screen without firing a network request.
+    }
+    if !a.toast.is_empty() && a.now_ms > a.toast_until_ms { a.toast = "" }
+}
