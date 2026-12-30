@@ -92,11 +92,26 @@ fn register_bundled_fonts() needs { bloodkit.Mac, bloodkit.CoreText, std.sys.Env
 
 fn run_app() -> u8
     needs { bloodkit.Mac, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, Av, objc.AutoreleasePool,
+            std.Unsafe, UrlFfi,
             std.sys.Host, std.tasks.Tasks, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Clock } {
     let opts = parse_options()
     let token = load_token()
     let covers = prepare_dirs()
+    let lock_path = "${config_dir()}/instance.lock"
+    let lock_opt: Option<std.sys.Fs.Lock> = try { std.sys.Fs.try_lock_path(lock_path, .Exclusive)? } catch { _ => Option.None }
+    let lock = match lock_opt {
+        .Some(l) => l,
+        .None => {
+            let url = startup_url()
+            if !url.is_empty() { let _ = forward_url_to_primary(url) }
+            return 0u8
+        }
+    }
+    defer std.sys.Fs.Lock.release(move lock)
     register_bundled_fonts()
+    let url_box = install_url_handler()
+    let initial_url = startup_url()
+    if !initial_url.is_empty() { push_url_box(url_box, initial_url) }
     let result_code = 0u8
 
     scope {
@@ -116,6 +131,7 @@ fn run_app() -> u8
         let cover_worker = fork { net_worker(cover_rx, replies_tx2, token.clone(), covers.clone(), cfg_dir.clone(), false); }
 
         let app = App.new(move jobs_sink, move cover_jobs_sink, move replies_rx, token.clone(), covers.clone(), false, opts.screen, opts.light, opts.clicktest, opts.benchmark)
+        app.url_box = url_box
         if !token.is_empty() {
             app.begin_account()
         }
@@ -170,7 +186,8 @@ fn run_app() -> u8
 pub fn main() -> u8 {
     provide {
         bloodkit.Mac, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, Av,
-        objc.Runtime, objc.DarwinAutoreleasePool, std.sys.Host, std.tasks.PoolTasks,
+        objc.Runtime, objc.DarwinAutoreleasePool, std.Unsafe, UrlFfi,
+        std.sys.Host, std.tasks.PoolTasks,
     } {
         run_app()
     }

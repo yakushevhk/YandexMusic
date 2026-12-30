@@ -31,6 +31,9 @@ pub const JOB_WAVE_START: u64 = 19u64
 pub const JOB_WAVE_MORE: u64 = 20u64
 pub const JOB_LYRICS: u64 = 21u64
 pub const JOB_WAVE_FEEDBACK: u64 = 22u64
+pub const JOB_PINS: u64 = 23u64
+pub const JOB_PIN_TOGGLE: u64 = 24u64
+pub const JOB_SET_UID: u64 = 25u64
 
 pub struct NetJob {
     pub id: u64
@@ -115,7 +118,42 @@ fn friendly_http(status: u64) -> str {
     "Сервер не отвечает (HTTP ${status})".clone()
 }
 
-fn curl_run(method: str, url: str, auth_conf: str, form: str, use_auth: bool) -> HttpResult needs { std.sys.Process } {
+fn make_uuid() -> str needs { std.sys.Clock } {
+    let seed = "${std.perf.now_ns()}:${std.os.current_pid()}"
+    let raw = std.enc.hex_32(std.crypto.sha256(std.bytes.of_str(seed)))
+    "${raw[0..8]}-${raw[8..12]}-4${raw[13..16]}-8${raw[17..20]}-${raw[20..32]}"
+}
+
+fn request_id() -> str needs { std.sys.Clock } {
+    let seed = "${std.perf.now_ns()}:${std.os.current_pid()}"
+    let raw = std.enc.hex_32(std.crypto.sha256(std.bytes.of_str(seed)))
+    "${raw[0..8]}-${raw[8..12]}-4${raw[13..16]}-8${raw[17..20]}-${raw[20..32]}"
+}
+
+fn device_header_value(cfg_dir: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    let dir = cfg_dir.clone()
+    let uuid_path = "$dir/device_uuid"
+    let id_path = "$dir/device_id"
+    let uuid = read_token_file(uuid_path.clone())
+    if uuid.is_empty() {
+        let fresh = make_uuid()
+        let _ = try { std.sys.Fs.make_dir_all(dir.clone())? } catch { _ => () }
+        let _ = try { std.sys.Fs.write(uuid_path.clone(), std.bytes.of_str(fresh.clone()))? } catch { _ => () }
+        let _ = run_tool("/bin/chmod", ["600".clone(), uuid_path]);
+        uuid = fresh
+    }
+    let dev_id = read_token_file(id_path.clone())
+    if dev_id.is_empty() {
+        let hash = std.enc.hex_32(std.crypto.sha256(std.bytes.of_str("${uuid}:darwin")))
+        let _ = try { std.sys.Fs.make_dir_all(dir.clone())? } catch { _ => () }
+        let _ = try { std.sys.Fs.write(id_path.clone(), std.bytes.of_str(hash.clone()))? } catch { _ => () }
+        let _ = run_tool("/bin/chmod", ["600".clone(), id_path]);
+        dev_id = hash
+    }
+    "manufacturer=; model=; uuid=${uuid}; os=darwin; os_version=; device_id=${dev_id}; clid=0"
+}
+
+fn curl_run(method: str, url: str, auth_conf: str, form: str, use_auth: bool) -> HttpResult needs { std.sys.Process, std.sys.Clock } {
     let cmd = std.sys.command("/usr/bin/curl")
     cmd.args.push("-q".clone())
     cmd.args.push("-sS".clone())
@@ -133,18 +171,22 @@ fn curl_run(method: str, url: str, auth_conf: str, form: str, use_auth: bool) ->
     cmd.args.push("x-yandex-music-without-invocation-info: 1")
     cmd.args.push("-H".clone())
     cmd.args.push("Accept-Language: ru".clone())
+    cmd.args.push("-H".clone())
+    cmd.args.push("x-request-id: ${request_id()}")
     if use_auth && !auth_conf.is_empty() {
-        // The OAuth token lives in a 0600 curl config file, never in argv.
+        // The OAuth token and device identity live in a 0600 curl config file, never in argv.
         cmd.args.push("-K".clone())
         cmd.args.push(auth_conf.clone())
     }
     if method == "POST" {
         cmd.args.push("-X".clone())
         cmd.args.push("POST".clone())
-        cmd.args.push("-H".clone())
-        cmd.args.push("Content-Type: application/x-www-form-urlencoded".clone())
-        cmd.args.push("--data-raw".clone())
-        cmd.args.push(form.clone())
+        if !form.is_empty() {
+            cmd.args.push("-H".clone())
+            cmd.args.push("Content-Type: application/x-www-form-urlencoded".clone())
+            cmd.args.push("--data-raw".clone())
+            cmd.args.push(form.clone())
+        }
     }
     cmd.args.push("-w".clone())
     cmd.args.push("\n__YM_STATUS__%{http_code}".clone())
@@ -179,19 +221,23 @@ fn replied(job: NetJob, move r: HttpResult, ok: bool, aux: str) -> NetReply {
     NetReply { id: job.id, kind: job.kind, ok, status: r.status, body: r.body, aux: aux.clone(), error: msg, epoch: job.epoch }
 }
 
-fn get_api(job: NetJob, path: str, auth_conf: str) -> NetReply needs { std.sys.Process } {
+fn get_api(job: NetJob, path: str, auth_conf: str) -> NetReply needs { std.sys.Process, std.sys.Clock } {
     let r = curl_run("GET", "${API_BASE}${path}", auth_conf, "", true)
     let ok = r.ran && r.status >= 200u64 && r.status < 300u64
     if ok { replied(job, move r, true, "") } else { failed(job, move r) }
 }
 
-fn post_api(job: NetJob, path: str, auth_conf: str, form: str) -> NetReply needs { std.sys.Process } {
+fn post_api(job: NetJob, path: str, auth_conf: str, form: str) -> NetReply needs { std.sys.Process, std.sys.Clock } {
     let r = curl_run("POST", "${API_BASE}${path}", auth_conf, form, true)
     let ok = r.ran && r.status >= 200u64 && r.status < 300u64
     if ok { replied(job, move r, true, "") } else { failed(job, move r) }
 }
 
-fn curl_json(url: str, auth_conf: str, body: str) -> HttpResult needs { std.sys.Process } {
+fn curl_json(url: str, auth_conf: str, body: str) -> HttpResult needs { std.sys.Process, std.sys.Clock } {
+    curl_json_method("POST", url, auth_conf, body)
+}
+
+fn curl_json_method(method: str, url: str, auth_conf: str, body: str) -> HttpResult needs { std.sys.Process, std.sys.Clock } {
     let cmd = std.sys.command("/usr/bin/curl")
     cmd.args.push("-q".clone())
     cmd.args.push("-sS".clone())
@@ -209,16 +255,20 @@ fn curl_json(url: str, auth_conf: str, body: str) -> HttpResult needs { std.sys.
     cmd.args.push("x-yandex-music-without-invocation-info: 1")
     cmd.args.push("-H".clone())
     cmd.args.push("Accept-Language: ru".clone())
+    cmd.args.push("-H".clone())
+    cmd.args.push("x-request-id: ${request_id()}")
     if !auth_conf.is_empty() {
         cmd.args.push("-K".clone())
         cmd.args.push(auth_conf.clone())
     }
     cmd.args.push("-X".clone())
-    cmd.args.push("POST".clone())
-    cmd.args.push("-H".clone())
-    cmd.args.push("Content-Type: application/json".clone())
-    cmd.args.push("--data-raw".clone())
-    cmd.args.push(body.clone())
+    cmd.args.push(method.clone())
+    if !body.is_empty() {
+        cmd.args.push("-H".clone())
+        cmd.args.push("Content-Type: application/json".clone())
+        cmd.args.push("--data-raw".clone())
+        cmd.args.push(body.clone())
+    }
     cmd.args.push("-w".clone())
     cmd.args.push("\n__YM_STATUS__%{http_code}".clone())
     cmd.args.push(url.clone())
@@ -253,10 +303,71 @@ fn split_once(s: str, sep: u8) -> (str, str) {
     (s.clone(), "".clone())
 }
 
+/// Multipart form POST used by the official POST /tracks endpoint (FormData).
+fn curl_form(url: str, auth_conf: str, fields: Vec<str>) -> HttpResult needs { std.sys.Process, std.sys.Clock } {
+    let cmd = std.sys.command("/usr/bin/curl")
+    cmd.args.push("-q".clone())
+    cmd.args.push("-sS".clone())
+    cmd.args.push("-L".clone())
+    cmd.args.push("--max-time".clone())
+    cmd.args.push("30".clone())
+    cmd.args.push("--connect-timeout".clone())
+    cmd.args.push("8".clone())
+    cmd.args.push("--max-filesize".clone())
+    cmd.args.push("67108864".clone())
+    cmd.args.push("--compressed".clone())
+    cmd.args.push("-H".clone())
+    cmd.args.push("x-yandex-music-client: ${DESKTOP_CLIENT}")
+    cmd.args.push("-H".clone())
+    cmd.args.push("x-yandex-music-without-invocation-info: 1")
+    cmd.args.push("-H".clone())
+    cmd.args.push("Accept-Language: ru".clone())
+    cmd.args.push("-H".clone())
+    cmd.args.push("x-request-id: ${request_id()}")
+    if !auth_conf.is_empty() {
+        cmd.args.push("-K".clone())
+        cmd.args.push(auth_conf.clone())
+    }
+    for field in fields {
+        cmd.args.push("-F".clone())
+        cmd.args.push(field.clone())
+    }
+    cmd.args.push("-w".clone())
+    cmd.args.push("\n__YM_STATUS__%{http_code}".clone())
+    cmd.args.push(url.clone())
+    cmd.timeout_ns = 35_000_000_000u64
+    let out = try { std.sys.Process.run_status(cmd)? } catch {
+        std.sys.IoError { .. } => return HttpResult { ran: false, status: 0u64, body: "", error: "Нет соединения с интернетом".clone() }
+    }
+    let text = out.stdout
+    let marker = match find_last(text, "__YM_STATUS__") {
+        .Some(m) => m,
+        .None => return HttpResult { ran: false, status: 0u64, body: "", error: "Нет соединения с интернетом".clone() },
+    }
+    let cut = if marker > 0u64 && text.byte(marker - 1u64) == 10u8 { marker - 1u64 } else { marker }
+    let body_out = if cut <= text.len { text[0..cut].clone() } else { text.clone() }
+    let tail_start = marker + 13u64
+    let tail = if tail_start <= text.len { text[tail_start..].trim().clone() } else { "" }
+    let status = std.num.parse_u64(tail) catch { _ => 0u64 }
+    if status == 0u64 {
+        return HttpResult { ran: false, status: 0u64, body: body_out, error: "Нет соединения с интернетом".clone() }
+    }
+    HttpResult { ran: true, status, body: body_out, error: "" }
+}
+
 fn handle_job(job: NetJob, auth_conf: str, cover_dir: str) -> NetReply
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs } {
     match job.kind {
-        JOB_ACCOUNT => get_api(job, "/account/status", auth_conf.clone()),
+        JOB_ACCOUNT => {
+            let about = curl_run("GET", "${API_BASE}/account/about", auth_conf.clone(), "", true)
+            if about.ran && about.status >= 200u64 && about.status < 300u64 {
+                replied(job, move about, true, "")
+            } else if about.status == 404u64 || about.status == 400u64 || about.status == 405u64 {
+                get_api(job, "/account/status", auth_conf.clone())
+            } else {
+                failed(job, move about)
+            }
+        }
         JOB_HOME => {
             let landing = curl_run("GET", "${API_BASE}/landing3?blocks=personalplaylists,new-releases,new-playlists&eitherUserId=10254713668400548221", auth_conf.clone(), "", true)
             let chart = curl_run("GET", "${API_BASE}/landing3/chart", auth_conf.clone(), "", true)
@@ -268,28 +379,75 @@ fn handle_job(job: NetJob, auth_conf: str, cover_dir: str) -> NetReply
                 failed(job, move landing)
             }
         }
-        JOB_SEARCH => get_api(job, "/search?text=${url_encode(job.arg)}&nocorrect=False&type=all&page=0&playlist-in-best=True", auth_conf.clone()),
+        JOB_SEARCH => {
+            let path = "/search/instant/mixed?text=${url_encode(job.arg)}&type=album,artist,playlist,track,ugc_track,wave,podcast,podcast_episode,clip,concert&page=0&pageSize=36&withLikesCount=true&withBestResults=true"
+            get_api(job, path, auth_conf.clone())
+        }
         JOB_USER_PLAYLISTS => get_api(job, "/users/${job.arg}/playlists/list", auth_conf.clone()),
         JOB_LIKED_TRACKS => {
             let uid = job.arg.clone()
+            // Official collection sync first; fallback to legacy likes endpoint for compatibility.
+            let sync = curl_json("${API_BASE}/collection/sync", auth_conf.clone(), "{\"likedTracks\":{\"allValuesRequired\":true}}")
+            if sync.ran && sync.status >= 200u64 && sync.status < 300u64 {
+                let ids = parse_collection_liked_track_ids(sync.body)
+                if ids.is_empty() {
+                    let empty = HttpResult { ran: true, status: 200u64, body: "[]", error: "" }
+                    return replied(job, move empty, true, "")
+                }
+                let chunks: Vec<str> = []
+                let start: u64 = 0u64
+                while start < ids.len() {
+                    let slice = likes_query_slice(ids.clone(), start)
+                    if slice.is_empty() { break }
+                    let fields: Vec<str> = []
+                    for id in slice.split(",") {
+                        if !id.is_empty() { fields.push("trackIds=${id}") }
+                    }
+                    fields.push("removeDuplicates=false".clone())
+                    fields.push("withProgress=true".clone())
+                    let got = curl_form("${API_BASE}/tracks", auth_conf.clone(), fields)
+                    if !got.ran || got.status < 200u64 || got.status >= 300u64 {
+                        return failed(job, move got)
+                    }
+                    if !got.body.trim().is_empty() { chunks.push(got.body) }
+                    start += 100u64
+                }
+                let merged = merge_result_arrays(chunks)
+                let done = HttpResult { ran: true, status: 200u64, body: merged, error: "" }
+                return replied(job, move done, true, "")
+            }
             let likes = curl_run("GET", "${API_BASE}/users/${uid}/likes/tracks?if-modified-since-revision=0", auth_conf.clone(), "", true)
             if !likes.ran || likes.status < 200u64 || likes.status >= 300u64 { return failed(job, move likes) }
             let ids = parse_liked_ids(likes.body)
             let query = likes_query_from_ids(ids)
             if query.is_empty() {
                 let empty = HttpResult { ran: true, status: 200u64, body: "{\"result\":[]}", error: "" }
-                return replied(job, empty, true, "")
+                return replied(job, move empty, true, "")
             }
             let form = "track-ids=${url_encode(query)}&with-positions=True"
             post_api(job, "/tracks", auth_conf.clone(), form)
         }
-        JOB_LIKED_ALBUMS => get_api(job, "/users/${job.arg}/likes/albums?rich=True", auth_conf.clone()),
-        JOB_LIKED_ARTISTS => get_api(job, "/users/${job.arg}/likes/artists?rich=True", auth_conf.clone()),
-        JOB_PLAYLIST => get_api(job, "/users/${job.arg}/playlists/${job.arg2}", auth_conf.clone()),
-        JOB_ALBUM => get_api(job, "/albums/${url_encode(job.arg)}/with-tracks", auth_conf.clone()),
+        JOB_LIKED_ALBUMS => {
+            let page = curl_run("GET", "${API_BASE}/users/${job.arg}/likes/albums/page?rich=true&page=0&pageSize=100", auth_conf.clone(), "", true)
+            if page.ran && page.status >= 200u64 && page.status < 300u64 {
+                replied(job, move page, true, "")
+            } else {
+                get_api(job, "/users/${job.arg}/likes/albums?rich=True", auth_conf.clone())
+            }
+        }
+        JOB_LIKED_ARTISTS => {
+            let page = curl_run("GET", "${API_BASE}/users/${job.arg}/likes/artists/page?page=0&pageSize=100", auth_conf.clone(), "", true)
+            if page.ran && page.status >= 200u64 && page.status < 300u64 {
+                replied(job, move page, true, "")
+            } else {
+                get_api(job, "/users/${job.arg}/likes/artists?rich=True", auth_conf.clone())
+            }
+        }
+        JOB_PLAYLIST => get_api(job, "/users/${job.arg}/playlists/${job.arg2}?resumeStream=false&richTracks=true&page=0&pageSize=100", auth_conf.clone()),
+        JOB_ALBUM => get_api(job, "/albums/${url_encode(job.arg)}/with-tracks?resumeStream=true&richTracks=true&withListeningFinished=true&page=0&pageSize=100", auth_conf.clone()),
         JOB_ARTIST => {
-            let info = curl_run("GET", "${API_BASE}/artists/${url_encode(job.arg)}", auth_conf.clone(), "", true)
-            let tracks = curl_run("GET", "${API_BASE}/artists/${url_encode(job.arg)}/tracks?page=0&page-size=50", auth_conf.clone(), "", true)
+            let info = curl_run("GET", "${API_BASE}/artists/${url_encode(job.arg)}/info", auth_conf.clone(), "", true)
+            let tracks = curl_run("GET", "${API_BASE}/artists/${url_encode(job.arg)}/tracks?page=0&pageSize=50", auth_conf.clone(), "", true)
             let tracks_ok = tracks.ran && tracks.status >= 200u64 && tracks.status < 300u64
             let info_ok = info.ran && info.status >= 200u64 && info.status < 300u64
             if tracks_ok {
@@ -306,8 +464,11 @@ fn handle_job(job: NetJob, auth_conf: str, cover_dir: str) -> NetReply
         JOB_LIKE_TRACK => {
             let (track_id, op) = split_once(job.arg.clone(), 124u8)
             let uid = job.arg2
-            let action = if op == "like" { "add-multiple" } else { "remove" }
-            let r = curl_run("POST", "${API_BASE}/users/${uid}/likes/tracks/${action}", auth_conf.clone(), "track-ids=${url_encode(track_id)}", true)
+            let r = if op == "like" {
+                curl_run("POST", "${API_BASE}/users/${uid}/likes/tracks/add?track-id=${url_encode(track_id)}", auth_conf.clone(), "", true)
+            } else {
+                curl_run("POST", "${API_BASE}/users/${uid}/likes/tracks/${url_encode(track_id)}/remove", auth_conf.clone(), "", true)
+            }
             let ok = r.ran && r.status >= 200u64 && r.status < 300u64
             if ok {
                 NetReply { id: job.id, kind: job.kind, ok: true, status: r.status, body: r.body, aux: job.arg.clone(), error: "", epoch: job.epoch }
@@ -321,8 +482,29 @@ fn handle_job(job: NetJob, auth_conf: str, cover_dir: str) -> NetReply
             let r = if op == "dislike" {
                 curl_run("POST", "${API_BASE}/users/${uid}/dislikes/tracks/add?track-id=${url_encode(track_id)}", auth_conf.clone(), "", true)
             } else {
-                curl_run("POST", "${API_BASE}/users/${uid}/dislikes/tracks/remove", auth_conf.clone(), "track-ids=${url_encode(track_id)}", true)
+                curl_run("POST", "${API_BASE}/users/${uid}/dislikes/tracks/${url_encode(track_id)}/remove", auth_conf.clone(), "", true)
             }
+            let ok = r.ran && r.status >= 200u64 && r.status < 300u64
+            if ok {
+                NetReply { id: job.id, kind: job.kind, ok: true, status: r.status, body: r.body, aux: job.arg.clone(), error: "", epoch: job.epoch }
+            } else {
+                failed(job, move r)
+            }
+        }
+        JOB_PINS => get_api(job, "/pins", auth_conf.clone()),
+        JOB_PIN_TOGGLE => {
+            // arg = "type|id|uid|playlistKind|action" (pin/unpin)
+            let mut_rest = job.arg.clone()
+            let (typ, rest1) = split_once(mut_rest, 124u8)
+            let (id, rest2) = split_once(rest1, 124u8)
+            let (uid_s, rest3) = split_once(rest2, 124u8)
+            let (kind_s, action) = split_once(rest3, 124u8)
+            let uid = std.num.parse_u64(uid_s.trim()) catch { _ => 0u64 }
+            let pkind = std.num.parse_u64(kind_s.trim()) catch { _ => 0u64 }
+            let path = if typ == "album" { "/pin/album" } else if typ == "playlist" { "/pin/playlist" } else if typ == "artist" { "/pin/artist" } else { "/pin/wave" }
+            let body = if typ == "playlist" { "{\"uid\":${uid},\"kind\":${pkind}}" } else if typ == "wave" { "{\"seeds\":[\"${url_encode(id.clone())}\"]}" } else { "{\"id\":\"${url_encode(id.clone())}\"}" }
+            let method = if action == "pin" { "PUT" } else { "DELETE" }
+            let r = curl_json_method(method, "${API_BASE}${path}", auth_conf.clone(), body)
             let ok = r.ran && r.status >= 200u64 && r.status < 300u64
             if ok {
                 NetReply { id: job.id, kind: job.kind, ok: true, status: r.status, body: r.body, aux: job.arg.clone(), error: "", epoch: job.epoch }
@@ -384,7 +566,7 @@ fn handle_job(job: NetJob, auth_conf: str, cover_dir: str) -> NetReply
         }
         JOB_WAVE_START => {
             let seed = if job.arg.is_empty() { "user:onyourwave".clone() } else { job.arg.clone() }
-            let body = "{\"seeds\":[\"${seed}\"],\"queue\":[],\"includeTracksInResponse\":true}"
+            let body = "{\"seeds\":[\"${seed}\"],\"queue\":[],\"includeTracksInResponse\":true,\"includeWaveModel\":true,\"interactive\":true}"
             let r = curl_json("${API_BASE}/rotor/session/new", auth_conf.clone(), body)
             let ok = r.ran && r.status >= 200u64 && r.status < 300u64
             if ok { replied(job, move r, true, "") } else { failed(job, move r) }
@@ -496,11 +678,19 @@ fn handle_job(job: NetJob, auth_conf: str, cover_dir: str) -> NetReply
 
 pub fn net_worker(rx: std.sync.Receiver<NetJob>, tx: std.sync.Sink<NetReply>, initial_token: str, cover_dir: str, cfg_dir: str, manage_auth: bool)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs } {
-    let auth_conf = if manage_auth { write_auth_conf(cfg_dir.clone(), initial_token.clone()) } else { "".clone() }
+    let auth_token = initial_token.clone()
+    let auth_uid = ""
+    let auth_conf = if manage_auth { write_auth_conf(cfg_dir.clone(), auth_token.clone(), auth_uid.clone()) } else { "".clone() }
     while true {
         let job = try { rx.recv()? } catch { _ => break }
         if job.kind == JOB_SET_TOKEN {
-            if manage_auth { auth_conf = write_auth_conf(cfg_dir.clone(), job.arg.clone()) }
+            auth_token = job.arg.clone()
+            auth_uid = ""
+            if manage_auth { auth_conf = write_auth_conf(cfg_dir.clone(), auth_token.clone(), auth_uid.clone()) }
+            let _ = tx.try_send(NetReply { id: job.id, kind: job.kind, ok: true, status: 200u64, body: "", aux: "", error: "", epoch: job.epoch })
+        } else if job.kind == JOB_SET_UID {
+            auth_uid = job.arg.trim().clone()
+            if manage_auth { auth_conf = write_auth_conf(cfg_dir.clone(), auth_token.clone(), auth_uid.clone()) }
             let _ = tx.try_send(NetReply { id: job.id, kind: job.kind, ok: true, status: 200u64, body: "", aux: "", error: "", epoch: job.epoch })
         } else {
             let reply = handle_job(job, auth_conf.clone(), cover_dir)
@@ -510,7 +700,7 @@ pub fn net_worker(rx: std.sync.Receiver<NetJob>, tx: std.sync.Sink<NetReply>, in
     if manage_auth { remove_auth_conf(auth_conf) }
 }
 
-fn write_auth_conf(cfg_dir: str, token: str) -> str needs { std.sys.Fs, std.sys.Process } {
+fn write_auth_conf(cfg_dir: str, token: str, uid: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Clock } {
     let dir = cfg_dir.clone()
     let path = "$dir/curl-auth.conf"
     if token.is_empty() {
@@ -521,7 +711,12 @@ fn write_auth_conf(cfg_dir: str, token: str) -> str needs { std.sys.Fs, std.sys.
     let _ = run_tool("/bin/chmod", ["700".clone(), dir.clone()])
     let tmp = "$dir/curl-auth.conf.tmp"
     let _ = try { std.sys.Fs.remove(tmp.clone())? } catch { _ => () }
-    let content = "header = \"Authorization: OAuth ${token}\"\n"
+    let device = device_header_value(dir.clone())
+    let content = if uid.is_empty() {
+        "header = \"Authorization: OAuth ${token}\"\nheader = \"x-yandex-music-device: ${device}\"\n"
+    } else {
+        "header = \"Authorization: OAuth ${token}\"\nheader = \"x-yandex-music-device: ${device}\"\nheader = \"x-yandex-music-multi-auth-user-id: ${uid}\"\n"
+    }
     let written = try { std.sys.Fs.write(tmp.clone(), std.bytes.of_str(content))? } catch { _ => return "".clone() }
     let _ = written
     if !run_tool("/bin/chmod", ["600".clone(), tmp.clone()]) {
@@ -579,8 +774,21 @@ pub fn load_token() -> str needs { std.sys.Env, std.sys.Fs } {
         let trimmed = t.trim()
         if !trimmed.is_empty() { return trimmed.clone() }
     }
-    let own = read_token_file("${config_dir()}/token")
-    if !own.is_empty() { return own }
+    let dir = config_dir()
+    let own = read_token_file("$dir/token")
+    if !own.is_empty() {
+        let expires = read_token_file("$dir/token_expires")
+        if !expires.is_empty() {
+            let at = std.num.parse_u64(expires.trim()) catch { _ => 0u64 }
+            let now = (std.perf.now_ns() / 1_000_000_000u64)
+            if oauth_token_expired(at, now) {
+                let _ = try { std.sys.Fs.remove("$dir/token")? } catch { _ => () }
+                let _ = try { std.sys.Fs.remove("$dir/token_expires")? } catch { _ => () }
+                return "".clone()
+            }
+        }
+        return own
+    }
     if std.sys.Env.var("HOME") is .Some(home) {
         let h = home.trim()
         let rust_mac = read_token_file("$h/Library/Application Support/yandexfast/token")
@@ -592,6 +800,12 @@ pub fn load_token() -> str needs { std.sys.Env, std.sys.Fs } {
 }
 
 pub fn save_token(token: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    save_token_expiring(token, 0u64)
+}
+
+/// Saves token with optional Unix expiry (0 = no expiry). The token remains in
+/// a 0600 file and the expiry metadata lives beside it.
+pub fn save_token_expiring(token: str, expires_at_sec: u64) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     let trimmed = token.trim()
     if trimmed.is_empty() || trimmed.len > 8192u64 { return false }
     let dir = config_dir()
@@ -605,6 +819,18 @@ pub fn save_token(token: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.P
     let _ = written
     if !run_tool("/bin/chmod", ["600".clone(), tmp.clone()]) { return false }
     if !run_tool("/bin/mv", ["-f".clone(), tmp.clone(), path.clone()]) { return false }
+    let exp_path = "$dir/token_expires"
+    if expires_at_sec > 0u64 {
+        let exp_tmp = "$dir/token_expires.tmp"
+        let _ = try { std.sys.Fs.remove(exp_tmp.clone())? } catch { _ => () }
+        let exp_text = "${expires_at_sec}"
+        let wrote = try { std.sys.Fs.write(exp_tmp.clone(), std.bytes.of_str(exp_text))? } catch { _ => return false }
+        let _ = wrote
+        if !run_tool("/bin/chmod", ["600".clone(), exp_tmp.clone()]) { return false }
+        if !run_tool("/bin/mv", ["-f".clone(), exp_tmp.clone(), exp_path]) { return false }
+    } else {
+        let _ = try { std.sys.Fs.remove(exp_path)? } catch { _ => () }
+    }
     let _ = try { std.sys.Fs.remove("$dir/logged_out")? } catch { _ => () }
     true
 }
@@ -619,8 +845,96 @@ pub fn clear_token() -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } 
     if !run_tool("/bin/chmod", ["600".clone(), marker]) { return false }
     let path = "$dir/token"
     let _ = try { std.sys.Fs.remove(path)? } catch { _ => () }
+    let _ = try { std.sys.Fs.remove("$dir/token_expires")? } catch { _ => () }
+    let _ = try { std.sys.Fs.remove("$dir/oauth_state")? } catch { _ => () }
     let _ = remove_auth_conf("$dir/curl-auth.conf".clone())
     true
+}
+
+pub struct OAuthPending {
+    pub state: str
+    pub started_ms: u64
+}
+
+pub fn save_oauth_pending(state: str, started_ms: u64) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let trimmed = state.trim()
+    if trimmed.is_empty() || trimmed.len > 256u64 { return false }
+    let dir = config_dir()
+    let made = try { std.sys.Fs.make_dir_all(dir.clone())? } catch { _ => return false }
+    let _ = made
+    let _ = run_tool("/bin/chmod", ["700".clone(), dir.clone()])
+    let path = "$dir/oauth_state"
+    let tmp = "$dir/oauth_state.tmp"
+    let _ = try { std.sys.Fs.remove(tmp.clone())? } catch { _ => () }
+    let text = "${trimmed}\n${started_ms}\n"
+    let wrote = try { std.sys.Fs.write(tmp.clone(), std.bytes.of_str(text))? } catch { _ => return false }
+    let _ = wrote
+    if !run_tool("/bin/chmod", ["600".clone(), tmp.clone()]) { return false }
+    if !run_tool("/bin/mv", ["-f".clone(), tmp.clone(), path]) { return false }
+    true
+}
+
+pub fn load_oauth_pending() -> OAuthPending needs { std.sys.Env, std.sys.Fs } {
+    let out = OAuthPending { state: "", started_ms: 0u64 }
+    let path = "${config_dir()}/oauth_state"
+    let exists = std.sys.Fs.exists(path.clone()) catch { _ => false }
+    if !exists { return out }
+    let text = try { std.sys.Fs.read_text(path)? } catch { _ => return out }
+    let state = ""
+    let started: u64 = 0u64
+    let idx: u64 = 0u64
+    for line in std.text.lines(text) {
+        let trimmed = line.trim()
+        if idx == 0u64 { state = trimmed.clone() }
+        else if idx == 1u64 { started = std.num.parse_u64(trimmed) catch { _ => 0u64 } }
+        idx += 1u64
+    }
+    OAuthPending { state, started_ms: started }
+}
+
+pub fn clear_oauth_pending() needs { std.sys.Env, std.sys.Fs } {
+    let path = "${config_dir()}/oauth_state"
+    let _ = try { std.sys.Fs.remove(path)? } catch { _ => () }
+}
+
+/// Returns the first URL argument (`yandexmusic://...` or `music-application://...`)
+/// passed at process launch, if any.
+pub fn startup_url() -> str needs { std.sys.Env } {
+    let args = std.os.args()
+    for arg in args {
+        let low = arg.trim().ascii_lower_str()
+        if low.starts_with("yandexmusic://") || low.starts_with("music-application://") {
+            return arg.trim().clone()
+        }
+    }
+    "".clone()
+}
+
+/// Hands a URL to an already-running primary instance via the config dir.
+pub fn forward_url_to_primary(url: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let trimmed = url.trim()
+    if trimmed.is_empty() { return false }
+    let dir = config_dir()
+    let made = try { std.sys.Fs.make_dir_all(dir.clone())? } catch { _ => return false }
+    let _ = made
+    let _ = run_tool("/bin/chmod", ["700".clone(), dir.clone()])
+    let path = "$dir/incoming_url"
+    let tmp = "$dir/incoming_url.tmp"
+    let _ = try { std.sys.Fs.remove(tmp.clone())? } catch { _ => () }
+    let wrote = try { std.sys.Fs.write(tmp.clone(), std.bytes.of_str(trimmed))? } catch { _ => return false }
+    let _ = wrote
+    let _ = run_tool("/bin/chmod", ["600".clone(), tmp.clone()])
+    if !run_tool("/bin/mv", ["-f".clone(), tmp.clone(), path]) { return false }
+    true
+}
+
+pub fn take_incoming_url() -> str needs { std.sys.Env, std.sys.Fs } {
+    let path = "${config_dir()}/incoming_url"
+    let exists = std.sys.Fs.exists(path.clone()) catch { _ => false }
+    if !exists { return "" }
+    let text = read_token_file(path.clone())
+    let _ = try { std.sys.Fs.remove(path)? } catch { _ => () }
+    text
 }
 
 // ---- Local settings -------------------------------------------------------

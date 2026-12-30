@@ -1,0 +1,118 @@
+/// macOS URL scheme / Apple Event bridge for `yandexmusic://` deep links and
+/// the official OAuth callback `music-application://desktop/oauth#...`.
+namespace bloodmusic
+
+@repr(transparent)
+pub struct RawObj { priv raw: u64 }
+@repr(transparent)
+pub struct RawCls { priv raw: u64 }
+@repr(transparent)
+pub struct RawSel { priv raw: u64 }
+@repr(transparent)
+pub struct RawIvar { priv raw: u64 }
+
+pub extern service UrlFfi {
+    @objc_class("NSObject") fn nsobject() -> RawCls
+    @objc_class("NSAppleEventManager") fn aem() -> RawCls
+    @objc("sharedAppleEventManager") fn shared_aem(cls: RawCls) -> RawObj
+    @objc("setEventHandler:andSelector:forEventClass:andEventID:")
+    fn set_handler(mgr: RawObj, handler: RawObj, sel: RawSel, ec: u32, eid: u32)
+    @objc("directObject") fn direct_object(ev: RawObj) -> Option<RawObj>
+    @objc("stringValue") fn string_value(ev: RawObj) -> Option<RawObj>
+    @objc("UTF8String") fn utf8(s: RawObj) -> std.ffi.CStr
+
+    fn sel_register(name: std.ffi.CStr) -> RawSel = "sel_registerName"
+    fn allocate_pair(super: RawCls, name: std.ffi.CStr, extra: u64) -> Option<RawCls> = "objc_allocateClassPair"
+    fn register_pair(cls: RawCls) = "objc_registerClassPair"
+    fn dispose_pair(cls: RawCls) = "objc_disposeClassPair"
+    fn add_ivar(cls: RawCls, name: std.ffi.CStr, size: u64, align_log2: u8, types: std.ffi.CStr) -> u8 = "class_addIvar"
+    fn add_method(cls: RawCls, sel: RawSel, imp: std.ffi.CFn<fn(std.ffi.Ptr<u8>, RawSel, std.ffi.Ptr<u8>, std.ffi.Ptr<u8>) -> ()>, types: std.ffi.CStr) -> u8 = "class_addMethod"
+    fn get_ivar(cls: RawCls, name: std.ffi.CStr) -> Option<RawIvar> = "class_getInstanceVariable"
+    fn ivar_offset(iv: RawIvar) -> i64 = "ivar_getOffset"
+    fn create_instance(cls: RawCls, extra: u64) -> RawObj = "class_createInstance"
+    fn obj_class(obj: RawObj) -> RawCls = "object_getClass"
+
+    @c_symbol("blood_url_event_cb")
+    fn event_cb() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, RawSel, std.ffi.Ptr<u8>, std.ffi.Ptr<u8>) -> ()>;
+}
+
+pub struct UrlBox {
+    pub urls: Vec<str>
+}
+
+@c_fn("blood_url_event_cb")
+pub fn url_event_cb(this: std.ffi.Ptr<u8>, _cmd: RawSel, event: std.ffi.Ptr<u8>, _reply: std.ffi.Ptr<u8>) {
+    if this.is_null() || event.is_null() { return }
+    provide { std.Unsafe, UrlFfi } {
+        let ev = RawObj { raw: event.raw() }
+        let .Some(direct) = UrlFfi.direct_object(ev) else { return }
+        let .Some(sv) = UrlFfi.string_value(direct) else { return }
+        let url = UrlFfi.utf8(sv).to_str() ?? ""
+        if url.is_empty() { return }
+        let cls = UrlFfi.obj_class(RawObj { raw: this.raw() })
+        let .Some(iv) = UrlFfi.get_ivar(cls, c"_box") else { return }
+        let off = UrlFfi.ivar_offset(iv)
+        if off < 0i64 { return }
+        let h = std.ffi.Ptr.from_raw<u64>(this.raw() + off.to_u64()).read()
+        let _ = std.hot.try_with_box_mut<UrlBox, ()>(h, |mut b: UrlBox| { b.urls.push(url.clone()) })
+    }
+}
+
+/// Registers the Apple Event handler and returns the hot-box handle used to
+/// queue incoming URLs. Returns 0 if the handler could not be installed.
+pub fn install_url_handler() -> u64 needs { std.Unsafe, UrlFfi } {
+    let box = match std.hot.try_box_new<UrlBox>(UrlBox { urls: [] }) {
+        .Ok(h) => h,
+        .Err(_) => return 0u64,
+    }
+    let cls = match UrlFfi.allocate_pair(UrlFfi.nsobject(), c"BloodUrlHandler", 0u64) {
+        .Some(c) => c,
+        .None => {
+            let _ = std.hot.try_box_drop<UrlBox>(box)
+            return 0u64
+        }
+    }
+    if UrlFfi.add_ivar(cls, c"_box", 8u64, 3u8, c"Q") == 0u8 {
+        UrlFfi.dispose_pair(cls)
+        let _ = std.hot.try_box_drop<UrlBox>(box)
+        return 0u64
+    }
+    let ev_sel = UrlFfi.sel_register(c"handleGetURLEvent:withReplyEvent:")
+    if UrlFfi.add_method(cls, ev_sel, UrlFfi.event_cb(), c"v@:@@" ) == 0u8 {
+        UrlFfi.dispose_pair(cls)
+        let _ = std.hot.try_box_drop<UrlBox>(box)
+        return 0u64
+    }
+    UrlFfi.register_pair(cls)
+    let target = UrlFfi.create_instance(cls, 0u64)
+    let .Some(iv) = UrlFfi.get_ivar(cls, c"_box") else {
+        let _ = std.hot.try_box_drop<UrlBox>(box)
+        return 0u64
+    }
+    let off = UrlFfi.ivar_offset(iv)
+    if off < 0i64 {
+        let _ = std.hot.try_box_drop<UrlBox>(box)
+        return 0u64
+    }
+    let ptr = std.ffi.MutPtr.from_raw<u64>(target.raw + off.to_u64())
+    ptr.write(box)
+    let mgr = UrlFfi.shared_aem(UrlFfi.aem())
+    // kInternetEventClass = 'GURL', kAEGetURL = 'GURL'
+    UrlFfi.set_handler(mgr, target, ev_sel, 0x4755524Cu32, 0x4755524Cu32)
+    box
+}
+
+pub fn drain_url_box(box: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    if box == 0u64 { return out }
+    let _ = std.hot.try_with_box_mut<UrlBox, ()>(box, |mut b: UrlBox| {
+        for u in b.urls { out.push(u.clone()) }
+        b.urls = []
+    })
+    out
+}
+
+pub fn push_url_box(box: u64, url: str) {
+    if box == 0u64 || url.is_empty() { return }
+    let _ = std.hot.try_with_box_mut<UrlBox, ()>(box, |mut b: UrlBox| { b.urls.push(url.clone()) })
+}

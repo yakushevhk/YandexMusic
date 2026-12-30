@@ -62,6 +62,8 @@ pub const ACT_SET_QUALITY: u32 = 58u32
 pub const ACT_PLAY_WAVE_START: u32 = 59u32
 pub const ACT_LYRICS_CLOSE: u32 = 60u32
 pub const ACT_LYRICS_SEEK: u32 = 61u32
+pub const ACT_LOGIN_OAUTH: u32 = 62u32
+pub const ACT_LOGIN_OPEN_URL: u32 = 63u32
 
 pub struct Hit {
     pub x: f32

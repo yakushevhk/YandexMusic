@@ -194,7 +194,7 @@ fn App.draw_welcome(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: The
     } else if !a.auth_error.is_empty() {
         c.text(atlas, .Small, ellipsize(atlas, .Small, a.auth_error.clone(), w - 72.0), x + 36.0, y + 140.0, theme.danger)
     } else {
-        c.text(atlas, .Small, "Вход по одноразовому коду — без пароля и без передачи токена наружу.", x + 36.0, y + 140.0, theme.faint)
+        c.text(atlas, .Small, "Вход через Яндекс ID в браузере или по одноразовому коду — без передачи токена наружу.", x + 36.0, y + 140.0, theme.faint)
     }
     c.button(atlas, theme, x + 36.0, y + 164.0, 150.0, 40.0, "Войти", true, ACT_LOGIN_OPEN, 0u64, 0u64, "")
     if !a.auth_error.is_empty() {
@@ -1188,14 +1188,19 @@ pub fn App.draw_settings(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme
         draw_settings_card(mut c, theme, x, acc_y, cw, acc_h)
         c.text(atlas, .Strong, "Аккаунт", x + 24.0, acc_y + 40.0, theme.text)
         if a.logged_in {
-            c.grad(x + 24.0, acc_y + 56.0, 48.0, 48.0, ink_hex(0xF0356B, 1.0), ink_hex(0x6D5CFF, 1.0), 24.0, 1.0)
-            c.text_c(atlas, .Strong, initials(a.account.display_name.clone()), x + 48.0, acc_y + 85.0, ink_hex(0xFFFFFF, 0.96))
+            if !a.account.avatar_id.is_empty() {
+                let av_url = account_avatar_url(a.account.clone(), true)
+                a.draw_art(mut c, atlas, x + 24.0, acc_y + 56.0, 48.0, 48.0, 24.0, av_url, "avatar", initials(a.account.display_name.clone()))
+            } else {
+                c.grad(x + 24.0, acc_y + 56.0, 48.0, 48.0, ink_hex(0xF0356B, 1.0), ink_hex(0x6D5CFF, 1.0), 24.0, 1.0)
+                c.text_c(atlas, .Strong, initials(a.account.display_name.clone()), x + 48.0, acc_y + 85.0, ink_hex(0xFFFFFF, 0.96))
+            }
             c.text(atlas, .Title, ellipsize(atlas, .Title, a.account.display_name.clone(), cw - 280.0), x + 88.0, acc_y + 86.0, theme.text)
             let sub = if a.account.plus { "Яндекс Плюс • ${a.account.login}" } else { "Аккаунт • ${a.account.login}" }
             c.text(atlas, .Body, ellipsize(atlas, .Body, sub, cw - 280.0), x + 88.0, acc_y + 108.0, if a.account.plus { theme.pink } else { theme.dim })
             c.button(atlas, theme, x + cw - 24.0 - 110.0, acc_y + 62.0, 110.0, 40.0, "Выйти", false, ACT_LOGIN_LOGOUT, 0u64, 0u64, "")
         } else {
-            c.text(atlas, .Body, "Вы не вошли в аккаунт. Войдите по коду, чтобы слушать музыку.", x + 24.0, acc_y + 74.0, theme.dim)
+            c.text(atlas, .Body, "Вы не вошли в аккаунт. Войдите через Яндекс ID, чтобы слушать музыку.", x + 24.0, acc_y + 74.0, theme.dim)
             if !a.auth_error.is_empty() {
                 c.text(atlas, .Small, ellipsize(atlas, .Small, a.auth_error.clone(), cw - 220.0), x + 24.0, acc_y + 94.0, theme.danger)
             } else if a.auth_loading {

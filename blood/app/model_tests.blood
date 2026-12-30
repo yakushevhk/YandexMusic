@@ -197,3 +197,124 @@ test "lrc parsing finds sorted lines and active index" {
     let plain = parse_plain_lyrics("line one\n\nline two")
     assert plain.len() == 3u64
 }
+
+test "official account about parses avatar and top-level fields" {
+    let json = r#"{"uid":42,"login":"ada","avatarId":"abc123","hasPlus":true,"publicId":"p1","publicName":"Ada L","isChild":false,"serviceAvailable":true,"options":[]}"#
+    let a = parse_account(json)
+    assert a.uid == 42u64
+    assert a.login == "ada"
+    assert a.display_name == "Ada L"
+    assert a.plus
+    assert a.avatar_id == "abc123"
+    assert avatar_url("abc123", false) == "https://avatars.mds.yandex.net/get-yapic/abc123/islands-middle"
+    assert avatar_url("abc123", true) == "https://avatars.mds.yandex.net/get-yapic/abc123/islands-retina-middle"
+    assert avatar_url("", false) == ""
+    assert account_avatar_url(a, true) == "https://avatars.mds.yandex.net/get-yapic/abc123/islands-retina-middle"
+}
+
+test "official mixed search parses results array and keeps legacy support" {
+    let mixed = r#"{"results":[{"type":"track","track":{"id":123,"title":"Track","artists":[{"name":"A"}],"albums":[{"id":456,"title":"Album"}],"durationMs":180000,"coverUri":"avatars.yandex.net/x/%%"}},{"type":"album","album":{"id":456,"title":"Album","artists":[{"name":"A"}],"year":2024,"trackCount":8}},{"type":"artist","artist":{"id":789,"name":"Artist"}},{"type":"playlist","playlist":{"uid":1,"kind":2,"title":"Mix","owner":{"name":"Me"},"trackCount":4}},{"type":"podcast","podcast":{"id":"pod1","title":"Podcast"}},{"type":"wave","wave":{"title":"Wave"}}],"perPage":36,"lastPage":false}"#
+    let r = parse_search(mixed)
+    assert r.tracks.len() == 1u64
+    assert r.tracks[0].id == "123"
+    assert r.tracks[0].album_id == "456"
+    assert r.albums.len() == 2u64
+    assert r.albums[0].id == "456"
+    assert r.albums[1].id == "pod1"
+    assert r.artists.len() == 1u64
+    assert r.artists[0].id == "789"
+    assert r.playlists.len() == 1u64
+    assert r.playlists[0].kind == 2u64
+    let legacy = r#"{"result":{"tracks":{"results":[{"id":"t1","title":"Legacy"}]}}}"#
+    assert parse_search(legacy).tracks.len() == 1u64
+}
+
+test "collection sync and pins parsers accept official shapes" {
+    let sync = r#"{"values":{"likedTracks":{"info":{"revision":7},"values":{"liked":[{"trackId":"t1"},{"trackId":"t2"}],"disliked":[]}}}}"#
+    let ids = parse_collection_liked_track_ids(sync)
+    assert ids.len() == 2u64
+    assert ids[0] == "t1" && ids[1] == "t2"
+    let pins = r#"{"pins":[{"type":"album","data":{"id":"a1"}},{"type":"playlist","data":{"uid":5,"kind":3}},{"type":"artist","id":"ar1"}]}"#
+    let ps = parse_pins(pins)
+    assert ps.len() == 3u64
+    assert ps[0].kind == "album" && ps[0].id == "a1"
+    assert ps[1].kind == "playlist" && ps[1].uid == 5u64 && ps[1].playlist_kind == 3u64
+    assert ps[2].kind == "artist" && ps[2].id == "ar1"
+    let wrapped = parse_pins(r#"{"result":[{"type":"album","id":"a2"}]}"#)
+    assert wrapped.len() == 1u64 && wrapped[0].id == "a2"
+}
+
+test "official oauth urls callback state and expiry" {
+    let state = oauth_state(123456789u64)
+    assert !state.is_empty()
+    let auth = oauth_authorize_url(state.clone(), "ru")
+    assert auth.starts_with("https://oauth.yandex.ru/authorize?")
+    assert auth.contains("response_type=token")
+    assert auth.contains("client_id=97fe03033fa34407ac9bcf91d5afed5b")
+    assert auth.contains("origin=music_desktop")
+    assert auth.contains("scope=music%3Acontent")
+    assert auth.contains("state=${state}")
+    let passport = oauth_passport_url(state.clone(), "ru")
+    assert passport.starts_with("https://passport.yandex.ru/auth?")
+    assert passport.contains("noreturn=1")
+    assert passport.contains("origin=music_desktop")
+    assert passport.contains("retpath=")
+    let cb = parse_oauth_callback_url("music-application://desktop/oauth?redirectUri=%2F&language=ru#access_token=tok123&expires_in=31536000&state=abc")
+    assert cb.token == "tok123"
+    assert cb.expires_in == 31536000u64
+    assert cb.state == "abc"
+    assert cb.error == ""
+    let qcb = parse_oauth_callback("?error=access_denied&state=abc")
+    assert qcb.error == "access_denied" && qcb.token == ""
+    assert oauth_state_valid("abc", "abc", 100u64, 200u64, 100u64)
+    assert !oauth_state_valid("abc", "abd", 100u64, 200u64, 100u64)
+    assert !oauth_state_valid("abc", "abc", 100u64, 500u64, 100u64)
+    assert !oauth_state_valid("", "", 100u64, 200u64, 100u64)
+    assert oauth_token_expired(100u64, 100u64)
+    assert !oauth_token_expired(100u64, 99u64)
+    assert !oauth_token_expired(0u64, 999u64)
+    assert oauth_token_expiry(3600u64, 1000u64) == 4600u64
+    assert oauth_token_expiry(0u64, 1000u64) == 0u64
+}
+
+test "deeplinks normalize safe paths and reject traversal" {
+    assert deeplink_path("yandexmusic://album/123") == "/album/123"
+    assert deeplink_path("YANDEXMUSIC://playlist/1/2?utm=x#frag") == "/playlist/1/2"
+    assert deeplink_path("yandexmusic://search?text=a") == "/search"
+    assert deeplink_path("yandexmusic://../settings") == ""
+    assert deeplink_path("yandexmusic://album/%2e%2e/secret") == ""
+    assert deeplink_path("https://example.com/album/1") == ""
+}
+
+test "stream info accepts top-level legacy and new raw/wrapped shapes" {
+    let old = r#"{"downloadInfo":{"urls":["https://cdn/a.mp3"],"quality":"nq","codec":"mp3","bitrate":192,"transport":"raw"}}"#
+    let a = parse_stream_info(old)
+    assert a.url == "https://cdn/a.mp3"
+    assert a.quality == "nq"
+    assert a.codec == "mp3"
+    assert a.bitrate == 192u64
+    assert a.transport == "raw"
+    let legacy = r#"{"result":{"downloadInfo":{"url":"https://cdn/b.mp3"}}}"#
+    assert parse_stream_url(legacy) == "https://cdn/b.mp3"
+    let wrapped = r#"{"fileInfo":{"urls":["https://cdn/c.flac"],"quality":"lossless","codec":"flac","bitrate":900,"transport":"encraw","key":"deadbeef"}}"#
+    let c = parse_stream_info(wrapped)
+    assert c.url == "https://cdn/c.flac"
+    assert c.key == "deadbeef"
+    assert c.transport == "encraw"
+    let raw = r#"{"urls":["https://cdn/d.mp3"],"quality":"lq","codec":"mp3"}"#
+    assert parse_stream_url(raw) == "https://cdn/d.mp3"
+    let errored = r#"{"downloadInfo":{"error":{"name":"not-found"},"urls":["https://cdn/x.mp3"]}}"#
+    assert parse_stream_url(errored) == ""
+}
+
+test "official image url buckets and retina selection" {
+    assert cover_url("avatars.yandex.net/x/%%", "120") == "https://avatars.yandex.net/x/100x100"
+    assert cover_url("avatars.yandex.net/x/%%", "180") == "https://avatars.yandex.net/x/200x200"
+    assert cover_url("avatars.yandex.net/x/%%", "") == "https://avatars.yandex.net/x/100x100"
+    assert cover_url("avatars.yandex.net/x/%%", "orig") == "https://avatars.yandex.net/x/orig"
+    assert cover_url("https://avatars.yandex.net/x/%%", "400x400") == "https://avatars.yandex.net/x/400x400"
+    assert cover_url_ex("avatars.yandex.net/x/%%", "300", true) == "https://avatars.yandex.net/x/m300x300"
+    assert image_size_bucket("1200") == "1000x1000"
+    assert image_size_bucket("10") == "30x30"
+    assert cover_url("avatars.mds.yandex.net/get-yapic/abc/islands-middle", "400x400") == "https://avatars.mds.yandex.net/get-yapic/abc/islands-middle"
+}

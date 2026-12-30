@@ -44,6 +44,22 @@ pub struct Account {
     pub login: str
     pub display_name: str
     pub plus: bool
+    pub avatar_id: str
+}
+
+pub struct OAuthCallback {
+    pub token: str
+    pub expires_in: u64
+    pub state: str
+    pub error: str
+}
+
+pub struct Pin {
+    pub kind: str
+    pub id: str
+    pub uid: u64
+    pub playlist_kind: u64
+    pub seeds: str
 }
 
 pub struct SearchResults {
@@ -104,7 +120,11 @@ pub fn empty_playlist() -> Playlist {
     Playlist { uid: 0u64, kind: 0u64, title: "", owner: "", description: "", cover_uri: "", track_count: 0u64, generated: "" }
 }
 
-pub fn empty_account() -> Account { Account { uid: 0u64, login: "", display_name: "", plus: false } }
+pub fn empty_account() -> Account { Account { uid: 0u64, login: "", display_name: "", plus: false, avatar_id: "" } }
+
+pub fn empty_pin() -> Pin { Pin { kind: "", id: "", uid: 0u64, playlist_kind: 0u64, seeds: "" } }
+
+pub fn empty_oauth_callback() -> OAuthCallback { OAuthCallback { token: "", expires_in: 0u64, state: "", error: "" } }
 
 pub fn empty_home() -> HomeData { HomeData { personal: [], albums: [], playlists: [] } }
 
@@ -306,13 +326,17 @@ priv fn parse_playlist_core(c: std.json.Value) -> Playlist {
 pub fn parse_account(json: str) -> Account {
     let root = std.json.Value.parse(json) catch { _ => return empty_account() }
     let result = payload(root)
-    let .Some(account) = obj(result, "account") else { return empty_account() }
+    // Official /account/about returns the account fields at the top level.
+    // Legacy /account/status wraps them as result.account.
+    let account = obj(result, "account") ?? result.clone()
     let uid = j_u64(account, "uid")
     let login = j_str(account, "login")
     let display_name = j_str(account, "displayName")
+    if display_name.is_empty() { display_name = j_str(account, "publicName") }
     if display_name.is_empty() { display_name = login.clone() }
-    let plus = false
-    if obj(result, "plus") is .Some(p) { plus = j_bool(p, "hasPlus") }
+    let avatar_id = first_non_empty([j_str(account, "avatarId"), j_str(result, "avatarId"), "", "", ""])
+    let plus = j_bool(account, "hasPlus") || j_bool(result, "hasPlus")
+    if obj(result, "plus") is .Some(p) { plus = plus || j_bool(p, "hasPlus") }
     if obj(result, "permissions") is .Some(perms) {
         if obj(perms, "values") is .Some(vals) {
             for v in list_values(vals) {
@@ -320,7 +344,152 @@ pub fn parse_account(json: str) -> Account {
             }
         }
     }
-    Account { uid, login, display_name, plus }
+    Account { uid, login, display_name, plus, avatar_id }
+}
+
+/// Official avatar URL for the account avatarId (islands-middle / islands-retina-middle).
+pub fn avatar_url(avatar_id: str, retina: bool) -> str {
+    if avatar_id.is_empty() { return "" }
+    if retina {
+        return "https://avatars.mds.yandex.net/get-yapic/${avatar_id}/islands-retina-middle"
+    }
+    "https://avatars.mds.yandex.net/get-yapic/${avatar_id}/islands-middle"
+}
+
+pub fn account_avatar_url(account: Account, retina: bool) -> str {
+    avatar_url(account.avatar_id.clone(), retina)
+}
+
+// ---- Official desktop OAuth / Passport helpers ----------------------------
+
+pub const OAUTH_WEB_CLIENT_ID: str = "97fe03033fa34407ac9bcf91d5afed5b"
+pub const OAUTH_ORIGIN: str = "music_desktop"
+pub const OAUTH_REDIRECT_BASE: str = "music-application://desktop/oauth"
+
+fn oauth_encode(s: str) -> str {
+    let out = ""
+    std.url.encode_component(mut out, s)
+    out
+}
+
+fn oauth_decode(s: str) -> str {
+    let out = ""
+    let _ = try { std.url.decode_component(s, mut out)? } catch { _ => return s.clone() }
+    out
+}
+
+/// Generates a short hex state value similar to the official renderer's Math.random().toString(16).
+pub fn oauth_state(seed: u64) -> str {
+    let x = std.rand.splitmix_mix(seed) & 0xFFFFFFFFFFu64
+    let digits = "0123456789abcdef"
+    let out = ""
+    let i: u64 = 0u64
+    while i < 10u64 {
+        let shift = (9u64 - i) * 4u64
+        let nib = (x >> shift) & 15u64
+        out.push(digits[nib..nib + 1u64].clone())
+        i += 1u64
+    }
+    let start: u64 = 0u64
+    while start + 1u64 < out.len && out.byte(start) == 48u8 { start += 1u64 }
+    if start >= out.len { "0".clone() } else { out[start..].clone() }
+}
+
+pub fn oauth_redirect_uri(language: str) -> str {
+    "${OAUTH_REDIRECT_BASE}?redirectUri=%2F&language=${oauth_encode(language)}"
+}
+
+pub fn oauth_authorize_url(state: str, language: str) -> str {
+    let redirect = oauth_redirect_uri(language)
+    "https://oauth.yandex.ru/authorize?response_type=token&display=popup&scope=music%3Acontent&scope=music%3Aread&scope=music%3Awrite&client_id=${OAUTH_WEB_CLIENT_ID}&redirect_uri=${oauth_encode(redirect)}&state=${oauth_encode(state)}&origin=${OAUTH_ORIGIN}&language=${oauth_encode(language)}"
+}
+
+pub fn oauth_passport_url(state: str, language: str) -> str {
+    let oauth = oauth_authorize_url(state, language)
+    "https://passport.yandex.ru/auth?noreturn=1&origin=${OAUTH_ORIGIN}&language=${oauth_encode(language)}&retpath=${oauth_encode(oauth)}"
+}
+
+/// Parses the OAuth implicit callback fragment/query: access_token, expires_in, state, error.
+pub fn parse_oauth_callback(fragment: str) -> OAuthCallback {
+    let raw = fragment.trim()
+    let body = if raw.starts_with("#") { raw[1..].clone() } else if raw.starts_with("?") { raw[1..].clone() } else { raw.clone() }
+    let out = empty_oauth_callback()
+    if body.is_empty() { return out }
+    for part in body.split("&") {
+        let eq = try { part.find("=")? } catch { std.NotFound { .. } => continue }
+        let key = oauth_decode(part[0..eq].trim())
+        let value = oauth_decode(part[eq + 1u64..].trim())
+        if key == "access_token" { out.token = value }
+        else if key == "expires_in" { out.expires_in = std.num.parse_u64(value.trim()) catch { _ => 0u64 } }
+        else if key == "state" { out.state = value }
+        else if key == "error" { out.error = value }
+    }
+    out
+}
+
+pub fn oauth_state_valid(expected: str, got: str, started_ms: u64, now_ms: u64, ttl_ms: u64) -> bool {
+    if expected.is_empty() || got.is_empty() || expected != got { return false }
+    if started_ms == 0u64 || now_ms < started_ms { return false }
+    now_ms - started_ms <= ttl_ms
+}
+
+pub fn oauth_token_expired(expires_at_sec: u64, now_sec: u64) -> bool {
+    expires_at_sec > 0u64 && now_sec >= expires_at_sec
+}
+
+pub fn oauth_token_expiry(expires_in: u64, now_sec: u64) -> u64 {
+    if expires_in == 0u64 { 0u64 } else { now_sec + expires_in }
+}
+
+/// Parses the full OAuth redirect URL:
+/// `music-application://desktop/oauth?redirectUri=%2F&language=ru#access_token=...&expires_in=...&state=...`.
+/// Query and fragment fields are both read; fragment values win when duplicated.
+pub fn parse_oauth_callback_url(url: str) -> OAuthCallback {
+    let out = empty_oauth_callback()
+    let hash_at: Option<u64> = try { Option.Some(url.find("#")?) } catch { std.NotFound { .. } => Option.None }
+    let before_hash = if hash_at is .Some(i) { url[0..i].clone() } else { url.clone() }
+    let q_at: Option<u64> = try { Option.Some(before_hash.find("?")?) } catch { std.NotFound { .. } => Option.None }
+    if q_at is .Some(i) {
+        let query = parse_oauth_callback(before_hash[i + 1u64..].clone())
+        out.token = query.token
+        out.expires_in = query.expires_in
+        out.state = query.state
+        out.error = query.error
+    }
+    if hash_at is .Some(i) {
+        let frag = parse_oauth_callback(url[i + 1u64..].clone())
+        if !frag.token.is_empty() { out.token = frag.token }
+        if frag.expires_in > 0u64 { out.expires_in = frag.expires_in }
+        if !frag.state.is_empty() { out.state = frag.state }
+        if !frag.error.is_empty() { out.error = frag.error }
+    }
+    out
+}
+
+pub fn is_oauth_callback_url(url: str) -> bool {
+    let low = url.trim().ascii_lower_str()
+    low.starts_with("music-application://desktop/oauth")
+}
+
+/// Normalizes `yandexmusic://...` to an internal route path and rejects traversal.
+pub fn deeplink_path(url: str) -> str {
+    let raw = url.trim()
+    let low = raw.ascii_lower_str()
+    if !low.starts_with("yandexmusic://") { return "" }
+    let rest = raw[13..].clone()
+    let q_at: Option<u64> = try { Option.Some(rest.find("?")?) } catch { std.NotFound { .. } => Option.None }
+    let no_query = if q_at is .Some(i) { rest[0..i].clone() } else { rest.clone() }
+    let h_at: Option<u64> = try { Option.Some(no_query.find("#")?) } catch { std.NotFound { .. } => Option.None }
+    let no_hash = if h_at is .Some(i) { no_query[0..i].clone() } else { no_query }
+    let decoded = ""
+    let _ = try { std.url.decode_component(no_hash.clone(), mut decoded)? } catch { _ => return "" }
+    let check = decoded.ascii_lower_str()
+    if check.contains("..") || check.contains("\\") || check.contains("%25") || check.contains("%2e") || check.contains("%2f") || check.contains("%5c") {
+        return ""
+    }
+    let path = if decoded.starts_with("/") { decoded } else { "/${decoded}" }
+    if path.len > 512u64 { return "" }
+    path
 }
 
 priv fn list_values(v: std.json.Value) -> Vec<std.json.Value> {
@@ -338,27 +507,57 @@ pub fn parse_search(json: str) -> SearchResults {
     let root = std.json.Value.parse(json) catch { _ => return SearchResults { tracks: [], albums: [], artists: [], playlists: [] } }
     let result = payload(root)
     let tracks: Vec<Track> = []
+    let albums: Vec<Album> = []
+    let artists: Vec<Artist> = []
+    let playlists: Vec<Playlist> = []
+
+    // Official GET /search/instant/mixed: top-level results[] with type discriminator.
+    for item in j_list(result, "results") {
+        let typ = j_str(item, "type")
+        if typ == "track" || typ == "ugc_track" || typ == "podcast_episode" {
+            let payload_key = if typ == "track" { "track" } else if typ == "ugc_track" { "track" } else { "podcast_episode" }
+            if obj(item, payload_key) is .Some(track_v) {
+                let t = parse_track(track_v)
+                if !t.id.is_empty() { tracks.push(t) }
+            }
+        } else if typ == "album" || typ == "podcast" {
+            let payload_key = if typ == "album" { "album" } else { "podcast" }
+            if obj(item, payload_key) is .Some(album_v) {
+                let a = parse_album(album_v)
+                if !a.id.is_empty() { albums.push(a) }
+            }
+        } else if typ == "artist" {
+            if obj(item, "artist") is .Some(artist_v) {
+                let a = parse_artist(artist_v)
+                if !a.id.is_empty() { artists.push(a) }
+            }
+        } else if typ == "playlist" {
+            if obj(item, "playlist") is .Some(playlist_v) {
+                let p = parse_playlist_core(playlist_v)
+                if p.kind != 0u64 { playlists.push(p) }
+            }
+        }
+    }
+
+    // Legacy /search response: result.tracks.results, result.albums.results, etc.
     if obj(result, "tracks") is .Some(sec) {
         for item in j_list(sec, "results") {
             let t = parse_track(item)
             if !t.id.is_empty() { tracks.push(t) }
         }
     }
-    let albums: Vec<Album> = []
     if obj(result, "albums") is .Some(sec) {
         for item in j_list(sec, "results") {
             let a = parse_album(item)
             if !a.id.is_empty() { albums.push(a) }
         }
     }
-    let artists: Vec<Artist> = []
     if obj(result, "artists") is .Some(sec) {
         for item in j_list(sec, "results") {
             let a = parse_artist(item)
             if !a.id.is_empty() { artists.push(a) }
         }
     }
-    let playlists: Vec<Playlist> = []
     if obj(result, "playlists") is .Some(sec) {
         for item in j_list(sec, "results") {
             let p = parse_playlist_core(item)
@@ -448,10 +647,20 @@ pub fn parse_albums(json: str) -> Vec<Album> {
     let out: Vec<Album> = []
     let root = std.json.Value.parse(json) catch { _ => return out }
     let result = payload(root)
-    for item in list_values(result) {
-        let alb = obj(item, "album") ?? item
-        let a = parse_album(alb)
-        if !a.id.is_empty() { out.push(a) }
+    let items = list_values(result)
+    let page_items = j_list(result, "albums")
+    if items.is_empty() {
+        for item in page_items {
+            let alb = obj(item, "album") ?? item
+            let a = parse_album(alb)
+            if !a.id.is_empty() { out.push(a) }
+        }
+    } else {
+        for item in items {
+            let alb = obj(item, "album") ?? item
+            let a = parse_album(alb)
+            if !a.id.is_empty() { out.push(a) }
+        }
     }
     out
 }
@@ -460,10 +669,20 @@ pub fn parse_artists(json: str) -> Vec<Artist> {
     let out: Vec<Artist> = []
     let root = std.json.Value.parse(json) catch { _ => return out }
     let result = payload(root)
-    for item in list_values(result) {
-        let ar = obj(item, "artist") ?? item
-        let a = parse_artist(ar)
-        if !a.id.is_empty() { out.push(a) }
+    let items = list_values(result)
+    let page_items = j_list(result, "artists")
+    if items.is_empty() {
+        for item in page_items {
+            let ar = obj(item, "artist") ?? item
+            let a = parse_artist(ar)
+            if !a.id.is_empty() { out.push(a) }
+        }
+    } else {
+        for item in items {
+            let ar = obj(item, "artist") ?? item
+            let a = parse_artist(ar)
+            if !a.id.is_empty() { out.push(a) }
+        }
     }
     out
 }
@@ -703,9 +922,55 @@ pub fn parse_artist_tracks(json: str) -> Vec<Track> {
     let out: Vec<Track> = []
     let root = std.json.Value.parse(json) catch { _ => return out }
     let result = payload(root)
-    for item in j_list(result, "tracks") {
-        let t = parse_track(item)
-        if !t.id.is_empty() { out.push(t) }
+    let items = j_list(result, "tracks")
+    if !items.is_empty() {
+        for item in items {
+            let tr = obj(item, "track") ?? item
+            let t = parse_track(tr)
+            if !t.id.is_empty() { out.push(t) }
+        }
+    } else {
+        for item in list_values(result) {
+            let tr = obj(item, "track") ?? item
+            let t = parse_track(tr)
+            if !t.id.is_empty() { out.push(t) }
+        }
+    }
+    out
+}
+
+/// Official POST /collection/sync response: values.likedTracks.values.liked[].
+pub fn parse_collection_liked_track_ids(json: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let root = std.json.Value.parse(json) catch { _ => return out }
+    let result = payload(root)
+    let .Some(values) = obj(result, "values") else { return out }
+    let .Some(tracks) = obj(values, "likedTracks") else { return out }
+    let .Some(inner) = obj(tracks, "values") else { return out }
+    for item in j_list(inner, "liked") {
+        let id = first_non_empty([j_text(item, "trackId"), j_id(item, "id"), "", "", ""])
+        if !id.is_empty() { out.push(id) }
+    }
+    out
+}
+
+/// Parses /pins response. Supports top-level and result-wrapped pins arrays and
+/// both {type,id} and {type,data:{id,uid,kind,seeds}} item shapes.
+pub fn parse_pins(json: str) -> Vec<Pin> {
+    let out: Vec<Pin> = []
+    let root = std.json.Value.parse(json) catch { _ => return out }
+    let result = payload(root)
+    let items = if !list_values(result).is_empty() { list_values(result) } else { j_list(result, "pins") }
+    for item in items {
+        let typ = first_non_empty([j_str(item, "type"), j_str(item, "kind"), "", "", ""])
+        let data = obj(item, "data") ?? item.clone()
+        let id = first_non_empty([j_text(data, "id"), j_text(item, "id"), "", "", ""])
+        let uid = if j_u64(data, "uid") > 0u64 { j_u64(data, "uid") } else { j_u64(item, "uid") }
+        let kind = if j_u64(data, "kind") > 0u64 { j_u64(data, "kind") } else { j_u64(item, "kind") }
+        let seeds = first_non_empty([j_str(data, "seeds"), j_str(item, "seeds"), "", "", ""])
+        if !typ.is_empty() && (!id.is_empty() || uid > 0u64 || !seeds.is_empty()) {
+            out.push(Pin { kind: typ, id, uid, playlist_kind: kind, seeds })
+        }
     }
     out
 }
@@ -729,16 +994,16 @@ pub struct StreamInfo {
     pub quality: str
     pub codec: str
     pub bitrate: u64
+    pub transport: str
+    pub key: str
 }
 
 pub fn empty_stream_info() -> StreamInfo {
-    StreamInfo { url: "", quality: "", codec: "", bitrate: 0u64 }
+    StreamInfo { url: "", quality: "", codec: "", bitrate: 0u64, transport: "", key: "" }
 }
 
-pub fn parse_stream_info(json: str) -> StreamInfo {
-    let root = std.json.Value.parse(json) catch { _ => return empty_stream_info() }
-    let result = payload(root)
-    let .Some(info) = obj(result, "downloadInfo") else { return empty_stream_info() }
+fn stream_info_from_obj(info: std.json.Value) -> StreamInfo {
+    if obj(info, "error") is .Some(_) { return empty_stream_info() }
     let direct = j_str(info, "url")
     let chosen = if direct.starts_with("https://") { direct } else {
         let found = ""
@@ -753,7 +1018,25 @@ pub fn parse_stream_info(json: str) -> StreamInfo {
         quality: j_str(info, "quality"),
         codec: j_str(info, "codec"),
         bitrate: j_u64(info, "bitrate"),
+        transport: j_str(info, "transport"),
+        key: j_str(info, "key"),
     }
+}
+
+/// Parses old `/get-file-info` (`{downloadInfo}`), the `/resources/v2/file-info`
+/// wrapper (`{fileInfo}`), and the raw download-info object itself. Also accepts
+/// legacy `result` envelopes.
+pub fn parse_stream_info(json: str) -> StreamInfo {
+    let root = std.json.Value.parse(json) catch { _ => return empty_stream_info() }
+    if obj(root, "fileInfo") is .Some(info) { return stream_info_from_obj(info) }
+    if obj(root, "downloadInfo") is .Some(info) { return stream_info_from_obj(info) }
+    let result = payload(root)
+    if obj(result, "downloadInfo") is .Some(info) { return stream_info_from_obj(info) }
+    if obj(result, "fileInfo") is .Some(info) { return stream_info_from_obj(info) }
+    if obj(result, "urls") is .Some(_) || !j_str(result, "url").is_empty() || !j_str(result, "codec").is_empty() {
+        return stream_info_from_obj(result)
+    }
+    empty_stream_info()
 }
 
 pub fn parse_stream_url(json: str) -> str {
@@ -815,10 +1098,41 @@ pub fn parse_poll_token(json: str) -> PollToken {
 
 // ---- URL and presentation helpers ----------------------------------------
 
-pub fn cover_url(uri: str, size: str) -> str {
+/// Official image size buckets and nearest selection from the desktop client.
+pub fn image_size_bucket(size: str) -> str {
+    let raw = size.trim()
+    if raw == "orig" { return "orig".clone() }
+    let digits: u64 = 0u64
+    let at: u64 = 0u64
+    let end = raw.len
+    while at < end {
+        let ch = raw.byte(at)
+        if ch >= 48u8 && ch <= 57u8 {
+            if digits < 1000000u64 { digits = digits * 10u64 + (ch - 48u8).to_u64() }
+            at += 1u64
+        } else { break }
+    }
+    let want = if at == 0u64 || digits == 0u64 { 100u64 } else { digits }
+    let buckets = [30u64, 50u64, 80u64, 100u64, 200u64, 300u64, 400u64, 600u64, 800u64, 1000u64]
+    let best: u64 = 100u64
+    let best_dist: u64 = 999999u64
+    for b in buckets {
+        let dist = if b >= want { b - want } else { want - b }
+        if dist < best_dist { best_dist = dist; best = b }
+    }
+    "${best}x${best}"
+}
+
+pub fn cover_url_ex(uri: str, size: str, retina: bool) -> str {
     if uri.is_empty() { return "" }
-    if uri.starts_with("http") { return uri.replace("%%", size) }
-    "https://${uri.replace("%%", size)}"
+    let replacement = image_size_bucket(size)
+    let rep = if replacement == "orig" { "orig".clone() } else if retina { "m${replacement}" } else { replacement.clone() }
+    let clean = if uri.starts_with("https://") { uri[8..].clone() } else if uri.starts_with("http://") { uri[7..].clone() } else { uri.clone() }
+    "https://${clean.replace("%%", rep)}"
+}
+
+pub fn cover_url(uri: str, size: str) -> str {
+    cover_url_ex(uri, size, false)
 }
 
 fn fmt_hms(total: u64) -> str {

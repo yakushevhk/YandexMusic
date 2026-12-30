@@ -115,6 +115,11 @@ pub struct App {
     pub login_error: str
     pub login_device_job: u64
     pub login_poll_job: u64
+    pub login_oauth_url: str
+    pub login_official: bool
+    pub url_box: u64
+    pub pins: Vec<Pin>
+    pub pending_deeplink: str
     pub theme_dark: bool
     pub toast: str
     pub toast_until_ms: u64
@@ -259,6 +264,11 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move cover_jobs: std.sync.Sink<
         login_error: "",
         login_device_job: 0u64,
         login_poll_job: 0u64,
+        login_oauth_url: "",
+        login_official: false,
+        url_box: 0u64,
+        pins: [],
+        pending_deeplink: "",
         theme_dark: if start_light { false } else { saved.dark },
         toast: "",
         toast_until_ms: 0u64,
@@ -439,7 +449,7 @@ pub fn App.open_playlist(mut a: App, uid: u64, kind: u64) {
     a.search_focused = false
     a.detail_query = ""
     a.detail_focused = false
-    a.detail_pinned = false
+    a.detail_pinned = detail_is_pinned(a, 1u32, "", uid, kind)
     a.reset_scroll()
     let id = a.request(JOB_PLAYLIST, "${uid}", kind)
     a.detail_job_id = id
@@ -467,7 +477,7 @@ pub fn App.open_album(mut a: App, album_id: str) {
     a.search_focused = false
     a.detail_query = ""
     a.detail_focused = false
-    a.detail_pinned = false
+    a.detail_pinned = detail_is_pinned(a, 2u32, album_id.clone(), 0u64, 0u64)
     a.reset_scroll()
     let id = a.request(JOB_ALBUM, album_id, 0u64)
     a.detail_job_id = id
@@ -506,7 +516,7 @@ pub fn App.open_artist(mut a: App, artist_id: str) {
     a.search_focused = false
     a.detail_query = ""
     a.detail_focused = false
-    a.detail_pinned = false
+    a.detail_pinned = detail_is_pinned(a, 3u32, artist_id.clone(), 0u64, 0u64)
     a.reset_scroll()
     let id = a.request(JOB_ARTIST, artist_id, 0u64)
     a.detail_job_id = id
@@ -1008,14 +1018,25 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             a.login_poll_job = 0u64
             a.login_user_code = ""
             a.login_device_code = ""
+            a.login_oauth_url = ""
+            a.login_official = false
             a.queue_open = false
             a.vol_open = false
         }
+        ACT_LOGIN_OAUTH => a.start_official_login(),
+        ACT_LOGIN_OPEN_URL => {
+            if !a.login_oauth_url.is_empty() { a_open_url(a.login_oauth_url.clone()) }
+        }
         ACT_LOGIN_START | ACT_LOGIN_RETRY => {
+            if kind == ACT_LOGIN_RETRY && a.login_official {
+                a.start_official_login()
+                return
+            }
             if a.login_phase == 1u32 { return }
             a.login_open = true
             a.login_phase = 1u32
             a.login_error = ""
+            a.login_official = false
             a.login_poll_inflight = false
             a.login_device_job = a.request(JOB_DEVICE_CODE, "", 0u64)
             if a.login_device_job == 0u64 {
@@ -1031,6 +1052,9 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             a.login_poll_job = 0u64
             a.login_user_code = ""
             a.login_device_code = ""
+            a.login_oauth_url = ""
+            a.login_official = false
+            clear_oauth_pending()
         }
         ACT_LOGIN_LOGOUT => {
             let cleared = clear_token()
@@ -1089,6 +1113,11 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             a.login_error = ""
             a.login_device_job = 0u64
             a.login_poll_job = 0u64
+            a.login_oauth_url = ""
+            a.login_official = false
+            a.pins = []
+            a.pending_deeplink = ""
+            clear_oauth_pending()
             a.reset_scroll()
             a.rail_scroll = 0.0
             a.rail_target = 0.0
@@ -1173,6 +1202,18 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
         ACT_DETAIL_PIN => {
             a.detail_pinned = !a.detail_pinned
             let what = if a.detail_kind == 2u32 { "Альбом" } else if a.detail_kind == 3u32 { "Исполнитель" } else { "Плейлист" }
+            let action = if a.detail_pinned { "pin" } else { "unpin" }
+            if a.logged_in && a.account.uid > 0u64 && a.detail_kind >= 1u32 && a.detail_kind <= 3u32 {
+                let arg = if a.detail_kind == 1u32 {
+                    "playlist||${a.detail_req_uid}|${a.detail_req_playlist_kind}|${action}"
+                } else if a.detail_kind == 2u32 {
+                    "album|${a.detail_req_id}|0|0|${action}"
+                } else {
+                    "artist|${a.detail_req_id}|0|0|${action}"
+                }
+                let rid = a.request(JOB_PIN_TOGGLE, arg, 0u64)
+                if rid == 0u64 { a.show_toast("Не удалось отправить запрос — попробуйте ещё раз") }
+            }
             a.show_toast(if a.detail_pinned { "${what} закреплён" } else { "Закрепление снято" })
         }
         ACT_DETAIL_DOWNLOAD => {
@@ -1215,13 +1256,140 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
     }
 }
 
-fn a_open_device_url(url: str) needs { std.sys.Process } {
+fn a_open_url(url: str) needs { std.sys.Process } {
     if !url.starts_with("https://") { return }
     let cmd = std.sys.command("/usr/bin/open")
     cmd.args.push(url.clone())
     cmd.timeout_ns = 5_000_000_000u64
     let res = try { std.sys.Process.run_status(cmd)? } catch { _ => return }
     let _ = res
+}
+
+fn a_open_device_url(url: str) needs { std.sys.Process } { a_open_url(url) }
+
+pub fn App.start_official_login(mut a: App) needs { std.sys.Process, std.sys.Env, std.sys.Fs } {
+    let state = oauth_state(a.now_ms ^ 0x9E3779B97F4A7C15u64)
+    if !save_oauth_pending(state.clone(), a.now_ms) {
+        a.login_open = true
+        a.login_phase = 3u32
+        a.login_error = "Не удалось сохранить состояние входа"
+        return
+    }
+    let url = oauth_passport_url(state, "ru")
+    a.login_oauth_url = url.clone()
+    a.login_official = true
+    a.login_open = true
+    a.login_phase = 4u32
+    a.login_error = ""
+    a_open_url(url)
+}
+
+pub fn App.poll_external_urls(mut a: App) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    let from_events = drain_url_box(a.url_box)
+    for u in from_events { a.handle_callback_url(u) }
+    let incoming = take_incoming_url()
+    if !incoming.is_empty() { a.handle_callback_url(incoming) }
+}
+
+pub fn App.handle_callback_url(mut a: App, url: str) needs { std.sys.Process, std.sys.Env, std.sys.Fs, std.sys.Clock } {
+    let low = url.trim().ascii_lower_str()
+    if is_oauth_callback_url(url) {
+        let cb = parse_oauth_callback_url(url.clone())
+        let pending = load_oauth_pending()
+        if pending.state.is_empty() && !cb.token.is_empty() && a.token == cb.token { return }
+        if !cb.error.is_empty() {
+            a.login_open = true
+            a.login_phase = 3u32
+            a.login_official = true
+            a.login_error = "Вход отклонён Яндексом (${cb.error})"
+            return
+        }
+        if cb.token.is_empty() {
+            a.login_open = true
+            a.login_phase = 3u32
+            a.login_official = true
+            a.login_error = "Не удалось получить токен авторизации"
+            return
+        }
+        if !oauth_state_valid(pending.state.clone(), cb.state.clone(), pending.started_ms, a.now_ms, 86_400_000u64) {
+            a.login_open = true
+            a.login_phase = 3u32
+            a.login_official = true
+            a.login_error = "Не удалось подтвердить состояние входа — попробуйте снова"
+            return
+        }
+        let now_sec = std.perf.now_ns() / 1_000_000_000u64
+        let expires_at = oauth_token_expiry(cb.expires_in, now_sec)
+        if !save_token_expiring(cb.token.clone(), expires_at) {
+            a.login_open = true
+            a.login_phase = 3u32
+            a.login_official = true
+            a.login_error = "Не удалось сохранить токен"
+            return
+        }
+        clear_oauth_pending()
+        a.token = cb.token.clone()
+        let _ = a.request(JOB_SET_TOKEN, a.token.clone(), 0u64)
+        a.login_open = false
+        a.login_phase = 0u32
+        a.login_official = false
+        a.login_oauth_url = ""
+        a.login_error = ""
+        a.login_user_code = ""
+        a.login_device_code = ""
+        a.show_toast("Вход выполнен")
+        a.begin_account()
+        return
+    }
+    if low.starts_with("yandexmusic://") { a.handle_deeplink_url(url) }
+}
+
+pub fn App.handle_deeplink_url(mut a: App, url: str) {
+    let path = deeplink_path(url)
+    if path.is_empty() { return }
+    if !a.logged_in {
+        a.pending_deeplink = path
+        return
+    }
+    a.apply_deeplink(path)
+}
+
+fn App.apply_deeplink(mut a: App, path: str) {
+    let segs: Vec<str> = []
+    for seg in path.split("/") {
+        if !seg.is_empty() { segs.push(seg.clone()) }
+    }
+    if segs.len() == 0u64 { return }
+    let head = segs[0].clone()
+    if head == "album" && segs.len() >= 2u64 {
+        a.open_album(segs[1].clone())
+    } else if head == "artist" && segs.len() >= 2u64 {
+        a.open_artist(segs[1].clone())
+    } else if (head == "playlist" || head == "playlists") && segs.len() >= 3u64 {
+        let uid = std.num.parse_u64(segs[1].trim()) catch { _ => 0u64 }
+        let kind = std.num.parse_u64(segs[2].trim()) catch { _ => 0u64 }
+        if uid > 0u64 && kind > 0u64 { a.open_playlist(uid, kind) }
+    } else if head == "search" {
+        a.go_screen(SCREEN_SEARCH)
+    } else if head == "library" {
+        a.go_screen(SCREEN_LIBRARY)
+    } else if head == "settings" {
+        a.go_screen(SCREEN_SETTINGS)
+    } else if head == "vibe" || head == "wave" {
+        a.go_screen(SCREEN_VIBE)
+    } else if head == "home" || head == "music" {
+        a.go_screen(SCREEN_HOME)
+    }
+    a.pending_deeplink = ""
+}
+
+fn detail_is_pinned(a: App, kind: u32, id: str, uid: u64, pkind: u64) -> bool {
+    for p in a.pins {
+        if kind == 1u32 && (p.kind == "playlist" || p.kind == "playlists") && p.uid == uid && p.playlist_kind == pkind { return true }
+        if kind == 2u32 && p.kind == "album" && !p.id.is_empty() && p.id == id { return true }
+        if kind == 3u32 && p.kind == "artist" && !p.id.is_empty() && p.id == id { return true }
+    }
+    false
 }
 
 pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
@@ -1244,8 +1412,27 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
             }
             a.account = acc
             a.logged_in = true
+            let _ = a.request(JOB_SET_UID, "${a.account.uid}", 0u64)
+            let _ = a.request(JOB_PINS, "", 0u64)
             a.load_home()
             a.load_library()
+            if !a.pending_deeplink.is_empty() {
+                let path = a.pending_deeplink.clone()
+                a.apply_deeplink(path)
+            }
+        }
+        JOB_PINS => {
+            if reply.ok { a.pins = parse_pins(reply.body) }
+            if a.screen == SCREEN_DETAIL && a.detail_kind >= 1u32 && a.detail_kind <= 3u32 {
+                a.detail_pinned = detail_is_pinned(a, a.detail_kind, a.detail_req_id.clone(), a.detail_req_uid, a.detail_req_playlist_kind)
+            }
+        }
+        JOB_PIN_TOGGLE => {
+            if !reply.ok {
+                a.show_toast(if reply.error.is_empty() { "Не удалось обновить закрепление".clone() } else { reply.error.clone() })
+            } else {
+                let _ = a.request(JOB_PINS, "", 0u64)
+            }
         }
         JOB_HOME => {
             a.home_loading = false
@@ -1659,6 +1846,9 @@ pub fn App.handle_key(mut a: App, code: u16, text: str, mods: u64) needs { blood
             a.login_poll_job = 0u64
             a.login_user_code = ""
             a.login_device_code = ""
+            a.login_oauth_url = ""
+            a.login_official = false
+            clear_oauth_pending()
         } else if a.queue_open {
             a.queue_open = false
         } else if a.vol_open {
@@ -1908,6 +2098,10 @@ pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
             .Err(.Closed) => break,
         }
     }
+
+    // OAuth callbacks and yandexmusic:// deep links arrive via Apple Events or
+    // from a second instance through the config dir handoff file.
+    a.poll_external_urls()
 
     if a.lyrics_open {
         if !a.lyrics_loading && !a.lyrics_lines.is_empty() {
