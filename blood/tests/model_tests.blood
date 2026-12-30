@@ -1206,14 +1206,14 @@ test "playing the keyboard-selected row starts that exact track" {
 test "incremental scan narrows exactly like a full scan with identical order" {
     let s = test_state_big()
     // full-scan reference for each successive prefix of the needle query
-    let ref_need = s.scan_tracks_cached("needle".clone(), 10000u64)
+    let ref_need = s.scan_tracks_cached("needle", 10000u64)
     let s2 = test_state_big()
     let seq = ["n", "ne", "nee", "need", "needl", "needle"]
     // walk incremental states: each step extends the previous query
     for q in seq {
-        let inc = s2.scan_tracks_cached(q.clone(), 10000u64)
+        let inc = s2.scan_tracks_cached(q, 10000u64)
         let fresh = test_state_big()
-        let full = fresh.scan_tracks_cached(q.clone(), 10000u64)
+        let full = fresh.scan_tracks_cached(q, 10000u64)
         assert inc.total == full.total
         assert inc.indices.len() == full.indices.len()
         for k in 0..inc.indices.len() {
@@ -1221,9 +1221,9 @@ test "incremental scan narrows exactly like a full scan with identical order" {
         }
     }
     // shrinking the query falls back to a correct full scan
-    let back = s2.scan_tracks_cached("ne".clone(), 10000u64)
+    let back = s2.scan_tracks_cached("ne", 10000u64)
     let fresh2 = test_state_big()
-    let fullback = fresh2.scan_tracks_cached("ne".clone(), 10000u64)
+    let fullback = fresh2.scan_tracks_cached("ne", 10000u64)
     assert back.total == fullback.total
     // exact-one semantics preserved for the needle fixture title
     assert ref_need.total == 1u64
@@ -1233,11 +1233,11 @@ test "incremental scan narrows exactly like a full scan with identical order" {
 test "incremental scan cache stays bounded for broad queries" {
     let s = test_state_big()
     // broad query matching thousands of rows must not be cached
-    let wide = s.scan_tracks_cached("tone".clone(), 10000u64)
+    let wide = s.scan_tracks_cached("tone", 10000u64)
     assert wide.total > 2048u64
     assert s.scan_cache_query.is_empty()
     // narrow query is cached for incremental narrowing
-    let narrow = s.scan_tracks_cached("needle".clone(), 10000u64)
+    let narrow = s.scan_tracks_cached("needle", 10000u64)
     assert narrow.total == 1u64
     assert !s.scan_cache_query.is_empty()
 }
