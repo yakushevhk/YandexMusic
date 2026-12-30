@@ -362,7 +362,77 @@ fn preload_next_track(mut s: State, state_dir: str) needs { std.sys.Fs, AudioSys
     let bytes = try { std.sys.Fs.read(path)? } catch { std.sys.IoError { .. } => return }
     let wav = try { decode_wav_fixture(bytes.view_of())? } catch { WavError { .. } => return }
     if wav.rate == 0u32 || wav.channels == 0u32 { return }
-    let rc = AudioSys.queue_next(wav.samples.view_of(), wav.frames, wav.rate, wav.channels)
+    // Apply the same DSP chain the solo play path would use so tonal balance
+    // does not jump at the transition.
+    if s.dsp_enabled {
+        let presets = eq_presets()
+        if presets.len() > 0u64 {
+            let bands = presets[s.dsp_preset % presets.len()].bands
+            let chain = dsp_chain(bands, wav.rate)
+            dsp_process_in_place(mut wav.samples, wav.frames, wav.channels, chain)
+        }
+    }
+    let final_samples = wav.samples.clone()
+    let final_frames = wav.frames
+    let cf = s.pending_crossfade_frames
+    if s.crossfade && cf > 0u64 && cf < wav.frames && s.current is .Some(_) {
+        // Re-decode the current track's tail, run it through a fresh DSP chain,
+        // and crossfade-mix it into the head of the successor. The current track's
+        // hardware buffer was already truncated by exactly cf frames at play time,
+        // so this is the only place the tail is heard: no echo, no double audio.
+        let cur_idx = if s.current is .Some(ci) { ci } else { idx }
+        if cur_idx < s.fixture.tracks.len() {
+            let cur_rel = s.fixture.tracks[cur_idx].path
+            let cur_path = if cur_rel.starts_with("state:") {
+                let leaf = try { std.text.strip_prefix(cur_rel, "state:")? } catch { std.NotFound { .. } => cur_rel.clone() }
+                if leaf.contains("/") || leaf.contains("..") { "$state_dir/__invalid__" } else { "$state_dir/$leaf" }
+            } else {
+                "${s.fixture_dir}/$cur_rel"
+            }
+            let cur_bytes = try { std.sys.Fs.read(cur_path)? } catch { std.sys.IoError { .. } => return }
+            let cur_wav = try { decode_wav_fixture(cur_bytes.view_of())? } catch { WavError { .. } => return }
+            if cur_wav.rate == wav.rate && cur_wav.channels == wav.channels && cf < cur_wav.frames {
+                let ch = wav.channels.to_u64()
+                let tail: Vec<f32> = Vec.with_capacity(cf * ch)
+                let fi: u64 = 0u64
+                while fi < cf {
+                    let cc: u64 = 0u64
+                    while cc < ch {
+                        tail.push(cur_wav.samples[(cur_wav.frames - cf + fi) * ch + cc])
+                        cc += 1u64
+                    }
+                    fi += 1u64
+                }
+                if s.dsp_enabled {
+                    let presets = eq_presets()
+                    if presets.len() > 0u64 {
+                        let bands = presets[s.dsp_preset % presets.len()].bands
+                        let chain = dsp_chain(bands, wav.rate)
+                        dsp_process_in_place(mut tail, cf, wav.channels, chain)
+                    }
+                }
+                let mixed = mix_crossfade(tail.view_of(), wav.samples[0..cf * ch], cf, wav.channels)
+                final_samples = concat_pcm(mixed.view_of(), wav.samples[cf * ch..wav.samples.len()])
+                // Click diagnostics: worst sample-step inside the mixed overlap.
+                // Surfaced in advanced settings so crossfade quality is inspectable
+                // instead of asserted blindly.
+                let step = max_step(final_samples[0..cf * wav.channels.to_u64()], wav.channels)
+                s.last_crossfade_step = (step * 1000.0).to_u64()
+                // Anti-clip guard for the mixed overlap: two loud signals in the
+                // fade can sum past full scale even when each solo was safe.
+                let peak = peak_abs(final_samples.view_of())
+                if peak > 1.0 {
+                    let gi: u64 = 0u64
+                    while gi < final_samples.len() {
+                        final_samples[gi] = soft_limit(final_samples[gi].to_f64()).to_f32()
+                        gi += 1u64
+                    }
+                }
+                final_frames = wav.frames
+            }
+        }
+    }
+    let rc = AudioSys.queue_next(final_samples.view_of(), final_frames, wav.rate, wav.channels)
     if rc == 0i32 {
         s.preloaded_queue_pos = pos.to_i64()
         s.preloaded_track_index = idx.to_i64()
@@ -395,10 +465,37 @@ fn handle_order(mut s: State, o: Order, state_dir: str) needs { std.sys.Fs, Audi
             let src_channels = wav.channels
             let src_rate = wav.rate
             let resampled = resample_linear_pcm(move wav.samples, src_frames, src_channels, speed)
-            let total_ms = (resampled.frames.to_f64() * 1000.0 / src_rate.to_f64()).to_u64()
+            if s.dsp_enabled {
+                let presets = eq_presets()
+                if presets.len() > 0u64 {
+                    let bands = presets[s.dsp_preset % presets.len()].bands
+                    let chain = dsp_chain(bands, src_rate)
+                    dsp_process_in_place(mut resampled.samples, resampled.frames, src_channels, chain)
+                }
+            }
+            // Crossfade is implemented honestly for the single-stream bridge: the
+            // tail of this track is withheld from the hardware buffer and re-mixed
+            // into the head of the successor in preload_next_track, so the overlap
+            // is sample-exact instead of an echo or a fake volume dip. Withholding
+            // only happens when an automatic successor exists at play time.
+            let play_frames = resampled.frames
+            s.pending_crossfade_frames = 0u64
+            if s.crossfade && s.crossfade_ms >= 2000u64 && speed > 0.999 && speed < 1.001 {
+                let succ = s.automatic_next_pos()
+                if succ is .Some(_) {
+                    let want = (s.crossfade_ms.to_f64() * src_rate.to_f64() / 1000.0).to_u64()
+                    let maxf = resampled.frames / 4u64
+                    let cf = if want > maxf { maxf } else { want }
+                    if cf > 0u64 && cf < resampled.frames {
+                        s.pending_crossfade_frames = cf
+                        play_frames = resampled.frames - cf
+                    }
+                }
+            }
+            let total_ms = (play_frames.to_f64() * 1000.0 / src_rate.to_f64()).to_u64()
             if total_ms > 0u64 { s.duration_ms = total_ms }
             let start_frame = (o.start_ms.to_f64() * src_rate.to_f64() / 1000.0).to_u64()
-            let rc = AudioSys.start(resampled.samples.view_of(), resampled.frames, src_rate, src_channels, start_frame, o.volume)
+            let rc = AudioSys.start(resampled.samples.view_of(), play_frames, src_rate, src_channels, start_frame, o.volume)
             if rc != 0i32 {
                 fail_audio(mut s, audio_error_text())
             } else {
@@ -407,6 +504,21 @@ fn handle_order(mut s: State, o: Order, state_dir: str) needs { std.sys.Fs, Audi
                 s.audio_generation = st.generation
                 s.preloaded_queue_pos = -1i64
                 s.preloaded_track_index = -1i64
+                // Local user-authored lyrics fixture: a plain UTF-8 text file next
+                // to the synthetic audio in lyrics/<id>.txt. Absence is normal and
+                // honest — no lyrics service exists in this build.
+                let tid = s.fixture.tracks[idx].id.clone()
+                let lrel = lyrics_rel_path(tid)
+                let lpath = "${s.fixture_dir}/$lrel"
+                let no_lyrics = "lyrics-absent"
+                let ltext = try {
+                    let lb = std.sys.Fs.read(lpath)?
+                    std.text.from_utf8_lossy(lb.view_of())
+                } catch { std.sys.IoError { .. } => no_lyrics.clone() }
+                let ltext = if ltext == no_lyrics { "" } else { ltext }
+                s.lyrics_text = ltext
+                s.lyrics_track_id = if s.lyrics_text.is_empty() { "" } else { tid }
+                if s.lyrics_text.is_empty() { s.lyrics_open = false }
                 preload_next_track(mut s, state_dir)
             }
         }

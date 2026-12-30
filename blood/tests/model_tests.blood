@@ -1241,3 +1241,113 @@ test "incremental scan cache stays bounded for broad queries" {
     assert narrow.total == 1u64
     assert !s.scan_cache_query.is_empty()
 }
+
+test "music.yandex link parser accepts album artist track and playlist forms" {
+    let a = parse_music_link("https://music.yandex.ru/album/12345")
+    assert a is .Some(_)
+    if a is .Some(t1) { assert t1 is .Album(12345u64) }
+    let t = parse_music_link("music.yandex.ru/album/77/track/999")
+    if t is .Some(t2) { assert t2 is .AlbumTrack { album: 77u64, track: 999u64 } } else { assert false }
+    let ar = parse_music_link("https://music.yandex.ru/artist/42")
+    if ar is .Some(t3) { assert t3 is .Artist(42u64) } else { assert false }
+    let pl = parse_music_link("https://music.yandex.ru/users/someone/playlists/3")
+    if pl is .Some(t4) { assert t4 is .UserPlaylist { user: "someone", kind: 3u64 } } else { assert false }
+    // Query strings and fragments are ignored.
+    let q = parse_music_link("https://music.yandex.ru/album/5?utm_source=x#frag")
+    if q is .Some(t5) { assert t5 is .Album(5u64) } else { assert false }
+}
+
+test "music.yandex link parser rejects malformed and foreign input" {
+    assert parse_music_link("https://example.com/album/1") is .None
+    assert parse_music_link("https://music.yandex.ru/album/abc") is .None
+    assert parse_music_link("https://music.yandex.ru/") is .None
+    assert parse_music_link("обычный поисковый запрос") is .None
+    assert parse_music_link("https://evil-music.yandex.ru.evil.com/album/1") is .None
+}
+
+test "link import resolves deterministically against the synthetic catalog offline" {
+    let s = test_state()
+    let a = parse_music_link("https://music.yandex.ru/album/1")
+    if a is .Some(target) {
+        let hit = s.resolve_link_target(target)
+        assert hit is .Some(_)
+        if hit is .Some(i) { assert i < s.fixture.tracks.len() }
+    } else { assert false }
+    // Same input always resolves to the same track.
+    let h1 = s.resolve_link_target(.Artist(7u64))
+    let h2 = s.resolve_link_target(.Artist(7u64))
+    assert h1 is .Some(_)
+    assert h1 == h2
+}
+
+test "search submit with music.yandex link navigates instead of erroring" {
+    let s = test_state()
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut s, .QueryChanged("https://music.yandex.ru/album/2"), mut cmds)
+    let cmds2 = ui.Cmds.new<Msg>()
+    on(mut s, .SearchSubmit, mut cmds2)
+    assert s.page is .AlbumDetail
+    assert s.search_error.is_empty()
+    assert !s.link_notice.is_empty()
+}
+
+test "search submit with malformed music.yandex input reports honest error" {
+    let s = test_state()
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut s, .QueryChanged("music.yandex.ru/album/notanumber"), mut cmds)
+    let cmds2 = ui.Cmds.new<Msg>()
+    on(mut s, .SearchSubmit, mut cmds2)
+    assert s.page is .Search
+    assert !s.search_error.is_empty()
+}
+
+test "lyrics path is confined to the local lyrics directory" {
+    assert lyrics_rel_path("tone-alpha") == "lyrics/tone-alpha.txt"
+    assert lyrics_rel_path("weird/../id") == "lyrics/weird__id.txt" || lyrics_rel_path("weird/../id") == "lyrics/weird___id.txt"
+    assert !lyrics_rel_path("x").contains("..")
+}
+
+test "lyrics toggle opens only when text exists" {
+    let s = test_state()
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut s, .ToggleLyrics, mut cmds)
+    assert !s.lyrics_open
+    s.lyrics_text = "синтетический текст"
+    s.lyrics_track_id = "tone-alpha"
+    let cmds2 = ui.Cmds.new<Msg>()
+    on(mut s, .ToggleLyrics, mut cmds2)
+    assert s.lyrics_open
+    // Modal swallows unrelated messages honestly.
+    let cmds3 = ui.Cmds.new<Msg>()
+    on(mut s, .ToggleLyrics, mut cmds3)
+    assert !s.lyrics_open
+}
+
+test "dsp state roundtrips through toggle and preset cycle" {
+    let s = test_state()
+    assert s.dsp_enabled
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut s, .ToggleDsp, mut cmds)
+    assert !s.dsp_enabled
+    let before = s.dsp_preset
+    let cmds2 = ui.Cmds.new<Msg>()
+    on(mut s, .CycleDspPreset, mut cmds2)
+    assert s.dsp_preset == before + 1u64
+}
+
+test "crossfade duration cycles through honest steps and off" {
+    let s = test_state()
+    assert s.crossfade_ms == 6000u64
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut s, .CycleCrossfadeMs, mut cmds)
+    assert s.crossfade_ms == 8000u64
+    let cmds2 = ui.Cmds.new<Msg>()
+    on(mut s, .CycleCrossfadeMs, mut cmds2)
+    assert s.crossfade_ms == 12000u64
+    let cmds3 = ui.Cmds.new<Msg>()
+    on(mut s, .CycleCrossfadeMs, mut cmds3)
+    assert s.crossfade_ms == 0u64
+    let cmds4 = ui.Cmds.new<Msg>()
+    on(mut s, .CycleCrossfadeMs, mut cmds4)
+    assert s.crossfade_ms == 4000u64
+}

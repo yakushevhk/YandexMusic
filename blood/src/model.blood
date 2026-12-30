@@ -197,6 +197,10 @@ pub enum Msg {
     ToggleAdvanced
     ToggleLite
     ToggleCrossfade
+    CycleCrossfadeMs
+    ToggleDsp
+    CycleDspPreset
+    ToggleLyrics
     MoreTracks
     LessTracks
     AudioEnded
@@ -309,6 +313,15 @@ pub struct State {
     pub settings_advanced_open: bool = false
     pub lite_mode: bool = false
     pub crossfade: bool = true
+    pub crossfade_ms: u64 = 6000u64
+    pub dsp_enabled: bool = true
+    pub dsp_preset: u64 = 0u64
+    pub pending_crossfade_frames: u64 = 0u64
+    pub last_crossfade_step: u64 = 0u64
+    pub lyrics_open: bool = false
+    pub lyrics_text: str = ""
+    pub lyrics_track_id: str = ""
+    pub link_notice: str = ""
     pub playback_speed: f32 = 1.0
     pub wave_mood: u64 = 1u64
     pub wave_activity: u64 = 0u64
@@ -497,6 +510,9 @@ pub struct PersistedState {
     pub repeat: str
     pub lite_mode: bool
     pub crossfade: bool
+    pub crossfade_ms: u64
+    pub dsp_enabled: bool
+    pub dsp_preset: u64
     pub speed_milli: u64
     pub wave_mood: u64
     pub wave_activity: u64
@@ -564,6 +580,9 @@ pub fn State.persisted_snapshot(s: State) -> PersistedState {
         repeat: repeat_code(s.repeat)
         lite_mode: s.lite_mode
         crossfade: s.crossfade
+        crossfade_ms: s.crossfade_ms
+        dsp_enabled: s.dsp_enabled
+        dsp_preset: s.dsp_preset
         speed_milli: (clamp_f32(s.playback_speed, 0.5, 2.0) * 1000.0).to_u64()
         wave_mood: s.wave_mood
         wave_activity: s.wave_activity
@@ -618,6 +637,9 @@ pub fn State.apply_persisted(mut s: State, p: PersistedState) {
     s.repeat = repeat_from_code(p.repeat)
     s.lite_mode = p.lite_mode
     s.crossfade = p.crossfade
+    s.crossfade_ms = if p.crossfade_ms <= 12000u64 { p.crossfade_ms } else { 6000u64 }
+    s.dsp_enabled = p.dsp_enabled
+    s.dsp_preset = if p.dsp_preset < 16u64 { p.dsp_preset } else { 0u64 }
     s.playback_speed = clamp_f32(p.speed_milli.to_f32() / 1000.0, 0.5, 2.0)
     s.wave_mood = if p.wave_mood <= 2u64 { p.wave_mood } else { 1u64 }
     s.wave_activity = if p.wave_activity <= 2u64 { p.wave_activity } else { 0u64 }
@@ -1053,6 +1075,160 @@ pub fn query_error_text(query: str) -> str {
     if q == "timeout" { return "timeout: deterministic local service did not answer in time" }
     if q == "offline" { return "offline: deterministic local service is unreachable" }
     "synthetic local search error"
+}
+
+/// Target of a music.yandex link paste. Numeric ids are the link's own ids;
+/// resolution against the local synthetic catalog is deterministic and offline.
+@derive(Eq)
+pub enum LinkTarget {
+    Album(u64)
+    AlbumTrack { album: u64, track: u64 }
+    Artist(u64)
+    UserPlaylist { user: str, kind: u64 }
+}
+
+priv fn char_is_digit(c: std.text.Char) -> bool {
+    let z = std.text.Char(48u32)
+    let n9 = std.text.Char(57u32)
+    c >= z && c <= n9
+}
+
+priv fn digit_val(c: std.text.Char) -> u64 {
+    if c == std.text.Char(48u32) { return 0u64 }
+    if c == std.text.Char(49u32) { return 1u64 }
+    if c == std.text.Char(50u32) { return 2u64 }
+    if c == std.text.Char(51u32) { return 3u64 }
+    if c == std.text.Char(52u32) { return 4u64 }
+    if c == std.text.Char(53u32) { return 5u64 }
+    if c == std.text.Char(54u32) { return 6u64 }
+    if c == std.text.Char(55u32) { return 7u64 }
+    if c == std.text.Char(56u32) { return 8u64 }
+    if c == std.text.Char(57u32) { return 9u64 }
+    0u64
+}
+
+priv fn digits_only(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() {
+        if !char_is_digit(c) { return false }
+    }
+    true
+}
+
+priv fn parse_u64_or(s: str) -> u64 {
+    let n: u64 = 0u64
+    for c in s.chars() {
+        if !char_is_digit(c) { return 0u64 }
+        n = n * 10u64 + digit_val(c)
+        if n > 1000000000u64 { return 0u64 }
+    }
+    n
+}
+
+/// Parse a pasted music.yandex link into a target without any network access.
+/// Returns .None for anything that is not a well-formed music.yandex album,
+/// track, artist or user-playlist URL. Query strings and fragments are ignored.
+pub fn parse_music_link(query: str) -> Option<LinkTarget> {
+    let q = query.trim()
+    let lower = q.ascii_lower_str()
+    let rest = if lower.starts_with("https://music.yandex.") {
+        q
+    } else if lower.starts_with("http://music.yandex.") {
+        q
+    } else if lower.starts_with("music.yandex.") {
+        q
+    } else {
+        return .None
+    }
+    let stripped = try {
+        let after_scheme = if lower.starts_with("https://") {
+            std.text.strip_prefix(rest, "https://")?
+        } else if lower.starts_with("http://") {
+            std.text.strip_prefix(rest, "http://")?
+        } else {
+            rest.clone()
+        }
+        after_scheme
+    } catch { std.NotFound { .. } => return .None }
+    // Cut at the first slash past the host; require a music.yandex host prefix.
+    let slash = stripped.find("/") ?? std.u64.MAX
+    if slash == std.u64.MAX { return .None }
+    let host_end = slash
+    let host = stripped[0..host_end]
+    if !host.starts_with("music.yandex.") { return .None }
+    let path_full = stripped[host_end..stripped.len()]
+    // Drop query/fragment.
+    let qpos = path_full.find("?") ?? std.u64.MAX
+    let fpos = path_full.find("#") ?? std.u64.MAX
+    let cut = path_full.len()
+    if qpos < cut { cut = qpos }
+    if fpos < cut { cut = fpos }
+    let path = path_full[0..cut].clone()
+    let segs: Vec<str> = []
+    for part in path.split("/") {
+        if !part.is_empty() { segs.push(part.clone()) }
+    }
+    if segs.len() == 2u64 && segs[0] == "album" && digits_only(segs[1]) {
+        return .Some(.Album(parse_u64_or(segs[1])))
+    }
+    if segs.len() == 4u64 && segs[0] == "album" && digits_only(segs[1]) && segs[2] == "track" && digits_only(segs[3]) {
+        return .Some(.AlbumTrack { album: parse_u64_or(segs[1]), track: parse_u64_or(segs[3]) })
+    }
+    if segs.len() == 2u64 && segs[0] == "artist" && digits_only(segs[1]) {
+        return .Some(.Artist(parse_u64_or(segs[1])))
+    }
+    if segs.len() == 4u64 && segs[0] == "users" && segs[2] == "playlists" && digits_only(segs[3]) {
+        return .Some(.UserPlaylist { user: segs[1].clone(), kind: parse_u64_or(segs[3]) })
+    }
+    .None
+}
+
+/// Deterministic offline resolution of a parsed link against the synthetic
+/// fixture catalog. Numeric link ids map onto sorted fixture entities modulo
+/// the catalog size; the real catalog resolution is absent by design because
+/// no official music API exists, and this mapping is documented as synthetic.
+pub fn State.resolve_link_target(s: State, target: LinkTarget) -> Option<u64> {
+    match target {
+        .Album(id) => {
+            let idxs = s.album_indices()
+            if idxs.is_empty() { return .None }
+            .Some(idxs[id % idxs.len()])
+        }
+        .AlbumTrack { album, track } => {
+            let idxs = s.album_indices()
+            if idxs.is_empty() { return .None }
+            let base = idxs[album % idxs.len()]
+            let al = s.fixture.tracks[base].album
+            let picks: Vec<u64> = []
+            for i in 0..s.fixture.tracks.len() {
+                if s.fixture.tracks[i].album == al { picks.push(i) }
+            }
+            if picks.is_empty() { return .None }
+            .Some(picks[track % picks.len()])
+        }
+        .Artist(id) => {
+            let idxs = s.artist_indices()
+            if idxs.is_empty() { return .None }
+            .Some(idxs[id % idxs.len()])
+        }
+        .UserPlaylist { user, kind } => {
+            if s.fixture.playlists.is_empty() { return .None }
+            let tr_ids = s.fixture.playlists[(kind % s.fixture.playlists.len())].track_ids.clone()
+            if tr_ids.is_empty() { return .None }
+            let first = tr_ids[0]
+            for i in 0..s.fixture.tracks.len() {
+                if s.fixture.tracks[i].id == first { return .Some(i) }
+            }
+            .None
+        }
+    }
+}
+
+/// Lyrics file path inside the local fixture/state dirs for a track id.
+/// User-authored synthetic text only; no lyrics service exists in this build.
+pub fn lyrics_rel_path(track_id: str) -> str {
+    let safe = track_id.replace("/", "_").replace("..", "_")
+    "lyrics/$safe.txt"
 }
 
 pub fn query_length(s: str) -> u64 {
@@ -1572,6 +1748,16 @@ priv fn dispatch(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             _ => return
         }
     }
+    if s.lyrics_open {
+        match move msg {
+            .CloseOverlay | .ToggleLyrics => { s.lyrics_open = false; return }
+            .QuitApp => { cmds.quit(); return }
+            .Resized { w, h, focused, scale } => {
+                s.w = w; s.h = h; s.focused = focused; s.scale = scale; return
+            }
+            _ => return
+        }
+    }
     if s.about_open {
         match move msg {
             .CloseOverlay | .ToggleAbout => { s.about_open = false; return }
@@ -1845,6 +2031,11 @@ priv fn dispatch(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         }
         .ToggleEqualizer => { s.eq_open = !s.eq_open; s.about_open = false }
         .ToggleAbout => { s.about_open = !s.about_open; s.eq_open = false }
+        .ToggleLyrics => {
+            if !s.lyrics_text.is_empty() {
+                s.lyrics_open = !s.lyrics_open
+            }
+        }
         .Resized { w, h, focused, scale } => {
             s.w = w
             s.h = h
@@ -1981,6 +2172,31 @@ priv fn dispatch(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             }
         }
         .SearchSubmit => {
+            // Paste-link import: a well-formed music.yandex link resolves offline
+            // against the synthetic catalog; malformed link-like input gets an
+            // honest error instead of a silent web search.
+            let probe = s.query.trim().ascii_lower_str()
+            if probe.contains("music.yandex") {
+                let parsed = parse_music_link(s.query)
+                if parsed is .Some(target) {
+                    let hit = s.resolve_link_target(target)
+                    if hit is .Some(ti) {
+                        s.link_notice = t(s, "Ссылка распознана: открыт локальный синтетический аналог", "Link recognized: opened the local synthetic analog")
+                        s.push_page(.AlbumDetail)
+                        s.detail_album = s.fixture.tracks[ti].album.clone()
+                        s.search_error = ""
+                        return
+                    }
+                    s.link_notice = ""
+                    s.search_error = t(s, "Ссылка корректна, но в локальном синтетическом каталоге нет такого объекта", "Link is valid, but the local synthetic catalog has no such object")
+                    s.push_page(.Search)
+                    return
+                }
+                s.link_notice = ""
+                s.search_error = t(s, "Не удалось распознать ссылку music.yandex — поддерживаются /album, /artist, /users/…/playlists", "Could not parse the music.yandex link — /album, /artist, /users/…/playlists are supported")
+                s.push_page(.Search)
+                return
+            }
             s.push_page(.Search)
             if s.query.trim().is_empty() || query_length(s.query.trim()) < 2u64 {
                 s.search_gen += 1u64
@@ -2225,6 +2441,16 @@ priv fn dispatch(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .ToggleAdvanced => { s.settings_advanced_open = !s.settings_advanced_open }
         .ToggleLite => { s.lite_mode = !s.lite_mode; s.persist_dirty = true }
         .ToggleCrossfade => { s.crossfade = !s.crossfade; s.persist_dirty = true }
+        .CycleCrossfadeMs => {
+            s.crossfade_ms = if s.crossfade_ms < 4000u64 { 4000u64 } else if s.crossfade_ms < 6000u64 { 6000u64 } else if s.crossfade_ms < 8000u64 { 8000u64 } else if s.crossfade_ms < 12000u64 { 12000u64 } else { 0u64 }
+            s.persist_dirty = true
+        }
+        .ToggleDsp => { s.dsp_enabled = !s.dsp_enabled; s.persist_dirty = true }
+        .CycleDspPreset => {
+            let n = eq_presets().len()
+            s.dsp_preset = if n == 0u64 { 0u64 } else { (s.dsp_preset + 1u64) % n }
+            s.persist_dirty = true
+        }
         .MoreTracks => { s.list_start += 60u64 }
         .LessTracks => { s.list_start = if s.list_start > 60u64 { s.list_start - 60u64 } else { 0u64 } }
         .AudioEnded => {

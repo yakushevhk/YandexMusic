@@ -570,6 +570,7 @@ pub fn draw(mut v: ui.View<Msg>, s: State) {
         if s.wave_settings_open { draw_wave_settings(mut v, s, p) }
         if s.eq_open { draw_equalizer_overlay(mut v, s, p) }
         if s.about_open { draw_about_overlay(mut v, s, p) }
+        if s.lyrics_open { draw_lyrics_overlay(mut v, s, p) }
         if s.auth_open { draw_auth(mut v, s, p) }
     }
     // Attach after the root stack closes: View.on_input_masked registers on the
@@ -1889,8 +1890,11 @@ priv fn draw_settings(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.T
             v.col("settings_body_wrap", ui.Box { w: .Fill, h: .Hug, pad: ui.Insets { left: wrap_pad, top: 16.0, right: wrap_pad, bottom: 32.0 } }, |mut v| {
                 v.col("settings_body", ui.Box { w: .Fixed { pt: content_w }, h: .Hug, gap: 40.0 }, |mut v| {
                     settings_toggle_row(mut v, s, p, "row_lite", t(s, "Включить lite-версию", "Turn on the lite version"), .Some(t(s, "Визуальные эффекты и анимации будут загружаться в облегчённом формате", "Visual effects and animations will load in a lighter format")), s.lite_mode, .ToggleLite)
-                    settings_row(mut v, s, p, "row_eq", t(s, "Эквалайзер", "Equalizer"), .Some(t(s, "По умолчанию (DSP не реализован)", "Default (DSP not implemented)")), true, .ToggleEqualizer)
-                    settings_row(mut v, s, p, "row_crossfade", t(s, "Плавные переходы между треками", "Crossfade between tracks"), .Some(t(s, "Не реализовано в однопоточном аудиомосту", "Not implemented in the single-stream audio bridge")), true, .ToggleEqualizer)
+                    settings_toggle_row(mut v, s, p, "row_dsp", t(s, "Эквалайзер (DSP)", "Equalizer (DSP)"), .Some(t(s, "Трёхполосный биквад-фильтр с защитой от клиппинга", "Three-band biquad chain with anti-clip limiter")), s.dsp_enabled, .ToggleDsp)
+                    let preset_name = if eq_presets().len() > 0u64 { eq_presets()[s.dsp_preset % eq_presets().len()].name } else { "?" }
+                    settings_row(mut v, s, p, "row_eq", "${t(s, "Пресет эквалайзера", "Equalizer preset")}: $preset_name", .Some(t(s, "Линейный / Бас / Вокал / Верхние / Громкость; применяется к следующему треку", "Flat / Bass / Vocal / Treble / Loudness; applies to the next track")), true, .CycleDspPreset)
+                    let cf_label = if s.crossfade_ms == 0u64 { t(s, "выкл", "off") } else { "${s.crossfade_ms / 1000u64} с" }
+                    settings_row(mut v, s, p, "row_crossfade", "${t(s, "Плавные переходы", "Crossfade")}: $cf_label", .Some(t(s, "Сэмпл-точное микширование хвоста в начало следующего трека", "Sample-exact tail mix into the next track head")), true, .CycleCrossfadeMs)
                     settings_row(mut v, s, p, "row_speed", "${t(s, "Скорость воспроизведения", "Playback speed")}: ${s.playback_speed}×", .Some(t(s, "0.75/1.0/1.25/1.5; честный ресемплинг, pitch меняется", "0.75/1.0/1.25/1.5; honest resampling, pitch changes")), true, .CyclePlaybackSpeed)
                     settings_row(mut v, s, p, "row_hotkeys", t(s, "Горячие клавиши", "Hot keys"), .None, true, .ToggleHelp)
                     settings_row(mut v, s, p, "row_about", t(s, "О приложении", "About the app"), .Some(t(s, "Версия 0.3.0", "Version 0.3.0")), true, .ToggleAbout)
@@ -2816,8 +2820,8 @@ priv fn draw_player(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.The
                     }
                     v.row("right_controls", right_box, |mut v| {
                         if !tiny {
-                            let lyrics_enabled = false
-                            icon_button(mut v, p, "lyrics", t(s, "Текст песни", "Lyrics"), .Note, 24.0, 32.0, 32.0, if lyrics_enabled { p.text } else { p.muted }, lyrics_enabled, .Noop)
+                            let lyrics_enabled = !s.lyrics_text.is_empty()
+                            icon_button(mut v, p, "lyrics", t(s, "Текст песни", "Lyrics"), .Note, 24.0, 32.0, 32.0, if lyrics_enabled { p.text } else { p.muted }, lyrics_enabled, if lyrics_enabled { .ToggleLyrics } else { .Noop })
                             let has_track = s.current is .Some(_)
                             icon_button(mut v, p, "queue_open", t(s, "Очередь", "Queue"), .Queue, 24.0, 32.0, 32.0, if has_track { p.text } else { p.muted }, has_track, .OpenQueue)
                         }
@@ -3061,6 +3065,37 @@ priv fn draw_equalizer_overlay(mut v: ui.View<Msg>, s: State, p: Palette) {
         t(s, "Будущий DSP возможен только как отдельный проверяемый аудиомодуль.", "Any future DSP would be a separate, verified audio module.")
     ]
     draw_info_overlay(mut v, s, p, "eq", t(s, "Эквалайзер", "Equalizer"), lines, 5u64)
+}
+
+/// Lyrics overlay: renders the local user-authored synthetic text fixture for
+/// the playing track. Scrollable because authored texts can be long.
+priv fn draw_lyrics_overlay(mut v: ui.View<Msg>, s: State, p: Palette) {
+    let back_st = v.style(ui.Style { overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.58)) })
+    v.stack("lyrics_overlay", ui.Box { h: .Fill, w: .Fill, style: back_st }, |mut v| {
+        v.key(.Escape, ui.Mods {}, .CloseOverlay)
+        v.col("lyrics_center", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }, |mut v| {
+            let panel_st = v.style(ui.Style {
+                bg: .Some(p.panel)
+                border_w: 1.0
+                border: .Some(p.border)
+                radius: 16.0
+                pad: ui.Insets.all(24.0)
+            })
+            v.col("lyrics_panel", ui.Box { w: .Fixed { pt: 520.0 }, h: .Fixed { pt: 480.0 }, gap: 10.0, style: panel_st }, |mut v| {
+                let title_st = ts(mut v, p.text, 22.0, APP_FACE_BOLD)
+                v.text("lyrics_title", t(s, "Текст песни", "Lyrics"), title_st)
+                let hint_st = ts(mut v, p.muted, 12.0, APP_FACE_REGULAR)
+                v.text("lyrics_hint", t(s, "Локальный пользовательский текстовый фикстур; сервис текстов отсутствует", "Local user-authored text fixture; no lyrics service exists"), hint_st)
+                v.scroll("lyrics_scroll", ui.Box { w: .Fill, h: .Fill }, |mut v| {
+                    let body_st = ts(mut v, p.text, 15.0, APP_FACE_REGULAR)
+                    v.text("lyrics_body", s.lyrics_text.clone(), body_st)
+                })
+                v.row("lyrics_actions", ui.Box { w: .Hug, h: .Hug, gap: 8.0 }, |mut v| {
+                    pill_text_btn(mut v, p, "lyrics_close", t(s, "Закрыть", "Close"), .Primary, .CloseOverlay)
+                })
+            })
+        })
+    })
 }
 
 priv fn draw_about_overlay(mut v: ui.View<Msg>, s: State, p: Palette) {

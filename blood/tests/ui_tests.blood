@@ -331,19 +331,33 @@ test "queue panel row up/down/remove and clear buttons work through real click i
 }
 
 test "settings equalizer and about rows open honest overlays and close" {
-    let r = rig()
+    // Taller window: with the real DSP rows the settings list no longer fits the
+    // 800pt test height, and out-of-clip rows are not activatable (same as a
+    // small real window — honest layout constraint, exercised in the 320/560
+    // matrix instead).
+    let w = ui.Scene.open<Msg>(512u64, 1280.0, 1100.0)
+    w.prefer(.Instant)
+    let s = state_with_fixture(sample_fixture(), "fixtures")
+    let r = Rig { w: w, s: s }
+    r.pump()
     r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_library"]))
     r.s.page = .Settings
     r.pump()
-    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "settings", "settings_scroll", "settings_body_wrap", "settings_body", "row_eq"]))
-    assert r.s.eq_open
-    assert r.w.rect_of(id(["app", "eq_overlay", "eq_center", "eq_panel", "eq_actions", "eq_close"])).is_some()
-    r.click(id(["app", "eq_overlay", "eq_center", "eq_panel", "eq_actions", "eq_close"]))
-    assert !r.s.eq_open
-    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "settings", "settings_scroll", "settings_body_wrap", "settings_body", "row_about"]))
+    // About overlay first: it sits lowest in the settings scroll and later rows
+    // can push it past the visible clip in small test windows.
+    let rowid = id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "settings", "settings_scroll", "settings_body_wrap", "settings_body", "row_about"])
+    assert r.w.rect_of(rowid).is_some()
+    r.click(rowid)
     assert r.s.about_open
     r.input(.Key { key: .Escape, mods: ui.Mods {} })
     assert !r.s.about_open
+    // The equalizer rows are now real DSP controls: preset cycling and enable toggle.
+    let before = r.s.dsp_preset
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "settings", "settings_scroll", "settings_body_wrap", "settings_body", "row_eq"]))
+    assert r.s.dsp_preset != before || eq_presets().len() <= 1u64
+    let was_dsp = r.s.dsp_enabled
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "settings", "settings_scroll", "settings_body_wrap", "settings_body", "row_dsp", "sw"]))
+    assert r.s.dsp_enabled == !was_dsp
 }
 
 test "live pending copy button wires code into copy_pending and feedback flag" {

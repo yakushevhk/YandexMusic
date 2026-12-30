@@ -1,0 +1,187 @@
+/// Deterministic offline tests for the pure-Blood DSP pipeline: biquad
+/// frequency response against the analytic expectation, anti-clip limiting,
+/// crossfade continuity, processing cost, and gapless concatenation seams.
+namespace bloodmusic
+
+/// Generate a mono sine at `freq` Hz, `rate` Hz sample rate, `frames` long.
+priv fn sine(freq: f64, rate: f64, frames: u64, amp: f64) -> Vec<f32> {
+    let out: Vec<f32> = Vec.with_capacity(frames)
+    let i: u64 = 0u64
+    while i < frames {
+        let t = i.to_f64() / rate
+        out.push((amp * std.f64.sin(2.0 * 3.14159265358979323846 * freq * t)).to_f32())
+        i += 1u64
+    }
+    move out
+}
+
+/// Steady-state amplitude estimate: peak absolute value over the final quarter.
+priv fn steady_peak(samples: [f32]) -> f64 {
+    let n = samples.len
+    let start = n - n / 4u64
+    let worst = 0.0
+    let i = start
+    while i < n {
+        let d = samples[i].to_f64()
+        let ad = if d < 0.0 { -d } else { d }
+        if ad > worst { worst = ad }
+        i += 1u64
+    }
+    worst
+}
+
+priv fn close(a: f64, b: f64, tol: f64) -> bool {
+    let d = a - b
+    let ad = if d < 0.0 { -d } else { d }
+    ad <= tol
+}
+
+test "peaking biquad matches analytic gain at center frequency" {
+    // +6 dB peak at 1000 Hz: a 1000 Hz tone should come out at ~2x amplitude,
+    // and a 30 Hz tone should pass nearly unaffected.
+    let rate = 44100u32
+    let chain = dsp_chain(EqBands { low_db: 0.0, mid_db: 6.0, high_db: 0.0, preamp_db: 0.0 }, rate)
+    assert chain.active
+
+    let tone1k = sine(1000.0, 44100.0, 44100u64, 0.25)
+    let in1k = steady_peak(tone1k.view_of())
+    dsp_process_in_place(mut tone1k, 44100u64, 1u32, chain)
+    let out1k = steady_peak(tone1k.view_of())
+    assert close(out1k / in1k, 1.995, 0.08)
+
+    let tone30 = sine(30.0, 44100.0, 44100u64, 0.25)
+    let in30 = steady_peak(tone30.view_of())
+    dsp_process_in_place(mut tone30, 44100u64, 1u32, chain)
+    let out30 = steady_peak(tone30.view_of())
+    assert close(out30 / in30, 1.0, 0.06)
+}
+
+test "low shelf boosts bass and leaves highs flat within tolerance" {
+    let chain = dsp_chain(EqBands { low_db: 6.0, mid_db: 0.0, high_db: 0.0, preamp_db: 0.0 }, 44100u32)
+    let low = sine(60.0, 44100.0, 44100u64, 0.25)
+    let in_low = steady_peak(low.view_of())
+    dsp_process_in_place(mut low, 44100u64, 1u32, chain)
+    let g_low = steady_peak(low.view_of()) / in_low
+    assert close(g_low, 1.995, 0.12)
+
+    let hi = sine(12000.0, 44100.0, 44100u64, 0.25)
+    let in_hi = steady_peak(hi.view_of())
+    dsp_process_in_place(mut hi, 44100u64, 1u32, chain)
+    let g_hi = steady_peak(hi.view_of()) / in_hi
+    assert close(g_hi, 1.0, 0.05)
+}
+
+test "flat bypass is bit-exact passthrough" {
+    let chain = dsp_chain(EqBands {}, 44100u32)
+    assert !chain.active
+    let tone = sine(440.0, 44100.0, 8192u64, 0.3)
+    let before = tone[1000]
+    dsp_process_in_place(mut tone, 8192u64, 1u32, chain)
+    assert tone[1000] == before
+}
+
+test "soft limiter prevents clipping on hot boosted input" {
+    // 0.9 amplitude input + +12 dB low shelf would hard-clip badly without protection.
+    let chain = dsp_chain(EqBands { low_db: 12.0, mid_db: 12.0, high_db: 12.0, preamp_db: 6.0 }, 44100u32)
+    let hot = sine(100.0, 44100.0, 22050u64, 0.9)
+    dsp_process_in_place(mut hot, 22050u64, 1u32, chain)
+    let pk = peak_abs(hot.view_of())
+    assert pk <= 1.0
+    // And the signal must not be squashed to silence either.
+    assert pk > 0.5
+}
+
+test "soft_limit is transparent for quiet signals and bounded for loud ones" {
+    assert soft_limit(0.5) == 0.5
+    assert soft_limit(3.0) < 1.0
+    assert soft_limit(-3.0) > -1.0
+    assert soft_limit(3.0) > 0.95
+    assert soft_limit(1.0) <= 1.0
+    assert soft_limit(0.8) == 0.8
+}
+
+test "crossfade mix is click-free across the seam" {
+    // Two different-frequency synthetic tones, 20ms overlap at 44100 Hz.
+    let frames = 882u64
+    let a = sine(440.0, 44100.0, frames, 0.4)
+    let b = sine(660.0, 44100.0, frames, 0.4)
+    let mixed = mix_crossfade(a.view_of(), b.view_of(), frames, 1u32)
+    assert mixed.len() == frames
+    let step = max_step(mixed.view_of(), 1u32)
+    // Worst legitimate step for these tones at 0.4 amplitude is about 0.034;
+    // a hard splice can step by up to 0.8. 0.1 is a decisive click threshold.
+    assert step < 0.1
+    // Endpoints: first sample nearly pure A, last sample nearly pure B.
+    let first = mixed[0].to_f64()
+    let fa = a[0].to_f64()
+    assert close(first, fa, 0.02)
+    let last = mixed[frames - 1u64].to_f64()
+    let lb = b[frames - 1u64].to_f64()
+    assert close(last, lb, 0.02)
+}
+
+test "concatenated gapless stream keeps both halves intact" {
+    let a = sine(440.0, 44100.0, 512u64, 0.3)
+    let b = sine(880.0, 44100.0, 256u64, 0.3)
+    let joined = concat_pcm(a.view_of(), b.view_of())
+    assert joined.len() == 768u64
+    assert joined[0] == a[0]
+    assert joined[512] == b[0]
+    assert joined[767] == b[255]
+}
+
+test "dsp processing cost is far below realtime" {
+    provide { std.sys.Host } {
+    // One minute of stereo 44.1k audio must process in a small fraction of its
+    // duration even in a cold unit test; proves the pipeline is not a latency risk.
+    let rate = 44100u32
+    let frames = 44100u64 * 60u64
+    let buf: Vec<f32> = Vec.with_capacity(frames * 2u64)
+    let i: u64 = 0u64
+    while i < frames * 2u64 {
+        buf.push(0.2)
+        i += 1u64
+    }
+    let chain = dsp_chain(EqBands { low_db: 6.0, mid_db: 3.0, high_db: 3.0, preamp_db: -3.0 }, rate)
+    let t0 = std.sys.Clock.wall()
+    dsp_process_in_place(mut buf, frames, 2u32, chain)
+    let t1 = std.sys.Clock.wall()
+    let elapsed_ms = ((t1.ns - t0.ns) / 1000000i64).to_u64()
+    // Realtime budget would be 60000ms; require at least 20x margin.
+    assert elapsed_ms < 3000u64
+    }
+}
+
+test "stereo channels have independent filter state" {
+    // Left channel silent, right channel tone: after processing, left stays zero.
+    let frames = 4096u64
+    let buf: Vec<f32> = Vec.with_capacity(frames * 2u64)
+    let f: u64 = 0u64
+    while f < frames {
+        buf.push(0.0)
+        let t = f.to_f64() / 44100.0
+        buf.push((0.3 * std.f64.sin(2.0 * 3.14159265358979323846 * 1000.0 * t)).to_f32())
+        f += 1u64
+    }
+    let chain = dsp_chain(EqBands { low_db: 0.0, mid_db: 6.0, high_db: 0.0, preamp_db: 0.0 }, 44100u32)
+    dsp_process_in_place(mut buf, frames, 2u32, chain)
+    let worst_left = 0.0
+    let f2: u64 = 2000u64
+    while f2 < frames {
+        let d = buf[f2 * 2u64].to_f64()
+        let ad = if d < 0.0 { -d } else { d }
+        if ad > worst_left { worst_left = ad }
+        f2 += 1u64
+    }
+    assert worst_left == 0.0
+}
+
+test "preset table is non-empty with flat first and all bands reachable" {
+    let presets = eq_presets()
+    assert presets.len() >= 4u64
+    assert presets[0].bands.low_db == 0.0
+    assert presets[0].bands.mid_db == 0.0
+    assert presets[0].bands.high_db == 0.0
+    let any_bass = presets[1].bands.low_db > 0.0
+    assert any_bass
+}
