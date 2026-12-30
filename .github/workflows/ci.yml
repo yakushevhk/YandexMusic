@@ -55,7 +55,7 @@ jobs:
       - name: Install Blood native toolchain dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang curl unzip pkg-config libwayland-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev libxkbcommon-dev libxcb1-dev libxcb-randr0-dev
+          sudo apt-get install -y clang curl unzip pkg-config libwayland-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev libxkbcommon-dev libxcb1-dev libxcb-randr0-dev libasound2-dev
       - name: Fetch pinned Blood and wgpu-native toolchain
         run: |
           mkdir -p /var/tmp/opencode-blood-toolchain /var/tmp/opencode-blood-work
