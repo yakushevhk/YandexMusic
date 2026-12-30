@@ -10,6 +10,9 @@ pub struct Obj { priv raw: u64 }
 pub struct Broken { pub why: str }
 
 pub extern service Mac {
+    @objc_class("NSBundle") fn bundle_class() -> objc.ObjcClass
+    @objc("mainBundle") fn main_bundle(c: objc.ObjcClass) -> Obj
+    @objc("resourcePath") fn resource_path(b: Obj) -> Obj
     @objc_class("NSApplication") fn app_class() -> objc.ObjcClass
     @objc_class("NSWindow") fn window_class() -> objc.ObjcClass
     @objc_class("NSString") fn string_class() -> objc.ObjcClass

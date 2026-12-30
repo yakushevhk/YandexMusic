@@ -76,15 +76,16 @@ fn register_one_font(path: str) -> bool needs { bloodkit.Mac, bloodkit.CoreText,
 }
 
 fn register_bundled_fonts() needs { bloodkit.Mac, bloodkit.CoreText, std.sys.Env, std.sys.Fs } {
-    let exe = std.os.args()[0]
-    let marker = "/Contents/MacOS/"
-    let at = try { exe.find(marker)? } catch { std.NotFound { .. } => return }
-    let base = exe[0..at].clone()
-    let dir = "${base}/Contents/Resources/Fonts"
-    let _ = register_one_font("${dir}/YSText-Regular.ttf")
-    let _ = register_one_font("${dir}/YSText-Medium.ttf")
-    let _ = register_one_font("${dir}/YSText-Bold.ttf")
-    let _ = register_one_font("${dir}/YSMusic-HeadlineBold.ttf")
+    provide { std.mem.Arena } {
+        let bundle = bloodkit.Mac.main_bundle(bloodkit.Mac.bundle_class())
+        let res = bloodkit.Mac.utf8(bloodkit.Mac.resource_path(bundle)).to_str() ?? ""
+        if res.is_empty() { return }
+        let dir = "${res}/Fonts"
+        let _ = register_one_font("${dir}/YSText-Regular.ttf")
+        let _ = register_one_font("${dir}/YSText-Medium.ttf")
+        let _ = register_one_font("${dir}/YSText-Bold.ttf")
+        let _ = register_one_font("${dir}/YSMusic-HeadlineBold.ttf")
+    }
 }
 
 fn run_app() -> u8

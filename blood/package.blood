@@ -12,6 +12,7 @@ Package {
     ffi: Ffi {
         symbols: [
             // AppKit window, events and process
+            "NSBundle", "mainBundle", "resourcePath",
             "NSApplication", "NSWindow", "NSString", "NSDate", "NSMenu", "NSMenuItem",
             "NSWorkspace", "NSURL", "NSEvent", "NSProcessInfo",
             "sharedApplication", "sharedWorkspace", "setActivationPolicy:", "finishLaunching",
