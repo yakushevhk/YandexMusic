@@ -56,7 +56,7 @@ test "sidebar navigation reaches home/wave/library/search/chart/settings and pin
     assert r.s.page is .Search
     r.click(id(["app", "inset", "frame", "body", "sidebar", "nav", "nav_home"]))
     assert r.s.page is .Home
-    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "home_scroll", "home_hero", "hero_content", "home_wave_settings"]))
+    r.click(id(["app", "inset", "frame", "body", "main", "main_mid", "panel", "home_scroll", "home_hero", "hero_card", "home_wave_settings"]))
     assert r.s.wave_settings_open
     r.input(.Key { key: .Escape, mods: ui.Mods {} })
     assert !r.s.wave_settings_open

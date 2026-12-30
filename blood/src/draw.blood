@@ -716,7 +716,7 @@ priv fn draw_sidebar(mut v: ui.View<Msg>, s: State, p: Palette) {
                     bg: .Some(ui.Color.clear())
                     hover_bg: .Some(p.hover)
                     pressed_bg: .Some(p.selected)
-                    radius: 12.0
+                    radius: 8.0
                     pad: if collapsed {
                         ui.Insets.xy(0.0, 0.0)
                     } else {
@@ -827,7 +827,7 @@ priv fn draw_sidebar(mut v: ui.View<Msg>, s: State, p: Palette) {
         // Account row
         let acc_h = if dense_h { 48.0 } else { 80.0 }
         let av = if dense_h { 28.0 } else { 34.0 }
-        let acc_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(p.hover), pressed_bg: .Some(p.selected), radius: 12.0 })
+        let acc_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(p.hover), pressed_bg: .Some(p.selected), radius: 8.0 })
         v.row("account", ui.Box { w: .Fill, h: .Fixed { pt: acc_h }, align: .Center, justify: if collapsed { .Center } else { .Start }, gap: if dense_h { 8.0 } else { 16.0 }, pad: if collapsed { ui.Insets.zero() } else { ui.Insets { left: 19.0, top: 0.0, right: 12.0, bottom: 0.0 } }, style: acc_st }, |mut v| {
             v.on_click(.OpenAuth)
             let live_named = !s.auth.account.is_empty() && s.auth.mode == "live"
@@ -922,41 +922,46 @@ priv fn home_hero_height(h: f32) -> f32 {
 
 priv fn draw_home(mut v: ui.View<Msg>, s: State, p: Palette) {
     let dense_h = s.h < 620.0
-    let collapsed = s.sidebar_collapsed || s.w < 768.0
-    let sw = if collapsed { 72.0 } else { 204.0 }
-    let hero_w = s.w - sw - 24.0
-    let hero_h = home_hero_height(s.h)
-    let light = s.theme is .Light
-    let vivid = if light { ui.Color.from_rgb(0x000000u32, 1.0) } else { ui.Color.from_rgb(0xf7f7f7u32, 1.0) }
     v.scroll("home_scroll", ui.Box { w: .Fill, h: .Fill, gap: 0.0 }, |mut v| {
-        // Hero scene: procedural clean-room flame gradient + centered title + customize.
-        v.stack("home_hero", ui.Box { w: .Fill, h: .Fixed { pt: hero_h } }, |mut v| {
-            flame_canvas(mut v, p, "hero_flame", hero_w, hero_h, light, false, s.lite_mode)
-            let spacer_top = if hero_h * 0.5 - 24.0 > 0.0 { hero_h * 0.5 - 24.0 } else { 0.0 }
-            v.col("hero_content", ui.Box { w: .Fixed { pt: hero_w }, h: .Fixed { pt: hero_h }, align: .Center, gap: 0.0 }, |mut v| {
-                v.spacer("sp_top", .Fill, .Fixed { pt: spacer_top })
-                let title_st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(p.hover), pressed_bg: .Some(p.selected), color: .Some(vivid), font: ui.Font.sized(40.0, APP_FACE_BOLD), corners: .Capsule, pad: ui.Insets.zero() })
-                v.row("home_wave_toggle", ui.Box { w: .Hug, h: .Fixed { pt: 48.0 }, align: .Center, justify: .Center, gap: 8.0, style: title_st }, |mut v| {
-                    v.on_click(.Go(.Wave))
-                    draw_icon(mut v, "pl", .Play, 28.0, ui.Color.with_alpha(vivid, if light { 0.9 } else { 0.72 }))
-                    let st = ts(mut v, vivid, 40.0, APP_FACE_BOLD)
-                    v.text("t", t(s, "Моя волна", "My Vibe"), st)
-                    v.describe_label(t(s, "Моя волна", "My Vibe"))
+        // Flat compact hero: restrained card with small generative cover, title, actions.
+        // (Owner direction: no huge hero/bento; flat restrained surfaces.)
+        v.row("home_hero", ui.Box { w: .Fill, h: .Hug, pad: ui.Insets { left: 24.0, top: 24.0, right: 24.0, bottom: 0.0 } }, |mut v| {
+            let hero_st = v.style(ui.Style { bg: .Some(p.panel2), radius: 8.0, border_w: 1.0, border: .Some(p.border), pad: ui.Insets.xy(20.0, 16.0) })
+            v.row("hero_card", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 16.0, style: hero_st }, |mut v| {
+                cover_box(mut v, "hero_cover", 72.0, 5u64, 8.0)
+                v.col("hero_meta", ui.Box { w: .Fill, h: .Hug, gap: 4.0, justify: .Center }, |mut v| {
+                    let tst = ts(mut v, p.text, 22.0, APP_FACE_BOLD)
+                    v.text("title", t(s, "Моя волна", "My Vibe"), tst)
+                    let sst = ts(mut v, p.muted, 13.0, APP_FACE_REGULAR)
+                    v.text("sub", t(s, "Бесконечная персональная подборка", "Endless personal mix"), sst)
                 })
-                v.spacer("sp_mid", .Fill, .Fixed { pt: 20.0 })
+                let play_st = v.style(ui.Style {
+                    bg: .Some(p.yellow)
+                    hover_bg: .Some(p.yellow_hover)
+                    pressed_bg: .Some(p.yellow_hover)
+                    corners: .Capsule
+                    pad: ui.Insets.xy(20.0, 0.0)
+                })
+                v.row("home_wave_toggle", ui.Box { w: .Hug, h: .Fixed { pt: 44.0 }, align: .Center, justify: .Center, gap: 8.0, style: play_st }, |mut v| {
+                    v.on_click(.Go(.Wave))
+                    draw_icon(mut v, "pl", .Play, 18.0, p.on_yellow)
+                    let st = ts(mut v, p.on_yellow, 14.0, APP_FACE_SEMIBOLD)
+                    v.text("t", t(s, "Слушать", "Play"), st)
+                    v.describe_label(t(s, "Слушать Мою волну", "Play My Vibe"))
+                })
                 let cust_st = v.style(ui.Style {
-                    bg: .Some(ui.Color.with_alpha(p.text, 0.08))
-                    hover_bg: .Some(ui.Color.with_alpha(p.text, 0.12))
+                    bg: .Some(ui.Color.clear())
+                    hover_bg: .Some(p.hover)
                     pressed_bg: .Some(p.selected)
                     corners: .Capsule
-                    pad: ui.Insets.xy(24.0, 14.0)
+                    pad: ui.Insets.xy(16.0, 0.0)
                 })
-                v.row("home_wave_settings", ui.Box { w: .Hug, h: .Fixed { pt: 48.0 }, align: .Center, gap: 8.0, style: cust_st }, |mut v| {
+                v.row("home_wave_settings", ui.Box { w: .Hug, h: .Fixed { pt: 44.0 }, align: .Center, gap: 6.0, style: cust_st }, |mut v| {
                     v.on_click(.OpenWaveSettings)
-                    draw_icon(mut v, "ic", .Filter, 16.0, ui.Color.with_alpha(vivid, if light { 0.9 } else { 0.86 }))
-                    let st = ts(mut v, vivid, 14.0, APP_FACE_MEDIUM)
+                    draw_icon(mut v, "ic", .Filter, 15.0, p.muted)
+                    let st = ts(mut v, p.muted, 13.0, APP_FACE_MEDIUM)
                     v.text("t", t(s, "Настроить", "Customize"), st)
-                    v.describe_label(t(s, "Настроить", "Customize"))
+                    v.describe_label(t(s, "Настроить волну", "Customize vibe"))
                 })
             })
         })
@@ -1157,7 +1162,7 @@ priv fn library_sort_btn(mut v: ui.View<Msg>, p: Palette, key: str, label: str, 
 }
 
 priv fn library_filter_row(mut v: ui.View<Msg>, s: State, p: Palette) {
-    let st = v.style(ui.Style { bg: .Some(ui.Color.with_alpha(p.text, 0.07)), radius: 12.0, pad: ui.Insets.xy(12.0, 8.0) })
+    let st = v.style(ui.Style { bg: .Some(ui.Color.with_alpha(p.text, 0.07)), radius: 8.0, pad: ui.Insets.xy(12.0, 8.0) })
     v.row("lib_filter_row", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
         v.row("lib_filter_box", ui.Box { w: .Fixed { pt: 230.0 }, h: .Fixed { pt: 36.0 }, align: .Center, gap: 8.0, style: st }, |mut v| {
             draw_icon(mut v, "ic", .Search, 16.0, p.muted)
@@ -1263,7 +1268,7 @@ priv fn liked_hero(mut v: ui.View<Msg>, s: State, p: Palette, card_bg: bool, pla
         bg: .Some(if card_bg { p.panel } else { ui.Color.clear() })
         hover_bg: .Some(ui.Color.with_alpha(p.text, 0.06))
         pressed_bg: .Some(p.selected)
-        radius: 12.0
+        radius: 8.0
         pad: ui.Insets.all(8.0)
     })
     v.row("liked_hero", ui.Box { w: .Fill, h: .Fixed { pt: 88.0 }, align: .Center, gap: 16.0, style: st }, |mut v| {
@@ -1542,7 +1547,7 @@ priv fn draw_library(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.Th
 }
 
 priv fn stat_card(mut v: ui.View<Msg>, p: Palette, key: str, value: str, label: str) {
-    let st = v.style(ui.Style { bg: .Some(p.panel), radius: 12.0, pad: ui.Insets.all(16.0) })
+    let st = v.style(ui.Style { bg: .Some(p.panel), radius: 8.0, pad: ui.Insets.all(16.0) })
     v.col(key, ui.Box { w: .Fixed { pt: 180.0 }, h: .Hug, gap: 2.0, style: st }, |mut v| {
         let vst = ts(mut v, p.accent_text, 24.0, APP_FACE_BOLD)
         v.text("v", value, vst)
@@ -1567,7 +1572,7 @@ priv fn pager(mut v: ui.View<Msg>, s: State, p: Palette, start: u64, end: u64, t
 priv fn search_like_box(mut v: ui.View<Msg>, s: State, p: Palette, key: str, placeholder: str) {
     let st = v.style(ui.Style {
         bg: .Some(ui.Color.with_alpha(p.text, 0.07))
-        radius: 12.0
+        radius: 8.0
         pad: ui.Insets.xy(12.0, 8.0)
     })
     v.row(key, ui.Box { w: .Fixed { pt: 230.0 }, h: .Fixed { pt: 36.0 }, align: .Center, gap: 8.0, style: st }, |mut v| {
@@ -1580,7 +1585,7 @@ priv fn search_like_box(mut v: ui.View<Msg>, s: State, p: Palette, key: str, pla
 priv fn library_search_box(mut v: ui.View<Msg>, s: State, p: Palette, key: str, placeholder: str) {
     let st = v.style(ui.Style {
         bg: .Some(ui.Color.with_alpha(p.text, 0.07))
-        radius: 12.0
+        radius: 8.0
         pad: ui.Insets.xy(12.0, 8.0)
     })
     v.row(key, ui.Box { w: .Fixed { pt: 230.0 }, h: .Fixed { pt: 36.0 }, align: .Center, gap: 8.0, style: st }, |mut v| {
@@ -1718,7 +1723,7 @@ priv fn draw_search(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.The
             if query_length(s.query.trim()) >= 2u64 && (s.search_phase is .Loading || s.search_phase is .Idle) {
                 let suggestions = s.search_suggestions
                 if !suggestions.is_empty() {
-                    let sug_st = v.style(ui.Style { bg: .Some(p.panel2), border_w: 1.0, border: .Some(p.border), radius: 12.0, pad: ui.Insets.all(6.0) })
+                    let sug_st = v.style(ui.Style { bg: .Some(p.panel2), border_w: 1.0, border: .Some(p.border), radius: 8.0, pad: ui.Insets.all(6.0) })
                     v.col("search_suggestions", ui.Box { w: .Fill, h: .Hug, gap: 2.0, style: sug_st }, |mut v| {
                         let cap = if suggestions.len() > 5u64 { 5u64 } else { suggestions.len() }
                         for si in 0..cap {
@@ -1892,7 +1897,7 @@ priv fn draw_settings(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.T
                     settings_row(mut v, s, p, "row_miniplayer", t(s, "Мини-плеер", "Miniplayer"), .Some(t(s, "Компактный режим плеера; Ctrl+M или Escape", "Compact player mode; Ctrl+M or Escape")), true, .ToggleMiniplayer)
                     settings_row(mut v, s, p, "row_advanced", t(s, "Дополнительные настройки", "Advanced settings"), .Some(t(s, "Язык, интерфейс, воспроизведение, хранение и диагностика", "Language, interface, playback, storage and diagnostics")), true, .ToggleAdvanced)
                     if s.settings_advanced_open {
-                        let st = v.style(ui.Style { bg: .Some(p.panel), radius: 12.0, pad: ui.Insets.all(16.0) })
+                        let st = v.style(ui.Style { bg: .Some(p.panel), radius: 8.0, pad: ui.Insets.all(16.0) })
                         v.col("advanced_panel", ui.Box { w: .Fill, h: .Hug, gap: 12.0, style: st }, |mut v| {
                             settings_toggle_row(mut v, s, p, "row_theme", t(s, "Тёмная тема", "Dark theme"), .Some(t(s, "Переключить светлую/тёмную тему", "Toggle light/dark theme")), s.theme is .Dark, .ToggleTheme)
                             let lang_name = match s.lang { .Ru => "Русский", .En => "English", .Kk => "Қазақша", .Uz => "Oʻzbekcha" }
@@ -1984,7 +1989,7 @@ priv fn draw_stations(mut v: ui.View<Msg>, s: State, p: Palette) {
             })
             v.col("st_content", ui.Box { w: .Fixed { pt: cw }, h: .Fixed { pt: 154.0 }, pad: ui.Insets.all(16.0), justify: .SpaceBetween }, |mut v| {
                 v.row("st_top", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }, |mut v| {
-                    let pill_st = v.style(ui.Style { bg: .Some(ui.Color.with_alpha(ui.Color.from_rgb(0x7a4b8eu32, 1.0), 0.55)), radius: 12.0, pad: ui.Insets.xy(8.0, 3.0) })
+                    let pill_st = v.style(ui.Style { bg: .Some(ui.Color.with_alpha(ui.Color.from_rgb(0x7a4b8eu32, 1.0), 0.55)), radius: 8.0, pad: ui.Insets.xy(8.0, 3.0) })
                     v.row("kind", ui.Box { w: .Hug, h: .Hug, style: pill_st }, |mut v| {
                         let ptxt = ts(mut v, ui.Color.from_rgb(0xffffffffu32, 0.95), 12.0, APP_FACE_MEDIUM)
                         v.text("t", t(s, "Жанр", "Genre"), ptxt)
@@ -2260,7 +2265,7 @@ priv fn draw_playlist_detail(mut v: ui.View<Msg>, s: State, p: Palette) {
         let rule_st = v.style(ui.Style { bg: .Some(p.border) })
         v.col("rule", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: rule_st }, |mut _v| {})
         v.row("pl_filter_row", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
-            let fst = v.style(ui.Style { bg: .Some(ui.Color.with_alpha(p.text, 0.06)), radius: 12.0, pad: ui.Insets.xy(12.0, 8.0) })
+            let fst = v.style(ui.Style { bg: .Some(ui.Color.with_alpha(p.text, 0.06)), radius: 8.0, pad: ui.Insets.xy(12.0, 8.0) })
             v.row("pl_filter_box", ui.Box { w: .Fill, h: .Fixed { pt: 36.0 }, align: .Center, gap: 8.0, style: fst }, |mut v| {
                 draw_icon(mut v, "ic", .Search, 16.0, p.muted)
                 let fstx = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(p.text), font: ui.Font.sized(13.0, APP_FACE_REGULAR), pad: ui.Insets.zero() })
@@ -2758,7 +2763,7 @@ priv fn draw_player(mut v: ui.View<Msg>, s: State, p: Palette, tt: ui.tokens.The
             let player_w = s.w - 66.0
             let bar_st = v.style(ui.Style {
                 bg: .Some(p.player)
-                radius: 12.0
+                radius: 8.0
                 border_w: 1.0
                 border: .Some(p.border)
                 clip_children: true
