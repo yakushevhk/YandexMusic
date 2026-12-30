@@ -7,16 +7,20 @@ pub const SCREEN_SEARCH: u32 = 1u32
 pub const SCREEN_LIBRARY: u32 = 2u32
 pub const SCREEN_SETTINGS: u32 = 3u32
 pub const SCREEN_DETAIL: u32 = 4u32
+pub const SCREEN_VIBE: u32 = 5u32
 
 pub struct CoverEntry {
     pub uri: str
     pub slot: u64
     pub state: u8
+    pub retry_at_ms: u64
 }
 
 pub struct App {
     pub jobs: std.sync.Sink<NetJob>
+    pub cover_jobs: std.sync.Sink<NetJob>
     pub replies: std.sync.Receiver<NetReply>
+    pub session: u64
     pub next_id: u64
     pub now_ms: u64
     pub token: str
@@ -41,6 +45,7 @@ pub struct App {
     pub search_last_query: str
     pub library: LibraryData
     pub library_loading: bool
+    pub library_error: str
     pub lib_tab: u64
     pub lib_playlists_loading: bool
     pub lib_tracks_loading: bool
@@ -67,6 +72,8 @@ pub struct App {
     pub stream_job_id: u64
     pub stream_pending_id: str
     pub shuffle: bool
+    pub shuffle_order: Vec<u64>
+    pub shuffle_pos: u64
     pub repeat_mode: u64
     pub dragging: u32
     pub seek_rect_x: f32
@@ -81,7 +88,6 @@ pub struct App {
     pub scroll_target: f32
     pub max_scroll: f32
     pub queue_open: bool
-    pub now_open: bool
     pub login_open: bool
     pub login_phase: u32
     pub login_user_code: str
@@ -92,9 +98,29 @@ pub struct App {
     pub login_next_poll_ms: u64
     pub login_poll_inflight: bool
     pub login_error: str
+    pub login_device_job: u64
+    pub login_poll_job: u64
     pub theme_dark: bool
     pub toast: str
     pub toast_until_ms: u64
+    pub vibe_station: str
+    pub detail_query: str
+    pub detail_focused: bool
+    pub detail_pinned: bool
+    pub dislike_current: bool
+    pub vol_open: bool
+    pub heart_on: Vec<str>
+    pub heart_off: Vec<str>
+    pub rail_scroll: f32
+    pub rail_target: f32
+    pub rail_max: f32
+    pub queue_scroll: f32
+    pub queue_target: f32
+    pub queue_max: f32
+    pub queue_rect_x: f32
+    pub queue_rect_y: f32
+    pub queue_rect_w: f32
+    pub queue_rect_h: f32
     pub covers: Vec<CoverEntry>
     pub hits: Vec<Hit>
     pub cover_dir: str
@@ -103,11 +129,13 @@ pub struct App {
     pub demo: bool
 }
 
-pub fn App.new(move jobs: std.sync.Sink<NetJob>, move replies: std.sync.Receiver<NetReply>, token: str,
+pub fn App.new(move jobs: std.sync.Sink<NetJob>, move cover_jobs: std.sync.Sink<NetJob>,
+               move replies: std.sync.Receiver<NetReply>, token: str,
                cover_dir: str, demo: bool, start_screen: u32, start_light: bool) -> App {
     let now = std.perf.now_ns() / 1_000_000u64
     App {
-        jobs, replies,
+        jobs, cover_jobs, replies,
+        session: 1u64,
         next_id: 1u64,
         now_ms: now,
         token: token.clone(),
@@ -132,6 +160,7 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move replies: std.sync.Receiver
         search_last_query: "",
         library: empty_library(),
         library_loading: false,
+        library_error: "",
         lib_tab: 0u64,
         lib_playlists_loading: false,
         lib_tracks_loading: false,
@@ -158,6 +187,8 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move replies: std.sync.Receiver
         stream_job_id: 0u64,
         stream_pending_id: "",
         shuffle: false,
+        shuffle_order: [],
+        shuffle_pos: 0u64,
         repeat_mode: 0u64,
         dragging: ACT_NONE,
         seek_rect_x: 0.0, seek_rect_y: 0.0, seek_rect_w: 1.0, seek_rect_h: 1.0,
@@ -166,7 +197,6 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move replies: std.sync.Receiver
         scroll_target: 0.0,
         max_scroll: 0.0,
         queue_open: false,
-        now_open: false,
         login_open: false,
         login_phase: 0u32,
         login_user_code: "",
@@ -177,6 +207,8 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move replies: std.sync.Receiver
         login_next_poll_ms: 0u64,
         login_poll_inflight: false,
         login_error: "",
+        login_device_job: 0u64,
+        login_poll_job: 0u64,
         theme_dark: !start_light,
         toast: "",
         toast_until_ms: 0u64,
@@ -185,6 +217,21 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move replies: std.sync.Receiver
         cover_dir: cover_dir.clone(),
         start_ns: std.perf.now_ns(),
         frames: 0u64,
+        vibe_station: "Моя волна",
+        detail_query: "",
+        detail_focused: false,
+        detail_pinned: false,
+        dislike_current: false,
+        vol_open: false,
+        heart_on: [],
+        heart_off: [],
+        rail_scroll: 0.0,
+        rail_target: 0.0,
+        rail_max: 0.0,
+        queue_scroll: 0.0,
+        queue_target: 0.0,
+        queue_max: 0.0,
+        queue_rect_x: 0.0, queue_rect_y: 0.0, queue_rect_w: 1.0, queue_rect_h: 1.0,
         demo,
     }
 }
@@ -192,15 +239,30 @@ pub fn App.new(move jobs: std.sync.Sink<NetJob>, move replies: std.sync.Receiver
 pub fn App.close(move a: App) needs { bloodkit.Mac, Av } {
     a.player.close()
     std.sync.Sink.release(a.jobs)
+    std.sync.Sink.release(a.cover_jobs)
     std.sync.Receiver.release(a.replies)
 }
 
 pub fn App.request(mut a: App, kind: u64, arg: str, arg2: u64) -> u64 {
     let id = a.next_id
     a.next_id += 1u64
-    let job = NetJob { id, kind, arg: arg.clone(), arg2 }
-    let _ = a.jobs.try_send(job)
-    id
+    let job = NetJob { id, kind, arg: arg.clone(), arg2, epoch: a.session }
+    let res = a.jobs.try_send(job)
+    match res {
+        .Ok(_) => id,
+        .Err(_) => 0u64,
+    }
+}
+
+pub fn App.request_cover(mut a: App, arg: str, arg2: u64) -> u64 {
+    let id = a.next_id
+    a.next_id += 1u64
+    let job = NetJob { id, kind: JOB_COVER, arg: arg.clone(), arg2, epoch: a.session }
+    let res = a.cover_jobs.try_send(job)
+    match res {
+        .Ok(_) => id,
+        .Err(_) => 0u64,
+    }
 }
 
 pub fn App.show_toast(mut a: App, msg: str) {
@@ -217,6 +279,9 @@ pub fn App.reset_scroll(mut a: App) {
 pub fn App.go_screen(mut a: App, screen: u32) {
     a.screen = screen
     a.search_focused = screen == SCREEN_SEARCH
+    a.detail_focused = false
+    a.vol_open = false
+    a.queue_open = false
     a.reset_scroll()
 }
 
@@ -224,27 +289,44 @@ pub fn App.load_home(mut a: App) {
     if !a.logged_in { return }
     a.home_loading = true
     a.home_error = ""
-    let _ = a.request(JOB_HOME, "", 0u64)
+    let id = a.request(JOB_HOME, "", 0u64)
+    if id == 0u64 {
+        a.home_loading = false
+        a.home_error = "Не удалось отправить запрос — попробуйте ещё раз"
+    }
 }
 
 pub fn App.load_library(mut a: App) {
     if !a.logged_in { return }
     let uid = "${a.account.uid}"
     a.library_loading = true
+    a.library_error = ""
     a.lib_playlists_loading = true
     a.lib_tracks_loading = true
     a.lib_albums_loading = true
     a.lib_artists_loading = true
-    let _ = a.request(JOB_USER_PLAYLISTS, uid.clone(), 0u64)
-    let _ = a.request(JOB_LIKED_TRACKS, uid.clone(), 0u64)
-    let _ = a.request(JOB_LIKED_ALBUMS, uid.clone(), 0u64)
-    let _ = a.request(JOB_LIKED_ARTISTS, uid, 0u64)
+    let id1 = a.request(JOB_USER_PLAYLISTS, uid.clone(), 0u64)
+    let id2 = a.request(JOB_LIKED_TRACKS, uid.clone(), 0u64)
+    let id3 = a.request(JOB_LIKED_ALBUMS, uid.clone(), 0u64)
+    let id4 = a.request(JOB_LIKED_ARTISTS, uid, 0u64)
+    if id1 == 0u64 || id2 == 0u64 || id3 == 0u64 || id4 == 0u64 {
+        a.library_error = "Не удалось отправить запрос — попробуйте ещё раз"
+        a.library_loading = false
+        a.lib_playlists_loading = false
+        a.lib_tracks_loading = false
+        a.lib_albums_loading = false
+        a.lib_artists_loading = false
+    }
 }
 
 pub fn App.begin_account(mut a: App) {
     a.auth_loading = true
     a.auth_error = ""
-    let _ = a.request(JOB_ACCOUNT, "", 0u64)
+    let id = a.request(JOB_ACCOUNT, "", 0u64)
+    if id == 0u64 {
+        a.auth_loading = false
+        a.auth_error = "Не удалось отправить запрос — попробуйте ещё раз"
+    }
 }
 
 pub fn App.submit_search(mut a: App) {
@@ -262,6 +344,10 @@ pub fn App.submit_search(mut a: App) {
     a.search_last_query = query.clone()
     let id = a.request(JOB_SEARCH, query, 0u64)
     a.search_seq = id
+    if id == 0u64 {
+        a.search_loading = false
+        a.search_error = "Не удалось отправить запрос — попробуйте ещё раз"
+    }
 }
 
 pub fn App.open_playlist(mut a: App, uid: u64, kind: u64) {
@@ -277,12 +363,19 @@ pub fn App.open_playlist(mut a: App, uid: u64, kind: u64) {
     a.detail_tracks = []
     a.detail_error = ""
     a.detail_loading = true
-    a.prev_screen = if a.screen == SCREEN_DETAIL { SCREEN_HOME } else { a.screen }
+    if a.screen != SCREEN_DETAIL { a.prev_screen = a.screen }
     a.screen = SCREEN_DETAIL
     a.search_focused = false
+    a.detail_query = ""
+    a.detail_focused = false
+    a.detail_pinned = false
     a.reset_scroll()
     let id = a.request(JOB_PLAYLIST, "${uid}", kind)
     a.detail_job_id = id
+    if id == 0u64 {
+        a.detail_loading = false
+        a.detail_error = "Не удалось отправить запрос — попробуйте ещё раз"
+    }
 }
 
 pub fn App.open_album(mut a: App, album_id: str) {
@@ -298,12 +391,123 @@ pub fn App.open_album(mut a: App, album_id: str) {
     a.detail_tracks = []
     a.detail_error = ""
     a.detail_loading = true
-    a.prev_screen = if a.screen == SCREEN_DETAIL { SCREEN_HOME } else { a.screen }
+    if a.screen != SCREEN_DETAIL { a.prev_screen = a.screen }
     a.screen = SCREEN_DETAIL
     a.search_focused = false
+    a.detail_query = ""
+    a.detail_focused = false
+    a.detail_pinned = false
     a.reset_scroll()
     let id = a.request(JOB_ALBUM, album_id, 0u64)
     a.detail_job_id = id
+    if id == 0u64 {
+        a.detail_loading = false
+        a.detail_error = "Не удалось отправить запрос — попробуйте ещё раз"
+    }
+}
+
+fn find_artist(a: App, id: str) -> Artist {
+    for ar in a.search_results.artists {
+        if ar.id == id { return ar.clone() }
+    }
+    for ar in a.library.artists {
+        if ar.id == id { return ar.clone() }
+    }
+    for t in a.search_results.tracks {
+        if t.artists.is_empty() { continue }
+        // Fall back to the track's album cover as artist artwork.
+        if !t.cover_uri.is_empty() { return Artist { id: id.clone(), name: t.artists.clone(), cover_uri: t.cover_uri.clone() } }
+    }
+    empty_artist()
+}
+
+pub fn App.open_artist(mut a: App, artist_id: str) {
+    let ar = find_artist(a, artist_id.clone())
+    a.detail_kind = 3u32
+    a.detail_req_kind = 3u64
+    a.detail_req_id = artist_id.clone()
+    a.detail_req_uid = 0u64
+    a.detail_req_playlist_kind = 0u64
+    a.detail_title = if ar.name.is_empty() { "Исполнитель".clone() } else { ar.name.clone() }
+    a.detail_subtitle = ""
+    a.detail_cover = ar.cover_uri.clone()
+    a.detail_key = "ar-${artist_id}"
+    a.detail_tracks = []
+    a.detail_error = ""
+    a.detail_loading = true
+    if a.screen != SCREEN_DETAIL { a.prev_screen = a.screen }
+    a.screen = SCREEN_DETAIL
+    a.search_focused = false
+    a.detail_query = ""
+    a.detail_focused = false
+    a.detail_pinned = false
+    a.reset_scroll()
+    let id = a.request(JOB_ARTIST, artist_id, 0u64)
+    a.detail_job_id = id
+    if id == 0u64 {
+        a.detail_loading = false
+        a.detail_error = "Не удалось отправить запрос — попробуйте ещё раз"
+    }
+}
+
+pub fn App.open_liked(mut a: App) {
+    if a.library.tracks.is_empty() { return }
+    a.detail_kind = 1u32
+    a.detail_req_kind = 0u64
+    a.detail_req_uid = 0u64
+    a.detail_req_id = ""
+    a.detail_req_playlist_kind = 0u64
+    a.detail_title = "Любимые треки".clone()
+    a.detail_subtitle = plural_tracks(a.library.tracks.len())
+    a.detail_cover = if a.library.tracks.get_cloned(0u64) is .Some(t) { t.cover_uri.clone() } else { "".clone() }
+    a.detail_key = "liked".clone()
+    a.detail_tracks = a.library.tracks.clone()
+    a.detail_error = ""
+    a.detail_loading = false
+    if a.screen != SCREEN_DETAIL { a.prev_screen = a.screen }
+    a.screen = SCREEN_DETAIL
+    a.search_focused = false
+    a.detail_query = ""
+    a.detail_focused = false
+    a.detail_pinned = false
+    a.reset_scroll()
+}
+
+fn App.build_shuffle_order(mut a: App, start: u64) {
+    let n = a.queue.len()
+    let order: Vec<u64> = []
+    for i in 0..n { order.push(i) }
+    let seed = std.perf.now_ns() / 1000u64
+    let i: u64 = n
+    while i > 1u64 {
+        i -= 1u64
+        let j = (seed + i * 2654435761u64 + i * i * 40503u64) % (i + 1u64)
+        let tmp = order[i]
+        order[i] = order[j]
+        order[j] = tmp
+    }
+    // Put the chosen/current track first so Next advances from where we are.
+    let at = 0u64
+    for k in 0..n {
+        if order[k] == start { at = k }
+    }
+    if at > 0u64 {
+        let tmp = order[0]
+        order[0] = order[at]
+        order[at] = tmp
+    }
+    a.shuffle_order = order
+    a.shuffle_pos = 0u64
+}
+
+fn App.sync_shuffle_pos(mut a: App) {
+    if !a.shuffle { return }
+    for i in 0..a.shuffle_order.len() {
+        if a.shuffle_order[i] == a.queue_index {
+            a.shuffle_pos = i
+            return
+        }
+    }
 }
 
 pub fn App.play_list(mut a: App, tracks: Vec<Track>, start: u64) needs { bloodkit.Mac, Av } {
@@ -311,31 +515,49 @@ pub fn App.play_list(mut a: App, tracks: Vec<Track>, start: u64) needs { bloodki
     a.queue = tracks.clone()
     let idx = if start < a.queue.len() { start } else { 0u64 }
     a.queue_index = idx
+    if a.shuffle { a.build_shuffle_order(idx) }
     a.current = Option.Some(a.queue.get_cloned(idx) ?? empty_track())
+    a.dislike_current = false
     a.start_stream()
 }
 
 pub fn App.play_index(mut a: App, idx: u64) needs { bloodkit.Mac, Av } {
     if idx >= a.queue.len() { return }
     a.queue_index = idx
+    a.sync_shuffle_pos()
     a.current = Option.Some(a.queue.get_cloned(idx) ?? empty_track())
+    a.dislike_current = false
     a.start_stream()
 }
 
 pub fn App.start_stream(mut a: App) needs { bloodkit.Mac, Av } {
     let .Some(t) = a.current else { return }
-    if t.id.is_empty() { return }
-    a.player.pause()
+    if t.id.is_empty() {
+        a.show_toast("У этого трека нет ссылки на воспроизведение")
+        return
+    }
+    a.player.close()
     a.stream_loading = true
     a.stream_pending_id = t.id.clone()
     let id = a.request(JOB_STREAM, t.id, 0u64)
     a.stream_job_id = id
+    if id == 0u64 {
+        a.stream_loading = false
+        a.show_toast("Не удалось отправить запрос на воспроизведение")
+    }
 }
 
 pub fn App.toggle_play(mut a: App) needs { bloodkit.Mac, Av } {
-    let .Some(t) = a.current else { return }
-    if t.id.is_empty() || a.stream_loading { return }
-    if a.player.url.is_empty() {
+    if a.stream_loading { return }
+    let .Some(t) = a.current else {
+        if !a.queue.is_empty() {
+            let idx = if a.queue_index < a.queue.len() { a.queue_index } else { 0u64 }
+            a.play_index(idx)
+        }
+        return
+    }
+    if t.id.is_empty() { return }
+    if a.player.url.is_empty() || a.player.track_id != t.id || a.player.failed || a.player.handle is .None {
         a.start_stream()
         return
     }
@@ -345,11 +567,15 @@ pub fn App.toggle_play(mut a: App) needs { bloodkit.Mac, Av } {
 
 pub fn App.next_track(mut a: App) needs { bloodkit.Mac, Av } {
     if a.queue.is_empty() { return }
-    if a.shuffle {
-        let n = a.queue.len()
-        let idx = (std.perf.now_ns() / 1000u64) % n
-        if n > 1u64 && idx == a.queue_index { idx = (idx + 1u64) % n }
-        a.play_index(idx)
+    if a.shuffle && !a.shuffle_order.is_empty() {
+        if a.shuffle_pos + 1u64 < a.shuffle_order.len() {
+            let nxt = a.shuffle_order[a.shuffle_pos + 1u64]
+            a.play_index(nxt)
+        } else if a.repeat_mode == 1u64 {
+            a.build_shuffle_order(a.queue_index)
+            let nxt = if a.shuffle_order.is_empty() { 0u64 } else { a.shuffle_order[0] }
+            a.play_index(nxt)
+        }
         return
     }
     if a.queue_index + 1u64 < a.queue.len() {
@@ -365,8 +591,15 @@ pub fn App.prev_track(mut a: App) needs { bloodkit.Mac, Av } {
         a.player.seek(0.0)
         return
     }
+    if a.shuffle && !a.shuffle_order.is_empty() && a.shuffle_pos > 0u64 {
+        let prv = a.shuffle_order[a.shuffle_pos - 1u64]
+        a.play_index(prv)
+        return
+    }
     if a.queue_index > 0u64 {
         a.play_index(a.queue_index - 1u64)
+    } else if a.repeat_mode == 1u64 {
+        a.play_index(a.queue.len() - 1u64)
     } else {
         a.player.seek(0.0)
     }
@@ -374,11 +607,18 @@ pub fn App.prev_track(mut a: App) needs { bloodkit.Mac, Av } {
 
 pub fn App.auto_next(mut a: App) needs { bloodkit.Mac, Av } {
     if a.queue.is_empty() { return }
-    if a.shuffle {
-        let n = a.queue.len()
-        let idx = (std.perf.now_ns() / 1000u64) % n
-        if n > 1u64 && idx == a.queue_index { idx = (idx + 1u64) % n }
-        a.play_index(idx)
+    if a.shuffle && !a.shuffle_order.is_empty() {
+        if a.shuffle_pos + 1u64 < a.shuffle_order.len() {
+            let nxt = a.shuffle_order[a.shuffle_pos + 1u64]
+            a.play_index(nxt)
+        } else if a.repeat_mode == 1u64 {
+            a.build_shuffle_order(a.queue_index)
+            let nxt = if a.shuffle_order.is_empty() { 0u64 } else { a.shuffle_order[0] }
+            a.play_index(nxt)
+        } else {
+            a.player.pause()
+            a.player.seek(0.0)
+        }
         return
     }
     if a.queue_index + 1u64 < a.queue.len() {
@@ -395,54 +635,133 @@ pub fn App.add_to_queue(mut a: App, track: Track) {
     a.queue.push(track.clone())
     if a.current is .None {
         a.queue_index = if a.queue.len() > 0u64 { a.queue.len() - 1u64 } else { 0u64 }
-        a.show_toast("Трек добавлен в очередь")
+    }
+    if a.shuffle { a.build_shuffle_order(a.queue_index) }
+    a.show_toast("Трек добавлен в очередь")
+}
+
+pub fn App.is_liked_id(mut a: App, id: str) -> bool {
+    if id.is_empty() { return false }
+    for x in a.heart_off { if x == id { return false } }
+    for x in a.heart_on { if x == id { return true } }
+    for t in a.library.tracks { if t.id == id { return true } }
+    false
+}
+
+pub fn App.toggle_heart(mut a: App, id: str) {
+    if id.is_empty() { return }
+    let was_liked = a.is_liked_id(id.clone())
+    if was_liked {
+        let kept: Vec<str> = []
+        for x in a.heart_on { if x != id { kept.push(x.clone()) } }
+        if kept.len() < a.heart_on.len() { a.heart_on = kept } else { a.heart_off.push(id.clone()) }
     } else {
-        a.show_toast("Трек добавлен в очередь")
+        let kept: Vec<str> = []
+        for x in a.heart_off { if x != id { kept.push(x.clone()) } }
+        if kept.len() < a.heart_off.len() { a.heart_off = kept } else { a.heart_on.push(id.clone()) }
+        a.show_toast("Добавлено в любимые")
+    }
+    if a.logged_in && a.account.uid > 0u64 {
+        let op = if was_liked { "unlike" } else { "like" }
+        let req_id = a.request(JOB_LIKE_TRACK, "${id}|${op}", a.account.uid)
+        if req_id == 0u64 { a.show_toast("Не удалось отправить запрос — попробуйте ещё раз") }
     }
 }
 
-pub fn App.open_external(url: str) needs { std.sys.Process } {
-    if url.is_empty() { return }
-    let cmd = std.sys.command("/usr/bin/open")
-    cmd.args.push(url.clone())
-    cmd.timeout_ns = 5_000_000_000u64
-    let res = try { std.sys.Process.run_status(cmd)? } catch { _ => return }
-    let _ = res
+fn chart_artist_at(a: App, idx: u64) -> str {
+    if a.chart.is_empty() { return "" }
+    let t = a.chart.get_cloned(idx % a.chart.len()) ?? empty_track()
+    let name = t.artists.clone()
+    let at: u64 = 0u64
+    while at < name.len {
+        if name.byte(at) == 44u8 { return name[0..at].trim().clone() }
+        at += 1u64
+    }
+    name.trim().clone()
+}
+
+fn vibe_mood_station(a: App, idx: u64) -> str {
+    match idx {
+        0u64 => chart_artist_at(a, 0u64),
+        1u64 => "Альтернатива и другое".clone(),
+        2u64 => "Заряд энергии".clone(),
+        3u64 => "Как обычно".clone(),
+        4u64 => "Радость в сердце".clone(),
+        5u64 => "Встряхнуть волну".clone(),
+        6u64 => chart_artist_at(a, 1u64),
+        _ => "Моя волна".clone(),
+    }
+}
+
+fn write_text_file(path: str, text: str) -> bool needs { std.sys.Fs } {
+    let written = try { std.sys.Fs.write(path, std.bytes.of_str(text))? } catch { _ => return false }
+    let _ = written
+    true
+}
+
+fn build_tracklist_text(a: App) -> str {
+    let text = ""
+    for t in a.detail_tracks {
+        text.push("${t.title} — ${t.artists}\n")
+    }
+    text
 }
 
 pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, click_x: f32)
     needs { bloodkit.Mac, Av, std.sys.Process, std.sys.Env, std.sys.Fs } {
+    if kind != ACT_DETAIL_FOCUS && kind != ACT_DETAIL_CLEAR && kind != ACT_NONE {
+        a.detail_focused = false
+    }
+    if kind != ACT_SEARCH_FOCUS && kind != ACT_SEARCH_CLEAR && kind != ACT_NONE {
+        a.search_focused = false
+    }
     match kind {
         ACT_NONE => {}
         ACT_NAV_HOME => a.go_screen(SCREEN_HOME),
         ACT_NAV_SEARCH => a.go_screen(SCREEN_SEARCH),
         ACT_NAV_LIBRARY => a.go_screen(SCREEN_LIBRARY),
         ACT_NAV_SETTINGS => a.go_screen(SCREEN_SETTINGS),
+        ACT_NAV_VIBE => a.go_screen(SCREEN_VIBE),
         ACT_BACK => {
             a.screen = a.prev_screen
             a.search_focused = false
+            a.detail_focused = false
             a.reset_scroll()
         }
         ACT_OPEN_PLAYLIST => a.open_playlist(va, vb),
         ACT_OPEN_ALBUM => a.open_album(id),
-        ACT_PLAY_HOME_TRACK => {}
-        ACT_PLAY_HOME_CHART => a.play_list(a.chart.clone(), 0u64),
+        ACT_OPEN_ARTIST => a.open_artist(id),
+        ACT_OPEN_LIKED => a.open_liked(),
+        ACT_PLAY_HOME_TRACK => a.play_list(a.chart.clone(), va),
+        ACT_PLAY_HOME_CHART => {
+            let mut_in = false
+            if a.current is .Some(cur) {
+                for t in a.chart { if t.id == cur.id { mut_in = true } }
+            }
+            if mut_in { a.toggle_play() } else { a.play_list(a.chart.clone(), 0u64) }
+        }
         ACT_PLAY_SEARCH_TRACK => a.play_list(a.search_results.tracks.clone(), va),
         ACT_PLAY_LIB_TRACK => a.play_list(a.library.tracks.clone(), va),
         ACT_PLAY_DETAIL_TRACK => a.play_list(a.detail_tracks.clone(), va),
-        ACT_PLAY_DETAIL_ALL => a.play_list(a.detail_tracks.clone(), 0u64),
+        ACT_PLAY_DETAIL_ALL => {
+            let mut_in = false
+            if a.current is .Some(cur) {
+                for t in a.detail_tracks { if t.id == cur.id { mut_in = true } }
+            }
+            if mut_in { a.toggle_play() } else { a.play_list(a.detail_tracks.clone(), 0u64) }
+        }
         ACT_QUEUE_SEARCH_TRACK => {
             if a.search_results.tracks.get_cloned(va) is .Some(t) { a.add_to_queue(t) }
         }
         ACT_OPEN_NOW => {
-            if a.current is .Some(_) { a.now_open = true }
+            if a.current is .Some(_) { a.go_screen(SCREEN_VIBE) }
         }
-        ACT_CLOSE_NOW => a.now_open = false,
         ACT_TOGGLE_PLAY => a.toggle_play(),
         ACT_PREV => a.prev_track(),
         ACT_NEXT => a.next_track(),
         ACT_TOGGLE_SHUFFLE => {
             a.shuffle = !a.shuffle
+            if a.shuffle { a.build_shuffle_order(a.queue_index) } else { a.shuffle_order = [] }
             a.show_toast(if a.shuffle { "Перемешивание включено" } else { "Перемешивание выключено" })
         }
         ACT_TOGGLE_REPEAT => {
@@ -450,14 +769,23 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             let msg = if a.repeat_mode == 0u64 { "Повтор выключен" } else if a.repeat_mode == 1u64 { "Повтор очереди" } else { "Повтор трека" }
             a.show_toast(msg)
         }
-        ACT_QUEUE_OPEN => a.queue_open = true,
+        ACT_QUEUE_OPEN => {
+            if a.queue_open { a.queue_open = false } else { a.queue_open = true; a.vol_open = false; a.queue_scroll = 0.0; a.queue_target = 0.0 }
+        }
         ACT_QUEUE_CLOSE => a.queue_open = false,
-        ACT_QUEUE_JUMP => a.play_index(va),
+        ACT_QUEUE_JUMP => {
+            a.play_index(va)
+            a.queue_open = false
+        }
         ACT_QUEUE_CLEAR => {
             a.queue = []
             a.queue_index = 0u64
             a.current = Option.None
             a.stream_loading = false
+            a.shuffle_order = []
+            a.queue_scroll = 0.0
+            a.queue_target = 0.0
+            a.dislike_current = false
             a.player.close()
             a.show_toast("Очередь очищена")
         }
@@ -466,6 +794,12 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             a.login_phase = 0u32
             a.login_error = ""
             a.login_poll_inflight = false
+            a.login_device_job = 0u64
+            a.login_poll_job = 0u64
+            a.login_user_code = ""
+            a.login_device_code = ""
+            a.queue_open = false
+            a.vol_open = false
         }
         ACT_LOGIN_START | ACT_LOGIN_RETRY => {
             if a.login_phase == 1u32 { return }
@@ -473,18 +807,40 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             a.login_phase = 1u32
             a.login_error = ""
             a.login_poll_inflight = false
-            let _ = a.request(JOB_DEVICE_CODE, "", 0u64)
+            a.login_device_job = a.request(JOB_DEVICE_CODE, "", 0u64)
+            if a.login_device_job == 0u64 {
+                a.login_phase = 3u32
+                a.login_error = "Не удалось отправить запрос — попробуйте ещё раз"
+            }
         }
         ACT_LOGIN_CANCEL => {
             a.login_open = false
             a.login_phase = 0u32
             a.login_poll_inflight = false
+            a.login_device_job = 0u64
+            a.login_poll_job = 0u64
+            a.login_user_code = ""
+            a.login_device_code = ""
         }
         ACT_LOGIN_LOGOUT => {
-            clear_token()
+            let cleared = clear_token()
+            a.session += 1u64
             a.token = ""
             let _ = a.request(JOB_SET_TOKEN, "", 0u64)
             a.logged_in = false
+            a.auth_loading = false
+            a.auth_error = ""
+            a.home_loading = false
+            a.home_error = ""
+            a.library_loading = false
+            a.library_error = ""
+            a.lib_playlists_loading = false
+            a.lib_tracks_loading = false
+            a.lib_albums_loading = false
+            a.lib_artists_loading = false
+            a.search_loading = false
+            a.stream_loading = false
+            a.detail_loading = false
             a.account = empty_account()
             a.home = empty_home()
             a.chart = []
@@ -492,12 +848,30 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             a.library = empty_library()
             a.search_results = SearchResults { tracks: [], albums: [], artists: [], playlists: [] }
             a.queue = []
+            a.queue_index = 0u64
             a.current = Option.None
+            a.shuffle_order = []
             a.player.close()
-            a.now_open = false
+            a.vibe_station = "Моя волна"
+            a.detail_query = ""
+            a.detail_focused = false
+            a.search_focused = false
+            a.vol_open = false
+            a.heart_on = []
+            a.heart_off = []
             a.queue_open = false
             a.login_open = false
-            a.show_toast("Вы вышли из аккаунта")
+            a.login_phase = 0u32
+            a.login_poll_inflight = false
+            a.login_error = ""
+            a.login_device_job = 0u64
+            a.login_poll_job = 0u64
+            a.reset_scroll()
+            a.rail_scroll = 0.0
+            a.rail_target = 0.0
+            a.queue_scroll = 0.0
+            a.queue_target = 0.0
+            if cleared { a.show_toast("Вы вышли из аккаунта") } else { a.show_toast("Не удалось удалить сохранённый токен") }
         }
         ACT_OPEN_DEVICE => a_open_device_url(a.login_verification_url),
         ACT_THEME_DARK => a.theme_dark = true,
@@ -506,6 +880,7 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             if a.logged_in {
                 a.load_home()
                 a.load_library()
+                a.show_toast("Обновляем данные…")
             } else {
                 a.begin_account()
             }
@@ -526,12 +901,66 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
             a.lib_tab = va
             a.reset_scroll()
         }
+        ACT_HEART_TRACK => a.toggle_heart(id),
+        ACT_PLAYER_DISLIKE => {
+            a.dislike_current = !a.dislike_current
+            if a.logged_in && a.account.uid > 0u64 {
+                if a.current is .Some(t) {
+                    if !t.id.is_empty() {
+                        let op = if a.dislike_current { "dislike" } else { "undislike" }
+                        let rid = a.request(JOB_DISLIKE_TRACK, "${t.id}|${op}", a.account.uid)
+                        if rid == 0u64 { a.show_toast("Не удалось отправить запрос — попробуйте ещё раз") }
+                        if a.dislike_current { a.show_toast("Больше не будем это включать") }
+                    }
+                }
+            }
+        }
+        ACT_VOL_TOGGLE => {
+            if a.vol_open { a.vol_open = false } else { a.vol_open = true; a.queue_open = false }
+        }
+        ACT_VOL_CLOSE => { a.vol_open = false },
+        ACT_LYRICS => a.show_toast("Тексты песен пока недоступны"),
+        ACT_DETAIL_FOCUS => { a.detail_focused = true },
+        ACT_DETAIL_CLEAR => {
+            a.detail_query = ""
+            a.detail_focused = true
+        }
+        ACT_DETAIL_PIN => {
+            a.detail_pinned = !a.detail_pinned
+            let what = if a.detail_kind == 2u32 { "Альбом" } else { "Плейлист" }
+            a.show_toast(if a.detail_pinned { "${what} закреплён" } else { "Закрепление снято" })
+        }
+        ACT_DETAIL_DOWNLOAD => {
+            let text = build_tracklist_text(a)
+            if text.is_empty() {
+                a.show_toast("В списке нет треков для сохранения")
+            } else {
+                let name = if a.detail_kind == 2u32 { "album.txt" } else { "playlist.txt" }
+                let path = "${config_dir()}/${name}"
+                let written = write_text_file(path, text)
+                a.show_toast(if written { "Список треков сохранён: ${path}" } else { "Не удалось сохранить список" })
+            }
+        }
+        ACT_VIBE_RESET => { a.vibe_station = ""; a.show_toast("Станция сброшена") },
+        ACT_VIBE_MOOD => {
+            if !a.logged_in { a.show_toast("Войдите, чтобы слушать Мою волну"); return }
+            a.vibe_station = vibe_mood_station(a, va)
+            if a.chart.is_empty() {
+                a.show_toast("Главная ещё не загружена")
+            } else {
+                let at = hash_str(a.vibe_station.clone()) % a.chart.len()
+                a.play_list(a.chart.clone(), at)
+            }
+        }
         ACT_DETAIL_RETRY => {
             if a.detail_req_kind == 1u64 {
                 a.open_playlist(a.detail_req_uid, a.detail_req_playlist_kind)
             } else if a.detail_req_kind == 2u64 {
                 let album_id = a.detail_req_id.clone()
                 a.open_album(album_id)
+            } else if a.detail_req_kind == 3u64 {
+                let artist_id = a.detail_req_id.clone()
+                a.open_artist(artist_id)
             }
         }
         _ => {}
@@ -539,11 +968,7 @@ pub fn App.perform_action(mut a: App, kind: u32, va: u64, vb: u64, id: str, clic
 }
 
 fn a_open_device_url(url: str) needs { std.sys.Process } {
-    open_external_plain(url)
-}
-
-fn open_external_plain(url: str) needs { std.sys.Process } {
-    if url.is_empty() { return }
+    if !url.starts_with("https://") { return }
     let cmd = std.sys.command("/usr/bin/open")
     cmd.args.push(url.clone())
     cmd.timeout_ns = 5_000_000_000u64
@@ -552,7 +977,8 @@ fn open_external_plain(url: str) needs { std.sys.Process } {
 }
 
 pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
-    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs } {
+    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs, std.sys.Process } {
+    if reply.epoch != a.session { return }
     match reply.kind {
         JOB_ACCOUNT => {
             a.auth_loading = false
@@ -581,7 +1007,7 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
                 a.home_loaded = true
                 a.home_error = ""
             } else {
-                a.home_error = if reply.error.is_empty() { "Не удалось загрузить главную" } else { reply.error.clone() }
+                a.home_error = if reply.error.is_empty() { "Не удалось загрузить главную страницу" } else { reply.error.clone() }
             }
         }
         JOB_SEARCH => {
@@ -591,28 +1017,32 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
                     a.search_results = parse_search(reply.body)
                     a.search_error = ""
                 } else {
-                    a.search_error = if reply.error.is_empty() { "Поиск не удался" } else { reply.error.clone() }
+                    a.search_error = if reply.error.is_empty() { "Не удалось выполнить поиск" } else { reply.error.clone() }
                 }
             }
         }
         JOB_USER_PLAYLISTS => {
             a.lib_playlists_loading = false
             if reply.ok { a.library.playlists = parse_playlists(reply.body) }
+            else if a.library_error.is_empty() { a.library_error = if reply.error.is_empty() { "Не удалось загрузить коллекцию".clone() } else { reply.error.clone() } }
             a.library_loading = a.lib_playlists_loading || a.lib_tracks_loading || a.lib_albums_loading || a.lib_artists_loading
         }
         JOB_LIKED_TRACKS => {
             a.lib_tracks_loading = false
             if reply.ok { a.library.tracks = parse_tracks(reply.body) }
+            else if a.library_error.is_empty() { a.library_error = if reply.error.is_empty() { "Не удалось загрузить коллекцию".clone() } else { reply.error.clone() } }
             a.library_loading = a.lib_playlists_loading || a.lib_tracks_loading || a.lib_albums_loading || a.lib_artists_loading
         }
         JOB_LIKED_ALBUMS => {
             a.lib_albums_loading = false
             if reply.ok { a.library.albums = parse_albums(reply.body) }
+            else if a.library_error.is_empty() { a.library_error = if reply.error.is_empty() { "Не удалось загрузить коллекцию".clone() } else { reply.error.clone() } }
             a.library_loading = a.lib_playlists_loading || a.lib_tracks_loading || a.lib_albums_loading || a.lib_artists_loading
         }
         JOB_LIKED_ARTISTS => {
             a.lib_artists_loading = false
             if reply.ok { a.library.artists = parse_artists(reply.body) }
+            else if a.library_error.is_empty() { a.library_error = if reply.error.is_empty() { "Не удалось загрузить коллекцию".clone() } else { reply.error.clone() } }
             a.library_loading = a.lib_playlists_loading || a.lib_tracks_loading || a.lib_albums_loading || a.lib_artists_loading
         }
         JOB_PLAYLIST => {
@@ -628,7 +1058,7 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
                 a.detail_tracks = data.tracks
                 a.detail_error = ""
             } else {
-                a.detail_error = if reply.error.is_empty() { "Плейлист не загрузился" } else { reply.error.clone() }
+                a.detail_error = if reply.error.is_empty() { "Не удалось загрузить плейлист" } else { reply.error.clone() }
             }
         }
         JOB_ALBUM => {
@@ -644,7 +1074,29 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
                 a.detail_tracks = data.tracks
                 a.detail_error = ""
             } else {
-                a.detail_error = if reply.error.is_empty() { "Альбом не загрузился" } else { reply.error.clone() }
+                a.detail_error = if reply.error.is_empty() { "Не удалось загрузить альбом" } else { reply.error.clone() }
+            }
+        }
+        JOB_ARTIST => {
+            if reply.id != a.detail_job_id { return }
+            a.detail_loading = false
+            if reply.ok {
+                let tracks = parse_artist_tracks(reply.body)
+                a.detail_tracks = tracks
+                a.detail_subtitle = plural_tracks(a.detail_tracks.len())
+                a.detail_error = ""
+            } else {
+                a.detail_error = if reply.error.is_empty() { "Не удалось загрузить исполнителя" } else { reply.error.clone() }
+            }
+        }
+        JOB_LIKE_TRACK => {
+            if !reply.ok {
+                a.show_toast(if reply.error.is_empty() { "Не удалось обновить любимые треки".clone() } else { reply.error.clone() })
+            }
+        }
+        JOB_DISLIKE_TRACK => {
+            if !reply.ok {
+                a.show_toast(if reply.error.is_empty() { "Не удалось обновить дизлайки".clone() } else { reply.error.clone() })
             }
         }
         JOB_STREAM => {
@@ -661,10 +1113,12 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
                 }
             } else {
                 let why = if reply.error.is_empty() { "Не удалось получить поток" } else { reply.error.clone() }
+                a.player.close()
                 a.show_toast("Ошибка воспроизведения: $why")
             }
         }
         JOB_DEVICE_CODE => {
+            if reply.id != a.login_device_job || !a.login_open || a.login_phase != 1u32 { return }
             if reply.ok {
                 let code = parse_device_code(reply.body)
                 if code.device_code.is_empty() {
@@ -687,8 +1141,9 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
             }
         }
         JOB_DEVICE_POLL => {
+            if reply.id != a.login_poll_job { return }
             a.login_poll_inflight = false
-            if !a.login_open { return }
+            if !a.login_open || a.login_phase != 2u32 { return }
             if !reply.ok {
                 a.login_phase = 3u32
                 a.login_error = if reply.error.is_empty() { "Ошибка проверки кода" } else { reply.error.clone() }
@@ -709,8 +1164,8 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
                     a.login_error = "Не удалось сохранить токен"
                 }
             } else if polled.pending {
-                let extra = if polled.error == "slow_down" { 5000u64 } else { 0u64 }
-                a.login_next_poll_ms = a.now_ms + a.login_interval * 1000u64 + extra
+                if polled.error == "slow_down" { a.login_interval += 5u64 }
+                a.login_next_poll_ms = a.now_ms + a.login_interval * 1000u64
             } else {
                 a.login_phase = 3u32
                 if polled.error == "access_denied" { a.login_error = "Доступ отклонён" }
@@ -720,26 +1175,25 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
             }
         }
         JOB_COVER => {
+            let .Some(slot) = parse_slot(reply.aux) else { return }
             if reply.ok {
-                let slot = std.num.parse_u64(reply.aux) catch { _ => 0u64 }
-                if slot < 64u64 {
+                if slot < 256u64 {
                     if bloodkit.decode_cover(reply.body) is .Some(pixels) {
-                        let sx = (slot % 8u64) * 256u64
-                        let sy = (slot / 8u64) * 256u64
+                        let sx = (slot % 16u64) * 256u64
+                        let sy = (slot / 16u64) * 256u64
                         gpu.write_cover(sx, sy, 256u64, pixels)
                         for i in 0..a.covers.len() {
-                            if a.covers[i].slot == slot { a.covers[i].state = 2u8 }
+                            if a.covers[i].slot == slot { a.covers[i].state = 2u8; a.covers[i].retry_at_ms = 0u64 }
                         }
                     } else {
                         for i in 0..a.covers.len() {
-                            if a.covers[i].slot == slot { a.covers[i].state = 3u8 }
+                            if a.covers[i].slot == slot { a.covers[i].state = 3u8; a.covers[i].retry_at_ms = a.now_ms + 15000u64 }
                         }
                     }
                 }
             } else {
-                let slot = std.num.parse_u64(reply.aux) catch { _ => 0u64 }
                 for i in 0..a.covers.len() {
-                    if a.covers[i].slot == slot { a.covers[i].state = 3u8 }
+                    if a.covers[i].slot == slot { a.covers[i].state = 3u8; a.covers[i].retry_at_ms = a.now_ms + 4000u64 }
                 }
             }
         }
@@ -747,19 +1201,33 @@ pub fn App.on_reply(mut a: App, mut gpu: bloodkit.Gpu, reply: NetReply)
     }
 }
 
+fn parse_slot(aux: str) -> Option<u64> {
+    let n = std.num.parse_u64(aux.trim()) catch { _ => return Option.None }
+    Option.Some(n)
+}
+
 pub fn App.ensure_cover(mut a: App, uri: str, size: str) -> Option<u64> {
     if uri.is_empty() { return Option.None }
-    for e in a.covers {
-        if e.uri == uri {
-            if e.state == 2u8 { return Option.Some(e.slot) }
-            return Option.None
+    let idx: u64 = 0u64
+    while idx < a.covers.len() {
+        if a.covers.get_cloned(idx) is .Some(e) {
+            if e.uri == uri {
+                if e.state == 2u8 { return Option.Some(e.slot) }
+                if e.state == 3u8 && a.now_ms >= e.retry_at_ms {
+                    a.covers[idx].state = 1u8
+                    let url = cover_url(uri, size)
+                    let _ = a.request_cover(url, e.slot)
+                }
+                return Option.None
+            }
         }
+        idx += 1u64
     }
-    if a.covers.len() >= 64u64 { return Option.None }
+    if a.covers.len() >= 256u64 { return Option.None }
     let slot = a.covers.len()
-    a.covers.push(CoverEntry { uri: uri.clone(), slot, state: 1u8 })
+    a.covers.push(CoverEntry { uri: uri.clone(), slot, state: 1u8, retry_at_ms: 0u64 })
     let url = cover_url(uri, size)
-    let _ = a.request(JOB_COVER, url, slot)
+    let _ = a.request_cover(url, slot)
     Option.None
 }
 
@@ -778,34 +1246,54 @@ pub fn App.handle_events(mut a: App, events: [bloodkit.UiEvent], width: f32, hei
                 let _ = (x, y)
             }
             bloodkit.UiEvent.Scroll { x, y, dx, dy } => {
-                let _ = (x, y, dx)
-                if !a.login_open && !a.now_open {
-                    let next = a.scroll_target - dy * 0.85
-                    a.scroll_target = std.f32.clamp(next, 0.0, a.max_scroll)
+                let _ = dx
+                if a.login_open || a.vol_open { }
+                else if a.queue_open {
+                    let inside = x >= a.queue_rect_x && x <= a.queue_rect_x + a.queue_rect_w &&
+                                 y >= a.queue_rect_y && y <= a.queue_rect_y + a.queue_rect_h
+                    if inside {
+                        let next = a.queue_target - dy * 0.85
+                        a.queue_target = std.f32.clamp(next, 0.0, a.queue_max)
+                    }
+                } else if y < height - GUTTER - PLAYER_H {
+                    if x < sidebar_w(width) {
+                        let next = a.rail_target - dy * 0.85
+                        a.rail_target = std.f32.clamp(next, 0.0, a.rail_max)
+                    } else {
+                        let next = a.scroll_target - dy * 0.85
+                        a.scroll_target = std.f32.clamp(next, 0.0, a.max_scroll)
+                    }
                 }
             }
         }
     }
-    let _ = (width, height)
+    let _ = height
 }
 
 pub fn App.handle_key(mut a: App, code: u16, text: str, mods: u64) needs { bloodkit.Mac, Av } {
     let cmd = (mods & 1048576u64) != 0u64 || (mods & 262144u64) != 0u64
     if code == 53u16 {
         if a.login_open {
-            if a.login_phase == 2u32 { return }
             a.login_open = false
             a.login_phase = 0u32
-        } else if a.now_open {
-            a.now_open = false
+            a.login_poll_inflight = false
+            a.login_device_job = 0u64
+            a.login_poll_job = 0u64
         } else if a.queue_open {
             a.queue_open = false
+        } else if a.vol_open {
+            a.vol_open = false
+        } else if a.detail_focused {
+            a.detail_focused = false
         } else if a.search_focused {
             a.search_focused = false
         } else if a.screen == SCREEN_DETAIL {
             a.screen = a.prev_screen
             a.reset_scroll()
         }
+        return
+    }
+    if a.login_open || a.queue_open {
         return
     }
     if cmd {
@@ -816,6 +1304,27 @@ pub fn App.handle_key(mut a: App, code: u16, text: str, mods: u64) needs { blood
         else if code == 19u16 { a.go_screen(SCREEN_SEARCH) }
         else if code == 20u16 { a.go_screen(SCREEN_LIBRARY) }
         else if code == 21u16 { a.go_screen(SCREEN_SETTINGS) }
+        else if code == 23u16 { a.go_screen(SCREEN_VIBE) }
+        return
+    }
+    if a.detail_focused && a.screen == SCREEN_DETAIL {
+        if code == 51u16 {
+            a.detail_query = trim_last_char(a.detail_query)
+            return
+        }
+        if code == 36u16 || code == 76u16 {
+            a.detail_focused = false
+            return
+        }
+        if code == 48u16 { return }
+        if text.len > 0u64 {
+            let clean = clean_input(text, 80u64)
+            if !clean.is_empty() {
+                if a.detail_query.len + clean.len <= 80u64 {
+                    a.detail_query.push(clean)
+                }
+            }
+        }
         return
     }
     if a.search_focused && a.screen == SCREEN_SEARCH {
@@ -850,8 +1359,8 @@ pub fn App.handle_key(mut a: App, code: u16, text: str, mods: u64) needs { blood
     if code == 49u16 { a.toggle_play() }
     else if code == 45u16 { a.next_track() }
     else if code == 35u16 { a.prev_track() }
-    else if code == 123u16 { a.player.seek(a.player.current_s - 5.0) }
-    else if code == 124u16 { a.player.seek(a.player.current_s + 5.0) }
+    else if code == 123u16 { if a.current is .Some(_) { a.player.seek(a.player.current_s - 5.0) } }
+    else if code == 124u16 { if a.current is .Some(_) { a.player.seek(a.player.current_s + 5.0) } }
     else if code == 125u16 { a.player.set_volume(a.player.volume - 0.05) }
     else if code == 126u16 { a.player.set_volume(a.player.volume + 0.05) }
 }
@@ -885,16 +1394,24 @@ pub fn App.handle_pointer_down(mut a: App, x: f32, y: f32) needs { bloodkit.Mac,
                 let hx = h.x
                 let hw = h.w
                 if kind == ACT_SEEK {
+                    a.search_focused = false
+                    a.detail_focused = false
                     a.dragging = ACT_SEEK
-                    a.apply_seek(x, hx, hw)
+                    a.apply_seek(x, a.seek_rect_x, a.seek_rect_w)
                     return
                 }
                 if kind == ACT_VOLUME {
+                    a.search_focused = false
+                    a.detail_focused = false
                     a.dragging = ACT_VOLUME
-                    a.apply_volume(x, hx, hw)
+                    a.apply_volume(x, a.vol_rect_x, a.vol_rect_w)
                     return
                 }
-                if kind != ACT_NONE {
+                if kind == ACT_NONE {
+                    a.search_focused = false
+                    a.detail_focused = false
+                } else {
+                    if kind != ACT_SEARCH_FOCUS && kind != ACT_SEARCH_CLEAR { a.search_focused = false }
                     a.perform_action(kind, va, vb, hid, x)
                 }
                 return
@@ -926,7 +1443,7 @@ fn App.apply_volume(mut a: App, x: f32, rect_x: f32, rect_w: f32) needs { bloodk
 }
 
 pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
-    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs } {
+    needs { bloodkit.Mac, Av, bloodkit.Metal, bloodkit.CoreText, bloodkit.ImageDecode, std.sys.Env, std.sys.Fs, std.sys.Process } {
     a.frames += 1u64
     a.now_ms = std.perf.now_ns() / 1_000_000u64
     // Smooth scroll.
@@ -934,6 +1451,14 @@ pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
     let factor = std.f32.min(1.0, dt * 16.0)
     a.scroll += diff * factor
     if std.f32.abs(diff) < 0.3 { a.scroll = a.scroll_target }
+    a.rail_target = std.f32.clamp(a.rail_target, 0.0, a.rail_max)
+    let rdiff = a.rail_target - a.rail_scroll
+    a.rail_scroll += rdiff * factor
+    if std.f32.abs(rdiff) < 0.3 { a.rail_scroll = a.rail_target }
+    a.queue_target = std.f32.clamp(a.queue_target, 0.0, a.queue_max)
+    let qdiff = a.queue_target - a.queue_scroll
+    a.queue_scroll += qdiff * factor
+    if std.f32.abs(qdiff) < 0.3 { a.queue_scroll = a.queue_target }
 
     // Drain worker replies.
     while true {
@@ -949,10 +1474,17 @@ pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
     if a.screen == SCREEN_DETAIL && a.detail_req_uid == 0u64 && a.detail_req_kind == 0u64 && !a.library.playlists.is_empty() {
         let first = a.library.playlists.get_cloned(0u64) ?? empty_playlist()
         if first.uid != 0u64 { a.open_playlist(first.uid, first.kind) }
+    } else if a.screen == SCREEN_DETAIL && a.detail_req_uid == 0u64 && a.detail_req_kind == 0u64 && !a.library_loading && !a.library_error.is_empty() && a.detail_error.is_empty() {
+        a.detail_error = a.library_error.clone()
     }
 
     // Player clock and automatic track advance.
     a.player.poll()
+    let failure = a.player.take_failure()
+    if !failure.is_empty() {
+        a.player.close()
+        a.show_toast("Ошибка воспроизведения: ${failure}")
+    }
     if a.player.is_finished() && a.player.playing && !a.stream_loading {
         if a.repeat_mode == 2u64 {
             a.player.seek(0.0)
@@ -965,7 +1497,7 @@ pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
     // Search debounce.
     if a.screen == SCREEN_SEARCH && a.logged_in && !a.search_query.is_empty() {
         let q = a.search_query.trim().clone()
-        if !q.is_empty() && q != a.search_last_query && a.now_ms >= a.search_edit_ms + 480u64 && !a.search_loading {
+        if !q.is_empty() && q != a.search_last_query && a.now_ms >= a.search_edit_ms + 480u64 {
             a.submit_search()
         }
     }
@@ -979,11 +1511,17 @@ pub fn App.update(mut a: App, mut gpu: bloodkit.Gpu, dt: f32)
         } else if a.now_ms >= a.login_next_poll_ms {
             a.login_poll_inflight = true
             a.login_next_poll_ms = a.now_ms + a.login_interval * 1000u64
-            let _ = a.request(JOB_DEVICE_POLL, a.login_device_code.clone(), 0u64)
+            a.login_poll_job = a.request(JOB_DEVICE_POLL, a.login_device_code.clone(), 0u64)
+            if a.login_poll_job == 0u64 {
+                a.login_poll_inflight = false
+                a.login_phase = 3u32
+                a.login_error = "Не удалось отправить запрос — попробуйте ещё раз"
+            }
         }
     }
-    if !a.demo && !a.logged_in && !a.auth_loading && a.auth_error.is_empty() && a.token.is_empty() {
-        // No token: stay on the welcome screen without firing a network request.
-    }
+    // Clamp scroll offsets after content shrinks or the window resizes.
+    a.max_scroll = std.f32.max(0.0, a.max_scroll)
+    a.scroll_target = std.f32.clamp(a.scroll_target, 0.0, a.max_scroll)
+    a.scroll = std.f32.clamp(a.scroll, 0.0, a.max_scroll)
     if !a.toast.is_empty() && a.now_ms > a.toast_until_ms { a.toast = "" }
 }

@@ -94,9 +94,9 @@ test "playlist and album detail parsers flatten tracks" {
 }
 
 test "presentation helpers format time, covers and initials" {
-    assert format_time_ms(185000u64) == "3:05"
-    assert format_time_ms(60000u64) == "1:00"
-    assert format_seconds(65.4) == "1:05"
+    assert format_time_ms(185000u64) == "03:05"
+    assert format_time_ms(60000u64) == "01:00"
+    assert format_seconds(65.4) == "01:05"
     assert cover_url("avatars.mds/y/%%", "400x400") == "https://avatars.mds/y/400x400"
     assert cover_url("https://x/%%", "200x200") == "https://x/200x200"
     assert initials("Ada Lovelace") == "AL"
@@ -105,6 +105,16 @@ test "presentation helpers format time, covers and initials" {
     assert plural_tracks(3u64) == "3 трека"
     assert plural_tracks(11u64) == "11 треков"
     assert plural_tracks(25u64) == "25 треков"
+    assert format_time_ms(0u64) == "--:--"
+    assert plural_ru(2u64, "плейлист", "плейлиста", "плейлистов") == "2 плейлиста"
+}
+
+test "numeric ids from landing payloads parse as text" {
+    let a = parse_album_data("{\"result\":{\"id\":45696885,\"title\":\"X\",\"volumes\":[]}}")
+    assert a.album.id == "45696885"
+    let ts = parse_tracks("{\"result\":[{\"id\":12345,\"title\":\"T\"}]}")
+    assert ts.len() == 1u64
+    assert ts[0].id == "12345"
 }
 
 test "malformed JSON never traps" {

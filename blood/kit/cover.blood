@@ -27,7 +27,9 @@ fn make_nsstring(s: str) -> Option<Obj> needs { Mac } {
 
 /// Decodes `path` into a square RGBA buffer (COVER_PX * COVER_PX * 4 bytes).
 pub fn decode_cover(path: str) -> Option<Vec<u8>> needs { Mac, CoreText, ImageDecode, Metal } {
-    let keep = CoreText.bitmap(.None, COVER_PX, COVER_PX, 8, COVER_PX * 4u64, ImageDecode.rgb_space() ?? return .None, 16385u32) ?? return .None
+    let space = ImageDecode.rgb_space() ?? return .None
+    defer ImageDecode.release_space(space)
+    let keep = CoreText.bitmap(.None, COVER_PX, COVER_PX, 8, COVER_PX * 4u64, space, 16385u32) ?? return .None
     defer ImageDecode.release(keep)
     let .Some(nsstr) = make_nsstring(path) else { return .None }
     let .Some(url) = Mac.file_url(Mac.url_class(), nsstr) else { return .None }
@@ -49,42 +51,34 @@ pub fn decode_cover(path: str) -> Option<Vec<u8>> needs { Mac, CoreText, ImageDe
     ImageDecode.draw(keep, objc.CgRect.new(ox, oy, dw, dh), img)
     let out = Vec.filled(COVER_PX * COVER_PX * 4u64, 0u8)
     let _ = Metal.copy_back(mut out, CoreText.pixels(keep), COVER_PX * COVER_PX * 4u64)
-    // Byte order in the bitmap can differ by platform; the opaque channel of a
-    // cover is 255 everywhere. Find it and force plain RGBA, and treat a fully
-    // empty decode as a failure so callers keep the gradient placeholder.
+    // Bitmap rows come out bottom-up against the atlas sampling convention:
+    // reverse the row order so artwork is not vertically flipped on screen.
+    let row_bytes: u64 = COVER_PX * 4u64
+    let half: u64 = COVER_PX / 2u64
+    let r: u64 = 0u64
+    while r < half {
+        let top: u64 = r * row_bytes
+        let bot: u64 = (COVER_PX - 1u64 - r) * row_bytes
+        let i: u64 = 0u64
+        while i < row_bytes {
+            let tmp = out[top + i]
+            out[top + i] = out[bot + i]
+            out[bot + i] = tmp
+            i += 1u64
+        }
+        r += 1u64
+    }
+    // The bitmap is explicitly RGBA8 (premultipliedLast, byteOrder32Big), so the
+    // bytes are already in the order the shader samples. Reject only a fully
+    // empty decode so callers keep the gradient placeholder.
     let total = COVER_PX * COVER_PX
-    let c0: u64 = 0u64
-    let c1: u64 = 0u64
-    let c2: u64 = 0u64
-    let c3: u64 = 0u64
+    let any = false
     let p: u64 = 0u64
     while p < total {
         let i = p * 4u64
-        if out[i] == 255u8 { c0 += 1u64 }
-        if out[i + 1u64] == 255u8 { c1 += 1u64 }
-        if out[i + 2u64] == 255u8 { c2 += 1u64 }
-        if out[i + 3u64] == 255u8 { c3 += 1u64 }
+        if out[i] != 0u8 || out[i + 1u64] != 0u8 || out[i + 2u64] != 0u8 || out[i + 3u64] != 0u8 { any = true }
         p += 251u64
     }
-    if c0 == 0u64 && c1 == 0u64 && c2 == 0u64 && c3 == 0u64 { return .None }
-    let alpha_idx = if c0 >= c1 && c0 >= c2 && c0 >= c3 { 0u64 }
-                    else if c1 >= c2 && c1 >= c3 { 1u64 }
-                    else if c2 >= c3 { 2u64 } else { 3u64 }
-    if alpha_idx != 3u64 {
-        let q: u64 = 0u64
-        while q < total {
-            let i = q * 4u64
-            let b0 = out[i]
-            let b1 = out[i + 1u64]
-            let b2 = out[i + 2u64]
-            let b3 = out[i + 3u64]
-            match alpha_idx {
-                0u64 => { out[i] = b1; out[i + 1u64] = b2; out[i + 2u64] = b3; out[i + 3u64] = b0 }
-                1u64 => { out[i] = b0; out[i + 1u64] = b2; out[i + 2u64] = b3; out[i + 3u64] = b1 }
-                _ => { out[i] = b0; out[i + 1u64] = b1; out[i + 2u64] = b3; out[i + 3u64] = b2 }
-            }
-            q += 1u64
-        }
-    }
+    if !any { return .None }
     .Some(out)
 }

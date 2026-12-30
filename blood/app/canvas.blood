@@ -19,7 +19,6 @@ pub const ACT_PLAY_HOME_CHART: u32 = 14u32
 pub const ACT_QUEUE_SEARCH_TRACK: u32 = 15u32
 pub const ACT_QUEUE_TRACK_ID: u32 = 16u32
 pub const ACT_OPEN_NOW: u32 = 17u32
-pub const ACT_CLOSE_NOW: u32 = 18u32
 pub const ACT_TOGGLE_PLAY: u32 = 19u32
 pub const ACT_PREV: u32 = 20u32
 pub const ACT_NEXT: u32 = 21u32
@@ -46,6 +45,19 @@ pub const ACT_LIB_TAB: u32 = 41u32
 pub const ACT_DETAIL_RETRY: u32 = 42u32
 pub const ACT_LOGIN_RETRY: u32 = 43u32
 pub const ACT_PLAY_DETAIL_QUEUE: u32 = 44u32
+pub const ACT_VIBE_MOOD: u32 = 45u32
+pub const ACT_VIBE_RESET: u32 = 46u32
+pub const ACT_HEART_TRACK: u32 = 47u32
+pub const ACT_PLAYER_DISLIKE: u32 = 48u32
+pub const ACT_VOL_TOGGLE: u32 = 49u32
+pub const ACT_VOL_CLOSE: u32 = 50u32
+pub const ACT_DETAIL_FOCUS: u32 = 51u32
+pub const ACT_DETAIL_CLEAR: u32 = 52u32
+pub const ACT_DETAIL_DOWNLOAD: u32 = 53u32
+pub const ACT_DETAIL_PIN: u32 = 54u32
+pub const ACT_LYRICS: u32 = 55u32
+pub const ACT_NAV_VIBE: u32 = 56u32
+pub const ACT_OPEN_LIKED: u32 = 57u32
 
 pub struct Hit {
     pub x: f32
@@ -158,6 +170,24 @@ pub fn truncate_plain(s: str, max_bytes: u64) -> str {
         at += d.len
     }
     s[0..at].clone()
+}
+
+/// Lowercases Latin and Cyrillic for case-insensitive local filtering.
+pub fn text_lower(s: str) -> str {
+    let out = ""
+    let at: u64 = 0u64
+    while at < s.len {
+        let d = std.text.decode_char(s, at)
+        let c: u32 = d.c
+        let nc = c
+        if c >= 0x41u32 && c <= 0x5Au32 { nc = c + 0x20u32 }
+        else if c >= 0x0410u32 && c <= 0x042Fu32 { nc = c + 0x20u32 }
+        else if c == 0x0401u32 { nc = 0x0451u32 }
+        let ch = std.text.Char.check(nc) ?? d.c
+        std.text.push_char(mut out, ch)
+        at += d.len
+    }
+    out
 }
 
 pub fn trim_last_char(s: str) -> str {

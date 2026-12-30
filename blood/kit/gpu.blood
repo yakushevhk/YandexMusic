@@ -369,6 +369,9 @@ pub fn Gpu.close(g: Gpu) needs { Mac } {
 
 
 /// Upload one square RGBA image (side * side * 4 bytes) into the cover atlas at pixel (x, y).
-pub fn Gpu.write_cover(g: Gpu, x: u64, y: u64, side: u64, pixels: [u8]) needs { Metal } {
+/// Waits for in-flight command buffers first: replaceRegion is not synchronized
+/// with GPU reads of the same texture on earlier frames.
+pub fn Gpu.write_cover(mut g: Gpu, x: u64, y: u64, side: u64, pixels: [u8]) needs { Mac, Metal } {
+    g.finish_all()
     Metal.write_region(g.covers, Region { x, y, width: side, height: side }, 0, pixels, side * 4u64)
 }

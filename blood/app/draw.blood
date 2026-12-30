@@ -1,12 +1,21 @@
 /// Frame orchestration and shared chrome: background, sidebar, player, overlays.
 namespace bloodmusic
 
-pub const SIDEBAR_WIDE: f32 = 236.0
-pub const SIDEBAR_NARROW: f32 = 76.0
-pub const PLAYER_H: f32 = 92.0
+pub const SIDEBAR_WIDE: f32 = 224.0
+pub const SIDEBAR_MID: f32 = 204.0
+pub const SIDEBAR_NARROW: f32 = 80.0
+pub const PLAYER_H: f32 = 80.0
+pub const GUTTER: f32 = 12.0
+pub const PANEL_R: f32 = 16.0
 
 fn sidebar_w(width: f32) -> f32 {
-    if width < 1040.0 { SIDEBAR_NARROW } else { SIDEBAR_WIDE }
+    if width >= 1200.0 { return SIDEBAR_WIDE }
+    if width >= 1080.0 { return SIDEBAR_MID }
+    SIDEBAR_NARROW
+}
+
+fn page_inset(width: f32) -> f32 {
+    if width >= 1200.0 { 24.0 } else { 20.0 }
 }
 
 pub fn App.frame(mut a: App, mut gpu: bloodkit.Gpu, input: bloodkit.Frame, mouse: bloodkit.Mouse, dt: f32, events: [bloodkit.UiEvent]) -> bool
@@ -16,22 +25,31 @@ pub fn App.frame(mut a: App, mut gpu: bloodkit.Gpu, input: bloodkit.Frame, mouse
     a.update(mut gpu, dt)
 
     let theme = theme_for(a.theme_dark)
-    let safe_top = gpu.safe.top
-    let top = std.f32.max(46.0, safe_top + 16.0)
-    let bottom = input.height - PLAYER_H
-    let canvas = Canvas.new(input.width, input.height, top, bottom, input.cursor_x, input.cursor_y)
+    let sw = sidebar_w(input.width)
+    let inset = page_inset(input.width)
+    let panel_x = sw
+    let panel_y = GUTTER
+    let panel_w = input.width - panel_x - GUTTER
+    let panel_h = input.height - GUTTER * 3.0 - PLAYER_H
+    let top = panel_y + inset
+    let bottom = panel_y + panel_h
+    let vibe = a.screen == SCREEN_VIBE && !a.login_open
+    let canvas = Canvas.new(input.width, input.height, panel_y, bottom, input.cursor_x, input.cursor_y)
     let atlas = gpu.atlas
 
     a.draw_background(mut canvas, theme)
-    let psw = sidebar_w(input.width)
-    canvas.rect(psw + 8.0, 10.0, input.width - psw - 18.0, input.height - 20.0, theme.card, 18.0)
+    if !vibe {
+        // Content panel with a 1px edge border (like the YM window panel).
+        canvas.rect(panel_x, panel_y, panel_w, panel_h, theme.edge, PANEL_R)
+        canvas.rect(panel_x + 1.0, panel_y + 1.0, panel_w - 2.0, panel_h - 2.0, theme.surface, PANEL_R - 1.0)
+    }
     a.draw_sidebar(mut canvas, atlas, theme, top, bottom)
     a.draw_current_screen(mut canvas, atlas, theme, top, bottom)
-    a.draw_scrollbar(mut canvas, theme, top, bottom)
-    a.draw_player(mut canvas, atlas, theme)
-
+    if !vibe {
+        a.draw_player(mut canvas, atlas, theme)
+    }
+    if a.vol_open { a.draw_vol_popup(mut canvas, atlas, theme) }
     if a.queue_open { a.draw_queue(mut canvas, atlas, theme, top, bottom) }
-    if a.now_open { a.draw_now_playing(mut canvas, atlas, theme, top, bottom) }
     if a.login_open { a.draw_login(mut canvas, atlas, theme) }
     if !a.toast.is_empty() { a.draw_toast(mut canvas, atlas, theme) }
 
@@ -53,19 +71,17 @@ pub fn App.draw_background(mut a: App, mut c: Canvas, theme: Theme) {
 }
 
 pub fn App.draw_scrollbar(mut a: App, mut c: Canvas, theme: Theme, top: f32, bottom: f32) {
-    if a.max_scroll <= 1.0 || a.now_open || a.login_open { return }
-    let sw = sidebar_w(c.w)
-    let view_h = bottom - top - 10.0
+    if a.max_scroll <= 1.0 || a.queue_open || a.vol_open || a.login_open { return }
+    let view_h = bottom - top
     if view_h <= 40.0 { return }
     let content_h = view_h + a.max_scroll
     let thumb_h = std.f32.max(34.0, view_h * view_h / content_h)
     let travel = view_h - thumb_h
     let frac = std.f32.clamp(a.scroll / a.max_scroll, 0.0, 1.0)
-    let x = c.w - 22.0
-    let y = top + 4.0 + travel * frac
-    c.rect(x, top + 4.0, 4.0, view_h, ink_hex(0xFFFFFF, if theme.dark { 0.04 } else { 0.05 }), 2.0)
-    c.rect(x, y, 4.0, thumb_h, ink_hex(if theme.dark { 0xFFFFFF } else { 0x17171C }, if theme.dark { 0.22 } else { 0.22 }), 2.0)
-    let _ = sw
+    let x = c.w - GUTTER - 9.0
+    let y = top + travel * frac
+    c.rect(x, top, 4.0, view_h, ink_hex(0xFFFFFF, if theme.dark { 0.04 } else { 0.05 }), 2.0)
+    c.rect(x, y, 4.0, thumb_h, ink_hex(if theme.dark { 0xFFFFFF } else { 0x17171C }, 0.22), 2.0)
 }
 
 // ---- Reusable controls ----------------------------------------------------
@@ -74,9 +90,11 @@ pub fn Canvas.button(mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, x: f32,
                      label: str, primary: bool, kind: u32, a_val: u64, b_val: u64, id: str) {
     let hovered = c.hover(x, y, w, h)
     let bg = if primary {
-        if hovered { ink_hex(if theme.dark { 0xFFE879 } else { 0xFFDF4D }, 1.0) } else { theme.accent }
+        if hovered { ink_hex(if theme.dark { 0xFFFF62 } else { 0xFFDF4D }, 1.0) } else { theme.accent }
+    } else if hovered {
+        ink_hex(if theme.dark { 0x484848 } else { 0xDBDBDB }, 1.0)
     } else {
-        if hovered { theme.elevated } else { theme.surface }
+        theme.control
     }
     c.rect(x, y, w, h, bg, h * 0.5)
     let fg = if primary { theme.accent_ink } else { theme.text }
@@ -94,7 +112,7 @@ pub fn Canvas.icon_button(mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, cx
     let hovered = hoverable && c.hover(x, y, d, d)
     if hovered { c.circle(cx, cy, d + 6.0, theme.hover) }
     if !glyph.is_empty() {
-        c.text_c(atlas, .Title, glyph, cx, cy + 7.0, color)
+        c.text_c(atlas, .Title, glyph, cx, cy + 8.0, color)
     }
     if kind != ACT_NONE {
         c.hit(x - 3.0, y - 3.0, d + 6.0, d + 6.0, kind, a_val, b_val, id)
@@ -104,463 +122,606 @@ pub fn Canvas.icon_button(mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, cx
 /// Draws cover art (real image when ready, gradient + initials otherwise).
 pub fn App.draw_art(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, x: f32, y: f32, w: f32, h: f32,
                     radius: f32, uri: str, key: str, label: str) {
-    if w >= 100.0 { c.rect(x + 4.0, y + 10.0, w, h, ink_hex(0x000000, 0.30), radius + 2.0) }
+    if a.ensure_cover(uri, "400x400") is .Some(slot) {
+        let u = (slot % 16u64).to_f32() * 256.0
+        let v = (slot / 16u64).to_f32() * 256.0
+        bloodkit.cover_quad(mut c.quads, x, y, w, h, u + 1.0, v + 1.0, 254.0, 254.0, radius, 1.0)
+        return
+    }
     let (c1, c2) = cover_colors(palette_index(key))
     c.grad(x, y, w, h, c1, c2, radius, 2.0)
     if !label.is_empty() {
-        let style = if w >= 150.0 { bloodkit.Style.Title } else if w >= 70.0 { bloodkit.Style.Strong } else { bloodkit.Style.Small }
+        let style = if w >= 150.0 { bloodkit.Style.Hero } else if w >= 70.0 { bloodkit.Style.Strong } else { bloodkit.Style.Small }
         let mark = initials(label)
-        let baseline = y + h * 0.5 + if w >= 150.0 { 8.0 } else if w >= 70.0 { 5.0 } else { 3.0 }
+        let baseline = y + h * 0.5 + if w >= 150.0 { 17.0 } else if w >= 70.0 { 5.0 } else { 4.0 }
         c.text_c(atlas, style, mark, x + w * 0.5, baseline, ink_hex(0xFFFFFF, 0.26))
     }
-    if a.ensure_cover(uri, "400x400") is .Some(slot) {
-        let u = (slot % 8u64).to_f32() * 256.0
-        let v = (slot / 8u64).to_f32() * 256.0
-        bloodkit.cover_quad(mut c.quads, x, y, w, h, u, v, 256.0, 256.0, radius, 1.0)
+}
+
+// ---- Icon primitives (24px box centred on cx,cy, drawn like the YM glyphs) ----
+
+pub fn icon_burst(mut c: Canvas, cx: f32, cy: f32, r: f32, color: bloodkit.Ink) {
+    c.circle(cx, cy, r * 0.52, color)
+    c.rect(cx - 1.5, cy - r, 3.0, r * 0.72, color, 1.5)
+    c.rect(cx - 1.5, cy + r * 0.28, 3.0, r * 0.72, color, 1.5)
+    c.rect(cx - r, cy - 1.5, r * 0.72, 3.0, color, 1.5)
+    c.rect(cx + r * 0.28, cy - 1.5, r * 0.72, 3.0, color, 1.5)
+    for s in 0..3u64 {
+        let d = r * 0.36 + s.to_f32() * r * 0.20
+        let sz = (4.2 - s.to_f32() * 1.0) * r / 17.0
+        c.rect(cx + d - sz * 0.5, cy - d - sz * 0.5, sz, sz, color, 1.0)
+        c.rect(cx - d - sz * 0.5, cy - d - sz * 0.5, sz, sz, color, 1.0)
+        c.rect(cx + d - sz * 0.5, cy + d - sz * 0.5, sz, sz, color, 1.0)
+        c.rect(cx - d - sz * 0.5, cy + d - sz * 0.5, sz, sz, color, 1.0)
     }
+}
+
+pub fn icon_search(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink, bg: bloodkit.Ink) {
+    c.circle(cx - s * 0.09, cy - s * 0.09, s * 0.64, color)
+    c.circle(cx - s * 0.09, cy - s * 0.09, s * 0.38, bg)
+    c.rect(cx + s * 0.15, cy + s * 0.15, s * 0.17, s * 0.17, color, s * 0.05)
+    c.rect(cx + s * 0.30, cy + s * 0.30, s * 0.17, s * 0.17, color, s * 0.05)
+}
+
+pub fn icon_music(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    c.circle(cx - s * 0.23, cy + s * 0.30, s * 0.31, color)
+    c.circle(cx + s * 0.24, cy + s * 0.21, s * 0.31, color)
+    c.rect(cx - s * 0.11, cy - s * 0.36, s * 0.09, s * 0.66, color, s * 0.04)
+    c.rect(cx + s * 0.36, cy - s * 0.45, s * 0.09, s * 0.66, color, s * 0.04)
+    c.rect(cx - s * 0.11, cy - s * 0.45, s * 0.56, s * 0.18, color, s * 0.05)
+}
+
+pub fn icon_sliders(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink, bg: bloodkit.Ink) {
+    let w4 = s * 0.74
+    let x0 = cx - w4 * 0.5
+    c.rect(x0, cy - s * 0.27, w4, s * 0.09, color, s * 0.045)
+    c.rect(x0, cy - s * 0.045, w4, s * 0.09, color, s * 0.045)
+    c.rect(x0, cy + s * 0.18, w4, s * 0.09, color, s * 0.045)
+    c.circle(x0 + w4 * 0.68, cy - s * 0.225, s * 0.25, color)
+    c.circle(x0 + w4 * 0.68, cy - s * 0.225, s * 0.13, bg)
+    c.circle(x0 + w4 * 0.30, cy, s * 0.25, color)
+    c.circle(x0 + w4 * 0.30, cy, s * 0.13, bg)
+    c.circle(x0 + w4 * 0.55, cy + s * 0.225, s * 0.25, color)
+    c.circle(x0 + w4 * 0.55, cy + s * 0.225, s * 0.13, bg)
+}
+
+pub fn icon_library(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink, filled: bool) {
+    c.text_c(atlas, .Title, if filled { "♥" } else { "♡" }, cx, cy + 1.0, color)
+    c.rect(cx - s * 0.34, cy + s * 0.30, s * 0.68, s * 0.09, color, s * 0.045)
+    c.rect(cx - s * 0.34, cy + s * 0.21, s * 0.09, s * 0.17, color, s * 0.045)
+    c.rect(cx + s * 0.25, cy + s * 0.21, s * 0.09, s * 0.17, color, s * 0.045)
+}
+
+pub fn icon_heart(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, color: bloodkit.Ink) {
+    c.text_c(atlas, .Title, "♥", cx, cy + 8.0, color)
+}
+
+pub fn icon_dislike(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    c.text_c(atlas, .Title, "♡", cx, cy + 8.0, color)
+    for i in 0..4u64 {
+        let o = -0.27 + i.to_f32() * 0.18
+        c.rect(cx + o * s - s * 0.09, cy + o * s - s * 0.09, s * 0.18, s * 0.18, color, s * 0.06)
+    }
+}
+
+pub fn icon_shuffle(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, color: bloodkit.Ink) {
+    let _ = atlas
+    icon_shuffle_arrows(mut c, cx, cy, 24.0, color)
+}
+
+pub fn icon_repeat(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, color: bloodkit.Ink) {
+    c.text_c(atlas, .Title, "↻", cx, cy + 8.0, color)
+}
+
+pub fn icon_prev(mut c: Canvas, cx: f32, cy: f32, color: bloodkit.Ink) {
+    c.rect(cx - 8.0, cy - 8.0, 3.0, 16.0, color, 1.5)
+    c.triangle(cx - 4.0, cy - 8.0, 12.0, 16.0, color, true)
+}
+
+pub fn icon_next(mut c: Canvas, cx: f32, cy: f32, color: bloodkit.Ink) {
+    c.triangle(cx - 8.0, cy - 8.0, 12.0, 16.0, color, false)
+    c.rect(cx + 5.0, cy - 8.0, 3.0, 16.0, color, 1.5)
+}
+
+pub fn icon_pause(mut c: Canvas, cx: f32, cy: f32, color: bloodkit.Ink) {
+    c.rect(cx - 7.0, cy - 8.0, 5.0, 16.0, color, 1.5)
+    c.rect(cx + 2.0, cy - 8.0, 5.0, 16.0, color, 1.5)
+}
+
+pub fn icon_volume(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    c.rect(cx - s * 0.38, cy - s * 0.12, s * 0.14, s * 0.24, color, s * 0.05)
+    c.triangle(cx - s * 0.26, cy - s * 0.24, s * 0.32, s * 0.48, color, false)
+    c.rect(cx + s * 0.16, cy - s * 0.26, s * 0.15, s * 0.15, color, s * 0.05)
+    c.rect(cx + s * 0.28, cy - s * 0.08, s * 0.15, s * 0.15, color, s * 0.05)
+    c.rect(cx + s * 0.16, cy + s * 0.10, s * 0.15, s * 0.15, color, s * 0.05)
+}
+
+pub fn icon_queue(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    for i in 0..3u64 {
+        let yy = cy + (i.to_f32() - 1.0) * s * 0.27
+        c.circle(cx - s * 0.31, yy, s * 0.14, color)
+        c.rect(cx - s * 0.17, yy - s * 0.055, s * 0.53, s * 0.11, color, s * 0.05)
+    }
+}
+
+pub fn icon_lyrics(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    c.rect(cx - s * 0.35, cy - s * 0.33, s * 0.31, s * 0.11, color, s * 0.05)
+    c.rect(cx - s * 0.25, cy - s * 0.33, s * 0.11, s * 0.66, color, s * 0.05)
+    c.rect(cx + s * 0.05, cy - s * 0.27, s * 0.31, s * 0.10, color, s * 0.05)
+    c.rect(cx + s * 0.05, cy - s * 0.06, s * 0.31, s * 0.10, color, s * 0.05)
+    c.rect(cx + s * 0.05, cy + s * 0.15, s * 0.22, s * 0.10, color, s * 0.05)
+}
+
+pub fn icon_more(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    c.circle(cx - s * 0.27, cy, s * 0.17, color)
+    c.circle(cx, cy, s * 0.17, color)
+    c.circle(cx + s * 0.27, cy, s * 0.17, color)
+}
+
+pub fn icon_pin(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    c.rect(cx - s * 0.30, cy - s * 0.37, s * 0.54, s * 0.26, color, s * 0.07)
+    c.rect(cx - s * 0.14, cy - s * 0.15, s * 0.21, s * 0.17, color, s * 0.05)
+    c.rect(cx - s * 0.18, cy + s * 0.01, s * 0.13, s * 0.13, color, s * 0.04)
+    c.rect(cx - s * 0.30, cy + s * 0.14, s * 0.13, s * 0.13, color, s * 0.04)
+    c.rect(cx - s * 0.42, cy + s * 0.27, s * 0.13, s * 0.13, color, s * 0.04)
+}
+
+pub fn icon_download(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    c.rect(cx - s * 0.055, cy - s * 0.37, s * 0.11, s * 0.43, color, s * 0.05)
+    c.rect(cx - s * 0.21, cy + s * 0.01, s * 0.13, s * 0.13, color, s * 0.04)
+    c.rect(cx - s * 0.07, cy + s * 0.13, s * 0.13, s * 0.13, color, s * 0.04)
+    c.rect(cx + s * 0.07, cy + s * 0.01, s * 0.13, s * 0.13, color, s * 0.04)
+    c.rect(cx - s * 0.37, cy + s * 0.29, s * 0.74, s * 0.11, color, s * 0.05)
+}
+
+pub fn icon_return(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    c.rect(cx - s * 0.38, cy + s * 0.10, s * 0.64, s * 0.15, color, s * 0.06)
+    c.rect(cx - s * 0.38, cy - s * 0.24, s * 0.15, s * 0.34, color, s * 0.06)
+    c.triangle(cx - s * 0.54, cy - s * 0.32, s * 0.26, s * 0.28, color, true)
+}
+
+pub fn icon_shuffle_arrows(mut c: Canvas, cx: f32, cy: f32, s: f32, color: bloodkit.Ink) {
+    c.rect(cx - s * 0.34, cy - s * 0.21, s * 0.52, s * 0.14, color, s * 0.05)
+    c.triangle(cx + s * 0.18, cy - s * 0.29, s * 0.25, s * 0.30, color, false)
+    c.rect(cx - s * 0.18, cy + s * 0.08, s * 0.52, s * 0.14, color, s * 0.05)
+    c.triangle(cx - s * 0.43, cy + s * 0.0, s * 0.25, s * 0.30, color, true)
+}
+
+pub fn icon_chevron(mut c: Canvas, atlas: bloodkit.Atlas, cx: f32, cy: f32, color: bloodkit.Ink, left: bool) {
+    c.text_c(atlas, .Title, if left { "‹" } else { "›" }, cx, cy + 8.0, color)
 }
 
 // ---- Sidebar --------------------------------------------------------------
 
 fn nav_label(i: u64) -> str {
     match i {
-        0u64 => "Главная",
-        1u64 => "Поиск",
-        2u64 => "Коллекция",
-        _ => "Настройки",
-    }
-}
-
-fn nav_short(i: u64) -> str {
-    match i {
-        0u64 => "Г",
-        1u64 => "П",
-        2u64 => "К",
-        _ => "Н",
+        0u64 => "Поиск",
+        1u64 => "Моя волна",
+        2u64 => "Главная",
+        3u64 => "Настройки",
+        _ => "Коллекция",
     }
 }
 
 fn nav_action(i: u64) -> u32 {
     match i {
-        0u64 => ACT_NAV_HOME,
-        1u64 => ACT_NAV_SEARCH,
-        2u64 => ACT_NAV_LIBRARY,
-        _ => ACT_NAV_SETTINGS,
+        0u64 => ACT_NAV_SEARCH,
+        1u64 => ACT_NAV_VIBE,
+        2u64 => ACT_NAV_HOME,
+        3u64 => ACT_NAV_SETTINGS,
+        _ => ACT_NAV_LIBRARY,
+    }
+}
+
+fn nav_screen_index(screen: u32) -> u64 {
+    match screen {
+        SCREEN_SEARCH => 0u64,
+        SCREEN_VIBE => 1u64,
+        SCREEN_HOME => 2u64,
+        SCREEN_SETTINGS => 3u64,
+        _ => 4u64,
     }
 }
 
 fn draw_sun_logo(mut c: Canvas, cx: f32, cy: f32, color: bloodkit.Ink) {
-    c.rect(cx - 1.6, cy - 20.0, 3.2, 9.0, color, 1.6)
-    c.rect(cx - 1.6, cy + 11.0, 3.2, 9.0, color, 1.6)
-    c.rect(cx - 20.0, cy - 1.6, 9.0, 3.2, color, 1.6)
-    c.rect(cx + 11.0, cy - 1.6, 9.0, 3.2, color, 1.6)
-    c.rect(cx - 16.5, cy - 16.5, 3.6, 3.6, color, 1.2)
-    c.rect(cx + 12.9, cy - 16.5, 3.6, 3.6, color, 1.2)
-    c.rect(cx - 16.5, cy + 12.9, 3.6, 3.6, color, 1.2)
-    c.rect(cx + 12.9, cy + 12.9, 3.6, 3.6, color, 1.2)
-    c.circle(cx, cy, 21.0, color)
+    icon_burst(mut c, cx, cy, 17.0, color)
 }
 
-fn draw_nav_icon(mut c: Canvas, theme: Theme, i: u64, cx: f32, cy: f32, color: bloodkit.Ink, atlas: bloodkit.Atlas) {
+fn draw_nav_icon2(mut c: Canvas, theme: Theme, i: u64, cx: f32, cy: f32, color: bloodkit.Ink, atlas: bloodkit.Atlas, active: bool) {
     match i {
-        0u64 => {
-            c.rect(cx - 5.5, cy + 0.5, 11.0, 8.0, color, 1.5)
-            c.rect(cx - 7.5, cy - 4.5, 15.0, 3.0, color, 1.5)
-            c.rect(cx - 1.5, cy + 4.0, 3.0, 4.5, theme.sidebar, 1.0)
-        }
-        1u64 => {
-            c.circle(cx - 1.0, cy - 1.0, 15.0, color)
-            c.circle(cx - 1.0, cy - 1.0, 9.0, theme.sidebar)
-            c.rect(cx + 4.0, cy + 4.5, 7.5, 2.8, color, 1.4)
-        }
-        2u64 => c.text_c(atlas, .Title, "♥", cx, cy + 7.0, color),
-        _ => {
-            c.rect(cx - 8.0, cy - 5.5, 16.0, 2.4, color, 1.2)
-            c.rect(cx - 8.0, cy - 1.2, 16.0, 2.4, color, 1.2)
-            c.rect(cx - 8.0, cy + 3.1, 16.0, 2.4, color, 1.2)
-            c.circle(cx + 3.0, cy - 4.3, 5.0, color)
-            c.circle(cx - 4.0, cy, 5.0, color)
-            c.circle(cx + 1.0, cy + 4.3, 5.0, color)
-        }
+        0u64 => icon_search(mut c, cx, cy, 24.0, color, theme.sidebar),
+        1u64 => icon_burst(mut c, cx, cy, 12.0, color),
+        2u64 => icon_music(mut c, cx, cy, 24.0, color),
+        3u64 => icon_sliders(mut c, cx, cy, 24.0, color, theme.sidebar),
+        _ => icon_library(mut c, atlas, cx, cy, 24.0, color, active),
     }
 }
 
+fn draw_plus_badge(mut c: Canvas, atlas: bloodkit.Atlas, x: f32, y: f32) {
+    c.grad(x, y, 57.0, 20.0, ink_hex(0xF0356B, 1.0), ink_hex(0x6D5CFF, 1.0), 10.0, 1.0)
+    c.circle(x + 12.0, y + 10.0, 13.0, ink_hex(0xFFFFFF, 1.0))
+    c.text_c(atlas, .Small, "+", x + 12.0, y + 15.0, ink_hex(0xD81B60, 1.0))
+    c.text(atlas, .Strong, "Plus", x + 22.0, y + 15.0, ink_hex(0xFFFFFF, 1.0))
+}
+
 pub fn App.draw_sidebar(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, top: f32, bottom: f32) {
+    let _ = (top, bottom)
     let sw = sidebar_w(c.w)
     let compact = sw < 120.0
     c.rect(0.0, 0.0, sw, c.h, theme.sidebar, 0.0)
 
-    // Brand: yellow sunburst + Yandex / Music wordmark, like the original.
-    let brand = if theme.dark { theme.accent } else { ink_hex(0xC99700, 1.0) }
-    let logo_cx = if compact { sw * 0.5 } else { 40.0 }
-    let logo_cy = std.f32.max(46.0, top - 2.0) + 19.0
-    draw_sun_logo(mut c, logo_cx, logo_cy, brand)
+    // Recent playlists are drawn first; the rail chrome below clips them
+    // to the scroll region between the nav and the profile (solid cover).
+    let brand_y = 51.0
+    let nav_y = brand_y + 40.0 + 19.0
+    let profile_h = 80.0
+    let profile_y = c.h - GUTTER - profile_h
+    let list_top = nav_y + 5.0 * 52.0 + 22.0
+    let list_h = profile_y - list_top
+    a.rail_max = std.f32.max(0.0, a.library.playlists.len().to_f32() * 56.0 - list_h)
+    let idx = 0u64
+    for pl in a.library.playlists {
+        let ry = list_top - a.rail_scroll + idx.to_f32() * 56.0
+        idx += 1u64
+        if ry + 56.0 > list_top && ry < profile_y {
+            let fully = ry >= list_top && ry + 56.0 <= profile_y
+            if fully && c.hover(if compact { sw * 0.5 - 24.0 } else { 16.0 }, ry, if compact { 48.0 } else { sw - 32.0 }, 56.0) {
+                c.rect(if compact { sw * 0.5 - 24.0 } else { 16.0 }, ry, if compact { 48.0 } else { sw - 32.0 }, 56.0, theme.hover, 8.0)
+            }
+            if compact {
+                a.draw_art(mut c, atlas, sw * 0.5 - 20.0, ry + 8.0, 40.0, 40.0, 4.0, pl.cover_uri, pl.title.clone(), pl.title.clone())
+            } else {
+                a.draw_art(mut c, atlas, 24.0, ry + 8.0, 40.0, 40.0, 4.0, pl.cover_uri, pl.title.clone(), pl.title.clone())
+                let title = ellipsize(atlas, .Small, pl.title, std.f32.min(sw - 88.0, 104.0))
+                c.text(atlas, .Small, title, 72.0, ry + 25.0, theme.text)
+                c.text(atlas, .Small, "Плейлист", 72.0, ry + 43.0, theme.dim)
+            }
+            if fully {
+                c.hit(if compact { sw * 0.5 - 24.0 } else { 16.0 }, ry, if compact { 48.0 } else { sw - 32.0 }, 56.0, ACT_OPEN_PLAYLIST, pl.uid, pl.kind, "")
+            }
+        }
+    }
+    if !compact && a.library.playlists.is_empty() && a.logged_in && !a.library_loading && list_h > 40.0 {
+        c.text(atlas, .Small, "Плейлисты появятся здесь", 24.0, list_top + 18.0, theme.dim)
+    }
+    // Clip the scrolled rows with solid rail chrome (nav zone and profile zone).
+    c.rect(0.0, 0.0, sw, list_top, theme.sidebar, 0.0)
+    c.rect(0.0, profile_y, sw, profile_h, theme.sidebar, 0.0)
+
+    // Brand: burst mark + Yandex / Music wordmark under the traffic lights.
+    let burst_col = if theme.dark { theme.accent } else { ink_hex(0xF2C200, 1.0) }
+    let word_col = if theme.dark { theme.accent } else { theme.text }
+    let burst_cx = if compact { sw * 0.5 } else { 41.0 }
+    draw_sun_logo(mut c, burst_cx, brand_y + 17.0, burst_col)
     if !compact {
-        c.text(atlas, .Body, "Yandex", logo_cx + 30.0, logo_cy - 2.0, brand)
-        c.text(atlas, .Title, "Music", logo_cx + 30.0, logo_cy + 19.0, brand)
+        c.text(atlas, .Strong, "Yandex", 66.0, brand_y + 15.0, word_col)
+        c.text(atlas, .Title, "Music", 66.0, brand_y + 39.0, word_col)
     }
 
-    // Navigation: icon + label, active item is simply white.
-    let nav_y = logo_cy + 52.0
+    // Navigation: 52px rows, icon + label; active is ink, no pill background.
     let active_screen = if a.screen == SCREEN_DETAIL { a.prev_screen } else { a.screen }
-    for i in 0..4u64 {
-        let y = nav_y + i.to_f32() * 46.0
-        let x = if compact { 12.0 } else { 14.0 }
-        let w = sw - x * 2.0
-        let active = i.to_u32() == active_screen
-        if c.hover(x, y, w, 40.0) { c.rect(x, y, w, 40.0, theme.hover, 10.0) }
-        let col = if active { theme.text } else { theme.dim }
-        let icon_cx = if compact { sw * 0.5 } else { x + 24.0 }
-        draw_nav_icon(mut c, theme, i, icon_cx, y + 20.0, col, atlas)
+    let active_idx = nav_screen_index(active_screen)
+    for i in 0..5u64 {
+        let y = nav_y + i.to_f32() * 52.0
+        let active = i == active_idx
+        let hovered = c.hover(0.0, y, sw, 52.0)
+        let col = if active || hovered { theme.text } else { theme.dim }
+        let icon_cx = if compact { sw * 0.5 } else { 44.0 }
+        draw_nav_icon2(mut c, theme, i, icon_cx, y + 26.0, col, atlas, active)
         if !compact {
-            c.text(atlas, .Strong, nav_label(i), x + 44.0, y + 25.0, col)
+            c.text(atlas, .Body, nav_label(i), 68.0, y + 31.0, col)
         }
-        c.hit(x, y, w, 40.0, nav_action(i), 0u64, 0u64, "")
+        c.hit(0.0, y, sw, 52.0, nav_action(i), 0u64, 0u64, "")
     }
 
-    let account_h = 62.0
-    let account_y = bottom - account_h - 10.0
-    if !compact {
-        // Playlists.
-        let list_top = nav_y + 4.0 * 46.0 + 22.0
-        c.text(atlas, .Small, "МОИ ПЛЕЙЛИСТЫ", 20.0, list_top + 10.0, theme.faint)
-        let y = list_top + 22.0
-        let max_y = account_y - 12.0
-        let shown = 0u64
-        for pl in a.library.playlists {
-            if shown >= 8u64 || y + 46.0 > max_y { break }
-            let x = 14.0
-            let w = sw - 28.0
-            let hovered = c.hover(x, y, w, 46.0)
-            if hovered { c.rect(x, y, w, 46.0, theme.hover, 10.0) }
-            a.draw_art(mut c, atlas, 18.0, y + 4.0, 38.0, 38.0, 9.0, pl.cover_uri, pl.title.clone(), pl.title.clone())
-            let title = ellipsize(atlas, .Body, pl.title, w - 82.0)
-            c.text(atlas, .Body, title, 66.0, y + 21.0, theme.text)
-            let sub = ellipsize(atlas, .Small, if pl.owner.is_empty() { "Плейлист" } else { pl.owner.clone() }, w - 82.0)
-            c.text(atlas, .Small, sub, 66.0, y + 38.0, theme.faint)
-            c.hit(x, y, w, 46.0, ACT_OPEN_PLAYLIST, pl.uid, pl.kind, "")
-            y += 50.0
-            shown += 1u64
-        }
-        if a.library.playlists.is_empty() {
-            if a.library_loading {
-                c.text(atlas, .Small, "Загрузка…", 20.0, y + 16.0, theme.faint)
-            } else if !a.logged_in {
-                c.text(atlas, .Small, "Войдите, чтобы", 20.0, y + 16.0, theme.faint)
-                c.text(atlas, .Small, "увидеть плейлисты", 20.0, y + 32.0, theme.faint)
-            } else {
-                c.text(atlas, .Small, "Плейлистов пока нет", 20.0, y + 16.0, theme.faint)
-            }
-        }
-    }
-
-    // Account strip.
-    let ay = account_y
+    // Profile pinned to the rail bottom.
+    let py = profile_y
     if a.logged_in {
-        let ax = if compact { 12.0 } else { 14.0 }
-        let aw = sw - ax * 2.0
-        if c.hover(ax, ay, aw, 54.0) { c.rect(ax, ay, aw, 54.0, theme.hover, 12.0) }
-        let (c1, c2) = cover_colors(palette_index(a.account.login.clone()))
-        let cx = if compact { sw * 0.5 } else { ax + 26.0 }
-        let cy = ay + 27.0
-        c.grad(cx - 19.0, cy - 19.0, 38.0, 38.0, c1, c2, 19.0, 2.0)
-        c.text_c(atlas, .Strong, initials(a.account.display_name.clone()), cx, cy + 5.0, ink_hex(0xFFFFFF, 0.95))
+        if c.hover(0.0, py, sw, profile_h) {
+            c.rect(0.0, py, sw, profile_h, theme.hover, 0.0)
+        }
+        let acx = if compact { sw * 0.5 } else { 45.0 }
+        let acy = py + 40.0
+        c.grad(acx - 21.0, acy - 21.0, 42.0, 42.0, ink_hex(0xF0356B, 1.0), ink_hex(0x6D5CFF, 1.0), 21.0, 1.0)
+        c.grad(acx - 19.0, acy - 19.0, 38.0, 38.0, ink_hex(0xC2185F, 1.0), ink_hex(0x7B5CF6, 1.0), 19.0, 1.0)
+        c.text_c(atlas, .Strong, initials(a.account.display_name.clone()), acx, acy + 5.0, ink_hex(0xFFFFFF, 0.95))
         if !compact {
-            let name = ellipsize(atlas, .Strong, a.account.display_name, aw - 64.0)
-            c.text(atlas, .Strong, name, ax + 54.0, ay + 24.0, theme.text)
-            if a.account.plus {
-                c.grad(ax + 54.0, ay + 30.0, 56.0, 19.0, ink_hex(0xE93D82, 1.0), ink_hex(0x8B5CF6, 1.0), 9.5, 1.0)
-                c.text_c(atlas, .Small, "Plus", ax + 54.0 + 28.0, ay + 43.0, ink_hex(0xFFFFFF, 1.0))
-            } else {
-                c.text(atlas, .Small, "Аккаунт", ax + 54.0, ay + 42.0, theme.dim)
-            }
+            let name = ellipsize(atlas, .Body, a.account.display_name, sw - 110.0)
+            c.text(atlas, .Body, name, 78.0, py + 37.0, theme.text)
+            if a.account.plus { draw_plus_badge(mut c, atlas, 78.0, py + 46.0) }
         }
-        c.hit(ax, ay, aw, 54.0, ACT_NAV_SETTINGS, 0u64, 0u64, "")
+        c.hit(0.0, py, sw, profile_h, ACT_NAV_SETTINGS, 0u64, 0u64, "")
     } else {
-        let ax = if compact { 12.0 } else { 16.0 }
-        let aw = sw - ax * 2.0
-        if compact {
-            c.circle(sw * 0.5, ay + 27.0, 38.0, theme.accent_soft)
-            c.text_c(atlas, .Strong, "В", sw * 0.5, ay + 32.0, theme.accent_text)
-            c.hit(ax, ay, aw, 54.0, ACT_LOGIN_OPEN, 0u64, 0u64, "")
-        } else {
-            c.button(atlas, theme, ax, ay + 6.0, aw, 42.0, "Войти", true, ACT_LOGIN_OPEN, 0u64, 0u64, "")
+        let acx = if compact { sw * 0.5 } else { 45.0 }
+        let acy = py + 40.0
+        c.circle(acx, acy, 42.0, theme.control)
+        c.text_c(atlas, .Strong, "В", acx, acy + 5.0, theme.dim)
+        if !compact {
+            c.text(atlas, .Body, "Войти", 78.0, py + 45.0, theme.text)
         }
+        c.hit(0.0, py, sw, profile_h, ACT_LOGIN_OPEN, 0u64, 0u64, "")
     }
 }
 
 // ---- Player bar -----------------------------------------------------------
 
 pub fn App.draw_player(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme) {
-    // Floating pill bar over the content panel, like the original app.
     let sw = sidebar_w(c.w)
-    let px = sw + 18.0
-    let pw = std.f32.max(320.0, c.w - px - 20.0)
-    let ph = 68.0
-    let py = c.h - 80.0
-    c.rect(px + 3.0, py + 7.0, pw, ph, theme.shadow, 18.0)
-    c.rect(px, py, pw, ph, theme.border, 18.0)
-    c.rect(px + 1.0, py + 1.0, pw - 2.0, ph - 2.0, theme.player, 17.0)
-    let cy = py + ph * 0.5 - 5.0
-
+    let px = sw
+    let pw = c.w - px - GUTTER
+    let py = c.h - GUTTER - PLAYER_H
+    c.rect(px, py, pw, PLAYER_H, theme.plborder, 12.0)
+    c.rect(px + 1.0, py + 1.0, pw - 2.0, PLAYER_H - 2.0, theme.player, 11.0)
+    // Swallow clicks on the empty parts of the bar so they never leak to
+    // content scrolled underneath the player.
+    c.hit(px, py, pw, PLAYER_H, ACT_NONE, 0u64, 0u64, "")
+    let cy = py + PLAYER_H * 0.5
     let has_track = a.current is .Some(_)
+    let icon_col = if has_track { theme.dim } else { theme.faint }
+
+    // Now playing: 64px cover, title/artist stack and a more button.
+    let tx = px + 9.0
     if a.current is .Some(track) {
-        let tx = px + 12.0
-        a.draw_art(mut c, atlas, tx, py + 10.0, 48.0, 48.0, 9.0, track.cover_uri, track.id.clone(), track.title.clone())
-        let info_x = tx + 62.0
-        let info_w = std.f32.max(90.0, std.f32.min(210.0, pw * 0.26))
-        let title = ellipsize(atlas, .Strong, track.title, info_w)
-        c.text(atlas, .Strong, title, info_x, py + 31.0, theme.text)
-        let artist = ellipsize(atlas, .Body, if track.artists.is_empty() { "Неизвестный исполнитель" } else { track.artists }, info_w)
-        c.text(atlas, .Body, artist, info_x, py + 49.0, theme.dim)
-        c.hit(px + 8.0, py + 8.0, info_x - px + 130.0, 52.0, ACT_OPEN_NOW, 0u64, 0u64, "")
+        a.draw_art(mut c, atlas, tx, py + 8.0, 64.0, 64.0, 6.0, track.cover_uri, track.id.clone(), track.title.clone())
+        let info_x = tx + 72.0
+        let info_w = std.f32.clamp(pw * 0.5 - 178.0 - (info_x - px) - 44.0, 96.0, 150.0)
+        let title_w = info_w - if track.explicit { 21.0 } else { 0.0 }
+        let title = ellipsize(atlas, .Strong, if track.title.is_empty() { "Без названия" } else { track.title }, title_w)
+        let title_col = if theme.dark { ink_hex(0xFFFFFF, 1.0) } else { theme.text }
+        c.text(atlas, .Strong, title, info_x, py + 36.0, title_col)
+        let ex = info_x + bloodkit.Atlas.width(atlas, .Strong, title) + 5.0
+        if track.explicit {
+            draw_explicit(mut c, atlas, theme, ex, py + 25.0)
+            ex += 20.0
+        }
+        icon_more(mut c, info_x + info_w + 20.0, py + 32.0, 20.0, theme.dim)
+        c.hit(info_x + info_w + 6.0, py + 18.0, 28.0, 28.0, ACT_QUEUE_OPEN, 0u64, 0u64, "")
+        let artist = ellipsize(atlas, .Body, if track.artists.is_empty() { "Неизвестный исполнитель" } else { track.artists }, info_w + 28.0)
+        c.text(atlas, .Body, artist, info_x, py + 56.0, theme.dim)
+        c.hit(px + 4.0, py + 4.0, info_x - px + info_w + 28.0, 60.0, ACT_OPEN_NOW, 0u64, 0u64, "")
     } else {
-        c.text(atlas, .Strong, "Выберите трек", px + 18.0, py + 38.0, theme.dim)
-        c.text(atlas, .Small, "Поиск или Главная", px + 18.0, py + 56.0, theme.faint)
+        c.grad(tx, py + 8.0, 64.0, 64.0, ink_hex(0x3D3D3D, 1.0), ink_hex(0x1B1B1B, 1.0), 6.0, 0.0)
+        icon_music(mut c, tx + 32.0, py + 40.0, 30.0, theme.faint)
+        let info_x = tx + 72.0
+        c.text(atlas, .Strong, "Выберите трек", info_x, py + 36.0, theme.dim)
+        c.text(atlas, .Body, "Из поиска или на главной", info_x, py + 56.0, theme.faint)
     }
 
-    // Center transport: plain icons, big yellow play circle.
-    let cx = px + pw * 0.5 + 6.0
-    let mute_col = if has_track { theme.text } else { theme.faint }
-    c.icon_button(atlas, theme, cx - 148.0, cy, 30.0, "↔", if a.shuffle { theme.accent_text } else { theme.dim }, true, ACT_TOGGLE_SHUFFLE, 0u64, 0u64, "")
-    c.icon_button(atlas, theme, cx + 148.0, cy, 30.0, "↻", if a.repeat_mode > 0u64 { theme.accent_text } else { theme.dim }, true, ACT_TOGGLE_REPEAT, 0u64, 0u64, "")
-    if a.repeat_mode == 2u64 {
-        c.text(atlas, .Small, "1", cx + 157.0, cy + 10.0, theme.accent_text)
-    }
-
-    let prev_hover = has_track && c.hover(cx - 96.0, cy - 18.0, 38.0, 36.0)
-    if prev_hover { c.circle(cx - 77.0, cy, 38.0, theme.hover) }
-    c.rect(cx - 84.0, cy - 8.0, 3.0, 16.0, mute_col, 1.5)
-    c.triangle(cx - 76.0, cy - 8.0, 13.0, 16.0, mute_col, true)
-    if has_track { c.hit(cx - 98.0, cy - 18.0, 38.0, 36.0, ACT_PREV, 0u64, 0u64, "") }
-
-    let next_hover = has_track && c.hover(cx + 58.0, cy - 18.0, 38.0, 36.0)
-    if next_hover { c.circle(cx + 77.0, cy, 38.0, theme.hover) }
-    c.triangle(cx + 63.0, cy - 8.0, 13.0, 16.0, mute_col, false)
-    c.rect(cx + 81.0, cy - 8.0, 3.0, 16.0, mute_col, 1.5)
-    if has_track { c.hit(cx + 58.0, cy - 18.0, 38.0, 36.0, ACT_NEXT, 0u64, 0u64, "") }
-
-    let play_hover = has_track && c.hover(cx - 23.0, cy - 23.0, 46.0, 46.0)
-    let play_bg = if has_track && play_hover { ink_hex(if theme.dark { 0xFFE45C } else { 0xFFDF4D }, 1.0) } else { theme.accent }
-    c.circle(cx, cy, 46.0, play_bg)
+    // Transport centred: dislike, shuffle, prev, play, next, repeat, like.
+    let gap = 22.0
+    let total_w = 32.0 * 6.0 + 40.0 + gap * 4.0 + 10.0 * 2.0
+    let tcx = px + pw * 0.5 - total_w * 0.5 - 8.0
+    icon_dislike(mut c, atlas, tcx + 16.0, cy, 24.0, if a.dislike_current { theme.accent_text } else { icon_col })
+    if has_track { c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_PLAYER_DISLIKE, 0u64, 0u64, "") }
+    tcx += 32.0 + gap
+    let sh_col = if a.shuffle { theme.accent_text } else if a.queue.is_empty() { theme.faint } else { icon_col }
+    icon_shuffle(mut c, atlas, tcx + 16.0, cy, sh_col)
+    if !a.queue.is_empty() { c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_TOGGLE_SHUFFLE, 0u64, 0u64, "") }
+    tcx += 32.0 + gap
+    icon_prev(mut c, tcx + 16.0, cy, icon_col)
+    if has_track { c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_PREV, 0u64, 0u64, "") }
+    tcx += 32.0 + 10.0
+    let pcx = tcx + 20.0
+    let play_hover = has_track && c.hover(tcx, cy - 20.0, 40.0, 40.0)
+    let play_bg = if has_track && play_hover { ink_hex(if theme.dark { 0xFFFF62 } else { 0xFFDF4D }, 1.0) } else { theme.accent }
+    c.circle(pcx, cy, 40.0, play_bg)
     if a.stream_loading && has_track {
-        c.text_c(atlas, .Title, "…", cx, cy + 8.0, theme.accent_ink)
+        c.text_c(atlas, .Title, "…", pcx, cy + 8.0, theme.accent_ink)
     } else if has_track && a.player.playing {
-        c.rect(cx - 7.0, cy - 8.0, 5.0, 16.0, theme.accent_ink, 1.5)
-        c.rect(cx + 2.0, cy - 8.0, 5.0, 16.0, theme.accent_ink, 1.5)
+        icon_pause(mut c, pcx, cy, theme.accent_ink)
     } else {
-        c.triangle(cx - 5.5, cy - 9.0, 15.0, 18.0, theme.accent_ink, false)
+        c.triangle(pcx - 6.0, cy - 9.0, 16.0, 18.0, theme.accent_ink, false)
     }
-    if has_track { c.hit(cx - 26.0, cy - 26.0, 52.0, 52.0, ACT_TOGGLE_PLAY, 0u64, 0u64, "") }
+    if has_track { c.hit(tcx, cy - 20.0, 40.0, 40.0, ACT_TOGGLE_PLAY, 0u64, 0u64, "") }
+    tcx += 40.0 + 10.0
+    icon_next(mut c, tcx + 16.0, cy, icon_col)
+    if has_track { c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_NEXT, 0u64, 0u64, "") }
+    tcx += 32.0 + gap
+    icon_repeat(mut c, atlas, tcx + 16.0, cy, if a.repeat_mode > 0u64 { theme.accent_text } else { icon_col })
+    if has_track { c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_TOGGLE_REPEAT, 0u64, 0u64, "") }
+    if a.repeat_mode == 2u64 { c.text(atlas, .Small, "1", tcx + 25.0, cy + 15.0, theme.accent_text) }
+    tcx += 32.0 + gap
+    let liked_cur = if a.current is .Some(t) { a.is_liked_id(t.id.clone()) } else { false }
+    if liked_cur {
+        icon_heart(mut c, atlas, tcx + 16.0, cy, icon_col)
+    } else {
+        c.text_c(atlas, .Title, "♡", tcx + 16.0, cy + 8.0, icon_col)
+    }
+    if has_track {
+        let cur_id = if a.current is .Some(t) { t.id.clone() } else { "" }
+        c.hit(tcx, cy - 16.0, 32.0, 32.0, ACT_HEART_TRACK, 0u64, 0u64, cur_id)
+    }
 
-    // Thin progress line along the bottom edge of the pill.
-    let bar_x = px + 16.0
-    let bar_w = pw - 32.0
-    let bar_y = py + ph - 6.0
+    // Tools at the right: lyrics, queue, settings, volume.
+    let tools_w = 4.0 * 32.0 + 3.0 * 16.0
+    let toolx = px + pw - 16.0 - tools_w
+    icon_lyrics(mut c, toolx + 16.0, cy, 24.0, icon_col)
+    c.hit(toolx, cy - 16.0, 32.0, 32.0, ACT_LYRICS, 0u64, 0u64, "")
+    toolx += 48.0
+    icon_queue(mut c, toolx + 16.0, cy, 24.0, if a.queue_open { theme.accent_text } else { icon_col })
+    c.hit(toolx, cy - 16.0, 32.0, 32.0, ACT_QUEUE_OPEN, 0u64, 0u64, "")
+    toolx += 48.0
+    icon_sliders(mut c, toolx + 16.0, cy, 24.0, icon_col, theme.player)
+    c.hit(toolx, cy - 16.0, 32.0, 32.0, ACT_NAV_SETTINGS, 0u64, 0u64, "")
+    toolx += 48.0
+    icon_volume(mut c, toolx + 16.0, cy, 24.0, if a.vol_open { theme.accent_text } else { icon_col })
+    c.hit(toolx, cy - 16.0, 32.0, 32.0, ACT_VOL_TOGGLE, 0u64, 0u64, "")
+
+    // Thin seek line along the bottom edge of the bar.
+    let bar_x = px + 12.0
+    let bar_w = pw - 24.0
+    let bar_y = py + PLAYER_H - 4.0
     let dur = if a.player.duration_s > 0.0 { a.player.duration_s } else if has_track {
         if a.current is .Some(t) { t.duration_ms.to_f64() / 1000.0 } else { 0.0 }
     } else { 0.0 }
-    let cur = a.player.current_s
-    let frac = if dur > 0.0 { std.f32.clamp((cur / dur).to_f32(), 0.0, 1.0) } else { 0.0 }
-    c.rect(bar_x, bar_y, bar_w, 3.0, theme.chip, 1.5)
+    let frac = if dur > 0.0 { std.f32.clamp((a.player.current_s / dur).to_f32(), 0.0, 1.0) } else { 0.0 }
+    c.rect(bar_x, bar_y, bar_w, 3.0, ink_hex(if theme.dark { 0xFFFFFF } else { 0x171720 }, if theme.dark { 0.16 } else { 0.14 }), 1.5)
     if frac > 0.0 { c.rect(bar_x, bar_y, bar_w * frac, 3.0, theme.accent, 1.5) }
-    if has_track { c.circle(bar_x + bar_w * frac, bar_y + 1.5, 8.0, theme.accent) }
     if has_track {
-        c.hit(bar_x - 4.0, bar_y - 9.0, bar_w + 8.0, 20.0, ACT_SEEK, 0u64, 0u64, "")
+        c.hit(bar_x - 4.0, bar_y - 7.0, bar_w + 8.0, 16.0, ACT_SEEK, 0u64, 0u64, "")
         a.seek_rect_x = bar_x
-        a.seek_rect_y = bar_y - 9.0
+        a.seek_rect_y = bar_y - 7.0
         a.seek_rect_w = bar_w
-        a.seek_rect_h = 20.0
+        a.seek_rect_h = 16.0
     }
+}
 
-    // Right: speaker + volume slider, queue list icon.
-    if pw > 700.0 {
-        let vol_w = 80.0
-        let vol_x = px + pw - 176.0
-        let vol_y = cy - 2.0
-        c.rect(vol_x - 22.0, cy - 3.0, 3.5, 6.0, theme.dim, 1.0)
-        c.triangle(vol_x - 18.0, cy - 6.5, 8.0, 13.0, theme.dim, false)
-        let vol = std.f32.clamp(a.player.volume, 0.0, 1.0)
-        c.rect(vol_x, vol_y, vol_w, 4.0, theme.chip, 2.0)
-        c.rect(vol_x, vol_y, vol_w * vol, 4.0, theme.accent, 2.0)
-        c.circle(vol_x + vol_w * vol, vol_y + 2.0, 9.0, theme.accent)
-        c.hit(vol_x - 8.0, vol_y - 10.0, vol_w + 16.0, 24.0, ACT_VOLUME, 0u64, 0u64, "")
-        a.vol_rect_x = vol_x
-        a.vol_rect_y = vol_y
-        a.vol_rect_w = vol_w
-        a.vol_rect_h = 24.0
+pub fn App.draw_vol_popup(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme) {
+    let sw = sidebar_w(c.w)
+    let w = 280.0
+    let h = 118.0
+    let on_vibe = a.screen == SCREEN_VIBE && !a.login_open && !a.queue_open
+    let x = if on_vibe {
+        let ax = sw
+        let aw = c.w - ax - GUTTER
+        let cx_s = ax + aw * 0.6808
+        let row_w = aw * 0.55 * 0.955
+        let row_x = cx_s - row_w * 0.5
+        std.f32.clamp(row_x + 24.0 - w * 0.5, ax + 8.0, c.w - GUTTER - w - 8.0)
+    } else {
+        sw + (c.w - sw - GUTTER) - 16.0 - w
     }
-    let qx = px + pw - 34.0
-    let qcol = if c.hover(qx - 16.0, cy - 16.0, 32.0, 32.0) { theme.text } else { theme.dim }
-    c.rect(qx - 8.0, cy - 6.5, 16.0, 2.6, qcol, 1.3)
-    c.rect(qx - 8.0, cy - 1.3, 16.0, 2.6, qcol, 1.3)
-    c.rect(qx - 8.0, cy + 3.9, 16.0, 2.6, qcol, 1.3)
-    c.hit(qx - 17.0, cy - 17.0, 34.0, 34.0, ACT_QUEUE_OPEN, 0u64, 0u64, "")
+    let y = if on_vibe {
+        std.f32.max(8.0, c.h * 0.685 - 24.0 - h - 12.0)
+    } else {
+        c.h - GUTTER - PLAYER_H - h - 12.0
+    }
+    // Full-window backdrop; the card blocker below keeps clicks inside it.
+    c.hit(0.0, 0.0, c.w, c.h, ACT_VOL_CLOSE, 0u64, 0u64, "")
+    let ring = ink_hex(0xFFFFFF, if theme.dark { 0.08 } else { 0.14 })
+    c.rect(x, y, w, h, ring, 16.0)
+    c.rect(x + 1.0, y + 1.0, w - 2.0, h - 2.0, theme.elevated, 15.0)
+    c.hit(x, y, w, h, ACT_NONE, 0u64, 0u64, "")
+    c.text(atlas, .Title, "Громкость", x + 24.0, y + 44.0, theme.text)
+    let close_hover = c.hover(x + w - 50.0, y + 14.0, 36.0, 36.0)
+    c.text_c(atlas, .Title, "×", x + w - 34.0, y + 42.0, if close_hover { theme.text } else { theme.dim })
+    c.hit(x + w - 50.0, y + 14.0, 36.0, 36.0, ACT_VOL_CLOSE, 0u64, 0u64, "")
+    let sl_x = x + 24.0
+    let sl_w = w - 48.0
+    let sl_y = y + 74.0
+    let vol = std.f32.clamp(a.player.volume, 0.0, 1.0)
+    c.rect(sl_x, sl_y, sl_w, 4.0, theme.line, 2.0)
+    c.rect(sl_x, sl_y, sl_w * vol, 4.0, theme.accent, 2.0)
+    c.circle(sl_x + sl_w * vol, sl_y + 2.0, 12.0, theme.accent)
+    let pct = (vol * 100.0).to_u64()
+    c.text(atlas, .Small, "$pct%", sl_x, y + 102.0, theme.dim)
+    c.hit(sl_x - 6.0, sl_y - 10.0, sl_w + 12.0, 24.0, ACT_VOLUME, 0u64, 0u64, "")
+    a.vol_rect_x = sl_x
+    a.vol_rect_y = sl_y
+    a.vol_rect_w = sl_w
+    a.vol_rect_h = 24.0
 }
 
 // ---- Overlays -------------------------------------------------------------
 
 pub fn App.draw_toast(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme) {
-    let text = ellipsize(atlas, .Body, a.toast, c.w - 120.0)
+    let text = ellipsize(atlas, .Body, a.toast, c.w - 140.0)
     let tw = bloodkit.Atlas.width(atlas, .Body, text)
-    let w = std.f32.min(c.w - 40.0, tw + 40.0)
+    let w = std.f32.min(c.w - 40.0, tw + 44.0)
     let x = (c.w - w) * 0.5
-    let y = c.h - PLAYER_H - 56.0
-    c.rect(x + 2.0, y + 4.0, w, 38.0, theme.shadow, 19.0)
-    c.rect(x, y, w, 38.0, theme.elevated, 19.0)
-    c.text_c(atlas, .Body, text, c.w * 0.5, y + 24.0, theme.text)
+    let y = if a.screen == SCREEN_VIBE { c.h - 62.0 } else { c.h - GUTTER - PLAYER_H - 50.0 }
+    c.rect(x, y, w, 38.0, theme.accent, 19.0)
+    c.text_c(atlas, .Body, text, c.w * 0.5, y + 24.0, theme.accent_ink)
+    c.hit(x, y, w, 38.0, ACT_NONE, 0u64, 0u64, "")
 }
 
 pub fn App.draw_queue(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, top: f32, bottom: f32) {
-    let panel_w = std.f32.min(390.0, c.w - 80.0)
-    let x = c.w - panel_w
-    // Click outside closes the drawer.
-    c.hit(0.0, 0.0, x, bottom, ACT_QUEUE_CLOSE, 0u64, 0u64, "")
-    c.rect(x, 0.0, panel_w, bottom, theme.surface, 0.0)
-    c.rect(x, 0.0, 1.0, bottom, theme.border, 0.0)
-    c.rect(x + 4.0, 0.0, panel_w - 4.0, bottom, theme.card, 0.0)
-    c.text(atlas, .Title, "Очередь", x + 24.0, top + 12.0, theme.text)
-    let count = if a.queue.is_empty() { "пусто" } else { "${a.queue.len()} треков" }
-    c.text(atlas, .Small, count, x + 24.0, top + 30.0, theme.faint)
-    c.icon_button(atlas, theme, x + panel_w - 30.0, top + 8.0, 30.0, "×", theme.dim, true, ACT_QUEUE_CLOSE, 0u64, 0u64, "")
-    if !a.queue.is_empty() {
-        let clear_w = 82.0
-        c.button(atlas, theme, x + panel_w - 24.0 - clear_w - 36.0, top - 4.0, clear_w, 30.0, "Очистить", false, ACT_QUEUE_CLEAR, 0u64, 0u64, "")
-    }
-    let y = top + 48.0
-    let max_y = bottom - 12.0
-    if a.queue.is_empty() {
-        c.text(atlas, .Body, "Очередь пуста", x + 24.0, y + 26.0, theme.dim)
-        return
-    }
-    for i in 0..a.queue.len() {
-        if y + 54.0 > max_y { break }
-        let t = a.queue.get_cloned(i) ?? empty_track()
-        let is_cur = i == a.queue_index
-        if is_cur { c.rect(x + 12.0, y, panel_w - 24.0, 50.0, theme.accent_soft, 10.0) }
-        else if c.hover(x + 12.0, y, panel_w - 24.0, 50.0) { c.rect(x + 12.0, y, panel_w - 24.0, 50.0, theme.hover, 10.0) }
-        a.draw_art(mut c, atlas, x + 20.0, y + 6.0, 38.0, 38.0, 8.0, t.cover_uri, t.id.clone(), t.title.clone())
-        let title = ellipsize(atlas, .Strong, t.title, panel_w - 110.0)
-        c.text(atlas, .Strong, title, x + 68.0, y + 23.0, if is_cur { theme.accent_text } else { theme.text })
-        let artist = ellipsize(atlas, .Small, t.artists, panel_w - 110.0)
-        c.text(atlas, .Small, artist, x + 68.0, y + 39.0, theme.dim)
-        c.text_r(atlas, .Small, format_time_ms(t.duration_ms), x + panel_w - 20.0, y + 30.0, theme.faint)
-        c.hit(x + 12.0, y, panel_w - 24.0, 50.0, ACT_QUEUE_JUMP, i, 0u64, "")
-        y += 56.0
-    }
-}
-
-pub fn App.draw_now_playing(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme, top: f32, bottom: f32) {
     let _ = (top, bottom)
-    // Full-screen blocker and backdrop.
-    c.hit(0.0, 0.0, c.w, c.h, ACT_NONE, 0u64, 0u64, "")
-    let bg_a = if theme.dark { ink_hex(0x1A102E, 1.0) } else { ink_hex(0xFAF5EE, 1.0) }
-    let bg_b = if theme.dark { ink_hex(0x09090E, 1.0) } else { ink_hex(0xE9E4F2, 1.0) }
-    c.grad(0.0, 0.0, c.w, c.h, bg_a, bg_b, 0.0, 0.0)
-    let (c1, c2) = if a.current is .Some(t) { cover_colors(palette_index(t.id.clone())) } else { cover_colors(0u64) }
-    c.circle(c.w * 0.5, c.h * 0.38, std.f32.min(c.w, c.h) * 0.95, ink_hex(0xFFFFFF, if theme.dark { 0.03 } else { 0.16 }))
-    c.circle(c.w * 0.5, c.h * 0.38, std.f32.min(c.w, c.h) * 0.68, ink_hex(0xFFFFFF, if theme.dark { 0.03 } else { 0.12 }))
-
-    c.text(atlas, .Small, "СЕЙЧАС ИГРАЕТ", 42.0, 46.0, theme.faint)
-    c.icon_button(atlas, theme, c.w - 42.0, 42.0, 34.0, "×", theme.dim, true, ACT_CLOSE_NOW, 0u64, 0u64, "")
-
-    let track = if a.current is .Some(t) { t.clone() } else { empty_track() }
-    let cover_side = std.f32.min(330.0, std.f32.min(c.w * 0.34, c.h - 330.0))
-    let side = std.f32.max(180.0, cover_side)
-    let cx = c.w * 0.5
-    let art_y = std.f32.max(86.0, (c.h * 0.5 - side) * 0.62)
-    c.rect(cx - side * 0.5 + 10.0, art_y + 18.0, side, side, ink_hex(0x000000, if theme.dark { 0.35 } else { 0.14 }), 26.0)
-    a.draw_art(mut c, atlas, cx - side * 0.5, art_y, side, side, 26.0, track.cover_uri, track.id.clone(), track.title.clone())
-
-    let title_y = art_y + side + 48.0
-    let title = ellipsize(atlas, .Hero, if track.title.is_empty() { "Ничего не играет" } else { track.title }, c.w - 140.0)
-    c.text_c(atlas, .Hero, title, cx, title_y, theme.text)
-    let artists = if track.artists.is_empty() { "Яндекс Музыка" } else { track.artists.clone() }
-    let artist = ellipsize(atlas, .Strong, artists, c.w - 160.0)
-    c.text_c(atlas, .Strong, artist, cx, title_y + 28.0, theme.dim)
-    if !track.album_title.is_empty() {
-        c.text_c(atlas, .Small, ellipsize(atlas, .Small, track.album_title, c.w - 200.0), cx, title_y + 48.0, theme.faint)
-    }
-
-    let bar_w = std.f32.min(520.0, c.w - 180.0)
-    let bar_x = cx - bar_w * 0.5
-    let bar_y = title_y + 84.0
-    let dur = if a.player.duration_s > 0.0 { a.player.duration_s } else { track.duration_ms.to_f64() / 1000.0 }
-    let cur = a.player.current_s
-    let frac = if dur > 0.0 { std.f32.clamp((cur / dur).to_f32(), 0.0, 1.0) } else { 0.0 }
-    c.rect(bar_x, bar_y, bar_w, 5.0, theme.chip, 2.5)
-    if frac > 0.0 { c.rect(bar_x, bar_y, bar_w * frac, 5.0, c1, 2.5) }
-    c.circle(bar_x + bar_w * frac, bar_y + 2.5, if a.dragging == ACT_SEEK { 16.0 } else { 12.0 }, theme.text)
-    c.text_r(atlas, .Small, format_seconds(cur), bar_x - 14.0, bar_y + 5.0, theme.dim)
-    c.text(atlas, .Small, format_seconds(dur), bar_x + bar_w + 14.0, bar_y + 5.0, theme.dim)
-    if !track.id.is_empty() {
-        c.hit(bar_x - 8.0, bar_y - 10.0, bar_w + 16.0, 26.0, ACT_SEEK, 0u64, 0u64, "")
-        a.seek_rect_x = bar_x
-        a.seek_rect_y = bar_y
-        a.seek_rect_w = bar_w
-        a.seek_rect_h = 26.0
-    }
-
-    let ctrl_y = bar_y + 72.0
-    let play_col = if track.id.is_empty() { theme.faint } else { theme.accent }
-    c.icon_button(atlas, theme, cx - 150.0, ctrl_y, 42.0, "↔", if a.shuffle { theme.accent_text } else { theme.dim }, true, ACT_TOGGLE_SHUFFLE, 0u64, 0u64, "")
-    c.icon_button(atlas, theme, cx + 150.0, ctrl_y, 42.0, "↻", if a.repeat_mode > 0u64 { theme.accent_text } else { theme.dim }, true, ACT_TOGGLE_REPEAT, 0u64, 0u64, "")
-    c.icon_button(atlas, theme, cx - 92.0, ctrl_y, 50.0, "◀", theme.text, true, ACT_PREV, 0u64, 0u64, "")
-    c.icon_button(atlas, theme, cx + 92.0, ctrl_y, 50.0, "▶", theme.text, true, ACT_NEXT, 0u64, 0u64, "")
-    c.circle(cx, ctrl_y, 68.0, play_col)
-    if a.stream_loading && !track.id.is_empty() {
-        c.text_c(atlas, .Hero, "…", cx, ctrl_y + 9.0, theme.accent_ink)
-    } else if a.player.playing && !track.id.is_empty() {
-        c.rect(cx - 10.0, ctrl_y - 12.0, 7.0, 24.0, theme.accent_ink, 2.0)
-        c.rect(cx + 3.0, ctrl_y - 12.0, 7.0, 24.0, theme.accent_ink, 2.0)
+    c.hit(0.0, 0.0, c.w, c.h, ACT_QUEUE_CLOSE, 0u64, 0u64, "")
+    c.rect(0.0, 0.0, c.w, c.h, ink_hex(0x000000, 0.66), 0.0)
+    let w = std.f32.min(460.0, c.w - 80.0)
+    let n = a.queue.len()
+    let max_h = std.f32.min(c.h * 0.78, c.h - 140.0)
+    let want_h = 88.0 + std.f32.max(56.0, n.to_f32() * 56.0) + 12.0
+    let h = std.f32.min(want_h, std.f32.max(160.0, max_h))
+    let x = (c.w - w) * 0.5
+    let y = (c.h - h) * 0.5
+    a.queue_rect_x = x
+    a.queue_rect_y = y
+    a.queue_rect_w = w
+    a.queue_rect_h = h
+    let ring = ink_hex(0xFFFFFF, if theme.dark { 0.08 } else { 0.14 })
+    c.rect(x, y, w, h, ring, 16.0)
+    c.rect(x + 1.0, y + 1.0, w - 2.0, h - 2.0, theme.elevated, 15.0)
+    c.hit(x, y, w, h, ACT_NONE, 0u64, 0u64, "")
+    c.text(atlas, .Title, "Очередь", x + 24.0, y + 44.0, theme.text)
+    let close_hover = c.hover(x + w - 50.0, y + 14.0, 36.0, 36.0)
+    c.text_c(atlas, .Title, "×", x + w - 34.0, y + 42.0, if close_hover { theme.text } else { theme.dim })
+    c.hit(x + w - 50.0, y + 14.0, 36.0, 36.0, ACT_QUEUE_CLOSE, 0u64, 0u64, "")
+    if n == 0u64 {
+        c.text(atlas, .Body, "Очередь пуста", x + 24.0, y + 92.0, theme.dim)
     } else {
-        c.triangle(cx - 7.0, ctrl_y - 12.0, 20.0, 24.0, if track.id.is_empty() { theme.faint } else { theme.accent_ink }, false)
+        c.text(atlas, .Small, plural_tracks(n), x + 24.0, y + 68.0, theme.dim)
+        let clear_w = 92.0
+        c.button(atlas, theme, x + w - 56.0 - clear_w, y + 18.0, clear_w, 32.0, "Очистить", false, ACT_QUEUE_CLEAR, 0u64, 0u64, "")
     }
-    if !track.id.is_empty() { c.hit(cx - 36.0, ctrl_y - 36.0, 72.0, 72.0, ACT_TOGGLE_PLAY, 0u64, 0u64, "") }
-    let _ = c2
+    let rows_top = y + 88.0
+    let rows_bottom = y + h - 12.0
+    a.queue_max = std.f32.max(0.0, n.to_f32() * 56.0 - (rows_bottom - rows_top))
+    if n > 0u64 {
+        let save_top = c.top
+        let save_bottom = c.bottom
+        c.top = rows_top
+        c.bottom = rows_bottom
+        for i in 0..n {
+            let t = a.queue.get_cloned(i) ?? empty_track()
+            let ry = rows_top - a.queue_scroll + i.to_f32() * 56.0
+            if ry >= rows_top && ry + 56.0 <= rows_bottom {
+                a.draw_track_row(mut c, atlas, theme, x + 24.0, ry, w - 52.0, t, "", ACT_QUEUE_JUMP, i, false)
+            }
+        }
+        c.top = save_top
+        c.bottom = save_bottom
+    }
 }
 
 pub fn App.draw_login(mut a: App, mut c: Canvas, atlas: bloodkit.Atlas, theme: Theme) {
     c.hit(0.0, 0.0, c.w, c.h, ACT_NONE, 0u64, 0u64, "")
-    c.rect(0.0, 0.0, c.w, c.h, ink_hex(0x000000, if theme.dark { 0.62 } else { 0.35 }), 0.0)
+    c.rect(0.0, 0.0, c.w, c.h, ink_hex(0x000000, if theme.dark { 0.66 } else { 0.35 }), 0.0)
 
-    let card_w = 500.0
-    let card_h = 390.0
+    let card_w = 460.0
+    let card_h = 360.0
     let x = (c.w - card_w) * 0.5
     let y = (c.h - card_h) * 0.5
-    c.rect(x + 6.0, y + 12.0, card_w, card_h, theme.shadow, 26.0)
-    c.rect(x, y, card_w, card_h, theme.surface, 26.0)
-    c.grad(x + 32.0, y + 30.0, 46.0, 46.0, ink_hex(0xFFE66D, 1.0), ink_hex(0xFFCC00, 1.0), 13.0, 2.0)
-    c.text_c(atlas, .Title, "Я", x + 55.0, y + 62.0, theme.accent_ink)
-    c.text(atlas, .Title, "Вход в Яндекс Музыку", x + 92.0, y + 60.0, theme.text)
-    c.icon_button(atlas, theme, x + card_w - 32.0, y + 34.0, 30.0, "×", theme.dim, true, ACT_LOGIN_CANCEL, 0u64, 0u64, "")
+    let ring = ink_hex(0xFFFFFF, if theme.dark { 0.08 } else { 0.14 })
+    c.rect(x, y, card_w, card_h, ring, 16.0)
+    c.rect(x + 1.0, y + 1.0, card_w - 2.0, card_h - 2.0, theme.elevated, 15.0)
+    c.grad(x + 24.0, y + 24.0, 44.0, 44.0, ink_hex(0xFFFF05, 1.0), ink_hex(0xE8E800, 1.0), 12.0, 2.0)
+    c.text_c(atlas, .Title, "Я", x + 46.0, y + 56.0, theme.accent_ink)
+    c.text(atlas, .Title, "Вход в Яндекс Музыку", x + 82.0, y + 56.0, theme.text)
+    let close_hover = c.hover(x + card_w - 50.0, y + 14.0, 36.0, 40.0)
+    c.text_c(atlas, .Title, "×", x + card_w - 34.0, y + 42.0, if close_hover { theme.text } else { theme.dim })
+    c.hit(x + card_w - 50.0, y + 14.0, 36.0, 40.0, ACT_LOGIN_CANCEL, 0u64, 0u64, "")
 
     if a.login_phase == 0u32 {
-        c.text(atlas, .Body, "Войдите через одноразовый код на ya.ru/device.", x + 36.0, y + 128.0, theme.dim)
-        c.text(atlas, .Small, "Токен сохраняется только на этом Mac с правами 0600.", x + 36.0, y + 152.0, theme.faint)
-        c.button(atlas, theme, x + 36.0, y + 194.0, 210.0, 46.0, "Получить код", true, ACT_LOGIN_START, 0u64, 0u64, "")
-        c.button(atlas, theme, x + 262.0, y + 194.0, 150.0, 46.0, "Отмена", false, ACT_LOGIN_CANCEL, 0u64, 0u64, "")
-        c.text(atlas, .Small, "Официальный OAuth Device Flow Яндекс ID.", x + 36.0, y + 288.0, theme.faint)
+        c.text(atlas, .Body, "Войдите по одноразовому коду — без пароля.", x + 24.0, y + 112.0, theme.dim)
+        c.text(atlas, .Small, "Код можно ввести на странице ya.ru/device в браузере.", x + 24.0, y + 134.0, theme.faint)
+        c.button(atlas, theme, x + 24.0, y + 162.0, 190.0, 40.0, "Получить код", true, ACT_LOGIN_START, 0u64, 0u64, "")
+        c.button(atlas, theme, x + 226.0, y + 162.0, 130.0, 40.0, "Отмена", false, ACT_LOGIN_CANCEL, 0u64, 0u64, "")
+        c.text(atlas, .Small, "Вход выполняется через Яндекс ID.", x + 24.0, y + 232.0, theme.faint)
     } else if a.login_phase == 1u32 {
-        c.text(atlas, .Body, "Получаем одноразовый код…", x + 36.0, y + 144.0, theme.dim)
-        c.circle(x + 44.0, y + 190.0, 12.0, theme.accent)
+        let dots_n = (a.now_ms / 400u64) % 4u64
+        let dots = ""
+        for _ in 0..dots_n { dots.push(".") }
+        c.text(atlas, .Body, "Получаем одноразовый код${dots}", x + 24.0, y + 128.0, theme.dim)
+        c.text(atlas, .Small, "Это займёт пару секунд", x + 24.0, y + 152.0, theme.faint)
     } else if a.login_phase == 2u32 {
-        c.text(atlas, .Body, "Откройте страницу и введите код:", x + 36.0, y + 128.0, theme.dim)
-        c.rect(x + 36.0, y + 148.0, card_w - 72.0, 72.0, theme.elevated, 16.0)
-        c.text_c(atlas, .Hero, a.login_user_code, x + card_w * 0.5, y + 194.0, theme.text)
+        c.text(atlas, .Body, "Откройте страницу и введите код:", x + 24.0, y + 112.0, theme.dim)
+        c.rect(x + 24.0, y + 130.0, card_w - 48.0, 64.0, theme.control, 12.0)
+        c.text_c(atlas, .Hero, a.login_user_code, x + card_w * 0.5, y + 179.0, theme.text)
         let remaining_s = if a.login_expires_ms > a.now_ms { (a.login_expires_ms - a.now_ms) / 1000u64 } else { 0u64 }
         let mins = remaining_s / 60u64
         let secs = remaining_s % 60u64
         let rem = if secs < 10u64 { "$mins:0$secs" } else { "$mins:$secs" }
-        c.text(atlas, .Small, "Ожидаем подтверждение… Код действует ещё $rem", x + 36.0, y + 246.0, theme.faint)
-        c.button(atlas, theme, x + 36.0, y + 270.0, 226.0, 46.0, "Открыть в браузере", true, ACT_OPEN_DEVICE, 0u64, 0u64, "")
-        c.button(atlas, theme, x + 278.0, y + 270.0, 150.0, 46.0, "Отмена", false, ACT_LOGIN_CANCEL, 0u64, 0u64, "")
-        c.text(atlas, .Small, ellipsize(atlas, .Small, a.login_verification_url.clone(), card_w - 72.0), x + 36.0, y + 348.0, theme.faint)
+        c.text(atlas, .Small, "Ожидаем подтверждение… Код действует ещё $rem", x + 24.0, y + 222.0, theme.faint)
+        c.button(atlas, theme, x + 24.0, y + 242.0, 210.0, 40.0, "Открыть в браузере", true, ACT_OPEN_DEVICE, 0u64, 0u64, "")
+        c.button(atlas, theme, x + 246.0, y + 242.0, 130.0, 40.0, "Отмена", false, ACT_LOGIN_CANCEL, 0u64, 0u64, "")
+        c.text(atlas, .Small, ellipsize(atlas, .Small, a.login_verification_url.clone(), card_w - 48.0), x + 24.0, y + 308.0, theme.faint)
     } else {
-        c.text(atlas, .Body, "Не получилось войти", x + 36.0, y + 140.0, theme.danger)
-        let msg = ellipsize(atlas, .Body, a.login_error.clone(), card_w - 72.0)
-        c.text(atlas, .Body, msg, x + 36.0, y + 166.0, theme.dim)
-        c.button(atlas, theme, x + 36.0, y + 216.0, 180.0, 46.0, "Повторить", true, ACT_LOGIN_RETRY, 0u64, 0u64, "")
-        c.button(atlas, theme, x + 232.0, y + 216.0, 150.0, 46.0, "Закрыть", false, ACT_LOGIN_CANCEL, 0u64, 0u64, "")
+        c.text(atlas, .Body, "Не получилось войти", x + 24.0, y + 116.0, theme.danger)
+        let msg = ellipsize(atlas, .Body, a.login_error.clone(), card_w - 48.0)
+        c.text(atlas, .Body, msg, x + 24.0, y + 142.0, theme.dim)
+        c.button(atlas, theme, x + 24.0, y + 172.0, 160.0, 40.0, "Повторить", true, ACT_LOGIN_RETRY, 0u64, 0u64, "")
+        c.button(atlas, theme, x + 196.0, y + 172.0, 130.0, 40.0, "Закрыть", false, ACT_LOGIN_CANCEL, 0u64, 0u64, "")
     }
 }

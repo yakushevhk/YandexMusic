@@ -131,15 +131,27 @@ priv fn j_list(v: std.json.Value, key: str) -> Vec<std.json.Value> {
     out
 }
 
+pub fn decode_entities(s: str) -> str {
+    if !s.contains("&") { return s.clone() }
+    let out = s.replace("&quot;", "\"").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&apos;", "'").replace("&#39;", "'").replace("&nbsp;", " ").replace("&#8212;", "—").replace("&#8211;", "–").replace("&#171;", "«").replace("&#187;", "»")
+    out
+}
+
 priv fn j_str(v: std.json.Value, key: str) -> str {
     let got = try { v.get(key)? } catch { _ => return "" }
-    got.as_str() ?? ""
+    decode_entities(got.as_str() ?? "")
+}
+
+priv fn j_id(v: std.json.Value, key: str) -> str {
+    // Ids arrive as strings on some endpoints and as numbers on others
+    // (landing albums and playlist tracks use numbers).
+    j_text(v, key)
 }
 
 priv fn j_text(v: std.json.Value, key: str) -> str {
     let got = try { v.get(key)? } catch { _ => return "" }
     match got {
-        .Str { value } => value.clone(),
+        .Str { value } => decode_entities(value.clone()),
         .Number { value } => value.text.clone(),
         _ => "",
     }
@@ -147,7 +159,11 @@ priv fn j_text(v: std.json.Value, key: str) -> str {
 
 priv fn j_u64(v: std.json.Value, key: str) -> u64 {
     let got = try { v.get(key)? } catch { _ => return 0u64 }
-    got.as_u64() ?? 0u64
+    if got.as_u64() is .Some(n) { return n }
+    match got {
+        .Str { value } => std.num.parse_u64(value.trim()) catch { _ => 0u64 },
+        _ => 0u64,
+    }
 }
 
 priv fn j_bool(v: std.json.Value, key: str) -> bool {
@@ -196,7 +212,7 @@ pub fn parse_track(c: std.json.Value) -> Track {
     let album_og = ""
     for item in albums {
         if album_id.is_empty() {
-            album_id = j_str(item, "id")
+            album_id = j_id(item, "id")
             album_title = j_str(item, "title")
             album_cover = j_str(item, "coverUri")
             album_og = j_str(item, "ogImage")
@@ -204,28 +220,34 @@ pub fn parse_track(c: std.json.Value) -> Track {
         }
     }
     let cover = first_non_empty([j_str(c, "coverUri"), j_str(c, "ogImage"), album_cover, album_og, ""])
+    let has_error = obj(c, "error") is .Some(_)
     let warning = j_str(c, "contentWarning")
     let explicit = j_bool(c, "explicit") || warning.contains("explicit")
     Track {
-        id: j_str(c, "id"),
+        id: j_id(c, "id"),
         title: j_str(c, "title"),
         artists: join_artists(c, "artists"),
         album_id,
         album_title,
         duration_ms: j_u64(c, "durationMs"),
         cover_uri: cover,
-        available: j_bool_opt(c, "available") ?? true,
+        available: (j_bool_opt(c, "available") ?? true) && !has_error,
         explicit,
     }
 }
 
 pub fn parse_album(c: std.json.Value) -> Album {
     let nested = nested_cover_uri(c)
+    let mut_year = j_text(c, "year")
+    if mut_year.is_empty() {
+        let rd = j_str(c, "releaseDate")
+        if rd.len >= 4u64 { mut_year = rd[0..4].clone() }
+    }
     Album {
-        id: j_str(c, "id"),
+        id: j_id(c, "id"),
         title: j_str(c, "title"),
         artists: join_artists(c, "artists"),
-        year: j_text(c, "year"),
+        year: mut_year,
         cover_uri: first_non_empty([j_str(c, "coverUri"), j_str(c, "ogImage"), nested, "", ""]),
         track_count: j_u64(c, "trackCount"),
     }
@@ -233,7 +255,7 @@ pub fn parse_album(c: std.json.Value) -> Album {
 
 pub fn parse_artist(c: std.json.Value) -> Artist {
     Artist {
-        id: j_str(c, "id"),
+        id: j_id(c, "id"),
         name: j_str(c, "name"),
         cover_uri: first_non_empty([nested_cover_uri(c), j_str(c, "ogImage"), "", "", ""]),
     }
@@ -429,19 +451,80 @@ pub fn parse_liked_ids(json: str) -> Vec<str> {
     let .Some(result) = obj(root, "result") else { return out }
     let .Some(lib) = obj(result, "library") else { return out }
     for item in j_list(lib, "tracks") {
-        let id = j_str(item, "id")
+        let id = j_id(item, "id")
         if !id.is_empty() { out.push(id) }
     }
     out
 }
 
 pub fn likes_query_from_ids(ids: [str]) -> str {
-    let parts: Vec<str> = []
+    likes_query_slice(ids, 0u64)
+}
+
+/// Comma-separated batch of up to 100 non-empty ids starting at `start`.
+pub fn likes_query_slice(ids: [str], start: u64) -> str {
+    let out_parts: Vec<str> = []
+    let seen: u64 = 0u64
     for id in ids {
-        if parts.len() >= 100u64 { break }
-        if !id.is_empty() { parts.push(id.clone()) }
+        if !id.is_empty() {
+            if seen >= start && seen < start + 100u64 { out_parts.push(id.clone()) }
+            seen += 1u64
+        }
     }
-    std.text.join(parts, ",")
+    std.text.join(out_parts, ",")
+}
+
+pub fn liked_ids_count(ids: [str]) -> u64 {
+    let n: u64 = 0u64
+    for id in ids { if !id.is_empty() { n += 1u64 } }
+    n
+}
+
+/// Extracts the `result` array text from a `/tracks` style JSON response.
+pub fn extract_result_array(body: str) -> str {
+    let key = "\"result\""
+    let key_at = try { body.find(key)? } catch { std.NotFound { .. } => return "" }
+    let at = key_at + key.len
+    // find first '['
+    let open = try { body.find_from("[", at)? } catch { std.NotFound { .. } => return "" }
+    let len = body.len
+    let i = open
+    let depth: u64 = 0u64
+    let in_str = false
+    let esc = false
+    while i < len {
+        let ch = body.byte(i)
+        if in_str {
+            if esc { esc = false }
+            else if ch == 92u8 { esc = true }
+            else if ch == 34u8 { in_str = false }
+        } else {
+            if ch == 34u8 { in_str = true }
+            else if ch == 91u8 { depth += 1u64 }
+            else if ch == 93u8 {
+                depth -= 1u64
+                if depth == 0u64 { return body[open..i + 1u64].clone() }
+            }
+        }
+        i += 1u64
+    }
+    ""
+}
+
+/// Joins array elements from chunked `/tracks` responses into one JSON array.
+pub fn merge_result_arrays(chunks: Vec<str>) -> str {
+    let out = "["
+    let first = true
+    for chunk in chunks {
+        if chunk.len < 2u64 { continue }
+        let inner = chunk[1u64..chunk.len - 1u64].trim()
+        if inner.is_empty() { continue }
+        if !first { out.push(",") }
+        first = false
+        out.push(inner)
+    }
+    out.push("]")
+    out
 }
 
 pub fn parse_playlist_data(json: str) -> PlaylistData {
@@ -455,6 +538,17 @@ pub fn parse_playlist_data(json: str) -> PlaylistData {
         if !t.id.is_empty() { tracks.push(t) }
     }
     PlaylistData { playlist, tracks }
+}
+
+pub fn parse_artist_tracks(json: str) -> Vec<Track> {
+    let out: Vec<Track> = []
+    let root = std.json.Value.parse(json) catch { _ => return out }
+    let .Some(result) = obj(root, "result") else { return out }
+    for item in j_list(result, "tracks") {
+        let t = parse_track(item)
+        if !t.id.is_empty() { out.push(t) }
+    }
+    out
 }
 
 pub fn parse_album_data(json: str) -> AlbumData {
@@ -476,9 +570,10 @@ pub fn parse_stream_url(json: str) -> str {
     let .Some(result) = obj(root, "result") else { return "" }
     let .Some(info) = obj(result, "downloadInfo") else { return "" }
     let direct = j_str(info, "url")
-    if !direct.is_empty() { return direct }
+    if direct.starts_with("https://") { return direct }
     for item in j_list(info, "urls") {
-        return val_str(item)
+        let u = val_str(item)
+        if u.starts_with("https://") { return u }
     }
     ""
 }
@@ -517,24 +612,39 @@ pub fn cover_url(uri: str, size: str) -> str {
     "https://${uri.replace("%%", size)}"
 }
 
-pub fn format_time_ms(ms: u64) -> str {
-    let total = ms / 1000u64
-    let m = total / 60u64
+fn fmt_hms(total: u64) -> str {
+    let h = total / 3600u64
+    let m = (total % 3600u64) / 60u64
     let s = total % 60u64
+    if h > 0u64 {
+        if m < 10u64 {
+            if s < 10u64 { return "$h:0$m:0$s" }
+            return "$h:0$m:$s"
+        }
+        if s < 10u64 { return "$h:$m:0$s" }
+        return "$h:$m:$s"
+    }
+    if m < 10u64 {
+        if s < 10u64 { return "0$m:0$s" }
+        return "0$m:$s"
+    }
     if s < 10u64 { "$m:0$s" } else { "$m:$s" }
 }
 
+pub fn format_time_ms(ms: u64) -> str {
+    // Zero duration means the API gave an error stub track without durationMs.
+    if ms == 0u64 { return "--:--" }
+    fmt_hms(ms / 1000u64)
+}
+
 pub fn format_seconds(sec: f64) -> str {
-    if sec < 0.0 { return "0:00" }
-    let total = sec.to_u64()
-    let m = total / 60u64
-    let s = total % 60u64
-    if s < 10u64 { "$m:0$s" } else { "$m:$s" }
+    if sec < 0.0 { return "00:00" }
+    fmt_hms(sec.to_u64())
 }
 
 @overflow(wrap)
 pub fn hash_str(s: str) -> u64 {
-    let h: u64 = 1469598103934665603u64
+    let h: u64 = 14695981039346656037u64
     let bs: [u8] = s
     for b in bs {
         h = h ^ b.to_u64()
@@ -555,11 +665,15 @@ pub fn initials(name: str) -> str {
     let first = std.text.upper_char(std.text.decode_char(trimmed, 0u64).c)
     out.push_char(first)
     let i: u64 = 1u64
+    let at_space = false
     while i < trimmed.len {
-        if trimmed.byte(i) == 32u8 && i + 1u64 < trimmed.len {
-            let next_at = i + 1u64
-            if trimmed.is_char_boundary(next_at) {
-                let next = std.text.decode_char(trimmed, next_at).c
+        let ch = trimmed.byte(i)
+        let is_space = ch == 32u8 || ch == 9u8 || ch == 10u8 || ch == 13u8
+        if is_space {
+            at_space = true
+        } else if at_space {
+            if trimmed.is_char_boundary(i) {
+                let next = std.text.decode_char(trimmed, i).c
                 out.push_char(std.text.upper_char(next))
                 break
             }
@@ -567,6 +681,15 @@ pub fn initials(name: str) -> str {
         i += 1u64
     }
     out
+}
+
+pub fn plural_ru(n: u64, one: str, few: str, many: str) -> str {
+    let mod100 = n % 100u64
+    let mod10 = n % 10u64
+    if mod100 >= 11u64 && mod100 <= 14u64 { return "$n $many" }
+    if mod10 == 1u64 { return "$n $one" }
+    if mod10 >= 2u64 && mod10 <= 4u64 { return "$n $few" }
+    "$n $many"
 }
 
 pub fn plural_tracks(n: u64) -> str {

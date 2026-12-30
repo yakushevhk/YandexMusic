@@ -5,7 +5,7 @@ const WINDOW_TITLE: str = "Яндекс Музыка"
 
 const SCENE: str = r#"
 fragment float4 scene_fragment(Full in [[stage_in]], constant Frame &f [[buffer(0)]]) {
-    float3 dark = mix(float3(0.004, 0.004, 0.007), float3(0.010, 0.009, 0.018), in.uv.y);
+    float3 dark = float3(0.0);
     float3 light = mix(float3(0.92, 0.91, 0.88), float3(0.83, 0.82, 0.90), in.uv.y);
     float3 col = mix(dark, light, saturate(f.pad));
     return float4(col, 1.0);
@@ -25,6 +25,7 @@ fn parse_screen(word: str) -> u32 {
     if low == "library" { return SCREEN_LIBRARY }
     if low == "settings" { return SCREEN_SETTINGS }
     if low == "detail" { return SCREEN_DETAIL }
+    if low == "vibe" { return SCREEN_VIBE }
     SCREEN_HOME
 }
 
@@ -68,16 +69,21 @@ fn run_app() -> u8
     let result_code = 0u8
 
     scope {
-        let jobs_ch = std.sync.Channel.new<NetJob>(64u64)
-        let replies_ch = std.sync.Channel.new<NetReply>(256u64)
+        let jobs_ch = std.sync.Channel.unbounded<NetJob>()
+        let cover_ch = std.sync.Channel.unbounded<NetJob>()
+        let replies_ch = std.sync.Channel.unbounded<NetReply>()
         let jobs_sink = std.sync.Channel.sink<NetJob>(jobs_ch)
+        let cover_jobs_sink = std.sync.Channel.sink<NetJob>(cover_ch)
         let replies_rx = std.sync.Channel.with_receiver<NetReply, std.sync.Receiver<NetReply>>(replies_ch, { r => std.sync.Receiver.share(r) })
         let jobs_rx = std.sync.Channel.with_receiver<NetJob, std.sync.Receiver<NetJob>>(jobs_ch, { r => std.sync.Receiver.share(r) })
+        let cover_rx = std.sync.Channel.with_receiver<NetJob, std.sync.Receiver<NetJob>>(cover_ch, { r => std.sync.Receiver.share(r) })
         let replies_tx = std.sync.Channel.sink<NetReply>(replies_ch)
+        let replies_tx2 = replies_tx.share()
 
         let worker = fork { net_worker(jobs_rx, replies_tx, token.clone(), covers.clone()); }
+        let cover_worker = fork { net_worker(cover_rx, replies_tx2, token.clone(), covers.clone()); }
 
-        let app = App.new(move jobs_sink, move replies_rx, token.clone(), covers.clone(), false, opts.screen, opts.light)
+        let app = App.new(move jobs_sink, move cover_jobs_sink, move replies_rx, token.clone(), covers.clone(), false, opts.screen, opts.light)
         if !token.is_empty() {
             app.begin_account()
         }
@@ -96,7 +102,7 @@ fn run_app() -> u8
                 defer bloodkit.Gpu.close(gpu)
                 let code = try {
                     bloodkit.run_window(bloodkit.WindowConfig {
-                        title: WINDOW_TITLE, width: 1280.0, height: 820.0, min_width: 980.0, min_height: 640.0,
+                        title: WINDOW_TITLE, width: 1280.0, height: 800.0, min_width: 980.0, min_height: 640.0,
                     }, limit_opt, mut gpu) { mut gp, _stats, frame, mouse, dt, events =>
                         app.frame(mut gp, frame, mouse, dt, events)
                     }?
@@ -115,10 +121,15 @@ fn run_app() -> u8
 
         app.close()
         std.sync.Channel.close(jobs_ch)
+        std.sync.Channel.close(cover_ch)
         let _ = worker.join()
+        let _ = cover_worker.join()
+        std.sync.Sink.release(replies_tx2)
         std.sync.Receiver.release(jobs_rx)
+        std.sync.Receiver.release(cover_rx)
         std.sync.Sink.release(replies_tx)
         std.sync.Channel.close_drain(move jobs_ch) { move _j => () }
+        std.sync.Channel.close_drain(move cover_ch) { move _j => () }
         std.sync.Channel.close_drain(move replies_ch) { move _r => () }
     }
     result_code

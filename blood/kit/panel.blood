@@ -11,7 +11,7 @@ pub const TRIANGLE: f32 = 5.0
 /// Room for every control, line and glyph in a rich screen.
 pub const QUADS: u64 = 8192
 /// Cover atlas texture side in pixels (8 x 8 slots of 256px).
-pub const COVER_SHEET: u64 = 2048
+pub const COVER_SHEET: u64 = 4096
 
 @derive(Copy)
 @repr(C)

@@ -58,6 +58,8 @@ pub struct Player {
     pub ready: bool = false
     pub error: str = ""
     pub track_id: str = ""
+    pub failed: bool = false
+    seeking: bool = false
 }
 
 pub fn Player.close(mut p: Player) needs { bloodkit.Mac, Av } {
@@ -68,8 +70,13 @@ pub fn Player.close(mut p: Player) needs { bloodkit.Mac, Av } {
     if p.handle is .Some(h) { bloodkit.Mac.release(h) }
     p.item = .None
     p.handle = .None
+    p.url = ""
+    p.track_id = ""
     p.playing = false
     p.ready = false
+    p.failed = false
+    p.seeking = false
+    p.error = ""
     p.current_s = 0.0
     p.duration_s = 0.0
 }
@@ -77,21 +84,25 @@ pub fn Player.close(mut p: Player) needs { bloodkit.Mac, Av } {
 /// Starts a fresh AVPlayer for a remote stream URL.
 pub fn Player.open(mut p: Player, url: str, track_id: str) -> bool needs { bloodkit.Mac, Av } {
     p.close()
-    p.url = url.clone()
-    p.track_id = track_id.clone()
-    p.error = ""
-    p.ready = false
-    p.playing = false
-    p.current_s = 0.0
-    p.duration_s = 0.0
-    let .Some(nsstr) = make_nsstring(url) else { p.error = "bad stream URL"; return false }
-    let nsurl = bloodkit.Mac.url(bloodkit.Mac.url_class(), nsstr) ?? { p.error = "bad stream URL"; return false }
+    if !url.starts_with("https://") {
+        p.error = "Некорректная ссылка на поток"
+        return false
+    }
+    let .Some(nsstr) = make_nsstring(url) else { p.error = "Некорректная ссылка на поток"; return false }
+    let nsurl = bloodkit.Mac.url(bloodkit.Mac.url_class(), nsstr) ?? { p.error = "Некорректная ссылка на поток"; return false }
     let player = Av.init_url(Av.alloc(Av.player_class()), nsurl)
     Av.set_volume(player, p.volume)
     let item = Av.init_url(Av.alloc(Av.item_class()), nsurl)
     Av.replace_item(player, .Some(item))
     p.handle = .Some(player)
     p.item = .Some(item)
+    p.url = url.clone()
+    p.track_id = track_id.clone()
+    p.error = ""
+    p.failed = false
+    p.seeking = false
+    p.current_s = 0.0
+    p.duration_s = 0.0
     Av.play(player)
     Av.set_rate(player, p.speed)
     p.playing = true
@@ -100,7 +111,8 @@ pub fn Player.open(mut p: Player, url: str, track_id: str) -> bool needs { blood
 
 pub fn Player.play(mut p: Player) needs { bloodkit.Mac, Av } {
     if p.handle is .Some(h) {
-        if p.ready { Av.play(h); Av.set_rate(h, p.speed) } else { Av.set_rate(h, p.speed); Av.play(h) }
+        Av.play(h)
+        Av.set_rate(h, p.speed)
         p.playing = true
     }
 }
@@ -115,11 +127,13 @@ pub fn Player.toggle(mut p: Player) needs { bloodkit.Mac, Av } {
 }
 
 pub fn Player.seek(mut p: Player, seconds: f64) needs { bloodkit.Mac, Av } {
-    let target = std.f64.clamp(seconds, 0.0, if p.duration_s > 0.0 { p.duration_s } else { seconds })
-    if p.handle is .Some(h) {
-        Av.seek(h, cm_from_seconds(target))
-        p.current_s = target
-    }
+    let .Some(h) = p.handle else { return }
+    let hi = if p.duration_s > 0.0 { p.duration_s } else { std.f64.max(0.0, seconds) }
+    let target = std.f64.clamp(seconds, 0.0, hi)
+    Av.seek(h, cm_from_seconds(target))
+    p.current_s = target
+    p.seeking = true
+    p.ready = p.ready
 }
 
 pub fn Player.set_volume(mut p: Player, v: f32) needs { bloodkit.Mac, Av } {
@@ -137,35 +151,40 @@ pub fn Player.set_speed(mut p: Player, v: f32) needs { bloodkit.Mac, Av } {
 /// Polls AVPlayer for clock and readiness. Call once a frame.
 pub fn Player.poll(mut p: Player) needs { bloodkit.Mac, Av } {
     let .Some(h) = p.handle else { return }
-    if p.ready && p.playing && p.current_s >= p.duration_s - 0.3 && p.duration_s > 1.0 {
-        // Do not rewind before the app has a chance to advance the queue.
-        p.current_s = p.duration_s
-        return
-    }
-    let t = Av.current_time(h)
-    let cur = cm_seconds(t)
-    if cur >= 0.0 && cur <= 86400.0 {
-        if p.playing || cur > p.current_s { p.current_s = cur }
-    }
     if p.item is .Some(item) {
         let st = Av.status(item)
+        if st == 2i64 {
+            p.failed = true
+            p.ready = false
+            p.playing = false
+            p.seeking = false
+            if p.error.is_empty() { p.error = "Не удалось загрузить поток" }
+            return
+        }
+        if st == 1i64 { p.ready = true }
         let d = cm_seconds(Av.duration(item))
         if d > 0.0 && d < 86400.0 { p.duration_s = d }
-        if st == 1i64 { p.ready = true }
-        if st == 2i64 {
-            p.ready = true
-            if p.error.is_empty() { p.error = "stream failed to load" }
-        }
     }
-    if p.ready && p.playing {
-        let r = Av.rate(h)
-        if r <= 0.0001 && p.current_s < p.duration_s - 0.3 {
-            // Buffering: keep playing state, AVPlayer resumes on its own.
-            let _ = r
-        }
+    let cur = cm_seconds(Av.current_time(h))
+    if p.seeking {
+        // Keep the target clock until AVPlayer actually lands near it, so a
+        // backward seek does not snap the progress bar back for a few frames.
+        if std.f64.abs(cur - p.current_s) < 1.5 { p.seeking = false }
+    } else if cur >= 0.0 && cur <= 86400.0 {
+        if p.playing || cur > p.current_s { p.current_s = cur }
     }
 }
 
 pub fn Player.is_finished(p: Player) -> bool {
-    p.ready && p.duration_s > 1.0 && p.current_s >= p.duration_s - 0.35
+    p.ready && !p.seeking && p.duration_s > 0.05 && p.current_s >= p.duration_s - 0.12
+}
+
+/// Hands back an asynchronous stream failure once and clears the flag so the
+/// app can show a message and let the next Play retry the stream lookup.
+pub fn Player.take_failure(mut p: Player) -> str {
+    if !p.failed { return "" }
+    p.failed = false
+    let msg = if p.error.is_empty() { "Не удалось загрузить поток".clone() } else { p.error.clone() }
+    p.error = ""
+    msg
 }

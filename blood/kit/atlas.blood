@@ -1,8 +1,8 @@
-/// Text: CoreText draws Latin, Cyrillic and UI symbols once into a 2048px sheet.
+/// Text: CoreText draws Latin, Cyrillic and UI symbols once into a 6144px sheet.
 /// The renderer packs glyphs, measures UTF-8 strings and emits letter quads.
 namespace bloodkit
 
-pub const SHEET: u64 = 4096
+pub const SHEET: u64 = 6144
 const ASCII_FIRST: u32 = 0x20
 const ASCII_COUNT: u64 = 95
 const CYR_FIRST: u32 = 0x0400
@@ -12,15 +12,15 @@ const LATIN1_COUNT: u64 = 96
 const MARGIN: f64 = 8.0
 
 /// Extra glyphs supported by the system font that the UI uses for icons and punctuation.
-const EXTRAS: [u32; 40] = [
-    0x00AB, 0x00BB, 0x00D7, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D,
+const EXTRAS: [u32; 32] = [
+    0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D,
     0x2022, 0x2026, 0x2039, 0x203A, 0x20BD, 0x2116, 0x2194, 0x21BB, 0x2212,
     0x25B6, 0x25C0, 0x25B7, 0x25C1, 0x2605, 0x2606, 0x2661, 0x2665, 0x2713,
-    0x02BB, 0x02BC, 0x02B9, 0x2010, 0x2011, 0x2032, 0x2033, 0x2015,
-    0x2302, 0x266A, 0x2726, 0x2699, 0x2261,
+    0x02BB, 0x02BC, 0x02B9, 0x2010, 0x2011, 0x2032, 0x2033, 0x2261,
 ]
 const EXTRA_BASE: u64 = ASCII_COUNT + CYR_COUNT + LATIN1_COUNT
-const GLYPH_COUNT: u64 = ASCII_COUNT + CYR_COUNT + LATIN1_COUNT + 40
+const GLYPH_COUNT: u64 = ASCII_COUNT + CYR_COUNT + LATIN1_COUNT + EXTRAS.len()
+const MISSING_Y: f64 = -100000.0
 
 pub extern service CoreText {
     fn system_font(kind: u32, size: f64, language: Option<Obj>) -> Option<Obj> = "CTFontCreateUIFontForLanguage"
@@ -52,7 +52,7 @@ pub struct Face {
 }
 
 @derive(Copy, Eq)
-pub enum Style { Hero, Title, Strong, Body, Small }
+pub enum Style { Display, Hero, Page, Title, Strong, Body, Small }
 
 pub struct Atlas {
     pub scale: f32
@@ -61,21 +61,27 @@ pub struct Atlas {
 
 fn index(style: Style) -> u64 {
     match style {
-        .Hero => 0,
-        .Title => 1,
-        .Strong => 2,
-        .Body => 3,
-        .Small => 4,
+        .Display => 0,
+        .Hero => 1,
+        .Page => 2,
+        .Title => 3,
+        .Strong => 4,
+        .Body => 5,
+        .Small => 6,
     }
 }
 
 fn face_spec(style: Style) -> (u32, f64) {
+    // Sizes follow the YM design tokens: display 103 (vibe), hero 48,
+    // page 32, section 24, label/body 14, caption 13.
     match style {
-        .Hero => (3u32, 30.0),
-        .Title => (3u32, 21.0),
-        .Strong => (3u32, 15.0),
-        .Body => (2u32, 13.0),
-        .Small => (2u32, 11.0),
+        .Display => (3u32, 103.0),
+        .Hero => (3u32, 48.0),
+        .Page => (3u32, 32.0),
+        .Title => (3u32, 24.0),
+        .Strong => (3u32, 14.0),
+        .Body => (2u32, 14.0),
+        .Small => (2u32, 13.0),
     }
 }
 
@@ -189,8 +195,10 @@ fn cut(sheet: Obj, kind: u32, size: f64, top: f64, codes: [u16]) -> (Face, f64) 
             places.push(objc.CgPoint.new(x + MARGIN, side - y - ascent))
         } else {
             // Keep the slot count equal to the code count, with zero-size placeholders.
+            // Park missing glyphs far off-sheet so CTFontDrawGlyphs does not paint
+            // .notdef boxes into the top-left corner of the atlas.
             letters.push(Letter { u: 0.0, v: 0.0, w: 0.0, h: 0.0, advance: 0.0 })
-            places.push(objc.CgPoint.new(0.0, 0.0))
+            places.push(objc.CgPoint.new(0.0, MISSING_Y))
         }
         x += w
     }
@@ -207,11 +215,13 @@ pub fn Atlas.cut(scale: f64, use_sheet: (Obj) -> ()) -> Atlas needs { CoreText }
     defer CoreText.drop(sheet)
     CoreText.set_gray(sheet, 1.0, 1.0)
     let codes = glyph_codes()
-    let (hero, a) = cut(sheet, face_spec(.Hero).0, face_spec(.Hero).1 * scale, 0.0, codes)?
-    let (title, b) = cut(sheet, face_spec(.Title).0, face_spec(.Title).1 * scale, a, codes)?
-    let (strong, c) = cut(sheet, face_spec(.Strong).0, face_spec(.Strong).1 * scale, b, codes)?
-    let (body, d) = cut(sheet, face_spec(.Body).0, face_spec(.Body).1 * scale, c, codes)?
-    let (small, _) = cut(sheet, face_spec(.Small).0, face_spec(.Small).1 * scale, d, codes)?
+    let (display, a) = cut(sheet, face_spec(.Display).0, face_spec(.Display).1 * scale, 0.0, codes)?
+    let (hero, b) = cut(sheet, face_spec(.Hero).0, face_spec(.Hero).1 * scale, a, codes)?
+    let (page, c) = cut(sheet, face_spec(.Page).0, face_spec(.Page).1 * scale, b, codes)?
+    let (title, d) = cut(sheet, face_spec(.Title).0, face_spec(.Title).1 * scale, c, codes)?
+    let (strong, e) = cut(sheet, face_spec(.Strong).0, face_spec(.Strong).1 * scale, d, codes)?
+    let (body, f) = cut(sheet, face_spec(.Body).0, face_spec(.Body).1 * scale, e, codes)?
+    let (small, _) = cut(sheet, face_spec(.Small).0, face_spec(.Small).1 * scale, f, codes)?
     use_sheet(CoreText.pixels(sheet))
-    Atlas { scale: scale.to_f32(), faces: [hero, title, strong, body, small] }
+    Atlas { scale: scale.to_f32(), faces: [display, hero, page, title, strong, body, small] }
 }
